@@ -1,7 +1,7 @@
 import React from 'react';
 import { ServerWithStats } from '../types';
 import { formatBytes, formatSpeed, formatUptime, getLatencyBadge } from '../utils/format';
-import { ArrowUp, ArrowDown, QrCode, Play, Edit2, Trash2 } from 'lucide-react';
+import { ArrowUp, ArrowDown, QrCode, Play, Edit2, Trash2, SquareTerminal } from 'lucide-react';
 
 interface ServerCardProps {
   item: ServerWithStats;
@@ -9,6 +9,7 @@ interface ServerCardProps {
   onShowQR: (item: ServerWithStats) => void;
   onEdit: (item: ServerWithStats) => void;
   onDelete: (item: ServerWithStats) => void;
+  onOpenTTY: (item: ServerWithStats) => void;
 }
 
 export const ServerCard: React.FC<ServerCardProps> = ({
@@ -17,6 +18,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   onShowQR,
   onEdit,
   onDelete,
+  onOpenTTY,
 }) => {
   const { server: s, stats, node } = item;
   const isOnline = stats?.ssh_reachable ?? false;
@@ -198,6 +200,15 @@ export const ServerCard: React.FC<ServerCardProps> = ({
       <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between">
         <div>{xrayBadge}</div>
         <div className="flex items-center space-x-1.5">
+          <button
+            onClick={() => onOpenTTY(item)}
+            className="px-2.5 py-1 text-xs rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center space-x-1"
+            title="打开 Web TTY 交互终端"
+          >
+            <SquareTerminal size={13} className="text-emerald-400" />
+            <span>终端</span>
+          </button>
+
           {node?.share_link && (
             <button
               onClick={() => onShowQR(item)}

@@ -74,6 +74,7 @@ func (s *Server) Router() http.Handler {
 
 	// WebSocket Routes
 	mux.HandleFunc("/ws/metrics", s.handleWSMetrics)
+	mux.HandleFunc("/ws/tty", s.handleWSTTY)
 
 	// Embedded Static React Web Frontend
 	mux.Handle("/", web.Handler())

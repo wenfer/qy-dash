@@ -8,6 +8,7 @@ import { ServerModal } from './components/ServerModal';
 import { DeployModal } from './components/DeployModal';
 import { QRCodeModal } from './components/QRCodeModal';
 import { CloudflareModal } from './components/CloudflareModal';
+import { TerminalModal } from './components/TerminalModal';
 import { Plus } from 'lucide-react';
 
 export const App: React.FC = () => {
@@ -29,6 +30,9 @@ export const App: React.FC = () => {
   const [qrItem, setQrItem] = useState<ServerWithStats | null>(null);
 
   const [cfModalOpen, setCfModalOpen] = useState(false);
+
+  const [terminalModalOpen, setTerminalModalOpen] = useState(false);
+  const [terminalItem, setTerminalItem] = useState<ServerWithStats | null>(null);
 
   // Data Fetching
   const fetchAllData = useCallback(async () => {
@@ -126,6 +130,11 @@ export const App: React.FC = () => {
     setQrModalOpen(true);
   };
 
+  const handleOpenTTY = (item: ServerWithStats) => {
+    setTerminalItem(item);
+    setTerminalModalOpen(true);
+  };
+
   const handleEdit = (item: ServerWithStats) => {
     setEditingServer(item);
     setServerModalOpen(true);
@@ -208,6 +217,7 @@ export const App: React.FC = () => {
                 onShowQR={handleShowQR}
                 onEdit={handleEdit}
                 onDelete={handleDelete}
+                onOpenTTY={handleOpenTTY}
               />
             ))}
           </div>
@@ -218,6 +228,7 @@ export const App: React.FC = () => {
             onShowQR={handleShowQR}
             onEdit={handleEdit}
             onDelete={handleDelete}
+            onOpenTTY={handleOpenTTY}
           />
         )}
       </main>
@@ -249,6 +260,12 @@ export const App: React.FC = () => {
         onClose={() => setCfModalOpen(false)}
         onSuccess={(cfg) => setCfConfig(cfg)}
         initialConfig={cfConfig}
+      />
+
+      <TerminalModal
+        isOpen={terminalModalOpen}
+        onClose={() => setTerminalModalOpen(false)}
+        item={terminalItem}
       />
     </div>
   );

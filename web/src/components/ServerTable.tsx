@@ -1,7 +1,7 @@
 import React from 'react';
 import { ServerWithStats } from '../types';
 import { formatBytes, formatSpeed, getLatencyBadge } from '../utils/format';
-import { QrCode, Play, Edit2, Trash2 } from 'lucide-react';
+import { QrCode, Play, Edit2, Trash2, SquareTerminal } from 'lucide-react';
 
 interface ServerTableProps {
   items: ServerWithStats[];
@@ -9,6 +9,7 @@ interface ServerTableProps {
   onShowQR: (item: ServerWithStats) => void;
   onEdit: (item: ServerWithStats) => void;
   onDelete: (item: ServerWithStats) => void;
+  onOpenTTY: (item: ServerWithStats) => void;
 }
 
 export const ServerTable: React.FC<ServerTableProps> = ({
@@ -17,6 +18,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   onShowQR,
   onEdit,
   onDelete,
+  onOpenTTY,
 }) => {
   return (
     <div className="bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden">
@@ -102,6 +104,13 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   </td>
                   <td className="py-3 px-4 text-right font-sans">
                     <div className="flex items-center justify-end space-x-1.5">
+                      <button
+                        onClick={() => onOpenTTY(item)}
+                        className="p-1.5 text-slate-400 hover:text-emerald-400 rounded hover:bg-slate-800 transition"
+                        title="打开 Web TTY 交互终端"
+                      >
+                        <SquareTerminal size={14} />
+                      </button>
                       {node?.share_link && (
                         <button
                           onClick={() => onShowQR(item)}
