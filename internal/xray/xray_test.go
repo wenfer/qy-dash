@@ -1,0 +1,76 @@
+package xray
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+func TestGenerateRealityKeyPair(t *testing.T) {
+	kp, err := GenerateRealityKeyPair()
+	if err != nil {
+		t.Fatalf("failed to generate reality keypair: %v", err)
+	}
+
+	if kp.PrivateKey == "" || kp.PublicKey == "" {
+		t.Fatalf("keys must not be empty")
+	}
+
+	if len(kp.PrivateKey) < 40 || len(kp.PublicKey) < 40 {
+		t.Fatalf("unexpected key length: priv=%d pub=%d", len(kp.PrivateKey), len(kp.PublicKey))
+	}
+}
+
+func TestGenerateRealityConfig(t *testing.T) {
+	cfgJSON, err := GenerateRealityConfig(443, "test-uuid-1234", "itunes.apple.com", "privkey", "shortid")
+	if err != nil {
+		t.Fatalf("failed to generate reality config: %v", err)
+	}
+
+	var parsed ServerConfig
+	if err := json.Unmarshal([]byte(cfgJSON), &parsed); err != nil {
+		t.Fatalf("generated invalid json: %v", err)
+	}
+
+	if len(parsed.Inbounds) != 1 {
+		t.Fatalf("expected 1 inbound, got %d", len(parsed.Inbounds))
+	}
+
+	inbound := parsed.Inbounds[0]
+	if inbound.Port != 443 || inbound.Protocol != "vless" {
+		t.Fatalf("unexpected inbound settings: %+v", inbound)
+	}
+	if inbound.StreamSettings.RealitySettings.Dest != "itunes.apple.com:443" {
+		t.Fatalf("unexpected dest: %s", inbound.StreamSettings.RealitySettings.Dest)
+	}
+}
+
+func TestBuildRealityShareLink(t *testing.T) {
+	link := BuildRealityShareLink(ShareLinkParams{
+		UUID:      "a8098c1a-f86e-11da-bd1a-00112444be1e",
+		Host:      "hk.example.com",
+		Port:      443,
+		PublicKey: "pubKey123",
+		ShortID:   "abcd1234",
+		SNI:       "itunes.apple.com",
+		NodeName:  "HK-BGP-01",
+	})
+
+	if !strings.HasPrefix(link, "vless://") {
+		t.Fatalf("expected vless:// prefix, got: %s", link)
+	}
+	if !strings.Contains(link, "security=reality") {
+		t.Fatalf("expected security=reality in url")
+	}
+	if !strings.Contains(link, "hk.example.com:443") {
+		t.Fatalf("expected host and port in url")
+	}
+
+	qr, err := GenerateTerminalQRCode(link)
+	if err != nil {
+		t.Fatalf("failed to generate terminal qr code: %v", err)
+	}
+	if len(qr) == 0 {
+		t.Fatalf("qr code string should not be empty")
+	}
+}

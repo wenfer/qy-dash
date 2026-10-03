@@ -1,0 +1,40 @@
+package model
+
+import "time"
+
+// AuthType represents the SSH authentication method
+type AuthType string
+
+const (
+	AuthTypePassword   AuthType = "password"
+	AuthTypePrivateKey AuthType = "private_key"
+)
+
+// ServerStatus represents the runtime / ping status of the VPS
+type ServerStatus string
+
+const (
+	ServerStatusUnknown     ServerStatus = "unknown"
+	ServerStatusOnline      ServerStatus = "online"
+	ServerStatusOffline     ServerStatus = "offline"
+	ServerStatusUnreachable ServerStatus = "unreachable"
+)
+
+// Server represents a VPS machine asset
+type Server struct {
+	ID                     string       `json:"id"`
+	Name                   string       `json:"name"`                   // e.g. "HK-BGP-01"
+	Host                   string       `json:"host"`                   // IP or hostname
+	SSHPort                int          `json:"ssh_port"`               // Default 22
+	AuthType               AuthType     `json:"auth_type"`              // password or private_key
+	SSHUser                string       `json:"ssh_user"`               // Default "root"
+	SSHCredentialEncrypted []byte       `json:"-"`                      // AES-GCM encrypted password or key
+	NetworkType            NetworkType  `json:"network_type"`           // ipv4_only, dual_stack, ipv4_nat, ipv6_only
+	NATPortRange           string       `json:"nat_port_range"`         // e.g. "10000-10020" for ipv4_nat
+	DetectedIPv4           string       `json:"detected_ipv4"`          // Public IPv4 detected
+	DetectedIPv6           string       `json:"detected_ipv6"`          // Public IPv6 detected
+	Status                 ServerStatus `json:"status"`                 // online / offline / unknown
+	PingLatencyMs          int64        `json:"ping_latency_ms"`        // Latency in ms (-1 if unreachable)
+	CreatedAt              time.Time    `json:"created_at"`
+	UpdatedAt              time.Time    `json:"updated_at"`
+}

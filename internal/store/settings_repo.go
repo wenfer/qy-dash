@@ -1,0 +1,96 @@
+package store
+
+import (
+	"database/sql"
+	"fmt"
+	"time"
+
+	"qy-xray/internal/config"
+	"qy-xray/internal/model"
+)
+
+type SettingsRepository struct {
+	db *sql.DB
+}
+
+func NewSettingsRepository(db *sql.DB) *SettingsRepository {
+	return &SettingsRepository{db: db}
+}
+
+func (r *SettingsRepository) Set(key string, valEncrypted []byte) error {
+	query := `
+	INSERT INTO settings (key, value_encrypted, updated_at)
+	VALUES (?, ?, ?)
+	ON CONFLICT(key) DO UPDATE SET value_encrypted = excluded.value_encrypted, updated_at = excluded.updated_at
+	`
+	_, err := r.db.Exec(query, key, valEncrypted, time.Now().UTC())
+	return err
+}
+
+func (r *SettingsRepository) Get(key string) ([]byte, error) {
+	query := `SELECT value_encrypted FROM settings WHERE key = ?`
+	var val []byte
+	err := r.db.QueryRow(query, key).Scan(&val)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("读取配置 %s 失败: %w", key, err)
+	}
+	return val, nil
+}
+
+// SaveCloudflare encrypts and saves Cloudflare API credentials
+func (r *SettingsRepository) SaveCloudflare(cfg *model.CloudflareConfig, crypto *config.CryptoService) error {
+	fields := map[string]string{
+		model.SettingKeyCFAPIToken: cfg.APIToken,
+		model.SettingKeyCFZoneID:   cfg.ZoneID,
+		model.SettingKeyCFZoneName: cfg.ZoneName,
+		model.SettingKeyCFDomain:   cfg.Domain,
+	}
+
+	for k, v := range fields {
+		encrypted, err := crypto.EncryptString(v)
+		if err != nil {
+			return fmt.Errorf("加密配置项 %s 失败: %w", k, err)
+		}
+		if err := r.Set(k, encrypted); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// GetCloudflare retrieves and decrypts Cloudflare API credentials
+func (r *SettingsRepository) GetCloudflare(crypto *config.CryptoService) (*model.CloudflareConfig, error) {
+	keys := []string{
+		model.SettingKeyCFAPIToken,
+		model.SettingKeyCFZoneID,
+		model.SettingKeyCFZoneName,
+		model.SettingKeyCFDomain,
+	}
+
+	vals := make(map[string]string)
+	for _, k := range keys {
+		enc, err := r.Get(k)
+		if err != nil {
+			return nil, err
+		}
+		if len(enc) == 0 {
+			vals[k] = ""
+			continue
+		}
+		dec, err := crypto.DecryptString(enc)
+		if err != nil {
+			return nil, fmt.Errorf("解密配置项 %s 失败: %w", k, err)
+		}
+		vals[k] = dec
+	}
+
+	return &model.CloudflareConfig{
+		APIToken: vals[model.SettingKeyCFAPIToken],
+		ZoneID:   vals[model.SettingKeyCFZoneID],
+		ZoneName: vals[model.SettingKeyCFZoneName],
+		Domain:   vals[model.SettingKeyCFDomain],
+	}, nil
+}

@@ -1,0 +1,48 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+
+	"qy-xray/internal/config"
+	"qy-xray/internal/store"
+	"qy-xray/internal/tui"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+func main() {
+	dbPath := flag.String("db", "", "SQLite 数据库存储文件路径 (默认 ~/.qy-xray/qy-xray.db)")
+	secret := flag.String("secret", "", "主密码/密钥 (留空则使用本机安全密钥)")
+	flag.Parse()
+
+	// 1. Initialize Encryption Service
+	crypto, err := config.NewCryptoService(*secret)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "初始化加密服务失败: %v\n", err)
+		os.Exit(1)
+	}
+
+	// 2. Initialize Database and Repositories
+	db, err := store.InitDB(*dbPath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "初始化数据库失败: %v\n", err)
+		os.Exit(1)
+	}
+	defer db.Close()
+
+	serverRepo := store.NewServerRepository(db)
+	nodeRepo := store.NewNodeRepository(db)
+	settingsRepo := store.NewSettingsRepository(db)
+
+	// 3. Initialize TUI Model
+	app := tui.NewAppModel(serverRepo, nodeRepo, settingsRepo, crypto)
+
+	// 4. Run Bubbletea Program with AltScreen
+	p := tea.NewProgram(app, tea.WithAltScreen())
+	if _, err := p.Run(); err != nil {
+		fmt.Fprintf(os.Stderr, "运行 TUI 失败: %v\n", err)
+		os.Exit(1)
+	}
+}
