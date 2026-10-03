@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QY-XRAY | 服务器探针与节点控制台</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- QRCode.js -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0f9ff',
+              500: '#0ea5e9',
+              600: '#0284c7',
+              700: '#0369a1',
+            },
+            darkBg: '#0b1120',
+            darkCard: '#151e32',
+            darkBorder: '#22304d',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0b1120;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    .card-glow {
+      box-shadow: 0 4px 20px -2px rgba(14, 165, 233, 0.05);
+    }
+    .gauge-bar {
+      transition: width 0.4s ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Bar -->
+  <header class="border-b border-darkBorder bg-darkCard/80 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-9 h-9 rounded-lg bg-brand-500/20 border border-brand-500/40 flex items-center justify-center text-brand-500 font-black text-xl">
+          ⚡
+        </div>
+        <div>
+          <span class="text-lg font-bold text-white tracking-wide">QY-XRAY</span>
+          <span class="text-xs px-2 py-0.5 ml-2 rounded bg-brand-500/10 text-brand-500 border border-brand-500/20">v2.0 Core</span>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-3">
+        <button onclick="openModal('cfModal')" class="px-3.5 py-1.5 rounded-lg border border-darkBorder bg-slate-800/80 hover:bg-slate-700 text-sm font-medium text-slate-300 transition flex items-center space-x-1.5">
+          <span>⚙️</span>
+          <span>Cloudflare 设置</span>
+        </button>
+        <button onclick="openModal('serverModal')" class="px-4 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-sm font-medium text-white shadow-lg shadow-brand-500/20 transition flex items-center space-x-1.5">
+          <span>➕</span>
+          <span>添加 VPS 服务器</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Global Metrics Summary (Komari Style) -->
+  <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 w-full">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <!-- Servers Count -->
+      <div class="bg-darkCard border border-darkBorder rounded-xl p-4 flex items-center space-x-3 card-glow">
+        <div class="w-11 h-11 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 text-xl">
+          🖥️
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">在线主机 / 总数</div>
+          <div class="text-lg font-bold text-white" id="statServers">0 / 0 在线</div>
+        </div>
+      </div>
+      <!-- Bandwidth Rate -->
+      <div class="bg-darkCard border border-darkBorder rounded-xl p-4 flex items-center space-x-3 card-glow">
+        <div class="w-11 h-11 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 text-xl">
+          📶
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">全网实时带宽 (出 / 入)</div>
+          <div class="text-sm font-bold text-emerald-400 font-mono" id="statBandwidth">▲ 0 B/s | ▼ 0 B/s</div>
+        </div>
+      </div>
+      <!-- Cumulative Traffic -->
+      <div class="bg-darkCard border border-darkBorder rounded-xl p-4 flex items-center space-x-3 card-glow">
+        <div class="w-11 h-11 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 text-xl">
+          🔄
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">总累计出站 / 入站流量</div>
+          <div class="text-sm font-bold text-slate-200 font-mono" id="statTraffic">0 B / 0 B</div>
+        </div>
+      </div>
+      <!-- Xray Nodes -->
+      <div class="bg-darkCard border border-darkBorder rounded-xl p-4 flex items-center space-x-3 card-glow">
+        <div class="w-11 h-11 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 text-xl">
+          🚀
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">Xray 活跃节点 / 总数</div>
+          <div class="text-lg font-bold text-amber-400" id="statNodes">0 / 0 活跃</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Server Cards Grid -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex-1">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-base font-semibold text-slate-200 flex items-center space-x-2">
+        <span>节点状态列表</span>
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="text-xs text-slate-400 font-normal">实时推送中</span>
+      </h2>
+      <div class="text-xs text-slate-400" id="lastUpdated">最后同步: 刚刚</div>
+    </div>
+
+    <div id="serverGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <!-- Dynamically filled with server cards -->
+      <div class="col-span-full py-16 text-center text-slate-500">
+        正在加载监控数据...
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal 1: Add / Edit Server -->
+  <div id="serverModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-darkCard border border-darkBorder rounded-xl max-w-lg w-full p-6 shadow-2xl">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-lg font-bold text-white" id="serverModalTitle">添加 VPS 服务器</h3>
+        <button onclick="closeModal('serverModal')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <form id="serverForm" onsubmit="submitServerForm(event)" class="space-y-4">
+        <input type="hidden" id="editServerId" />
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">服务器别名</label>
+          <input type="text" id="formName" required placeholder="例如: HK-BGP-01" class="w-full bg-slate-900 border border-darkBorder rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-brand-500" />
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-2">
+            <label class="block text-xs font-medium text-slate-300 mb-1">主机 IP 或域名</label>
+            <input type="text" id="formHost" required placeholder="1.2.3.4" class="w-full bg-slate-900 border border-darkBorder rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">SSH 端口</label>
+            <input type="number" id="formPort" value="22" required class="w-full bg-slate-900 border border-darkBorder rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-brand-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">SSH 用户名</label>
+            <input type="text" id="formUser" value="root" required class="w-full bg-slate-900 border border-darkBorder rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">认证方式</label>
+            <select id="formAuthType" class="w-full bg-slate-900 border border-darkBorder rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-brand-500">
+              <option value="password">密码 (Password)</option>
+              <option value="private_key">私钥 (Private Key)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">SSH 密码或私钥内容</label>
+          <textarea id="formCred" required rows="2" placeholder="输入 root 密码或粘贴私钥" class="w-full bg-slate-900 border border-darkBorder rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-brand-500"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">网络栈与类型</label>
+          <select id="formNetType" onchange="toggleNatInput()" class="w-full bg-slate-900 border border-darkBorder rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-brand-500">
+            <option value="ipv4_only">仅 IPv4 (IPv4 Only)</option>
+            <option value="dual_stack">IPv4 & IPv6 双栈 (Dual-Stack)</option>
+            <option value="ipv4_nat">IPv4 NAT (共享IP/端口映射)</option>
+            <option value="ipv6_only">仅 IPv6 (IPv6 Only / 自动NAT64)</option>
+          </select>
+        </div>
+        <div id="natRangeContainer" class="hidden">
+          <label class="block text-xs font-medium text-amber-400 mb-1">NAT 可用端口范围</label>
+          <input type="text" id="formNatRange" placeholder="例如: 10000-10020, 10050" class="w-full bg-slate-900 border border-amber-500/40 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500" />
+          <p class="text-xs text-slate-400 mt-1">部署 Xray 时仅允许在上述端口段内分配监听端口。</p>
+        </div>
+        <div class="flex justify-end space-x-3 pt-3">
+          <button type="button" onclick="closeModal('serverModal')" class="px-4 py-2 rounded-lg bg-slate-800 text-sm text-slate-300 hover:bg-slate-700">取消</button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-brand-500 text-sm font-medium text-white hover:bg-brand-600 shadow">保存入库</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: Deploy Xray Console -->
+  <div id="deployModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-darkCard border border-darkBorder rounded-xl max-w-2xl w-full p-6 shadow-2xl flex flex-col max-h-[90vh]">
+      <div class="flex justify-between items-center mb-4">
+        <div>
+          <h3 class="text-lg font-bold text-white" id="deployTitle">部署 Xray 节点</h3>
+          <p class="text-xs text-slate-400" id="deploySubtitle"></p>
+        </div>
+        <button onclick="closeModal('deployModal')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+
+      <!-- Config Form -->
+      <div id="deployFormArea" class="space-y-4 mb-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">监听与连接端口</label>
+            <input type="number" id="deployPort" value="443" class="w-full bg-slate-900 border border-darkBorder rounded-lg px-3 py-2 text-sm text-white focus:border-brand-500" />
+            <p class="text-xs text-slate-400 mt-1" id="deployPortHint">推荐 443</p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Reality 目标伪装域名 (SNI)</label>
+            <input type="text" id="deploySNI" value="itunes.apple.com" class="w-full bg-slate-900 border border-darkBorder rounded-lg px-3 py-2 text-sm text-white focus:border-brand-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">绑定子域名</label>
+          <input type="text" id="deploySubdomain" placeholder="例如: hk.example.com (留空则直连IP)" class="w-full bg-slate-900 border border-darkBorder rounded-lg px-3 py-2 text-sm text-white focus:border-brand-500" />
+        </div>
+        <div class="flex items-center space-x-2">
+          <input type="checkbox" id="deployAutoCF" checked class="w-4 h-4 rounded text-brand-500 bg-slate-900 border-darkBorder" />
+          <label for="deployAutoCF" class="text-xs text-slate-300">自动在 Cloudflare 下发 A/AAAA 双栈解析记录 (Proxied=false)</label>
+        </div>
+        <button onclick="startDeployment()" class="w-full py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-medium text-sm transition">
+          🚀 确认并启动远程部署
+        </button>
+      </div>
+
+      <!-- Live Terminal Console -->
+      <div id="deployTerminal" class="hidden flex-1 flex flex-col min-h-[300px]">
+        <div class="bg-black/80 rounded-lg p-3 font-mono text-xs text-emerald-400 flex-1 overflow-y-auto whitespace-pre-wrap border border-slate-800" id="deployLogBox">
+正在连接远程主机...
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: QR Code & Link Viewer -->
+  <div id="qrModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-darkCard border border-darkBorder rounded-xl max-w-md w-full p-6 shadow-2xl text-center">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="text-base font-bold text-white" id="qrTitle">节点二维码</h3>
+        <button onclick="closeModal('qrModal')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <div class="bg-white p-4 rounded-xl inline-block my-2" id="qrContainer"></div>
+      <div class="mt-3 text-left">
+        <label class="block text-xs font-medium text-slate-400 mb-1">VLESS 分享链接</label>
+        <textarea id="qrShareLink" readonly rows="3" class="w-full bg-slate-900 border border-darkBorder rounded-lg p-2 text-xs text-slate-200 font-mono select-all"></textarea>
+      </div>
+      <button onclick="copyShareLink()" class="w-full mt-3 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium transition" id="copyBtn">
+        📋 复制客户端链接
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal 4: Cloudflare Settings -->
+  <div id="cfModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-darkCard border border-darkBorder rounded-xl max-w-lg w-full p-6 shadow-2xl">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-lg font-bold text-white">Cloudflare API 与双栈配置</h3>
+        <button onclick="closeModal('cfModal')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <form onsubmit="saveCFConfig(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Cloudflare API Token</label>
+          <input type="password" id="cfToken" required placeholder="需具有 Zone.DNS 编辑权限" class="w-full bg-slate-900 border border-darkBorder rounded-lg px-3 py-2 text-sm text-white focus:border-brand-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">托管顶级主域名 (Domain)</label>
+          <input type="text" id="cfDomain" required placeholder="例如: example.com" class="w-full bg-slate-900 border border-darkBorder rounded-lg px-3 py-2 text-sm text-white focus:border-brand-500" />
+        </div>
+        <div id="cfStatusAlert" class="hidden text-xs p-3 rounded-lg"></div>
+        <div class="flex justify-end space-x-3 pt-3">
+          <button type="button" onclick="closeModal('cfModal')" class="px-4 py-2 rounded-lg bg-slate-800 text-sm text-slate-300 hover:bg-slate-700">关闭</button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-brand-500 text-sm font-medium text-white hover:bg-brand-600">验证并保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- JavaScript Frontend Logic -->
+  <script>
+    let serversData = [];
+    let cfConfig = null;
+    let currentDeployServer = null;
+
+    // Helpers
+    function formatBytes(bytes) {
+      if (!bytes || bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    function formatSpeed(bytesPerSec) {
+      return formatBytes(bytesPerSec) + '/s';
+    }
+
+    function formatUptime(seconds) {
+      if (!seconds) return '-';
+      const d = Math.floor(seconds / 86400);
+      const h = Math.floor((seconds % 86400) / 3600);
+      const m = Math.floor((seconds % 3600) / 60);
+      if (d > 0) return `${d}天 ${h}时`;
+      if (h > 0) return `${h}时 ${m}分`;
+      return `${m}分钟`;
+    }
+
+    // Modal helpers
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+    function toggleNatInput() {
+      const type = document.getElementById('formNetType').value;
+      const container = document.getElementById('natRangeContainer');
+      if (type === 'ipv4_nat') {
+        container.classList.remove('hidden');
+        document.getElementById('formNatRange').setAttribute('required', 'true');
+      } else {
+        container.classList.add('hidden');
+        document.getElementById('formNatRange').removeAttribute('required');
+      }
+    }
+
+    // Fetch initial data
+    async function loadAll() {
+      try {
+        const [overviewRes, serversRes, cfRes] = await Promise.all([
+          fetch('/api/v1/overview'),
+          fetch('/api/v1/servers'),
+          fetch('/api/v1/settings/cloudflare')
+        ]);
+        const overview = await overviewRes.json();
+        const servers = await serversRes.json();
+        cfConfig = await cfRes.json();
+
+        updateOverview(overview);
+        renderServers(servers);
+        if (cfConfig) {
+          document.getElementById('cfToken').value = cfConfig.api_token || '';
+          document.getElementById('cfDomain').value = cfConfig.domain || '';
+        }
+      } catch (err) {
+        console.error("加载数据失败:", err);
+      }
+    }
+
+    function updateOverview(ov) {
+      document.getElementById('statServers').innerText = `${ov.online_servers} / ${ov.total_servers} 在线`;
+      document.getElementById('statBandwidth').innerText = `▲ ${formatSpeed(ov.total_upload_speed)} | ▼ ${formatSpeed(ov.total_download_speed)}`;
+      document.getElementById('statTraffic').innerText = `${formatBytes(ov.total_sent)} / ${formatBytes(ov.total_recv)}`;
+      document.getElementById('statNodes').innerText = `${ov.active_xray_nodes} / ${ov.total_xray_nodes} 活跃`;
+      document.getElementById('lastUpdated').innerText = `最后同步: ${new Date().toLocaleTimeString()}`;
+    }
+
+    function renderServers(items) {
+      serversData = items || [];
+      const grid = document.getElementById('serverGrid');
+      if (serversData.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-16 text-center text-slate-400 bg-darkCard border border-darkBorder rounded-xl">
+            暂无管理的服务器资产。<br/>
+            <button onclick="openModal('serverModal')" class="mt-3 px-4 py-1.5 rounded-lg bg-brand-500 text-white text-sm">立即添加</button>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = serversData.map(item => {
+        const s = item.server;
+        const stats = item.stats || {};
+        const node = item.node;
+        const isOnline = stats.ssh_reachable;
+
+        // Ping badge
+        let pingColor = 'bg-slate-700 text-slate-300';
+        if (stats.ping_latency_ms > 0) {
+          if (stats.ping_latency_ms < 100) pingColor = 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30';
+          else if (stats.ping_latency_ms < 250) pingColor = 'bg-amber-500/10 text-amber-400 border border-amber-500/30';
+          else pingColor = 'bg-rose-500/10 text-rose-400 border border-rose-500/30';
+        }
+
+        // NetType badge
+        let netTypeBadge = '<span class="text-xs px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">IPv4</span>';
+        if (s.network_type === 'dual_stack') {
+          netTypeBadge = '<span class="text-xs px-2 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/20">双栈 Dual</span>';
+        } else if (s.network_type === 'ipv4_nat') {
+          netTypeBadge = `<span class="text-xs px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">NAT (${s.nat_port_range})</span>`;
+        } else if (s.network_type === 'ipv6_only') {
+          netTypeBadge = '<span class="text-xs px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">IPv6 Only</span>';
+        }
+
+        // Xray badge
+        let xrayBadge = '<span class="text-xs text-slate-500">未安装</span>';
+        if (node) {
+          if (node.is_running) {
+            xrayBadge = '<span class="text-xs px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-medium">● Xray 运行中</span>';
+          } else {
+            xrayBadge = '<span class="text-xs px-2 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/30 font-medium">○ Xray 停止</span>';
+          }
+        }
+
+        return `
+        <div class="bg-darkCard border border-darkBorder rounded-xl p-5 card-glow relative flex flex-col justify-between">
+          <!-- Top info -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center space-x-2">
+                <span class="w-2.5 h-2.5 rounded-full ${isOnline ? 'bg-emerald-400 shadow-sm shadow-emerald-400' : 'bg-rose-500'}"></span>
+                <span class="font-bold text-white text-base">${s.name}</span>
+              </div>
+              <div class="flex items-center space-x-1.5">
+                <span class="text-xs px-2 py-0.5 rounded ${pingColor} font-mono">${stats.ping_latency_ms > 0 ? stats.ping_latency_ms + 'ms' : '离线'}</span>
+                ${netTypeBadge}
+              </div>
+            </div>
+
+            <div class="text-xs text-slate-400 font-mono mb-3">
+              ${s.host}:${s.ssh_port} &bull; ${stats.os || 'Linux'} (${stats.arch || '-'}) &bull; 在线: ${formatUptime(stats.uptime_seconds)}
+            </div>
+
+            <!-- Gauges -->
+            <div class="space-y-2 mb-4 bg-slate-900/50 p-3 rounded-lg border border-darkBorder/50">
+              <!-- CPU -->
+              <div>
+                <div class="flex justify-between text-xs text-slate-400 mb-1">
+                  <span>CPU (${stats.cpu_cores || 1} 核)</span>
+                  <span class="text-slate-200 font-mono">${(stats.cpu_percent || 0).toFixed(1)}%</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                  <div class="bg-brand-500 h-1.5 rounded-full gauge-bar" style="width: ${Math.min(100, stats.cpu_percent || 0)}%"></div>
+                </div>
+              </div>
+              <!-- RAM -->
+              <div>
+                <div class="flex justify-between text-xs text-slate-400 mb-1">
+                  <span>内存 (${formatBytes(stats.mem_used)} / ${formatBytes(stats.mem_total)})</span>
+                  <span class="text-slate-200 font-mono">${(stats.mem_percent || 0).toFixed(1)}%</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                  <div class="bg-purple-500 h-1.5 rounded-full gauge-bar" style="width: ${Math.min(100, stats.mem_percent || 0)}%"></div>
+                </div>
+              </div>
+              <!-- Disk -->
+              <div>
+                <div class="flex justify-between text-xs text-slate-400 mb-1">
+                  <span>磁盘 (${formatBytes(stats.disk_used)} / ${formatBytes(stats.disk_total)})</span>
+                  <span class="text-slate-200 font-mono">${(stats.disk_percent || 0).toFixed(1)}%</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                  <div class="bg-emerald-500 h-1.5 rounded-full gauge-bar" style="width: ${Math.min(100, stats.disk_percent || 0)}%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Network rates -->
+            <div class="grid grid-cols-2 gap-2 text-xs font-mono text-slate-300 mb-4 bg-slate-900/30 p-2.5 rounded-lg border border-darkBorder/40">
+              <div>
+                <span class="text-emerald-400">▲ 上行:</span> ${formatSpeed(stats.net_upload_speed)}
+                <div class="text-[10px] text-slate-500">累计出: ${formatBytes(stats.net_total_sent)}</div>
+              </div>
+              <div>
+                <span class="text-blue-400">▼ 下行:</span> ${formatSpeed(stats.net_download_speed)}
+                <div class="text-[10px] text-slate-500">累计入: ${formatBytes(stats.net_total_recv)}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Actions -->
+          <div class="pt-3 border-t border-darkBorder flex items-center justify-between">
+            <div>
+              ${xrayBadge}
+            </div>
+            <div class="flex items-center space-x-1.5">
+              ${node ? `
+                <button onclick="openQRModal('${s.id}')" class="px-2.5 py-1 text-xs rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-darkBorder">
+                  二维码
+                </button>
+              ` : ''}
+              <button onclick="openDeployModal('${s.id}')" class="px-2.5 py-1 text-xs rounded bg-brand-500/20 hover:bg-brand-500 text-brand-400 hover:text-white border border-brand-500/30 transition">
+                ${node ? '重装' : '部署'}
+              </button>
+              <button onclick="deleteServer('${s.id}', '${s.name}')" class="px-2 py-1 text-xs rounded hover:bg-rose-500/20 text-rose-400 transition">
+                删除
+              </button>
+            </div>
+          </div>
+        </div>
+        `;
+      }).join('');
+    }
+
+    // Form Submissions
+    async function submitServerForm(e) {
+      e.preventDefault();
+      const payload = {
+        name: document.getElementById('formName').value,
+        host: document.getElementById('formHost').value,
+        ssh_port: parseInt(document.getElementById('formPort').value),
+        ssh_user: document.getElementById('formUser').value,
+        auth_type: document.getElementById('formAuthType').value,
+        credential: document.getElementById('formCred').value,
+        network_type: document.getElementById('formNetType').value,
+        nat_port_range: document.getElementById('formNatRange').value,
+      };
+
+      try {
+        const res = await fetch('/api/v1/servers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          alert('保存失败: ' + (err.error || res.statusText));
+          return;
+        }
+        closeModal('serverModal');
+        document.getElementById('serverForm').reset();
+        loadAll();
+      } catch (err) {
+        alert('网络请求异常: ' + err.message);
+      }
+    }
+
+    async function deleteServer(id, name) {
+      if (!confirm(`确定要彻底删除服务器 [${name}] 吗？`)) return;
+      try {
+        const res = await fetch(`/api/v1/servers/${id}?clean_dns=true`, { method: 'DELETE' });
+        if (res.ok) {
+          loadAll();
+        } else {
+          alert('删除失败');
+        }
+      } catch (err) {
+        alert('网络错误: ' + err.message);
+      }
+    }
+
+    // Deploy Modal Handling
+    function openDeployModal(serverId) {
+      const item = serversData.find(x => x.server.id === serverId);
+      if (!item) return;
+      currentDeployServer = item.server;
+
+      document.getElementById('deployTitle').innerText = `部署 Xray 节点 - [${item.server.name}]`;
+      document.getElementById('deploySubtitle').innerText = `${item.server.host}:${item.server.ssh_port} (${item.server.network_type})`;
+
+      let defaultPort = 443;
+      if (item.server.network_type === 'ipv4_nat' && item.server.nat_port_range) {
+        defaultPort = parseInt(item.server.nat_port_range.split('-')[0]) || 10000;
+        document.getElementById('deployPortHint').innerText = `必须在 NAT 端口段内: ${item.server.nat_port_range}`;
+      } else {
+        document.getElementById('deployPortHint').innerText = '推荐 443';
+      }
+      document.getElementById('deployPort').value = defaultPort;
+
+      if (cfConfig && cfConfig.domain) {
+        const safeName = item.server.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
+        document.getElementById('deploySubdomain').value = `${safeName}.${cfConfig.domain}`;
+      }
+
+      document.getElementById('deployFormArea').classList.remove('hidden');
+      document.getElementById('deployTerminal').classList.add('hidden');
+      openModal('deployModal');
+    }
+
+    async function startDeployment() {
+      const port = parseInt(document.getElementById('deployPort').value);
+      const sni = document.getElementById('deploySNI').value;
+      const subdomain = document.getElementById('deploySubdomain').value;
+      const autoCF = document.getElementById('deployAutoCF').checked;
+
+      document.getElementById('deployFormArea').classList.add('hidden');
+      document.getElementById('deployTerminal').classList.remove('hidden');
+      const logBox = document.getElementById('deployLogBox');
+      logBox.innerText = `正在启动远程安装任务 [${currentDeployServer.name}]...\n`;
+
+      try {
+        const res = await fetch(`/api/v1/servers/${currentDeployServer.id}/deploy`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            port: port,
+            dest_sni: sni,
+            subdomain: subdomain,
+            auto_bind_cf: autoCF
+          })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          logBox.innerText += `\n✔ ${data.message || '部署成功完成！'}\n客户端分享链接已生成。`;
+          loadAll();
+        } else {
+          logBox.innerText += `\n✖ 部署失败: ${data.error || '未知错误'}`;
+        }
+      } catch (err) {
+        logBox.innerText += `\n✖ 异常中断: ${err.message}`;
+      }
+    }
+
+    // QR Code Modal
+    function openQRModal(serverId) {
+      const item = serversData.find(x => x.server.id === serverId);
+      if (!item || !item.node || !item.node.share_link) return;
+
+      document.getElementById('qrTitle').innerText = `${item.server.name} - 客户端链接与二维码`;
+      document.getElementById('qrShareLink').value = item.node.share_link;
+
+      const container = document.getElementById('qrContainer');
+      container.innerHTML = '';
+      new QRCode(container, {
+        text: item.node.share_link,
+        width: 220,
+        height: 220,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.M
+      });
+
+      openModal('qrModal');
+    }
+
+    function copyShareLink() {
+      const link = document.getElementById('qrShareLink').value;
+      navigator.clipboard.writeText(link).then(() => {
+        const btn = document.getElementById('copyBtn');
+        btn.innerText = '✔ 已复制到剪贴板！';
+        setTimeout(() => { btn.innerText = '📋 复制客户端链接'; }, 2000);
+      });
+    }
+
+    // Cloudflare Settings
+    async function saveCFConfig(e) {
+      e.preventDefault();
+      const token = document.getElementById('cfToken').value;
+      const domain = document.getElementById('cfDomain').value;
+      const alertBox = document.getElementById('cfStatusAlert');
+
+      alertBox.classList.remove('hidden');
+      alertBox.className = 'text-xs p-3 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20';
+      alertBox.innerText = '正在校验 Cloudflare Token 权限并查找 Zone ID...';
+
+      try {
+        const res = await fetch('/api/v1/settings/cloudflare', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ api_token: token, domain: domain })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          alertBox.className = 'text-xs p-3 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+          alertBox.innerText = `✔ Cloudflare 配置保存成功！关联 Zone: ${data.zone_id || '成功'}`;
+          cfConfig = { api_token: token, domain: domain, zone_id: data.zone_id };
+        } else {
+          alertBox.className = 'text-xs p-3 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20';
+          alertBox.innerText = `✖ 校验失败: ${data.error || '未知错误'}`;
+        }
+      } catch (err) {
+        alertBox.className = 'text-xs p-3 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20';
+        alertBox.innerText = `✖ 网络请求失败: ${err.message}`;
+      }
+    }
+
+    // WebSocket real-time updates
+    function setupWebSocket() {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}/ws/metrics`;
+      const ws = new WebSocket(wsUrl);
+
+      ws.onmessage = (event) => {
+        try {
+          const sws = JSON.parse(event.data);
+          const idx = serversData.findIndex(x => x.server.id === sws.server.id);
+          if (idx !== -1) {
+            serversData[idx] = sws;
+            renderServers(serversData);
+          } else {
+            serversData.push(sws);
+            renderServers(serversData);
+          }
+        } catch (e) {}
+      };
+
+      ws.onclose = () => {
+        setTimeout(setupWebSocket, 3000);
+      };
+    }
+
+    // Start
+    loadAll();
+    setupWebSocket();
+    setInterval(loadAll, 6000); // Polling fallback for aggregate overview
+  </script>
+</body>
+</html>

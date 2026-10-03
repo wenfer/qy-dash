@@ -1,16 +1,23 @@
-APP_NAME = qy-xray
 BUILD_DIR = bin
-VERSION = 0.1.0
+VERSION = 2.0.0
 LDFLAGS = -s -w -X main.version=$(VERSION)
 
-.PHONY: all build test clean build-all
+.PHONY: all build build-core build-tui test clean build-all
 
 all: build
 
-build:
+build: build-core build-tui
+	@echo "✔ 本地二进制编译完成！"
+
+build-core:
 	@mkdir -p $(BUILD_DIR)
-	CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/$(APP_NAME) ./cmd/qy-xray
-	@echo "✔ 构建完成: $(BUILD_DIR)/$(APP_NAME)"
+	CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-core ./cmd/qy-core
+	@echo "✔ 构建完成: $(BUILD_DIR)/qy-core (Linux 后端守护核心)"
+
+build-tui:
+	@mkdir -p $(BUILD_DIR)
+	CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-tui ./cmd/qy-tui
+	@echo "✔ 构建完成: $(BUILD_DIR)/qy-tui (终端 TUI 客户端)"
 
 test:
 	CGO_ENABLED=0 go test -v ./...
@@ -20,14 +27,14 @@ clean:
 
 build-all:
 	@mkdir -p $(BUILD_DIR)
-	@echo "编译 macOS (arm64)..."
-	GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/$(APP_NAME)-darwin-arm64 ./cmd/qy-xray
-	@echo "编译 macOS (amd64)..."
-	GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/$(APP_NAME)-darwin-amd64 ./cmd/qy-xray
-	@echo "编译 Linux (amd64)..."
-	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/$(APP_NAME)-linux-amd64 ./cmd/qy-xray
-	@echo "编译 Linux (arm64)..."
-	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/$(APP_NAME)-linux-arm64 ./cmd/qy-xray
-	@echo "编译 Windows (amd64)..."
-	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/$(APP_NAME)-windows-amd64.exe ./cmd/qy-xray
-	@echo "✔ 全平台发布物编译完成，输出于 $(BUILD_DIR)/"
+	@echo "=== 正在编译 Linux 生产级 qy-core 后端发布物 ==="
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-core-linux-amd64 ./cmd/qy-core
+	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-core-linux-arm64 ./cmd/qy-core
+
+	@echo "=== 正在编译全平台 qy-tui 客户端发布物 ==="
+	GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-tui-darwin-arm64 ./cmd/qy-tui
+	GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-tui-darwin-amd64 ./cmd/qy-tui
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-tui-linux-amd64 ./cmd/qy-tui
+	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-tui-linux-arm64 ./cmd/qy-tui
+	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-tui-windows-amd64.exe ./cmd/qy-tui
+	@echo "✔ 所有发布物已成功生成至 $(BUILD_DIR)/"

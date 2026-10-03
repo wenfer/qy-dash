@@ -1,89 +1,95 @@
-# QY-XRAY - 终端 Xray 节点与 VPS 自动化管理工具 (TUI)
+# QY-XRAY v2.0 - 节点自动化管理与服务器监控系统
 
-`qy-xray` 是一款专为极客与网络运维打造的高颜值、沉浸式终端用户界面（TUI）管理工具。通过单一静态可执行文件，支持多台 VPS 主机资产管理、多网络栈/NAT 适配、Cloudflare 双栈域名解析自动同步、Xray 节点远程一键部署以及客户端连接快速导出。
-
----
-
-## 🌟 核心特性
-
-1. **多形态网络栈与 NAT 支持**：
-   - `仅 IPv4 (IPv4 Only)`：标准公网 IPv4 主机。
-   - `IPv4 & IPv6 双栈 (Dual-Stack)`：原生双栈公网主机。
-   - `IPv4 NAT (共享 IP)`：支持配置可用端口范围（如 `10000-10020, 10050`），部署时严格进行端口合法性前置拦截。
-   - `仅 IPv6 (IPv6 Only)`：支持纯 IPv6 VPS，并在远程部署时自动注入公共 NAT64 DNS，彻底解决纯 IPv6 主机无法访问 GitHub 的痛点。
-2. **Cloudflare 双栈 DNS 自动绑定**：
-   - 配置 Cloudflare API Token 与主域名。
-   - 部署节点时，系统依据 VPS 真实网络类型自动创建/更新 `A` 记录（IPv4）、`AAAA` 记录（IPv6）或同时写入双栈记录，直连模式解析（`Proxied=false`）。
-3. **自动化 Xray-core 部署（VLESS-Reality）**：
-   - 远程环境自动识别（Debian / Ubuntu / CentOS / Alpine 及 amd64 / arm64 架构）。
-   - 本地自动生成 x25519 密钥对与 ShortId，下发标准 Reality 模板。
-   - 自动纳管 systemd 服务守护，并自动识别 `ufw` / `firewalld` / `iptables` 放行监听端口。
-4. **客户端连接极速导出**：
-   - 自动拼装标准 `vless://` 客户端分享链接，支持快捷键一键复制到剪贴板。
-   - 终端内直接使用 Unicode/UTF-8 字符块渲染高清二维码，手机扫码即可导入。
-5. **安全与零依赖交付**：
-   - VPS 密码、私钥与 Cloudflare API Token 采用 **AES-256-GCM** 落盘加密存储。
-   - 存储采用纯 Go SQLite 实现，**零 CGO 依赖**，全平台单文件绿色运行。
+`QY-XRAY` 是一个面向 VPS 运维与代理协议管理的一站式系统。v2.0 进行了彻底的架构解耦与升级：抽取独立的 **`qy-core` 后端守护进程（仅需在 Linux 服务端以 systemd 方式运行）**，内置**基准 Komari Monitor 的高精度服务器探针引擎**，并同时提供**现代 Web 监控控制台**与**沉浸式 TUI 终端客户端**。
 
 ---
 
-## 🚀 快速开始
+## 🚀 核心架构与功能特性
 
-### 1. 本地构建与运行
+### 1. 架构拓扑 (Core + Web & TUI 双端)
+- **`qy-core`（Linux 服务端守护进程）**：
+  - 承载整个系统的持久化（纯 Go SQLite，零 CGO）、凭据对称加密（AES-256-GCM）。
+  - 提供 RESTful HTTP API 与用于实时指标广播的 WebSocket 管道。
+  - 内嵌轻量现代化 SPA 网页控制台，启动即可通过浏览器访问。
+- **Komari Monitor 级探针引擎 (Probe Engine)**：
+  - **静态/硬件指标**：系统发行版、内核版本、架构、CPU 型号、CPU 核心数、系统已运行时间（Uptime）。
+  - **动态资源占用**：CPU 实时使用率、内存与 Swap（已用/总量/百分比）、根磁盘占用、系统 1/5/15 分钟负载（Load Average）。
+  - **网络与流量（Komari 核心）**：实时上行带宽（KB/s 或 MB/s）、实时下行带宽、历史累计出站与入站流量吞吐、活跃 TCP 连接数。
+  - **免安装 Agent（零侵入）**：直接复用目标 VPS 的 SSH 会话，毫秒级读取 `/proc`，目标机器无需安装任何二进制或守护进程。
+- **双端客户端 (Dual Frontends)**：
+  - **Web 控制台**：卡片式仪表盘、实时网络流量柱状/仪表动效、Xray 节点二维码弹窗、暗色极客 UI。
+  - **TUI 终端客户端 (`qy-tui`)**：使用 Charmbracelet (Bubbletea) 构建，纯键盘驱动，支持秒级快速操作。
+- **Xray 节点与多网络栈/NAT 自动化编排**：
+  - 支持 `仅 IPv4`、`IPv4 & IPv6 双栈`、`IPv4 NAT (端口段白名单)` 及 `仅 IPv6 (NAT64 自动注入)`。
+  - 自动为每个节点配置免证书的 VLESS-Reality 协议并配置 systemd 守护。
+  - 联动 Cloudflare API 自动管理 A 与 AAAA 记录，实现域名双栈智能绑定。
 
-需要 Go 1.22+：
+---
+
+## 🛠️ Linux 服务端一键安装部署
+
+只需在您的 Linux 宿主机上执行安装脚本：
 
 ```bash
-# 编译本地二进制 (输出至 bin/qy-xray)
+# 本地直接安装
+sudo bash scripts/install.sh
+
+# 一键卸载命令
+sudo bash scripts/install.sh uninstall
+```
+
+**脚本自动完成：**
+1. 校验 CPU 架构（支持 `x86_64` 与 `aarch64`）。
+2. 将 `qy-core` 安装至 `/usr/local/bin/qy-core`。
+3. 注册并启动 systemd 系统服务 `/etc/systemd/system/qy-core.service`。
+4. 自动在 UFW 或 Firewalld 防火墙中放行默认 Web 端口 `2026/tcp`。
+5. 服务开机自动启动，奔溃自动重启。
+
+安装成功后即可直接在浏览器中打开：
+👉 `http://<服务器公网IP>:2026`
+
+---
+
+## 💻 本地构建与快速上手
+
+### 1. 编译构建
+```bash
+# 编译本地可执行文件 (输出至 bin/)
 make build
 
-# 启动 TUI 界面
-./bin/qy-xray
-```
-
-### 2. 常用运行选项
-
-```bash
-# 指定自定义数据库文件存储位置
-./bin/qy-xray --db /path/to/my-nodes.db
-
-# 指定主解密密钥 (若未指定，默认使用本机自动生成的安全密钥 ~/.qy-xray/master.key)
-./bin/qy-xray --secret "my-custom-passphrase"
-```
-
-### 3. 全平台交叉编译
-
-通过一条命令为 macOS、Linux 和 Windows 编译全部单文件分发物：
-
-```bash
+# 或一键编译全平台发布物
 make build-all
 ```
 
-输出产物位于 `bin/`：
-- `qy-xray-darwin-arm64` (macOS Apple Silicon M系列)
-- `qy-xray-darwin-amd64` (macOS Intel)
-- `qy-xray-linux-amd64` (Linux x86_64)
-- `qy-xray-linux-arm64` (Linux aarch64)
-- `qy-xray-windows-amd64.exe` (Windows 64位)
+构建输出：
+- `bin/qy-core`：Linux 服务端核心（含 Web 控制台与探针引擎）
+- `bin/qy-tui`：终端 TUI 客户端
+- `bin/qy-core-linux-amd64` / `bin/qy-core-linux-arm64`：生产级 Linux Core 发布包
+- `bin/qy-tui-*`：跨平台（macOS、Linux、Windows）终端客户端
+
+### 2. 运行服务端
+```bash
+# 启动 core 服务端 (监听端口 2026)
+./bin/qy-core --listen :2026 --db ~/.qy-core/qy-core.db
+```
+
+### 3. 运行 TUI 客户端
+```bash
+# 启动 TUI 界面
+./bin/qy-tui
+```
 
 ---
 
-## ⌨️ 快捷键与操作指南
+## 📡 核心 API 端点概览
 
-### 主界面操作
-- `Tab` / `1-3`：在 **[1] 服务器列表**、**[2] Cloudflare 设置**、**[3] 帮助指南** 之间切换。
-- `↑ / ↓` 或 `k / j`：在服务器列表中移动光标。
-- `a`：添加新的 VPS 服务器。
-- `e`：编辑当前光标所在的 VPS 配置。
-- `d`：删除当前 VPS 记录（带防误触确认对话框）。
-- `i`：为选中的 VPS 触发一键自动部署 Xray。
-- `v`：打开全屏终端二维码视图（支持在终端中直接扫码）。
-- `c`：一键将当前节点的客户端分享链接复制到系统剪贴板。
-- `r`：全局刷新，重新执行 TCP 延迟测试与探活。
-- `q`：退出应用程序。
-
-### 部署向导
-1. 在 **[2] Cloudflare 设置** 中填入 Cloudflare API Token（需具备 `Zone.DNS:Edit` 权限）与托管的主域名（如 `example.com`），按 Enter 保存并校验。
-2. 在 **[1] 服务器列表** 中按 `a` 录入 VPS 信息（指定主机、端口、密码与网络类型）。若是 NAT 机器，请填写 NAT 端口段。
-3. 选中该服务器按 `i`，选择端口、子域名与伪装域名，按 Enter 启动全自动安装。
-4. 安装完成后，按 `v` 扫码或按 `c` 复制链接使用！
+| Method | Endpoint | 说明 |
+| :--- | :--- | :--- |
+| `GET` | `/` | 访问内嵌的 Komari 风格 Web 控制台 SPA |
+| `GET` | `/api/v1/overview` | 全网聚合指标（总带宽、总流量、在线主机数） |
+| `GET` | `/api/v1/servers` | 获取所有 VPS 服务器资产列表与最新探针快照 |
+| `POST` | `/api/v1/servers` | 添加 VPS 主机（支持 IPv4/双栈/NAT/IPv6） |
+| `DELETE` | `/api/v1/servers/:id?clean_dns=true` | 删除指定 VPS，支持联动清理 Cloudflare 记录 |
+| `POST` | `/api/v1/servers/:id/deploy` | 远程一键部署 Xray (VLESS-Reality) |
+| `GET/POST` | `/api/v1/settings/cloudflare` | Cloudflare API Token 与主域名配置及校验 |
+| `WS` | `/ws/metrics` | 探针实时推送 WebSocket 管道（全节点秒级广播） |

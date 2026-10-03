@@ -1,0 +1,418 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"qy-xray/internal/cloudflare"
+	"qy-xray/internal/config"
+	"qy-xray/internal/model"
+	"qy-xray/internal/probe"
+	"qy-xray/internal/store"
+	"qy-xray/internal/xray"
+	"qy-xray/web"
+
+	"github.com/gorilla/websocket"
+)
+
+var upgrader = websocket.Upgrader{
+	CheckOrigin: func(r *http.Request) bool {
+		return true // Allow all origins for dev/dashboard access
+	},
+}
+
+// Config represents core server configurations
+type Config struct {
+	ListenAddr string
+	DBPath     string
+	Secret     string
+}
+
+// Server represents the QY-XRAY core backend HTTP/WS service
+type Server struct {
+	cfg          Config
+	serverRepo   *store.ServerRepository
+	nodeRepo     *store.NodeRepository
+	settingsRepo *store.SettingsRepository
+	crypto       *config.CryptoService
+	probeManager *probe.Manager
+	deployer     *xray.DeployOrchestrator
+}
+
+func NewServer(
+	cfg Config,
+	serverRepo *store.ServerRepository,
+	nodeRepo *store.NodeRepository,
+	settingsRepo *store.SettingsRepository,
+	crypto *config.CryptoService,
+	probeManager *probe.Manager,
+) *Server {
+	return &Server{
+		cfg:          cfg,
+		serverRepo:   serverRepo,
+		nodeRepo:     nodeRepo,
+		settingsRepo: settingsRepo,
+		crypto:       crypto,
+		probeManager: probeManager,
+		deployer:     xray.NewDeployOrchestrator(),
+	}
+}
+
+// Router configures and returns the HTTP mux handler
+func (s *Server) Router() http.Handler {
+	mux := http.NewServeMux()
+
+	// REST API Routes
+	mux.HandleFunc("/api/v1/overview", s.handleOverview)
+	mux.HandleFunc("/api/v1/servers", s.handleServers)
+	mux.HandleFunc("/api/v1/servers/", s.handleServerByID)
+	mux.HandleFunc("/api/v1/settings/cloudflare", s.handleCloudflareSettings)
+
+	// WebSocket Routes
+	mux.HandleFunc("/ws/metrics", s.handleWSMetrics)
+
+	// Embedded Static Web Frontend
+	mux.Handle("/", http.FileServer(http.FS(web.FS)))
+
+	return s.corsMiddleware(mux)
+}
+
+func (s *Server) corsMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		if r.Method == "OPTIONS" {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) writeJSON(w http.ResponseWriter, status int, data any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(data)
+}
+
+func (s *Server) writeError(w http.ResponseWriter, status int, msg string) {
+	s.writeJSON(w, status, map[string]string{"error": msg})
+}
+
+// GET /api/v1/overview
+func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+	ov, err := s.probeManager.GetGlobalOverview()
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.writeJSON(w, http.StatusOK, ov)
+}
+
+// GET & POST /api/v1/servers
+func (s *Server) handleServers(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		sws, err := s.probeManager.GetAllServersWithStats()
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if sws == nil {
+			sws = []*model.ServerWithStats{}
+		}
+		s.writeJSON(w, http.StatusOK, sws)
+
+	case http.MethodPost:
+		var req struct {
+			Name         string            `json:"name"`
+			Host         string            `json:"host"`
+			SSHPort      int               `json:"ssh_port"`
+			SSHUser      string            `json:"ssh_user"`
+			AuthType     model.AuthType    `json:"auth_type"`
+			Credential   string            `json:"credential"`
+			NetworkType  model.NetworkType `json:"network_type"`
+			NATPortRange string            `json:"nat_port_range"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			s.writeError(w, http.StatusBadRequest, "解析请求参数失败: "+err.Error())
+			return
+		}
+
+		if req.Name == "" || req.Host == "" || req.Credential == "" {
+			s.writeError(w, http.StatusBadRequest, "服务器别名、主机IP和登录凭据不能为空")
+			return
+		}
+		if req.SSHPort <= 0 {
+			req.SSHPort = 22
+		}
+		if req.SSHUser == "" {
+			req.SSHUser = "root"
+		}
+
+		if req.NetworkType == model.NetworkTypeIPv4NAT {
+			if _, err := model.ParseNATPortRange(req.NATPortRange); err != nil {
+				s.writeError(w, http.StatusBadRequest, "NAT 端口范围格式无效: "+err.Error())
+				return
+			}
+		}
+
+		credEnc, err := s.crypto.EncryptString(req.Credential)
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, "加密凭据失败: "+err.Error())
+			return
+		}
+
+		srv := &model.Server{
+			Name:                   req.Name,
+			Host:                   req.Host,
+			SSHPort:                req.SSHPort,
+			SSHUser:                req.SSHUser,
+			AuthType:               req.AuthType,
+			SSHCredentialEncrypted: credEnc,
+			NetworkType:            req.NetworkType,
+			NATPortRange:           req.NATPortRange,
+			Status:                 model.ServerStatusUnknown,
+		}
+
+		if err := s.serverRepo.Create(srv); err != nil {
+			s.writeError(w, http.StatusInternalServerError, "创建服务器记录失败: "+err.Error())
+			return
+		}
+
+		s.writeJSON(w, http.StatusCreated, srv)
+
+	default:
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+// /api/v1/servers/:id and /api/v1/servers/:id/deploy
+func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimPrefix(r.URL.Path, "/api/v1/servers/")
+	parts := strings.Split(path, "/")
+	serverID := parts[0]
+	if serverID == "" {
+		s.writeError(w, http.StatusBadRequest, "Missing server ID")
+		return
+	}
+
+	// Route: POST /api/v1/servers/:id/deploy
+	if len(parts) >= 2 && parts[1] == "deploy" {
+		s.handleDeploy(w, r, serverID)
+		return
+	}
+
+	switch r.Method {
+	case http.MethodGet:
+		srv, err := s.serverRepo.GetByID(serverID)
+		if err != nil || srv == nil {
+			s.writeError(w, http.StatusNotFound, "Server not found")
+			return
+		}
+		stats := s.probeManager.GetStats(serverID)
+		node, _ := s.nodeRepo.GetByServerID(serverID)
+		s.writeJSON(w, http.StatusOK, model.ServerWithStats{Server: *srv, Stats: stats, Node: node})
+
+	case http.MethodDelete:
+		cleanDNS := r.URL.Query().Get("clean_dns") == "true"
+		if cleanDNS {
+			node, _ := s.nodeRepo.GetByServerID(serverID)
+			cf, _ := s.settingsRepo.GetCloudflare(s.crypto)
+			if node != nil && cf != nil && cf.APIToken != "" && cf.ZoneID != "" {
+				if cfClient, err := cloudflare.NewClient(cf.APIToken); err == nil {
+					ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+					defer cancel()
+					_ = cfClient.DeleteRecord(ctx, cf.ZoneID, node.CFRecordIDV4)
+					_ = cfClient.DeleteRecord(ctx, cf.ZoneID, node.CFRecordIDV6)
+				}
+			}
+		}
+
+		if err := s.serverRepo.Delete(serverID); err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		s.writeJSON(w, http.StatusOK, map[string]string{"message": "Deleted successfully"})
+
+	default:
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "Server not found")
+		return
+	}
+
+	var req struct {
+		Port       int    `json:"port"`
+		DestSNI    string `json:"dest_sni"`
+		Subdomain  string `json:"subdomain"`
+		AutoBindCF bool   `json:"auto_bind_cf"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "Invalid body: "+err.Error())
+		return
+	}
+	if req.Port <= 0 {
+		req.Port = 443
+	}
+
+	rawCred, err := s.crypto.DecryptString(srv.SSHCredentialEncrypted)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "解密凭据失败: "+err.Error())
+		return
+	}
+
+	ctx := context.Background()
+
+	// Optional Cloudflare DNS auto-bind
+	var cfV4, cfV6 string
+	if req.AutoBindCF && req.Subdomain != "" {
+		cf, _ := s.settingsRepo.GetCloudflare(s.crypto)
+		if cf != nil && cf.APIToken != "" && cf.ZoneID != "" {
+			cfClient, err := cloudflare.NewClient(cf.APIToken)
+			if err == nil {
+				res, err := cfClient.SyncDualStackRecord(ctx, cf.ZoneID, req.Subdomain, srv.Host, srv.DetectedIPv6, srv.NetworkType)
+				if err != nil {
+					s.writeError(w, http.StatusInternalServerError, "Cloudflare DNS 同步失败: "+err.Error())
+					return
+				}
+				cfV4 = res.RecordIDV4
+				cfV6 = res.RecordIDV6
+			}
+		}
+	}
+
+	deployRes, err := s.deployer.Deploy(ctx, xray.DeployOptions{
+		Server:        srv,
+		RawCredential: rawCred,
+		Port:          req.Port,
+		Subdomain:     req.Subdomain,
+		DestSNI:       req.DestSNI,
+		CryptoService: s.crypto,
+	})
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "部署失败: "+err.Error())
+		return
+	}
+
+	if deployRes.Node != nil {
+		deployRes.Node.CFRecordIDV4 = cfV4
+		deployRes.Node.CFRecordIDV6 = cfV6
+		_ = s.nodeRepo.Create(deployRes.Node)
+	}
+
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"message":    "Xray 节点部署成功！",
+		"node":       deployRes.Node,
+		"share_link": deployRes.ShareLink,
+	})
+}
+
+// GET & POST /api/v1/settings/cloudflare
+func (s *Server) handleCloudflareSettings(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		cf, err := s.settingsRepo.GetCloudflare(s.crypto)
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		s.writeJSON(w, http.StatusOK, cf)
+
+	case http.MethodPost:
+		var req struct {
+			APIToken string `json:"api_token"`
+			Domain   string `json:"domain"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			s.writeError(w, http.StatusBadRequest, "Invalid body: "+err.Error())
+			return
+		}
+
+		if req.APIToken == "" {
+			s.writeError(w, http.StatusBadRequest, "API Token 不能为空")
+			return
+		}
+
+		cfClient, err := cloudflare.NewClient(req.APIToken)
+		if err != nil {
+			s.writeError(w, http.StatusBadRequest, "初始化 Cloudflare 失败: "+err.Error())
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+
+		if valid, err := cfClient.ValidateToken(ctx); err != nil || !valid {
+			s.writeError(w, http.StatusBadRequest, "Cloudflare Token 校验失败: "+err.Error())
+			return
+		}
+
+		zoneID := ""
+		if req.Domain != "" {
+			zid, err := cfClient.GetZoneID(ctx, req.Domain)
+			if err != nil {
+				s.writeError(w, http.StatusBadRequest, fmt.Sprintf("域名 %s 对应的 Zone 未找到: %v", req.Domain, err))
+				return
+			}
+			zoneID = zid
+		}
+
+		cfg := &model.CloudflareConfig{
+			APIToken: req.APIToken,
+			ZoneID:   zoneID,
+			ZoneName: req.Domain,
+			Domain:   req.Domain,
+		}
+
+		if err := s.settingsRepo.SaveCloudflare(cfg, s.crypto); err != nil {
+			s.writeError(w, http.StatusInternalServerError, "保存 Cloudflare 配置失败: "+err.Error())
+			return
+		}
+
+		s.writeJSON(w, http.StatusOK, map[string]string{
+			"message": "Cloudflare 配置保存成功",
+			"zone_id": zoneID,
+		})
+
+	default:
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+// WebSocket /ws/metrics
+func (s *Server) handleWSMetrics(w http.ResponseWriter, r *http.Request) {
+	conn, err := upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer conn.Close()
+
+	ch := s.probeManager.Subscribe()
+	defer s.probeManager.Unsubscribe(ch)
+
+	for sws := range ch {
+		if err := conn.WriteJSON(sws); err != nil {
+			break
+		}
+	}
+}
