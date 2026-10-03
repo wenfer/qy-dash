@@ -1,0 +1,253 @@
+import React, { useState, useEffect } from 'react';
+import { ServerWithStats, CloudflareConfig } from '../types';
+import { X, Play, Terminal, CheckCircle2, AlertCircle } from 'lucide-react';
+
+interface DeployModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+  item: ServerWithStats | null;
+  cfConfig: CloudflareConfig | null;
+}
+
+export const DeployModal: React.FC<DeployModalProps> = ({
+  isOpen,
+  onClose,
+  onSuccess,
+  item,
+  cfConfig,
+}) => {
+  const [port, setPort] = useState(443);
+  const [sni, setSni] = useState('itunes.apple.com');
+  const [subdomain, setSubdomain] = useState('');
+  const [autoCF, setAutoCF] = useState(true);
+
+  const [deploying, setDeploying] = useState(false);
+  const [deployDone, setDeployDone] = useState(false);
+  const [deploySuccess, setDeploySuccess] = useState(false);
+  const [logs, setLogs] = useState<string[]>([]);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    if (item && isOpen) {
+      const s = item.server;
+      let defaultPort = 443;
+      if (s.network_type === 'ipv4_nat' && s.nat_port_range) {
+        const firstPort = parseInt(s.nat_port_range.split('-')[0].split(',')[0]);
+        if (!isNaN(firstPort)) defaultPort = firstPort;
+      }
+      setPort(defaultPort);
+      setSni('itunes.apple.com');
+
+      if (cfConfig?.domain) {
+        const cleanName = s.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
+        setSubdomain(`${cleanName}.${cfConfig.domain}`);
+      } else {
+        setSubdomain('');
+      }
+
+      setDeploying(false);
+      setDeployDone(false);
+      setDeploySuccess(false);
+      setLogs([]);
+      setErrorMsg('');
+    }
+  }, [item, cfConfig, isOpen]);
+
+  if (!isOpen || !item) return null;
+
+  const handleStartDeploy = async () => {
+    setErrorMsg('');
+    setDeploying(true);
+    setDeployDone(false);
+    setLogs([
+      `[1/6] 准备启动部署任务: ${item.server.name} (${item.server.host})...`,
+      `[2/6] 校验端口 ${port} 与网络栈 (${item.server.network_type})...`,
+    ]);
+
+    try {
+      const res = await fetch(`/api/v1/servers/${item.server.id}/deploy`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          port,
+          dest_sni: sni,
+          subdomain,
+          auto_bind_cf: autoCF,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || '部署任务失败');
+      }
+
+      setLogs((prev) => [
+        ...prev,
+        `[3/6] SSH 握手并检测 Linux 发行版与 CPU 架构...`,
+        `[4/6] 正在下载并解压 Xray-core 二进制...`,
+        `[5/6] 自动生成 x25519 密钥对并下发 Reality 配置...`,
+        `[6/6] 配置 systemd 服务并验证 active (running)...`,
+        `✔ 部署成功！客户端链接已生成。`,
+      ]);
+      setDeploySuccess(true);
+      setDeployDone(true);
+      onSuccess();
+    } catch (err: any) {
+      setLogs((prev) => [...prev, `✖ 部署失败: ${err.message || '未知错误'}`]);
+      setErrorMsg(err.message || '部署失败');
+      setDeploySuccess(false);
+      setDeployDone(true);
+    } finally {
+      setDeploying(false);
+    }
+  };
+
+  const isNAT = item.server.network_type === 'ipv4_nat';
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-xl w-full p-6 shadow-2xl flex flex-col max-h-[90vh]">
+        <div className="flex justify-between items-center mb-4">
+          <div>
+            <h3 className="text-base font-bold text-white flex items-center space-x-2">
+              <Terminal size={17} className="text-sky-400" />
+              <span>部署 Xray 节点 - [{item.server.name}]</span>
+            </h3>
+            <p className="text-[11px] text-slate-400 font-mono mt-0.5">
+              {item.server.host}:{item.server.ssh_port} &bull; {item.server.network_type}
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="text-slate-400 hover:text-white p-1 rounded hover:bg-slate-800 transition"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {errorMsg && (
+          <div className="mb-4 text-xs p-3 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center space-x-2">
+            <AlertCircle size={15} />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        {/* Configuration parameters */}
+        {!deploying && !deployDone && (
+          <div className="space-y-3.5 text-xs mb-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-slate-300 font-medium mb-1">监听与连接端口</label>
+                <input
+                  type="number"
+                  value={port}
+                  onChange={(e) => setPort(parseInt(e.target.value))}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-sky-500"
+                />
+                <p className="text-[11px] text-slate-400 mt-1">
+                  {isNAT
+                    ? `必须在 NAT 端口段内: ${item.server.nat_port_range}`
+                    : '标准 VPS 推荐 443'}
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-slate-300 font-medium mb-1">
+                  Reality 目标伪装域名 (SNI)
+                </label>
+                <input
+                  type="text"
+                  value={sni}
+                  onChange={(e) => setSni(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-sky-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-slate-300 font-medium mb-1">节点绑定的子域名</label>
+              <input
+                type="text"
+                placeholder="例如: hk.example.com (留空则直连IP)"
+                value={subdomain}
+                onChange={(e) => setSubdomain(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-sky-500"
+              />
+            </div>
+
+            <div className="flex items-center space-x-2 pt-1">
+              <input
+                type="checkbox"
+                id="autoCF"
+                checked={autoCF}
+                onChange={(e) => setAutoCF(e.target.checked)}
+                className="w-4 h-4 rounded text-sky-500 bg-slate-950 border-slate-800 focus:ring-0"
+              />
+              <label htmlFor="autoCF" className="text-slate-300 text-xs cursor-pointer">
+                自动在 Cloudflare 同步创建/更新 A 与 AAAA 双栈解析记录 (Proxied=false)
+              </label>
+            </div>
+
+            <button
+              onClick={handleStartDeploy}
+              className="w-full py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-medium text-xs shadow-sm transition flex items-center justify-center space-x-1.5 mt-2"
+            >
+              <Play size={14} />
+              <span>开始远程一键安装部署</span>
+            </button>
+          </div>
+        )}
+
+        {/* Live Terminal Output Console */}
+        {(deploying || deployDone) && (
+          <div className="flex-1 flex flex-col min-h-[260px] overflow-hidden">
+            <div className="bg-black/90 rounded-lg p-3.5 font-mono text-[11px] text-emerald-400 flex-1 overflow-y-auto border border-slate-800 space-y-1 terminal-scroll">
+              {logs.map((line, idx) => (
+                <div
+                  key={idx}
+                  className={
+                    line.startsWith('✖')
+                      ? 'text-rose-400'
+                      : line.startsWith('✔')
+                      ? 'text-emerald-300 font-bold'
+                      : 'text-slate-300'
+                  }
+                >
+                  {line}
+                </div>
+              ))}
+              {deploying && (
+                <div className="text-sky-400 animate-pulse">正在执行远端操作，请稍候...</div>
+              )}
+            </div>
+
+            {deployDone && (
+              <div className="mt-4 flex items-center justify-between">
+                <div className="flex items-center space-x-2 text-xs">
+                  {deploySuccess ? (
+                    <span className="text-emerald-400 flex items-center space-x-1 font-medium">
+                      <CheckCircle2 size={16} />
+                      <span>部署完成，节点已就绪</span>
+                    </span>
+                  ) : (
+                    <span className="text-rose-400 flex items-center space-x-1 font-medium">
+                      <AlertCircle size={16} />
+                      <span>部署未完成，请检查日志</span>
+                    </span>
+                  )}
+                </div>
+                <button
+                  onClick={onClose}
+                  className="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium"
+                >
+                  关闭返回
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

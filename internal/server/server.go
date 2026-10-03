@@ -75,8 +75,8 @@ func (s *Server) Router() http.Handler {
 	// WebSocket Routes
 	mux.HandleFunc("/ws/metrics", s.handleWSMetrics)
 
-	// Embedded Static Web Frontend
-	mux.Handle("/", http.FileServer(http.FS(web.FS)))
+	// Embedded Static React Web Frontend
+	mux.Handle("/", web.Handler())
 
 	return s.corsMiddleware(mux)
 }

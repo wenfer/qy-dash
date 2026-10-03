@@ -4,3 +4,5 @@ bin/
 *.db-shm
 .DS_Store
 master.key
+node_modules/
+web/node_modules/

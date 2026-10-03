@@ -2,28 +2,32 @@ BUILD_DIR = bin
 VERSION = 2.0.0
 LDFLAGS = -s -w -X main.version=$(VERSION)
 
-.PHONY: all build build-core build-tui test clean build-all
+.PHONY: all build build-web build-core build-tui test clean build-all
 
 all: build
 
-build: build-core build-tui
-	@echo "✔ 本地二进制编译完成！"
+build-web:
+	@echo "=== 正在构建 React + TypeScript 前端产物 ==="
+	cd web && npm run build
 
 build-core:
 	@mkdir -p $(BUILD_DIR)
 	CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-core ./cmd/qy-core
-	@echo "✔ 构建完成: $(BUILD_DIR)/qy-core (Linux 后端守护核心)"
+	@echo "✔ 构建完成: $(BUILD_DIR)/qy-core (Linux 后端守护核心，内嵌 React SPA)"
 
 build-tui:
 	@mkdir -p $(BUILD_DIR)
 	CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-tui ./cmd/qy-tui
 	@echo "✔ 构建完成: $(BUILD_DIR)/qy-tui (终端 TUI 客户端)"
 
+build: build-core build-tui
+	@echo "✔ 本地二进制编译完成！"
+
 test:
 	CGO_ENABLED=0 go test -v ./...
 
 clean:
-	rm -rf $(BUILD_DIR)
+	rm -rf $(BUILD_DIR) web/dist
 
 build-all:
 	@mkdir -p $(BUILD_DIR)

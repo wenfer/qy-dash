@@ -1,0 +1,255 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { ServerWithStats, GlobalOverview, CloudflareConfig } from './types';
+import { Header } from './components/Header';
+import { OverviewStats } from './components/OverviewStats';
+import { ServerCard } from './components/ServerCard';
+import { ServerTable } from './components/ServerTable';
+import { ServerModal } from './components/ServerModal';
+import { DeployModal } from './components/DeployModal';
+import { QRCodeModal } from './components/QRCodeModal';
+import { CloudflareModal } from './components/CloudflareModal';
+import { Plus } from 'lucide-react';
+
+export const App: React.FC = () => {
+  const [servers, setServers] = useState<ServerWithStats[]>([]);
+  const [overview, setOverview] = useState<GlobalOverview | null>(null);
+  const [cfConfig, setCfConfig] = useState<CloudflareConfig | null>(null);
+  const [wsConnected, setWsConnected] = useState(false);
+  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const [loading, setLoading] = useState(true);
+
+  // Modal States
+  const [serverModalOpen, setServerModalOpen] = useState(false);
+  const [editingServer, setEditingServer] = useState<ServerWithStats | null>(null);
+
+  const [deployModalOpen, setDeployModalOpen] = useState(false);
+  const [deployingItem, setDeployingItem] = useState<ServerWithStats | null>(null);
+
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [qrItem, setQrItem] = useState<ServerWithStats | null>(null);
+
+  const [cfModalOpen, setCfModalOpen] = useState(false);
+
+  // Data Fetching
+  const fetchAllData = useCallback(async () => {
+    try {
+      const [overviewRes, serversRes, cfRes] = await Promise.all([
+        fetch('/api/v1/overview'),
+        fetch('/api/v1/servers'),
+        fetch('/api/v1/settings/cloudflare'),
+      ]);
+
+      if (overviewRes.ok) {
+        const ovData = await overviewRes.json();
+        setOverview(ovData);
+      }
+      if (serversRes.ok) {
+        const srvData = await serversRes.json();
+        setServers(srvData || []);
+      }
+      if (cfRes.ok) {
+        const cfData = await cfRes.json();
+        setCfConfig(cfData);
+      }
+    } catch (err) {
+      console.error('加载服务端数据失败:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // WebSocket Metrics Stream
+  useEffect(() => {
+    fetchAllData();
+
+    let ws: WebSocket | null = null;
+    let reconnectTimeout: any = null;
+
+    const connectWebSocket = () => {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}/ws/metrics`;
+
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        setWsConnected(true);
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const sws: ServerWithStats = JSON.parse(event.data);
+          setServers((prev) => {
+            const idx = prev.findIndex((x) => x.server.id === sws.server.id);
+            if (idx !== -1) {
+              const updated = [...prev];
+              updated[idx] = sws;
+              return updated;
+            } else {
+              return [...prev, sws];
+            }
+          });
+        } catch (e) {
+          console.error('解析 WebSocket 指标数据失败:', e);
+        }
+      };
+
+      ws.onclose = () => {
+        setWsConnected(false);
+        reconnectTimeout = setTimeout(connectWebSocket, 3000);
+      };
+
+      ws.onerror = () => {
+        setWsConnected(false);
+      };
+    };
+
+    connectWebSocket();
+
+    // Fallback overview polling every 8s
+    const interval = setInterval(fetchAllData, 8000);
+
+    return () => {
+      if (ws) ws.close();
+      clearTimeout(reconnectTimeout);
+      clearInterval(interval);
+    };
+  }, [fetchAllData]);
+
+  // Actions
+  const handleDeploy = (item: ServerWithStats) => {
+    setDeployingItem(item);
+    setDeployModalOpen(true);
+  };
+
+  const handleShowQR = (item: ServerWithStats) => {
+    setQrItem(item);
+    setQrModalOpen(true);
+  };
+
+  const handleEdit = (item: ServerWithStats) => {
+    setEditingServer(item);
+    setServerModalOpen(true);
+  };
+
+  const handleDelete = async (item: ServerWithStats) => {
+    if (!confirm(`确定要彻底删除服务器 [${item.server.name}] 吗？`)) return;
+    try {
+      const res = await fetch(`/api/v1/servers/${item.server.id}?clean_dns=true`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        fetchAllData();
+      } else {
+        alert('删除服务器失败');
+      }
+    } catch (err: any) {
+      alert('网络错误: ' + err.message);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-sky-500/20 selection:text-sky-300">
+      <Header
+        onAddServer={() => {
+          setEditingServer(null);
+          setServerModalOpen(true);
+        }}
+        onOpenCloudflare={() => setCfModalOpen(true)}
+        onRefresh={fetchAllData}
+        viewMode={viewMode}
+        onToggleViewMode={setViewMode}
+        wsConnected={wsConnected}
+      />
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex-1">
+        {/* Top Komari Overview Bar */}
+        <OverviewStats overview={overview} />
+
+        {/* Section Header */}
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center space-x-2">
+            <h2 className="text-sm font-bold text-white tracking-wide">节点状态列表</h2>
+            <span className="text-xs text-slate-400 font-mono">({servers.length} 台主机)</span>
+          </div>
+          <div className="text-[11px] text-slate-400 font-mono">
+            {overview?.timestamp
+              ? `同步时间: ${new Date(overview.timestamp * 1000).toLocaleTimeString()}`
+              : '同步中...'}
+          </div>
+        </div>
+
+        {/* Loading / Empty States */}
+        {loading && servers.length === 0 ? (
+          <div className="py-24 text-center text-slate-500 text-xs">正在连接并加载监控数据...</div>
+        ) : servers.length === 0 ? (
+          <div className="bg-slate-900/50 border border-slate-800/80 rounded-xl p-12 text-center">
+            <div className="text-base font-medium text-slate-300 mb-1">暂无纳管的 VPS 节点</div>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto mb-4">
+              点击下方按钮添加您的第一台 VPS 主机，支持配置 IPv4、双栈、IPv4 NAT 及 IPv6。
+            </p>
+            <button
+              onClick={() => {
+                setEditingServer(null);
+                setServerModalOpen(true);
+              }}
+              className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-medium shadow transition inline-flex items-center space-x-1.5"
+            >
+              <Plus size={14} />
+              <span>添加 VPS 主机</span>
+            </button>
+          </div>
+        ) : viewMode === 'grid' ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {servers.map((item) => (
+              <ServerCard
+                key={item.server.id}
+                item={item}
+                onDeploy={handleDeploy}
+                onShowQR={handleShowQR}
+                onEdit={handleEdit}
+                onDelete={handleDelete}
+              />
+            ))}
+          </div>
+        ) : (
+          <ServerTable
+            items={servers}
+            onDeploy={handleDeploy}
+            onShowQR={handleShowQR}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+          />
+        )}
+      </main>
+
+      {/* Modals */}
+      <ServerModal
+        isOpen={serverModalOpen}
+        onClose={() => setServerModalOpen(false)}
+        onSuccess={fetchAllData}
+        initialServer={editingServer ? editingServer.server : null}
+      />
+
+      <DeployModal
+        isOpen={deployModalOpen}
+        onClose={() => setDeployModalOpen(false)}
+        onSuccess={fetchAllData}
+        item={deployingItem}
+        cfConfig={cfConfig}
+      />
+
+      <QRCodeModal
+        isOpen={qrModalOpen}
+        onClose={() => setQrModalOpen(false)}
+        item={qrItem}
+      />
+
+      <CloudflareModal
+        isOpen={cfModalOpen}
+        onClose={() => setCfModalOpen(false)}
+        onSuccess={(cfg) => setCfConfig(cfg)}
+        initialConfig={cfConfig}
+      />
+    </div>
+  );
+};
