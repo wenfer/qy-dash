@@ -24,12 +24,12 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({ isOpen, onClose, item 
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-md w-full p-6 shadow-2xl relative text-center">
+    <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
+      <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-md w-full p-6 relative text-center">
         <div className="flex justify-between items-center mb-4 text-left">
           <div>
             <h3 className="text-base font-bold text-white">客户端连接与二维码</h3>
-            <p className="text-[11px] text-slate-400 font-mono">{s.name}</p>
+            <p className="text-[11px] text-slate-400">{s.name}</p>
           </div>
           <button
             onClick={onClose}
@@ -40,7 +40,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({ isOpen, onClose, item 
         </div>
 
         {/* QR Code Container */}
-        <div className="bg-white p-4 rounded-xl inline-block shadow-inner mx-auto my-1">
+        <div className="bg-white p-3.5 rounded-md inline-block mx-auto my-1">
           <QRCodeSVG value={link} size={200} level="M" />
         </div>
 
@@ -81,7 +81,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({ isOpen, onClose, item 
           className={`w-full py-2.5 rounded-lg text-xs font-medium transition flex items-center justify-center space-x-1.5 ${
             copied
               ? 'bg-emerald-500 text-white'
-              : 'bg-sky-500 hover:bg-sky-600 text-white shadow-sm'
+              : 'bg-sky-500 hover:bg-sky-600 text-white'
           }`}
         >
           {copied ? (

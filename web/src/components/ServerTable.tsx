@@ -21,7 +21,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   onOpenTTY,
 }) => {
   return (
-    <div className="bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden">
+    <div className="bg-slate-900/80 border border-slate-800 rounded-lg overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-950/70 border-b border-slate-800 text-slate-400 font-medium">
@@ -49,7 +49,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   <td className="py-3 px-4 font-sans font-bold text-white flex items-center space-x-2">
                     <span
                       className={`w-2 h-2 rounded-full ${
-                        isOnline ? 'bg-emerald-400 shadow-sm shadow-emerald-400' : 'bg-rose-500'
+                        isOnline ? 'bg-emerald-400' : 'bg-rose-500'
                       }`}
                     />
                     <span>{s.name}</span>

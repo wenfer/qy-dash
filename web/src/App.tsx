@@ -178,12 +178,16 @@ export const App: React.FC = () => {
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center space-x-2">
             <h2 className="text-sm font-bold text-white tracking-wide">节点状态列表</h2>
-            <span className="text-xs text-slate-400 font-mono">({servers.length} 台主机)</span>
+            <span className="text-xs text-slate-400">({servers.length} 台主机)</span>
           </div>
-          <div className="text-[11px] text-slate-400 font-mono">
-            {overview?.timestamp
-              ? `同步时间: ${new Date(overview.timestamp * 1000).toLocaleTimeString()}`
-              : '同步中...'}
+          <div className="text-[11px] text-slate-400">
+            {overview?.timestamp ? (
+              <>
+                同步时间: <span className="font-mono">{new Date(overview.timestamp * 1000).toLocaleTimeString()}</span>
+              </>
+            ) : (
+              '同步中...'
+            )}
           </div>
         </div>
 
@@ -191,7 +195,7 @@ export const App: React.FC = () => {
         {loading && servers.length === 0 ? (
           <div className="py-24 text-center text-slate-500 text-xs">正在连接并加载监控数据...</div>
         ) : servers.length === 0 ? (
-          <div className="bg-slate-900/50 border border-slate-800/80 rounded-xl p-12 text-center">
+          <div className="bg-slate-900/50 border border-slate-800 rounded-lg p-12 text-center">
             <div className="text-base font-medium text-slate-300 mb-1">暂无纳管的 VPS 节点</div>
             <p className="text-xs text-slate-500 max-w-sm mx-auto mb-4">
               点击下方按钮添加您的第一台 VPS 主机，支持配置 IPv4、双栈、IPv4 NAT 及 IPv6。
@@ -201,7 +205,7 @@ export const App: React.FC = () => {
                 setEditingServer(null);
                 setServerModalOpen(true);
               }}
-              className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-medium shadow transition inline-flex items-center space-x-1.5"
+              className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-medium transition inline-flex items-center space-x-1.5"
             >
               <Plus size={14} />
               <span>添加 VPS 主机</span>

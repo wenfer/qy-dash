@@ -189,9 +189,9 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-2 sm:p-4">
       <div
-        className={`bg-slate-900 border border-slate-800 rounded-xl shadow-2xl flex flex-col transition-all duration-200 overflow-hidden ${
+        className={`bg-slate-900 border border-slate-800 rounded-lg flex flex-col transition-all duration-150 overflow-hidden ${
           isMaximized ? 'w-full h-full' : 'max-w-5xl w-full h-[85vh]'
         }`}
       >
@@ -201,20 +201,20 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
             <span
               className={`w-2 h-2 rounded-full ${
                 status === 'connected'
-                  ? 'bg-emerald-400 animate-pulse'
+                  ? 'bg-emerald-400'
                   : status === 'connecting'
-                  ? 'bg-amber-400 animate-bounce'
+                  ? 'bg-amber-400'
                   : 'bg-rose-500'
               }`}
             />
-            <div className="flex items-center space-x-2 text-xs font-mono">
+            <div className="flex items-center space-x-2 text-xs">
               <span className="text-white font-bold">{item.server.name}</span>
               <span className="text-slate-500">&bull;</span>
-              <span className="text-slate-400">
+              <span className="text-slate-400 font-mono">
                 {item.server.ssh_user}@{item.server.host}:{item.server.ssh_port}
               </span>
             </div>
-            <span className="text-[10px] text-slate-500 font-mono">
+            <span className="text-[10px] text-slate-500">
               ({status === 'connected' ? '在线已连接' : status === 'connecting' ? '正在连接' : '已断开'})
             </span>
           </div>

@@ -94,8 +94,8 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-lg w-full p-6 shadow-2xl relative">
+    <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
+      <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-lg w-full p-6 relative">
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-base font-bold text-white">
             {initialServer ? '编辑 VPS 服务器' : '添加 VPS 服务器'}
@@ -204,9 +204,9 @@ export const ServerModal: React.FC<ServerModalProps> = ({
           </div>
 
           {networkType === 'ipv4_nat' && (
-            <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3">
-              <label className="block text-amber-400 font-medium mb-1">
-                NAT 可用端口范围 (必填)
+            <div className="bg-slate-950/60 border border-slate-800 rounded-lg p-3 space-y-1.5">
+              <label className="block text-slate-300 font-medium">
+                NAT 可用端口范围 <span className="text-rose-400">*</span>
               </label>
               <input
                 type="text"
@@ -214,9 +214,9 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 placeholder="例如: 10000-10020, 10050"
                 value={natPortRange}
                 onChange={(e) => setNatPortRange(e.target.value)}
-                className="w-full bg-slate-950 border border-amber-500/40 rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-amber-400"
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-sky-500"
               />
-              <p className="text-[11px] text-slate-400 mt-1">
+              <p className="text-[11px] text-slate-400">
                 部署 Xray 节点时将强制限制端口必须在上述端口段内。
               </p>
             </div>
@@ -233,7 +233,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
             <button
               type="submit"
               disabled={loading}
-              className="px-5 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-medium shadow-sm transition"
+              className="px-5 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-medium transition"
             >
               {loading ? '正在保存...' : '确认保存'}
             </button>

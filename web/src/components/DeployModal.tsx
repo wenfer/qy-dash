@@ -88,13 +88,13 @@ export const DeployModal: React.FC<DeployModalProps> = ({
         `[4/6] 正在下载并解压 Xray-core 二进制...`,
         `[5/6] 自动生成 x25519 密钥对并下发 Reality 配置...`,
         `[6/6] 配置 systemd 服务并验证 active (running)...`,
-        `✔ 部署成功！客户端链接已生成。`,
+        `[OK] 部署成功！客户端链接已生成。`,
       ]);
       setDeploySuccess(true);
       setDeployDone(true);
       onSuccess();
     } catch (err: any) {
-      setLogs((prev) => [...prev, `✖ 部署失败: ${err.message || '未知错误'}`]);
+      setLogs((prev) => [...prev, `[ERROR] 部署失败: ${err.message || '未知错误'}`]);
       setErrorMsg(err.message || '部署失败');
       setDeploySuccess(false);
       setDeployDone(true);
@@ -106,8 +106,8 @@ export const DeployModal: React.FC<DeployModalProps> = ({
   const isNAT = item.server.network_type === 'ipv4_nat';
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-xl w-full p-6 shadow-2xl flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
+      <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-xl w-full p-6 flex flex-col max-h-[90vh]">
         <div className="flex justify-between items-center mb-4">
           <div>
             <h3 className="text-base font-bold text-white flex items-center space-x-2">
@@ -191,7 +191,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
 
             <button
               onClick={handleStartDeploy}
-              className="w-full py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-medium text-xs shadow-sm transition flex items-center justify-center space-x-1.5 mt-2"
+              className="w-full py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-medium text-xs transition flex items-center justify-center space-x-1.5 mt-2"
             >
               <Play size={14} />
               <span>开始远程一键安装部署</span>
@@ -207,9 +207,9 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                 <div
                   key={idx}
                   className={
-                    line.startsWith('✖')
-                      ? 'text-rose-400'
-                      : line.startsWith('✔')
+                    line.startsWith('[ERROR]')
+                      ? 'text-rose-400 font-bold'
+                      : line.startsWith('[OK]')
                       ? 'text-emerald-300 font-bold'
                       : 'text-slate-300'
                   }
@@ -218,7 +218,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                 </div>
               ))}
               {deploying && (
-                <div className="text-sky-400 animate-pulse">正在执行远端操作，请稍候...</div>
+                <div className="text-sky-400">正在执行远端操作，请稍候...</div>
               )}
             </div>
 

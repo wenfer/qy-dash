@@ -1,5 +1,5 @@
 import React from 'react';
-import { Server, Settings, Plus, RefreshCw, LayoutGrid, List } from 'lucide-react';
+import { Settings, Plus, RefreshCw, LayoutGrid, List, Activity } from 'lucide-react';
 
 interface HeaderProps {
   onAddServer: () => void;
@@ -19,24 +19,24 @@ export const Header: React.FC<HeaderProps> = ({
   wsConnected,
 }) => {
   return (
-    <header className="border-b border-slate-800/80 bg-slate-900/90 backdrop-blur sticky top-0 z-40">
+    <header className="border-b border-slate-800 bg-slate-900 sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Brand */}
         <div className="flex items-center space-x-3">
-          <div className="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 font-bold text-lg">
-            ⚡
+          <div className="w-9 h-9 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-sky-400">
+            <Activity size={18} />
           </div>
           <div>
             <div className="flex items-center space-x-2">
               <span className="text-base font-bold text-white tracking-wide">QY-XRAY</span>
-              <span className="text-[11px] px-1.5 py-0.5 rounded font-mono font-medium bg-sky-500/10 text-sky-400 border border-sky-500/20">
+              <span className="text-[11px] px-1.5 py-0.5 rounded font-medium bg-slate-800 text-slate-300 border border-slate-700">
                 v2.0 Core
               </span>
             </div>
             <div className="text-[11px] text-slate-400 flex items-center space-x-1.5">
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  wsConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                  wsConnected ? 'bg-emerald-400' : 'bg-amber-400'
                 }`}
               />
               <span>{wsConnected ? '探针流已连接' : '正在重连...'}</span>
@@ -93,7 +93,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Add VPS */}
           <button
             onClick={onAddServer}
-            className="px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-xs font-medium text-white shadow-sm shadow-sky-500/20 transition flex items-center space-x-1.5"
+            className="px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-xs font-medium text-white transition flex items-center space-x-1.5"
           >
             <Plus size={14} />
             <span>添加服务器</span>

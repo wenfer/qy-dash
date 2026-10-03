@@ -32,20 +32,20 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
   // Network tag
   let netTypeBadge = (
-    <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">
+    <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700/80">
       IPv4
     </span>
   );
   if (s.network_type === 'dual_stack') {
     netTypeBadge = (
-      <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/20">
+      <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700/80">
         双栈 Dual
       </span>
     );
   } else if (s.network_type === 'ipv4_nat') {
     netTypeBadge = (
       <span
-        className="text-[10px] font-medium px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20"
+        className="text-[10px] font-medium px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700/80"
         title={`允许的 NAT 端口段: ${s.nat_port_range}`}
       >
         NAT ({s.nat_port_range || '未配置'})
@@ -53,7 +53,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
     );
   } else if (s.network_type === 'ipv6_only') {
     netTypeBadge = (
-      <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+      <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700/80">
         仅 IPv6 (NAT64)
       </span>
     );
@@ -65,7 +65,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
     if (node.is_running) {
       xrayBadge = (
         <span className="inline-flex items-center text-xs font-medium px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5 animate-pulse" />
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5" />
           Xray 运行中 ({node.listen_port})
         </span>
       );
@@ -80,14 +80,14 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   }
 
   return (
-    <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 flex flex-col justify-between hover:border-slate-700 transition">
+    <div className="bg-slate-900 border border-slate-800 rounded-lg p-5 flex flex-col justify-between hover:border-slate-700 transition">
       <div>
         {/* Header: Name, Status, Badges */}
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center space-x-2.5">
             <span
-              className={`w-2.5 h-2.5 rounded-full ${
-                isOnline ? 'bg-emerald-400 shadow-sm shadow-emerald-400' : 'bg-rose-500'
+              className={`w-2 h-2 rounded-full ${
+                isOnline ? 'bg-emerald-400' : 'bg-rose-500'
               }`}
             />
             <h3 className="font-bold text-white text-base tracking-wide truncate max-w-[160px]">
@@ -105,8 +105,8 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         </div>
 
         {/* Subtitle: Host, Specs, Uptime */}
-        <div className="text-[11px] text-slate-400 font-mono mb-3.5 flex items-center justify-between border-b border-slate-800/60 pb-2">
-          <span className="truncate max-w-[200px]" title={`${s.host}:${s.ssh_port}`}>
+        <div className="text-[11px] text-slate-400 mb-3.5 flex items-center justify-between border-b border-slate-800/60 pb-2">
+          <span className="font-mono truncate max-w-[200px]" title={`${s.host}:${s.ssh_port}`}>
             {s.host}:{s.ssh_port}
           </span>
           <span>{stats?.os ? `${stats.os} (${stats.arch})` : 'Linux'}</span>
@@ -117,20 +117,20 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           <span className="truncate max-w-[180px]" title={stats?.cpu_model || 'CPU'}>
             {stats?.cpu_model ? `${stats.cpu_model} (${stats.cpu_cores}核)` : '待探针探测'}
           </span>
-          <span className="font-mono">在线: {formatUptime(stats?.uptime_seconds ?? 0)}</span>
+          <span>在线: {formatUptime(stats?.uptime_seconds ?? 0)}</span>
         </div>
 
         {/* Resource Gauges */}
-        <div className="bg-slate-950/60 rounded-lg p-3 border border-slate-800/60 space-y-2.5 mb-3.5">
+        <div className="bg-slate-950/60 rounded-md p-3 border border-slate-800/60 space-y-2.5 mb-3.5">
           {/* CPU Gauge */}
           <div>
             <div className="flex justify-between text-[11px] text-slate-400 mb-1">
               <span>CPU 占用</span>
               <span className="font-mono text-slate-200">{cpuPercent.toFixed(1)}%</span>
             </div>
-            <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+            <div className="w-full bg-slate-800 rounded-sm h-1.5 overflow-hidden">
               <div
-                className={`h-1.5 rounded-full transition-all duration-500 ${cpuBarColor}`}
+                className={`h-1.5 rounded-sm transition-all duration-150 ${cpuBarColor}`}
                 style={{ width: `${Math.min(100, cpuPercent)}%` }}
               />
             </div>
@@ -146,9 +146,9 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 {(stats?.mem_percent ?? 0).toFixed(1)}%
               </span>
             </div>
-            <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+            <div className="w-full bg-slate-800 rounded-sm h-1.5 overflow-hidden">
               <div
-                className="bg-purple-500 h-1.5 rounded-full transition-all duration-500"
+                className="bg-purple-500 h-1.5 rounded-sm transition-all duration-150"
                 style={{ width: `${Math.min(100, stats?.mem_percent ?? 0)}%` }}
               />
             </div>
@@ -164,9 +164,9 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 {(stats?.disk_percent ?? 0).toFixed(1)}%
               </span>
             </div>
-            <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+            <div className="w-full bg-slate-800 rounded-sm h-1.5 overflow-hidden">
               <div
-                className="bg-emerald-500 h-1.5 rounded-full transition-all duration-500"
+                className="bg-emerald-500 h-1.5 rounded-sm transition-all duration-150"
                 style={{ width: `${Math.min(100, stats?.disk_percent ?? 0)}%` }}
               />
             </div>

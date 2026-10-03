@@ -61,7 +61,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
 
       setStatusMsg({
         type: 'success',
-        text: `✔ 验证成功！已关联 Zone ID: ${data.zone_id || '成功'}`,
+        text: `验证成功！已关联 Zone ID: ${data.zone_id || '成功'}`,
       });
       onSuccess(updatedCfg);
     } catch (err: any) {
@@ -75,8 +75,8 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-md w-full p-6 shadow-2xl relative">
+    <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
+      <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-md w-full p-6 relative">
         <div className="flex justify-between items-center mb-4">
           <div>
             <h3 className="text-base font-bold text-white">Cloudflare API 与双栈配置</h3>
@@ -149,7 +149,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
             <button
               type="submit"
               disabled={loading}
-              className="px-5 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-medium shadow-sm transition"
+              className="px-5 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-medium transition"
             >
               {loading ? '正在验证...' : '验证并保存'}
             </button>
