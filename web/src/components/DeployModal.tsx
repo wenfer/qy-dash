@@ -191,7 +191,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
 
             <button
               onClick={handleStartDeploy}
-              className="w-full py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-medium text-xs transition flex items-center justify-center space-x-1.5 mt-2"
+              className="w-full py-2.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white font-medium text-xs transition flex items-center justify-center space-x-1.5 mt-2"
             >
               <Play size={14} />
               <span>开始安装部署 Xray 协议扩展</span>

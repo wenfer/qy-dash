@@ -26,27 +26,27 @@ export function getLatencyBadge(ms: number) {
   if (ms <= 0) {
     return {
       text: '离线',
-      className: 'bg-rose-500/10 text-rose-400 border-rose-500/30',
+      className: 'bg-slate-900 text-rose-400 border-slate-800',
       dotColor: 'bg-rose-500',
     };
   }
   if (ms < 80) {
     return {
       text: `${ms}ms`,
-      className: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+      className: 'bg-slate-900 text-emerald-400 border-slate-800',
       dotColor: 'bg-emerald-400',
     };
   }
   if (ms < 200) {
     return {
       text: `${ms}ms`,
-      className: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
+      className: 'bg-slate-900 text-amber-400 border-slate-800',
       dotColor: 'bg-amber-400',
     };
   }
   return {
     text: `${ms}ms`,
-    className: 'bg-rose-500/10 text-rose-400 border-rose-500/30',
+    className: 'bg-slate-900 text-rose-400 border-slate-800',
     dotColor: 'bg-rose-400',
   };
 }

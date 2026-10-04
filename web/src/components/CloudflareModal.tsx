@@ -94,10 +94,8 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
 
         {statusMsg && (
           <div
-            className={`mb-4 text-xs p-3 rounded-lg flex items-center space-x-2 border ${
-              statusMsg.type === 'success'
-                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+            className={`mb-4 text-xs p-3 rounded-lg flex items-center space-x-2 border border-slate-800 bg-slate-950 ${
+              statusMsg.type === 'success' ? 'text-emerald-400' : 'text-rose-400'
             }`}
           >
             {statusMsg.type === 'success' ? (

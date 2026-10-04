@@ -40,11 +40,13 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   const isOnline = stats?.ssh_reachable ?? false;
   const latencyBadge = getLatencyBadge(stats?.ping_latency_ms ?? -1);
 
-  // CPU progress color
+  // Progress bar colors (sky-500 standard, rose-500 when >80% critical)
   const cpuPercent = stats?.cpu_percent ?? 0;
-  let cpuBarColor = 'bg-sky-500';
-  if (cpuPercent > 80) cpuBarColor = 'bg-rose-500';
-  else if (cpuPercent > 50) cpuBarColor = 'bg-amber-500';
+  const cpuBarColor = cpuPercent > 80 ? 'bg-rose-500' : 'bg-sky-500';
+  const memPercent = stats?.mem_percent ?? 0;
+  const memBarColor = memPercent > 80 ? 'bg-rose-500' : 'bg-sky-500';
+  const diskPercent = stats?.disk_percent ?? 0;
+  const diskBarColor = diskPercent > 80 ? 'bg-rose-500' : 'bg-sky-500';
 
   // Network tag
   let netTypeBadge = (
@@ -127,7 +129,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </div>
             <div className="w-full bg-slate-800 rounded-sm h-1.5 overflow-hidden">
               <div
-                className={`h-1.5 rounded-sm transition-all duration-150 ${cpuBarColor}`}
+                className={`h-1.5 rounded-sm transition-[width] duration-150 ease-out ${cpuBarColor}`}
                 style={{ width: `${Math.min(100, cpuPercent)}%` }}
               />
             </div>
@@ -145,7 +147,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </div>
             <div className="w-full bg-slate-800 rounded-sm h-1.5 overflow-hidden">
               <div
-                className="bg-purple-500 h-1.5 rounded-sm transition-all duration-150"
+                className={`h-1.5 rounded-sm transition-[width] duration-150 ease-out ${memBarColor}`}
                 style={{ width: `${Math.min(100, stats?.mem_percent ?? 0)}%` }}
               />
             </div>
@@ -163,7 +165,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </div>
             <div className="w-full bg-slate-800 rounded-sm h-1.5 overflow-hidden">
               <div
-                className="bg-emerald-500 h-1.5 rounded-sm transition-all duration-150"
+                className={`h-1.5 rounded-sm transition-[width] duration-150 ease-out ${diskBarColor}`}
                 style={{ width: `${Math.min(100, stats?.disk_percent ?? 0)}%` }}
               />
             </div>
