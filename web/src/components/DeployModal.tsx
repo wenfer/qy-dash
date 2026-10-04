@@ -186,7 +186,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                 className="w-4 h-4 rounded text-sky-500 bg-slate-950 border-slate-800 focus:ring-0"
               />
               <label htmlFor="autoCF" className="text-slate-300 text-xs cursor-pointer">
-                自动在 Cloudflare 同步创建/更新 A 与 AAAA 双栈解析记录 (Proxied=false)
+                自动在 Cloudflare 同步创建/更新 A 与 AAAA 解析记录 (Proxied=false)
               </label>
             </div>
 

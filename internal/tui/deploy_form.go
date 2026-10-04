@@ -163,7 +163,7 @@ func (m DeployFormModel) View() string {
 	cfBox := "[  ] 未启用 (请在设置中配置 CF Token)"
 	if m.hasCFSetting {
 		if m.autoBindCF {
-			cfBox = "[✔] 自动创建/更新 Cloudflare A/AAAA 双栈解析记录"
+			cfBox = "[✔] 自动创建/更新 Cloudflare A/AAAA 解析记录"
 		} else {
 			cfBox = "[  ] 自动创建/更新 Cloudflare 解析记录"
 		}

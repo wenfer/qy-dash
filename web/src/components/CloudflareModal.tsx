@@ -80,7 +80,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
       <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-md w-full p-6 relative">
         <div className="flex justify-between items-center mb-4">
           <div>
-            <h3 className="text-base font-bold text-white">Cloudflare API 与双栈配置</h3>
+            <h3 className="text-base font-bold text-white">Cloudflare API 配置</h3>
             <p className="text-[11px] text-slate-400 mt-0.5">
               用于自动化下发 A / AAAA 直连解析记录
             </p>

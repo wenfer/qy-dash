@@ -24,7 +24,7 @@
   - Xray 为可选扩展服务，默认不强制安装；未安装时主机纯监控运行。
   - 支持 `仅 IPv4`、`IPv4 & IPv6 双栈`、`IPv4 NAT (端口段白名单)` 及 `仅 IPv6 (NAT64 自动注入)`。
   - 自动为每个节点配置免证书的 VLESS-Reality 协议并配置 systemd 守护。
-  - 联动 Cloudflare API 自动管理 A 与 AAAA 记录，实现域名双栈智能绑定与随时一键彻底卸载。
+  - 联动 Cloudflare API 自动管理 A 与 AAAA 记录，实现域名智能绑定与随时一键彻底卸载。
 
 ---
 
