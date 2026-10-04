@@ -28,7 +28,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <span className="text-base font-bold text-white tracking-wide">QY-XRAY</span>
+              <h1 className="text-lg font-bold text-white tracking-tight">QY-XRAY</h1>
               <span className="text-[11px] px-1.5 py-0.5 rounded font-medium bg-slate-800 text-slate-300 border border-slate-700">
                 v2.0 Core
               </span>

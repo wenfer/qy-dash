@@ -191,7 +191,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-2 sm:p-4">
       <div
-        className={`bg-slate-900 border border-slate-800 rounded-lg flex flex-col transition-all duration-150 overflow-hidden ${
+        className={`bg-slate-900 border border-slate-800 rounded-lg flex flex-col overflow-hidden ${
           isMaximized ? 'w-full h-full' : 'max-w-5xl w-full h-[85vh]'
         }`}
       >
