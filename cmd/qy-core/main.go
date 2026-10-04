@@ -21,11 +21,44 @@ var (
 )
 
 func main() {
-	listenAddr := flag.String("listen", ":2026", "Web 控制台与 API 监听地址")
-	dbPath := flag.String("db", "", "SQLite 数据库存储路径 (默认 ~/.qy-core/qy-core.db)")
-	secret := flag.String("secret", "", "加密主密钥 (留空则使用本机安全密钥)")
+	defaultListen := os.Getenv("QY_LISTEN")
+	if defaultListen == "" {
+		defaultListen = ":2026"
+	}
+	defaultDB := os.Getenv("QY_DB_PATH")
+	defaultSecret := os.Getenv("QY_SECRET")
+
+	listenAddr := flag.String("listen", defaultListen, "Web 控制台与 API 监听地址 (支持环境变量 QY_LISTEN)")
+	dbPath := flag.String("db", defaultDB, "SQLite 数据库存储路径 (支持环境变量 QY_DB_PATH, 默认 ~/.qy-core/qy-core.db)")
+	secret := flag.String("secret", defaultSecret, "加密主密钥 (支持环境变量 QY_SECRET, 留空则使用本机安全密钥)")
 	probeInterval := flag.Duration("interval", 3*time.Second, "探针采样时间间隔 (默认 3s)")
 	showVer := flag.Bool("v", false, "显示版本号")
+
+	// Read Web Auth from Environment Variables (Docker standard) or flags
+	envUser := os.Getenv("QY_WEB_USER")
+	if envUser == "" {
+		envUser = os.Getenv("ADMIN_USER")
+	}
+	if envUser == "" {
+		envUser = os.Getenv("WEB_USER")
+	}
+	if envUser == "" {
+		envUser = "admin"
+	}
+
+	envPass := os.Getenv("QY_WEB_PASS")
+	if envPass == "" {
+		envPass = os.Getenv("ADMIN_PASS")
+	}
+	if envPass == "" {
+		envPass = os.Getenv("WEB_PASS")
+	}
+	if envPass == "" {
+		envPass = "admin123"
+	}
+
+	webUser := flag.String("user", envUser, "Web 访问用户名 (支持环境变量 QY_WEB_USER)")
+	webPass := flag.String("pass", envPass, "Web 访问密码 (支持环境变量 QY_WEB_PASS)")
 	flag.Parse()
 
 	if *showVer {
@@ -68,6 +101,8 @@ func main() {
 			ListenAddr: *listenAddr,
 			DBPath:     *dbPath,
 			Secret:     *secret,
+			WebUser:    *webUser,
+			WebPass:    *webPass,
 		},
 		serverRepo,
 		nodeRepo,
@@ -88,7 +123,7 @@ func main() {
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
 
 	go func() {
-		fmt.Printf("✔ Web 控制台已启动: http://0.0.0.0%s\n", *listenAddr)
+		fmt.Printf("✔ Web 控制台已启动: http://0.0.0.0%s (管理员: %s)\n", *listenAddr, *webUser)
 		fmt.Printf("✔ 探针采集频率: %v\n", *probeInterval)
 		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			fmt.Fprintf(os.Stderr, "HTTP 服务异常退出: %v\n", err)

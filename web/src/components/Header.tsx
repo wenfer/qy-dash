@@ -1,5 +1,5 @@
 import React from 'react';
-import { Settings, Plus, RefreshCw, LayoutGrid, List, Activity } from 'lucide-react';
+import { Settings, Plus, RefreshCw, LayoutGrid, List, Activity, User, LogOut } from 'lucide-react';
 
 interface HeaderProps {
   onAddServer: () => void;
@@ -8,6 +8,8 @@ interface HeaderProps {
   viewMode: 'grid' | 'table';
   onToggleViewMode: (mode: 'grid' | 'table') => void;
   wsConnected: boolean;
+  username?: string;
+  onLogout: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -17,6 +19,8 @@ export const Header: React.FC<HeaderProps> = ({
   viewMode,
   onToggleViewMode,
   wsConnected,
+  username,
+  onLogout,
 }) => {
   return (
     <header className="border-b border-slate-800 bg-slate-900 sticky top-0 z-40">
@@ -97,6 +101,20 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Plus size={14} />
             <span>添加服务器</span>
+          </button>
+
+          {/* User & Logout */}
+          <div className="h-5 w-[1px] bg-slate-800 mx-1 hidden sm:block" />
+          <div className="hidden md:flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-300 text-xs font-mono">
+            <User size={13} className="text-slate-400" />
+            <span>{username || 'admin'}</span>
+          </div>
+          <button
+            onClick={onLogout}
+            className="p-2 rounded-lg border border-slate-800 bg-slate-900 hover:bg-rose-500/10 hover:border-rose-500/30 text-slate-400 hover:text-rose-400 transition"
+            title="退出登录"
+          >
+            <LogOut size={15} />
           </button>
         </div>
       </div>

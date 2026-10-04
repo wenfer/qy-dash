@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -30,6 +32,8 @@ type Config struct {
 	ListenAddr string
 	DBPath     string
 	Secret     string
+	WebUser    string
+	WebPass    string
 }
 
 // Server represents the QY-XRAY core backend HTTP/WS service
@@ -41,6 +45,7 @@ type Server struct {
 	crypto       *config.CryptoService
 	probeManager *probe.Manager
 	deployer     *xray.DeployOrchestrator
+	authKey      []byte
 }
 
 func NewServer(
@@ -51,6 +56,21 @@ func NewServer(
 	crypto *config.CryptoService,
 	probeManager *probe.Manager,
 ) *Server {
+	if cfg.WebUser == "" {
+		cfg.WebUser = "admin"
+	}
+	if cfg.WebPass == "" {
+		cfg.WebPass = "admin123"
+	}
+
+	authKey := make([]byte, 32)
+	if cfg.Secret != "" {
+		h := sha256.Sum256([]byte("qy-auth-key:" + cfg.Secret))
+		copy(authKey, h[:])
+	} else {
+		_, _ = rand.Read(authKey)
+	}
+
 	return &Server{
 		cfg:          cfg,
 		serverRepo:   serverRepo,
@@ -59,6 +79,7 @@ func NewServer(
 		crypto:       crypto,
 		probeManager: probeManager,
 		deployer:     xray.NewDeployOrchestrator(),
+		authKey:      authKey,
 	}
 }
 
@@ -66,20 +87,25 @@ func NewServer(
 func (s *Server) Router() http.Handler {
 	mux := http.NewServeMux()
 
-	// REST API Routes
+	// Auth Public Routes
+	mux.HandleFunc("/api/v1/auth/login", s.handleAuthLogin)
+	mux.HandleFunc("/api/v1/auth/status", s.handleAuthStatus)
+	mux.HandleFunc("/api/v1/auth/logout", s.handleAuthLogout)
+
+	// REST API Routes (Protected)
 	mux.HandleFunc("/api/v1/overview", s.handleOverview)
 	mux.HandleFunc("/api/v1/servers", s.handleServers)
 	mux.HandleFunc("/api/v1/servers/", s.handleServerByID)
 	mux.HandleFunc("/api/v1/settings/cloudflare", s.handleCloudflareSettings)
 
-	// WebSocket Routes
+	// WebSocket Routes (Protected)
 	mux.HandleFunc("/ws/metrics", s.handleWSMetrics)
 	mux.HandleFunc("/ws/tty", s.handleWSTTY)
 
-	// Embedded Static React Web Frontend
+	// Embedded Static React Web Frontend (Public, handles client routing)
 	mux.Handle("/", web.Handler())
 
-	return s.corsMiddleware(mux)
+	return s.corsMiddleware(s.authMiddleware(mux))
 }
 
 func (s *Server) corsMiddleware(next http.Handler) http.Handler {

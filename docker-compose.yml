@@ -1,0 +1,19 @@
+services:
+  qy-xray:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: qy-xray
+    restart: unless-stopped
+    ports:
+      - "2026:2026"
+    environment:
+      # Web 控制台登录认证凭据 (通过 Docker 环境变量配置)
+      - QY_WEB_USER=admin
+      - QY_WEB_PASS=admin123
+      # 数据库存储路径 (挂载到 /data 卷)
+      - QY_DB_PATH=/data/qy-xray.db
+      # 加密主密钥 (可选，留空则自动生成并持久化)
+      - QY_SECRET=
+    volumes:
+      - ./data:/data

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CloudflareConfig } from '../types';
 import { X, CheckCircle2, AlertCircle } from 'lucide-react';
+import { apiFetch } from '../utils/api';
 
 interface CloudflareModalProps {
   isOpen: boolean;
@@ -38,7 +39,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
     setStatusMsg(null);
 
     try {
-      const res = await fetch('/api/v1/settings/cloudflare', {
+      const res = await apiFetch('/api/v1/settings/cloudflare', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

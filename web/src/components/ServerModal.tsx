@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Server, NetworkType } from '../types';
 import { X } from 'lucide-react';
+import { apiFetch } from '../utils/api';
 
 interface ServerModalProps {
   isOpen: boolean;
@@ -73,7 +74,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
         nat_port_range: natPortRange,
       };
 
-      const res = await fetch('/api/v1/servers', {
+      const res = await apiFetch('/api/v1/servers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

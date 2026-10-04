@@ -4,6 +4,7 @@ import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import { X, Maximize2, Minimize2, RefreshCw, Trash2 } from 'lucide-react';
+import { getWsUrl } from '../utils/api';
 
 interface TerminalModalProps {
   isOpen: boolean;
@@ -68,10 +69,9 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
     }, 50);
 
     // 2. Connect WebSocket
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const cols = term.cols || 120;
     const rows = term.rows || 36;
-    const wsUrl = `${protocol}//${window.location.host}/ws/tty?server_id=${item.server.id}&cols=${cols}&rows=${rows}`;
+    const wsUrl = getWsUrl('/ws/tty', { server_id: item.server.id, cols, rows });
 
     const ws = new WebSocket(wsUrl);
     ws.binaryType = 'arraybuffer';

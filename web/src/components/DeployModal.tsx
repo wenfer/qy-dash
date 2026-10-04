@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ServerWithStats, CloudflareConfig } from '../types';
 import { X, Play, Terminal, CheckCircle2, AlertCircle } from 'lucide-react';
+import { apiFetch } from '../utils/api';
 
 interface DeployModalProps {
   isOpen: boolean;
@@ -66,7 +67,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
     ]);
 
     try {
-      const res = await fetch(`/api/v1/servers/${item.server.id}/deploy`, {
+      const res = await apiFetch(`/api/v1/servers/${item.server.id}/deploy`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -74,8 +74,52 @@ func TestServerRESTEndpoints(t *testing.T) {
 		t.Fatalf("expected page to contain QY-XRAY title")
 	}
 
-	// 2. Test GET /api/v1/overview
+	// 2. Test unauthenticated request -> 401
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/overview", nil)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 Unauthorized for unauthenticated overview, got %d", w.Code)
+	}
+
+	// 3. Test Login with invalid credentials -> 401
+	badLoginPayload, _ := json.Marshal(map[string]string{"username": "admin", "password": "wrongpassword"})
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(badLoginPayload))
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for bad login, got %d", w.Code)
+	}
+
+	// 4. Test Login with valid credentials -> 200 with Token
+	loginPayload, _ := json.Marshal(map[string]string{"username": "admin", "password": "admin123"})
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(loginPayload))
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK for login, got %d: %s", w.Code, w.Body.String())
+	}
+
+	var loginResp struct {
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &loginResp); err != nil || loginResp.Token == "" {
+		t.Fatalf("failed to parse login token: %v", err)
+	}
+	token := loginResp.Token
+
+	// 5. Test Auth Status
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/auth/status", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK for auth status, got %d", w.Code)
+	}
+
+	// 6. Test GET /api/v1/overview with Token
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/overview", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
 	w = httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
@@ -90,7 +134,7 @@ func TestServerRESTEndpoints(t *testing.T) {
 		t.Fatalf("expected 0 servers initially, got %d", ov.TotalServers)
 	}
 
-	// 3. Test POST /api/v1/servers (Create IPv4 NAT Server)
+	// 7. Test POST /api/v1/servers (Create IPv4 NAT Server)
 	createPayload := map[string]any{
 		"name":           "JP-NAT-Test",
 		"host":           "103.1.2.3",
@@ -104,6 +148,7 @@ func TestServerRESTEndpoints(t *testing.T) {
 	bodyBytes, _ := json.Marshal(createPayload)
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/servers", bytes.NewReader(bodyBytes))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
 	w = httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
 
@@ -119,8 +164,9 @@ func TestServerRESTEndpoints(t *testing.T) {
 		t.Fatalf("unexpected server data: %+v", createdServer)
 	}
 
-	// 4. Test GET /api/v1/servers
+	// 8. Test GET /api/v1/servers
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/servers", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
 	w = httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
@@ -135,8 +181,9 @@ func TestServerRESTEndpoints(t *testing.T) {
 		t.Fatalf("expected 1 server, got %d", len(list))
 	}
 
-	// 5. Test DELETE /api/v1/servers/:id
+	// 9. Test DELETE /api/v1/servers/:id
 	req = httptest.NewRequest(http.MethodDelete, "/api/v1/servers/"+createdServer.ID, nil)
+	req.Header.Set("Authorization", "Bearer "+token)
 	w = httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
@@ -145,6 +192,7 @@ func TestServerRESTEndpoints(t *testing.T) {
 
 	// Verify server was removed
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/servers", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
 	w = httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
 	var emptyList []*model.ServerWithStats
@@ -178,6 +226,7 @@ func TestXrayExtensionEndpoints(t *testing.T) {
 	defer cleanup()
 
 	handler := srv.Router()
+	token := srv.GenerateAuthToken("admin", time.Hour)
 
 	// 1. Create a server
 	srvRecord := &model.Server{
@@ -196,6 +245,7 @@ func TestXrayExtensionEndpoints(t *testing.T) {
 	// 2. Action when node not installed -> 404
 	body, _ := json.Marshal(map[string]string{"action": "start"})
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/servers/"+srvRecord.ID+"/xray/action", bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+token)
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
 	if w.Code != http.StatusNotFound {
@@ -204,6 +254,7 @@ func TestXrayExtensionEndpoints(t *testing.T) {
 
 	// 3. Uninstall when node not installed -> 404
 	req = httptest.NewRequest(http.MethodDelete, "/api/v1/servers/"+srvRecord.ID+"/xray", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
 	w = httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
 	if w.Code != http.StatusNotFound {
@@ -234,6 +285,7 @@ func TestXrayExtensionEndpoints(t *testing.T) {
 
 	// 5. Test Uninstall (DELETE /api/v1/servers/:id/xray)
 	req = httptest.NewRequest(http.MethodDelete, "/api/v1/servers/"+srvRecord.ID+"/xray", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
 	w = httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {

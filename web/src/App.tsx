@@ -9,9 +9,15 @@ import { DeployModal } from './components/DeployModal';
 import { QRCodeModal } from './components/QRCodeModal';
 import { CloudflareModal } from './components/CloudflareModal';
 import { TerminalModal } from './components/TerminalModal';
+import { LoginModal } from './components/LoginModal';
+import { apiFetch, getWsUrl, checkAuth, logout } from './utils/api';
 import { Plus } from 'lucide-react';
 
 export const App: React.FC = () => {
+  // Auth state: null means verifying on startup, false means logged out, true means authenticated
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const [username, setUsername] = useState<string>('admin');
+
   const [servers, setServers] = useState<ServerWithStats[]>([]);
   const [overview, setOverview] = useState<GlobalOverview | null>(null);
   const [cfConfig, setCfConfig] = useState<CloudflareConfig | null>(null);
@@ -34,13 +40,42 @@ export const App: React.FC = () => {
   const [terminalModalOpen, setTerminalModalOpen] = useState(false);
   const [terminalItem, setTerminalItem] = useState<ServerWithStats | null>(null);
 
+  // Check auth status on mount
+  useEffect(() => {
+    let mounted = true;
+
+    const verify = async () => {
+      const res = await checkAuth();
+      if (!mounted) return;
+      if (res.authenticated) {
+        setIsAuthenticated(true);
+        if (res.username) setUsername(res.username);
+      } else {
+        setIsAuthenticated(false);
+      }
+    };
+
+    verify();
+
+    const handleUnauthorized = () => {
+      setIsAuthenticated(false);
+    };
+    window.addEventListener('qy-auth-unauthorized', handleUnauthorized);
+
+    return () => {
+      mounted = false;
+      window.removeEventListener('qy-auth-unauthorized', handleUnauthorized);
+    };
+  }, []);
+
   // Data Fetching
   const fetchAllData = useCallback(async () => {
+    if (!isAuthenticated) return;
     try {
       const [overviewRes, serversRes, cfRes] = await Promise.all([
-        fetch('/api/v1/overview'),
-        fetch('/api/v1/servers'),
-        fetch('/api/v1/settings/cloudflare'),
+        apiFetch('/api/v1/overview'),
+        apiFetch('/api/v1/servers'),
+        apiFetch('/api/v1/settings/cloudflare'),
       ]);
 
       if (overviewRes.ok) {
@@ -60,19 +95,19 @@ export const App: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isAuthenticated]);
 
   // WebSocket Metrics Stream
   useEffect(() => {
+    if (!isAuthenticated) return;
+
     fetchAllData();
 
     let ws: WebSocket | null = null;
     let reconnectTimeout: any = null;
 
     const connectWebSocket = () => {
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws/metrics`;
-
+      const wsUrl = getWsUrl('/ws/metrics');
       ws = new WebSocket(wsUrl);
 
       ws.onopen = () => {
@@ -117,7 +152,7 @@ export const App: React.FC = () => {
       clearTimeout(reconnectTimeout);
       clearInterval(interval);
     };
-  }, [fetchAllData]);
+  }, [isAuthenticated, fetchAllData]);
 
   // Actions
   const handleDeploy = (item: ServerWithStats) => {
@@ -143,7 +178,7 @@ export const App: React.FC = () => {
   const handleDelete = async (item: ServerWithStats) => {
     if (!confirm(`确定要彻底删除服务器 [${item.server.name}] 吗？`)) return;
     try {
-      const res = await fetch(`/api/v1/servers/${item.server.id}?clean_dns=true`, {
+      const res = await apiFetch(`/api/v1/servers/${item.server.id}?clean_dns=true`, {
         method: 'DELETE',
       });
       if (res.ok) {
@@ -158,7 +193,7 @@ export const App: React.FC = () => {
 
   const handleToggleXray = async (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => {
     try {
-      const res = await fetch(`/api/v1/servers/${item.server.id}/xray/action`, {
+      const res = await apiFetch(`/api/v1/servers/${item.server.id}/xray/action`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action }),
@@ -182,7 +217,7 @@ export const App: React.FC = () => {
       return;
     }
     try {
-      const res = await fetch(`/api/v1/servers/${item.server.id}/xray`, {
+      const res = await apiFetch(`/api/v1/servers/${item.server.id}/xray`, {
         method: 'DELETE',
       });
       const data = await res.json();
@@ -194,6 +229,21 @@ export const App: React.FC = () => {
       alert(`卸载 Xray 扩展失败: ${err.message}`);
     }
   };
+
+  const handleLogout = async () => {
+    await logout();
+    setIsAuthenticated(false);
+    setServers([]);
+    setOverview(null);
+  };
+
+  if (isAuthenticated === null) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-500 text-xs">
+        正在检查系统凭据...
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-sky-500/20 selection:text-sky-300">
@@ -207,6 +257,8 @@ export const App: React.FC = () => {
         viewMode={viewMode}
         onToggleViewMode={setViewMode}
         wsConnected={wsConnected}
+        username={username}
+        onLogout={handleLogout}
       />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex-1">
@@ -244,7 +296,7 @@ export const App: React.FC = () => {
                 setEditingServer(null);
                 setServerModalOpen(true);
               }}
-              className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-medium transition inline-flex items-center space-x-1.5"
+              className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-medium transition inline-flex items-center space-x-1.5 cursor-pointer"
             >
               <Plus size={14} />
               <span>添加 VPS 主机</span>
@@ -281,6 +333,14 @@ export const App: React.FC = () => {
       </main>
 
       {/* Modals */}
+      <LoginModal
+        isOpen={isAuthenticated === false}
+        onLoginSuccess={(user) => {
+          setUsername(user);
+          setIsAuthenticated(true);
+        }}
+      />
+
       <ServerModal
         isOpen={serverModalOpen}
         onClose={() => setServerModalOpen(false)}
