@@ -172,3 +172,77 @@ func TestProbeManagerOverview(t *testing.T) {
 		t.Fatalf("overview should not be nil")
 	}
 }
+
+func TestXrayExtensionEndpoints(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	handler := srv.Router()
+
+	// 1. Create a server
+	srvRecord := &model.Server{
+		Name:                   "Test-Server",
+		Host:                   "127.0.0.1",
+		SSHPort:                22,
+		AuthType:               model.AuthTypePassword,
+		SSHCredentialEncrypted: []byte("encrypted"),
+		NetworkType:            model.NetworkTypeIPv4Only,
+		Status:                 model.ServerStatusOnline,
+	}
+	if err := srv.serverRepo.Create(srvRecord); err != nil {
+		t.Fatalf("failed to create server: %v", err)
+	}
+
+	// 2. Action when node not installed -> 404
+	body, _ := json.Marshal(map[string]string{"action": "start"})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/servers/"+srvRecord.ID+"/xray/action", bytes.NewReader(body))
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for action when node not installed, got %d", w.Code)
+	}
+
+	// 3. Uninstall when node not installed -> 404
+	req = httptest.NewRequest(http.MethodDelete, "/api/v1/servers/"+srvRecord.ID+"/xray", nil)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for delete when node not installed, got %d", w.Code)
+	}
+
+	// 4. Manually insert node
+	dummyNode := &model.XrayNode{
+		ServerID:            srvRecord.ID,
+		Protocol:            model.ProtocolVLESSReality,
+		ListenPort:          443,
+		UUID:                "11111111-2222-3333-4444-555555555555",
+		ServerName:          "itunes.apple.com",
+		PublicKey:           "pubkey",
+		PrivateKeyEncrypted: []byte("privkey"),
+		ShortID:             "1234abcd",
+		IsRunning:           true,
+	}
+	if err := srv.nodeRepo.Create(dummyNode); err != nil {
+		t.Fatalf("failed to create dummy node: %v", err)
+	}
+
+	// Verify node exists
+	node, err := srv.nodeRepo.GetByServerID(srvRecord.ID)
+	if err != nil || node == nil {
+		t.Fatalf("expected node to exist")
+	}
+
+	// 5. Test Uninstall (DELETE /api/v1/servers/:id/xray)
+	req = httptest.NewRequest(http.MethodDelete, "/api/v1/servers/"+srvRecord.ID+"/xray", nil)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK for uninstall, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// Verify node was removed from DB
+	nodeAfter, err := srv.nodeRepo.GetByServerID(srvRecord.ID)
+	if err == nil && nodeAfter != nil {
+		t.Fatalf("expected node to be deleted from DB after uninstall")
+	}
+}

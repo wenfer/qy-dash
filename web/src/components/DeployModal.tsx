@@ -112,10 +112,10 @@ export const DeployModal: React.FC<DeployModalProps> = ({
           <div>
             <h3 className="text-base font-bold text-white flex items-center space-x-2">
               <Terminal size={17} className="text-sky-400" />
-              <span>部署 Xray 节点 - [{item.server.name}]</span>
+              <span>安装 Xray 协议扩展 - [{item.server.name}]</span>
             </h3>
-            <p className="text-[11px] text-slate-400 font-mono mt-0.5">
-              {item.server.host}:{item.server.ssh_port} &bull; {item.server.network_type}
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              可选扩展服务 &bull; 支持随时彻底卸载 &bull; 目标主机: <span className="font-mono">{item.server.host}:{item.server.ssh_port}</span>
             </p>
           </div>
           <button
@@ -194,7 +194,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
               className="w-full py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-medium text-xs transition flex items-center justify-center space-x-1.5 mt-2"
             >
               <Play size={14} />
-              <span>开始远程一键安装部署</span>
+              <span>开始安装部署 Xray 协议扩展</span>
             </button>
           </div>
         )}

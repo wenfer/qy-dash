@@ -156,6 +156,45 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleToggleXray = async (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => {
+    try {
+      const res = await fetch(`/api/v1/servers/${item.server.id}/xray/action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || '执行操作失败');
+      }
+      fetchAllData();
+    } catch (err: any) {
+      alert(`Xray 服务操作 [${action}] 失败: ${err.message}`);
+    }
+  };
+
+  const handleUninstallXray = async (item: ServerWithStats) => {
+    if (
+      !confirm(
+        `确定要彻底卸载主机 [${item.server.name}] 上的 Xray 扩展服务吗？\n\n此操作将远程停止并清除 Xray 服务、删除配置文件，并同步清理关联的 Cloudflare DNS 解析。主机将恢复为纯探针监控状态。`
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await fetch(`/api/v1/servers/${item.server.id}/xray`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || '卸载失败');
+      }
+      fetchAllData();
+    } catch (err: any) {
+      alert(`卸载 Xray 扩展失败: ${err.message}`);
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-sky-500/20 selection:text-sky-300">
       <Header
@@ -222,6 +261,8 @@ export const App: React.FC = () => {
                 onEdit={handleEdit}
                 onDelete={handleDelete}
                 onOpenTTY={handleOpenTTY}
+                onToggleXray={handleToggleXray}
+                onUninstallXray={handleUninstallXray}
               />
             ))}
           </div>
@@ -233,6 +274,8 @@ export const App: React.FC = () => {
             onEdit={handleEdit}
             onDelete={handleDelete}
             onOpenTTY={handleOpenTTY}
+            onToggleXray={handleToggleXray}
+            onUninstallXray={handleUninstallXray}
           />
         )}
       </main>

@@ -249,9 +249,60 @@ systemctl restart xray
 		LastDeployedAt:      &now,
 	}
 
-	log("🎉 Xray 节点部署成功完成！")
+	log("✔ Xray 扩展部署成功完成！")
 	return &DeployResult{
 		Node:      node,
 		ShareLink: shareLink,
 	}, nil
+}
+
+// Uninstall removes the Xray service, binaries, and configurations from the remote host
+func (d *DeployOrchestrator) Uninstall(ctx context.Context, server *model.Server, rawCredential string) error {
+	client, err := ssh.Dial(server, rawCredential, 12*time.Second)
+	if err != nil {
+		return fmt.Errorf("SSH 连接失败: %w", err)
+	}
+	defer client.Close()
+
+	uninstallScript := `
+systemctl stop xray >/dev/null 2>&1 || true
+systemctl disable xray >/dev/null 2>&1 || true
+rm -f /etc/systemd/system/xray.service
+systemctl daemon-reload >/dev/null 2>&1 || true
+rm -rf /etc/xray
+rm -f /usr/local/bin/xray
+`
+	_, _, err = client.Run(uninstallScript)
+	if err != nil {
+		return fmt.Errorf("执行远程卸载脚本失败: %w", err)
+	}
+	return nil
+}
+
+// ControlService controls the remote Xray systemd service ("start", "stop", "restart")
+func (d *DeployOrchestrator) ControlService(ctx context.Context, server *model.Server, rawCredential string, action string) (bool, error) {
+	client, err := ssh.Dial(server, rawCredential, 12*time.Second)
+	if err != nil {
+		return false, fmt.Errorf("SSH 连接失败: %w", err)
+	}
+	defer client.Close()
+
+	var cmd string
+	switch action {
+	case "start":
+		cmd = "systemctl start xray && systemctl is-active xray"
+	case "stop":
+		cmd = "systemctl stop xray"
+	case "restart":
+		cmd = "systemctl restart xray && systemctl is-active xray"
+	default:
+		return false, fmt.Errorf("不支持的控制指令: %s", action)
+	}
+
+	out, _, err := client.Run(cmd)
+	if action == "stop" {
+		return false, err
+	}
+	isActive := strings.TrimSpace(out) == "active"
+	return isActive, err
 }

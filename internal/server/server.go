@@ -213,6 +213,25 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Route: /api/v1/servers/:id/xray/*
+	if len(parts) >= 2 && parts[1] == "xray" {
+		if len(parts) >= 3 {
+			switch parts[2] {
+			case "deploy":
+				s.handleDeploy(w, r, serverID)
+				return
+			case "action":
+				s.handleXrayAction(w, r, serverID)
+				return
+			}
+		} else {
+			if r.Method == http.MethodDelete {
+				s.handleXrayUninstall(w, r, serverID)
+				return
+			}
+		}
+	}
+
 	switch r.Method {
 	case http.MethodGet:
 		srv, err := s.serverRepo.GetByID(serverID)
@@ -318,13 +337,120 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 	if deployRes.Node != nil {
 		deployRes.Node.CFRecordIDV4 = cfV4
 		deployRes.Node.CFRecordIDV6 = cfV6
+		_ = s.nodeRepo.DeleteByServerID(serverID)
 		_ = s.nodeRepo.Create(deployRes.Node)
 	}
 
 	s.writeJSON(w, http.StatusOK, map[string]any{
-		"message":    "Xray 节点部署成功！",
+		"message":    "Xray 扩展服务部署成功！",
 		"node":       deployRes.Node,
 		"share_link": deployRes.ShareLink,
+	})
+}
+
+func (s *Server) handleXrayAction(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	var req struct {
+		Action string `json:"action"` // "start", "stop", "restart"
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "解析参数失败: "+err.Error())
+		return
+	}
+	if req.Action != "start" && req.Action != "stop" && req.Action != "restart" {
+		s.writeError(w, http.StatusBadRequest, "未知的控制指令，仅支持: start, stop, restart")
+		return
+	}
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "服务器不存在")
+		return
+	}
+
+	node, err := s.nodeRepo.GetByServerID(serverID)
+	if err != nil || node == nil {
+		s.writeError(w, http.StatusNotFound, "该服务器尚未启用 Xray 扩展")
+		return
+	}
+
+	rawCred, err := s.crypto.DecryptString(srv.SSHCredentialEncrypted)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "解密凭据失败: "+err.Error())
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+
+	isActive, err := s.deployer.ControlService(ctx, srv, rawCred, req.Action)
+	if err != nil && req.Action != "stop" {
+		s.writeError(w, http.StatusInternalServerError, "执行服务控制失败: "+err.Error())
+		return
+	}
+
+	node.IsRunning = isActive
+	_ = s.nodeRepo.Update(node)
+
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"message":    fmt.Sprintf("Xray 扩展服务 [%s] 指令执行完成", req.Action),
+		"is_running": isActive,
+	})
+}
+
+func (s *Server) handleXrayUninstall(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodDelete {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "服务器不存在")
+		return
+	}
+
+	node, err := s.nodeRepo.GetByServerID(serverID)
+	if err != nil || node == nil {
+		s.writeError(w, http.StatusNotFound, "该服务器尚未安装 Xray 扩展")
+		return
+	}
+
+	// 1. Clean Cloudflare DNS if configured
+	cf, _ := s.settingsRepo.GetCloudflare(s.crypto)
+	if cf != nil && cf.APIToken != "" && cf.ZoneID != "" {
+		if cfClient, err := cloudflare.NewClient(cf.APIToken); err == nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+			defer cancel()
+			if node.CFRecordIDV4 != "" {
+				_ = cfClient.DeleteRecord(ctx, cf.ZoneID, node.CFRecordIDV4)
+			}
+			if node.CFRecordIDV6 != "" {
+				_ = cfClient.DeleteRecord(ctx, cf.ZoneID, node.CFRecordIDV6)
+			}
+		}
+	}
+
+	// 2. SSH into host and run uninstall script
+	rawCred, err := s.crypto.DecryptString(srv.SSHCredentialEncrypted)
+	if err == nil && rawCred != "" {
+		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+		defer cancel()
+		_ = s.deployer.Uninstall(ctx, srv, rawCred)
+	}
+
+	// 3. Remove node from database
+	if err := s.nodeRepo.DeleteByServerID(serverID); err != nil {
+		s.writeError(w, http.StatusInternalServerError, "删除本地节点数据失败: "+err.Error())
+		return
+	}
+
+	s.writeJSON(w, http.StatusOK, map[string]string{
+		"message": "Xray 扩展服务已彻底卸载并清理远端配置与关联解析",
 	})
 }
 

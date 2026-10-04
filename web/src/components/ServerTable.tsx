@@ -1,7 +1,16 @@
 import React from 'react';
 import { ServerWithStats } from '../types';
 import { formatBytes, formatSpeed, getLatencyBadge } from '../utils/format';
-import { QrCode, Play, Edit2, Trash2, SquareTerminal } from 'lucide-react';
+import {
+  QrCode,
+  Play,
+  Pause,
+  RotateCw,
+  Edit2,
+  Trash2,
+  SquareTerminal,
+  Plus,
+} from 'lucide-react';
 
 interface ServerTableProps {
   items: ServerWithStats[];
@@ -10,6 +19,8 @@ interface ServerTableProps {
   onEdit: (item: ServerWithStats) => void;
   onDelete: (item: ServerWithStats) => void;
   onOpenTTY: (item: ServerWithStats) => void;
+  onToggleXray: (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => void;
+  onUninstallXray: (item: ServerWithStats) => void;
 }
 
 export const ServerTable: React.FC<ServerTableProps> = ({
@@ -19,6 +30,8 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   onEdit,
   onDelete,
   onOpenTTY,
+  onToggleXray,
+  onUninstallXray,
 }) => {
   return (
     <div className="bg-slate-900/80 border border-slate-800 rounded-lg overflow-hidden">
@@ -34,7 +47,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
               <th className="py-3 px-4">CPU</th>
               <th className="py-3 px-4">内存</th>
               <th className="py-3 px-4">网络带宽 (出/入)</th>
-              <th className="py-3 px-4">Xray 状态</th>
+              <th className="py-3 px-4">扩展: Xray 服务</th>
               <th className="py-3 px-4 text-right">操作</th>
             </tr>
           </thead>
@@ -93,17 +106,30 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   </td>
                   <td className="py-3 px-4 font-sans">
                     {node ? (
-                      node.is_running ? (
-                        <span className="text-emerald-400 text-xs">● 运行中 ({node.listen_port})</span>
-                      ) : (
-                        <span className="text-rose-400 text-xs">○ 停止</span>
-                      )
+                      <div className="flex items-center space-x-1.5">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            node.is_running ? 'bg-emerald-400' : 'bg-slate-500'
+                          }`}
+                        />
+                        <span
+                          className={`text-xs ${
+                            node.is_running ? 'text-emerald-400' : 'text-slate-400'
+                          }`}
+                        >
+                          {node.is_running ? '运行中' : '已停止'}
+                        </span>
+                        <span className="text-[10px] font-mono text-slate-400">
+                          (:{node.listen_port})
+                        </span>
+                      </div>
                     ) : (
-                      <span className="text-slate-500 text-xs">未安装</span>
+                      <span className="text-slate-400 text-xs">未启用</span>
                     )}
                   </td>
                   <td className="py-3 px-4 text-right font-sans">
-                    <div className="flex items-center justify-end space-x-1.5">
+                    <div className="flex items-center justify-end space-x-1">
+                      {/* Web TTY */}
                       <button
                         onClick={() => onOpenTTY(item)}
                         className="p-1.5 text-slate-400 hover:text-emerald-400 rounded hover:bg-slate-800 transition"
@@ -111,35 +137,73 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                       >
                         <SquareTerminal size={14} />
                       </button>
-                      {node?.share_link && (
-                        <button
-                          onClick={() => onShowQR(item)}
-                          className="p-1.5 text-slate-400 hover:text-white rounded hover:bg-slate-800"
-                          title="查看二维码"
-                        >
-                          <QrCode size={14} />
-                        </button>
-                      )}
-                      <button
-                        onClick={() => onDeploy(item)}
-                        className="px-2 py-1 rounded bg-sky-500/15 hover:bg-sky-500 text-sky-400 hover:text-white text-xs transition"
-                      >
-                        {node ? '重装' : '部署'}
-                      </button>
+
+                      {/* Edit */}
                       <button
                         onClick={() => onEdit(item)}
-                        className="p-1.5 text-slate-400 hover:text-white rounded hover:bg-slate-800"
-                        title="编辑"
+                        className="p-1.5 text-slate-400 hover:text-white rounded hover:bg-slate-800 transition"
+                        title="编辑服务器配置"
                       >
                         <Edit2 size={13} />
                       </button>
+
+                      {/* Delete Server */}
                       <button
                         onClick={() => onDelete(item)}
-                        className="p-1.5 text-rose-400 hover:text-rose-300 rounded hover:bg-rose-500/10"
-                        title="删除"
+                        className="p-1.5 text-rose-400 hover:text-rose-300 rounded hover:bg-rose-500/10 transition"
+                        title="删除服务器"
                       >
                         <Trash2 size={13} />
                       </button>
+
+                      <span className="text-slate-700 mx-1">|</span>
+
+                      {/* Xray Extension Operations */}
+                      {node ? (
+                        <>
+                          <button
+                            onClick={() =>
+                              onToggleXray(item, node.is_running ? 'stop' : 'start')
+                            }
+                            className="p-1.5 text-slate-400 hover:text-white rounded hover:bg-slate-800 transition"
+                            title={node.is_running ? '停止 Xray 扩展服务' : '启动 Xray 扩展服务'}
+                          >
+                            {node.is_running ? <Pause size={13} /> : <Play size={13} />}
+                          </button>
+                          <button
+                            onClick={() => onToggleXray(item, 'restart')}
+                            className="p-1.5 text-slate-400 hover:text-white rounded hover:bg-slate-800 transition"
+                            title="重启 Xray 扩展服务"
+                          >
+                            <RotateCw size={13} />
+                          </button>
+                          {node.share_link && (
+                            <button
+                              onClick={() => onShowQR(item)}
+                              className="p-1.5 text-slate-400 hover:text-sky-400 rounded hover:bg-slate-800 transition"
+                              title="查看二维码与客户端链接"
+                            >
+                              <QrCode size={13} />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => onUninstallXray(item)}
+                            className="p-1.5 text-slate-400 hover:text-rose-400 rounded hover:bg-slate-800 transition"
+                            title="彻底卸载 Xray 扩展服务"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          onClick={() => onDeploy(item)}
+                          className="px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500 text-sky-400 hover:text-white text-[11px] transition flex items-center space-x-0.5"
+                          title="安装 Xray 协议扩展"
+                        >
+                          <Plus size={11} />
+                          <span>安装扩展</span>
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

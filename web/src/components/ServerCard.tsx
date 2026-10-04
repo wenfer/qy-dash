@@ -1,7 +1,19 @@
 import React from 'react';
 import { ServerWithStats } from '../types';
 import { formatBytes, formatSpeed, formatUptime, getLatencyBadge } from '../utils/format';
-import { ArrowUp, ArrowDown, QrCode, Play, Edit2, Trash2, SquareTerminal } from 'lucide-react';
+import {
+  ArrowUp,
+  ArrowDown,
+  QrCode,
+  Play,
+  Pause,
+  RotateCw,
+  Settings,
+  Edit2,
+  Trash2,
+  SquareTerminal,
+  Plus,
+} from 'lucide-react';
 
 interface ServerCardProps {
   item: ServerWithStats;
@@ -10,6 +22,8 @@ interface ServerCardProps {
   onEdit: (item: ServerWithStats) => void;
   onDelete: (item: ServerWithStats) => void;
   onOpenTTY: (item: ServerWithStats) => void;
+  onToggleXray: (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => void;
+  onUninstallXray: (item: ServerWithStats) => void;
 }
 
 export const ServerCard: React.FC<ServerCardProps> = ({
@@ -19,6 +33,8 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   onEdit,
   onDelete,
   onOpenTTY,
+  onToggleXray,
+  onUninstallXray,
 }) => {
   const { server: s, stats, node } = item;
   const isOnline = stats?.ssh_reachable ?? false;
@@ -59,25 +75,6 @@ export const ServerCard: React.FC<ServerCardProps> = ({
     );
   }
 
-  // Xray service badge
-  let xrayBadge = <span className="text-xs text-slate-500">未安装 Xray</span>;
-  if (node) {
-    if (node.is_running) {
-      xrayBadge = (
-        <span className="inline-flex items-center text-xs font-medium px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5" />
-          Xray 运行中 ({node.listen_port})
-        </span>
-      );
-    } else {
-      xrayBadge = (
-        <span className="inline-flex items-center text-xs font-medium px-2 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/30">
-          <span className="w-1.5 h-1.5 rounded-full bg-rose-400 mr-1.5" />
-          Xray 停止 ({node.listen_port})
-        </span>
-      );
-    }
-  }
 
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-lg p-5 flex flex-col justify-between hover:border-slate-700 transition">
@@ -196,38 +193,18 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         </div>
       </div>
 
-      {/* Footer Actions */}
+      {/* Core Host Actions */}
       <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between">
-        <div>{xrayBadge}</div>
-        <div className="flex items-center space-x-1.5">
-          <button
-            onClick={() => onOpenTTY(item)}
-            className="px-2.5 py-1 text-xs rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center space-x-1"
-            title="打开 Web TTY 交互终端"
-          >
-            <SquareTerminal size={13} className="text-emerald-400" />
-            <span>终端</span>
-          </button>
+        <button
+          onClick={() => onOpenTTY(item)}
+          className="px-2.5 py-1 text-xs rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center space-x-1"
+          title="打开 Web TTY 交互终端"
+        >
+          <SquareTerminal size={13} className="text-emerald-400" />
+          <span>终端连接</span>
+        </button>
 
-          {node?.share_link && (
-            <button
-              onClick={() => onShowQR(item)}
-              className="px-2.5 py-1 text-xs rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center space-x-1"
-              title="查看节点二维码与分享链接"
-            >
-              <QrCode size={13} />
-              <span>链接</span>
-            </button>
-          )}
-
-          <button
-            onClick={() => onDeploy(item)}
-            className="px-2.5 py-1 text-xs rounded bg-sky-500/15 hover:bg-sky-500 text-sky-400 hover:text-white border border-sky-500/30 transition flex items-center space-x-1"
-          >
-            <Play size={12} />
-            <span>{node ? '重装' : '部署'}</span>
-          </button>
-
+        <div className="flex items-center space-x-1">
           <button
             onClick={() => onEdit(item)}
             className="p-1.5 text-slate-400 hover:text-slate-200 rounded hover:bg-slate-800 transition"
@@ -235,7 +212,6 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           >
             <Edit2 size={13} />
           </button>
-
           <button
             onClick={() => onDelete(item)}
             className="p-1.5 text-rose-400 hover:text-rose-300 rounded hover:bg-rose-500/10 transition"
@@ -243,6 +219,90 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           >
             <Trash2 size={13} />
           </button>
+        </div>
+      </div>
+
+      {/* Optional Extension: Xray Protocol Block */}
+      <div className="mt-3.5 pt-2.5 border-t border-slate-800/80 -mx-5 -mb-5 px-5 py-3 rounded-b-lg bg-slate-950/40 flex items-center justify-between text-xs">
+        <div className="flex items-center space-x-2">
+          <span className="text-[11px] text-slate-400">扩展:</span>
+          {node ? (
+            <div className="flex items-center space-x-1.5">
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  node.is_running ? 'bg-emerald-400' : 'bg-slate-500'
+                }`}
+              />
+              <span className="font-medium text-slate-200">
+                Xray {node.is_running ? '运行中' : '已停止'}
+              </span>
+              <span className="text-[10px] font-mono text-slate-400">(:{node.listen_port})</span>
+            </div>
+          ) : (
+            <span className="text-slate-400 text-[11px]">Xray 未启用</span>
+          )}
+        </div>
+
+        <div className="flex items-center space-x-1">
+          {node ? (
+            <>
+              {/* Start/Stop Service Toggle */}
+              <button
+                onClick={() => onToggleXray(item, node.is_running ? 'stop' : 'start')}
+                className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                title={node.is_running ? '停止 Xray 扩展服务' : '启动 Xray 扩展服务'}
+              >
+                {node.is_running ? <Pause size={13} /> : <Play size={13} />}
+              </button>
+
+              {/* Restart Service */}
+              <button
+                onClick={() => onToggleXray(item, 'restart')}
+                className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                title="重启 Xray 扩展服务"
+              >
+                <RotateCw size={13} />
+              </button>
+
+              {/* Reconfigure / Deploy */}
+              <button
+                onClick={() => onDeploy(item)}
+                className="p-1 rounded text-slate-400 hover:text-sky-400 hover:bg-slate-800 transition"
+                title="重新配置 / 重新部署 Xray"
+              >
+                <Settings size={13} />
+              </button>
+
+              {/* Share QR */}
+              {node.share_link && (
+                <button
+                  onClick={() => onShowQR(item)}
+                  className="p-1 rounded text-slate-400 hover:text-sky-400 hover:bg-slate-800 transition"
+                  title="查看节点二维码与客户端链接"
+                >
+                  <QrCode size={13} />
+                </button>
+              )}
+
+              {/* Uninstall Extension */}
+              <button
+                onClick={() => onUninstallXray(item)}
+                className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition"
+                title="彻底卸载 Xray 扩展 (清理远端文件与DNS解析)"
+              >
+                <Trash2 size={13} />
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={() => onDeploy(item)}
+              className="px-2.5 py-1 text-[11px] rounded bg-sky-500/15 hover:bg-sky-500 text-sky-400 hover:text-white border border-sky-500/30 transition flex items-center space-x-1"
+              title="按需安装配置 Xray 节点服务"
+            >
+              <Plus size={11} />
+              <span>安装扩展</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

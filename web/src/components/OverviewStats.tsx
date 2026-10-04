@@ -66,15 +66,21 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
         </div>
       </div>
 
-      {/* 4. Xray Nodes */}
+      {/* 4. Xray Extension Service */}
       <div className="bg-slate-900 border border-slate-800 rounded-lg p-4 flex items-center space-x-3.5">
         <div className="w-9 h-9 rounded-md bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300">
           <ShieldCheck size={17} />
         </div>
         <div>
-          <div className="text-[11px] text-slate-400">Xray 活跃节点 / 总数</div>
+          <div className="text-[11px] text-slate-400">扩展: Xray 协议服务</div>
           <div className="text-base font-bold text-white mt-0.5">
-            {activeNodes} / {totalNodes} <span className="text-xs text-slate-400">活跃</span>
+            {totalNodes > 0 ? (
+              <>
+                <span>{activeNodes} / {totalNodes}</span> <span className="text-xs text-slate-400">运行中</span>
+              </>
+            ) : (
+              <span className="text-sm font-medium text-slate-400">未启用 (可选)</span>
+            )}
           </div>
         </div>
       </div>
