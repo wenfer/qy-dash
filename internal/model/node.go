@@ -7,6 +7,11 @@ type ProtocolType string
 
 const (
 	ProtocolVLESSReality ProtocolType = "vless_reality"
+	ProtocolVLESS        ProtocolType = "vless"
+	ProtocolVMess        ProtocolType = "vmess"
+	ProtocolTrojan       ProtocolType = "trojan"
+	ProtocolShadowsocks  ProtocolType = "shadowsocks"
+	ProtocolCustom       ProtocolType = "custom"
 )
 
 // XrayNode represents a deployed Xray inbound configuration and client node
@@ -30,4 +35,33 @@ type XrayNode struct {
 	LastDeployedAt      *time.Time   `json:"last_deployed_at,omitempty"`
 	CreatedAt           time.Time    `json:"created_at"`
 	UpdatedAt           time.Time    `json:"updated_at"`
+}
+
+// XrayInboundDetail represents a parsed inbound connection method from the server
+type XrayInboundDetail struct {
+	Tag        string `json:"tag"`
+	Protocol   string `json:"protocol"`
+	Port       int    `json:"port"`
+	Network    string `json:"network"`
+	Security   string `json:"security"`
+	SNI        string `json:"sni,omitempty"`
+	UUID       string `json:"uuid,omitempty"`
+	Flow       string `json:"flow,omitempty"`
+	PublicKey  string `json:"public_key,omitempty"`
+	ShortID    string `json:"short_id,omitempty"`
+	ShareLink  string `json:"share_link,omitempty"`
+}
+
+// XrayServerInfo represents the full inspection result of a server's Xray installation
+type XrayServerInfo struct {
+	Installed    bool                `json:"installed"`
+	IsRunning    bool                `json:"is_running"`
+	Version      string              `json:"version"`
+	BinaryPath   string              `json:"binary_path"`
+	ConfigPath   string              `json:"config_path"`
+	RawConfig    string              `json:"raw_config"`
+	Inbounds     []XrayInboundDetail `json:"inbounds"`
+	PrimaryLink  string              `json:"primary_link"`
+	ActiveAlerts []string            `json:"active_alerts,omitempty"`
+	LastError    string              `json:"last_error,omitempty"`
 }

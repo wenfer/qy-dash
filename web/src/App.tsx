@@ -10,6 +10,7 @@ import { QRCodeModal } from './components/QRCodeModal';
 import { CloudflareModal } from './components/CloudflareModal';
 import { TerminalModal } from './components/TerminalModal';
 import { LoginModal } from './components/LoginModal';
+import { XrayConfigModal } from './components/XrayConfigModal';
 import { apiFetch, getWsUrl, checkAuth, logout } from './utils/api';
 import { Plus } from 'lucide-react';
 
@@ -34,6 +35,10 @@ export const App: React.FC = () => {
 
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [qrItem, setQrItem] = useState<ServerWithStats | null>(null);
+  const [customQR, setCustomQR] = useState<{ link: string; title: string } | null>(null);
+
+  const [xrayConfigModalOpen, setXrayConfigModalOpen] = useState(false);
+  const [xrayConfigItem, setXrayConfigItem] = useState<ServerWithStats | null>(null);
 
   const [cfModalOpen, setCfModalOpen] = useState(false);
 
@@ -162,7 +167,13 @@ export const App: React.FC = () => {
 
   const handleShowQR = (item: ServerWithStats) => {
     setQrItem(item);
+    setCustomQR(null);
     setQrModalOpen(true);
+  };
+
+  const handleManageXrayConfig = (item: ServerWithStats) => {
+    setXrayConfigItem(item);
+    setXrayConfigModalOpen(true);
   };
 
   const handleOpenTTY = (item: ServerWithStats) => {
@@ -315,6 +326,7 @@ export const App: React.FC = () => {
                 onOpenTTY={handleOpenTTY}
                 onToggleXray={handleToggleXray}
                 onUninstallXray={handleUninstallXray}
+                onManageXrayConfig={handleManageXrayConfig}
               />
             ))}
           </div>
@@ -328,6 +340,7 @@ export const App: React.FC = () => {
             onOpenTTY={handleOpenTTY}
             onToggleXray={handleToggleXray}
             onUninstallXray={handleUninstallXray}
+            onManageXrayConfig={handleManageXrayConfig}
           />
         )}
       </main>
@@ -358,8 +371,24 @@ export const App: React.FC = () => {
 
       <QRCodeModal
         isOpen={qrModalOpen}
-        onClose={() => setQrModalOpen(false)}
+        onClose={() => {
+          setQrModalOpen(false);
+          setCustomQR(null);
+        }}
         item={qrItem}
+        customLink={customQR?.link}
+        customTitle={customQR?.title}
+      />
+
+      <XrayConfigModal
+        isOpen={xrayConfigModalOpen}
+        onClose={() => setXrayConfigModalOpen(false)}
+        onSuccess={fetchAllData}
+        onShowQR={(link, title) => {
+          setCustomQR({ link, title });
+          setQrModalOpen(true);
+        }}
+        item={xrayConfigItem}
       />
 
       <CloudflareModal

@@ -151,6 +151,8 @@ QY_WEB_USER=admin QY_WEB_PASS=mypassword ./bin/qy-core --listen :2026
 | `POST` | `/api/v1/servers` | 需认证 | 添加/修改 VPS 主机（支持 IPv4/双栈/NAT/IPv6） |
 | `DELETE` | `/api/v1/servers/:id?clean_dns=true` | 需认证 | 删除指定 VPS，支持联动清理 Cloudflare 记录 |
 | `POST` | `/api/v1/servers/:id/deploy` | 需认证 | 远程一键部署 Xray 扩展服务 (VLESS-Reality) |
+| `GET` | `/api/v1/servers/:id/xray/config` | 需认证 | 读取/探测服务器现有 Xray 配置与解析连接方式 |
+| `PUT` | `/api/v1/servers/:id/xray/config` | 需认证 | 远端语法校验、备份并应用修改后的 Xray 配置 |
 | `POST` | `/api/v1/servers/:id/xray/action` | 需认证 | 控制远程 Xray 服务的启动/停止/重启 |
 | `DELETE` | `/api/v1/servers/:id/xray` | 需认证 | 彻底卸载 Xray 扩展服务并清理 DNS 解析 |
 | `GET/POST`| `/api/v1/settings/cloudflare` | 需认证 | Cloudflare API Token 与主域名配置及校验 |

@@ -95,3 +95,31 @@ export interface CloudflareConfig {
   zone_name: string;
   domain: string;
 }
+
+export interface XrayInboundDetail {
+  tag: string;
+  protocol: string;
+  port: number;
+  network: string;
+  security: string;
+  sni?: string;
+  uuid?: string;
+  flow?: string;
+  public_key?: string;
+  short_id?: string;
+  share_link?: string;
+}
+
+export interface XrayServerInfo {
+  installed: boolean;
+  is_running: boolean;
+  version: string;
+  binary_path: string;
+  config_path: string;
+  raw_config: string;
+  inbounds: XrayInboundDetail[];
+  primary_link: string;
+  active_alerts?: string[];
+  last_error?: string;
+}
+

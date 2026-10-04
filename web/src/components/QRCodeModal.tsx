@@ -7,15 +7,23 @@ interface QRCodeModalProps {
   isOpen: boolean;
   onClose: () => void;
   item: ServerWithStats | null;
+  customLink?: string;
+  customTitle?: string;
 }
 
-export const QRCodeModal: React.FC<QRCodeModalProps> = ({ isOpen, onClose, item }) => {
+export const QRCodeModal: React.FC<QRCodeModalProps> = ({
+  isOpen,
+  onClose,
+  item,
+  customLink,
+  customTitle,
+}) => {
   const [copied, setCopied] = useState(false);
 
-  if (!isOpen || !item || !item.node) return null;
+  const link = customLink || item?.node?.share_link || '';
+  if (!isOpen || !link) return null;
 
-  const { server: s, node } = item;
-  const link = node.share_link;
+  const title = customTitle || (item ? `${item.server.name}` : '节点二维码');
 
   const handleCopy = () => {
     navigator.clipboard.writeText(link);
@@ -29,7 +37,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({ isOpen, onClose, item 
         <div className="flex justify-between items-center mb-4 text-left">
           <div>
             <h3 className="text-base font-bold text-white">客户端连接与二维码</h3>
-            <p className="text-[11px] text-slate-400">{s.name}</p>
+            <p className="text-[11px] text-slate-400">{title}</p>
           </div>
           <button
             onClick={onClose}
@@ -44,29 +52,30 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({ isOpen, onClose, item 
           <QRCodeSVG value={link} size={200} level="M" />
         </div>
 
-        {/* Node Specs breakdown */}
-        <div className="text-left text-xs bg-slate-950 p-3 rounded-lg border border-slate-800/80 my-3 font-mono space-y-1 text-slate-300">
-          <div>
-            <span className="text-slate-500">连接地址:</span> {node.domain || s.host}
+        {/* Node Specs breakdown if item has node */}
+        {item?.node && (
+          <div className="text-left text-xs bg-slate-950 p-3 rounded-lg border border-slate-800/80 my-3 font-mono space-y-1 text-slate-300">
+            <div>
+              <span className="text-slate-500">连接地址:</span> {item.node.domain || item.server.host}
+            </div>
+            <div>
+              <span className="text-slate-500">监听端口:</span> {item.node.listen_port}
+            </div>
+            <div>
+              <span className="text-slate-500">协议安全:</span> {item.node.protocol}
+            </div>
+            {item.node.server_name && (
+              <div>
+                <span className="text-slate-500">伪装域名:</span> {item.node.server_name}
+              </div>
+            )}
           </div>
-          <div>
-            <span className="text-slate-500">监听端口:</span> {node.listen_port}
-          </div>
-          <div>
-            <span className="text-slate-500">协议安全:</span> VLESS + XTLS-Reality
-          </div>
-          <div>
-            <span className="text-slate-500">伪装域名:</span> {node.server_name}
-          </div>
-          <div className="truncate">
-            <span className="text-slate-500">用户UUID:</span> {node.uuid}
-          </div>
-        </div>
+        )}
 
         {/* Link Textarea */}
         <div className="text-left mb-3">
           <label className="block text-[11px] font-medium text-slate-400 mb-1">
-            VLESS 分享链接
+            分享导入链接 (URI)
           </label>
           <textarea
             readOnly
@@ -78,7 +87,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({ isOpen, onClose, item 
 
         <button
           onClick={handleCopy}
-          className={`w-full py-2.5 rounded-lg text-xs font-medium transition flex items-center justify-center space-x-1.5 ${
+          className={`w-full py-2.5 rounded-lg text-xs font-medium transition flex items-center justify-center space-x-1.5 cursor-pointer ${
             copied
               ? 'bg-emerald-500 text-white'
               : 'bg-sky-500 hover:bg-sky-600 text-white'

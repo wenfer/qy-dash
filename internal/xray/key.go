@@ -49,3 +49,37 @@ func GenerateShortID() string {
 func GenerateUUID() string {
 	return uuid.NewString()
 }
+
+// DerivePublicKeyFromPrivate derives the X25519 public key (Base64 RawURLEncoded) from a private key string
+func DerivePublicKeyFromPrivate(privB64 string) (string, error) {
+	var raw []byte
+	var err error
+
+	// Try common base64 decodings (RawURLEncoding, URLEncoding, StdEncoding, RawStdEncoding)
+	encodings := []*base64.Encoding{
+		base64.RawURLEncoding,
+		base64.URLEncoding,
+		base64.StdEncoding,
+		base64.RawStdEncoding,
+	}
+
+	for _, enc := range encodings {
+		raw, err = enc.DecodeString(privB64)
+		if err == nil && len(raw) == 32 {
+			break
+		}
+	}
+
+	if len(raw) != 32 {
+		return "", fmt.Errorf("私钥长度无效 (期望 32 字节, 解码得到 %d 字节)", len(raw))
+	}
+
+	curve := ecdh.X25519()
+	privKey, err := curve.NewPrivateKey(raw)
+	if err != nil {
+		return "", fmt.Errorf("解析 x25519 私钥失败: %w", err)
+	}
+
+	return base64.RawURLEncoding.EncodeToString(privKey.PublicKey().Bytes()), nil
+}
+

@@ -10,6 +10,8 @@ import {
   Trash2,
   SquareTerminal,
   Plus,
+  FileCode,
+  Search,
 } from 'lucide-react';
 
 interface ServerTableProps {
@@ -21,6 +23,7 @@ interface ServerTableProps {
   onOpenTTY: (item: ServerWithStats) => void;
   onToggleXray: (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => void;
   onUninstallXray: (item: ServerWithStats) => void;
+  onManageXrayConfig: (item: ServerWithStats) => void;
 }
 
 export const ServerTable: React.FC<ServerTableProps> = ({
@@ -32,6 +35,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   onOpenTTY,
   onToggleXray,
   onUninstallXray,
+  onManageXrayConfig,
 }) => {
   return (
     <div className="bg-slate-900/80 border border-slate-800 rounded-lg overflow-hidden">
@@ -177,6 +181,13 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                           >
                             <RotateCw size={13} />
                           </button>
+                          <button
+                            onClick={() => onManageXrayConfig(item)}
+                            className="p-1.5 text-slate-400 hover:text-sky-400 rounded hover:bg-slate-800 transition"
+                            title="查看与修改 Xray 配置及连接通道"
+                          >
+                            <FileCode size={13} />
+                          </button>
                           {node.share_link && (
                             <button
                               onClick={() => onShowQR(item)}
@@ -195,14 +206,24 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                           </button>
                         </>
                       ) : (
-                        <button
-                          onClick={() => onDeploy(item)}
-                          className="px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500 text-sky-400 hover:text-white text-[11px] transition flex items-center space-x-0.5"
-                          title="安装 Xray 协议扩展"
-                        >
-                          <Plus size={11} />
-                          <span>安装扩展</span>
-                        </button>
+                        <div className="flex items-center space-x-1">
+                          <button
+                            onClick={() => onManageXrayConfig(item)}
+                            className="px-2 py-0.5 rounded border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 text-[11px] transition flex items-center space-x-0.5 cursor-pointer"
+                            title="读取服务器上已有的 Xray 配置与连接方式"
+                          >
+                            <Search size={11} />
+                            <span>读取</span>
+                          </button>
+                          <button
+                            onClick={() => onDeploy(item)}
+                            className="px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500 text-sky-400 hover:text-white text-[11px] transition flex items-center space-x-0.5 cursor-pointer"
+                            title="安装 Xray 协议扩展"
+                          >
+                            <Plus size={11} />
+                            <span>安装</span>
+                          </button>
+                        </div>
                       )}
                     </div>
                   </td>

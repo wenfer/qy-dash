@@ -283,7 +283,26 @@ func TestXrayExtensionEndpoints(t *testing.T) {
 		t.Fatalf("expected node to exist")
 	}
 
-	// 5. Test Uninstall (DELETE /api/v1/servers/:id/xray)
+	// 5. Test Invalid JSON on PUT /api/v1/servers/:id/xray/config -> 400
+	putBody := []byte(`{"config": "{invalid json"}`)
+	req = httptest.NewRequest(http.MethodPut, "/api/v1/servers/"+srvRecord.ID+"/xray/config", bytes.NewReader(putBody))
+	req.Header.Set("Authorization", "Bearer "+token)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid JSON config, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// 6. Test GET /api/v1/servers/nonexistent/xray/config -> 404
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/servers/nonexistent-id/xray/config", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for nonexistent server xray config, got %d", w.Code)
+	}
+
+	// 7. Test Uninstall (DELETE /api/v1/servers/:id/xray)
 	req = httptest.NewRequest(http.MethodDelete, "/api/v1/servers/"+srvRecord.ID+"/xray", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	w = httptest.NewRecorder()

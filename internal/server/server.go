@@ -249,6 +249,19 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 			case "action":
 				s.handleXrayAction(w, r, serverID)
 				return
+			case "config":
+				if r.Method == http.MethodGet {
+					s.handleXrayInspect(w, r, serverID)
+					return
+				} else if r.Method == http.MethodPut || r.Method == http.MethodPost {
+					s.handleXrayUpdateConfig(w, r, serverID)
+					return
+				}
+				s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+				return
+			case "inspect":
+				s.handleXrayInspect(w, r, serverID)
+				return
 			}
 		} else {
 			if r.Method == http.MethodDelete {
@@ -400,7 +413,7 @@ func (s *Server) handleXrayAction(w http.ResponseWriter, r *http.Request, server
 
 	node, err := s.nodeRepo.GetByServerID(serverID)
 	if err != nil || node == nil {
-		s.writeError(w, http.StatusNotFound, "该服务器尚未启用 Xray 扩展")
+		s.writeError(w, http.StatusNotFound, "该服务器尚未启用或探测到 Xray 扩展")
 		return
 	}
 
@@ -419,12 +432,141 @@ func (s *Server) handleXrayAction(w http.ResponseWriter, r *http.Request, server
 		return
 	}
 
-	node.IsRunning = isActive
-	_ = s.nodeRepo.Update(node)
+	if node != nil {
+		node.IsRunning = isActive
+		_ = s.nodeRepo.Update(node)
+	}
 
 	s.writeJSON(w, http.StatusOK, map[string]any{
 		"message":    fmt.Sprintf("Xray 扩展服务 [%s] 指令执行完成", req.Action),
 		"is_running": isActive,
+	})
+}
+
+func (s *Server) handleXrayInspect(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodGet && r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "服务器不存在")
+		return
+	}
+
+	rawCred, err := s.crypto.DecryptString(srv.SSHCredentialEncrypted)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "解密凭据失败: "+err.Error())
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+
+	info, err := xray.InspectServerXray(ctx, srv, rawCred)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "探测 Xray 配置失败: "+err.Error())
+		return
+	}
+
+	// If remote has valid inbounds, synchronize to nodeRepo so overview & cards reflect the node
+	if info.Installed && len(info.Inbounds) > 0 {
+		ib := info.Inbounds[0]
+		nodeProto := model.ProtocolType(ib.Protocol)
+		if ib.Security == "reality" {
+			nodeProto = model.ProtocolVLESSReality
+		}
+		node := &model.XrayNode{
+			ServerID:         srv.ID,
+			Protocol:         nodeProto,
+			ListenPort:       ib.Port,
+			UUID:             ib.UUID,
+			Flow:             ib.Flow,
+			ServerName:       ib.SNI,
+			PublicKey:        ib.PublicKey,
+			ShortID:          ib.ShortID,
+			ShareLink:        info.PrimaryLink,
+			IsRunning:        info.IsRunning,
+			InstalledVersion: info.Version,
+		}
+		_ = s.nodeRepo.Upsert(node)
+	}
+
+	s.writeJSON(w, http.StatusOK, info)
+}
+
+func (s *Server) handleXrayUpdateConfig(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodPut && r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "服务器不存在")
+		return
+	}
+
+	var req struct {
+		Config      string `json:"config"`
+		AutoRestart bool   `json:"auto_restart"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "解析请求参数失败: "+err.Error())
+		return
+	}
+	if strings.TrimSpace(req.Config) == "" {
+		s.writeError(w, http.StatusBadRequest, "配置内容不能为空")
+		return
+	}
+	var dummy map[string]any
+	if err := json.Unmarshal([]byte(req.Config), &dummy); err != nil {
+		s.writeError(w, http.StatusBadRequest, "提交的配置非合法的 JSON 格式: "+err.Error())
+		return
+	}
+
+	rawCred, err := s.crypto.DecryptString(srv.SSHCredentialEncrypted)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "解密凭据失败: "+err.Error())
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+
+	info, err := xray.UpdateServerXrayConfig(ctx, srv, rawCred, req.Config, req.AutoRestart)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	// Update nodeRepo with new info
+	if info.Installed && len(info.Inbounds) > 0 {
+		ib := info.Inbounds[0]
+		nodeProto := model.ProtocolType(ib.Protocol)
+		if ib.Security == "reality" {
+			nodeProto = model.ProtocolVLESSReality
+		}
+		node := &model.XrayNode{
+			ServerID:         srv.ID,
+			Protocol:         nodeProto,
+			ListenPort:       ib.Port,
+			UUID:             ib.UUID,
+			Flow:             ib.Flow,
+			ServerName:       ib.SNI,
+			PublicKey:        ib.PublicKey,
+			ShortID:          ib.ShortID,
+			ShareLink:        info.PrimaryLink,
+			IsRunning:        info.IsRunning,
+			InstalledVersion: info.Version,
+		}
+		_ = s.nodeRepo.Upsert(node)
+	}
+
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"message": "Xray 配置文件已成功保存并在远端应用！",
+		"info":    info,
 	})
 }
 

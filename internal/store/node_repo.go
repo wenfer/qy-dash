@@ -135,3 +135,16 @@ func (r *NodeRepository) DeleteByServerID(serverID string) error {
 	_, err := r.db.Exec("DELETE FROM xray_nodes WHERE server_id = ?", serverID)
 	return err
 }
+
+func (r *NodeRepository) Upsert(n *model.XrayNode) error {
+	existing, err := r.GetByServerID(n.ServerID)
+	if err != nil {
+		return err
+	}
+	if existing != nil {
+		n.ID = existing.ID
+		return r.Update(n)
+	}
+	return r.Create(n)
+}
+

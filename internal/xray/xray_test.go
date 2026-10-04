@@ -19,6 +19,14 @@ func TestGenerateRealityKeyPair(t *testing.T) {
 	if len(kp.PrivateKey) < 40 || len(kp.PublicKey) < 40 {
 		t.Fatalf("unexpected key length: priv=%d pub=%d", len(kp.PrivateKey), len(kp.PublicKey))
 	}
+
+	derivedPub, err := DerivePublicKeyFromPrivate(kp.PrivateKey)
+	if err != nil {
+		t.Fatalf("failed to derive public key: %v", err)
+	}
+	if derivedPub != kp.PublicKey {
+		t.Fatalf("derived public key %s does not match generated public key %s", derivedPub, kp.PublicKey)
+	}
 }
 
 func TestGenerateRealityConfig(t *testing.T) {
