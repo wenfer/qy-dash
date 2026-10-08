@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Server, NetworkType, AgentInstallInfo } from '../types';
-import { X, Copy, Check, Terminal, Radio, Shield, Settings2 } from 'lucide-react';
+import { X, Copy, Check, Terminal, Radio, Shield, Settings2, AlertCircle } from 'lucide-react';
 import { apiFetch } from '../utils/api';
 
 interface ServerModalProps {
@@ -149,11 +149,11 @@ export const ServerModal: React.FC<ServerModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4 backdrop-blur-sm">
-      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-xl w-full p-6 relative shadow-2xl overflow-hidden">
+      <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-xl w-full p-6 relative shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400">
+            <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-sky-400">
               <Terminal size={17} />
             </div>
             <div>

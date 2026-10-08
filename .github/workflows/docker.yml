@@ -36,7 +36,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version-file: 'go.mod'
           cache: true
 
       - name: Setup Node.js
@@ -62,11 +62,16 @@ jobs:
       - name: Fast Cross-Compile Linux Binaries
         run: |
           mkdir -p bin/dist/amd64 bin/dist/arm64 bin/dist/agents
-          echo "⚡ 正在直接利用 Runner 缓存高速编译 Linux 二进制 (amd64 / arm64)..."
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=2.0.0" -o bin/dist/amd64/qy-core ./cmd/qy-core
-          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.version=2.0.0" -o bin/dist/arm64/qy-core ./cmd/qy-core
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=2.0.0" -o bin/dist/agents/qy-agent-linux-amd64 ./cmd/qy-agent
-          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.version=2.0.0" -o bin/dist/agents/qy-agent-linux-arm64 ./cmd/qy-agent
+          echo "⚡ 正在并行编译 Linux 二进制 (amd64 / arm64)..."
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=2.0.0" -o bin/dist/amd64/qy-core ./cmd/qy-core &
+          P1=$!
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.version=2.0.0" -o bin/dist/arm64/qy-core ./cmd/qy-core &
+          P2=$!
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=2.0.0" -o bin/dist/agents/qy-agent-linux-amd64 ./cmd/qy-agent &
+          P3=$!
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.version=2.0.0" -o bin/dist/agents/qy-agent-linux-arm64 ./cmd/qy-agent &
+          P4=$!
+          wait $P1 && wait $P2 && wait $P3 && wait $P4
           echo "✔ 编译完成，二进制产物尺寸:"
           ls -lh bin/dist/amd64/qy-core bin/dist/arm64/qy-core bin/dist/agents/
 

@@ -128,8 +128,8 @@ export const DeployModal: React.FC<DeployModalProps> = ({
         </div>
 
         {errorMsg && (
-          <div className="mb-4 text-xs p-3 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center space-x-2">
-            <AlertCircle size={15} />
+          <div className="mb-4 text-xs p-3 rounded-lg bg-slate-950 text-slate-200 border border-slate-800 flex items-center space-x-2">
+            <AlertCircle size={15} className="text-rose-400 shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}

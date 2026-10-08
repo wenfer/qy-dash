@@ -32,7 +32,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <h1 className="text-lg font-bold text-white tracking-tight">QY-XRAY</h1>
+              <h1 className="text-xl font-bold text-white tracking-tight">QY-XRAY</h1>
               <span className="text-[11px] px-1.5 py-0.5 rounded font-medium bg-slate-800 text-slate-300 border border-slate-700">
                 v2.0 Core
               </span>
@@ -105,7 +105,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* User & Logout */}
           <div className="h-5 w-[1px] bg-slate-800 mx-1 hidden sm:block" />
-          <div className="hidden md:flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-300 text-xs font-mono">
+          <div className="hidden md:flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-300 text-xs">
             <User size={13} className="text-slate-400" />
             <span>{username || 'admin'}</span>
           </div>

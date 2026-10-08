@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"strconv"
 	"time"
 
 	"qy-xray/internal/model"
@@ -43,7 +44,7 @@ func Dial(server *model.Server, rawCredential string, timeout time.Duration) (*C
 		Timeout:         timeout,
 	}
 
-	addr := fmt.Sprintf("%s:%d", server.Host, server.SSHPort)
+	addr := net.JoinHostPort(server.Host, strconv.Itoa(server.SSHPort))
 	conn, err := net.DialTimeout("tcp", addr, timeout)
 	if err != nil {
 		return nil, fmt.Errorf("连接远程主机 %s 超时或失败: %w", addr, err)

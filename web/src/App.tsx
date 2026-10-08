@@ -279,13 +279,13 @@ export const App: React.FC = () => {
         {/* Section Header */}
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center space-x-2">
-            <h2 className="text-sm font-bold text-white tracking-wide">节点状态列表</h2>
+            <h2 className="text-base font-bold text-white tracking-tight">节点状态列表</h2>
             <span className="text-xs text-slate-400">({servers.length} 台主机)</span>
           </div>
           <div className="text-[11px] text-slate-400">
             {overview?.timestamp ? (
               <>
-                同步时间: <span className="font-mono">{new Date(overview.timestamp * 1000).toLocaleTimeString()}</span>
+                同步时间: <span>{new Date(overview.timestamp * 1000).toLocaleTimeString()}</span>
               </>
             ) : (
               '同步中...'

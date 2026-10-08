@@ -43,15 +43,15 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
           <div className="w-10 h-10 mx-auto mb-3 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-sky-400">
             <Activity size={20} />
           </div>
-          <h2 className="text-base font-bold text-white tracking-tight">QY-XRAY 控制台</h2>
+          <h2 className="text-lg font-bold text-white tracking-tight">QY-XRAY 控制台</h2>
           <p className="text-xs text-slate-400 mt-1">请输入管理员账号与密码登录控制台</p>
         </div>
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center space-x-2">
-              <AlertCircle size={15} className="shrink-0" />
+            <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 text-slate-200 text-xs flex items-center space-x-2">
+              <AlertCircle size={15} className="shrink-0 text-rose-400" />
               <span>{error}</span>
             </div>
           )}
