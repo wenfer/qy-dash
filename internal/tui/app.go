@@ -163,37 +163,42 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		// Handle sub-views
 		switch m.mode {
-		case ModeAddServer, ModeEditServer:
+		case ModeAddServer:
+			if msg.String() == "esc" || msg.String() == "enter" {
+				m.mode = ModeMain
+				m.reload()
+				return m, nil
+			}
+			var cmd tea.Cmd
+			m.serverForm, cmd = m.serverForm.Update(msg)
+			return m, cmd
+
+		case ModeEditServer:
 			if msg.String() == "esc" {
 				m.mode = ModeMain
 				return m, nil
 			}
 			if msg.String() == "enter" {
-				server, rawCred, err := m.serverForm.Validate()
+				server, err := m.serverForm.Validate()
 				if err != nil {
 					m.serverForm.errMsg = err.Error()
 					return m, nil
 				}
-				credEnc, err := m.crypto.EncryptString(rawCred)
-				if err != nil {
-					m.serverForm.errMsg = "加密凭据失败: " + err.Error()
+
+				existing, err := m.serverRepo.GetByID(server.ID)
+				if err != nil || existing == nil {
+					m.serverForm.errMsg = "服务器不存在"
 					return m, nil
 				}
-				server.SSHCredentialEncrypted = credEnc
+				existing.Name = server.Name
+				existing.NetworkType = server.NetworkType
+				existing.NATPortRange = server.NATPortRange
 
-				if m.mode == ModeAddServer {
-					if err := m.serverRepo.Create(server); err != nil {
-						m.serverForm.errMsg = "保存服务器失败: " + err.Error()
-						return m, nil
-					}
-					m.statusMsg = "✔ 已添加服务器: " + server.Name
-				} else {
-					if err := m.serverRepo.Update(server); err != nil {
-						m.serverForm.errMsg = "更新服务器失败: " + err.Error()
-						return m, nil
-					}
-					m.statusMsg = "✔ 已更新服务器: " + server.Name
+				if err := m.serverRepo.Update(existing); err != nil {
+					m.serverForm.errMsg = "更新服务器失败: " + err.Error()
+					return m, nil
 				}
+				m.statusMsg = "✔ 已更新服务器: " + existing.Name
 				m.reload()
 				m.mode = ModeMain
 				return m, nil
@@ -288,14 +293,13 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 						m.selectedIdx++
 					}
 				case "a":
-					m.serverForm = NewServerFormModel(nil, "")
+					m.serverForm = NewServerFormModel(nil)
 					m.mode = ModeAddServer
 					return m, nil
 				case "e":
 					if len(m.servers) > 0 {
 						srv := m.servers[m.selectedIdx]
-						rawCred, _ := m.crypto.DecryptString(srv.SSHCredentialEncrypted)
-						m.serverForm = NewServerFormModel(srv, rawCred)
+						m.serverForm = NewServerFormModel(srv)
 						m.mode = ModeEditServer
 						return m, nil
 					}
@@ -515,7 +519,7 @@ func (m AppModel) renderServersView() string {
 	// Header row
 	headerFmt := "%-18s %-16s %-16s %-12s %-10s %-8s %-8s"
 	header := styles.TableHeaderStyle.Render(
-		fmt.Sprintf(headerFmt, "节点别名", "主机地址", "网络类型", "NAT端口段", "Xray服务", "SSH", "延迟"),
+		fmt.Sprintf(headerFmt, "节点别名", "主机地址", "网络类型", "NAT端口段", "Xray服务", "节点状态", "延迟"),
 	)
 
 	var rows []string
@@ -529,11 +533,11 @@ func (m AppModel) renderServersView() string {
 			}
 		}
 
-		sshStatus := styles.BadgeSuccess.Render("正常")
+		nodeStatus := styles.BadgeSuccess.Render("在线")
 		if s.Status == model.ServerStatusOffline {
-			sshStatus = styles.BadgeDanger.Render("离线")
+			nodeStatus = styles.BadgeDanger.Render("离线")
 		} else if s.Status == model.ServerStatusUnknown {
-			sshStatus = lipgloss.NewStyle().Foreground(styles.ColorMuted).Render("未知")
+			nodeStatus = lipgloss.NewStyle().Foreground(styles.ColorMuted).Render("未知")
 		}
 
 		pingText := "-"
@@ -552,7 +556,7 @@ func (m AppModel) renderServersView() string {
 			s.NetworkType.DisplayName()[:12],
 			truncate(natRange, 11),
 			xrayStatus,
-			sshStatus,
+			nodeStatus,
 			pingText,
 		)
 
@@ -570,8 +574,8 @@ func (m AppModel) renderServersView() string {
 	if m.selectedIdx < len(m.servers) {
 		cur := m.servers[m.selectedIdx]
 		details := []string{
-			fmt.Sprintf("当前选中: %s (%s:%d | 用户: %s | 网络栈: %s)",
-				cur.Name, cur.Host, cur.SSHPort, cur.SSHUser, cur.NetworkType.DisplayName()),
+			fmt.Sprintf("当前选中: %s (%s | 网络栈: %s)",
+				cur.Name, cur.Host, cur.NetworkType.DisplayName()),
 		}
 
 		if node, exists := m.nodes[cur.ID]; exists {

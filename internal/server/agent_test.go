@@ -109,3 +109,18 @@ func TestAgentReportAndAutoRegister(t *testing.T) {
 		t.Errorf("expected online status, got %s", s.Status)
 	}
 }
+
+func TestAgentHubPassiveTerminal(t *testing.T) {
+	srv, _ := setupAgentTestServer(t)
+
+	// Initially offline
+	if srv.agentHub.IsAgentOnline("test-client-1") {
+		t.Errorf("expected agent to be offline initially")
+	}
+
+	// Requesting terminal when offline should fail immediately
+	_, _, err := srv.agentHub.CreateTerminalSession("test-client-1", nil, 120, 36)
+	if err == nil {
+		t.Fatalf("expected error when requesting terminal from offline agent, got nil")
+	}
+}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { ServerWithStats, GlobalOverview, CloudflareConfig } from './types';
 import { Header } from './components/Header';
 import { OverviewStats } from './components/OverviewStats';
@@ -12,7 +12,16 @@ import { TerminalModal } from './components/TerminalModal';
 import { LoginModal } from './components/LoginModal';
 import { XrayConfigModal } from './components/XrayConfigModal';
 import { apiFetch, getWsUrl, checkAuth, logout } from './utils/api';
-import { Plus } from 'lucide-react';
+import {
+  Plus,
+  Search,
+  X,
+  Server,
+  Zap,
+  ShieldCheck,
+  Radio,
+  RotateCw,
+} from 'lucide-react';
 
 export const App: React.FC = () => {
   // Auth state: null means verifying on startup, false means logged out, true means authenticated
@@ -25,6 +34,10 @@ export const App: React.FC = () => {
   const [wsConnected, setWsConnected] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [loading, setLoading] = useState(true);
+
+  // Search and Filter States
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'online' | 'offline' | 'xray'>('all');
 
   // Modal States
   const [serverModalOpen, setServerModalOpen] = useState(false);
@@ -149,7 +162,7 @@ export const App: React.FC = () => {
 
     connectWebSocket();
 
-    // Fallback overview polling every 8s
+    // Fallback polling every 8s
     const interval = setInterval(fetchAllData, 8000);
 
     return () => {
@@ -158,6 +171,44 @@ export const App: React.FC = () => {
       clearInterval(interval);
     };
   }, [isAuthenticated, fetchAllData]);
+
+  // Filtered servers computation
+  const { filteredServers, onlineCount, offlineCount, xrayCount } = useMemo(() => {
+    let online = 0;
+    let xray = 0;
+
+    servers.forEach((item) => {
+      const isOnline = (item.stats?.ssh_reachable ?? false) || item.server.status === 'online';
+      if (isOnline) online++;
+      if (item.node) xray++;
+    });
+
+    const offline = servers.length - online;
+
+    const filtered = servers.filter((item) => {
+      const isOnline = (item.stats?.ssh_reachable ?? false) || item.server.status === 'online';
+      if (statusFilter === 'online' && !isOnline) return false;
+      if (statusFilter === 'offline' && isOnline) return false;
+      if (statusFilter === 'xray' && !item.node) return false;
+
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        const matchName = item.server.name.toLowerCase().includes(q);
+        const matchHost = item.server.host.toLowerCase().includes(q);
+        const matchOS = item.stats?.os?.toLowerCase().includes(q) ?? false;
+        const matchArch = item.stats?.arch?.toLowerCase().includes(q) ?? false;
+        return matchName || matchHost || matchOS || matchArch;
+      }
+      return true;
+    });
+
+    return {
+      filteredServers: filtered,
+      onlineCount: online,
+      offlineCount: offline,
+      xrayCount: xray,
+    };
+  }, [servers, statusFilter, searchQuery]);
 
   // Actions
   const handleDeploy = (item: ServerWithStats) => {
@@ -187,7 +238,7 @@ export const App: React.FC = () => {
   };
 
   const handleDelete = async (item: ServerWithStats) => {
-    if (!confirm(`确定要彻底删除服务器 [${item.server.name}] 吗？`)) return;
+    if (!confirm(`确定要彻底删除主机 [${item.server.name}] 吗？`)) return;
     try {
       const res = await apiFetch(`/api/v1/servers/${item.server.id}?clean_dns=true`, {
         method: 'DELETE',
@@ -195,7 +246,7 @@ export const App: React.FC = () => {
       if (res.ok) {
         fetchAllData();
       } else {
-        alert('删除服务器失败');
+        alert('删除主机失败');
       }
     } catch (err: any) {
       alert('网络错误: ' + err.message);
@@ -251,7 +302,10 @@ export const App: React.FC = () => {
   if (isAuthenticated === null) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-500 text-xs">
-        正在检查系统凭据...
+        <div className="flex items-center space-x-2">
+          <RotateCw size={15} className="animate-spin text-sky-400" />
+          <span>正在检验安全凭据...</span>
+        </div>
       </div>
     );
   }
@@ -273,49 +327,157 @@ export const App: React.FC = () => {
       />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex-1">
-        {/* Top Komari Overview Bar */}
+        {/* Top High-Density Overview Bar */}
         <OverviewStats overview={overview} />
 
-        {/* Section Header */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center space-x-2">
-            <h2 className="text-base font-bold text-white tracking-tight">节点状态列表</h2>
-            <span className="text-xs text-slate-400">({servers.length} 台主机)</span>
-          </div>
-          <div className="text-[11px] text-slate-400">
-            {overview?.timestamp ? (
-              <>
-                同步时间: <span>{new Date(overview.timestamp * 1000).toLocaleTimeString()}</span>
-              </>
-            ) : (
-              '同步中...'
+        {/* Section Header & Interactive Filter Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          {/* Status Filter Tabs */}
+          <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 sm:pb-0">
+            <button
+              onClick={() => setStatusFilter('all')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 ${
+                statusFilter === 'all'
+                  ? 'bg-slate-800 text-white border border-slate-700 shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+              }`}
+            >
+              <span>全部主机</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-950/80 text-slate-400">
+                {servers.length}
+              </span>
+            </button>
+
+            <button
+              onClick={() => setStatusFilter('online')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 ${
+                statusFilter === 'online'
+                  ? 'bg-slate-800 text-emerald-400 border border-slate-700 shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+              }`}
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              <span>在线</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-950/80 text-slate-400">
+                {onlineCount}
+              </span>
+            </button>
+
+            {offlineCount > 0 && (
+              <button
+                onClick={() => setStatusFilter('offline')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 ${
+                  statusFilter === 'offline'
+                    ? 'bg-slate-800 text-rose-400 border border-slate-700 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                <span>离线</span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-950/80 text-rose-400">
+                  {offlineCount}
+                </span>
+              </button>
             )}
+
+            <button
+              onClick={() => setStatusFilter('xray')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 ${
+                statusFilter === 'xray'
+                  ? 'bg-slate-800 text-sky-400 border border-slate-700 shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+              }`}
+            >
+              <ShieldCheck size={12} className="text-sky-400" />
+              <span>Xray 节点</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-950/80 text-slate-400">
+                {xrayCount}
+              </span>
+            </button>
+          </div>
+
+          {/* Search Box & Sync Indicator */}
+          <div className="flex items-center space-x-3">
+            <div className="relative w-full sm:w-64">
+              <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-500">
+                <Search size={13} />
+              </div>
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="搜索别名、IP 或系统..."
+                className="w-full pl-8 pr-7 py-1.5 bg-slate-900 border border-slate-800/90 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 transition"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-500 hover:text-slate-300"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+
+            <div className="hidden lg:block text-[11px] text-slate-400 tabular-nums shrink-0">
+              {overview?.timestamp ? (
+                <>同步: {new Date(overview.timestamp * 1000).toLocaleTimeString()}</>
+              ) : (
+                '同步中...'
+              )}
+            </div>
           </div>
         </div>
 
         {/* Loading / Empty States */}
         {loading && servers.length === 0 ? (
-          <div className="py-24 text-center text-slate-500 text-xs">正在连接并加载监控数据...</div>
+          <div className="py-24 text-center text-slate-500 text-xs flex flex-col items-center justify-center space-y-2">
+            <RotateCw size={18} className="animate-spin text-sky-400" />
+            <span>正在建立连接并加载主机探针数据...</span>
+          </div>
         ) : servers.length === 0 ? (
-          <div className="bg-slate-900/50 border border-slate-800 rounded-lg p-12 text-center">
-            <div className="text-base font-medium text-slate-300 mb-1">暂无纳管的 VPS 节点</div>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto mb-4">
-              点击下方按钮添加您的第一台 VPS 主机，支持配置 IPv4、双栈、IPv4 NAT 及 IPv6。
+          /* Empty State: No servers registered yet */
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-10 sm:p-12 text-center max-w-xl mx-auto my-8">
+            <div className="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 flex items-center justify-center mx-auto mb-4">
+              <Server size={20} />
+            </div>
+            <h3 className="text-base font-semibold text-white mb-2">暂无已接入的主机节点</h3>
+            <p className="text-xs text-slate-400 max-w-md mx-auto mb-6 leading-relaxed">
+              在目标 Linux VPS 上执行一行安装命令，轻量探针 Agent 将自动向控制台注册并开启实时遥测与多路通道。
+            </p>
+            <div className="flex items-center justify-center">
+              <button
+                onClick={() => {
+                  setEditingServer(null);
+                  setServerModalOpen(true);
+                }}
+                className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold transition inline-flex items-center space-x-2 shadow-sm cursor-pointer"
+              >
+                <Plus size={14} />
+                <span>获取一键安装接入命令</span>
+              </button>
+            </div>
+          </div>
+        ) : filteredServers.length === 0 ? (
+          /* Empty State: Search or filter has no results */
+          <div className="bg-slate-900/40 border border-slate-800/70 rounded-xl p-12 text-center my-6">
+            <div className="text-sm font-semibold text-slate-300 mb-1">未找到匹配的主机节点</div>
+            <p className="text-xs text-slate-500 mb-4">
+              未找到与当前搜索关键字或状态筛选相符的主机，您可以尝试重置筛选条件。
             </p>
             <button
               onClick={() => {
-                setEditingServer(null);
-                setServerModalOpen(true);
+                setSearchQuery('');
+                setStatusFilter('all');
               }}
-              className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-medium transition inline-flex items-center space-x-1.5 cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 transition cursor-pointer"
             >
-              <Plus size={14} />
-              <span>添加 VPS 主机</span>
+              清空搜索与筛选
             </button>
           </div>
         ) : viewMode === 'grid' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {servers.map((item) => (
+            {filteredServers.map((item) => (
               <ServerCard
                 key={item.server.id}
                 item={item}
@@ -332,7 +494,7 @@ export const App: React.FC = () => {
           </div>
         ) : (
           <ServerTable
-            items={servers}
+            items={filteredServers}
             onDeploy={handleDeploy}
             onShowQR={handleShowQR}
             onEdit={handleEdit}

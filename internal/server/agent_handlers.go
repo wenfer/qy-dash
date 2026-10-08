@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"qy-xray/internal/model"
+
+	"github.com/gorilla/websocket"
 )
 
 // getAgentSecret returns the configured agent communication secret
@@ -28,52 +30,25 @@ func (s *Server) getAgentSecret() string {
 	return hex.EncodeToString(h[:16])
 }
 
-// POST /api/v1/agent/report
-func (s *Server) handleAgentReport(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
-	var report model.AgentReport
-	if err := json.NewDecoder(r.Body).Decode(&report); err != nil {
-		s.writeError(w, http.StatusBadRequest, "解析上报数据失败: "+err.Error())
-		return
-	}
-
+// processAgentReport registers or updates server metrics from an agent report
+func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) (*model.Server, error) {
 	if report.ClientID == "" {
-		s.writeError(w, http.StatusBadRequest, "client_id 不能为空")
-		return
+		return nil, fmt.Errorf("client_id 不能为空")
 	}
 
-	// Validate Agent Secret
 	expectedSecret := s.getAgentSecret()
 	if subtle.ConstantTimeCompare([]byte(report.Secret), []byte(expectedSecret)) != 1 {
-		s.writeError(w, http.StatusUnauthorized, "Agent 密钥验证失败")
-		return
+		return nil, fmt.Errorf("Agent 密钥验证失败")
 	}
 
 	if report.Stats == nil {
-		s.writeError(w, http.StatusBadRequest, "stats 数据不能为空")
-		return
-	}
-
-	// Detect client remote IP
-	remoteIP := r.Header.Get("CF-Connecting-IP")
-	if remoteIP == "" {
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			remoteIP = strings.TrimSpace(strings.Split(xff, ",")[0])
-		}
-	}
-	if remoteIP == "" {
-		remoteIP, _, _ = net.SplitHostPort(r.RemoteAddr)
+		return nil, fmt.Errorf("stats 数据不能为空")
 	}
 
 	// Find or automatically register the server
 	srv, err := s.serverRepo.GetByID(report.ClientID)
 	if err != nil {
-		s.writeError(w, http.StatusInternalServerError, "查询服务器失败: "+err.Error())
-		return
+		return nil, fmt.Errorf("查询服务器失败: %w", err)
 	}
 
 	if srv == nil {
@@ -110,8 +85,7 @@ func (s *Server) handleAgentReport(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if err := s.serverRepo.Create(srv); err != nil {
-			s.writeError(w, http.StatusInternalServerError, "自动注册服务器失败: "+err.Error())
-			return
+			return nil, fmt.Errorf("自动注册服务器失败: %w", err)
 		}
 		fmt.Printf("🎉 [Agent] 检测到新节点注册上线: %s (%s, IP: %s)\n", srv.Name, srv.ID, remoteIP)
 	} else {
@@ -133,6 +107,24 @@ func (s *Server) handleAgentReport(w http.ResponseWriter, r *http.Request) {
 			srv.DetectedIPv6 = report.IPv6
 			changed = true
 		}
+		if srv.DetectedIPv4 == "" {
+			if parsed := net.ParseIP(remoteIP); parsed != nil && parsed.To4() != nil {
+				srv.DetectedIPv4 = remoteIP
+				changed = true
+			} else if parsed := net.ParseIP(srv.Host); parsed != nil && parsed.To4() != nil {
+				srv.DetectedIPv4 = srv.Host
+				changed = true
+			}
+		}
+		if srv.DetectedIPv6 == "" {
+			if parsed := net.ParseIP(remoteIP); parsed != nil && parsed.To4() == nil {
+				srv.DetectedIPv6 = remoteIP
+				changed = true
+			} else if parsed := net.ParseIP(srv.Host); parsed != nil && parsed.To4() == nil {
+				srv.DetectedIPv6 = srv.Host
+				changed = true
+			}
+		}
 		if srv.AuthType != model.AuthTypeAgent {
 			srv.AuthType = model.AuthTypeAgent
 			changed = true
@@ -144,6 +136,37 @@ func (s *Server) handleAgentReport(w http.ResponseWriter, r *http.Request) {
 
 	// Update ProbeStats in manager and broadcast to WebSocket
 	s.probeManager.UpdateAgentStats(srv, report.Stats)
+	return srv, nil
+}
+
+// POST /api/v1/agent/report
+func (s *Server) handleAgentReport(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	var report model.AgentReport
+	if err := json.NewDecoder(r.Body).Decode(&report); err != nil {
+		s.writeError(w, http.StatusBadRequest, "解析上报数据失败: "+err.Error())
+		return
+	}
+
+	remoteIP := r.Header.Get("CF-Connecting-IP")
+	if remoteIP == "" {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			remoteIP = strings.TrimSpace(strings.Split(xff, ",")[0])
+		}
+	}
+	if remoteIP == "" {
+		remoteIP, _, _ = net.SplitHostPort(r.RemoteAddr)
+	}
+
+	srv, err := s.processAgentReport(&report, remoteIP)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 
 	s.writeJSON(w, http.StatusOK, map[string]any{
 		"status":    "ok",
@@ -375,4 +398,81 @@ func (s *Server) handleAgentInstallInfo(w http.ResponseWriter, r *http.Request) 
 		"install_cmd": installCmd,
 		"docker_cmd":  dockerCmd,
 	})
+}
+
+// GET /api/v1/agent/ws?client_id=...&secret=...
+func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	secret := query.Get("secret")
+	if secret != s.getAgentSecret() {
+		http.Error(w, "Unauthorized: invalid agent secret", http.StatusUnauthorized)
+		return
+	}
+
+	clientID := query.Get("client_id")
+	if clientID == "" {
+		http.Error(w, "Bad Request: client_id required", http.StatusBadRequest)
+		return
+	}
+
+	remoteIP := r.Header.Get("CF-Connecting-IP")
+	if remoteIP == "" {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			remoteIP = strings.TrimSpace(strings.Split(xff, ",")[0])
+		}
+	}
+	if remoteIP == "" {
+		remoteIP, _, _ = net.SplitHostPort(r.RemoteAddr)
+	}
+
+	conn, err := upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer conn.Close()
+
+	client := s.agentHub.RegisterAgent(clientID, conn)
+	defer s.agentHub.UnregisterAgent(clientID, conn)
+
+	// Multiplexed packet reading loop over the single persistent WebSocket
+	for {
+		msgType, data, err := conn.ReadMessage()
+		if err != nil {
+			break
+		}
+
+		if msgType != websocket.BinaryMessage {
+			continue
+		}
+
+		frameType, sessionID, payload, ok := model.DecodeFrame(data)
+		if !ok {
+			continue
+		}
+
+		switch frameType {
+		case model.FramePing:
+			_ = client.SendFrame(model.FramePong, 0, nil)
+
+		case model.FramePong:
+			// keepalive ack
+
+		case model.FrameReport:
+			var report model.AgentReport
+			if err := json.Unmarshal(payload, &report); err == nil {
+				_, _ = s.processAgentReport(&report, remoteIP)
+			}
+
+		case model.FrameTermData:
+			if sess := s.agentHub.GetTerminalSession(sessionID); sess != nil {
+				_ = sess.WriteToBrowser(websocket.BinaryMessage, payload)
+			}
+
+		case model.FrameTermClose:
+			if sess := s.agentHub.GetTerminalSession(sessionID); sess != nil {
+				_ = sess.WriteToBrowser(websocket.TextMessage, []byte("\r\n[终端会话已退出]\r\n"))
+				s.agentHub.CloseTerminalSession(sessionID)
+			}
+		}
+	}
 }

@@ -2,12 +2,10 @@ package server
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"strconv"
-	"time"
 
-	"qy-xray/internal/ssh"
+	"qy-xray/internal/model"
 
 	"github.com/gorilla/websocket"
 )
@@ -19,6 +17,7 @@ type TTYControlMessage struct {
 }
 
 // handleWSTTY handles real-time bidirectional Web TTY terminal connections over WebSocket
+// using multiplexed single-tunnel mode through qy-agent on the managed node.
 func (s *Server) handleWSTTY(w http.ResponseWriter, r *http.Request) {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -42,93 +41,51 @@ func (s *Server) handleWSTTY(w http.ResponseWriter, r *http.Request) {
 		rows = 36
 	}
 
-	// 1. Fetch Server
+	// 1. Fetch Server from DB
 	srv, err := s.serverRepo.GetByID(serverID)
 	if err != nil || srv == nil {
 		_ = conn.WriteMessage(websocket.TextMessage, []byte("\r\n✖ 错误: 目标服务器不存在或已删除\r\n"))
 		return
 	}
 
-	// 2. Decrypt Credentials
-	rawCred, err := s.crypto.DecryptString(srv.SSHCredentialEncrypted)
+	// 2. Target Agent ID
+	clientID := srv.ID
+
+	// 3. Create multiplexed terminal session on the existing Agent tunnel (0-RTT)
+	sess, agent, err := s.agentHub.CreateTerminalSession(clientID, conn, cols, rows)
 	if err != nil {
-		_ = conn.WriteMessage(websocket.TextMessage, []byte("\r\n✖ 错误: 凭证解密失败: "+err.Error()+"\r\n"))
+		_ = conn.WriteMessage(websocket.TextMessage, []byte(
+			"\r\n\033[1;31m✖ 目标主机 Agent 处于离线状态，无法建立多路复用终端连接。\033[0m\r\n"+
+				"\033[1;33m提示: 系统现已升级为单连接多路复用隧道模式，无需服务端持有 SSH 凭证。\r\n请确保目标 VPS 已安装并启动 qy-agent 服务 (systemctl status qy-agent)。\033[0m\r\n",
+		))
 		return
 	}
+	defer s.agentHub.CloseTerminalSession(sess.SessionID)
 
 	_ = conn.WriteMessage(websocket.TextMessage, []byte(
-		"\r\n\033[1;36m⚡ 正在建立安全 SSH 交互式通道 ("+srv.Host+":"+strconv.Itoa(srv.SSHPort)+")...\033[0m\r\n",
+		"\r\n\033[1;36m⚡ 正在通过 Agent 多路复用隧道直连交互式终端 ("+srv.Name+")...\033[0m\r\n",
 	))
 
-	// 3. Dial SSH
-	sshClient, err := ssh.Dial(srv, rawCred, 10*time.Second)
-	if err != nil {
-		_ = conn.WriteMessage(websocket.TextMessage, []byte(
-			"\r\n\033[1;31m✖ SSH 连接鉴权失败: "+err.Error()+"\033[0m\r\n",
-		))
-		return
-	}
-	defer sshClient.Close()
+	// Read from Browser -> Forward to Agent via multiplexed tunnel
+	for {
+		msgType, data, err := conn.ReadMessage()
+		if err != nil {
+			return
+		}
 
-	// 4. Request PTY & Launch Shell
-	ptySession, err := sshClient.StartPTY(cols, rows)
-	if err != nil {
-		_ = conn.WriteMessage(websocket.TextMessage, []byte(
-			"\r\n\033[1;31m✖ 启动 PTY 终端会话失败: "+err.Error()+"\033[0m\r\n",
-		))
-		return
-	}
-	defer ptySession.Close()
-
-	closeChan := make(chan struct{})
-
-	// Goroutine: Read from SSH PTY stdout -> Write to WebSocket
-	go func() {
-		defer close(closeChan)
-		buf := make([]byte, 4096)
-		for {
-			n, err := ptySession.Stdout.Read(buf)
-			if n > 0 {
-				if err := conn.WriteMessage(websocket.BinaryMessage, buf[:n]); err != nil {
-					return
+		if msgType == websocket.TextMessage && len(data) > 0 && data[0] == '{' {
+			var ctrl TTYControlMessage
+			if err := json.Unmarshal(data, &ctrl); err == nil && ctrl.Type == "resize" {
+				if ctrl.Cols > 0 && ctrl.Rows > 0 {
+					_ = agent.SendFrame(model.FrameTermResize, sess.SessionID, model.EncodeWindowSize(ctrl.Cols, ctrl.Rows))
 				}
-			}
-			if err != nil {
-				if err != io.EOF {
-					_ = conn.WriteMessage(websocket.TextMessage, []byte("\r\n[会话已结束: "+err.Error()+"]\r\n"))
-				} else {
-					_ = conn.WriteMessage(websocket.TextMessage, []byte("\r\n[SSH 会话已退出]\r\n"))
-				}
-				return
+				continue
 			}
 		}
-	}()
 
-	// Read from WebSocket -> Write to SSH PTY stdin or handle window resize
-	for {
-		select {
-		case <-closeChan:
+		// Forward keystrokes / input directly as FrameTermData
+		if err := agent.SendFrame(model.FrameTermData, sess.SessionID, data); err != nil {
 			return
-		default:
-			msgType, data, err := conn.ReadMessage()
-			if err != nil {
-				return
-			}
-
-			if msgType == websocket.TextMessage && len(data) > 0 && data[0] == '{' {
-				var ctrl TTYControlMessage
-				if err := json.Unmarshal(data, &ctrl); err == nil && ctrl.Type == "resize" {
-					if ctrl.Cols > 0 && ctrl.Rows > 0 {
-						_ = ptySession.WindowChange(ctrl.Cols, ctrl.Rows)
-					}
-					continue
-				}
-			}
-
-			// Forward keyboard input directly to SSH stdin
-			if _, err := ptySession.Stdin.Write(data); err != nil {
-				return
-			}
 		}
 	}
 }

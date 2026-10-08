@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -134,7 +135,7 @@ func TestServerRESTEndpoints(t *testing.T) {
 		t.Fatalf("expected 0 servers initially, got %d", ov.TotalServers)
 	}
 
-	// 7. Test POST /api/v1/servers (Create IPv4 NAT Server)
+	// 7. Test POST /api/v1/servers is rejected (SSH registration removed)
 	createPayload := map[string]any{
 		"name":           "JP-NAT-Test",
 		"host":           "103.1.2.3",
@@ -152,16 +153,30 @@ func TestServerRESTEndpoints(t *testing.T) {
 	w = httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
 
-	if w.Code != http.StatusCreated {
-		t.Fatalf("expected 201 Created, got %d: %s", w.Code, w.Body.String())
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 Bad Request for manual POST /api/v1/servers, got %d: %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), "已移除 SSH 账号密码连接方式") {
+		t.Fatalf("expected error message to mention SSH removal, got %s", w.Body.String())
 	}
 
-	var createdServer model.Server
-	if err := json.Unmarshal(w.Body.Bytes(), &createdServer); err != nil {
-		t.Fatalf("failed to parse created server: %v", err)
+	// 7.1 Register node via Agent report
+	agentReport := model.AgentReport{
+		ClientID: "node-test-123",
+		Secret:   srv.getAgentSecret(),
+		Name:     "JP-NAT-Test",
+		IPv4:     "103.1.2.3",
+		Stats: &model.ProbeStats{
+			HostName: "JP-NAT-Host",
+		},
 	}
-	if createdServer.ID == "" || createdServer.Name != "JP-NAT-Test" {
-		t.Fatalf("unexpected server data: %+v", createdServer)
+	repBytes, _ := json.Marshal(agentReport)
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/agent/report", bytes.NewReader(repBytes))
+	req.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK for agent report registration, got %d: %s", w.Code, w.Body.String())
 	}
 
 	// 8. Test GET /api/v1/servers
@@ -178,11 +193,35 @@ func TestServerRESTEndpoints(t *testing.T) {
 		t.Fatalf("failed to parse server list: %v", err)
 	}
 	if len(list) != 1 || list[0].Server.Name != "JP-NAT-Test" {
-		t.Fatalf("expected 1 server, got %d", len(list))
+		t.Fatalf("expected 1 server with name JP-NAT-Test, got %d", len(list))
+	}
+
+	// 8.1 Test PUT /api/v1/servers/:id (Update name and nat port range)
+	updatePayload := map[string]any{
+		"name":           "JP-NAT-Renamed",
+		"network_type":   "ipv4_nat",
+		"nat_port_range": "10000-10020",
+	}
+	updateBody, _ := json.Marshal(updatePayload)
+	req = httptest.NewRequest(http.MethodPut, "/api/v1/servers/node-test-123", bytes.NewReader(updateBody))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK for PUT /api/v1/servers/:id, got %d: %s", w.Code, w.Body.String())
+	}
+
+	var updatedServer model.Server
+	if err := json.Unmarshal(w.Body.Bytes(), &updatedServer); err != nil {
+		t.Fatalf("failed to parse updated server: %v", err)
+	}
+	if updatedServer.Name != "JP-NAT-Renamed" || updatedServer.NATPortRange != "10000-10020" {
+		t.Fatalf("server update did not take effect: %+v", updatedServer)
 	}
 
 	// 9. Test DELETE /api/v1/servers/:id
-	req = httptest.NewRequest(http.MethodDelete, "/api/v1/servers/"+createdServer.ID, nil)
+	req = httptest.NewRequest(http.MethodDelete, "/api/v1/servers/node-test-123", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	w = httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
@@ -201,6 +240,7 @@ func TestServerRESTEndpoints(t *testing.T) {
 		t.Fatalf("expected 0 servers after delete, got %d", len(emptyList))
 	}
 }
+
 
 func TestProbeManagerOverview(t *testing.T) {
 	srv, cleanup := setupTestServer(t)

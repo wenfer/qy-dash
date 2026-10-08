@@ -4,13 +4,14 @@ export interface Server {
   id: string;
   name: string;
   host: string;
-  ssh_port: number;
-  auth_type: 'password' | 'private_key' | 'agent';
-  ssh_user: string;
+  ssh_port?: number;
+  auth_type?: string;
+  ssh_user?: string;
   network_type: NetworkType;
   nat_port_range: string;
   detected_ipv4?: string;
   detected_ipv6?: string;
+  has_credential?: boolean;
   status: 'online' | 'offline' | 'unknown' | 'unreachable';
   ping_latency_ms: number;
   created_at: string;

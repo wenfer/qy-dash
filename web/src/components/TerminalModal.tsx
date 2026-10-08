@@ -1,10 +1,20 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { ServerWithStats } from '../types';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
-import { X, Maximize2, Minimize2, RefreshCw, Trash2 } from 'lucide-react';
+import {
+  X,
+  Maximize2,
+  Minimize2,
+  RefreshCw,
+  Trash2,
+  Copy,
+  Check,
+  Radio,
+} from 'lucide-react';
 import { getWsUrl } from '../utils/api';
+import { getServerIPs } from '../utils/format';
 
 interface TerminalModalProps {
   isOpen: boolean;
@@ -18,15 +28,63 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
   const fitAddonRef = useRef<FitAddon | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
 
-  const [status, setStatus] = useState<'connecting' | 'connected' | 'disconnected'>('connecting');
+  const [status, setStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
   const [isMaximized, setIsMaximized] = useState(false);
+  const [copiedIP, setCopiedIP] = useState(false);
 
+  // Connect / Reconnect function using Agent passive reverse tunnel
+  const connectTerminal = useCallback(() => {
+    if (!item || !termInstance.current) return;
+
+    if (wsRef.current) {
+      wsRef.current.close();
+      wsRef.current = null;
+    }
+
+    setStatus('connecting');
+    termInstance.current.reset();
+
+    const term = termInstance.current;
+    const cols = term.cols || 120;
+    const rows = term.rows || 36;
+
+    const wsUrl = getWsUrl('/ws/tty', {
+      server_id: item.server.id,
+      cols,
+      rows,
+    });
+
+    const ws = new WebSocket(wsUrl);
+    ws.binaryType = 'arraybuffer';
+    wsRef.current = ws;
+
+    ws.onopen = () => {
+      setStatus('connected');
+      ws.send(JSON.stringify({ type: 'resize', cols, rows }));
+    };
+
+    ws.onmessage = (event) => {
+      if (typeof event.data === 'string') {
+        term.write(event.data);
+      } else {
+        term.write(new Uint8Array(event.data));
+      }
+    };
+
+    ws.onclose = () => {
+      setStatus('disconnected');
+    };
+
+    ws.onerror = () => {
+      setStatus('disconnected');
+    };
+  }, [item]);
+
+  // Initialize Terminal on Modal Open
   useEffect(() => {
     if (!isOpen || !item || !terminalRef.current) return;
 
-    setStatus('connecting');
-
-    // 1. Initialize xterm
+    // Initialize xterm
     const term = new Terminal({
       cursorBlink: true,
       cursorStyle: 'block',
@@ -68,49 +126,18 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
       fitAddon.fit();
     }, 50);
 
-    // 2. Connect WebSocket
-    const cols = term.cols || 120;
-    const rows = term.rows || 36;
-    const wsUrl = getWsUrl('/ws/tty', { server_id: item.server.id, cols, rows });
-
-    const ws = new WebSocket(wsUrl);
-    ws.binaryType = 'arraybuffer';
-    wsRef.current = ws;
-
-    ws.onopen = () => {
-      setStatus('connected');
-      // Send initial size
-      ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
-    };
-
-    ws.onmessage = (event) => {
-      if (typeof event.data === 'string') {
-        term.write(event.data);
-      } else {
-        term.write(new Uint8Array(event.data));
-      }
-    };
-
-    ws.onclose = () => {
-      setStatus('disconnected');
-    };
-
-    ws.onerror = () => {
-      setStatus('disconnected');
-    };
-
     // Forward terminal input to WebSocket
     const onDataDisposable = term.onData((data) => {
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.send(data);
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.send(data);
       }
     });
 
     // Handle Window Resize
     const handleResize = () => {
-      if (fitAddonRef.current && termInstance.current && ws.readyState === WebSocket.OPEN) {
+      if (fitAddonRef.current && termInstance.current && wsRef.current?.readyState === WebSocket.OPEN) {
         fitAddonRef.current.fit();
-        ws.send(
+        wsRef.current.send(
           JSON.stringify({
             type: 'resize',
             cols: termInstance.current.cols,
@@ -119,19 +146,21 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
         );
       }
     };
-
     window.addEventListener('resize', handleResize);
+
+    // Auto connect via Agent reverse tunnel
+    connectTerminal();
 
     return () => {
       window.removeEventListener('resize', handleResize);
       onDataDisposable.dispose();
-      ws.close();
+      if (wsRef.current) wsRef.current.close();
       term.dispose();
       termInstance.current = null;
       fitAddonRef.current = null;
       wsRef.current = null;
     };
-  }, [isOpen, item]);
+  }, [isOpen, item]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Re-fit when toggle maximize
   useEffect(() => {
@@ -153,35 +182,14 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
 
   if (!isOpen || !item) return null;
 
-  const handleReconnect = () => {
-    if (wsRef.current) wsRef.current.close();
-    setStatus('connecting');
-    if (termInstance.current) termInstance.current.reset();
+  const ips = getServerIPs(item.server);
+  const displayHost = ips.ipv4 || ips.ipv6 || item.server.host;
 
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const cols = termInstance.current?.cols || 120;
-    const rows = termInstance.current?.rows || 36;
-    const wsUrl = `${protocol}//${window.location.host}/ws/tty?server_id=${item.server.id}&cols=${cols}&rows=${rows}`;
-
-    const ws = new WebSocket(wsUrl);
-    ws.binaryType = 'arraybuffer';
-    wsRef.current = ws;
-
-    ws.onopen = () => {
-      setStatus('connected');
-      ws.send(JSON.stringify({ type: 'resize', cols, rows }));
-    };
-
-    ws.onmessage = (event) => {
-      if (typeof event.data === 'string') {
-        termInstance.current?.write(event.data);
-      } else {
-        termInstance.current?.write(new Uint8Array(event.data));
-      }
-    };
-
-    ws.onclose = () => setStatus('disconnected');
-    ws.onerror = () => setStatus('disconnected');
+  const handleCopyHost = () => {
+    if (!displayHost) return;
+    navigator.clipboard.writeText(displayHost);
+    setCopiedIP(true);
+    setTimeout(() => setCopiedIP(false), 1800);
   };
 
   const handleClear = () => {
@@ -189,17 +197,17 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-2 sm:p-4">
+    <div className="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-2 sm:p-4">
       <div
-        className={`bg-slate-900 border border-slate-800 rounded-lg flex flex-col overflow-hidden ${
+        className={`bg-slate-900 border border-slate-800 rounded-xl flex flex-col overflow-hidden shadow-xl relative ${
           isMaximized ? 'w-full h-full' : 'max-w-5xl w-full h-[85vh]'
         }`}
       >
         {/* Terminal Header */}
         <div className="bg-slate-950 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between select-none">
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center space-x-3 min-w-0">
             <span
-              className={`w-2 h-2 rounded-full ${
+              className={`w-2 h-2 rounded-full shrink-0 ${
                 status === 'connected'
                   ? 'bg-emerald-400'
                   : status === 'connecting'
@@ -207,53 +215,91 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
                   : 'bg-rose-500'
               }`}
             />
-            <div className="flex items-center space-x-2 text-xs">
+            <div className="flex items-center space-x-2 text-xs truncate">
               <span className="text-white font-bold">{item.server.name}</span>
               <span className="text-slate-500">&bull;</span>
-              <span className="text-slate-400 font-mono">
-                {item.server.ssh_user}@{item.server.host}:{item.server.ssh_port}
-              </span>
+              <button
+                type="button"
+                onClick={handleCopyHost}
+                className="inline-flex items-center space-x-1 text-slate-300 hover:text-sky-400 font-mono transition cursor-pointer"
+                title="点击复制主机地址"
+              >
+                <span>{displayHost}</span>
+                {copiedIP ? (
+                  <Check size={11} className="text-emerald-400" />
+                ) : (
+                  <Copy size={11} className="text-slate-500" />
+                )}
+              </button>
             </div>
-            <span className="text-[10px] text-slate-500">
-              ({status === 'connected' ? '在线已连接' : status === 'connecting' ? '正在连接' : '已断开'})
+
+            <div className="hidden sm:inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <Radio size={10} />
+              <span>多路复用隧道 (0-RTT)</span>
+            </div>
+
+            <span className="text-[10px] text-slate-500 shrink-0">
+              ({status === 'connected' ? '在线已连接' : status === 'connecting' ? '正在建立通道...' : '已断开'})
             </span>
           </div>
 
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-1.5 shrink-0">
+            {/* Reconnect */}
             <button
-              onClick={handleReconnect}
-              className="p-1.5 text-slate-400 hover:text-white rounded hover:bg-slate-800 transition"
-              title="重新连接"
+              onClick={() => connectTerminal()}
+              className="p-1.5 text-slate-400 hover:text-white rounded-md hover:bg-slate-800 transition cursor-pointer"
+              title="重新连接终端"
             >
-              <RefreshCw size={13} />
+              <RefreshCw size={14} className={status === 'connecting' ? 'animate-spin text-sky-400' : ''} />
             </button>
+
+            {/* Clear Screen */}
             <button
               onClick={handleClear}
-              className="p-1.5 text-slate-400 hover:text-white rounded hover:bg-slate-800 transition"
-              title="清空终端屏幕"
+              className="p-1.5 text-slate-400 hover:text-white rounded-md hover:bg-slate-800 transition cursor-pointer"
+              title="清空当前屏幕内容"
             >
-              <Trash2 size={13} />
+              <Trash2 size={14} />
             </button>
+
+            {/* Maximize Toggle */}
             <button
               onClick={() => setIsMaximized(!isMaximized)}
-              className="p-1.5 text-slate-400 hover:text-white rounded hover:bg-slate-800 transition"
-              title={isMaximized ? '还原窗口' : '最大化窗口'}
+              className="p-1.5 text-slate-400 hover:text-white rounded-md hover:bg-slate-800 transition cursor-pointer"
+              title={isMaximized ? '退出全屏' : '全屏展示'}
             >
-              {isMaximized ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+              {isMaximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
             </button>
+
+            {/* Close */}
             <button
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-white rounded hover:bg-slate-800 transition"
-              title="关闭终端 (Esc)"
+              className="p-1.5 text-slate-400 hover:text-rose-400 rounded-md hover:bg-slate-800 transition cursor-pointer"
+              title="关闭终端窗口"
             >
               <X size={15} />
             </button>
           </div>
         </div>
 
-        {/* Terminal Container */}
-        <div className="flex-1 bg-[#070b14] p-2 overflow-hidden relative">
+        {/* Terminal Canvas Container */}
+        <div className="flex-1 p-2 bg-[#070b14] overflow-hidden relative">
           <div ref={terminalRef} className="w-full h-full" />
+        </div>
+
+        {/* Terminal Footer info bar */}
+        <div className="bg-slate-950/90 border-t border-slate-800/80 px-3 py-1.5 flex items-center justify-between text-[11px] text-slate-500 select-none">
+          <div className="flex items-center space-x-2">
+            <span className="flex items-center space-x-1 font-mono text-slate-400">
+              <span>模式:</span>
+              <span className="text-emerald-400 font-semibold">单连接多路复用 (Multiplexed Tunnel)</span>
+            </span>
+            <span>&bull;</span>
+            <span>0-RTT 极速直连 • 服务端零凭证</span>
+          </div>
+          <div className="flex items-center space-x-3 text-slate-400 font-mono text-[10px]">
+            <span>Ctrl+C 中断 / exit 退出</span>
+          </div>
         </div>
       </div>
     </div>

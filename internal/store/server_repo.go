@@ -87,6 +87,7 @@ func (r *ServerRepository) GetByID(id string) (*model.Server, error) {
 	if detIPv6.Valid {
 		s.DetectedIPv6 = detIPv6.String
 	}
+	s.HasCredential = len(s.SSHCredentialEncrypted) > 0
 
 	return &s, nil
 }
@@ -130,6 +131,7 @@ func (r *ServerRepository) List() ([]*model.Server, error) {
 		if detIPv6.Valid {
 			s.DetectedIPv6 = detIPv6.String
 		}
+		s.HasCredential = len(s.SSHCredentialEncrypted) > 0
 		list = append(list, &s)
 	}
 

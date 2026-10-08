@@ -50,3 +50,55 @@ export function getLatencyBadge(ms: number) {
     dotColor: 'bg-rose-400',
   };
 }
+
+export function formatNetworkType(netType?: string, natRange?: string): string {
+  switch (netType) {
+    case 'dual_stack':
+      return '双栈 Dual';
+    case 'ipv4_nat':
+      return natRange ? `NAT (${natRange})` : 'IPv4 NAT';
+    case 'ipv6_only':
+      return '仅 IPv6 (NAT64)';
+    case 'ipv4_only':
+    default:
+      return '仅 IPv4';
+  }
+}
+
+export interface ServerIPs {
+  ipv4: string;
+  ipv6: string;
+  domain: string;
+}
+
+export function getServerIPs(server?: {
+  host?: string;
+  detected_ipv4?: string;
+  detected_ipv6?: string;
+}): ServerIPs {
+  if (!server) return { ipv4: '', ipv6: '', domain: '' };
+
+  let ipv4 = server.detected_ipv4 || '';
+  let ipv6 = server.detected_ipv6 || '';
+  const host = (server.host || '').trim();
+
+  // If host is an IPv4 address
+  if (!ipv4 && /^(\d{1,3}\.){3}\d{1,3}$/.test(host)) {
+    ipv4 = host;
+  }
+
+  // If host is an IPv6 address
+  if (!ipv6 && host.includes(':')) {
+    ipv6 = host;
+  }
+
+  const isDomain = !ipv4 && !ipv6 && host.length > 0;
+
+  return {
+    ipv4,
+    ipv6,
+    domain: isDomain ? host : '',
+  };
+}
+
+

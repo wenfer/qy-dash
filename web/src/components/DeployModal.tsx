@@ -85,7 +85,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
 
       setLogs((prev) => [
         ...prev,
-        `[3/6] SSH 握手并检测 Linux 发行版与 CPU 架构...`,
+        `[3/6] 连接节点并检测 Linux 发行版与 CPU 架构...`,
         `[4/6] 正在下载并解压 Xray-core 二进制...`,
         `[5/6] 自动生成 x25519 密钥对并下发 Reality 配置...`,
         `[6/6] 配置 systemd 服务并验证 active (running)...`,
@@ -116,7 +116,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
               <span>安装 Xray 协议扩展 - [{item.server.name}]</span>
             </h3>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              可选扩展服务 &bull; 支持随时彻底卸载 &bull; 目标主机: <span className="font-mono">{item.server.host}:{item.server.ssh_port}</span>
+              可选扩展服务 &bull; 支持随时彻底卸载 &bull; 目标主机: <span className="font-mono">{item.server.host}</span>
             </p>
           </div>
           <button

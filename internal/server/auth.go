@@ -147,6 +147,7 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			path == "/install.sh" ||
 			path == "/api/v1/agent/install.sh" ||
 			path == "/api/v1/agent/report" ||
+			path == "/api/v1/agent/ws" ||
 			strings.HasPrefix(path, "/api/v1/agent/bin/") ||
 			path == "/api/v1/auth/login" ||
 			path == "/api/v1/auth/status" {

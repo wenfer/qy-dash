@@ -30,6 +30,7 @@ type Server struct {
 	AuthType               AuthType     `json:"auth_type"`              // password, private_key, or agent
 	SSHUser                string       `json:"ssh_user"`               // Default "root"
 	SSHCredentialEncrypted []byte       `json:"-"`                      // AES-GCM encrypted password or key
+	HasCredential          bool         `json:"has_credential"`         // True if server has pre-stored credentials
 	NetworkType            NetworkType  `json:"network_type"`           // ipv4_only, dual_stack, ipv4_nat, ipv6_only
 	NATPortRange           string       `json:"nat_port_range"`         // e.g. "10000-10020" for ipv4_nat
 	DetectedIPv4           string       `json:"detected_ipv4"`          // Public IPv4 detected

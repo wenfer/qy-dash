@@ -8,14 +8,18 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"qy-xray/internal/model"
+
+	"github.com/gorilla/websocket"
 )
 
 // Config represents client configuration for qy-agent
@@ -26,13 +30,29 @@ type Config struct {
 	Interval  time.Duration // Sampling and report interval
 }
 
+type agentTerminalSession struct {
+	sessionID uint32
+	pty       PTY
+	closed    bool
+	closeMu   sync.Mutex
+}
+
 // Client represents the active background agent daemon
 type Client struct {
-	cfg        Config
-	clientID   string
-	collector  *Collector
-	httpClient *http.Client
-	targetAddr string
+	cfg          Config
+	clientID     string
+	collector    *Collector
+	httpClient   *http.Client
+	targetAddr   string
+	detectedIPv4 string
+	detectedIPv6 string
+	lastIPCheck  time.Time
+
+	// Multiplexed Tunnel State
+	wsConn       *websocket.Conn
+	wsSendMu     sync.Mutex
+	sessMu       sync.RWMutex
+	sessions     map[uint32]*agentTerminalSession
 }
 
 // NewClient initializes a new agent client
@@ -68,6 +88,7 @@ func NewClient(cfg Config) (*Client, error) {
 		collector:  NewCollector(),
 		httpClient: &http.Client{Timeout: 8 * time.Second},
 		targetAddr: targetAddr,
+		sessions:   make(map[uint32]*agentTerminalSession),
 	}, nil
 }
 
@@ -84,6 +105,9 @@ func (c *Client) Start(ctx context.Context) error {
 	// Initial report
 	c.reportOnce()
 
+	// Maintain persistent control channel for passive reverse connections
+	go c.runControlLoop(ctx)
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -95,7 +119,62 @@ func (c *Client) Start(ctx context.Context) error {
 	}
 }
 
+func (c *Client) updatePublicIPs() {
+	if time.Since(c.lastIPCheck) < 5*time.Minute && (c.detectedIPv4 != "" || c.detectedIPv6 != "") {
+		return
+	}
+	c.lastIPCheck = time.Now()
+
+	// 1. Check local network interfaces for global unicast IPv6
+	if addrs, err := net.InterfaceAddrs(); err == nil {
+		for _, addr := range addrs {
+			if ipNet, ok := addr.(*net.IPNet); ok && !ipNet.IP.IsLoopback() {
+				ip := ipNet.IP
+				if ip.To4() == nil && ip.IsGlobalUnicast() && !isPrivateIPv6(ip) {
+					c.detectedIPv6 = ip.String()
+					break
+				}
+			}
+		}
+	}
+
+	// 2. Query public IPv4 via fast HTTP in background
+	go func() {
+		client := &http.Client{Timeout: 3 * time.Second}
+		for _, ep := range []string{"https://api.ipify.org", "https://ip.sb", "https://checkip.amazonaws.com"} {
+			if resp, err := client.Get(ep); err == nil && resp.StatusCode == http.StatusOK {
+				body, _ := io.ReadAll(resp.Body)
+				resp.Body.Close()
+				str := strings.TrimSpace(string(body))
+				if parsed := net.ParseIP(str); parsed != nil && parsed.To4() != nil {
+					c.detectedIPv4 = str
+					break
+				}
+			}
+		}
+
+		if c.detectedIPv6 == "" {
+			for _, ep := range []string{"https://api6.ipify.org", "https://ipv6.icanhazip.com"} {
+				if resp, err := client.Get(ep); err == nil && resp.StatusCode == http.StatusOK {
+					body, _ := io.ReadAll(resp.Body)
+					resp.Body.Close()
+					str := strings.TrimSpace(string(body))
+					if parsed := net.ParseIP(str); parsed != nil && parsed.To4() == nil {
+						c.detectedIPv6 = str
+						break
+					}
+				}
+			}
+		}
+	}()
+}
+
+func isPrivateIPv6(ip net.IP) bool {
+	return len(ip) >= 2 && (ip[0]&0xfe == 0xfc || (ip[0] == 0xfe && (ip[1]&0xc0) == 0x80))
+}
+
 func (c *Client) reportOnce() {
+	c.updatePublicIPs()
 	stats := c.collector.Collect(c.clientID)
 
 	// Measure round-trip ping latency to Master
@@ -106,6 +185,8 @@ func (c *Client) reportOnce() {
 		ClientID: c.clientID,
 		Secret:   c.cfg.Secret,
 		Name:     c.cfg.NodeName,
+		IPv4:     c.detectedIPv4,
+		IPv6:     c.detectedIPv6,
 		Stats:    stats,
 	}
 
@@ -114,6 +195,12 @@ func (c *Client) reportOnce() {
 		return
 	}
 
+	// 1. Prioritize sending report over multiplexed single tunnel if connected
+	if err := c.sendTunnelFrame(model.FrameReport, 0, payload); err == nil {
+		return
+	}
+
+	// 2. Fallback to HTTP POST if tunnel is not established yet
 	reqURL := fmt.Sprintf("%s/api/v1/agent/report", c.cfg.ServerURL)
 	req, err := http.NewRequest(http.MethodPost, reqURL, bytes.NewReader(payload))
 	if err != nil {
@@ -181,4 +268,236 @@ func saveClientID(path string, id string) bool {
 	}
 	err := os.WriteFile(path, []byte(id), 0644)
 	return err == nil
+}
+
+func (c *Client) getControlWSURL() (string, error) {
+	u, err := url.Parse(c.cfg.ServerURL)
+	if err != nil {
+		return "", err
+	}
+	if u.Scheme == "https" {
+		u.Scheme = "wss"
+	} else {
+		u.Scheme = "ws"
+	}
+	u.Path = "/api/v1/agent/ws"
+	q := u.Query()
+	q.Set("client_id", c.clientID)
+	q.Set("secret", c.cfg.Secret)
+	u.RawQuery = q.Encode()
+	return u.String(), nil
+}
+
+func (c *Client) sendTunnelFrame(frameType byte, sessionID uint32, payload []byte) error {
+	c.wsSendMu.Lock()
+	defer c.wsSendMu.Unlock()
+	if c.wsConn == nil {
+		return fmt.Errorf("tunnel not connected")
+	}
+	frame := model.EncodeFrame(frameType, sessionID, payload)
+	return c.wsConn.WriteMessage(websocket.BinaryMessage, frame)
+}
+
+func (c *Client) runControlLoop(ctx context.Context) {
+	wsURL, err := c.getControlWSURL()
+	if err != nil {
+		fmt.Printf("[%s] ❌ 隧道 URL 解析失败: %v\n", time.Now().Format("15:04:05"), err)
+		return
+	}
+
+	backoff := 1 * time.Second
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		default:
+		}
+
+		dialer := websocket.Dialer{
+			HandshakeTimeout: 5 * time.Second,
+		}
+		header := http.Header{}
+		header.Set("User-Agent", "qy-agent/2.0")
+
+		conn, _, err := dialer.DialContext(ctx, wsURL, header)
+		if err != nil {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(backoff):
+				if backoff < 10*time.Second {
+					backoff *= 2
+				}
+				continue
+			}
+		}
+
+		c.wsSendMu.Lock()
+		c.wsConn = conn
+		c.wsSendMu.Unlock()
+
+		backoff = 1 * time.Second
+		fmt.Printf("[%s] 🔗 单一多路复用隧道已就绪 (0-RTT 终端支持)\n", time.Now().Format("15:04:05"))
+
+		// Heartbeat ping in background
+		pingDone := make(chan struct{})
+		go func() {
+			ticker := time.NewTicker(20 * time.Second)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-pingDone:
+					return
+				case <-ticker.C:
+					if err := c.sendTunnelFrame(model.FramePing, 0, nil); err != nil {
+						return
+					}
+				}
+			}
+		}()
+
+		// Read multiplexed frames from server
+		c.handleTunnelFrames(ctx, conn)
+
+		close(pingDone)
+		_ = conn.Close()
+
+		c.wsSendMu.Lock()
+		c.wsConn = nil
+		c.wsSendMu.Unlock()
+
+		c.closeAllSessions()
+		fmt.Printf("[%s] ⚠️ 隧道断开，准备重连...\n", time.Now().Format("15:04:05"))
+	}
+}
+
+func (c *Client) handleTunnelFrames(ctx context.Context, conn *websocket.Conn) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		default:
+		}
+
+		msgType, data, err := conn.ReadMessage()
+		if err != nil {
+			return
+		}
+
+		if msgType != websocket.BinaryMessage {
+			continue
+		}
+
+		frameType, sessionID, payload, ok := model.DecodeFrame(data)
+		if !ok {
+			continue
+		}
+
+		switch frameType {
+		case model.FramePing:
+			_ = c.sendTunnelFrame(model.FramePong, 0, nil)
+
+		case model.FramePong:
+			// keepalive ack
+
+		case model.FrameTermOpen:
+			cols, rows, _ := model.DecodeWindowSize(payload)
+			go c.openTerminalSession(sessionID, cols, rows)
+
+		case model.FrameTermData:
+			if sess := c.getSession(sessionID); sess != nil {
+				_, _ = sess.pty.Write(payload)
+			}
+
+		case model.FrameTermResize:
+			cols, rows, _ := model.DecodeWindowSize(payload)
+			if sess := c.getSession(sessionID); sess != nil {
+				_ = sess.pty.SetWinsize(cols, rows)
+			}
+
+		case model.FrameTermClose:
+			c.closeSession(sessionID)
+		}
+	}
+}
+
+func (c *Client) openTerminalSession(sessionID uint32, cols, rows int) {
+	ptySession, err := StartPTY(cols, rows)
+	if err != nil {
+		fmt.Printf("[%s] ❌ 启动 PTY 终端失败: %v\n", time.Now().Format("15:04:05"), err)
+		_ = c.sendTunnelFrame(model.FrameTermClose, sessionID, []byte(err.Error()))
+		return
+	}
+
+	sess := &agentTerminalSession{
+		sessionID: sessionID,
+		pty:       ptySession,
+	}
+
+	c.sessMu.Lock()
+	c.sessions[sessionID] = sess
+	c.sessMu.Unlock()
+
+	// Read PTY stdout -> Send FrameTermData over the single WebSocket
+	go func() {
+		buf := make([]byte, 4096)
+		for {
+			n, err := ptySession.Read(buf)
+			if n > 0 {
+				if err := c.sendTunnelFrame(model.FrameTermData, sessionID, buf[:n]); err != nil {
+					break
+				}
+			}
+			if err != nil {
+				break
+			}
+		}
+
+		c.closeSession(sessionID)
+		_ = c.sendTunnelFrame(model.FrameTermClose, sessionID, nil)
+	}()
+}
+
+func (c *Client) getSession(sessionID uint32) *agentTerminalSession {
+	c.sessMu.RLock()
+	defer c.sessMu.RUnlock()
+	return c.sessions[sessionID]
+}
+
+func (c *Client) closeSession(sessionID uint32) {
+	c.sessMu.Lock()
+	sess, ok := c.sessions[sessionID]
+	if ok {
+		delete(c.sessions, sessionID)
+	}
+	c.sessMu.Unlock()
+
+	if ok && sess != nil {
+		sess.closeMu.Lock()
+		if !sess.closed {
+			sess.closed = true
+			_ = sess.pty.Close()
+		}
+		sess.closeMu.Unlock()
+	}
+}
+
+func (c *Client) closeAllSessions() {
+	c.sessMu.Lock()
+	var list []*agentTerminalSession
+	for sid, sess := range c.sessions {
+		list = append(list, sess)
+		delete(c.sessions, sid)
+	}
+	c.sessMu.Unlock()
+
+	for _, sess := range list {
+		sess.closeMu.Lock()
+		if !sess.closed {
+			sess.closed = true
+			_ = sess.pty.Close()
+		}
+		sess.closeMu.Unlock()
+	}
 }

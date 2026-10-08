@@ -5,6 +5,14 @@
 @layer base {
   body {
     @apply bg-slate-950 text-slate-100 font-sans antialiased;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: rgba(56, 189, 248, 0.25);
+    color: #7dd3fc;
   }
 }
 
@@ -27,4 +35,8 @@
 .terminal-scroll {
   scrollbar-color: #334155 #000000;
   scrollbar-width: thin;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }

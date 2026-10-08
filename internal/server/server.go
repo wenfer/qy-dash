@@ -46,6 +46,7 @@ type Server struct {
 	probeManager *probe.Manager
 	deployer     *xray.DeployOrchestrator
 	authKey      []byte
+	agentHub     *AgentHub
 }
 
 func NewServer(
@@ -80,6 +81,7 @@ func NewServer(
 		probeManager: probeManager,
 		deployer:     xray.NewDeployOrchestrator(),
 		authKey:      authKey,
+		agentHub:     NewAgentHub(),
 	}
 }
 
@@ -98,6 +100,7 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/agent/bin/", s.handleAgentBinaryDownload)
 	mux.HandleFunc("/api/v1/agent/report", s.handleAgentReport)
 	mux.HandleFunc("/api/v1/agent/install-info", s.handleAgentInstallInfo)
+	mux.HandleFunc("/api/v1/agent/ws", s.handleAgentControlWS)
 
 	// REST API Routes (Protected)
 	mux.HandleFunc("/api/v1/overview", s.handleOverview)
@@ -167,63 +170,8 @@ func (s *Server) handleServers(w http.ResponseWriter, r *http.Request) {
 		s.writeJSON(w, http.StatusOK, sws)
 
 	case http.MethodPost:
-		var req struct {
-			Name         string            `json:"name"`
-			Host         string            `json:"host"`
-			SSHPort      int               `json:"ssh_port"`
-			SSHUser      string            `json:"ssh_user"`
-			AuthType     model.AuthType    `json:"auth_type"`
-			Credential   string            `json:"credential"`
-			NetworkType  model.NetworkType `json:"network_type"`
-			NATPortRange string            `json:"nat_port_range"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			s.writeError(w, http.StatusBadRequest, "解析请求参数失败: "+err.Error())
-			return
-		}
-
-		if req.Name == "" || req.Host == "" || req.Credential == "" {
-			s.writeError(w, http.StatusBadRequest, "服务器别名、主机IP和登录凭据不能为空")
-			return
-		}
-		if req.SSHPort <= 0 {
-			req.SSHPort = 22
-		}
-		if req.SSHUser == "" {
-			req.SSHUser = "root"
-		}
-
-		if req.NetworkType == model.NetworkTypeIPv4NAT {
-			if _, err := model.ParseNATPortRange(req.NATPortRange); err != nil {
-				s.writeError(w, http.StatusBadRequest, "NAT 端口范围格式无效: "+err.Error())
-				return
-			}
-		}
-
-		credEnc, err := s.crypto.EncryptString(req.Credential)
-		if err != nil {
-			s.writeError(w, http.StatusInternalServerError, "加密凭据失败: "+err.Error())
-			return
-		}
-
-		srv := &model.Server{
-			Name:                   req.Name,
-			Host:                   req.Host,
-			SSHPort:                req.SSHPort,
-			SSHUser:                req.SSHUser,
-			AuthType:               req.AuthType,
-			SSHCredentialEncrypted: credEnc,
-			NetworkType:            req.NetworkType,
-			NATPortRange:           req.NATPortRange,
-			Status:                 model.ServerStatusUnknown,
-		}
-
-		if err := s.serverRepo.Create(srv); err != nil {
-			s.writeError(w, http.StatusInternalServerError, "创建服务器记录失败: "+err.Error())
-			return
-		}
-
-		s.writeJSON(w, http.StatusCreated, srv)
+		s.writeError(w, http.StatusBadRequest, "已移除 SSH 账号密码连接方式，请在目标 VPS 执行命令行一键安装 Agent 自动注册节点")
+		return
 
 	default:
 		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
@@ -288,6 +236,49 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		stats := s.probeManager.GetStats(serverID)
 		node, _ := s.nodeRepo.GetByServerID(serverID)
 		s.writeJSON(w, http.StatusOK, model.ServerWithStats{Server: *srv, Stats: stats, Node: node})
+
+	case http.MethodPut, http.MethodPost:
+		var req struct {
+			Name         string            `json:"name"`
+			NetworkType  model.NetworkType `json:"network_type"`
+			NATPortRange string            `json:"nat_port_range"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			s.writeError(w, http.StatusBadRequest, "解析请求参数失败: "+err.Error())
+			return
+		}
+
+		req.Name = strings.TrimSpace(req.Name)
+		if req.Name == "" {
+			s.writeError(w, http.StatusBadRequest, "服务器别名不能为空")
+			return
+		}
+
+		srv, err := s.serverRepo.GetByID(serverID)
+		if err != nil || srv == nil {
+			s.writeError(w, http.StatusNotFound, "服务器不存在")
+			return
+		}
+
+		srv.Name = req.Name
+		if req.NetworkType != "" {
+			srv.NetworkType = req.NetworkType
+		}
+		srv.NATPortRange = strings.TrimSpace(req.NATPortRange)
+
+		if srv.NetworkType == model.NetworkTypeIPv4NAT && srv.NATPortRange != "" {
+			if _, err := model.ParseNATPortRange(srv.NATPortRange); err != nil {
+				s.writeError(w, http.StatusBadRequest, "NAT 端口范围格式无效: "+err.Error())
+				return
+			}
+		}
+
+		if err := s.serverRepo.Update(srv); err != nil {
+			s.writeError(w, http.StatusInternalServerError, "更新服务器记录失败: "+err.Error())
+			return
+		}
+
+		s.writeJSON(w, http.StatusOK, srv)
 
 	case http.MethodDelete:
 		cleanDNS := r.URL.Query().Get("clean_dns") == "true"

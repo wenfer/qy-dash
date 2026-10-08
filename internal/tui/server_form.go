@@ -2,7 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 
 	"qy-xray/internal/model"
@@ -16,16 +15,12 @@ import (
 type ServerFormModel struct {
 	isEdit     bool
 	serverID   string
+	host       string
 	focusedIdx int
 
 	nameInput     textinput.Model
-	hostInput     textinput.Model
-	portInput     textinput.Model
-	userInput     textinput.Model
-	credInput     textinput.Model
 	natRangeInput textinput.Model
 
-	authType    model.AuthType
 	networkType model.NetworkType
 
 	errMsg string
@@ -33,52 +28,28 @@ type ServerFormModel struct {
 	height int
 }
 
-func NewServerFormModel(s *model.Server, rawCred string) ServerFormModel {
+func NewServerFormModel(s *model.Server) ServerFormModel {
 	name := textinput.New()
 	name.Placeholder = "例如: HK-BGP-01"
 	name.Focus()
-
-	host := textinput.New()
-	host.Placeholder = "例如: 1.2.3.4 或 hk.vps.com"
-
-	port := textinput.New()
-	port.Placeholder = "22"
-	port.SetValue("22")
-
-	user := textinput.New()
-	user.Placeholder = "root"
-	user.SetValue("root")
-
-	cred := textinput.New()
-	cred.Placeholder = "SSH 登录密码或私钥内容"
-	cred.EchoMode = textinput.EchoPassword
 
 	natRange := textinput.New()
 	natRange.Placeholder = "例如: 10000-10020, 10050"
 
 	m := ServerFormModel{
 		nameInput:     name,
-		hostInput:     host,
-		portInput:     port,
-		userInput:     user,
-		credInput:     cred,
 		natRangeInput: natRange,
-		authType:      model.AuthTypePassword,
-		networkType:   model.NetworkTypeIPv4Only,
+		networkType:   model.NetworkTypeDualStack,
 		focusedIdx:    0,
 	}
 
 	if s != nil {
 		m.isEdit = true
 		m.serverID = s.ID
+		m.host = s.Host
 		m.nameInput.SetValue(s.Name)
-		m.hostInput.SetValue(s.Host)
-		m.portInput.SetValue(strconv.Itoa(s.SSHPort))
-		m.userInput.SetValue(s.SSHUser)
-		m.authType = s.AuthType
 		m.networkType = s.NetworkType
 		m.natRangeInput.SetValue(s.NATPortRange)
-		m.credInput.SetValue(rawCred)
 	}
 
 	return m
@@ -86,35 +57,29 @@ func NewServerFormModel(s *model.Server, rawCred string) ServerFormModel {
 
 func (m ServerFormModel) maxFields() int {
 	if m.networkType == model.NetworkTypeIPv4NAT {
-		return 8 // includes natRangeInput
+		return 3 // nameInput(0), networkType(1), natRangeInput(2)
 	}
-	return 7
+	return 2 // nameInput(0), networkType(1)
 }
 
 func (m *ServerFormModel) updateFocus() {
-	inputs := []*textinput.Model{
-		&m.nameInput,     // 0
-		&m.hostInput,     // 1
-		&m.portInput,     // 2
-		&m.userInput,     // 3
-		nil,              // 4: Auth Type
-		&m.credInput,     // 5
-		nil,              // 6: Network Type
-		&m.natRangeInput, // 7
-	}
-
-	for i, inp := range inputs {
-		if inp != nil {
-			if i == m.focusedIdx {
-				inp.Focus()
-			} else {
-				inp.Blur()
-			}
-		}
+	if m.focusedIdx == 0 {
+		m.nameInput.Focus()
+		m.natRangeInput.Blur()
+	} else if m.focusedIdx == 2 && m.networkType == model.NetworkTypeIPv4NAT {
+		m.nameInput.Blur()
+		m.natRangeInput.Focus()
+	} else {
+		m.nameInput.Blur()
+		m.natRangeInput.Blur()
 	}
 }
 
 func (m ServerFormModel) Update(msg tea.Msg) (ServerFormModel, tea.Cmd) {
+	if !m.isEdit {
+		return m, nil
+	}
+
 	var cmd tea.Cmd
 
 	switch msg := msg.(type) {
@@ -137,34 +102,22 @@ func (m ServerFormModel) Update(msg tea.Msg) (ServerFormModel, tea.Cmd) {
 			return m, nil
 
 		case "left", "h":
-			if m.focusedIdx == 4 { // Auth Type
-				if m.authType == model.AuthTypePassword {
-					m.authType = model.AuthTypePrivateKey
-					m.credInput.EchoMode = textinput.EchoNormal
-				} else {
-					m.authType = model.AuthTypePassword
-					m.credInput.EchoMode = textinput.EchoPassword
-				}
-				return m, nil
-			}
-			if m.focusedIdx == 6 { // Network Type
+			if m.focusedIdx == 1 { // Network Type
 				m.cycleNetworkType(-1)
+				if m.networkType != model.NetworkTypeIPv4NAT && m.focusedIdx >= 2 {
+					m.focusedIdx = 1
+				}
+				m.updateFocus()
 				return m, nil
 			}
 
 		case "right", "l", " ":
-			if m.focusedIdx == 4 { // Auth Type
-				if m.authType == model.AuthTypePassword {
-					m.authType = model.AuthTypePrivateKey
-					m.credInput.EchoMode = textinput.EchoNormal
-				} else {
-					m.authType = model.AuthTypePassword
-					m.credInput.EchoMode = textinput.EchoPassword
-				}
-				return m, nil
-			}
-			if m.focusedIdx == 6 { // Network Type
+			if m.focusedIdx == 1 { // Network Type
 				m.cycleNetworkType(1)
+				if m.networkType != model.NetworkTypeIPv4NAT && m.focusedIdx >= 2 {
+					m.focusedIdx = 1
+				}
+				m.updateFocus()
 				return m, nil
 			}
 		}
@@ -174,15 +127,7 @@ func (m ServerFormModel) Update(msg tea.Msg) (ServerFormModel, tea.Cmd) {
 	switch m.focusedIdx {
 	case 0:
 		m.nameInput, cmd = m.nameInput.Update(msg)
-	case 1:
-		m.hostInput, cmd = m.hostInput.Update(msg)
 	case 2:
-		m.portInput, cmd = m.portInput.Update(msg)
-	case 3:
-		m.userInput, cmd = m.userInput.Update(msg)
-	case 5:
-		m.credInput, cmd = m.credInput.Update(msg)
-	case 7:
 		if m.networkType == model.NetworkTypeIPv4NAT {
 			m.natRangeInput, cmd = m.natRangeInput.Update(msg)
 		}
@@ -204,66 +149,78 @@ func (m *ServerFormModel) cycleNetworkType(delta int) {
 	m.networkType = types[nextIdx]
 }
 
-func (m ServerFormModel) Validate() (*model.Server, string, error) {
+func (m ServerFormModel) Validate() (*model.Server, error) {
 	name := strings.TrimSpace(m.nameInput.Value())
 	if name == "" {
-		return nil, "", fmt.Errorf("服务器别名不能为空")
-	}
-
-	host := strings.TrimSpace(m.hostInput.Value())
-	if host == "" {
-		return nil, "", fmt.Errorf("主机 IP 或域名不能为空")
-	}
-
-	portStr := strings.TrimSpace(m.portInput.Value())
-	port, err := strconv.Atoi(portStr)
-	if err != nil || port < 1 || port > 65535 {
-		return nil, "", fmt.Errorf("SSH 端口必须在 1-65535 之间")
-	}
-
-	user := strings.TrimSpace(m.userInput.Value())
-	if user == "" {
-		user = "root"
-	}
-
-	cred := strings.TrimSpace(m.credInput.Value())
-	if cred == "" {
-		return nil, "", fmt.Errorf("SSH 密码或私钥不能为空")
+		return nil, fmt.Errorf("服务器别名不能为空")
 	}
 
 	var natRange string
 	if m.networkType == model.NetworkTypeIPv4NAT {
 		natRange = strings.TrimSpace(m.natRangeInput.Value())
 		if natRange == "" {
-			return nil, "", fmt.Errorf("IPv4 NAT 机器必须指定可用端口范围 (如 10000-10020)")
+			return nil, fmt.Errorf("IPv4 NAT 机器必须指定可用端口范围 (如 10000-10020)")
 		}
 		if _, err := model.ParseNATPortRange(natRange); err != nil {
-			return nil, "", fmt.Errorf("NAT 端口范围格式错误: %w", err)
+			return nil, fmt.Errorf("NAT 端口范围格式错误: %w", err)
 		}
 	}
 
 	s := &model.Server{
 		ID:           m.serverID,
 		Name:         name,
-		Host:         host,
-		SSHPort:      port,
-		SSHUser:      user,
-		AuthType:     m.authType,
+		Host:         m.host,
 		NetworkType:  m.networkType,
 		NATPortRange: natRange,
-		Status:       model.ServerStatusUnknown,
 	}
 
-	return s, cred, nil
+	return s, nil
 }
 
 func (m ServerFormModel) View() string {
-	title := "添加新服务器 (Add VPS)"
-	if m.isEdit {
-		title = "编辑服务器 (Edit VPS)"
+	if !m.isEdit {
+		titleRender := styles.TitleStyle.Render("添加新服务器 (Agent 命令行自动注册)")
+		desc := lipgloss.NewStyle().Foreground(styles.ColorSubtle).Render(
+			"已移除 SSH 账号密码连接方式，全面采用 C/S 架构轻量探针 Agent 自动注册上线。",
+		)
+
+		boxStyle := lipgloss.NewStyle().
+			Border(lipgloss.RoundedBorder()).
+			BorderForeground(styles.ColorPrimary).
+			Padding(1, 2)
+
+		cmdText := lipgloss.NewStyle().Foreground(styles.ColorSuccess).Bold(true).Render(
+			"curl -fsSL http://<服务端地址>:<端口>/install.sh | bash",
+		)
+
+		instructions := fmt.Sprintf(
+			"📌 操作步骤:\n\n"+
+				"1. 登录目标 VPS 终端（需 root 权限或 sudo）\n"+
+				"2. 执行一键安装注册命令:\n\n"+
+				"   %s\n\n"+
+				"3. Agent 启动后将秒级自动探测硬件与 IP，并自动注册上线至本面板！\n"+
+				"   (若服务端配置了通信密钥，请追加: --secret <密钥>)",
+			cmdText,
+		)
+
+		tips := lipgloss.NewStyle().Foreground(styles.ColorMuted).Render(
+			"[Esc / Enter] 返回服务器列表",
+		)
+
+		content := lipgloss.JoinVertical(lipgloss.Left,
+			titleRender,
+			"",
+			desc,
+			"",
+			boxStyle.Render(instructions),
+			"",
+			tips,
+		)
+
+		return styles.ActivePanelStyle.Render(content)
 	}
 
-	titleRender := styles.TitleStyle.Render(title)
+	titleRender := styles.TitleStyle.Render("编辑服务器 (Edit VPS)")
 
 	fieldRenderer := func(label string, idx int, widget string, hint string) string {
 		prefix := "  "
@@ -280,28 +237,19 @@ func (m ServerFormModel) View() string {
 		return line
 	}
 
-	// Auth Type widget
-	authWidget := ""
-	if m.authType == model.AuthTypePassword {
-		authWidget = "[● 密码 (Password)]   [○ 私钥 (Private Key)]"
-	} else {
-		authWidget = "[○ 密码 (Password)]   [● 私钥 (Private Key)]"
-	}
-
-	// Network Type widget
 	netWidget := fmt.Sprintf("[ ◀ %s ▶ ]", m.networkType.DisplayName())
 
 	var fields []string
 	fields = append(fields, fieldRenderer("服务器别名 (Name)", 0, m.nameInput.View(), "便于记忆的名称"))
-	fields = append(fields, fieldRenderer("主机IP/域名 (Host)", 1, m.hostInput.View(), "公网地址"))
-	fields = append(fields, fieldRenderer("SSH 端口 (Port)", 2, m.portInput.View(), "默认 22"))
-	fields = append(fields, fieldRenderer("SSH 用户 (User)", 3, m.userInput.View(), "默认 root"))
-	fields = append(fields, fieldRenderer("认证方式 (Auth)", 4, authWidget, "方向键/空格切换"))
-	fields = append(fields, fieldRenderer("登录凭据 (Secret)", 5, m.credInput.View(), "密码或私钥"))
-	fields = append(fields, fieldRenderer("网络栈类型 (Net)", 6, netWidget, "方向键/空格切换"))
+	fields = append(fields, fmt.Sprintf("  %s: %s %s",
+		lipgloss.NewStyle().Width(18).Foreground(styles.ColorSubtle).Render("主机地址 (Host)"),
+		lipgloss.NewStyle().Foreground(styles.ColorMuted).Render(m.host),
+		lipgloss.NewStyle().Foreground(styles.ColorMuted).Render("(探针自动上报，只读)"),
+	))
+	fields = append(fields, fieldRenderer("网络栈类型 (Net)", 1, netWidget, "方向键/空格切换"))
 
 	if m.networkType == model.NetworkTypeIPv4NAT {
-		fields = append(fields, fieldRenderer("NAT 端口范围 (Range)", 7, m.natRangeInput.View(), "例如 10000-10020"))
+		fields = append(fields, fieldRenderer("NAT 端口范围 (Range)", 2, m.natRangeInput.View(), "例如 10000-10020"))
 	}
 
 	formBody := strings.Join(fields, "\n\n")
@@ -312,7 +260,7 @@ func (m ServerFormModel) View() string {
 	}
 
 	tips := lipgloss.NewStyle().Foreground(styles.ColorMuted).Render(
-		"[Tab/↑↓] 切换输入项   [←→/Space] 切换选项   [Enter] 保存   [Esc] 取消返回",
+		"[Tab/↑↓] 切换输入项   [←→/Space] 切换网络选项   [Enter] 保存   [Esc] 取消返回",
 	)
 
 	content := lipgloss.JoinVertical(lipgloss.Left,

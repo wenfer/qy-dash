@@ -164,7 +164,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
-                主机地址: <span className="font-mono">{item.server.host}:{item.server.ssh_port}</span>
+                主机地址: <span className="font-mono">{item.server.host}</span>
               </p>
             </div>
           </div>
@@ -283,7 +283,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center space-x-2">
-                            <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20 uppercase">
+                            <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-800 text-sky-400 border border-slate-700 uppercase">
                               {ib.protocol}
                             </span>
                             {ib.security !== 'none' && (
