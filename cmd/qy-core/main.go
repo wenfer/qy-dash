@@ -21,44 +21,55 @@ var (
 )
 
 func main() {
-	defaultListen := os.Getenv("QY_LISTEN")
+	defaultListen := os.Getenv("LISTEN")
+	if defaultListen == "" {
+		defaultListen = os.Getenv("QY_LISTEN")
+	}
 	if defaultListen == "" {
 		defaultListen = ":2026"
 	}
-	defaultDB := os.Getenv("QY_DB_PATH")
-	defaultSecret := os.Getenv("QY_SECRET")
 
-	listenAddr := flag.String("listen", defaultListen, "Web 控制台与 API 监听地址 (支持环境变量 QY_LISTEN)")
-	dbPath := flag.String("db", defaultDB, "SQLite 数据库存储路径 (支持环境变量 QY_DB_PATH, 默认 ~/.qy-core/qy-core.db)")
-	secret := flag.String("secret", defaultSecret, "加密主密钥 (支持环境变量 QY_SECRET, 留空则使用本机安全密钥)")
+	defaultDB := os.Getenv("DB_PATH")
+	if defaultDB == "" {
+		defaultDB = os.Getenv("QY_DB_PATH")
+	}
+
+	defaultSecret := os.Getenv("SECRET")
+	if defaultSecret == "" {
+		defaultSecret = os.Getenv("QY_SECRET")
+	}
+
+	listenAddr := flag.String("listen", defaultListen, "Web 控制台与 API 监听地址 (支持环境变量 LISTEN)")
+	dbPath := flag.String("db", defaultDB, "SQLite 数据库存储路径 (支持环境变量 DB_PATH, 默认 ~/.qy-core/qy-core.db)")
+	secret := flag.String("secret", defaultSecret, "加密主密钥 (支持环境变量 SECRET, 留空则使用本机安全密钥)")
 	probeInterval := flag.Duration("interval", 3*time.Second, "探针采样时间间隔 (默认 3s)")
 	showVer := flag.Bool("v", false, "显示版本号")
 
 	// Read Web Auth from Environment Variables (Docker standard) or flags
-	envUser := os.Getenv("QY_WEB_USER")
+	envUser := os.Getenv("WEB_USER")
 	if envUser == "" {
 		envUser = os.Getenv("ADMIN_USER")
 	}
 	if envUser == "" {
-		envUser = os.Getenv("WEB_USER")
+		envUser = os.Getenv("QY_WEB_USER")
 	}
 	if envUser == "" {
 		envUser = "admin"
 	}
 
-	envPass := os.Getenv("QY_WEB_PASS")
+	envPass := os.Getenv("WEB_PASS")
 	if envPass == "" {
 		envPass = os.Getenv("ADMIN_PASS")
 	}
 	if envPass == "" {
-		envPass = os.Getenv("WEB_PASS")
+		envPass = os.Getenv("QY_WEB_PASS")
 	}
 	if envPass == "" {
 		envPass = "admin123"
 	}
 
-	webUser := flag.String("user", envUser, "Web 访问用户名 (支持环境变量 QY_WEB_USER)")
-	webPass := flag.String("pass", envPass, "Web 访问密码 (支持环境变量 QY_WEB_PASS)")
+	webUser := flag.String("user", envUser, "Web 访问用户名 (支持环境变量 WEB_USER)")
+	webPass := flag.String("pass", envPass, "Web 访问密码 (支持环境变量 WEB_PASS)")
 	flag.Parse()
 
 	if *showVer {

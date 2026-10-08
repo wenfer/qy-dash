@@ -37,10 +37,10 @@ COPY --from=core-builder /app/bin/qy-core /app/qy-core
 VOLUME ["/data"]
 
 # Default Environment Variables
-ENV QY_LISTEN=":2026" \
-    QY_DB_PATH="/data/qy-xray.db" \
-    QY_WEB_USER="admin" \
-    QY_WEB_PASS="admin123"
+ENV LISTEN=":2026" \
+    DB_PATH="/data/qy-xray.db" \
+    WEB_USER="admin" \
+    WEB_PASS="admin123"
 
 EXPOSE 2026
 

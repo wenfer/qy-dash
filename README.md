@@ -71,10 +71,10 @@ services:
       - "2026:2026"
     environment:
       # Web 控制台登录认证凭据 (请修改为强密码)
-      - QY_WEB_USER=admin
-      - QY_WEB_PASS=your_strong_password
+      - WEB_USER=admin
+      - WEB_PASS=your_strong_password
       # 数据库存储路径 (挂载到 /data 卷)
-      - QY_DB_PATH=/data/qy-xray.db
+      - DB_PATH=/data/qy-xray.db
     volumes:
       - ./data:/data
 ```
@@ -100,8 +100,8 @@ docker run -d \
   --name qy-xray \
   --restart unless-stopped \
   -p 2026:2026 \
-  -e QY_WEB_USER=admin \
-  -e QY_WEB_PASS=your_strong_password \
+  -e WEB_USER=admin \
+  -e WEB_PASS=your_strong_password \
   -v /opt/qy-xray/data:/data \
   ghcr.io/<你的GitHub用户名>/qy-xray:latest
 ```
@@ -132,11 +132,11 @@ sudo bash scripts/install.sh uninstall
 
 | 环境变量 | CLI 参数 | 默认值 | 说明 |
 | :--- | :--- | :--- | :--- |
-| `QY_WEB_USER` | `-user` | `admin` | Web 控制台管理员登录用户名 |
-| `QY_WEB_PASS` | `-pass` | `admin123` | Web 控制台管理员登录密码 |
-| `QY_LISTEN` | `-listen` | `:2026` | 服务监听端口与地址 |
-| `QY_DB_PATH` | `-db` | `~/.qy-core/qy-core.db` | SQLite 数据库持久化路径 |
-| `QY_SECRET` | `-secret` | *(自动生成)* | SSH 密码/密钥等资产 AES-256 加密主密钥 |
+| `WEB_USER` | `-user` | `admin` | Web 控制台管理员登录用户名 |
+| `WEB_PASS` | `-pass` | `admin123` | Web 控制台管理员登录密码 |
+| `LISTEN` | `-listen` | `:2026` | 服务监听端口与地址 |
+| `DB_PATH` | `-db` | `~/.qy-core/qy-core.db` | SQLite 数据库持久化路径 |
+| `SECRET` | `-secret` | *(自动生成)* | SSH 密码/密钥等资产 AES-256 加密主密钥 |
 
 ---
 
@@ -163,7 +163,7 @@ make build-all
 ### 2. 启动服务端
 ```bash
 # 带自定义用户名密码启动
-QY_WEB_USER=admin QY_WEB_PASS=mypassword ./bin/qy-core --listen :2026
+WEB_USER=admin WEB_PASS=mypassword ./bin/qy-core --listen :2026
 ```
 
 ---

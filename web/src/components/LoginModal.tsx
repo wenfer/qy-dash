@@ -8,7 +8,7 @@ interface LoginModalProps {
 }
 
 export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }) => {
-  const [username, setUsername] = useState('admin');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +58,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
 
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1.5">
-              用户名 (QY_WEB_USER)
+              用户名 (WEB_USER)
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
@@ -70,7 +70,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
                 onChange={(e) => setUsername(e.target.value)}
                 required
                 autoFocus
-                placeholder="例如: admin"
+                placeholder="请输入用户名"
                 className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
               />
             </div>
@@ -78,7 +78,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
 
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1.5">
-              访问密码 (QY_WEB_PASS)
+              访问密码 (WEB_PASS)
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
@@ -111,8 +111,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
           </button>
 
           <p className="text-[11px] text-slate-500 text-center pt-2">
-            默认账号: <code className="text-slate-400 font-mono">admin</code> /{' '}
-            <code className="text-slate-400 font-mono">admin123</code>
+            可通过环境变量配置: <code className="text-slate-400 font-mono">WEB_USER</code> /{' '}
+            <code className="text-slate-400 font-mono">WEB_PASS</code>
           </p>
         </form>
       </div>
