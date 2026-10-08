@@ -134,3 +134,30 @@ jobs:
           echo "  -v /opt/qy-xray/data:/data \\" >> $GITHUB_STEP_SUMMARY
           echo "  ${{ env.GHCR_REGISTRY }}/${{ github.repository }}:latest" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
+
+  deploy:
+    name: Auto Deploy to VPS
+    needs: docker
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: root
+          password: ${{ secrets.DEPLOY_PASS }}
+          port: ${{ secrets.DEPLOY_PORT || 22 }}
+          script_stop: true
+          script: |
+            echo "🚀 开始自动更新部署服务..."
+            cd "${{ secrets.DEPLOY_PATH }}"
+            echo "📦 停止旧版本服务..."
+            docker compose down || docker-compose down || true
+            echo "📥 拉取最新镜像..."
+            docker compose pull || docker-compose pull
+            echo "▶️ 启动最新服务..."
+            docker compose up -d || docker-compose up -d
+            echo "🧹 清理无用悬空镜像..."
+            docker image prune -f
+            echo "✅ 自动部署更新完成！"
