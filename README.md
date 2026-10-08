@@ -1,69 +1,67 @@
 # QY-XRAY v2.0 - 节点自动化管理与服务器监控系统
 
-`QY-XRAY` 是一个面向 VPS 运维与代理协议管理的一站式系统。v2.0 进行了彻底的架构解耦与升级：抽取独立的 **`qy-core` 后端守护进程（支持 Docker 容器化或 Linux systemd 服务运行）**，内置**基准 Komari Monitor 的高精度服务器探针引擎**，并同时提供**现代 Web 监控控制台**与**沉浸式 TUI 终端客户端**。
+`QY-XRAY` 是一个专为 Linux 服务器设计的轻量运维管理与网络节点编排系统。v2.0 采用现代化 **C/S (Master / Agent) 架构**，彻底解耦服务端守护核心与被控端探针，内置高精度服务器性能指标采集引擎，并提供现代 Web 控制台与纯键盘驱动的 TUI 终端客户端。
 
 ---
 
 ## 核心架构与功能特性
 
-### 1. 架构拓扑 (Core + Web & TUI 双端)
-- **`qy-core`（服务端守护核心）**：
-  - 承载整个系统的持久化（纯 Go SQLite，零 CGO）、凭据对称加密（AES-256-GCM）。
-  - **Web 登录认证与鉴权**：保护管理端 API 与 WebSocket 管道，支持通过 Docker 环境变量或 CLI 参数指定管理员账号密码，采用安全无状态 HMAC-SHA256 Token 签名校验。
-  - 提供 RESTful HTTP API 与用于实时指标广播的 WebSocket 管道 (`/ws/metrics`) 以及免客户端 Web 终端 (`/ws/tty`)。
-  - 内嵌轻量现代化 SPA 网页控制台，启动即可通过浏览器访问。
-- **现代化 C/S (Master / Agent) 架构 (主流探针模式)**：
-  - **`qy-agent`（轻量采集客户端）**：单二进制（仅数 MB，内存占用 < 10MB），通过一键命令在被控 VPS 执行，自动注册并守护运行。
-  - **零凭据暴露与零端口要求**：服务端不需要保存 VPS root 密码或私钥，被控端通过 HTTP/WebSocket 出站向服务端上报，即使机器在 NAT 内网或防火墙后也能即插即用。
-  - **Web 一键添加节点**：进入控制台点击“添加服务器”，复制命令在 VPS 执行即可秒级上线。
-- **Komari Monitor 级探针引擎 (Probe Engine)**：
-  - **静态/硬件指标**：系统发行版、内核版本、架构、CPU 型号、CPU 核心数、系统已运行时间（Uptime）。
-  - **动态资源占用**：CPU 实时使用率、内存与 Swap（已用/总量/百分比）、根磁盘占用、系统 1/5/15 分钟负载（Load Average）。
-  - **网络与流量（Komari 核心）**：实时上行带宽（KB/s 或 MB/s）、实时下行带宽、历史累计出站与入站流量吞吐、活跃 TCP 连接数。
-  - **高精度低开销**：毫秒级采样 `/proc` 与系统调用，零依赖、零额外负载。
-- **双端客户端 (Dual Frontends)**：
-  - **Web 控制台**：卡片与表格视图、实时网络流量柱状动效、Web 终端直连、Xray 节点二维码弹窗、暗色极客 UI。
-  - **TUI 终端客户端 (`qy-tui`)**：使用 Charmbracelet (Bubbletea) 构建，纯键盘驱动，支持秒级快速操作。
-- **Xray 节点与多网络栈/NAT 扩展编排**：
-  - Xray 为可选扩展服务，默认不强制安装；未安装时主机纯监控运行。
-  - 支持 `仅 IPv4`、`IPv4 & IPv6 双栈`、`IPv4 NAT (端口段白名单)` 及 `仅 IPv6 (NAT64 自动注入)`。
-  - 自动为每个节点配置免证书的 VLESS-Reality 协议并配置 systemd 守护。
-  - 联动 Cloudflare API 自动管理 A 与 AAAA 记录，实现域名智能绑定与随时一键彻底卸载。
+### 1. 架构拓扑 (Master + Agent + Dual Frontends)
+- **`qy-core`（服务端控制中枢）**：
+  - **轻量持久化**：采用纯 Go SQLite 驱动，零外部数据库依赖，零 CGO 编译依赖。
+  - **凭据安全**：内置 AES-256-GCM 对称加密，安全保护配置与关键数据。
+  - **Web 登录认证与鉴权**：通过环境变量或参数自定义管理员账号密码，采用安全无状态 HMAC-SHA256 Token 鉴权。
+  - **嵌入式控制台**：内嵌 React + TypeScript SPA 生产级前端，启动即通过浏览器开箱即用。
+  - **实时通道**：提供 WebSocket 指标广播 (`/ws/metrics`) 以及免客户端 Web SSH 终端 (`/ws/tty`)。
+- **`qy-agent`（轻量被控端客户端）**：
+  - **主流 C/S 探针模式**：单二进制设计（仅数 MB，内存占用 < 10MB），无需常驻重型运行时。
+  - **零凭据暴露与零端口开放要求**：服务端无需保存被控机 root 密码或 SSH 密钥；Agent 主动向服务端出站上报，兼容内网、NAT 与严格防火墙环境。
+  - **秒级自动注册**：在 VPS 执行一键命令即可自动识别架构并注册到服务端控制台。
+- **高精度低开销探针引擎**：
+  - **静态硬件信息**：操作系统发行版、内核版本、CPU 架构、CPU 型号与核心数、系统已运行时间（Uptime）。
+  - **动态资源占用**：CPU 实时使用率、内存与 Swap（已用/总量/占用百分比）、根磁盘用量、系统 1/5/15 分钟负载。
+  - **网络与流量监控**：实时上下行带宽速率（KB/s 或 MB/s）、累计出站与入站流量吞吐统计、活跃 TCP 连接数。
+  - **毫秒级系统采样**：直接读取 Linux `/proc` 与系统内核调用，CPU 与内存开销几乎为零。
+- **Xray 节点与多网络栈编排 (可选扩展)**：
+  - 支持 `仅 IPv4`、`IPv4 & IPv6 双栈`、`IPv4 NAT (端口段白名单)` 与 `仅 IPv6 (NAT64 自动注入)`。
+  - 自动生成并配置免证书 VLESS-Reality 协议，配置 systemd 守护。
+  - 联动 Cloudflare API 自动管理 A / AAAA 域名解析，支持随时一键彻底卸载。
 
 ---
 
-## GitHub Actions 自动构建与镜像推送
+## 快速接入被控 VPS 节点 (C/S 架构即插即用)
 
-本项目包含完善的自动化 CI/CD 工作流 [`.github/workflows/docker.yml`](.github/workflows/docker.yml)：
-- **多架构原生构建**：自动编译并发布 `linux/amd64` 与 `linux/arm64` 双架构镜像（完美适配 x86_64 VPS 与 Oracle ARM 等云主机）。
-- **零配置开箱即用**：原生推送到 GitHub Container Registry (`ghcr.io`)，使用仓库默认的 `GITHUB_TOKEN`，无需任何第三方凭据即可自动推送。
-- **支持 Docker Hub（可选）**：若在仓库 `Settings -> Secrets and variables -> Actions` 中配置了 `DOCKERHUB_USERNAME` 和 `DOCKERHUB_TOKEN`，将同时自动推送到 Docker Hub。
-- **触发机制**：
-  - 推送代码到 `main` / `master` 分支：自动生成 `latest`、`main` 与 `sha-*` 标签。
-  - 推送 Git Tag（如 `git tag v2.0.0 && git push --tags`）：自动生成版本标签与 `latest`。
-  - 网页手动触发（`workflow_dispatch`）：在 GitHub Actions 页面随时手动点击运行。
+服务端启动后，在控制台点击 **“添加服务器”**，或直接在任何需要监控的被控 Linux VPS（支持 x86_64 与 ARM64）上以 root 权限执行：
 
-### 1. 推送到 GitHub 触发自动打包
 ```bash
-git remote add origin https://github.com/<你的用户名>/qy-xray.git
-git branch -M main
-git push -u origin main
-```
-推送后进入 GitHub 仓库页面点击 **Actions** 查看流水线。构建完成后，镜像将自动发布至：
-```text
-ghcr.io/<你的用户名>/qy-xray:latest
+curl -fsSL http://<你的服务端IP或域名>:2026/api/v1/agent/install-script | bash -s -- --server http://<你的服务端IP或域名>:2026 --name <节点名称>
 ```
 
-> **权限提示（GHCR 镜像公开）**：
-> 默认情况下，首次推送的 Package 可能是 Private。在 GitHub 仓库右侧栏点击 **Packages** -> 点击 `qy-xray` -> 进入 **Package settings** -> 滑到最底部 **Danger Zone** -> 点击 **Change visibility** 修改为 **Public**，之后在任何 VPS 上均可免密直接拉取。
+### 安装脚本执行过程：
+1. 自动检测 VPS 的 CPU 架构（`x86_64` / `aarch64`）。
+2. 从服务端获取匹配的 `qy-agent` 二进制至 `/usr/local/bin/qy-agent`。
+3. 创建 systemd 服务 `/etc/systemd/system/qy-agent.service` 并设为开机自启。
+4. 立即启动并向服务端发送握手包，秒级在 Web 控制台点亮上线。
+
+### 被控端常用运维命令：
+```bash
+# 查看 Agent 运行状态
+systemctl status qy-agent
+
+# 查看实时采集上报日志
+journalctl -u qy-agent -f
+
+# 停止并卸载 Agent
+systemctl stop qy-agent && systemctl disable qy-agent && rm -f /etc/systemd/system/qy-agent.service /usr/local/bin/qy-agent
+```
 
 ---
 
-## VPS 生产环境部署（拉取镜像）
+## 服务端生产环境部署 (Docker)
 
 ### 方式 1：Docker Compose 部署（推荐）
 
-在 VPS 任意目录下创建 `docker-compose.yml`：
+在 VPS 服务器上创建 `docker-compose.yml`：
 
 ```yaml
 services:
@@ -74,28 +72,31 @@ services:
     ports:
       - "2026:2026"
     environment:
-      # Web 控制台登录认证凭据 (请修改为强密码)
+      # 管理员账号与密码 (首次部署请修改强密码)
       - WEB_USER=admin
       - WEB_PASS=your_strong_password
-      # 数据库存储路径 (挂载到 /data 卷)
+      # 数据库文件持久化位置 (挂载到 /data 卷)
       - DB_PATH=/data/qy-xray.db
     volumes:
       - ./data:/data
 ```
 
-启动并运行：
+启动与维护：
 ```bash
-# 启动
+# 启动服务
 docker compose up -d
 
-# 查看日志
+# 查看运行日志
 docker compose logs -f
 
-# 更新至最新镜像
-docker compose pull && docker compose up -d
+# 优雅更新到最新镜像 (避免产生悬空镜像)
+docker compose down
+docker compose pull
+docker compose up -d
+docker image prune -f
 ```
 
-### 方式 2：Docker Run 命令行启动
+### 方式 2：Docker Run 单命令运行
 
 ```bash
 mkdir -p /opt/qy-xray/data
@@ -112,23 +113,21 @@ docker run -d \
 
 ---
 
-## Linux 宿主机原生安装部署
+## GitHub Actions 自动构建与 VPS 自动更新
 
-### 1. 一键安装脚本
-```bash
-# 本地直接安装
-sudo bash scripts/install.sh
+本项目内置完整的 GitHub Actions 持续集成与交付流水线 [`.github/workflows/docker.yml`](.github/workflows/docker.yml)：
 
-# 一键卸载命令
-sudo bash scripts/install.sh uninstall
-```
+- **原生双架构支持**：自动构建发布 `linux/amd64` 与 `linux/arm64` 双架构镜像（完美适配 x86 服务器与各类 ARM 云服务器）。
+- **极速流水线优化**：在 GitHub Runner 上利用 Go 原生并发交叉编译，容器打包仅拷贝二进制，流水线整体耗时压降至约 1 分钟。
+- **免配置 GHCR 镜像发布**：自动推送至 GitHub Container Registry (`ghcr.io/<用户名>/qy-xray:latest`)。
+- **生产 VPS 自动化部署 (CD)**：
+  在 GitHub 仓库中进入 **Settings -> Secrets and variables -> Actions**，配置以下 Secrets：
+  - `DEPLOY_HOST`：VPS 服务器 IP 或解析域名
+  - `DEPLOY_PASS`：VPS 的 root 登录密码
+  - `DEPLOY_PATH`：VPS 上存放 `docker-compose.yml` 的目录绝对路径（例如 `/opt/qy-xray`）
+  - `DEPLOY_PORT`：（可选）SSH 端口，默认为 `22`
 
-**脚本自动完成：**
-1. 校验 CPU 架构（支持 `x86_64` 与 `aarch64`）。
-2. 将 `qy-core` 安装至 `/usr/local/bin/qy-core`。
-3. 注册并启动 systemd 系统服务 `/etc/systemd/system/qy-core.service`。
-4. 自动在 UFW 或 Firewalld 防火墙中放行默认 Web 端口 `2026/tcp`。
-5. 服务开机自动启动，奔溃自动重启。
+  配置完成后，每次向 `main` 分支推送代码或发布版本标签，流水线不仅会自动构建推送最新镜像，还会**自动通过 SSH 登录 VPS 执行免停机平滑更新**，完全无需人工手动拉取重启。
 
 ---
 
@@ -136,59 +135,60 @@ sudo bash scripts/install.sh uninstall
 
 | 环境变量 | CLI 参数 | 默认值 | 说明 |
 | :--- | :--- | :--- | :--- |
-| `WEB_USER` | `-user` | `admin` | Web 控制台管理员登录用户名 |
-| `WEB_PASS` | `-pass` | `admin123` | Web 控制台管理员登录密码 |
+| `WEB_USER` | `-user` | `admin` | Web 控制台管理员用户名 |
+| `WEB_PASS` | `-pass` | `admin123` | Web 控制台管理员密码 |
 | `LISTEN` | `-listen` | `:2026` | 服务监听端口与地址 |
-| `DB_PATH` | `-db` | `~/.qy-core/qy-core.db` | SQLite 数据库持久化路径 |
-| `SECRET` | `-secret` | *(自动生成)* | SSH 密码/密钥等资产 AES-256 加密主密钥 |
+| `DB_PATH` | `-db` | `~/.qy-core/qy-core.db` | SQLite 数据库路径 (Docker 中为 `/data/qy-xray.db`) |
+| `SECRET` | `-secret` | *(自动生成)* | AES-256 加密主密钥 (留空则自动生成并持久化) |
 
 ---
 
-## 本地构建与快速上手
+## 本地编译与开发构建
 
-### 1. 编译构建
+系统仅面向 Linux 服务器运行（支持 x86_64 与 ARM64）：
+
 ```bash
-# 1. 编译前端生产静态资源
+# 1. 编译前端生产静态资源 (生成至 web/dist)
 make build-web
 
-# 2. 编译服务端核心与 TUI 客户端 (输出至 bin/)
+# 2. 编译服务端、探针客户端与 TUI 客户端
 make build
 
-# 或一键编译全平台发布物
-make build-all
+# 3. 高速交叉编译 Linux 双架构生产分发包 (供 Docker 构建与分发)
+make build-dist
+
+# 4. 执行全量单元测试
+make test
 ```
 
-构建输出：
-- `bin/qy-core`：Linux 服务端核心（内嵌 React SPA 前端与探针引擎）
-- `bin/qy-tui`：终端 TUI 客户端
-- `bin/qy-core-linux-amd64` / `bin/qy-core-linux-arm64`：生产级 Linux Core 发布包
-- `bin/qy-tui-*`：跨平台（macOS、Linux、Windows）终端客户端
-
-### 2. 启动服务端
-```bash
-# 带自定义用户名密码启动
-WEB_USER=admin WEB_PASS=mypassword ./bin/qy-core --listen :2026
-```
+构建生成物：
+- `bin/qy-core`：服务端核心（内嵌前端静态资源）
+- `bin/qy-agent`：被控端探针采集程序
+- `bin/qy-tui`：终端 TUI 管理客户端
+- `bin/dist/amd64/` & `bin/dist/arm64/`：生产级 Linux 分发二进制
 
 ---
 
 ## 核心 API 端点概览
 
-| Method | Endpoint | 认证需求 | 说明 |
+| 请求方法 | 端点路径 | 认证需求 | 说明 |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/` | 公开 | 访问内嵌的 Komari 风格 Web 控制台 SPA |
-| `POST` | `/api/v1/auth/login` | 公开 | 用户密码登录，签发 7 天有效期的 Token |
-| `GET` | `/api/v1/auth/status` | 公开 | 查询当前登录状态与当前用户名 |
-| `POST` | `/api/v1/auth/logout` | 公开 | 退出登录 |
-| `GET` | `/api/v1/overview` | 需认证 | 全网聚合指标（总带宽、总流量、在线主机数） |
-| `GET` | `/api/v1/servers` | 需认证 | 获取所有 VPS 服务器资产列表与最新探针快照 |
-| `POST` | `/api/v1/servers` | 需认证 | 添加/修改 VPS 主机（支持 IPv4/双栈/NAT/IPv6） |
-| `DELETE` | `/api/v1/servers/:id?clean_dns=true` | 需认证 | 删除指定 VPS，支持联动清理 Cloudflare 记录 |
-| `POST` | `/api/v1/servers/:id/deploy` | 需认证 | 远程一键部署 Xray 扩展服务 (VLESS-Reality) |
-| `GET` | `/api/v1/servers/:id/xray/config` | 需认证 | 读取/探测服务器现有 Xray 配置与解析连接方式 |
-| `PUT` | `/api/v1/servers/:id/xray/config` | 需认证 | 远端语法校验、备份并应用修改后的 Xray 配置 |
-| `POST` | `/api/v1/servers/:id/xray/action` | 需认证 | 控制远程 Xray 服务的启动/停止/重启 |
-| `DELETE` | `/api/v1/servers/:id/xray` | 需认证 | 彻底卸载 Xray 扩展服务并清理 DNS 解析 |
-| `GET/POST`| `/api/v1/settings/cloudflare` | 需认证 | Cloudflare API Token 与主域名配置及校验 |
-| `WS` | `/ws/metrics` | 需认证 | 探针实时推送 WebSocket 管道（支持 query param `?token=`） |
-| `WS` | `/ws/tty` | 需认证 | 远程 VPS 免客户端 Web SSH 终端 |
+| `GET` | `/` | 公开 | 访问内嵌的 Web 监控控制台 SPA |
+| `POST` | `/api/v1/auth/login` | 公开 | 用户名密码登录，签发安全 Token |
+| `GET` | `/api/v1/auth/status` | 公开 | 查询当前登录状态与用户信息 |
+| `POST` | `/api/v1/auth/logout` | 公开 | 退出登录并作废凭据 |
+| `GET` | `/api/v1/agent/install-script` | 公开 | 获取被控端一键自动化安装 Shell 脚本 |
+| `GET` | `/api/v1/agent/binary` | 公开 | 按请求架构动态分发 `qy-agent` 二进制 |
+| `POST` | `/api/v1/agent/report` | 公开 | Agent 节点自动注册上线与周期性指标上报 |
+| `GET` | `/api/v1/overview` | 需认证 | 全网聚合指标（总带宽、总吞吐、在线率等） |
+| `GET` | `/api/v1/servers` | 需认证 | 获取所有服务器资产与最新探针快照 |
+| `POST` | `/api/v1/servers` | 需认证 | 手动注册或修改服务器属性与网络栈 |
+| `DELETE` | `/api/v1/servers/:id` | 需认证 | 删除指定服务器（支持 `?clean_dns=true` 联动清理） |
+| `POST` | `/api/v1/servers/:id/deploy` | 需认证 | 远程部署 Xray 扩展服务 (VLESS-Reality) |
+| `GET` | `/api/v1/servers/:id/xray/config` | 需认证 | 读取/探测远程 Xray 配置文件及解析节点链接 |
+| `PUT` | `/api/v1/servers/:id/xray/config` | 需认证 | 语法校验、备份并更新远端 Xray 配置 |
+| `POST` | `/api/v1/servers/:id/xray/action` | 需认证 | 控制远程 Xray 服务的启动、停止与重启 |
+| `DELETE` | `/api/v1/servers/:id/xray` | 需认证 | 彻底卸载 Xray 服务并清理 DNS 解析 |
+| `GET/POST`| `/api/v1/settings/cloudflare` | 需认证 | 配置与验证 Cloudflare API Token 及主域名 |
+| `WS` | `/ws/metrics` | 需认证 | 探针实时指标推送管道（支持 `?token=` 鉴权） |
+| `WS` | `/ws/tty` | 需认证 | 远程免客户端 Web SSH 终端直连 |

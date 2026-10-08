@@ -156,10 +156,10 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
             </div>
             <div>
               <div className="flex items-center space-x-2">
-                <h3 className="text-sm font-bold text-white tracking-wide">
+                <h3 className="text-base font-bold text-white tracking-tight">
                   Xray 配置与连接管理
                 </h3>
-                <span className="text-[11px] px-2 py-0.5 rounded font-mono bg-slate-950 text-slate-300 border border-slate-800">
+                <span className="text-[11px] px-2 py-0.5 rounded bg-slate-950 text-slate-300 border border-slate-800">
                   {item.server.name}
                 </span>
               </div>
@@ -217,19 +217,13 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
 
         {/* Feedback Alert */}
         {feedback && (
-          <div
-            className={`px-6 py-2.5 text-xs flex items-start space-x-2 border-b ${
-              feedback.type === 'success'
-                ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
-                : 'bg-rose-500/10 border-rose-500/20 text-rose-400'
-            }`}
-          >
+          <div className="px-6 py-2.5 text-xs flex items-start space-x-2 border-b border-slate-800 bg-slate-950 text-slate-200">
             {feedback.type === 'success' ? (
-              <CheckCircle2 size={15} className="shrink-0 mt-0.5" />
+              <CheckCircle2 size={15} className="shrink-0 mt-0.5 text-emerald-400" />
             ) : (
-              <AlertCircle size={15} className="shrink-0 mt-0.5" />
+              <AlertCircle size={15} className="shrink-0 mt-0.5 text-rose-400" />
             )}
-            <div className="font-mono whitespace-pre-wrap break-all">{feedback.message}</div>
+            <div className="whitespace-pre-wrap break-all">{feedback.message}</div>
           </div>
         )}
 
@@ -302,8 +296,8 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                             </span>
                           </div>
 
-                          <div className="text-xs font-mono text-slate-400">
-                            端口: <span className="text-white font-bold">{ib.port}</span> / {ib.network}
+                          <div className="text-xs text-slate-400">
+                            端口: <span className="text-white font-bold font-mono">{ib.port}</span> / {ib.network}
                           </div>
                         </div>
 
@@ -460,7 +454,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                             info.is_running ? 'bg-emerald-400' : 'bg-rose-400'
                           }`}
                         />
-                        <span className="text-xs font-bold text-white font-mono">
+                        <span className="text-xs font-bold text-white">
                           {info.is_running ? 'active (running)' : 'inactive (stopped)'}
                         </span>
                       </div>

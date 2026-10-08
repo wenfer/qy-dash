@@ -204,8 +204,9 @@ export const ServerModal: React.FC<ServerModalProps> = ({
         )}
 
         {errorMsg && (
-          <div className="mb-4 text-xs p-3 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20">
-            {errorMsg}
+          <div className="mb-4 text-xs p-3 rounded-lg bg-slate-950 text-slate-200 border border-slate-800 flex items-center space-x-2">
+            <AlertCircle size={15} className="text-rose-400 shrink-0" />
+            <span>{errorMsg}</span>
           </div>
         )}
 
@@ -304,9 +305,9 @@ export const ServerModal: React.FC<ServerModalProps> = ({
             </div>
 
             {/* Live Listener Prompt */}
-            <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-lg flex items-center justify-between text-emerald-400 text-xs">
+            <div className="p-3 bg-slate-950 border border-slate-800 rounded-lg flex items-center justify-between text-slate-300 text-xs">
               <div className="flex items-center space-x-2">
-                <Radio size={14} className="animate-pulse" />
+                <Radio size={14} className="text-emerald-400 shrink-0" />
                 <span>正在等待客户端上线... 运行上方命令后节点将自动出现在列表。</span>
               </div>
               <button
@@ -315,7 +316,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   onSuccess();
                   onClose();
                 }}
-                className="text-[11px] font-semibold underline hover:text-emerald-300 cursor-pointer"
+                className="text-[11px] font-semibold text-slate-400 hover:text-white underline cursor-pointer"
               >
                 完成关闭
               </button>

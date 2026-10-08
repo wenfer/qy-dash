@@ -81,7 +81,7 @@ elif command -v go >/dev/null 2>&1; then
     (cd "${PROJECT_ROOT}" && CGO_ENABLED=0 go build -ldflags="-s -w" -o "${INSTALL_BIN}" ./cmd/qy-core)
 else
     echo -e "${YELLOW}ℹ 正在从官方镜像下载预编译 Linux ${ARCH} 二进制包...${NC}"
-    DOWNLOAD_URL="https://github.com/qy/qy-xray/releases/latest/download/qy-core-linux-${ARCH}"
+    DOWNLOAD_URL="https://github.com/wenfer/qy-xray/releases/latest/download/qy-core-linux-${ARCH}"
     curl -L -s -f -o "${INSTALL_BIN}" "${DOWNLOAD_URL}" || {
         echo -e "${RED}✖ 下载失败，请先在本地执行 make build-all 后再运行安装脚本。${NC}"
         exit 1

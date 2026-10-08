@@ -55,7 +55,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
               <th className="py-3 px-4 text-right">操作</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/60 font-mono">
+          <tbody className="divide-y divide-slate-800/60">
             {items.map((item) => {
               const { server: s, stats, node } = item;
               const isOnline = stats?.ssh_reachable ?? false;
@@ -63,7 +63,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
 
               return (
                 <tr key={s.id} className="hover:bg-slate-800/40 transition">
-                  <td className="py-3 px-4 font-sans font-bold text-white flex items-center space-x-2">
+                  <td className="py-3 px-4 font-bold text-white flex items-center space-x-2">
                     <span
                       className={`w-2 h-2 rounded-full ${
                         isOnline ? 'bg-emerald-400' : 'bg-rose-500'
@@ -71,10 +71,10 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     />
                     <span>{s.name}</span>
                   </td>
-                  <td className="py-3 px-4 text-slate-300">
+                  <td className="py-3 px-4 text-slate-300 font-mono">
                     {s.host}:{s.ssh_port}
                   </td>
-                  <td className="py-3 px-4 font-sans">
+                  <td className="py-3 px-4">
                     <span className="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300 border border-slate-700">
                       {s.network_type}
                     </span>
@@ -84,31 +84,31 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   </td>
                   <td className="py-3 px-4">
                     <span
-                      className={`px-2 py-0.5 rounded text-[10px] border ${latencyBadge.className}`}
+                      className={`px-2 py-0.5 rounded text-[10px] font-mono border ${latencyBadge.className}`}
                     >
                       {latencyBadge.text}
                     </span>
                   </td>
                   <td className="py-3 px-4">
-                    <span className="text-slate-200">
+                    <span className="text-slate-200 font-mono">
                       {(stats?.cpu_percent ?? 0).toFixed(1)}%
                     </span>
                   </td>
                   <td className="py-3 px-4">
-                    <span className="text-slate-200">
+                    <span className="text-slate-200 font-mono">
                       {(stats?.mem_percent ?? 0).toFixed(1)}%
                     </span>
                   </td>
-                  <td className="py-3 px-4 text-slate-300">
+                  <td className="py-3 px-4 text-slate-300 font-mono">
                     <span className="text-emerald-400">
                       ↑{formatSpeed(stats?.net_upload_speed ?? 0)}
                     </span>
-                    <span className="mx-1 text-slate-600">/</span>
+                    <span className="mx-1 text-slate-600 font-sans">/</span>
                     <span className="text-sky-400">
                       ↓{formatSpeed(stats?.net_download_speed ?? 0)}
                     </span>
                   </td>
-                  <td className="py-3 px-4 font-sans">
+                  <td className="py-3 px-4">
                     {node ? (
                       <div className="flex items-center space-x-1.5">
                         <span
@@ -131,7 +131,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                       <span className="text-slate-400 text-xs">未启用</span>
                     )}
                   </td>
-                  <td className="py-3 px-4 text-right font-sans">
+                  <td className="py-3 px-4 text-right">
                     <div className="flex items-center justify-end space-x-1">
                       {/* Web TTY */}
                       <button

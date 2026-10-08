@@ -177,23 +177,23 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         </div>
 
         {/* Real-time Network Rates */}
-        <div className="grid grid-cols-2 gap-2 text-xs font-mono bg-slate-950/40 p-2.5 rounded-lg border border-slate-800/40 mb-4">
+        <div className="grid grid-cols-2 gap-2 text-xs bg-slate-950/40 p-2.5 rounded-lg border border-slate-800/40 mb-4">
           <div>
             <div className="text-emerald-400 flex items-center text-[11px]">
               <ArrowUp size={12} className="mr-0.5" />
-              <span>{formatSpeed(stats?.net_upload_speed ?? 0)}</span>
+              <span className="font-mono">{formatSpeed(stats?.net_upload_speed ?? 0)}</span>
             </div>
             <div className="text-[10px] text-slate-500 mt-0.5">
-              总出: {formatBytes(stats?.net_total_sent ?? 0)}
+              总出: <span className="font-mono">{formatBytes(stats?.net_total_sent ?? 0)}</span>
             </div>
           </div>
           <div>
             <div className="text-sky-400 flex items-center text-[11px]">
               <ArrowDown size={12} className="mr-0.5" />
-              <span>{formatSpeed(stats?.net_download_speed ?? 0)}</span>
+              <span className="font-mono">{formatSpeed(stats?.net_download_speed ?? 0)}</span>
             </div>
             <div className="text-[10px] text-slate-500 mt-0.5">
-              总入: {formatBytes(stats?.net_total_recv ?? 0)}
+              总入: <span className="font-mono">{formatBytes(stats?.net_total_recv ?? 0)}</span>
             </div>
           </div>
         </div>
