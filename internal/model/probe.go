@@ -38,9 +38,10 @@ type ProbeStats struct {
 	TCPConnCount     int    `json:"tcp_conn_count"`
 
 	// Health & Service
-	PingLatencyMs int64 `json:"ping_latency_ms"` // TCP latency
-	XrayActive    bool  `json:"xray_active"`     // systemctl is-active xray
-	SSHReachable  bool  `json:"ssh_reachable"`
+	PingLatencyMs int64  `json:"ping_latency_ms"` // TCP latency
+	XrayActive    bool   `json:"xray_active"`     // systemctl is-active xray
+	SSHReachable  bool   `json:"ssh_reachable"`
+	AgentVersion  string `json:"agent_version,omitempty"` // e.g. "2.0.0"
 }
 
 // ServerWithStats embeds Server with its latest real-time ProbeStats and XrayNode info

@@ -48,5 +48,6 @@ type AgentReport struct {
 	Name     string      `json:"name,omitempty"`
 	IPv4     string      `json:"ipv4,omitempty"`
 	IPv6     string      `json:"ipv6,omitempty"`
+	Version  string      `json:"version,omitempty"`
 	Stats    *ProbeStats `json:"stats"`
 }

@@ -21,6 +21,9 @@ import {
   ShieldCheck,
   Radio,
   RotateCw,
+  ArrowUpCircle,
+  Copy,
+  Check,
 } from 'lucide-react';
 
 export const App: React.FC = () => {
@@ -57,6 +60,15 @@ export const App: React.FC = () => {
 
   const [terminalModalOpen, setTerminalModalOpen] = useState(false);
   const [terminalItem, setTerminalItem] = useState<ServerWithStats | null>(null);
+
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+  const [upgradeInfo, setUpgradeInfo] = useState<{
+    serverName: string;
+    mode: string;
+    message: string;
+    command?: string;
+  } | null>(null);
+  const [copiedUpgradeCmd, setCopiedUpgradeCmd] = useState(false);
 
   // Check auth status on mount
   useEffect(() => {
@@ -292,6 +304,30 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleUpgradeAgent = async (item: ServerWithStats) => {
+    try {
+      const res = await apiFetch(`/api/v1/servers/${item.server.id}/upgrade-agent`, {
+        method: 'POST',
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || '下发升级指令失败');
+      }
+      setUpgradeInfo({
+        serverName: item.server.name,
+        mode: data.mode,
+        message: data.message,
+        command: data.command,
+      });
+      setCopiedUpgradeCmd(false);
+      setUpgradeModalOpen(true);
+      // Refresh stats in background
+      setTimeout(fetchAllData, 3000);
+    } catch (err: any) {
+      alert(`下发升级指令失败: ${err.message}`);
+    }
+  };
+
   const handleLogout = async () => {
     await logout();
     setIsAuthenticated(false);
@@ -489,6 +525,7 @@ export const App: React.FC = () => {
                 onToggleXray={handleToggleXray}
                 onUninstallXray={handleUninstallXray}
                 onManageXrayConfig={handleManageXrayConfig}
+                onUpgradeAgent={handleUpgradeAgent}
               />
             ))}
           </div>
@@ -503,9 +540,29 @@ export const App: React.FC = () => {
             onToggleXray={handleToggleXray}
             onUninstallXray={handleUninstallXray}
             onManageXrayConfig={handleManageXrayConfig}
+            onUpgradeAgent={handleUpgradeAgent}
           />
         )}
       </main>
+
+      {/* Page Footer */}
+      <footer className="border-t border-slate-800/80 mt-16 py-6 text-center text-xs text-slate-500">
+        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between space-y-2 sm:space-y-0">
+          <div className="flex items-center space-x-2">
+            <span className="font-semibold text-slate-300">QY-XRAY</span>
+            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-md bg-slate-800 text-sky-400 border border-slate-700">
+              v2.0.0
+            </span>
+            <span className="text-slate-600">&bull;</span>
+            <span className="text-slate-400">Linux 节点自动化管理与监控系统</span>
+          </div>
+          <div className="flex items-center space-x-3 text-slate-500 text-[11px]">
+            <span>长连接被动探针架构</span>
+            <span className="text-slate-700">&bull;</span>
+            <span>AES-256-GCM 安全凭据</span>
+          </div>
+        </div>
+      </footer>
 
       {/* Modals */}
       <LoginModal
@@ -565,6 +622,82 @@ export const App: React.FC = () => {
         onClose={() => setTerminalModalOpen(false)}
         item={terminalItem}
       />
+
+      {/* Agent Upgrade / Overwrite Install Modal */}
+      {upgradeModalOpen && upgradeInfo && (
+        <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-lg w-full p-6 shadow-xl relative animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center space-x-2.5 mb-4">
+              <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-sky-400">
+                <ArrowUpCircle size={18} />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-white">
+                  Agent 更新与重装 - [{upgradeInfo.serverName}]
+                </h3>
+                <p className="text-[11px] text-slate-400">客户端在线热更新与一键覆盖安装</p>
+              </div>
+            </div>
+
+            <div
+              className={`p-3 rounded-lg mb-4 text-xs leading-relaxed border ${
+                upgradeInfo.mode === 'online'
+                  ? 'bg-slate-800 border-slate-700 text-emerald-400'
+                  : 'bg-slate-800 border-slate-700 text-slate-300'
+              }`}
+            >
+              {upgradeInfo.message}
+            </div>
+
+            {upgradeInfo.command && (
+              <div className="space-y-2 mb-5">
+                <label className="text-xs text-slate-400 font-medium block">
+                  VPS 一键覆盖安装与启动命令:
+                </label>
+                <div className="bg-slate-950 border border-slate-800 rounded-lg p-3 font-mono text-[11px] text-slate-200 break-all select-all relative group">
+                  {upgradeInfo.command}
+                </div>
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  提示：如自动升级未生效，可登录 VPS 执行上方命令。脚本会自动停止旧服务、平滑覆盖二进制并重新加载守护进程。
+                </p>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end space-x-2 pt-2 border-t border-slate-800/80">
+              {upgradeInfo.command && (
+                <button
+                  onClick={() => {
+                    if (upgradeInfo.command) {
+                      navigator.clipboard.writeText(upgradeInfo.command);
+                      setCopiedUpgradeCmd(true);
+                      setTimeout(() => setCopiedUpgradeCmd(false), 2000);
+                    }
+                  }}
+                  className="px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-xs font-semibold text-white transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+                >
+                  {copiedUpgradeCmd ? (
+                    <>
+                      <Check size={13} className="text-white" />
+                      <span>已复制命令</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={13} />
+                      <span>复制覆盖安装命令</span>
+                    </>
+                  )}
+                </button>
+              )}
+              <button
+                onClick={() => setUpgradeModalOpen(false)}
+                className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 transition cursor-pointer"
+              >
+                关闭
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

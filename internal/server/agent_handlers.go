@@ -45,6 +45,10 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		return nil, fmt.Errorf("stats 数据不能为空")
 	}
 
+	if report.Version != "" && report.Stats.AgentVersion == "" {
+		report.Stats.AgentVersion = report.Version
+	}
+
 	// Find or automatically register the server
 	srv, err := s.serverRepo.GetByID(report.ClientID)
 	if err != nil {
@@ -201,6 +205,7 @@ AGENT_SECRET="%s"
 NODE_NAME=""
 
 # 解析命令行参数
+CLEAN_INSTALL=false
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -s|--server)
@@ -215,6 +220,10 @@ while [[ $# -gt 0 ]]; do
             NODE_NAME="$2"
             shift 2
             ;;
+        --clean|--reset)
+            CLEAN_INSTALL=true
+            shift
+            ;;
         *)
             shift
             ;;
@@ -227,7 +236,7 @@ if [[ -z "$SERVER_URL" ]]; then
 fi
 
 echo -e "${SKY}====================================================${PLAIN}"
-echo -e "${SKY}       ⚡ 正在安装 QY-XRAY 监控客户端 (Agent)       ${PLAIN}"
+echo -e "${SKY}       ⚡ 正在安装 / 覆盖更新 QY-XRAY Agent        ${PLAIN}"
 echo -e "${SKY}====================================================${PLAIN}"
 echo -e "📍 服务端地址: ${GREEN}${SERVER_URL}${PLAIN}"
 [[ -n "$NODE_NAME" ]] && echo -e "🏷️ 节点别名: ${GREEN}${NODE_NAME}${PLAIN}"
@@ -255,32 +264,44 @@ esac
 
 echo -e "🔍 检测到系统架构: ${GREEN}${ARCH} (${BIN_ARCH})${PLAIN}"
 
-# 3. 下载 Agent 二进制
+# 3. 如果已有旧服务运行，先优雅停止，避免二进制写入时报 Text file busy
+if systemctl is-active --quiet qy-agent 2>/dev/null; then
+    echo -e "🔄 检测到已有 Agent 正在运行，正在停止旧服务进行平滑升级..."
+    systemctl stop qy-agent 2>/dev/null || true
+fi
+
+# 4. 下载 Agent 二进制至临时文件并原子替换
 INSTALL_DIR="/usr/local/bin"
 AGENT_BIN="${INSTALL_DIR}/qy-agent"
+AGENT_TMP="${INSTALL_DIR}/qy-agent.tmp"
 mkdir -p "${INSTALL_DIR}"
 
 DOWNLOAD_URL="${SERVER_URL}/api/v1/agent/bin/${BIN_ARCH}"
-echo -e "📥 正在从服务端下载 Agent 客户端: ${DOWNLOAD_URL} ..."
+echo -e "📥 正在从服务端下载最新 Agent: ${DOWNLOAD_URL} ..."
 
 if command -v curl &>/dev/null; then
-    curl -fsSL "${DOWNLOAD_URL}" -o "${AGENT_BIN}"
+    curl -fsSL "${DOWNLOAD_URL}" -o "${AGENT_TMP}"
 elif command -v wget &>/dev/null; then
-    wget -qO "${AGENT_BIN}" "${DOWNLOAD_URL}"
+    wget -qO "${AGENT_TMP}" "${DOWNLOAD_URL}"
 else
     echo -e "${RED}❌ 未检测到 curl 或 wget，请先安装 curl${PLAIN}"
     exit 1
 fi
 
-chmod +x "${AGENT_BIN}"
-echo -e "${GREEN}✓ 客户端已就绪: ${AGENT_BIN}${PLAIN}"
+chmod +x "${AGENT_TMP}"
+mv -f "${AGENT_TMP}" "${AGENT_BIN}"
+echo -e "${GREEN}✓ 客户端二进制已就绪: ${AGENT_BIN}${PLAIN}"
 
-# 4. 创建持久化 Client ID 目录
+# 5. 持久化 Client ID 目录与重置
 mkdir -p /etc/qy-agent
+if [[ "$CLEAN_INSTALL" == "true" ]]; then
+    echo -e "🧹 正在清除旧节点 ID 以作为全新节点注册..."
+    rm -f /etc/qy-agent/client_id
+fi
 
-# 5. 配置 systemd 系统服务
+# 6. 配置 systemd 系统服务
 SERVICE_FILE="/etc/systemd/system/qy-agent.service"
-echo -e "⚙️ 正在注册 systemd 系统守护服务: ${SERVICE_FILE} ..."
+echo -e "⚙️ 正在配置 systemd 系统守护服务: ${SERVICE_FILE} ..."
 
 ARGS="--server ${SERVER_URL} --secret ${AGENT_SECRET}"
 if [[ -n "$NODE_NAME" ]]; then
@@ -306,7 +327,7 @@ StandardError=journal
 WantedBy=multi-user.target
 EOF
 
-# 6. 重新加载并启动服务
+# 7. 重新加载并启动服务
 systemctl daemon-reload
 systemctl enable qy-agent >/dev/null 2>&1
 systemctl restart qy-agent
@@ -314,8 +335,8 @@ systemctl restart qy-agent
 sleep 1
 if systemctl is-active --quiet qy-agent; then
     echo -e "${SKY}====================================================${PLAIN}"
-    echo -e "${GREEN}🎉 QY-XRAY Agent 安装成功并已顺利启动！${PLAIN}"
-    echo -e "📡 节点已自动注册至服务端控制台，请在 Web 面板查看。"
+    echo -e "${GREEN}🎉 QY-XRAY Agent 安装/覆盖更新成功并已顺利启动！${PLAIN}"
+    echo -e "📡 节点已自动连接至服务端控制台，请在 Web 面板查看。"
     echo -e "📋 查看运行日志: ${YELLOW}journalctl -u qy-agent -f${PLAIN}"
     echo -e "${SKY}====================================================${PLAIN}"
 else
@@ -475,4 +496,47 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+}
+
+// POST /api/v1/servers/:id/upgrade-agent
+func (s *Server) handleUpgradeAgent(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "目标服务器不存在")
+		return
+	}
+
+	scheme := "http"
+	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+		scheme = "https"
+	}
+	serverURL := fmt.Sprintf("%s://%s", scheme, r.Host)
+	secret := s.getAgentSecret()
+	installCmd := fmt.Sprintf("curl -fsSL %s/install.sh | bash -s -- --server %s --secret %s", serverURL, serverURL, secret)
+
+	agentConn := s.agentHub.GetAgent(serverID)
+	if agentConn != nil {
+		downloadURL := fmt.Sprintf("%s/api/v1/agent/bin/amd64", serverURL)
+		if err := agentConn.SendFrame(model.FrameUpgrade, 0, []byte(downloadURL)); err == nil {
+			s.writeJSON(w, http.StatusOK, map[string]any{
+				"status":  "ok",
+				"mode":    "online",
+				"message": "已成功向 Agent 下发热更新指令，被控端正在拉取最新程序并自动重启！",
+				"command": installCmd,
+			})
+			return
+		}
+	}
+
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"status":  "offline",
+		"mode":    "manual",
+		"message": "该节点当前长连接未就绪或处于离线状态，请登录 VPS 执行覆盖更新命令。",
+		"command": installCmd,
+	})
 }

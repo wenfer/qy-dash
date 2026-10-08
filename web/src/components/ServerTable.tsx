@@ -21,6 +21,7 @@ import {
   Search,
   Copy,
   Check,
+  ArrowUpCircle,
 } from 'lucide-react';
 
 interface ServerTableProps {
@@ -33,6 +34,7 @@ interface ServerTableProps {
   onToggleXray: (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => void;
   onUninstallXray: (item: ServerWithStats) => void;
   onManageXrayConfig: (item: ServerWithStats) => void;
+  onUpgradeAgent: (item: ServerWithStats) => void;
 }
 
 export const ServerTable: React.FC<ServerTableProps> = ({
@@ -45,6 +47,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   onToggleXray,
   onUninstallXray,
   onManageXrayConfig,
+  onUpgradeAgent,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -76,7 +79,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
             {items.map((item) => {
               const { server: s, stats, node } = item;
               const isOnline = (stats?.ssh_reachable ?? false) || s.status === 'online';
-              const latencyBadge = getLatencyBadge(stats?.ping_latency_ms ?? -1);
+              const latencyBadge = getLatencyBadge(stats?.ping_latency_ms ?? -1, isOnline);
               const netLabel = formatNetworkType(s.network_type, s.nat_port_range);
               const ips = getServerIPs(s);
 
@@ -85,12 +88,17 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   <td className="py-3 px-4 font-bold text-white flex items-center space-x-2">
                     <span
                       className={`w-2 h-2 rounded-full shrink-0 ${
-                        isOnline ? 'bg-emerald-400 ring-2 ring-emerald-400/20' : 'bg-rose-500'
+                        isOnline ? 'bg-emerald-400' : 'bg-rose-500'
                       }`}
                     />
-                    <span className="truncate max-w-[140px]" title={s.name}>
-                      {s.name}
-                    </span>
+                    <div className="flex flex-col min-w-0">
+                      <span className="truncate max-w-[140px]" title={s.name}>
+                        {s.name}
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-mono font-normal">
+                        v{stats?.agent_version || '2.0.0'}
+                      </span>
+                    </div>
                   </td>
 
                   <td className="py-3 px-4 font-mono text-slate-300">
@@ -232,6 +240,15 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         <SquareTerminal size={14} />
                       </button>
 
+                      {/* Upgrade Agent */}
+                      <button
+                        onClick={() => onUpgradeAgent(item)}
+                        className="p-1.5 text-slate-400 hover:text-sky-400 rounded hover:bg-slate-800 transition cursor-pointer"
+                        title="自动更新 / 重新安装 Agent 客户端"
+                      >
+                        <ArrowUpCircle size={14} />
+                      </button>
+
                       {/* Edit */}
                       <button
                         onClick={() => onEdit(item)}
@@ -314,7 +331,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                           </button>
                           <button
                             onClick={() => onDeploy(item)}
-                            className="px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500 text-sky-400 hover:text-white text-[11px] transition flex items-center space-x-0.5 cursor-pointer"
+                            className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700 text-[11px] transition flex items-center space-x-0.5 cursor-pointer"
                             title="部署扩展服务"
                           >
                             <Plus size={11} />

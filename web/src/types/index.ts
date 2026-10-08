@@ -59,6 +59,7 @@ export interface ProbeStats {
   ping_latency_ms: number;
   xray_active: boolean;
   ssh_reachable: boolean;
+  agent_version?: string;
 }
 
 export interface XrayNode {

@@ -25,6 +25,7 @@ import {
   Cpu,
   HardDrive,
   Layers,
+  ArrowUpCircle,
 } from 'lucide-react';
 
 interface ServerCardProps {
@@ -37,6 +38,7 @@ interface ServerCardProps {
   onToggleXray: (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => void;
   onUninstallXray: (item: ServerWithStats) => void;
   onManageXrayConfig: (item: ServerWithStats) => void;
+  onUpgradeAgent: (item: ServerWithStats) => void;
 }
 
 export const ServerCard: React.FC<ServerCardProps> = ({
@@ -49,10 +51,11 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   onToggleXray,
   onUninstallXray,
   onManageXrayConfig,
+  onUpgradeAgent,
 }) => {
   const { server: s, stats, node } = item;
   const isOnline = (stats?.ssh_reachable ?? false) || s.status === 'online';
-  const latencyBadge = getLatencyBadge(stats?.ping_latency_ms ?? -1);
+  const latencyBadge = getLatencyBadge(stats?.ping_latency_ms ?? -1, isOnline);
   const ips = getServerIPs(s);
   const [copiedField, setCopiedField] = useState<'ipv4' | 'ipv6' | 'domain' | null>(null);
 
@@ -109,6 +112,13 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </span>
             <div className="flex items-center space-x-0.5 ml-1 pl-1 border-l border-slate-800">
               <button
+                onClick={() => onUpgradeAgent(item)}
+                className="p-1 text-slate-400 hover:text-sky-400 rounded hover:bg-slate-800 transition cursor-pointer"
+                title="自动更新 / 重新安装 Agent 客户端"
+              >
+                <ArrowUpCircle size={12} />
+              </button>
+              <button
                 onClick={() => onEdit(item)}
                 className="p-1 text-slate-400 hover:text-slate-200 rounded hover:bg-slate-800 transition"
                 title="编辑节点属性"
@@ -132,7 +142,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.ipv4 && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-2 min-w-0">
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded font-semibold bg-sky-500/15 text-sky-400 border border-sky-500/30 shrink-0">
+                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded font-semibold bg-slate-800 text-slate-300 border border-slate-700/80 shrink-0">
                   IPv4
                 </span>
                 <span className="font-mono text-slate-200 truncate select-all" title={ips.ipv4}>
@@ -229,9 +239,14 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             <span className="truncate max-w-[200px]" title={stats?.cpu_model ? `${stats.cpu_model} (${stats.cpu_cores}C)` : stats?.os || 'Linux'}>
               {stats?.os ? `${stats.os} (${stats.arch})` : 'Linux'} • {stats?.cpu_cores ? `${stats.cpu_cores}核` : ''}
             </span>
-            <span className="shrink-0 text-slate-500">
-              运行: {formatUptime(stats?.uptime_seconds ?? 0)}
-            </span>
+            <div className="flex items-center space-x-2 shrink-0">
+              <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 font-mono" title="当前被控端 Agent 运行版本">
+                v{stats?.agent_version || '2.0.0'}
+              </span>
+              <span className="text-slate-500">
+                运行: {formatUptime(stats?.uptime_seconds ?? 0)}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -415,7 +430,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               </button>
               <button
                 onClick={() => onDeploy(item)}
-                className="px-2 py-1 text-[11px] rounded-md bg-sky-500/15 hover:bg-sky-500 text-sky-400 hover:text-white border border-sky-500/30 transition flex items-center space-x-1 cursor-pointer"
+                className="px-2 py-1 text-[11px] rounded-md bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700 transition flex items-center space-x-1 cursor-pointer"
                 title="安装 Xray 协议服务"
               >
                 <Plus size={11} />

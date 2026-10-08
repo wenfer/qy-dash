@@ -53,6 +53,7 @@ func main() {
 		Secret:    *secretFlag,
 		NodeName:  *nameFlag,
 		Interval:  *intervalFlag,
+		Version:   version,
 	}
 
 	client, err := agent.NewClient(cfg)

@@ -22,12 +22,19 @@ export function formatUptime(seconds: number): string {
   return `${m}分钟`;
 }
 
-export function getLatencyBadge(ms: number) {
-  if (ms <= 0) {
+export function getLatencyBadge(ms: number, isOnline: boolean = true) {
+  if (!isOnline) {
     return {
       text: '离线',
       className: 'bg-slate-900 text-rose-400 border-slate-800',
       dotColor: 'bg-rose-500',
+    };
+  }
+  if (ms <= 0) {
+    return {
+      text: '-- ms',
+      className: 'bg-slate-900 text-slate-400 border-slate-800',
+      dotColor: 'bg-slate-500',
     };
   }
   if (ms < 80) {

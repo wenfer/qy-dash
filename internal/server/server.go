@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -68,8 +69,18 @@ func NewServer(
 	if cfg.Secret != "" {
 		h := sha256.Sum256([]byte("qy-auth-key:" + cfg.Secret))
 		copy(authKey, h[:])
+	} else if env := os.Getenv("AGENT_SECRET"); env != "" {
+		h := sha256.Sum256([]byte("qy-auth-key:" + env))
+		copy(authKey, h[:])
 	} else {
-		_, _ = rand.Read(authKey)
+		// Load existing persistent authKey from database, or generate and save permanently
+		storedKey, err := settingsRepo.Get(model.SettingKeyAuthKey)
+		if err == nil && len(storedKey) == 32 {
+			copy(authKey, storedKey)
+		} else {
+			_, _ = rand.Read(authKey)
+			_ = settingsRepo.Set(model.SettingKeyAuthKey, authKey)
+		}
 	}
 
 	return &Server{
@@ -191,6 +202,12 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 	// Route: POST /api/v1/servers/:id/deploy
 	if len(parts) >= 2 && parts[1] == "deploy" {
 		s.handleDeploy(w, r, serverID)
+		return
+	}
+
+	// Route: POST /api/v1/servers/:id/upgrade-agent
+	if len(parts) >= 2 && parts[1] == "upgrade-agent" {
+		s.handleUpgradeAgent(w, r, serverID)
 		return
 	}
 

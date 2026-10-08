@@ -4,10 +4,12 @@ import "time"
 
 // Predefined configuration keys
 const (
-	SettingKeyCFAPIToken = "cf_api_token"
-	SettingKeyCFZoneID   = "cf_zone_id"
-	SettingKeyCFZoneName = "cf_zone_name"
-	SettingKeyCFDomain   = "cf_domain"
+	SettingKeyCFAPIToken   = "cf_api_token"
+	SettingKeyCFZoneID     = "cf_zone_id"
+	SettingKeyCFZoneName   = "cf_zone_name"
+	SettingKeyCFDomain     = "cf_domain"
+	SettingKeyAgentSecret  = "agent_secret_key"
+	SettingKeyAuthKey      = "server_auth_key"
 )
 
 // Setting represents a key-value setting stored in the database

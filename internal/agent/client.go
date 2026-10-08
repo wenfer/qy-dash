@@ -12,7 +12,9 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -28,6 +30,7 @@ type Config struct {
 	Secret    string        // Agent Secret
 	NodeName  string        // Optional custom node name
 	Interval  time.Duration // Sampling and report interval
+	Version   string        // Agent version, e.g. "2.0.0"
 }
 
 type agentTerminalSession struct {
@@ -181,12 +184,19 @@ func (c *Client) reportOnce() {
 	latency := MeasurePingLatency(c.targetAddr, 2*time.Second)
 	stats.PingLatencyMs = latency
 
+	ver := c.cfg.Version
+	if ver == "" {
+		ver = "2.0.0"
+	}
+	stats.AgentVersion = ver
+
 	report := &model.AgentReport{
 		ClientID: c.clientID,
 		Secret:   c.cfg.Secret,
 		Name:     c.cfg.NodeName,
 		IPv4:     c.detectedIPv4,
 		IPv6:     c.detectedIPv6,
+		Version:  ver,
 		Stats:    stats,
 	}
 
@@ -418,6 +428,10 @@ func (c *Client) handleTunnelFrames(ctx context.Context, conn *websocket.Conn) {
 
 		case model.FrameTermClose:
 			c.closeSession(sessionID)
+
+		case model.FrameUpgrade:
+			downloadURL := string(payload)
+			go c.performSelfUpgrade(downloadURL)
 		}
 	}
 }
@@ -500,4 +514,64 @@ func (c *Client) closeAllSessions() {
 		}
 		sess.closeMu.Unlock()
 	}
+}
+
+func (c *Client) performSelfUpgrade(downloadURL string) {
+	fmt.Printf("[%s] 🚀 收到服务端升级指令，开始自动更新 Agent...\n", time.Now().Format("15:04:05"))
+	if downloadURL == "" {
+		arch := runtime.GOARCH
+		downloadURL = fmt.Sprintf("%s/api/v1/agent/bin/%s", c.cfg.ServerURL, arch)
+	}
+
+	execPath, err := os.Executable()
+	if err != nil {
+		fmt.Printf("[%s] ❌ 获取自身执行路径失败: %v\n", time.Now().Format("15:04:05"), err)
+		return
+	}
+
+	tmpPath := execPath + ".tmp"
+	req, err := http.NewRequest("GET", downloadURL, nil)
+	if err != nil {
+		return
+	}
+	req.Header.Set("User-Agent", "qy-agent-updater/2.0")
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		if resp != nil {
+			_ = resp.Body.Close()
+		}
+		fmt.Printf("[%s] ❌ 下载新版 Agent 失败: %v\n", time.Now().Format("15:04:05"), err)
+		return
+	}
+	defer resp.Body.Close()
+
+	out, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755)
+	if err != nil {
+		fmt.Printf("[%s] ❌ 创建临时升级文件失败: %v\n", time.Now().Format("15:04:05"), err)
+		return
+	}
+	_, err = io.Copy(out, resp.Body)
+	_ = out.Close()
+	if err != nil {
+		_ = os.Remove(tmpPath)
+		return
+	}
+
+	if err := os.Rename(tmpPath, execPath); err != nil {
+		_ = os.Remove(tmpPath)
+		fmt.Printf("[%s] ❌ 替换可执行文件失败: %v\n", time.Now().Format("15:04:05"), err)
+		return
+	}
+
+	fmt.Printf("[%s] ✔ Agent 二进制已热替换，准备重启进程生效...\n", time.Now().Format("15:04:05"))
+
+	// 优先使用 systemctl 重启自身服务
+	cmd := exec.Command("systemctl", "restart", "qy-agent")
+	if err := cmd.Start(); err == nil {
+		return
+	}
+
+	// 非 systemd 环境退出，让外层守护进程自动拉起
+	os.Exit(0)
 }

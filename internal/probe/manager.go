@@ -97,7 +97,16 @@ func (m *Manager) pollServer(server *model.Server) {
 		m.mu.RUnlock()
 
 		// Heartbeat timeout check (15 seconds)
-		if stats != nil && time.Since(stats.Timestamp) > 15*time.Second {
+		isDead := false
+		if stats == nil {
+			if server.Status == model.ServerStatusOnline {
+				isDead = true
+			}
+		} else if time.Since(stats.Timestamp) > 15*time.Second {
+			isDead = true
+		}
+
+		if isDead {
 			if server.Status != model.ServerStatusOffline {
 				server.Status = model.ServerStatusOffline
 				server.PingLatencyMs = -1
@@ -242,6 +251,16 @@ func (m *Manager) GetAllServersWithStats() ([]*model.ServerWithStats, error) {
 	var result []*model.ServerWithStats
 	for _, s := range servers {
 		stats := m.statsMap[s.ID]
+		// Synchronize runtime status for agent-managed servers
+		if s.AuthType == model.AuthTypeAgent || len(s.SSHCredentialEncrypted) == 0 {
+			if stats == nil || time.Since(stats.Timestamp) > 15*time.Second {
+				s.Status = model.ServerStatusOffline
+				s.PingLatencyMs = -1
+			} else {
+				s.Status = model.ServerStatusOnline
+				s.PingLatencyMs = stats.PingLatencyMs
+			}
+		}
 		node, _ := m.nodeRepo.GetByServerID(s.ID)
 		result = append(result, &model.ServerWithStats{
 			Server: *s,
@@ -265,7 +284,18 @@ func (m *Manager) GetGlobalOverview() (*model.GlobalOverview, error) {
 	}
 
 	for _, item := range swsList {
-		if (item.Stats != nil && item.Stats.SSHReachable) || item.Server.Status == model.ServerStatusOnline {
+		isOnline := false
+		if item.Server.AuthType == model.AuthTypeAgent || len(item.Server.SSHCredentialEncrypted) == 0 {
+			if item.Stats != nil && time.Since(item.Stats.Timestamp) <= 15*time.Second {
+				isOnline = true
+			}
+		} else {
+			if (item.Stats != nil && item.Stats.SSHReachable) || item.Server.Status == model.ServerStatusOnline {
+				isOnline = true
+			}
+		}
+
+		if isOnline {
 			overview.OnlineServers++
 			if item.Stats != nil {
 				overview.TotalUploadSpeed += item.Stats.NetUploadSpeed
