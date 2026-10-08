@@ -90,6 +90,37 @@ func (m *Manager) pollAll() {
 }
 
 func (m *Manager) pollServer(server *model.Server) {
+	// If server is managed via C/S Agent or has no SSH credential
+	if server.AuthType == model.AuthTypeAgent || len(server.SSHCredentialEncrypted) == 0 {
+		m.mu.RLock()
+		stats := m.statsMap[server.ID]
+		m.mu.RUnlock()
+
+		// Heartbeat timeout check (15 seconds)
+		if stats != nil && time.Since(stats.Timestamp) > 15*time.Second {
+			if server.Status != model.ServerStatusOffline {
+				server.Status = model.ServerStatusOffline
+				server.PingLatencyMs = -1
+				_ = m.serverRepo.UpdateStatus(server.ID, model.ServerStatusOffline, -1)
+				node, _ := m.nodeRepo.GetByServerID(server.ID)
+				m.broadcast(&model.ServerWithStats{
+					Server: *server,
+					Stats:  stats,
+					Node:   node,
+				})
+			}
+		}
+		return
+	}
+
+	// If server recently reported via Agent (within 15s), skip SSH poll
+	m.mu.RLock()
+	cachedStats := m.statsMap[server.ID]
+	m.mu.RUnlock()
+	if cachedStats != nil && time.Since(cachedStats.Timestamp) < 15*time.Second {
+		return
+	}
+
 	rawCred, err := m.crypto.DecryptString(server.SSHCredentialEncrypted)
 	if err != nil {
 		return
@@ -112,6 +143,41 @@ func (m *Manager) pollServer(server *model.Server) {
 	// Fetch node info
 	node, _ := m.nodeRepo.GetByServerID(server.ID)
 	if node != nil && stats.SSHReachable {
+		if node.IsRunning != stats.XrayActive {
+			node.IsRunning = stats.XrayActive
+			_ = m.nodeRepo.Update(node)
+		}
+	}
+
+	sws := &model.ServerWithStats{
+		Server: *server,
+		Stats:  stats,
+		Node:   node,
+	}
+
+	// Broadcast to WebSocket listeners
+	m.broadcast(sws)
+}
+
+// UpdateAgentStats records metric reports directly from a C/S agent
+func (m *Manager) UpdateAgentStats(server *model.Server, stats *model.ProbeStats) {
+	m.mu.Lock()
+	m.statsMap[server.ID] = stats
+	m.mu.Unlock()
+
+	// Update DB latency & status
+	_ = m.serverRepo.UpdateStatus(server.ID, model.ServerStatusOnline, stats.PingLatencyMs)
+	server.Status = model.ServerStatusOnline
+	server.PingLatencyMs = stats.PingLatencyMs
+
+	// Update detected IPs if available
+	if stats.HostName != "" && server.Name == "" {
+		server.Name = stats.HostName
+	}
+
+	// Fetch node info
+	node, _ := m.nodeRepo.GetByServerID(server.ID)
+	if node != nil {
 		if node.IsRunning != stats.XrayActive {
 			node.IsRunning = stats.XrayActive
 			_ = m.nodeRepo.Update(node)
@@ -199,12 +265,14 @@ func (m *Manager) GetGlobalOverview() (*model.GlobalOverview, error) {
 	}
 
 	for _, item := range swsList {
-		if item.Stats != nil && item.Stats.SSHReachable {
+		if (item.Stats != nil && item.Stats.SSHReachable) || item.Server.Status == model.ServerStatusOnline {
 			overview.OnlineServers++
-			overview.TotalUploadSpeed += item.Stats.NetUploadSpeed
-			overview.TotalDownSpeed += item.Stats.NetDownloadSpeed
-			overview.TotalSent += item.Stats.NetTotalSent
-			overview.TotalRecv += item.Stats.NetTotalRecv
+			if item.Stats != nil {
+				overview.TotalUploadSpeed += item.Stats.NetUploadSpeed
+				overview.TotalDownSpeed += item.Stats.NetDownloadSpeed
+				overview.TotalSent += item.Stats.NetTotalSent
+				overview.TotalRecv += item.Stats.NetTotalRecv
+			}
 		}
 		if item.Node != nil {
 			overview.TotalXrayNodes++

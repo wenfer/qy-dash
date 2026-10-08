@@ -139,11 +139,15 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 
 		path := r.URL.Path
 
-		// Public endpoints: static frontend assets, favicon, and auth routes
+		// Public endpoints: static frontend assets, favicon, auth routes, and agent registration/scripts
 		if path == "/" ||
 			strings.HasPrefix(path, "/assets/") ||
 			path == "/favicon.ico" ||
 			path == "/favicon.svg" ||
+			path == "/install.sh" ||
+			path == "/api/v1/agent/install.sh" ||
+			path == "/api/v1/agent/report" ||
+			strings.HasPrefix(path, "/api/v1/agent/bin/") ||
 			path == "/api/v1/auth/login" ||
 			path == "/api/v1/auth/status" {
 			next.ServeHTTP(w, r)

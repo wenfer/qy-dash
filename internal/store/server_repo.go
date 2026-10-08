@@ -29,6 +29,9 @@ func (r *ServerRepository) Create(s *model.Server) error {
 	if s.Status == "" {
 		s.Status = model.ServerStatusUnknown
 	}
+	if s.SSHCredentialEncrypted == nil {
+		s.SSHCredentialEncrypted = []byte{}
+	}
 
 	query := `
 	INSERT INTO servers (
@@ -135,6 +138,9 @@ func (r *ServerRepository) List() ([]*model.Server, error) {
 
 func (r *ServerRepository) Update(s *model.Server) error {
 	s.UpdatedAt = time.Now().UTC()
+	if s.SSHCredentialEncrypted == nil {
+		s.SSHCredentialEncrypted = []byte{}
+	}
 	query := `
 	UPDATE servers SET
 		name = ?, host = ?, ssh_port = ?, auth_type = ?, ssh_user = ?,

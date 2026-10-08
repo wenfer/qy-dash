@@ -2,12 +2,13 @@ package model
 
 import "time"
 
-// AuthType represents the SSH authentication method
+// AuthType represents the VPS connection / authentication method
 type AuthType string
 
 const (
 	AuthTypePassword   AuthType = "password"
 	AuthTypePrivateKey AuthType = "private_key"
+	AuthTypeAgent      AuthType = "agent"
 )
 
 // ServerStatus represents the runtime / ping status of the VPS
@@ -26,7 +27,7 @@ type Server struct {
 	Name                   string       `json:"name"`                   // e.g. "HK-BGP-01"
 	Host                   string       `json:"host"`                   // IP or hostname
 	SSHPort                int          `json:"ssh_port"`               // Default 22
-	AuthType               AuthType     `json:"auth_type"`              // password or private_key
+	AuthType               AuthType     `json:"auth_type"`              // password, private_key, or agent
 	SSHUser                string       `json:"ssh_user"`               // Default "root"
 	SSHCredentialEncrypted []byte       `json:"-"`                      // AES-GCM encrypted password or key
 	NetworkType            NetworkType  `json:"network_type"`           // ipv4_only, dual_stack, ipv4_nat, ipv6_only
@@ -37,4 +38,14 @@ type Server struct {
 	PingLatencyMs          int64        `json:"ping_latency_ms"`        // Latency in ms (-1 if unreachable)
 	CreatedAt              time.Time    `json:"created_at"`
 	UpdatedAt              time.Time    `json:"updated_at"`
+}
+
+// AgentReport represents the heartbeat payload sent by the qy-agent to the server
+type AgentReport struct {
+	ClientID string      `json:"client_id"`
+	Secret   string      `json:"secret"`
+	Name     string      `json:"name,omitempty"`
+	IPv4     string      `json:"ipv4,omitempty"`
+	IPv6     string      `json:"ipv6,omitempty"`
+	Stats    *ProbeStats `json:"stats"`
 }

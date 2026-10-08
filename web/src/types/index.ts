@@ -5,7 +5,7 @@ export interface Server {
   name: string;
   host: string;
   ssh_port: number;
-  auth_type: 'password' | 'private_key';
+  auth_type: 'password' | 'private_key' | 'agent';
   ssh_user: string;
   network_type: NetworkType;
   nat_port_range: string;
@@ -15,6 +15,14 @@ export interface Server {
   ping_latency_ms: number;
   created_at: string;
   updated_at: string;
+}
+
+export interface AgentInstallInfo {
+  server_url: string;
+  secret: string;
+  install_cmd: string;
+  docker_cmd: string;
+  version?: string;
 }
 
 export interface ProbeStats {

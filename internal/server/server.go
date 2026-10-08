@@ -92,6 +92,13 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/auth/status", s.handleAuthStatus)
 	mux.HandleFunc("/api/v1/auth/logout", s.handleAuthLogout)
 
+	// Agent C/S Routes
+	mux.HandleFunc("/install.sh", s.handleAgentInstallScript)
+	mux.HandleFunc("/api/v1/agent/install.sh", s.handleAgentInstallScript)
+	mux.HandleFunc("/api/v1/agent/bin/", s.handleAgentBinaryDownload)
+	mux.HandleFunc("/api/v1/agent/report", s.handleAgentReport)
+	mux.HandleFunc("/api/v1/agent/install-info", s.handleAgentInstallInfo)
+
 	// REST API Routes (Protected)
 	mux.HandleFunc("/api/v1/overview", s.handleOverview)
 	mux.HandleFunc("/api/v1/servers", s.handleServers)

@@ -64,7 +64,7 @@ func migrateSchema(db *sql.DB) error {
 		ssh_port INTEGER NOT NULL DEFAULT 22,
 		auth_type TEXT NOT NULL,
 		ssh_user TEXT NOT NULL DEFAULT 'root',
-		ssh_credential_encrypted BLOB NOT NULL,
+		ssh_credential_encrypted BLOB,
 		network_type TEXT NOT NULL,
 		nat_port_range TEXT,
 		detected_ipv4 TEXT,
