@@ -1,5 +1,6 @@
 # Stage 1: Build Frontend (React + TypeScript + Tailwind)
-FROM node:20-alpine AS web-builder
+# Using $BUILDPLATFORM to run node build natively on builder architecture (fast, no QEMU emulation overhead)
+FROM --platform=$BUILDPLATFORM node:20-alpine AS web-builder
 WORKDIR /app/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
@@ -7,7 +8,10 @@ COPY web/ ./
 RUN npm run build
 
 # Stage 2: Build Go Backend (qy-core with embedded React SPA)
-FROM golang:alpine AS core-builder
+# Using $BUILDPLATFORM with Go cross-compilation (TARGETOS & TARGETARCH)
+FROM --platform=$BUILDPLATFORM golang:alpine AS core-builder
+ARG TARGETOS
+ARG TARGETARCH
 WORKDIR /app
 RUN apk add --no-cache git ca-certificates tzdata
 
@@ -19,7 +23,8 @@ COPY cmd/ ./cmd/
 COPY web/web.go ./web/web.go
 COPY --from=web-builder /app/web/dist ./web/dist
 
-RUN CGO_ENABLED=0 go build -ldflags="-s -w -X main.version=2.0.0" -o /app/bin/qy-core ./cmd/qy-core
+RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} \
+    go build -ldflags="-s -w -X main.version=2.0.0" -o /app/bin/qy-core ./cmd/qy-core
 
 # Stage 3: Minimal Runtime Container
 FROM alpine:3.20

@@ -1,0 +1,17 @@
+services:
+  qy-xray:
+    image: ghcr.io/${IMAGE_OWNER:-admin}/qy-xray:${IMAGE_TAG:-latest}
+    container_name: qy-xray
+    restart: unless-stopped
+    ports:
+      - "2026:2026"
+    environment:
+      # Web 控制台登录认证用户名与密码 (在 VPS 部署时请修改强密码)
+      - QY_WEB_USER=${QY_WEB_USER:-admin}
+      - QY_WEB_PASS=${QY_WEB_PASS:-your_strong_password}
+      # 数据库存储路径 (持久化在 /data 卷)
+      - QY_DB_PATH=/data/qy-xray.db
+      # 加密主密钥 (可选，留空则自动生成并保存在数据目录)
+      - QY_SECRET=${QY_SECRET:-}
+    volumes:
+      - ./data:/data

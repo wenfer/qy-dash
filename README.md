@@ -28,52 +28,82 @@
 
 ---
 
-## Docker 容器化部署 (推荐)
+## GitHub Actions 自动构建与镜像推送
 
-系统原生支持 Docker 部署，并通过环境变量灵活指定 Web 登录账户密码：
+本项目包含完善的自动化 CI/CD 工作流 [`.github/workflows/docker.yml`](.github/workflows/docker.yml)：
+- **多架构原生构建**：自动编译并发布 `linux/amd64` 与 `linux/arm64` 双架构镜像（完美适配 x86_64 VPS 与 Oracle ARM 等云主机）。
+- **零配置开箱即用**：原生推送到 GitHub Container Registry (`ghcr.io`)，使用仓库默认的 `GITHUB_TOKEN`，无需任何第三方凭据即可自动推送。
+- **支持 Docker Hub（可选）**：若在仓库 `Settings -> Secrets and variables -> Actions` 中配置了 `DOCKERHUB_USERNAME` 和 `DOCKERHUB_TOKEN`，将同时自动推送到 Docker Hub。
+- **触发机制**：
+  - 推送代码到 `main` / `master` 分支：自动生成 `latest`、`main` 与 `sha-*` 标签。
+  - 推送 Git Tag（如 `git tag v2.0.0 && git push --tags`）：自动生成版本标签与 `latest`。
+  - 网页手动触发（`workflow_dispatch`）：在 GitHub Actions 页面随时手动点击运行。
 
-### 1. Docker Compose 部署
+### 1. 推送到 GitHub 触发自动打包
+```bash
+git remote add origin https://github.com/<你的用户名>/qy-xray.git
+git branch -M main
+git push -u origin main
+```
+推送后进入 GitHub 仓库页面点击 **Actions** 查看流水线。构建完成后，镜像将自动发布至：
+```text
+ghcr.io/<你的用户名>/qy-xray:latest
+```
 
-项目根目录下提供了预配置的 `docker-compose.yml`：
+> **权限提示（GHCR 镜像公开）**：
+> 默认情况下，首次推送的 Package 可能是 Private。在 GitHub 仓库右侧栏点击 **Packages** -> 点击 `qy-xray` -> 进入 **Package settings** -> 滑到最底部 **Danger Zone** -> 点击 **Change visibility** 修改为 **Public**，之后在任何 VPS 上均可免密直接拉取。
+
+---
+
+## VPS 生产环境部署（拉取镜像）
+
+### 方式 1：Docker Compose 部署（推荐）
+
+在 VPS 任意目录下创建 `docker-compose.yml`：
 
 ```yaml
 services:
   qy-xray:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ghcr.io/<你的GitHub用户名>/qy-xray:latest
     container_name: qy-xray
     restart: unless-stopped
     ports:
       - "2026:2026"
     environment:
-      # Web 控制台登录认证凭据 (在此配置)
+      # Web 控制台登录认证凭据 (请修改为强密码)
       - QY_WEB_USER=admin
-      - QY_WEB_PASS=your_secure_password
-      # 数据库存储路径
+      - QY_WEB_PASS=your_strong_password
+      # 数据库存储路径 (挂载到 /data 卷)
       - QY_DB_PATH=/data/qy-xray.db
-      # 加密主密钥 (可选，留空则自动生成并持久化)
-      - QY_SECRET=
     volumes:
       - ./data:/data
 ```
 
-启动命令：
+启动并运行：
 ```bash
+# 启动
 docker compose up -d
+
+# 查看日志
+docker compose logs -f
+
+# 更新至最新镜像
+docker compose pull && docker compose up -d
 ```
 
-### 2. Docker Run 命令行启动
+### 方式 2：Docker Run 命令行启动
 
 ```bash
+mkdir -p /opt/qy-xray/data
+
 docker run -d \
   --name qy-xray \
   --restart unless-stopped \
   -p 2026:2026 \
   -e QY_WEB_USER=admin \
-  -e QY_WEB_PASS=your_secure_password \
-  -v $(pwd)/data:/data \
-  qy-xray:latest
+  -e QY_WEB_PASS=your_strong_password \
+  -v /opt/qy-xray/data:/data \
+  ghcr.io/<你的GitHub用户名>/qy-xray:latest
 ```
 
 ---
