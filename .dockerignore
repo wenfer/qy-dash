@@ -1,6 +1,7 @@
 .git
 .github
-bin/
+bin/*
+!bin/dist/
 data/
 *.db
 *.db-wal

@@ -34,20 +34,19 @@ test:
 clean:
 	rm -rf $(BUILD_DIR) web/dist
 
-build-all:
+# 编译全套 Linux 生产分发物 (供 Docker 极速打包与单机部署)
+build-dist:
+	@mkdir -p $(BUILD_DIR)/dist/amd64 $(BUILD_DIR)/dist/arm64 $(BUILD_DIR)/dist/agents
+	@echo "=== 正在高速交叉编译 Linux amd64/arm64 二进制 ==="
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/dist/amd64/qy-core ./cmd/qy-core
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/dist/arm64/qy-core ./cmd/qy-core
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/dist/agents/qy-agent-linux-amd64 ./cmd/qy-agent
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/dist/agents/qy-agent-linux-arm64 ./cmd/qy-agent
+	@echo "✔ Linux 二进制已生成至 $(BUILD_DIR)/dist/"
+
+build-all: build-dist
 	@mkdir -p $(BUILD_DIR)
-	@echo "=== 正在编译 Linux 生产级 qy-core 后端发布物 ==="
-	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-core-linux-amd64 ./cmd/qy-core
-	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-core-linux-arm64 ./cmd/qy-core
-
-	@echo "=== 正在编译 Linux 生产级 qy-agent 客户端发布物 ==="
-	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-agent-linux-amd64 ./cmd/qy-agent
-	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-agent-linux-arm64 ./cmd/qy-agent
-
-	@echo "=== 正在编译全平台 qy-tui 客户端发布物 ==="
-	GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-tui-darwin-arm64 ./cmd/qy-tui
-	GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-tui-darwin-amd64 ./cmd/qy-tui
+	@echo "=== 正在编译 Linux TUI 客户端 ==="
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-tui-linux-amd64 ./cmd/qy-tui
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-tui-linux-arm64 ./cmd/qy-tui
-	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-tui-windows-amd64.exe ./cmd/qy-tui
-	@echo "✔ 所有发布物已成功生成至 $(BUILD_DIR)/"
+	@echo "✔ Linux 所有发布物已成功生成至 $(BUILD_DIR)/"
