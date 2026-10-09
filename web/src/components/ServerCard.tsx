@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ServerWithStats } from '../types';
+import { APP_VERSION } from '../version';
 import {
   formatBytes,
   formatSpeed,
@@ -250,7 +251,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </span>
             <div className="flex items-center space-x-2 shrink-0">
               <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 font-mono" title="当前被控端 Agent 运行版本">
-                v{stats?.agent_version || '2.0.3'}
+                v{stats?.agent_version || APP_VERSION}
               </span>
               <span className="text-slate-500">
                 运行: {formatUptime(stats?.uptime_seconds ?? 0)}

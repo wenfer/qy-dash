@@ -1,5 +1,5 @@
 BUILD_DIR = bin
-VERSION = 2.0.3
+VERSION ?= $(shell node -p "require('./web/package.json').version" 2>/dev/null || grep '"version"' web/package.json | head -1 | awk -F '"' '{print $$4}')
 LDFLAGS = -s -w -X main.version=$(VERSION)
 
 .PHONY: all build build-web build-core build-tui test clean build-all

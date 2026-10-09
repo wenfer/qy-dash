@@ -92,7 +92,7 @@ func NewServer(
 
 	ver := cfg.Version
 	if ver == "" {
-		ver = "2.0.3"
+		ver = web.Version()
 	}
 
 	return &Server{

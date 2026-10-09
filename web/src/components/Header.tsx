@@ -1,5 +1,6 @@
 import React from 'react';
 import { Settings, Plus, RefreshCw, LayoutGrid, List, Activity, User, LogOut, Network } from 'lucide-react';
+import { APP_VERSION } from '../version';
 
 interface HeaderProps {
   onAddServer: () => void;
@@ -35,8 +36,8 @@ export const Header: React.FC<HeaderProps> = ({
           <div>
             <div className="flex items-center space-x-2">
               <h1 className="text-xl font-bold text-white tracking-tight font-sans">QY-XRAY</h1>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded font-medium bg-slate-800 text-sky-400 border border-slate-700" title="控制台版本: v2.0.3">
-                v2.0.3
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded font-medium bg-slate-800 text-sky-400 border border-slate-700" title={`控制台版本: v${APP_VERSION}`}>
+                v{APP_VERSION}
               </span>
             </div>
             <div className="text-[11px] text-slate-400 flex items-center space-x-1.5">

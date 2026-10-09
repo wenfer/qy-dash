@@ -56,7 +56,9 @@ jobs:
         run: |
           mkdir -p bin/dist/amd64 bin/dist/arm64 bin/dist/agents
           REL_VER="${GITHUB_REF_NAME#v}"
-          [[ -z "$REL_VER" || "$REL_VER" == "main" || "$REL_VER" == "master" ]] && REL_VER="2.0.0"
+          if [[ -z "$REL_VER" || "$REL_VER" == "main" || "$REL_VER" == "master" ]]; then
+            REL_VER=$(node -p "require('./web/package.json').version" 2>/dev/null || grep '"version"' web/package.json | head -1 | awk -F '"' '{print $4}')
+          fi
           echo "⚡ 正在并行编译 Linux 二进制 (amd64 / arm64)，版本号: v${REL_VER}..."
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/amd64/qy-core ./cmd/qy-core &
           P1=$!

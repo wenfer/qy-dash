@@ -12,10 +12,20 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
+var (
+	version = "dev"
+)
+
 func main() {
 	dbPath := flag.String("db", "", "SQLite 数据库存储文件路径 (默认 ~/.qy-xray/qy-xray.db)")
 	secret := flag.String("secret", "", "主解密密钥 (留空则使用本机安全密钥)")
+	showVer := flag.Bool("v", false, "显示版本号")
 	flag.Parse()
+
+	if *showVer {
+		fmt.Printf("qy-tui v%s\n", version)
+		return
+	}
 
 	// 1. Initialize Encryption Service
 	crypto, err := config.NewCryptoService(*secret)

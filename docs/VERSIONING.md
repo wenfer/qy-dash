@@ -57,6 +57,24 @@
 
 ---
 
+## 🎯 单一真实源 (Single Source of Truth) 机制
+
+从 `v2.0.3` 起，项目全面消除所有文件中的版本号硬编码，确立 **`web/package.json`** 为全项目的唯一版本真实源：
+
+1. **前端 React 全栈**：
+   - 统一由 `web/src/version.ts` 从 `package.json` 导出 `APP_VERSION` 常量。
+   - 所有 UI 组件（页眉徽章、页脚、节点卡片、节点表格、抽屉详情）均引用 `APP_VERSION`，严禁硬编码字面量。
+2. **服务端 Go 守护核心 (`qy-core`)**：
+   - `web/web.go` 原生内嵌 `package.json` 并提供 `web.Version()` 方法。
+   - 若未通过 `-ldflags` 传参，服务端与各接口默认自动解析内嵌的 `package.json`，开发调试无需编译参数。
+3. **构建与 CI 流水线 (`Makefile` & GitHub Actions)**：
+   - `Makefile` 动态执行 `node -p "require('./web/package.json').version"`（降级 grep/awk）提取版本号并注入 `-ldflags`。
+   - `.github/workflows/docker.yml` 与 `scripts/release.sh` 自动读取并同步更新 `web/package.json`。
+4. **日常发版极简维护**：
+   - **日常发版只需修改 `web/package.json` 中的 `version` 字段，全系统（前端、后端、探针、打包脚本、CI/CD）全自动无感同步**。
+
+---
+
 ## 🛠️ 标准发版操作流程
 
 当完成一个功能迭代或修复批次准备发版时，遵循以下标准流程：

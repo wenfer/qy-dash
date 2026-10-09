@@ -14,13 +14,17 @@ import (
 	"qy-xray/internal/probe"
 	"qy-xray/internal/server"
 	"qy-xray/internal/store"
+	"qy-xray/web"
 )
 
 var (
-	version = "2.0.3"
+	version = ""
 )
 
 func main() {
+	if version == "" {
+		version = web.Version()
+	}
 	defaultListen := os.Getenv("LISTEN")
 	if defaultListen == "" {
 		defaultListen = os.Getenv("QY_LISTEN")

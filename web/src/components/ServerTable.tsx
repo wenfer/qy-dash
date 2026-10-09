@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ServerWithStats } from '../types';
+import { APP_VERSION } from '../version';
 import {
   formatBytes,
   formatSpeed,
@@ -105,7 +106,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         {s.name}
                       </span>
                       <span className="text-[10px] text-slate-400 font-mono font-normal">
-                        v{stats?.agent_version || '2.0.3'}
+                        v{stats?.agent_version || APP_VERSION}
                       </span>
                     </div>
                   </td>

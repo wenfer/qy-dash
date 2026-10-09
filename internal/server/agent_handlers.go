@@ -168,7 +168,7 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 
 	// Automated Agent Hot-Upgrade: If the connected node reports an agent version differing from server version,
 	// automatically dispatch an upgrade command so all VPS agents keep in sync without manual intervention.
-	if s.version != "" && report.Stats != nil && report.Stats.AgentVersion != "" && report.Stats.AgentVersion != s.version {
+	if s.version != "" && s.version != "dev" && report.Stats != nil && report.Stats.AgentVersion != "" && report.Stats.AgentVersion != "dev" && report.Stats.AgentVersion != s.version {
 		now := time.Now()
 		if val, ok := s.lastUpgradeAttempt.Load(srv.ID); !ok || now.Sub(val.(time.Time)) > 15*time.Minute {
 			s.lastUpgradeAttempt.Store(srv.ID, now)

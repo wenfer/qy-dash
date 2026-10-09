@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	version = "2.0.3"
+	version = "dev"
 )
 
 func main() {

@@ -23,6 +23,7 @@ import {
   Check,
 } from 'lucide-react';
 import { formatBytes, formatUptime } from '../utils/format';
+import { APP_VERSION } from '../version';
 
 interface ServerDrawerProps {
   isOpen: boolean;
@@ -359,7 +360,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   <div className="text-xs font-medium text-white flex items-center space-x-1.5">
                     <span>QY-Agent 客户端</span>
                     <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-800 text-sky-400">
-                      v{stats?.agent_version || '2.0.3'}
+                      v{stats?.agent_version || APP_VERSION}
                     </span>
                   </div>
                   <div className="text-[11px] text-slate-400 mt-0.5">

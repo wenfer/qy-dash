@@ -98,13 +98,30 @@ if [[ -z "$MSG" ]]; then
     MSG="Release ${NEW_TAG}"
 fi
 
-# 3. 检查当前本地工作区是否有未提交修改
+# 3. 自动同步 Single Source of Truth (web/package.json)
+TARGET_VER="${MAJOR}.${MINOR}.${PATCH}"
+if [[ -f "web/package.json" ]]; then
+    CURRENT_PKG_VER=$(node -p "require('./web/package.json').version" 2>/dev/null || grep '"version"' web/package.json | head -1 | awk -F '"' '{print $4}')
+    if [[ "$CURRENT_PKG_VER" != "$TARGET_VER" ]]; then
+        echo -e "📦 自动同步 ${GREEN}web/package.json${PLAIN} 版本: ${YELLOW}${CURRENT_PKG_VER}${PLAIN} ➔ ${GREEN}${TARGET_VER}${PLAIN}"
+        node -e "
+          const fs = require('fs');
+          const pkg = JSON.parse(fs.readFileSync('web/package.json', 'utf8'));
+          pkg.version = '${TARGET_VER}';
+          fs.writeFileSync('web/package.json', JSON.stringify(pkg, null, 2) + '\n');
+        " 2>/dev/null || sed -i '' -e "s/\"version\": \".*\"/\"version\": \"${TARGET_VER}\"/" web/package.json
+        git add web/package.json
+        git commit -m "chore(release): bump version to ${NEW_TAG}"
+    fi
+fi
+
+# 4. 检查当前本地工作区是否有未提交修改
 if ! git diff-index --quiet HEAD -- 2>/dev/null; then
     echo -e "${YELLOW}⚠️  检测到当前工作区有未提交的改动，请先提交至 main 分支再打 tag！${PLAIN}"
     exit 1
 fi
 
-# 4. 创建 Tag
+# 5. 创建 Tag
 echo -e "🏷️ 正在创建 Git 标签: ${GREEN}${NEW_TAG}${PLAIN} ..."
 git tag -a "${NEW_TAG}" -m "${MSG}"
 echo -e "${GREEN}✓ 标签 ${NEW_TAG} 创建成功！${PLAIN}"
