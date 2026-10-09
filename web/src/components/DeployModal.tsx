@@ -3,6 +3,29 @@ import { ServerWithStats, CloudflareConfig } from '../types';
 import { X, Play, Terminal, CheckCircle2, AlertCircle, Shuffle, FileText, Copy, Check, Activity, Loader2 } from 'lucide-react';
 import { apiFetch } from '../utils/api';
 
+export interface SNIOption {
+  domain: string;
+  name: string;
+  category: 'Apple' | 'Microsoft' | 'Tech' | 'Global';
+}
+
+export const REALITY_SNI_PRESETS: SNIOption[] = [
+  { domain: 'itunes.apple.com', name: 'iTunes CDN (推荐)', category: 'Apple' },
+  { domain: 'download.apple.com', name: 'Apple 官方下载', category: 'Apple' },
+  { domain: 'swdist.apple.com', name: 'Apple 软件分发', category: 'Apple' },
+  { domain: 'gateway.icloud.com', name: 'iCloud 边缘网关', category: 'Apple' },
+  { domain: 'learn.microsoft.com', name: '微软技术文档', category: 'Microsoft' },
+  { domain: 'azure.microsoft.com', name: 'Azure 云服务', category: 'Microsoft' },
+  { domain: 'teams.microsoft.com', name: 'Teams 官方会议', category: 'Microsoft' },
+  { domain: 'www.microsoft.com', name: '微软官方主站', category: 'Microsoft' },
+  { domain: 'addons.mozilla.org', name: '火狐插件中心', category: 'Tech' },
+  { domain: 'www.samsung.com', name: '三星全球官网', category: 'Tech' },
+  { domain: 'www.nvidia.com', name: '英伟达全球站', category: 'Tech' },
+  { domain: 'www.docker.com', name: 'Docker 官方服务', category: 'Tech' },
+  { domain: 'www.amazon.com', name: '亚马逊北美站', category: 'Global' },
+  { domain: 'www.lovelive-anime.jp', name: 'LoveLive (亚太极佳)', category: 'Global' },
+];
+
 interface DeployModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -48,6 +71,14 @@ export const DeployModal: React.FC<DeployModalProps> = ({
     }
     // 生成 10000 - 65000 之间的随机高位端口，避免常用端口被扫描阻断
     return Math.floor(10000 + Math.random() * 55000);
+  };
+
+  const pickRandomSNI = () => {
+    const others = REALITY_SNI_PRESETS.filter((p) => p.domain !== sni.trim());
+    if (others.length > 0) {
+      const chosen = others[Math.floor(Math.random() * others.length)];
+      setSni(chosen.domain);
+    }
   };
 
   useEffect(() => {
@@ -247,16 +278,93 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                 </p>
               </div>
 
-              <div>
-                <label className="block text-slate-300 font-medium mb-1">
-                  Reality 目标伪装域名 (SNI)
-                </label>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <label className="block text-slate-300 font-medium mb-1">
+                    Reality 目标伪装域名 (SNI)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={pickRandomSNI}
+                    className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 hover:text-white transition cursor-pointer flex items-center space-x-1"
+                    title="从推荐大厂域名中随机选择"
+                  >
+                    <Shuffle size={10} />
+                    <span>随机挑选</span>
+                  </button>
+                </div>
                 <input
                   type="text"
                   value={sni}
                   onChange={(e) => setSni(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-sky-500"
+                  placeholder="例如: itunes.apple.com"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-sky-500"
                 />
+
+                {/* 快速推荐胶囊与下拉全集 */}
+                <div className="pt-0.5 space-y-1">
+                  <div className="flex flex-wrap gap-1">
+                    {REALITY_SNI_PRESETS.slice(0, 5).map((item) => (
+                      <button
+                        key={item.domain}
+                        type="button"
+                        onClick={() => setSni(item.domain)}
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono border transition cursor-pointer ${
+                          sni.trim() === item.domain
+                            ? 'bg-sky-500/20 border-sky-500 text-sky-300 font-medium'
+                            : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                        }`}
+                      >
+                        {item.domain}
+                      </button>
+                    ))}
+                  </div>
+
+                  <select
+                    value={REALITY_SNI_PRESETS.some((item) => item.domain === sni.trim()) ? sni.trim() : 'custom'}
+                    onChange={(e) => {
+                      if (e.target.value !== 'custom') {
+                        setSni(e.target.value);
+                      }
+                    }}
+                    className="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-[11px] text-slate-300 focus:outline-none focus:border-sky-500 cursor-pointer"
+                  >
+                    <option value="custom" disabled>
+                      从精选分类中选择 ({REALITY_SNI_PRESETS.length} 款优质大厂域名)...
+                    </option>
+                    <optgroup label="Apple 生态 (全球 CDN · 极稳 · 默认首选)">
+                      {REALITY_SNI_PRESETS.filter((p) => p.category === 'Apple').map((p) => (
+                        <option key={p.domain} value={p.domain}>
+                          {p.domain} - {p.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Microsoft 生态 (企业白名单 · 全球加速)">
+                      {REALITY_SNI_PRESETS.filter((p) => p.category === 'Microsoft').map((p) => (
+                        <option key={p.domain} value={p.domain}>
+                          {p.domain} - {p.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="知名科技与 CDN 节点">
+                      {REALITY_SNI_PRESETS.filter((p) => p.category === 'Tech').map((p) => (
+                        <option key={p.domain} value={p.domain}>
+                          {p.domain} - {p.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="海外电商与亚太主流节点">
+                      {REALITY_SNI_PRESETS.filter((p) => p.category === 'Global').map((p) => (
+                        <option key={p.domain} value={p.domain}>
+                          {p.domain} - {p.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
+                </div>
+                <p className="text-[10px] text-slate-500 mt-1">
+                  必须支持 TLS 1.3 且国内可正常解析握手。推荐使用苹果或微软官方 CDN 域名。
+                </p>
               </div>
             </div>
 

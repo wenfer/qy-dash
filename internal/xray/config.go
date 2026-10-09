@@ -59,6 +59,24 @@ type OutboundConfig struct {
 	Tag      string `json:"tag"`
 }
 
+// RecommendedSNIList lists robust TLS 1.3 / HTTP/2 public domains suitable for VLESS-Reality SNI camouflage
+var RecommendedSNIList = []string{
+	"itunes.apple.com",
+	"download.apple.com",
+	"swdist.apple.com",
+	"gateway.icloud.com",
+	"learn.microsoft.com",
+	"azure.microsoft.com",
+	"teams.microsoft.com",
+	"www.microsoft.com",
+	"addons.mozilla.org",
+	"www.samsung.com",
+	"www.nvidia.com",
+	"www.docker.com",
+	"www.amazon.com",
+	"www.lovelive-anime.jp",
+}
+
 // GenerateRealityConfig creates an Xray server JSON configuration for VLESS-Reality
 func GenerateRealityConfig(port int, uuid string, destSNI string, privateKey string, shortID string) (string, error) {
 	if destSNI == "" {
