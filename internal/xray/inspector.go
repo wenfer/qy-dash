@@ -12,12 +12,8 @@ import (
 )
 
 // InspectServerXray connects to the remote server via SSH and inspects the existing Xray installation and config
-func InspectServerXray(ctx context.Context, server *model.Server, rawCredential string) (*model.XrayServerInfo, error) {
-	client, err := ssh.Dial(server, rawCredential, 12*time.Second)
-	if err != nil {
-		return nil, fmt.Errorf("SSH 连接失败: %w", err)
-	}
-	defer client.Close()
+func InspectServerXray(ctx context.Context, server *model.Server, rawCredential string, agentRunner func(script string) (string, error)) (*model.XrayServerInfo, error) {
+	var stdout string
 
 	inspectScript := `
 BIN=""
@@ -66,9 +62,27 @@ if [ -n "$CONF" ] && [ -f "$CONF" ]; then
 fi
 `
 
-	stdout, stderr, err := client.Run(inspectScript)
-	if err != nil && stdout == "" {
-		return nil, fmt.Errorf("执行检查脚本失败: %v, %s", err, stderr)
+	if agentRunner != nil {
+		out, err := agentRunner(inspectScript)
+		if err != nil && out == "" {
+			return nil, fmt.Errorf("通过 Agent 探测 Xray 失败: %w", err)
+		}
+		stdout = out
+	} else {
+		if rawCredential == "" {
+			return nil, fmt.Errorf("未配置 SSH 登录凭据且 Agent 处于离线状态")
+		}
+		client, err := ssh.Dial(server, rawCredential, 12*time.Second)
+		if err != nil {
+			return nil, fmt.Errorf("SSH 连接失败: %w", err)
+		}
+		defer client.Close()
+
+		out, stderr, err := client.Run(inspectScript)
+		if err != nil && out == "" {
+			return nil, fmt.Errorf("执行检查脚本失败: %v, %s", err, stderr)
+		}
+		stdout = out
 	}
 
 	info := &model.XrayServerInfo{
@@ -120,18 +134,33 @@ fi
 }
 
 // UpdateServerXrayConfig tests and applies new configuration JSON on the remote server
-func UpdateServerXrayConfig(ctx context.Context, server *model.Server, rawCredential string, newConfigRaw string, autoRestart bool) (*model.XrayServerInfo, error) {
+func UpdateServerXrayConfig(ctx context.Context, server *model.Server, rawCredential string, newConfigRaw string, autoRestart bool, agentRunner func(script string) (string, error)) (*model.XrayServerInfo, error) {
 	// 1. Local JSON syntax check
 	var dummy map[string]any
 	if err := json.Unmarshal([]byte(newConfigRaw), &dummy); err != nil {
 		return nil, fmt.Errorf("提交的配置非合法的 JSON 格式: %w", err)
 	}
 
-	client, err := ssh.Dial(server, rawCredential, 12*time.Second)
-	if err != nil {
-		return nil, fmt.Errorf("SSH 连接失败: %w", err)
+	var runner func(cmd string) (string, error)
+	if agentRunner != nil {
+		runner = agentRunner
+	} else {
+		if rawCredential == "" {
+			return nil, fmt.Errorf("未配置 SSH 登录凭据且 Agent 处于离线状态")
+		}
+		client, err := ssh.Dial(server, rawCredential, 12*time.Second)
+		if err != nil {
+			return nil, fmt.Errorf("SSH 连接失败: %w", err)
+		}
+		defer client.Close()
+		runner = func(cmd string) (string, error) {
+			out, stderr, err := client.Run(cmd)
+			if err != nil {
+				return out, fmt.Errorf("%w: %s", err, stderr)
+			}
+			return out, nil
+		}
 	}
-	defer client.Close()
 
 	// 2. Identify binary and destination path on remote
 	pathDetectScript := `
@@ -167,7 +196,7 @@ fi
 echo "BIN:$BIN"
 echo "CONF:$CONF"
 `
-	detOut, _, err := client.Run(pathDetectScript)
+	detOut, err := runner(pathDetectScript)
 	if err != nil {
 		return nil, fmt.Errorf("探测远程路径失败: %w", err)
 	}
@@ -220,20 +249,20 @@ rm -rf /tmp/qy_xray_test_dir
 echo "APPLY_OK"
 `, newConfigRaw, binPath, binPath, binPath, binPath, confPath, confPath, confPath, confPath, confPath, confPath)
 
-	out, stderr, err := client.Run(applyScript)
+	out, err := runner(applyScript)
 	if err != nil {
 		if strings.Contains(out, "TEST_FAILED:") {
 			testErrMsg := strings.TrimPrefix(out, "TEST_FAILED:")
 			return nil, fmt.Errorf("Xray 配置文件测试未通过，配置未被修改:\n%s", strings.TrimSpace(testErrMsg))
 		}
-		return nil, fmt.Errorf("写入远程配置失败: %v, %s", err, stderr)
+		return nil, fmt.Errorf("写入远程配置失败: %w", err)
 	}
 
 	// 4. Optionally restart service
 	if autoRestart {
-		_, _, _ = client.Run("systemctl restart xray")
+		_, _ = runner("systemctl restart xray")
 	}
 
 	// 5. Re-inspect and return updated info
-	return InspectServerXray(ctx, server, rawCredential)
+	return InspectServerXray(ctx, server, rawCredential, agentRunner)
 }

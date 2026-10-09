@@ -494,6 +494,13 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 				_ = sess.WriteToBrowser(websocket.TextMessage, []byte("\r\n[终端会话已退出]\r\n"))
 				s.agentHub.CloseTerminalSession(sessionID)
 			}
+
+		case model.FrameExecResp:
+			if len(payload) >= 1 {
+				exitCode := int(payload[0])
+				output := string(payload[1:])
+				s.agentHub.DispatchExecResult(sessionID, exitCode, output)
+			}
 		}
 	}
 }

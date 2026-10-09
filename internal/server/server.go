@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"qy-xray/internal/cloudflare"
@@ -48,6 +49,9 @@ type Server struct {
 	deployer     *xray.DeployOrchestrator
 	authKey      []byte
 	agentHub     *AgentHub
+	qualityTester *probe.IPQualityTester
+	qualityCache sync.Map // serverID -> *model.IPQualityResult
+	portChecker  *probe.PortChecker
 }
 
 func NewServer(
@@ -84,15 +88,17 @@ func NewServer(
 	}
 
 	return &Server{
-		cfg:          cfg,
-		serverRepo:   serverRepo,
-		nodeRepo:     nodeRepo,
-		settingsRepo: settingsRepo,
-		crypto:       crypto,
-		probeManager: probeManager,
-		deployer:     xray.NewDeployOrchestrator(),
-		authKey:      authKey,
-		agentHub:     NewAgentHub(),
+		cfg:           cfg,
+		serverRepo:    serverRepo,
+		nodeRepo:      nodeRepo,
+		settingsRepo:  settingsRepo,
+		crypto:        crypto,
+		probeManager:  probeManager,
+		deployer:      xray.NewDeployOrchestrator(),
+		authKey:       authKey,
+		agentHub:      NewAgentHub(),
+		qualityTester: probe.NewIPQualityTester(),
+		portChecker:   probe.NewPortChecker(),
 	}
 }
 
@@ -118,6 +124,8 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/servers", s.handleServers)
 	mux.HandleFunc("/api/v1/servers/", s.handleServerByID)
 	mux.HandleFunc("/api/v1/settings/cloudflare", s.handleCloudflareSettings)
+	mux.HandleFunc("/api/v1/settings/cloudflare/verify", s.handleVerifyCloudflareToken)
+	mux.HandleFunc("/api/v1/network/connectivity-check", s.handleNetworkConnectivityCheck)
 
 	// WebSocket Routes (Protected)
 	mux.HandleFunc("/ws/metrics", s.handleWSMetrics)
@@ -208,6 +216,18 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 	// Route: POST /api/v1/servers/:id/upgrade-agent
 	if len(parts) >= 2 && parts[1] == "upgrade-agent" {
 		s.handleUpgradeAgent(w, r, serverID)
+		return
+	}
+
+	// Route: GET & POST /api/v1/servers/:id/quality-test
+	if len(parts) >= 2 && parts[1] == "quality-test" {
+		s.handleQualityTest(w, r, serverID)
+		return
+	}
+
+	// Route: POST /api/v1/servers/:id/connectivity-check
+	if len(parts) >= 2 && parts[1] == "connectivity-check" {
+		s.handleServerConnectivityCheck(w, r, serverID)
 		return
 	}
 
@@ -349,13 +369,12 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		req.Port = 443
 	}
 
-	rawCred, err := s.crypto.DecryptString(srv.SSHCredentialEncrypted)
+	ctx := r.Context()
+	agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
 	if err != nil {
-		s.writeError(w, http.StatusInternalServerError, "解密凭据失败: "+err.Error())
+		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-
-	ctx := context.Background()
 
 	// Optional Cloudflare DNS auto-bind
 	var cfV4, cfV6 string
@@ -382,6 +401,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		Subdomain:     req.Subdomain,
 		DestSNI:       req.DestSNI,
 		CryptoService: s.crypto,
+		AgentRunner:   agentRunner,
 	})
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, "部署失败: "+err.Error())
@@ -400,6 +420,29 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		"node":       deployRes.Node,
 		"share_link": deployRes.ShareLink,
 	})
+}
+
+func (s *Server) getRunnerAndCred(ctx context.Context, srv *model.Server) (func(script string) (string, error), string, error) {
+	var agentRunner func(script string) (string, error)
+	if s.agentHub.IsAgentOnline(srv.ID) {
+		agentRunner = func(script string) (string, error) {
+			return s.agentHub.ExecScript(ctx, srv.ID, script)
+		}
+	}
+
+	var rawCred string
+	if len(srv.SSHCredentialEncrypted) > 0 {
+		cred, err := s.crypto.DecryptString(srv.SSHCredentialEncrypted)
+		if err == nil {
+			rawCred = cred
+		}
+	}
+
+	if agentRunner == nil && rawCred == "" {
+		return nil, "", fmt.Errorf("目标主机 Agent 处于离线状态且未配置 SSH 登录凭据，无法连接执行操作")
+	}
+
+	return agentRunner, rawCred, nil
 }
 
 func (s *Server) handleXrayAction(w http.ResponseWriter, r *http.Request, serverID string) {
@@ -432,16 +475,16 @@ func (s *Server) handleXrayAction(w http.ResponseWriter, r *http.Request, server
 		return
 	}
 
-	rawCred, err := s.crypto.DecryptString(srv.SSHCredentialEncrypted)
-	if err != nil {
-		s.writeError(w, http.StatusInternalServerError, "解密凭据失败: "+err.Error())
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 
-	isActive, err := s.deployer.ControlService(ctx, srv, rawCred, req.Action)
+	agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	isActive, err := s.deployer.ControlService(ctx, srv, rawCred, req.Action, agentRunner)
 	if err != nil && req.Action != "stop" {
 		s.writeError(w, http.StatusInternalServerError, "执行服务控制失败: "+err.Error())
 		return
@@ -470,16 +513,16 @@ func (s *Server) handleXrayInspect(w http.ResponseWriter, r *http.Request, serve
 		return
 	}
 
-	rawCred, err := s.crypto.DecryptString(srv.SSHCredentialEncrypted)
-	if err != nil {
-		s.writeError(w, http.StatusInternalServerError, "解密凭据失败: "+err.Error())
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 
-	info, err := xray.InspectServerXray(ctx, srv, rawCred)
+	agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	info, err := xray.InspectServerXray(ctx, srv, rawCred, agentRunner)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, "探测 Xray 配置失败: "+err.Error())
 		return
@@ -541,16 +584,16 @@ func (s *Server) handleXrayUpdateConfig(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	rawCred, err := s.crypto.DecryptString(srv.SSHCredentialEncrypted)
-	if err != nil {
-		s.writeError(w, http.StatusInternalServerError, "解密凭据失败: "+err.Error())
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 
-	info, err := xray.UpdateServerXrayConfig(ctx, srv, rawCred, req.Config, req.AutoRestart)
+	runner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	info, err := xray.UpdateServerXrayConfig(ctx, srv, rawCred, req.Config, req.AutoRestart, runner)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -618,12 +661,13 @@ func (s *Server) handleXrayUninstall(w http.ResponseWriter, r *http.Request, ser
 		}
 	}
 
-	// 2. SSH into host and run uninstall script
-	rawCred, err := s.crypto.DecryptString(srv.SSHCredentialEncrypted)
-	if err == nil && rawCred != "" {
-		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
-		defer cancel()
-		_ = s.deployer.Uninstall(ctx, srv, rawCred)
+	// 2. Clean host service via Agent or SSH
+	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+	defer cancel()
+
+	runner, rawCred, _ := s.getRunnerAndCred(ctx, srv)
+	if runner != nil || rawCred != "" {
+		_ = s.deployer.Uninstall(ctx, srv, rawCred, runner)
 	}
 
 	// 3. Remove node from database
@@ -635,6 +679,155 @@ func (s *Server) handleXrayUninstall(w http.ResponseWriter, r *http.Request, ser
 	s.writeJSON(w, http.StatusOK, map[string]string{
 		"message": "Xray 扩展服务已彻底卸载并清理远端配置与关联解析",
 	})
+}
+
+// GET & POST /api/v1/servers/:id/quality-test
+func (s *Server) handleQualityTest(w http.ResponseWriter, r *http.Request, serverID string) {
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "服务器不存在")
+		return
+	}
+
+	switch r.Method {
+	case http.MethodGet:
+		if cached, ok := s.qualityCache.Load(serverID); ok {
+			s.writeJSON(w, http.StatusOK, cached)
+			return
+		}
+		s.writeJSON(w, http.StatusOK, map[string]any{"tested": false})
+
+	case http.MethodPost:
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		defer cancel()
+
+		runner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+		if err != nil {
+			s.writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+
+		res, err := s.qualityTester.RunTest(ctx, srv, rawCred, runner)
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, "执行 IP 质量与送中测试失败: "+err.Error())
+			return
+		}
+
+		s.qualityCache.Store(serverID, res)
+		s.writeJSON(w, http.StatusOK, res)
+
+	default:
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+// POST /api/v1/servers/:id/connectivity-check
+func (s *Server) handleServerConnectivityCheck(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "服务器不存在")
+		return
+	}
+
+	var req model.ConnectivityCheckRequest
+	_ = json.NewDecoder(r.Body).Decode(&req)
+
+	targetHost := strings.TrimSpace(req.TargetHost)
+	if targetHost == "" {
+		targetHost = srv.Host
+	}
+
+	var ports []int
+	if strings.TrimSpace(req.Ports) != "" {
+		parsedPorts, err := model.ParseNATPortRange(req.Ports)
+		if err != nil {
+			s.writeError(w, http.StatusBadRequest, "解析端口失败: "+err.Error())
+			return
+		}
+		ports = parsedPorts
+	} else {
+		// Default port set: SSH port, 80, 443, and Xray port if configured
+		portMap := make(map[int]bool)
+		sshPort := srv.SSHPort
+		if sshPort <= 0 {
+			sshPort = 22
+		}
+		portMap[sshPort] = true
+		portMap[80] = true
+		portMap[443] = true
+
+		if node, _ := s.nodeRepo.GetByServerID(serverID); node != nil && node.ListenPort > 0 {
+			portMap[node.ListenPort] = true
+		}
+
+		for p := range portMap {
+			ports = append(ports, p)
+		}
+	}
+
+	timeout := 2500 * time.Millisecond
+	if req.TimeoutMs > 0 {
+		timeout = time.Duration(req.TimeoutMs) * time.Millisecond
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+
+	var runner func(script string) (string, error)
+	if req.CheckLocal {
+		r, _, _ := s.getRunnerAndCred(ctx, srv)
+		runner = r
+	}
+
+	resp := s.portChecker.CheckHostPorts(ctx, targetHost, ports, timeout, runner)
+	s.writeJSON(w, http.StatusOK, resp)
+}
+
+// POST /api/v1/network/connectivity-check
+func (s *Server) handleNetworkConnectivityCheck(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	var req model.ConnectivityCheckRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "解析参数失败: "+err.Error())
+		return
+	}
+
+	targetHost := strings.TrimSpace(req.TargetHost)
+	if targetHost == "" {
+		s.writeError(w, http.StatusBadRequest, "目标主机/IP (target_host) 不能为空")
+		return
+	}
+
+	if strings.TrimSpace(req.Ports) == "" {
+		s.writeError(w, http.StatusBadRequest, "测试端口 (ports) 不能为空")
+		return
+	}
+
+	ports, err := model.ParseNATPortRange(req.Ports)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, "解析端口定义失败: "+err.Error())
+		return
+	}
+
+	timeout := 2500 * time.Millisecond
+	if req.TimeoutMs > 0 {
+		timeout = time.Duration(req.TimeoutMs) * time.Millisecond
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+
+	resp := s.portChecker.CheckHostPorts(ctx, targetHost, ports, timeout, nil)
+	s.writeJSON(w, http.StatusOK, resp)
 }
 
 // GET & POST /api/v1/settings/cloudflare
@@ -707,6 +900,67 @@ func (s *Server) handleCloudflareSettings(w http.ResponseWriter, r *http.Request
 	default:
 		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 	}
+}
+
+// POST & GET /api/v1/settings/cloudflare/verify
+func (s *Server) handleVerifyCloudflareToken(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost && r.Method != http.MethodGet {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	var req struct {
+		APIToken string `json:"api_token"`
+		Domain   string `json:"domain"`
+	}
+	if r.Method == http.MethodPost && r.Body != nil {
+		_ = json.NewDecoder(r.Body).Decode(&req)
+	}
+
+	token := strings.TrimSpace(req.APIToken)
+	domain := strings.TrimSpace(req.Domain)
+
+	// If no token was provided, fallback to stored config in database
+	if token == "" {
+		stored, err := s.settingsRepo.GetCloudflare(s.crypto)
+		if err == nil && stored != nil {
+			token = strings.TrimSpace(stored.APIToken)
+			if domain == "" {
+				domain = strings.TrimSpace(stored.Domain)
+			}
+		}
+	}
+
+	if token == "" {
+		s.writeJSON(w, http.StatusOK, map[string]any{
+			"valid":   false,
+			"message": "未提供且系统中未配置 Cloudflare API Token",
+		})
+		return
+	}
+
+	cfClient, err := cloudflare.NewClient(token)
+	if err != nil {
+		s.writeJSON(w, http.StatusOK, map[string]any{
+			"valid":   false,
+			"message": "初始化 Cloudflare 失败: " + err.Error(),
+		})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+
+	details, err := cfClient.VerifyToken(ctx, domain)
+	if err != nil {
+		s.writeJSON(w, http.StatusOK, map[string]any{
+			"valid":   false,
+			"message": err.Error(),
+		})
+		return
+	}
+
+	s.writeJSON(w, http.StatusOK, details)
 }
 
 // WebSocket /ws/metrics

@@ -89,14 +89,14 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
           onClick={handleCopy}
           className={`w-full py-2.5 rounded-lg text-xs font-medium transition flex items-center justify-center space-x-1.5 cursor-pointer ${
             copied
-              ? 'bg-emerald-500 text-white'
-              : 'bg-sky-500 hover:bg-sky-600 text-white'
+              ? 'bg-emerald-600 text-white'
+              : 'bg-sky-600 hover:bg-sky-500 text-white'
           }`}
         >
           {copied ? (
             <>
               <Check size={14} />
-              <span>已复制到剪贴板！</span>
+              <span>已复制到剪贴板</span>
             </>
           ) : (
             <>

@@ -1,5 +1,5 @@
 BUILD_DIR = bin
-VERSION = 2.0.0
+VERSION = 2.0.1
 LDFLAGS = -s -w -X main.version=$(VERSION)
 
 .PHONY: all build build-web build-core build-tui test clean build-all
@@ -50,3 +50,15 @@ build-all: build-dist
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-tui-linux-amd64 ./cmd/qy-tui
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/qy-tui-linux-arm64 ./cmd/qy-tui
 	@echo "✔ Linux 所有发布物已成功生成至 $(BUILD_DIR)/"
+
+# 规范化发版 (默认仅递增第三位版本号 Patch)
+release:
+	@./scripts/release.sh patch
+
+# 次版本号发版 (需大规模重构确认)
+release-minor:
+	@./scripts/release.sh minor --confirm-refactor
+
+# 主版本号发版 (需用户明确指示确认)
+release-major:
+	@./scripts/release.sh major --force-major

@@ -21,6 +21,7 @@ type DeployOptions struct {
 	XrayVersion   string
 	CryptoService *config.CryptoService
 	LogFunc       func(msg string)
+	AgentRunner   func(script string) (string, error)
 }
 
 // DeployResult holds the outcome of a successful deployment
@@ -60,40 +61,67 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 		log("✔ 端口 %d 符合 NAT 端口段分配规则", opts.Port)
 	}
 
-	// 2. Establish SSH connection
-	log("[2/6] 正在建立 SSH 远程安全通道 (%s:%d)...", opts.Server.Host, opts.Server.SSHPort)
-	client, err := ssh.Dial(opts.Server, opts.RawCredential, 12*time.Second)
-	if err != nil {
-		return nil, fmt.Errorf("SSH 连接失败: %w", err)
-	}
-	defer client.Close()
-	log("✔ SSH 握手成功，已建立远程会话")
+	var runner func(cmd string) (string, error)
+	var xrayArch string
 
-	// 3. Inspect Remote Environment & NAT64 injection
-	log("[3/6] 正在探测目标系统架构与网络环境...")
-	inspector := ssh.NewInspector(client)
-	sysInfo, err := inspector.Inspect()
-	if err != nil {
-		return nil, fmt.Errorf("探测系统环境失败: %w", err)
-	}
-	log("✔ 检测到 OS: %s, 架构: %s (Xray包架构: %s)", sysInfo.OS, sysInfo.Arch, sysInfo.XrayArch)
+	if opts.AgentRunner != nil {
+		log("[2/6] 正在通过 Agent 专属安全隧道建立执行通道 (0-RTT)...")
+		runner = opts.AgentRunner
+		log("✔ Agent 隧道就绪，无需 SSH 密码或入站开放端口")
 
-	// If IPv6-Only or GitHub unreachable, setup NAT64
-	if opts.Server.NetworkType == model.NetworkTypeIPv6Only || (!sysInfo.HasIPv4 && sysInfo.HasIPv6) {
-		log("ℹ 检测为纯 IPv6 环境，正在检查 GitHub 连通性与配置 NAT64...")
-		injected, err := inspector.SetupNAT64IfNeeded()
+		log("[3/6] 正在探测目标系统架构与网络环境...")
+		archOut, err := runner("uname -m")
 		if err != nil {
-			return nil, fmt.Errorf("配置 NAT64 失败: %w", err)
+			return nil, fmt.Errorf("通过 Agent 探测系统架构失败: %w", err)
 		}
-		if injected {
-			log("✔ 已自动注入公共 NAT64 DNS，GitHub 访问畅通")
+		archStr := strings.ToLower(strings.TrimSpace(archOut))
+		xrayArch = "64"
+		if strings.Contains(archStr, "aarch64") || strings.Contains(archStr, "arm64") {
+			xrayArch = "arm64-v8a"
+		} else if strings.Contains(archStr, "armv7") {
+			xrayArch = "arm32-v7a"
 		}
-	}
+		log("✔ 检测到系统架构: %s (Xray包架构: %s)", archStr, xrayArch)
+	} else {
+		if opts.RawCredential == "" {
+			return nil, fmt.Errorf("目标主机未连接 Agent，且未配置 SSH 登录凭证")
+		}
+		log("[2/6] 正在建立 SSH 远程安全通道 (%s:%d)...", opts.Server.Host, opts.Server.SSHPort)
+		client, err := ssh.Dial(opts.Server, opts.RawCredential, 12*time.Second)
+		if err != nil {
+			return nil, fmt.Errorf("SSH 连接失败: %w", err)
+		}
+		defer client.Close()
+		log("✔ SSH 握手成功，已建立远程会话")
 
-	// Check if port is available on the remote host
-	available, err := inspector.IsPortAvailable(opts.Port)
-	if err != nil || !available {
-		log("⚠ 警告: 端口 %d 在远程主机上似乎已被占用或处于监听状态", opts.Port)
+		log("[3/6] 正在探测目标系统架构与网络环境...")
+		inspector := ssh.NewInspector(client)
+		sysInfo, err := inspector.Inspect()
+		if err != nil {
+			return nil, fmt.Errorf("探测系统环境失败: %w", err)
+		}
+		xrayArch = sysInfo.XrayArch
+		log("✔ 检测到 OS: %s, 架构: %s (Xray包架构: %s)", sysInfo.OS, sysInfo.Arch, sysInfo.XrayArch)
+
+		// If IPv6-Only or GitHub unreachable, setup NAT64
+		if opts.Server.NetworkType == model.NetworkTypeIPv6Only || (!sysInfo.HasIPv4 && sysInfo.HasIPv6) {
+			log("ℹ 检测为纯 IPv6 环境，正在检查 GitHub 连通性与配置 NAT64...")
+			injected, err := inspector.SetupNAT64IfNeeded()
+			if err != nil {
+				return nil, fmt.Errorf("配置 NAT64 失败: %w", err)
+			}
+			if injected {
+				log("✔ 已自动注入公共 NAT64 DNS，GitHub 访问畅通")
+			}
+		}
+
+		runner = func(cmd string) (string, error) {
+			out, stderr, err := client.Run(cmd)
+			if err != nil {
+				return out, fmt.Errorf("%w: %s", err, stderr)
+			}
+			return out, nil
+		}
 	}
 
 	// 4. Download and Install Xray binary
@@ -116,7 +144,6 @@ elif command -v apk >/dev/null 2>&1; then
 fi
 
 DOWNLOAD_URL="https://github.com/XTLS/Xray-core/releases/download/${VERSION}/Xray-linux-${ARCH}.zip"
-# 若直连慢则使用备用加速源
 curl -L -s -m 60 -f -o xray.zip "${DOWNLOAD_URL}" || curl -L -s -m 60 -f -o xray.zip "https://ghproxy.net/${DOWNLOAD_URL}"
 
 unzip -o -q xray.zip
@@ -126,14 +153,9 @@ chmod 755 /usr/local/bin/xray
 
 cd /
 rm -rf /tmp/xray_install
-`, sysInfo.XrayArch, opts.XrayVersion)
+`, xrayArch, opts.XrayVersion)
 
-	err = client.RunStream(installScript, func(line string) {
-		log("  [远端] %s", line)
-	}, func(line string) {
-		log("  [远端错误] %s", line)
-	})
-	if err != nil {
+	if _, err := runner(installScript); err != nil {
 		return nil, fmt.Errorf("安装 Xray-core 二进制失败: %w", err)
 	}
 	log("✔ Xray-core 二进制安装成功并已部署至 /usr/local/bin/xray")
@@ -198,17 +220,17 @@ systemctl enable xray >/dev/null 2>&1 || true
 systemctl restart xray
 `, cfgJSON, opts.Port, opts.Port, opts.Port)
 
-	_, _, err = client.Run(serviceSetupScript)
+	_, err = runner(serviceSetupScript)
 	if err != nil {
 		return nil, fmt.Errorf("配置并启动 systemd 服务失败: %w", err)
 	}
 
 	// 6. Verify Service Status
 	log("[6/6] 正在校验 Xray 服务运行状态...")
-	statusOut, _, err := client.Run("systemctl is-active xray")
+	statusOut, _ := runner("systemctl is-active xray")
 	isActive := strings.TrimSpace(statusOut) == "active"
 	if !isActive {
-		journalOut, _, _ := client.Run("journalctl -u xray -n 20 --no-pager")
+		journalOut, _ := runner("journalctl -u xray -n 20 --no-pager")
 		return nil, fmt.Errorf("Xray 启动失败，最近日志:\n%s", journalOut)
 	}
 	log("✔ Xray 服务状态: active (running)")
@@ -257,21 +279,30 @@ systemctl restart xray
 }
 
 // Uninstall removes the Xray service, binaries, and configurations from the remote host
-func (d *DeployOrchestrator) Uninstall(ctx context.Context, server *model.Server, rawCredential string) error {
+func (d *DeployOrchestrator) Uninstall(ctx context.Context, server *model.Server, rawCredential string, agentRunner func(script string) (string, error)) error {
+	uninstallScript := `
+systemctl stop xray >/dev/null 2>&1 || true
+systemctl disable xray >/dev/null 2>&1 || true
+rm -f /etc/systemd/system/xray.service
+systemctl daemon-reload >/dev/null 2>&1 || true
+rm -rf /usr/local/etc/xray /etc/xray
+rm -f /usr/local/bin/xray
+`
+	if agentRunner != nil {
+		_, err := agentRunner(uninstallScript)
+		return err
+	}
+
+	if rawCredential == "" {
+		return fmt.Errorf("未配置 SSH 登录凭据且 Agent 处于离线状态")
+	}
+
 	client, err := ssh.Dial(server, rawCredential, 12*time.Second)
 	if err != nil {
 		return fmt.Errorf("SSH 连接失败: %w", err)
 	}
 	defer client.Close()
 
-	uninstallScript := `
-systemctl stop xray >/dev/null 2>&1 || true
-systemctl disable xray >/dev/null 2>&1 || true
-rm -f /etc/systemd/system/xray.service
-systemctl daemon-reload >/dev/null 2>&1 || true
-rm -rf /etc/xray
-rm -f /usr/local/bin/xray
-`
 	_, _, err = client.Run(uninstallScript)
 	if err != nil {
 		return fmt.Errorf("执行远程卸载脚本失败: %w", err)
@@ -280,13 +311,7 @@ rm -f /usr/local/bin/xray
 }
 
 // ControlService controls the remote Xray systemd service ("start", "stop", "restart")
-func (d *DeployOrchestrator) ControlService(ctx context.Context, server *model.Server, rawCredential string, action string) (bool, error) {
-	client, err := ssh.Dial(server, rawCredential, 12*time.Second)
-	if err != nil {
-		return false, fmt.Errorf("SSH 连接失败: %w", err)
-	}
-	defer client.Close()
-
+func (d *DeployOrchestrator) ControlService(ctx context.Context, server *model.Server, rawCredential string, action string, agentRunner func(script string) (string, error)) (bool, error) {
 	var cmd string
 	switch action {
 	case "start":
@@ -298,6 +323,25 @@ func (d *DeployOrchestrator) ControlService(ctx context.Context, server *model.S
 	default:
 		return false, fmt.Errorf("不支持的控制指令: %s", action)
 	}
+
+	if agentRunner != nil {
+		out, err := agentRunner(cmd)
+		if action == "stop" {
+			return false, err
+		}
+		isActive := strings.TrimSpace(out) == "active"
+		return isActive, err
+	}
+
+	if rawCredential == "" {
+		return false, fmt.Errorf("未配置 SSH 登录凭据且 Agent 处于离线状态")
+	}
+
+	client, err := ssh.Dial(server, rawCredential, 12*time.Second)
+	if err != nil {
+		return false, fmt.Errorf("SSH 连接失败: %w", err)
+	}
+	defer client.Close()
 
 	out, _, err := client.Run(cmd)
 	if action == "stop" {

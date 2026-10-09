@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ServerWithStats, XrayServerInfo } from '../types';
 import { apiFetch } from '../utils/api';
 import {
@@ -64,15 +64,21 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
     }
   };
 
+  const openedServerIdRef = useRef<string | null>(null);
+
   useEffect(() => {
     if (isOpen && item) {
-      setActiveTab('inbounds');
-      fetchConfig();
+      if (openedServerIdRef.current !== item.server.id) {
+        openedServerIdRef.current = item.server.id;
+        setActiveTab('inbounds');
+        fetchConfig();
+      }
     } else {
+      openedServerIdRef.current = null;
       setInfo(null);
       setFeedback(null);
     }
-  }, [isOpen, item]);
+  }, [isOpen, item?.server.id]);
 
   if (!isOpen || !item) return null;
 

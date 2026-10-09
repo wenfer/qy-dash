@@ -105,3 +105,56 @@ export const logout = async (): Promise<void> => {
     window.dispatchEvent(new CustomEvent('qy-auth-unauthorized'));
   }
 };
+
+export const getServerIPQuality = async (serverId: string): Promise<any> => {
+  const res = await apiFetch(`/api/v1/servers/${serverId}/quality-test`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '获取 IP 质量检测结果失败');
+  }
+  return res.json();
+};
+
+export const runServerIPQualityTest = async (serverId: string): Promise<any> => {
+  const res = await apiFetch(`/api/v1/servers/${serverId}/quality-test`, {
+    method: 'POST',
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '执行 IP 质量与送中检测失败');
+  }
+  return res.json();
+};
+
+export const checkServerConnectivity = async (
+  serverId: string,
+  params: { ports?: string; timeout_ms?: number; check_local?: boolean; target_host?: string }
+): Promise<any> => {
+  const res = await apiFetch(`/api/v1/servers/${serverId}/connectivity-check`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '端口连通性检查失败');
+  }
+  return res.json();
+};
+
+export const checkNetworkConnectivity = async (
+  targetHost: string,
+  ports: string,
+  timeoutMs?: number
+): Promise<any> => {
+  const res = await apiFetch('/api/v1/network/connectivity-check', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ target_host: targetHost, ports, timeout_ms: timeoutMs }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '端口连通性检查失败');
+  }
+  return res.json();
+};

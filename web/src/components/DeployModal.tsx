@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ServerWithStats, CloudflareConfig } from '../types';
 import { X, Play, Terminal, CheckCircle2, AlertCircle } from 'lucide-react';
 import { apiFetch } from '../utils/api';
@@ -29,8 +29,17 @@ export const DeployModal: React.FC<DeployModalProps> = ({
   const [logs, setLogs] = useState<string[]>([]);
   const [errorMsg, setErrorMsg] = useState('');
 
+  // 记录当前弹窗已初始化的服务器 ID，防止 WebSocket 遥测数据更新触发重渲染时冲掉用户正在修改的端口和域名
+  const initializedServerIdRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (item && isOpen) {
+    if (!isOpen) {
+      initializedServerIdRef.current = null;
+      return;
+    }
+
+    if (item && initializedServerIdRef.current !== item.server.id) {
+      initializedServerIdRef.current = item.server.id;
       const s = item.server;
       let defaultPort = 443;
       if (s.network_type === 'ipv4_nat' && s.nat_port_range) {
@@ -53,12 +62,18 @@ export const DeployModal: React.FC<DeployModalProps> = ({
       setLogs([]);
       setErrorMsg('');
     }
-  }, [item, cfConfig, isOpen]);
+  }, [isOpen, item?.server.id]);
 
   if (!isOpen || !item) return null;
 
   const handleStartDeploy = async () => {
     setErrorMsg('');
+
+    if (!port || port <= 0 || port > 65535) {
+      setErrorMsg('请输入合法的端口号 (1 - 65535)');
+      return;
+    }
+
     setDeploying(true);
     setDeployDone(false);
     setLogs([
@@ -72,8 +87,8 @@ export const DeployModal: React.FC<DeployModalProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           port,
-          dest_sni: sni,
-          subdomain,
+          dest_sni: sni.trim(),
+          subdomain: subdomain.trim(),
           auto_bind_cf: autoCF,
         }),
       });
@@ -142,8 +157,13 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                 <label className="block text-slate-300 font-medium mb-1">监听与连接端口</label>
                 <input
                   type="number"
-                  value={port}
-                  onChange={(e) => setPort(parseInt(e.target.value))}
+                  min={1}
+                  max={65535}
+                  value={port || ''}
+                  onChange={(e) => {
+                    const v = parseInt(e.target.value);
+                    setPort(isNaN(v) ? 0 : v);
+                  }}
                   className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-sky-500"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">

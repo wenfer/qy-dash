@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { CloudflareConfig } from '../types';
-import { X, CheckCircle2, AlertCircle } from 'lucide-react';
+import { CloudflareConfig, CloudflareTokenVerifyResult } from '../types';
+import { X, CheckCircle2, AlertCircle, ShieldCheck, Loader2, Globe, Check } from 'lucide-react';
 import { apiFetch } from '../utils/api';
 
 interface CloudflareModalProps {
@@ -18,7 +18,9 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
 }) => {
   const [token, setToken] = useState('');
   const [domain, setDomain] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [verifyResult, setVerifyResult] = useState<CloudflareTokenVerifyResult | null>(null);
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
@@ -27,15 +29,56 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
     if (initialConfig) {
       setToken(initialConfig.api_token || '');
       setDomain(initialConfig.domain || '');
+    } else {
+      setToken('');
+      setDomain('');
     }
+    setVerifyResult(null);
     setStatusMsg(null);
   }, [initialConfig, isOpen]);
 
   if (!isOpen) return null;
 
+  const handleVerify = async () => {
+    const targetToken = token.trim();
+    if (!targetToken && !initialConfig?.api_token) {
+      setStatusMsg({ type: 'error', text: '请先填写 Cloudflare API Token 再进行验证' });
+      return;
+    }
+
+    setVerifying(true);
+    setStatusMsg(null);
+    try {
+      const res = await apiFetch('/api/v1/settings/cloudflare/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          api_token: targetToken,
+          domain: domain.trim(),
+        }),
+      });
+
+      const data: CloudflareTokenVerifyResult = await res.json();
+      setVerifyResult(data);
+
+      if (data.valid) {
+        if (!domain.trim() && data.zones && data.zones.length === 1) {
+          setDomain(data.zones[0].name);
+        }
+      }
+    } catch (err: any) {
+      setVerifyResult({
+        valid: false,
+        message: err.message || '网络请求错误，无法连接验证端点',
+      });
+    } finally {
+      setVerifying(false);
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    setSaving(true);
     setStatusMsg(null);
 
     try {
@@ -43,8 +86,8 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          api_token: token,
-          domain,
+          api_token: token.trim(),
+          domain: domain.trim(),
         }),
       });
 
@@ -54,15 +97,15 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
       }
 
       const updatedCfg: CloudflareConfig = {
-        api_token: token,
+        api_token: token.trim(),
         zone_id: data.zone_id || '',
-        zone_name: domain,
-        domain,
+        zone_name: domain.trim(),
+        domain: domain.trim(),
       };
 
       setStatusMsg({
         type: 'success',
-        text: `验证成功！已关联 Zone ID: ${data.zone_id || '成功'}`,
+        text: `配置保存成功！已关联 Zone ID: ${data.zone_id || '成功'}`,
       });
       onSuccess(updatedCfg);
     } catch (err: any) {
@@ -71,13 +114,13 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
         text: err.message || '网络请求错误',
       });
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-md w-full p-6 relative">
+      <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-lg w-full p-6 relative shadow-xl animate-in fade-in zoom-in-95 duration-150">
         <div className="flex justify-between items-center mb-4">
           <div>
             <h3 className="text-base font-bold text-white">Cloudflare API 配置</h3>
@@ -87,7 +130,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-white p-1 rounded hover:bg-slate-800 transition"
+            className="text-slate-400 hover:text-white p-1 rounded hover:bg-slate-800 transition cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -100,29 +143,157 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
             }`}
           >
             {statusMsg.type === 'success' ? (
-              <CheckCircle2 size={16} />
+              <CheckCircle2 size={16} className="shrink-0" />
             ) : (
-              <AlertCircle size={16} />
+              <AlertCircle size={16} className="shrink-0" />
             )}
             <span>{statusMsg.text}</span>
           </div>
         )}
 
-        <form onSubmit={handleSave} className="space-y-3.5 text-xs">
+        <form onSubmit={handleSave} className="space-y-4 text-xs">
+          {/* Token Input with Validation Action */}
           <div>
-            <label className="block text-slate-300 font-medium mb-1">
-              Cloudflare API Token
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-slate-300 font-medium">
+                Cloudflare API Token
+              </label>
+              <button
+                type="button"
+                onClick={handleVerify}
+                disabled={verifying}
+                className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-sky-400 hover:text-sky-300 disabled:opacity-50 transition border border-slate-700/80 cursor-pointer"
+                title="向 Cloudflare API 发起鉴权以验证有效性"
+              >
+                {verifying ? (
+                  <>
+                    <Loader2 size={12} className="animate-spin shrink-0" />
+                    <span>正在验证...</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck size={12} className="shrink-0" />
+                    <span>验证有效性</span>
+                  </>
+                )}
+              </button>
+            </div>
             <input
               type="password"
               required
-              placeholder="需具备 Zone.DNS 编辑权限"
+              placeholder="需具备 Zone.DNS 编辑权限的 API Token"
               value={token}
-              onChange={(e) => setToken(e.target.value)}
+              onChange={(e) => {
+                setToken(e.target.value);
+                setVerifyResult(null);
+              }}
               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-sky-500"
             />
+            <p className="text-[10px] text-slate-500 mt-1">
+              权限建议: 账户资源 &gt; 区域 (Zone) &gt; DNS &gt; 编辑 (Edit)
+            </p>
           </div>
 
+          {/* Verification Result Feedback Card */}
+          {verifying && (
+            <div className="bg-slate-950 border border-slate-800 rounded-lg p-3 flex items-center space-x-2 text-slate-400">
+              <Loader2 size={14} className="animate-spin text-sky-400 shrink-0" />
+              <span>正在向 Cloudflare API 校验 Token 鉴权状态并检索托管 Zone...</span>
+            </div>
+          )}
+
+          {verifyResult && !verifying && (
+            <div
+              className={`rounded-lg p-3 border text-xs space-y-2 bg-slate-950 ${
+                verifyResult.valid
+                  ? 'border-emerald-900/60 text-slate-300'
+                  : 'border-rose-900/60 text-rose-300'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-1.5 font-medium">
+                  {verifyResult.valid ? (
+                    <>
+                      <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
+                      <span className="text-emerald-400">Token 验证通过 (状态: {verifyResult.status || 'active'})</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle size={14} className="text-rose-400 shrink-0" />
+                      <span className="text-rose-400">Token 验证失败</span>
+                    </>
+                  )}
+                </div>
+                {verifyResult.id && (
+                  <span className="text-[10px] font-mono text-slate-500">
+                    ID: {verifyResult.id}
+                  </span>
+                )}
+              </div>
+
+              {!verifyResult.valid && (
+                <div className="text-[11px] text-slate-400 font-mono break-all mt-1">
+                  {verifyResult.message}
+                </div>
+              )}
+
+              {verifyResult.valid && (
+                <>
+                  {verifyResult.zones && verifyResult.zones.length > 0 ? (
+                    <div className="pt-2 border-t border-slate-800/80">
+                      <div className="text-[11px] text-slate-400 mb-1 flex items-center space-x-1">
+                        <Globe size={12} className="text-slate-500 shrink-0" />
+                        <span>检测到授权托管域名 (点击直接填入):</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {verifyResult.zones.map((z) => (
+                          <button
+                            key={z.id}
+                            type="button"
+                            onClick={() => setDomain(z.name)}
+                            className={`px-2 py-0.5 rounded text-[11px] font-mono border transition cursor-pointer ${
+                              domain === z.name
+                                ? 'bg-sky-500/20 border-sky-500 text-sky-300'
+                                : 'bg-slate-900 border-slate-700/80 text-slate-300 hover:border-slate-500 hover:text-white'
+                            }`}
+                          >
+                            {z.name}
+                            {domain === z.name && <Check size={11} className="inline ml-1 text-sky-400" />}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-[10px] text-slate-500 pt-1">
+                      提示: Token 鉴权正常；该 Token 权限已收敛，未开启全局 Zone 列表读取权限。
+                    </div>
+                  )}
+
+                  {domain.trim() && (
+                    <div className="pt-2 border-t border-slate-800/80 text-[11px]">
+                      {verifyResult.domain_matched ? (
+                        <div className="text-emerald-400 flex items-center space-x-1.5">
+                          <CheckCircle2 size={13} className="shrink-0" />
+                          <span>
+                            域名 <span className="font-mono">{verifyResult.domain}</span> 权限校验通过 (Zone ID: <span className="font-mono">{verifyResult.zone_id}</span>)
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="text-amber-400 flex items-center space-x-1.5">
+                          <AlertCircle size={13} className="shrink-0" />
+                          <span>
+                            {verifyResult.domain_error || `域名 ${domain} 未在当前 Token 授权范围匹配到`}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Domain Input */}
           <div>
             <label className="block text-slate-300 font-medium mb-1">
               托管顶级主域名 (Domain)
@@ -135,23 +306,37 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
               onChange={(e) => setDomain(e.target.value)}
               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-sky-500"
             />
+            <p className="text-[10px] text-slate-500 mt-1">
+              在此主域名下自动化下发 VPS 节点的 A / AAAA 直连解析记录
+            </p>
           </div>
 
-          <div className="flex justify-end space-x-2.5 pt-3 border-t border-slate-800">
+          {/* Modal Actions */}
+          <div className="flex items-center justify-between pt-3 border-t border-slate-800">
             <button
               type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition"
+              onClick={handleVerify}
+              disabled={verifying}
+              className="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-medium transition cursor-pointer disabled:opacity-50"
             >
-              关闭
+              {verifying ? '正在检测...' : '测试当前 Token'}
             </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="px-5 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-medium transition"
-            >
-              {loading ? '正在验证...' : '验证并保存'}
-            </button>
+            <div className="flex space-x-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition cursor-pointer"
+              >
+                关闭
+              </button>
+              <button
+                type="submit"
+                disabled={saving || verifying}
+                className="px-5 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-medium transition cursor-pointer shadow-sm"
+              >
+                {saving ? '正在保存...' : '验证并保存'}
+              </button>
+            </div>
           </div>
         </form>
       </div>

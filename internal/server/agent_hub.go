@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -19,6 +20,15 @@ type AgentHub struct {
 	termMu        sync.RWMutex
 	termSessions  map[uint32]*TerminalSession    // sessionID -> TerminalSession
 	nextSessionID uint32
+
+	execMu      sync.Mutex
+	execWaiters map[uint32]chan *ExecResult
+}
+
+// ExecResult encapsulates the exit code and output of remote command execution
+type ExecResult struct {
+	ExitCode int
+	Output   string
 }
 
 // AgentControlClient wraps the single physical WebSocket connection with an agent
@@ -71,6 +81,7 @@ func NewAgentHub() *AgentHub {
 	return &AgentHub{
 		agents:       make(map[string]*AgentControlClient),
 		termSessions: make(map[uint32]*TerminalSession),
+		execWaiters:  make(map[uint32]chan *ExecResult),
 	}
 }
 
@@ -198,3 +209,56 @@ func (h *AgentHub) CloseAllAgentSessions(clientID string, reason string) {
 		}
 	}
 }
+
+// ExecScript executes a bash script on the remote agent through the multiplexed WebSocket tunnel
+func (h *AgentHub) ExecScript(ctx context.Context, clientID string, script string) (string, error) {
+	agent := h.GetAgent(clientID)
+	if agent == nil {
+		return "", fmt.Errorf("目标主机 Agent (ID: %s) 处于离线状态", clientID)
+	}
+
+	sessionID := atomic.AddUint32(&h.nextSessionID, 1)
+	if sessionID == 0 {
+		sessionID = atomic.AddUint32(&h.nextSessionID, 1)
+	}
+
+	ch := make(chan *ExecResult, 1)
+	h.execMu.Lock()
+	h.execWaiters[sessionID] = ch
+	h.execMu.Unlock()
+
+	defer func() {
+		h.execMu.Lock()
+		delete(h.execWaiters, sessionID)
+		h.execMu.Unlock()
+	}()
+
+	if err := agent.SendFrame(model.FrameExecCmd, sessionID, []byte(script)); err != nil {
+		return "", fmt.Errorf("向 Agent 下发执行指令失败: %w", err)
+	}
+
+	select {
+	case <-ctx.Done():
+		return "", fmt.Errorf("执行超时或取消: %w", ctx.Err())
+	case res := <-ch:
+		if res.ExitCode != 0 {
+			return res.Output, fmt.Errorf("执行失败 (退出码 %d): %s", res.ExitCode, res.Output)
+		}
+		return res.Output, nil
+	}
+}
+
+// DispatchExecResult dispatches the command execution response from agent to the waiting caller
+func (h *AgentHub) DispatchExecResult(sessionID uint32, exitCode int, output string) {
+	h.execMu.Lock()
+	ch, ok := h.execWaiters[sessionID]
+	h.execMu.Unlock()
+
+	if ok && ch != nil {
+		select {
+		case ch <- &ExecResult{ExitCode: exitCode, Output: output}:
+		default:
+		}
+	}
+}
+

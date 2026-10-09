@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,6 +19,14 @@ import (
 	"qy-xray/internal/probe"
 	"qy-xray/internal/store"
 )
+
+type mockConn struct {
+	net.Conn
+}
+
+func (m *mockConn) Close() error {
+	return nil
+}
 
 func setupTestServer(t *testing.T) (*Server, func()) {
 	tempDir, err := os.MkdirTemp("", "qy-server-test-*")
@@ -357,3 +367,237 @@ func TestXrayExtensionEndpoints(t *testing.T) {
 		t.Fatalf("expected node to be deleted from DB after uninstall")
 	}
 }
+
+func TestVerifyCloudflareToken(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	handler := srv.Router()
+
+	loginPayload, _ := json.Marshal(map[string]string{"username": "admin", "password": "admin123"})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(loginPayload))
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("login failed: %d", w.Code)
+	}
+	var loginResp struct {
+		Token string `json:"token"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &loginResp)
+	token := loginResp.Token
+
+	// 1. Verify without token when none configured -> valid: false
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/settings/cloudflare/verify", bytes.NewReader([]byte(`{}`)))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d: %s", w.Code, w.Body.String())
+	}
+
+	var resp map[string]any
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+		t.Fatalf("failed to decode response: %v", err)
+	}
+	if resp["valid"] != false {
+		t.Fatalf("expected valid=false when no token provided, got %v", resp["valid"])
+	}
+
+	// 2. Method not allowed for PUT/DELETE
+	req = httptest.NewRequest(http.MethodDelete, "/api/v1/settings/cloudflare/verify", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("expected 405 MethodNotAllowed, got %d", w.Code)
+	}
+}
+
+func TestDeployWithoutCredentialsReturnsBadRequestNot500(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	handler := srv.Router()
+	token := srv.GenerateAuthToken("admin", time.Hour)
+
+	// Create an Agent server with empty SSH credentials
+	agentServer := &model.Server{
+		Name:                   "Agent-Only-Server",
+		Host:                   "10.0.0.1",
+		SSHPort:                22,
+		AuthType:               model.AuthTypePassword,
+		SSHCredentialEncrypted: nil, // No SSH credential
+		NetworkType:            model.NetworkTypeIPv4Only,
+		Status:                 model.ServerStatusOnline,
+	}
+	if err := srv.serverRepo.Create(agentServer); err != nil {
+		t.Fatalf("failed to create agent server: %v", err)
+	}
+
+	// Deploy request when agent is offline and no SSH creds configured
+	deployPayload, _ := json.Marshal(map[string]any{
+		"port": 443,
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/servers/"+agentServer.ID+"/deploy", bytes.NewReader(deployPayload))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+
+	// Must NOT return 500 (decryption error)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 Bad Request when offline without credentials, got %d: %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), "Agent 处于离线状态且未配置 SSH 登录凭据") {
+		t.Fatalf("expected friendly error message, got: %s", w.Body.String())
+	}
+}
+
+func TestQualityTestEndpoints(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	handler := srv.Router()
+	token := srv.GenerateAuthToken("admin", time.Hour)
+
+	serverRecord := &model.Server{
+		Name:                   "Test-Quality-Server",
+		Host:                   "10.0.0.2",
+		SSHPort:                22,
+		AuthType:               model.AuthTypePassword,
+		SSHCredentialEncrypted: nil,
+		NetworkType:            model.NetworkTypeIPv4Only,
+		Status:                 model.ServerStatusOnline,
+	}
+	_ = srv.serverRepo.Create(serverRecord)
+
+	// 1. GET before test -> {"tested": false}
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/servers/"+serverRecord.ID+"/quality-test", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d", w.Code)
+	}
+	var getResp map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &getResp)
+	if getResp["tested"] != false {
+		t.Fatalf("expected tested=false, got %v", getResp["tested"])
+	}
+
+	// 2. POST when offline without credentials -> 400
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/servers/"+serverRecord.ID+"/quality-test", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 Bad Request, got %d", w.Code)
+	}
+
+	// 3. Put mock result in qualityCache and GET
+	cachedResult := &model.IPQualityResult{
+		ServerID:       serverRecord.ID,
+		ServerName:     serverRecord.Name,
+		PublicIP:       "1.2.3.4",
+		IsSongzhong:    false,
+		GoogleRegion:   "JP",
+		YouTubePremium: true,
+	}
+	srv.qualityCache.Store(serverRecord.ID, cachedResult)
+
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/servers/"+serverRecord.ID+"/quality-test", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d", w.Code)
+	}
+	var res map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &res)
+	if res["is_songzhong"] != false || res["google_region"] != "JP" {
+		t.Fatalf("unexpected cached quality result: %v", res)
+	}
+}
+
+func TestConnectivityCheckEndpoints(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	handler := srv.Router()
+	token := srv.GenerateAuthToken("admin", time.Hour)
+
+	serverRecord := &model.Server{
+		Name:                   "Conn-Test-Server",
+		Host:                   "127.0.0.1",
+		SSHPort:                22,
+		AuthType:               model.AuthTypePassword,
+		SSHCredentialEncrypted: nil,
+		NetworkType:            model.NetworkTypeIPv4Only,
+		Status:                 model.ServerStatusOnline,
+	}
+	_ = srv.serverRepo.Create(serverRecord)
+
+	// Inject a mock dialer on srv.portChecker to simulate open & timeout ports
+	srv.portChecker.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		if strings.HasSuffix(address, ":22") {
+			return &mockConn{}, nil
+		}
+		return nil, errors.New("i/o timeout")
+	}
+
+	// 1. POST /api/v1/servers/:id/connectivity-check
+	body, _ := json.Marshal(map[string]any{
+		"ports": "22, 443",
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/servers/"+serverRecord.ID+"/connectivity-check", bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d: %s", w.Code, w.Body.String())
+	}
+	var resp model.ConnectivityCheckResponse
+	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+	if len(resp.Results) != 2 {
+		t.Fatalf("expected 2 results, got %d", len(resp.Results))
+	}
+
+	// 2. POST /api/v1/network/connectivity-check
+	netBody, _ := json.Marshal(map[string]any{
+		"target_host": "1.1.1.1",
+		"ports":       "22, 53",
+	})
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/network/connectivity-check", bytes.NewReader(netBody))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// 3. Test invalid port range -> 400
+	badBody, _ := json.Marshal(map[string]any{
+		"target_host": "1.1.1.1",
+		"ports":       "invalid-port",
+	})
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/network/connectivity-check", bytes.NewReader(badBody))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 Bad Request for bad port, got %d", w.Code)
+	}
+}
+
+
+
+

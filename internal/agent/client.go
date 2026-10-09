@@ -186,7 +186,7 @@ func (c *Client) reportOnce() {
 
 	ver := c.cfg.Version
 	if ver == "" {
-		ver = "2.0.0"
+		ver = "2.0.1"
 	}
 	stats.AgentVersion = ver
 
@@ -432,6 +432,10 @@ func (c *Client) handleTunnelFrames(ctx context.Context, conn *websocket.Conn) {
 		case model.FrameUpgrade:
 			downloadURL := string(payload)
 			go c.performSelfUpgrade(downloadURL)
+
+		case model.FrameExecCmd:
+			script := string(payload)
+			go c.handleExecCommand(sessionID, script)
 		}
 	}
 }
@@ -575,3 +579,27 @@ func (c *Client) performSelfUpgrade(downloadURL string) {
 	// 非 systemd 环境退出，让外层守护进程自动拉起
 	os.Exit(0)
 }
+
+func (c *Client) handleExecCommand(sessionID uint32, script string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "bash", "-c", script)
+	out, err := cmd.CombinedOutput()
+
+	var exitCode byte = 0
+	if err != nil {
+		if exitErr, ok := err.(*exec.ExitError); ok {
+			exitCode = byte(exitErr.ExitCode())
+		} else {
+			exitCode = 1
+		}
+	}
+
+	respPayload := make([]byte, 1+len(out))
+	respPayload[0] = exitCode
+	copy(respPayload[1:], out)
+
+	_ = c.sendTunnelFrame(model.FrameExecResp, sessionID, respPayload)
+}
+

@@ -11,6 +11,8 @@ import { CloudflareModal } from './components/CloudflareModal';
 import { TerminalModal } from './components/TerminalModal';
 import { LoginModal } from './components/LoginModal';
 import { XrayConfigModal } from './components/XrayConfigModal';
+import { IPQualityModal } from './components/IPQualityModal';
+import { PortCheckModal } from './components/PortCheckModal';
 import { apiFetch, getWsUrl, checkAuth, logout } from './utils/api';
 import {
   Plus,
@@ -69,6 +71,12 @@ export const App: React.FC = () => {
     command?: string;
   } | null>(null);
   const [copiedUpgradeCmd, setCopiedUpgradeCmd] = useState(false);
+
+  const [ipQualityModalOpen, setIpQualityModalOpen] = useState(false);
+  const [ipQualityItem, setIpQualityItem] = useState<ServerWithStats | null>(null);
+
+  const [portCheckModalOpen, setPortCheckModalOpen] = useState(false);
+  const [portCheckItem, setPortCheckItem] = useState<ServerWithStats | null>(null);
 
   // Check auth status on mount
   useEffect(() => {
@@ -328,6 +336,16 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleCheckIPQuality = (item: ServerWithStats) => {
+    setIpQualityItem(item);
+    setIpQualityModalOpen(true);
+  };
+
+  const handleCheckPortConnectivity = (item: ServerWithStats | null) => {
+    setPortCheckItem(item);
+    setPortCheckModalOpen(true);
+  };
+
   const handleLogout = async () => {
     await logout();
     setIsAuthenticated(false);
@@ -354,6 +372,7 @@ export const App: React.FC = () => {
           setServerModalOpen(true);
         }}
         onOpenCloudflare={() => setCfModalOpen(true)}
+        onOpenPortCheck={() => handleCheckPortConnectivity(null)}
         onRefresh={fetchAllData}
         viewMode={viewMode}
         onToggleViewMode={setViewMode}
@@ -526,6 +545,8 @@ export const App: React.FC = () => {
                 onUninstallXray={handleUninstallXray}
                 onManageXrayConfig={handleManageXrayConfig}
                 onUpgradeAgent={handleUpgradeAgent}
+                onCheckIPQuality={handleCheckIPQuality}
+                onCheckPortConnectivity={handleCheckPortConnectivity}
               />
             ))}
           </div>
@@ -541,6 +562,8 @@ export const App: React.FC = () => {
             onUninstallXray={handleUninstallXray}
             onManageXrayConfig={handleManageXrayConfig}
             onUpgradeAgent={handleUpgradeAgent}
+            onCheckIPQuality={handleCheckIPQuality}
+            onCheckPortConnectivity={handleCheckPortConnectivity}
           />
         )}
       </main>
@@ -551,7 +574,7 @@ export const App: React.FC = () => {
           <div className="flex items-center space-x-2">
             <span className="font-semibold text-slate-300">QY-XRAY</span>
             <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-md bg-slate-800 text-sky-400 border border-slate-700">
-              v2.0.0
+              v2.0.1
             </span>
             <span className="text-slate-600">&bull;</span>
             <span className="text-slate-400">Linux 节点自动化管理与监控系统</span>
@@ -621,6 +644,18 @@ export const App: React.FC = () => {
         isOpen={terminalModalOpen}
         onClose={() => setTerminalModalOpen(false)}
         item={terminalItem}
+      />
+
+      <IPQualityModal
+        isOpen={ipQualityModalOpen}
+        onClose={() => setIpQualityModalOpen(false)}
+        serverItem={ipQualityItem}
+      />
+
+      <PortCheckModal
+        isOpen={portCheckModalOpen}
+        onClose={() => setPortCheckModalOpen(false)}
+        serverItem={portCheckItem}
       />
 
       {/* Agent Upgrade / Overwrite Install Modal */}

@@ -2,16 +2,9 @@ name: Build and Push Docker Image
 
 on:
   push:
-    branches:
-      - main
-      - master
     tags:
       - 'v*.*.*'
       - 'v*'
-  pull_request:
-    branches:
-      - main
-      - master
   workflow_dispatch:
     inputs:
       push:
@@ -62,14 +55,16 @@ jobs:
       - name: Fast Cross-Compile Linux Binaries
         run: |
           mkdir -p bin/dist/amd64 bin/dist/arm64 bin/dist/agents
-          echo "⚡ 正在并行编译 Linux 二进制 (amd64 / arm64)..."
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=2.0.0" -o bin/dist/amd64/qy-core ./cmd/qy-core &
+          REL_VER="${GITHUB_REF_NAME#v}"
+          [[ -z "$REL_VER" || "$REL_VER" == "main" || "$REL_VER" == "master" ]] && REL_VER="2.0.0"
+          echo "⚡ 正在并行编译 Linux 二进制 (amd64 / arm64)，版本号: v${REL_VER}..."
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/amd64/qy-core ./cmd/qy-core &
           P1=$!
-          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.version=2.0.0" -o bin/dist/arm64/qy-core ./cmd/qy-core &
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/arm64/qy-core ./cmd/qy-core &
           P2=$!
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=2.0.0" -o bin/dist/agents/qy-agent-linux-amd64 ./cmd/qy-agent &
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/agents/qy-agent-linux-amd64 ./cmd/qy-agent &
           P3=$!
-          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.version=2.0.0" -o bin/dist/agents/qy-agent-linux-arm64 ./cmd/qy-agent &
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/agents/qy-agent-linux-arm64 ./cmd/qy-agent &
           P4=$!
           wait $P1 && wait $P2 && wait $P3 && wait $P4
           echo "✔ 编译完成，二进制产物尺寸:"
@@ -84,7 +79,6 @@ jobs:
 
       # 5. Login to GitHub Container Registry
       - name: Log in to GitHub Container Registry
-        if: ${{ github.event_name != 'pull_request' }}
         uses: docker/login-action@v3
         with:
           registry: ${{ env.GHCR_REGISTRY }}
@@ -98,11 +92,9 @@ jobs:
         with:
           images: ${{ env.GHCR_REGISTRY }}/${{ github.repository }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=ref,event=branch
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=sha,prefix=sha-
+            type=raw,value=latest
 
       # 7. Lightning-fast Docker Packaging & Push (Only copies precompiled binaries into Alpine, ~15s)
       - name: Build and Push Multi-Arch Docker Image
@@ -112,13 +104,13 @@ jobs:
           context: .
           file: ./Dockerfile
           platforms: linux/amd64,linux/arm64
-          push: ${{ (github.event_name != 'pull_request') && (github.event_name != 'workflow_dispatch' || inputs.push) }}
+          push: ${{ github.event_name != 'workflow_dispatch' || inputs.push }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
       # 8. Auto Deploy to VPS via SSH
       - name: Auto Deploy to VPS
-        if: ${{ github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.push) }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.push }}
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.DEPLOY_HOST }}
@@ -140,7 +132,6 @@ jobs:
 
       # 9. Output Summary
       - name: Generate Deployment Summary
-        if: ${{ github.event_name != 'pull_request' }}
         run: |
           echo "### 🚀 Docker 镜像极速构建并自动部署成功！" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY

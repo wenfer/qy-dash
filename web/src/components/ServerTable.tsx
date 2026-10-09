@@ -22,6 +22,8 @@ import {
   Copy,
   Check,
   ArrowUpCircle,
+  Globe,
+  Activity,
 } from 'lucide-react';
 
 interface ServerTableProps {
@@ -35,6 +37,8 @@ interface ServerTableProps {
   onUninstallXray: (item: ServerWithStats) => void;
   onManageXrayConfig: (item: ServerWithStats) => void;
   onUpgradeAgent: (item: ServerWithStats) => void;
+  onCheckIPQuality?: (item: ServerWithStats) => void;
+  onCheckPortConnectivity?: (item: ServerWithStats) => void;
 }
 
 export const ServerTable: React.FC<ServerTableProps> = ({
@@ -48,6 +52,8 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   onUninstallXray,
   onManageXrayConfig,
   onUpgradeAgent,
+  onCheckIPQuality,
+  onCheckPortConnectivity,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -96,7 +102,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         {s.name}
                       </span>
                       <span className="text-[10px] text-slate-400 font-mono font-normal">
-                        v{stats?.agent_version || '2.0.0'}
+                        v{stats?.agent_version || '2.0.1'}
                       </span>
                     </div>
                   </td>
@@ -248,6 +254,28 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                       >
                         <ArrowUpCircle size={14} />
                       </button>
+
+                      {/* IP Quality & Songzhong Test */}
+                      {onCheckIPQuality && (
+                        <button
+                          onClick={() => onCheckIPQuality(item)}
+                          className="p-1.5 text-slate-400 hover:text-sky-400 rounded hover:bg-slate-800 transition cursor-pointer"
+                          title="IP 质量与送中检测"
+                        >
+                          <Globe size={14} />
+                        </button>
+                      )}
+
+                      {/* IP Port Connectivity Test */}
+                      {onCheckPortConnectivity && (
+                        <button
+                          onClick={() => onCheckPortConnectivity(item)}
+                          className="p-1.5 text-slate-400 hover:text-emerald-400 rounded hover:bg-slate-800 transition cursor-pointer"
+                          title="IP 端口连通性检查"
+                        >
+                          <Activity size={14} />
+                        </button>
+                      )}
 
                       {/* Edit */}
                       <button

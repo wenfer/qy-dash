@@ -12,6 +12,8 @@ const (
 	FrameTermResize byte = 0x12 // Server -> Agent: Resize PTY window
 	FrameTermClose  byte = 0x13 // Bidirectional: Terminal session terminated
 	FrameUpgrade    byte = 0x20 // Server -> Agent: Request remote upgrade (payload is binary download URL)
+	FrameExecCmd    byte = 0x30 // Server -> Agent: Request command/script execution
+	FrameExecResp   byte = 0x31 // Agent -> Server: Command execution result (exit code + output)
 )
 
 // EncodeFrame serializes a frame type, 32-bit session ID, and payload into a single binary slice

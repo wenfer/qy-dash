@@ -1,0 +1,358 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  X,
+  RotateCw,
+  Globe,
+  ShieldCheck,
+  AlertTriangle,
+  CheckCircle2,
+  XCircle,
+  HelpCircle,
+  Tv,
+  Bot,
+  Zap,
+  Server as ServerIcon,
+} from 'lucide-react';
+import { ServerWithStats, IPQualityResult } from '../types';
+import { getServerIPQuality, runServerIPQualityTest } from '../utils/api';
+
+interface IPQualityModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  serverItem: ServerWithStats | null;
+}
+
+export const IPQualityModal: React.FC<IPQualityModalProps> = ({
+  isOpen,
+  onClose,
+  serverItem,
+}) => {
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<IPQualityResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const activeServerIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || !serverItem) {
+      setResult(null);
+      setError(null);
+      activeServerIdRef.current = null;
+      return;
+    }
+
+    // Only load initial data when opening or switching servers
+    if (activeServerIdRef.current !== serverItem.server.id) {
+      activeServerIdRef.current = serverItem.server.id;
+      setError(null);
+      loadExistingOrRun(serverItem.server.id);
+    }
+  }, [isOpen, serverItem]);
+
+  const loadExistingOrRun = async (serverId: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getServerIPQuality(serverId);
+      if (data && 'tested' in data && data.tested === false) {
+        // Not tested yet, run automatically
+        const newRes = await runServerIPQualityTest(serverId);
+        setResult(newRes);
+      } else {
+        setResult(data as IPQualityResult);
+      }
+    } catch (err: any) {
+      setError(err.message || '加载检测结果失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRunTest = async () => {
+    if (!serverItem || loading) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await runServerIPQualityTest(serverItem.server.id);
+      setResult(data);
+    } catch (err: any) {
+      setError(err.message || '执行 IP 质量检测失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!isOpen || !serverItem) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-150">
+      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/80">
+          <div className="flex items-center space-x-3">
+            <div className="p-2 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-400">
+              <Globe size={18} />
+            </div>
+            <div>
+              <h3 className="font-semibold text-slate-100 flex items-center space-x-2">
+                <span>IP 质量与送中检测</span>
+                <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                  {serverItem.server.name}
+                </span>
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5 font-mono">
+                目标主机: {serverItem.server.host}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-800 transition"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Content Body */}
+        <div className="p-6 overflow-y-auto space-y-5 flex-1">
+          {error && (
+            <div className="p-3.5 rounded-lg bg-rose-950/40 border border-rose-800/60 text-rose-300 text-xs flex items-start space-x-2.5">
+              <AlertTriangle size={15} className="mt-0.5 shrink-0 text-rose-400" />
+              <div className="flex-1 leading-relaxed">{error}</div>
+            </div>
+          )}
+
+          {loading && !result && (
+            <div className="py-16 text-center">
+              <RotateCw size={28} className="animate-spin text-sky-400 mx-auto mb-3" />
+              <p className="text-sm font-medium text-slate-200">正在远端执行网络质量与解锁探测...</p>
+              <p className="text-xs text-slate-400 mt-1">
+                测试包括 Google 送中分析、YouTube Premium、OpenAI、Netflix 及机房属性
+              </p>
+            </div>
+          )}
+
+          {result && (
+            <>
+              {/* Songzhong Hero Banner */}
+              <div
+                className={`p-4 rounded-lg border flex items-start space-x-3.5 ${
+                  result.is_songzhong
+                    ? 'bg-rose-950/20 border-rose-800/40 text-rose-200'
+                    : 'bg-emerald-950/20 border-emerald-800/40 text-emerald-200'
+                }`}
+              >
+                <div className="mt-0.5 shrink-0">
+                  {result.is_songzhong ? (
+                    <AlertTriangle size={20} className="text-rose-400" />
+                  ) : (
+                    <ShieldCheck size={20} className="text-emerald-400" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="font-semibold text-sm">
+                      {result.is_songzhong ? '该 IP 已被 Google 判定送中' : '未被送中 (正常)'}
+                    </span>
+                    <span
+                      className={`text-[11px] font-mono px-2 py-0.5 rounded-md font-medium border ${
+                        result.is_songzhong
+                          ? 'bg-rose-900/40 border-rose-700/60 text-rose-300'
+                          : 'bg-emerald-900/40 border-emerald-700/60 text-emerald-300'
+                      }`}
+                    >
+                      Google 定位: {result.google_region || '未知'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    {result.songzhong_reason}
+                  </p>
+                </div>
+              </div>
+
+              {/* IP Information Grid */}
+              <div className="bg-slate-950/40 border border-slate-800/80 rounded-lg p-4 space-y-3">
+                <div className="text-xs font-semibold text-slate-300 flex items-center space-x-1.5">
+                  <ServerIcon size={13} className="text-sky-400" />
+                  <span>IP 属性与地理归属</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="bg-slate-900/80 p-2.5 rounded-md border border-slate-800/60">
+                    <span className="text-slate-400 block text-[11px]">公网出口 IP</span>
+                    <span className="font-mono text-slate-100 font-medium select-all">
+                      {result.public_ip || '未知'}
+                    </span>
+                  </div>
+                  <div className="bg-slate-900/80 p-2.5 rounded-md border border-slate-800/60">
+                    <span className="text-slate-400 block text-[11px]">IP 类型</span>
+                    <span className="text-slate-100 font-medium">
+                      {result.ip_type || '标准网络'}
+                    </span>
+                  </div>
+                  <div className="bg-slate-900/80 p-2.5 rounded-md border border-slate-800/60">
+                    <span className="text-slate-400 block text-[11px]">归属地</span>
+                    <span className="text-slate-100 font-medium">
+                      {[result.country, result.city].filter(Boolean).join(' · ') || '未知'}
+                    </span>
+                  </div>
+                  <div className="bg-slate-900/80 p-2.5 rounded-md border border-slate-800/60">
+                    <span className="text-slate-400 block text-[11px]">运营商 / ISP</span>
+                    <span className="text-slate-100 font-medium truncate block" title={result.isp}>
+                      {result.isp || '未知'}
+                    </span>
+                  </div>
+                  <div className="bg-slate-900/80 p-2.5 rounded-md border border-slate-800/60">
+                    <span className="text-slate-400 block text-[11px]">自治域 ASN</span>
+                    <span className="font-mono text-slate-100 font-medium truncate block" title={result.asn}>
+                      {result.asn || '未知'}
+                    </span>
+                  </div>
+                  <div className="bg-slate-900/80 p-2.5 rounded-md border border-slate-800/60">
+                    <span className="text-slate-400 block text-[11px]">Cloudflare 节点 / WARP</span>
+                    <span className="font-mono text-slate-100 font-medium">
+                      {result.cf_colo || 'None'} / {result.cf_warp || 'off'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Service & Media Unlock Matrix */}
+              <div className="bg-slate-950/40 border border-slate-800/80 rounded-lg p-4 space-y-3">
+                <div className="text-xs font-semibold text-slate-300 flex items-center space-x-1.5">
+                  <Tv size={13} className="text-sky-400" />
+                  <span>流媒体与 AI 服务解锁详情</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  {/* YouTube Premium */}
+                  <div className="bg-slate-900/80 p-3 rounded-md border border-slate-800/60 flex items-center justify-between">
+                    <div>
+                      <span className="font-medium text-slate-200 block">YouTube Premium</span>
+                      <span className="text-[11px] text-slate-400">
+                        识别地区: {result.youtube_region || '未知'}
+                      </span>
+                    </div>
+                    <div>
+                      {result.youtube_premium ? (
+                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-950/60 text-emerald-300 border border-emerald-800/50">
+                          <CheckCircle2 size={12} />
+                          <span>解锁支持</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-rose-950/60 text-rose-300 border border-rose-800/50">
+                          <XCircle size={12} />
+                          <span>不支持</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* OpenAI / ChatGPT */}
+                  <div className="bg-slate-900/80 p-3 rounded-md border border-slate-800/60 flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <Bot size={15} className="text-sky-400" />
+                      <div>
+                        <span className="font-medium text-slate-200 block">OpenAI / ChatGPT</span>
+                        <span className="text-[11px] text-slate-400">API & Web 访问限制</span>
+                      </div>
+                    </div>
+                    <div>
+                      {result.openai_status.includes('支持') || result.openai_status.includes('Unlocked') ? (
+                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-950/60 text-emerald-300 border border-emerald-800/50">
+                          <CheckCircle2 size={12} />
+                          <span>原生支持</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-amber-950/60 text-amber-300 border border-amber-800/50">
+                          <HelpCircle size={12} />
+                          <span>{result.openai_status}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Netflix */}
+                  <div className="bg-slate-900/80 p-3 rounded-md border border-slate-800/60 flex items-center justify-between">
+                    <div>
+                      <span className="font-medium text-slate-200 block">Netflix (网飞)</span>
+                      <span className="text-[11px] text-slate-400">版权区域解锁判定</span>
+                    </div>
+                    <div>
+                      {result.netflix_status.includes('完整') ? (
+                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-950/60 text-emerald-300 border border-emerald-800/50">
+                          <CheckCircle2 size={12} />
+                          <span>全部片库</span>
+                        </span>
+                      ) : result.netflix_status.includes('自制') ? (
+                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-amber-950/60 text-amber-300 border border-amber-800/50">
+                          <Zap size={12} />
+                          <span>仅自制剧</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700">
+                          <XCircle size={12} />
+                          <span>不支持</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Disney+ */}
+                  <div className="bg-slate-900/80 p-3 rounded-md border border-slate-800/60 flex items-center justify-between">
+                    <div>
+                      <span className="font-medium text-slate-200 block">Disney+ (迪士尼)</span>
+                      <span className="text-[11px] text-slate-400">区域受限与 IP 审查</span>
+                    </div>
+                    <div>
+                      {result.disney_status.includes('支持') ? (
+                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-950/60 text-emerald-300 border border-emerald-800/50">
+                          <CheckCircle2 size={12} />
+                          <span>支持解锁</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700">
+                          <XCircle size={12} />
+                          <span>不支持</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="px-6 py-3.5 border-t border-slate-800 bg-slate-900/90 flex items-center justify-between">
+          <div className="text-[11px] text-slate-400 font-mono">
+            {result ? (
+              <span>
+                耗时 {result.duration_ms} ms · 检测于{' '}
+                {new Date(result.tested_at).toLocaleTimeString()}
+              </span>
+            ) : (
+              <span>点击右侧按钮发起实时检测</span>
+            )}
+          </div>
+          <div className="flex items-center space-x-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition"
+            >
+              关闭
+            </button>
+            <button
+              type="button"
+              onClick={handleRunTest}
+              disabled={loading}
+              className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5"
+            >
+              <RotateCw size={12} className={loading ? 'animate-spin' : ''} />
+              <span>{loading ? '正在检测中...' : '重新检测'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

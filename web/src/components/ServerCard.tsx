@@ -26,6 +26,8 @@ import {
   HardDrive,
   Layers,
   ArrowUpCircle,
+  Globe,
+  Activity,
 } from 'lucide-react';
 
 interface ServerCardProps {
@@ -39,6 +41,8 @@ interface ServerCardProps {
   onUninstallXray: (item: ServerWithStats) => void;
   onManageXrayConfig: (item: ServerWithStats) => void;
   onUpgradeAgent: (item: ServerWithStats) => void;
+  onCheckIPQuality?: (item: ServerWithStats) => void;
+  onCheckPortConnectivity?: (item: ServerWithStats) => void;
 }
 
 export const ServerCard: React.FC<ServerCardProps> = ({
@@ -52,6 +56,8 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   onUninstallXray,
   onManageXrayConfig,
   onUpgradeAgent,
+  onCheckIPQuality,
+  onCheckPortConnectivity,
 }) => {
   const { server: s, stats, node } = item;
   const isOnline = (stats?.ssh_reachable ?? false) || s.status === 'online';
@@ -241,7 +247,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </span>
             <div className="flex items-center space-x-2 shrink-0">
               <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 font-mono" title="当前被控端 Agent 运行版本">
-                v{stats?.agent_version || '2.0.0'}
+                v{stats?.agent_version || '2.0.1'}
               </span>
               <span className="text-slate-500">
                 运行: {formatUptime(stats?.uptime_seconds ?? 0)}
@@ -339,15 +345,41 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
       {/* Unified Action Deck: Web TTY + Xray Protocol Extension */}
       <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-        {/* TTY Terminal Trigger */}
-        <button
-          onClick={() => onOpenTTY(item)}
-          className="px-2.5 py-1.5 text-xs rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer hover:text-white"
-          title="打开 Web TTY 交互终端"
-        >
-          <SquareTerminal size={13} className="text-emerald-400" />
-          <span>终端连接</span>
-        </button>
+        <div className="flex items-center space-x-1.5">
+          {/* TTY Terminal Trigger */}
+          <button
+            onClick={() => onOpenTTY(item)}
+            className="px-2.5 py-1.5 text-xs rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer hover:text-white"
+            title="打开 Web TTY 交互终端"
+          >
+            <SquareTerminal size={13} className="text-emerald-400" />
+            <span>终端</span>
+          </button>
+
+          {/* IP Quality & Songzhong Test */}
+          {onCheckIPQuality && (
+            <button
+              onClick={() => onCheckIPQuality(item)}
+              className="px-2 py-1.5 text-xs rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-sky-300 border border-slate-700/80 transition flex items-center space-x-1 cursor-pointer"
+              title="IP 质量与送中检测"
+            >
+              <Globe size={13} className="text-sky-400" />
+              <span>纯净度</span>
+            </button>
+          )}
+
+          {/* Port Connectivity Test */}
+          {onCheckPortConnectivity && (
+            <button
+              onClick={() => onCheckPortConnectivity(item)}
+              className="px-2 py-1.5 text-xs rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-sky-300 border border-slate-700/80 transition flex items-center space-x-1 cursor-pointer"
+              title="IP 端口连通性检查"
+            >
+              <Activity size={13} className="text-emerald-400" />
+              <span>端口</span>
+            </button>
+          )}
+        </div>
 
         {/* Xray Extension Operations */}
         <div className="flex items-center space-x-1">

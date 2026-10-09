@@ -106,6 +106,26 @@ export interface CloudflareConfig {
   domain: string;
 }
 
+export interface CloudflareZoneInfo {
+  id: string;
+  name: string;
+  status: string;
+}
+
+export interface CloudflareTokenVerifyResult {
+  valid: boolean;
+  id?: string;
+  status?: string;
+  not_before?: string;
+  expires_on?: string;
+  zones?: CloudflareZoneInfo[];
+  domain?: string;
+  zone_id?: string;
+  domain_matched?: boolean;
+  domain_error?: string;
+  message: string;
+}
+
 export interface XrayInboundDetail {
   tag: string;
   protocol: string;
@@ -131,5 +151,48 @@ export interface XrayServerInfo {
   primary_link: string;
   active_alerts?: string[];
   last_error?: string;
+}
+
+export interface IPQualityResult {
+  server_id: string;
+  server_name: string;
+  tested_at: string;
+  public_ip: string;
+  is_songzhong: boolean;
+  songzhong_reason: string;
+  google_region: string;
+  youtube_premium: boolean;
+  youtube_region: string;
+  country: string;
+  country_code: string;
+  region_name: string;
+  city: string;
+  isp: string;
+  asn: string;
+  ip_type: string;
+  cf_colo: string;
+  cf_warp: string;
+  openai_status: string;
+  netflix_status: string;
+  disney_status: string;
+  duration_ms: number;
+}
+
+export interface PortCheckResult {
+  port: number;
+  protocol: string;
+  status: 'open' | 'closed' | 'timeout' | 'error';
+  latency_ms: number;
+  local_listen?: boolean | null;
+  diagnosis: string;
+  error?: string;
+}
+
+export interface ConnectivityCheckResponse {
+  target_host: string;
+  tested_at: string;
+  results: PortCheckResult[];
+  summary: string;
+  duration_ms: number;
 }
 

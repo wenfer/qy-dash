@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"qy-xray/internal/model"
 
@@ -13,6 +14,28 @@ import (
 // Client wraps Cloudflare API operations
 type Client struct {
 	api *cf.API
+}
+
+// TokenZoneInfo represents basic zone information accessible by token
+type TokenZoneInfo struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Status string `json:"status"`
+}
+
+// TokenVerifyDetails contains structured verification information for Cloudflare API Token
+type TokenVerifyDetails struct {
+	Valid         bool            `json:"valid"`
+	ID            string          `json:"id,omitempty"`
+	Status        string          `json:"status,omitempty"`
+	NotBefore     time.Time       `json:"not_before,omitempty"`
+	ExpiresOn     time.Time       `json:"expires_on,omitempty"`
+	Zones         []TokenZoneInfo `json:"zones,omitempty"`
+	Domain        string          `json:"domain,omitempty"`
+	ZoneID        string          `json:"zone_id,omitempty"`
+	DomainMatched bool            `json:"domain_matched,omitempty"`
+	DomainError   string          `json:"domain_error,omitempty"`
+	Message       string          `json:"message"`
 }
 
 // NewClient initializes a Cloudflare API client with an API token
@@ -25,6 +48,53 @@ func NewClient(apiToken string) (*Client, error) {
 		return nil, fmt.Errorf("初始化 Cloudflare SDK 失败: %w", err)
 	}
 	return &Client{api: api}, nil
+}
+
+// VerifyToken verifies the Cloudflare API token and attempts to retrieve accessible zones and domain match.
+func (c *Client) VerifyToken(ctx context.Context, domain string) (*TokenVerifyDetails, error) {
+	res, err := c.api.VerifyAPIToken(ctx)
+	if err != nil {
+		return &TokenVerifyDetails{
+			Valid:   false,
+			Message: fmt.Sprintf("Cloudflare API Token 鉴权失败: %v", err),
+		}, fmt.Errorf("Cloudflare API Token 鉴权失败: %w", err)
+	}
+
+	details := &TokenVerifyDetails{
+		Valid:     true,
+		ID:        res.ID,
+		Status:    res.Status,
+		NotBefore: res.NotBefore,
+		ExpiresOn: res.ExpiresOn,
+		Message:   "Cloudflare API Token 验证有效 (active)",
+	}
+
+	// Try listing accessible zones (may fail if token has scoped permissions, which is fine)
+	zones, err := c.api.ListZones(ctx)
+	if err == nil {
+		for _, z := range zones {
+			details.Zones = append(details.Zones, TokenZoneInfo{
+				ID:     z.ID,
+				Name:   z.Name,
+				Status: z.Status,
+			})
+		}
+	}
+
+	domain = strings.TrimSpace(domain)
+	if domain != "" {
+		details.Domain = domain
+		zoneID, err := c.api.ZoneIDByName(domain)
+		if err != nil {
+			details.DomainMatched = false
+			details.DomainError = fmt.Sprintf("未能通过该 Token 匹配到域名 %s 对应的 Zone (请检查域名拼写或 Token 授权范围)", domain)
+		} else {
+			details.DomainMatched = true
+			details.ZoneID = zoneID
+		}
+	}
+
+	return details, nil
 }
 
 // ValidateToken verifies that the token is valid and returns user identity or error

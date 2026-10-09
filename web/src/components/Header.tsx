@@ -1,9 +1,10 @@
 import React from 'react';
-import { Settings, Plus, RefreshCw, LayoutGrid, List, Activity, User, LogOut } from 'lucide-react';
+import { Settings, Plus, RefreshCw, LayoutGrid, List, Activity, User, LogOut, Network } from 'lucide-react';
 
 interface HeaderProps {
   onAddServer: () => void;
   onOpenCloudflare: () => void;
+  onOpenPortCheck?: () => void;
   onRefresh: () => void;
   viewMode: 'grid' | 'table';
   onToggleViewMode: (mode: 'grid' | 'table') => void;
@@ -15,6 +16,7 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   onAddServer,
   onOpenCloudflare,
+  onOpenPortCheck,
   onRefresh,
   viewMode,
   onToggleViewMode,
@@ -33,8 +35,8 @@ export const Header: React.FC<HeaderProps> = ({
           <div>
             <div className="flex items-center space-x-2">
               <h1 className="text-xl font-bold text-white tracking-tight font-sans">QY-XRAY</h1>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded font-medium bg-slate-800 text-sky-400 border border-slate-700" title="控制台版本: v2.0.0">
-                v2.0.0
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded font-medium bg-slate-800 text-sky-400 border border-slate-700" title="控制台版本: v2.0.1">
+                v2.0.1
               </span>
             </div>
             <div className="text-[11px] text-slate-400 flex items-center space-x-1.5">
@@ -84,6 +86,18 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <RefreshCw size={15} />
           </button>
+
+          {/* IP Port Connectivity Tool */}
+          {onOpenPortCheck && (
+            <button
+              onClick={onOpenPortCheck}
+              className="px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-300 hover:text-white transition flex items-center space-x-1.5 cursor-pointer"
+              title="IP 端口连通性检查与 TCPing"
+            >
+              <Network size={14} className="text-sky-400" />
+              <span className="hidden sm:inline">端口检测</span>
+            </button>
+          )}
 
           {/* Cloudflare Integration */}
           <button
