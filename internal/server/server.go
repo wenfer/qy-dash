@@ -36,22 +36,25 @@ type Config struct {
 	Secret     string
 	WebUser    string
 	WebPass    string
+	Version    string
 }
 
 // Server represents the QY-XRAY core backend HTTP/WS service
 type Server struct {
-	cfg          Config
-	serverRepo   *store.ServerRepository
-	nodeRepo     *store.NodeRepository
-	settingsRepo *store.SettingsRepository
-	crypto       *config.CryptoService
-	probeManager *probe.Manager
-	deployer     *xray.DeployOrchestrator
-	authKey      []byte
-	agentHub     *AgentHub
-	qualityTester *probe.IPQualityTester
-	qualityCache sync.Map // serverID -> *model.IPQualityResult
-	portChecker  *probe.PortChecker
+	cfg                Config
+	version            string
+	serverRepo         *store.ServerRepository
+	nodeRepo           *store.NodeRepository
+	settingsRepo       *store.SettingsRepository
+	crypto             *config.CryptoService
+	probeManager       *probe.Manager
+	deployer           *xray.DeployOrchestrator
+	authKey            []byte
+	agentHub           *AgentHub
+	qualityTester      *probe.IPQualityTester
+	qualityCache       sync.Map // serverID -> *model.IPQualityResult
+	portChecker        *probe.PortChecker
+	lastUpgradeAttempt sync.Map // serverID -> time.Time
 }
 
 func NewServer(
@@ -87,8 +90,14 @@ func NewServer(
 		}
 	}
 
+	ver := cfg.Version
+	if ver == "" {
+		ver = "2.0.2"
+	}
+
 	return &Server{
 		cfg:           cfg,
+		version:       ver,
 		serverRepo:    serverRepo,
 		nodeRepo:      nodeRepo,
 		settingsRepo:  settingsRepo,
@@ -698,7 +707,7 @@ func (s *Server) handleQualityTest(w http.ResponseWriter, r *http.Request, serve
 		s.writeJSON(w, http.StatusOK, map[string]any{"tested": false})
 
 	case http.MethodPost:
-		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 
 		runner, rawCred, err := s.getRunnerAndCred(ctx, srv)
@@ -845,46 +854,55 @@ func (s *Server) handleCloudflareSettings(w http.ResponseWriter, r *http.Request
 		var req struct {
 			APIToken string `json:"api_token"`
 			Domain   string `json:"domain"`
+			ZoneID   string `json:"zone_id"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			s.writeError(w, http.StatusBadRequest, "Invalid body: "+err.Error())
 			return
 		}
 
-		if req.APIToken == "" {
+		token := strings.TrimSpace(req.APIToken)
+		domain := strings.TrimSpace(strings.ToLower(req.Domain))
+		explicitZoneID := strings.TrimSpace(req.ZoneID)
+
+		if token == "" {
 			s.writeError(w, http.StatusBadRequest, "API Token 不能为空")
 			return
 		}
 
-		cfClient, err := cloudflare.NewClient(req.APIToken)
+		cfClient, err := cloudflare.NewClient(token)
 		if err != nil {
 			s.writeError(w, http.StatusBadRequest, "初始化 Cloudflare 失败: "+err.Error())
 			return
 		}
 
-		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 
 		if valid, err := cfClient.ValidateToken(ctx); err != nil || !valid {
-			s.writeError(w, http.StatusBadRequest, "Cloudflare Token 校验失败: "+err.Error())
+			errMsg := "Cloudflare Token 鉴权失败"
+			if err != nil {
+				errMsg = err.Error()
+			}
+			s.writeError(w, http.StatusBadRequest, errMsg)
 			return
 		}
 
-		zoneID := ""
-		if req.Domain != "" {
-			zid, err := cfClient.GetZoneID(ctx, req.Domain)
-			if err != nil {
-				s.writeError(w, http.StatusBadRequest, fmt.Sprintf("域名 %s 对应的 Zone 未找到: %v", req.Domain, err))
-				return
-			}
-			zoneID = zid
+		zoneID, zoneName, err := cfClient.ResolveZoneID(ctx, domain, explicitZoneID)
+		if err != nil {
+			s.writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+
+		if domain == "" && zoneName != "" {
+			domain = zoneName
 		}
 
 		cfg := &model.CloudflareConfig{
-			APIToken: req.APIToken,
+			APIToken: token,
 			ZoneID:   zoneID,
-			ZoneName: req.Domain,
-			Domain:   req.Domain,
+			ZoneName: zoneName,
+			Domain:   domain,
 		}
 
 		if err := s.settingsRepo.SaveCloudflare(cfg, s.crypto); err != nil {
@@ -893,8 +911,10 @@ func (s *Server) handleCloudflareSettings(w http.ResponseWriter, r *http.Request
 		}
 
 		s.writeJSON(w, http.StatusOK, map[string]string{
-			"message": "Cloudflare 配置保存成功",
-			"zone_id": zoneID,
+			"message":   "Cloudflare 配置保存成功",
+			"zone_id":   zoneID,
+			"zone_name": zoneName,
+			"domain":    domain,
 		})
 
 	default:

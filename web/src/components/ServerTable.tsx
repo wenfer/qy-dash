@@ -24,6 +24,7 @@ import {
   ArrowUpCircle,
   Globe,
   Activity,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 interface ServerTableProps {
@@ -39,6 +40,7 @@ interface ServerTableProps {
   onUpgradeAgent: (item: ServerWithStats) => void;
   onCheckIPQuality?: (item: ServerWithStats) => void;
   onCheckPortConnectivity?: (item: ServerWithStats) => void;
+  onOpenDrawer: (item: ServerWithStats) => void;
 }
 
 export const ServerTable: React.FC<ServerTableProps> = ({
@@ -54,6 +56,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   onUpgradeAgent,
   onCheckIPQuality,
   onCheckPortConnectivity,
+  onOpenDrawer,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -102,7 +105,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         {s.name}
                       </span>
                       <span className="text-[10px] text-slate-400 font-mono font-normal">
-                        v{stats?.agent_version || '2.0.1'}
+                        v{stats?.agent_version || '2.0.2'}
                       </span>
                     </div>
                   </td>
@@ -236,137 +239,71 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   </td>
 
                   <td className="py-3 px-4 text-right">
-                    <div className="flex items-center justify-end space-x-1">
-                      {/* Web TTY */}
+                    <div className="flex items-center justify-end space-x-1.5">
+                      {/* Web TTY Terminal */}
                       <button
                         onClick={() => onOpenTTY(item)}
-                        className="p-1.5 text-slate-400 hover:text-emerald-400 rounded hover:bg-slate-800 transition"
+                        className="p-1.5 text-slate-300 hover:text-emerald-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
                         title="打开终端"
                       >
                         <SquareTerminal size={14} />
                       </button>
 
-                      {/* Upgrade Agent */}
-                      <button
-                        onClick={() => onUpgradeAgent(item)}
-                        className="p-1.5 text-slate-400 hover:text-sky-400 rounded hover:bg-slate-800 transition cursor-pointer"
-                        title="自动更新 / 重新安装 Agent 客户端"
-                      >
-                        <ArrowUpCircle size={14} />
-                      </button>
-
-                      {/* IP Quality & Songzhong Test */}
-                      {onCheckIPQuality && (
-                        <button
-                          onClick={() => onCheckIPQuality(item)}
-                          className="p-1.5 text-slate-400 hover:text-sky-400 rounded hover:bg-slate-800 transition cursor-pointer"
-                          title="IP 质量与送中检测"
-                        >
-                          <Globe size={14} />
-                        </button>
-                      )}
-
-                      {/* IP Port Connectivity Test */}
-                      {onCheckPortConnectivity && (
-                        <button
-                          onClick={() => onCheckPortConnectivity(item)}
-                          className="p-1.5 text-slate-400 hover:text-emerald-400 rounded hover:bg-slate-800 transition cursor-pointer"
-                          title="IP 端口连通性检查"
-                        >
-                          <Activity size={14} />
-                        </button>
-                      )}
-
-                      {/* Edit */}
-                      <button
-                        onClick={() => onEdit(item)}
-                        className="p-1.5 text-slate-400 hover:text-white rounded hover:bg-slate-800 transition"
-                        title="编辑节点属性"
-                      >
-                        <Edit2 size={13} />
-                      </button>
-
-                      {/* Delete */}
-                      <button
-                        onClick={() => onDelete(item)}
-                        className="p-1.5 text-slate-400 hover:text-rose-400 rounded hover:bg-rose-500/10 transition"
-                        title="删除节点"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-
-                      <span className="text-slate-700 mx-1">|</span>
-
-                      {/* Xray Extension Operations */}
+                      {/* Xray Quick Actions */}
                       {node ? (
                         <>
                           <button
                             onClick={() =>
                               onToggleXray(item, node.is_running ? 'stop' : 'start')
                             }
-                            className="p-1.5 text-slate-400 hover:text-white rounded hover:bg-slate-800 transition"
+                            className={`p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer ${
+                              node.is_running
+                                ? 'text-amber-400 hover:text-amber-300'
+                                : 'text-emerald-400 hover:text-emerald-300'
+                            }`}
                             title={node.is_running ? '停止服务' : '启动服务'}
                           >
                             {node.is_running ? <Pause size={13} /> : <Play size={13} />}
                           </button>
-                          <button
-                            onClick={() => onToggleXray(item, 'restart')}
-                            className="p-1.5 text-slate-400 hover:text-white rounded hover:bg-slate-800 transition"
-                            title="重启服务"
-                          >
-                            <RotateCw size={13} />
-                          </button>
-                          <button
-                            onClick={() => onManageXrayConfig(item)}
-                            className="p-1.5 text-slate-400 hover:text-sky-400 rounded hover:bg-slate-800 transition"
-                            title="配置与连接"
-                          >
-                            <FileCode size={13} />
-                          </button>
-                          <button
-                            onClick={() => onDeploy(item)}
-                            className="p-1.5 text-slate-400 hover:text-sky-400 rounded hover:bg-slate-800 transition"
-                            title="重新配置/部署"
-                          >
-                            <Settings size={13} />
-                          </button>
-                          {node.share_link && (
+
+                          {node.share_link ? (
                             <button
                               onClick={() => onShowQR(item)}
-                              className="p-1.5 text-slate-400 hover:text-sky-400 rounded hover:bg-slate-800 transition"
-                              title="分享二维码"
+                              className="p-1.5 text-slate-300 hover:text-sky-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+                              title="分享扫码"
                             >
-                              <QrCode size={13} />
+                              <QrCode size={14} />
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => onManageXrayConfig(item)}
+                              className="p-1.5 text-slate-300 hover:text-sky-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+                              title="查看配置"
+                            >
+                              <FileCode size={14} />
                             </button>
                           )}
-                          <button
-                            onClick={() => onUninstallXray(item)}
-                            className="p-1.5 text-slate-400 hover:text-rose-400 rounded hover:bg-slate-800 transition"
-                            title="卸载扩展"
-                          >
-                            <Trash2 size={13} />
-                          </button>
                         </>
                       ) : (
-                        <div className="flex items-center space-x-1">
-                          <button
-                            onClick={() => onManageXrayConfig(item)}
-                            className="px-2 py-0.5 rounded border border-slate-800 bg-slate-950/60 hover:bg-slate-800 text-slate-400 hover:text-slate-200 text-[11px] transition flex items-center space-x-0.5 cursor-pointer"
-                            title="探测现有配置"
-                          >
-                            <Search size={11} />
-                            <span>探测</span>
-                          </button>
-                          <button
-                            onClick={() => onDeploy(item)}
-                            className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700 text-[11px] transition flex items-center space-x-0.5 cursor-pointer"
-                            title="部署扩展服务"
-                          >
-                            <Plus size={11} />
-                            <span>部署</span>
-                          </button>
-                        </div>
+                        <button
+                          onClick={() => onDeploy(item)}
+                          className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700/80 text-[11px] font-medium transition flex items-center space-x-1 cursor-pointer"
+                          title="部署扩展服务"
+                        >
+                          <Plus size={12} />
+                          <span>部署</span>
+                        </button>
                       )}
+
+                      {/* Drawer Management Panel */}
+                      <button
+                        onClick={() => onOpenDrawer(item)}
+                        className="px-2.5 py-1 text-xs rounded-lg bg-sky-950/60 hover:bg-sky-900/80 text-sky-300 hover:text-sky-200 border border-sky-800/60 transition flex items-center space-x-1.5 cursor-pointer font-medium ml-1"
+                        title="打开节点扩展与管理抽屉"
+                      >
+                        <SlidersHorizontal size={12} />
+                        <span>管理</span>
+                      </button>
                     </div>
                   </td>
                 </tr>

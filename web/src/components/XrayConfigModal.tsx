@@ -252,10 +252,10 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
               <div className="pt-2 flex justify-center space-x-3">
                 <button
                   onClick={fetchConfig}
-                  className="px-3.5 py-1.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-xs text-slate-300 transition flex items-center space-x-1.5"
+                  className="px-3.5 py-1.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-xs text-slate-300 transition flex items-center space-x-1.5 cursor-pointer"
                 >
                   <RefreshCw size={13} />
-                  <span>重新扫描探测</span>
+                  <span>重新探测</span>
                 </button>
               </div>
             </div>
@@ -270,10 +270,10 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                     </div>
                     <button
                       onClick={fetchConfig}
-                      className="px-2.5 py-1 rounded border border-slate-800 hover:bg-slate-800 text-slate-300 transition flex items-center space-x-1"
+                      className="px-2.5 py-1 rounded border border-slate-800 hover:bg-slate-800 text-slate-300 transition flex items-center space-x-1 cursor-pointer"
                     >
                       <RefreshCw size={12} />
-                      <span>刷新</span>
+                      <span>刷新配置</span>
                     </button>
                   </div>
 
@@ -397,10 +397,10 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                       </button>
                       <button
                         onClick={fetchConfig}
-                        className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] transition flex items-center space-x-1"
+                        className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] transition flex items-center space-x-1 cursor-pointer"
                       >
                         <RefreshCw size={11} />
-                        <span>重载</span>
+                        <span>刷新配置</span>
                       </button>
                     </div>
                   </div>
@@ -424,7 +424,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                         onChange={(e) => setAutoRestart(e.target.checked)}
                         className="rounded border-slate-800 bg-slate-950 text-sky-500 focus:ring-0"
                       />
-                      <span>保存后自动在服务器重启 Xray 服务生效</span>
+                      <span>保存后自动重启 Xray 服务生效</span>
                     </label>
 
                     <button
@@ -440,7 +440,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                       ) : (
                         <>
                           <Check size={13} />
-                          <span>保存并应用到服务器</span>
+                          <span>保存并应用</span>
                         </>
                       )}
                     </button>

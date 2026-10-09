@@ -128,10 +128,10 @@ export const DeployModal: React.FC<DeployModalProps> = ({
           <div>
             <h3 className="text-base font-bold text-white flex items-center space-x-2">
               <Terminal size={17} className="text-sky-400" />
-              <span>安装 Xray 协议扩展 - [{item.server.name}]</span>
+              <span>部署 Xray 协议扩展 - [{item.server.name}]</span>
             </h3>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              可选扩展服务 &bull; 支持随时彻底卸载 &bull; 目标主机: <span className="font-mono">{item.server.host}</span>
+              目标主机: <span className="font-mono">{item.server.host}</span> &bull; 网络类型: {item.server.network_type}
             </p>
           </div>
           <button
@@ -206,16 +206,16 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                 className="w-4 h-4 rounded text-sky-500 bg-slate-950 border-slate-800 focus:ring-0"
               />
               <label htmlFor="autoCF" className="text-slate-300 text-xs cursor-pointer">
-                自动在 Cloudflare 同步创建/更新 A 与 AAAA 解析记录 (Proxied=false)
+                自动在 Cloudflare 同步解析记录 (A / AAAA 直连)
               </label>
             </div>
 
             <button
               onClick={handleStartDeploy}
-              className="w-full py-2.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white font-medium text-xs transition flex items-center justify-center space-x-1.5 mt-2"
+              className="w-full py-2.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white font-medium text-xs transition flex items-center justify-center space-x-1.5 mt-2 cursor-pointer"
             >
               <Play size={14} />
-              <span>开始安装部署 Xray 协议扩展</span>
+              <span>开始部署</span>
             </button>
           </div>
         )}
@@ -260,9 +260,9 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                 </div>
                 <button
                   onClick={onClose}
-                  className="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium"
+                  className="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer"
                 >
-                  关闭返回
+                  完成
                 </button>
               </div>
             )}

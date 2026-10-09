@@ -13,6 +13,7 @@ import { LoginModal } from './components/LoginModal';
 import { XrayConfigModal } from './components/XrayConfigModal';
 import { IPQualityModal } from './components/IPQualityModal';
 import { PortCheckModal } from './components/PortCheckModal';
+import { ServerDrawer } from './components/ServerDrawer';
 import { apiFetch, getWsUrl, checkAuth, logout } from './utils/api';
 import {
   Plus,
@@ -77,6 +78,9 @@ export const App: React.FC = () => {
 
   const [portCheckModalOpen, setPortCheckModalOpen] = useState(false);
   const [portCheckItem, setPortCheckItem] = useState<ServerWithStats | null>(null);
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerItem, setDrawerItem] = useState<ServerWithStats | null>(null);
 
   // Check auth status on mount
   useEffect(() => {
@@ -346,6 +350,11 @@ export const App: React.FC = () => {
     setPortCheckModalOpen(true);
   };
 
+  const handleOpenDrawer = (item: ServerWithStats) => {
+    setDrawerItem(item);
+    setDrawerOpen(true);
+  };
+
   const handleLogout = async () => {
     await logout();
     setIsAuthenticated(false);
@@ -547,6 +556,7 @@ export const App: React.FC = () => {
                 onUpgradeAgent={handleUpgradeAgent}
                 onCheckIPQuality={handleCheckIPQuality}
                 onCheckPortConnectivity={handleCheckPortConnectivity}
+                onOpenDrawer={handleOpenDrawer}
               />
             ))}
           </div>
@@ -564,6 +574,7 @@ export const App: React.FC = () => {
             onUpgradeAgent={handleUpgradeAgent}
             onCheckIPQuality={handleCheckIPQuality}
             onCheckPortConnectivity={handleCheckPortConnectivity}
+            onOpenDrawer={handleOpenDrawer}
           />
         )}
       </main>
@@ -574,7 +585,7 @@ export const App: React.FC = () => {
           <div className="flex items-center space-x-2">
             <span className="font-semibold text-slate-300">QY-XRAY</span>
             <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-md bg-slate-800 text-sky-400 border border-slate-700">
-              v2.0.1
+              v2.0.2
             </span>
             <span className="text-slate-600">&bull;</span>
             <span className="text-slate-400">Linux 节点自动化管理与监控系统</span>
@@ -668,9 +679,9 @@ export const App: React.FC = () => {
               </div>
               <div>
                 <h3 className="text-base font-bold text-white">
-                  Agent 更新与重装 - [{upgradeInfo.serverName}]
+                  探针 Agent 升级与维护 - [{upgradeInfo.serverName}]
                 </h3>
-                <p className="text-[11px] text-slate-400">客户端在线热更新与一键覆盖安装</p>
+                <p className="text-[11px] text-slate-400">客户端在线热更新与命令行维护</p>
               </div>
             </div>
 
@@ -687,13 +698,13 @@ export const App: React.FC = () => {
             {upgradeInfo.command && (
               <div className="space-y-2 mb-5">
                 <label className="text-xs text-slate-400 font-medium block">
-                  VPS 一键覆盖安装与启动命令:
+                  一键安装与升级命令:
                 </label>
                 <div className="bg-slate-950 border border-slate-800 rounded-lg p-3 font-mono text-[11px] text-slate-200 break-all select-all relative group">
                   {upgradeInfo.command}
                 </div>
                 <p className="text-[11px] text-slate-500 leading-relaxed">
-                  提示：如自动升级未生效，可登录 VPS 执行上方命令。脚本会自动停止旧服务、平滑覆盖二进制并重新加载守护进程。
+                  提示：若在线更新未生效，可登录主机执行上方命令平滑覆盖并重新加载守护进程。
                 </p>
               </div>
             )}
@@ -718,7 +729,7 @@ export const App: React.FC = () => {
                   ) : (
                     <>
                       <Copy size={13} />
-                      <span>复制覆盖安装命令</span>
+                      <span>复制命令</span>
                     </>
                   )}
                 </button>
@@ -733,6 +744,23 @@ export const App: React.FC = () => {
           </div>
         </div>
       )}
+      {/* Node Extensions & Operations Drawer */}
+      <ServerDrawer
+        isOpen={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        item={drawerItem ? servers.find((s) => s.server.id === drawerItem.server.id) || drawerItem : null}
+        onOpenTTY={handleOpenTTY}
+        onCheckIPQuality={handleCheckIPQuality}
+        onCheckPortConnectivity={handleCheckPortConnectivity}
+        onDeploy={handleDeploy}
+        onShowQR={handleShowQR}
+        onManageXrayConfig={handleManageXrayConfig}
+        onToggleXray={handleToggleXray}
+        onUninstallXray={handleUninstallXray}
+        onUpgradeAgent={handleUpgradeAgent}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
+      />
     </div>
   );
 };

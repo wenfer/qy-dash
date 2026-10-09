@@ -84,12 +84,12 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
   if (!isOpen || !serverItem) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 animate-in fade-in duration-150">
+      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/80">
           <div className="flex items-center space-x-3">
-            <div className="p-2 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-400">
+            <div className="p-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-200">
               <Globe size={18} />
             </div>
             <div>
@@ -124,9 +124,9 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
           {loading && !result && (
             <div className="py-16 text-center">
               <RotateCw size={28} className="animate-spin text-sky-400 mx-auto mb-3" />
-              <p className="text-sm font-medium text-slate-200">正在远端执行网络质量与解锁探测...</p>
+              <p className="text-sm font-medium text-slate-200">正在执行 IP 属性与流媒体解锁探测...</p>
               <p className="text-xs text-slate-400 mt-1">
-                测试包括 Google 送中分析、YouTube Premium、OpenAI、Netflix 及机房属性
+                包含 Google 送中检测、YouTube Premium、OpenAI 与 Netflix 解锁
               </p>
             </div>
           )}
@@ -256,13 +256,13 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                     </div>
                     <div>
                       {result.openai_status.includes('支持') || result.openai_status.includes('Unlocked') ? (
-                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-950/60 text-emerald-300 border border-emerald-800/50">
-                          <CheckCircle2 size={12} />
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-200 border border-slate-700">
+                          <CheckCircle2 size={12} className="text-emerald-400" />
                           <span>原生支持</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-amber-950/60 text-amber-300 border border-amber-800/50">
-                          <HelpCircle size={12} />
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-200 border border-slate-700">
+                          <HelpCircle size={12} className="text-amber-400" />
                           <span>{result.openai_status}</span>
                         </span>
                       )}
@@ -277,18 +277,18 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                     </div>
                     <div>
                       {result.netflix_status.includes('完整') ? (
-                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-950/60 text-emerald-300 border border-emerald-800/50">
-                          <CheckCircle2 size={12} />
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-200 border border-slate-700">
+                          <CheckCircle2 size={12} className="text-emerald-400" />
                           <span>全部片库</span>
                         </span>
                       ) : result.netflix_status.includes('自制') ? (
-                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-amber-950/60 text-amber-300 border border-amber-800/50">
-                          <Zap size={12} />
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-200 border border-slate-700">
+                          <Zap size={12} className="text-amber-400" />
                           <span>仅自制剧</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700">
-                          <XCircle size={12} />
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700">
+                          <XCircle size={12} className="text-slate-500" />
                           <span>不支持</span>
                         </span>
                       )}
@@ -303,13 +303,13 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                     </div>
                     <div>
                       {result.disney_status.includes('支持') ? (
-                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-950/60 text-emerald-300 border border-emerald-800/50">
-                          <CheckCircle2 size={12} />
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-200 border border-slate-700">
+                          <CheckCircle2 size={12} className="text-emerald-400" />
                           <span>支持解锁</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700">
-                          <XCircle size={12} />
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700">
+                          <XCircle size={12} className="text-slate-500" />
                           <span>不支持</span>
                         </span>
                       )}
@@ -330,14 +330,14 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                 {new Date(result.tested_at).toLocaleTimeString()}
               </span>
             ) : (
-              <span>点击右侧按钮发起实时检测</span>
+              <span>等待发起检测</span>
             )}
           </div>
           <div className="flex items-center space-x-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition"
+              className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
             >
               关闭
             </button>
@@ -345,10 +345,10 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
               type="button"
               onClick={handleRunTest}
               disabled={loading}
-              className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5"
+              className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer"
             >
               <RotateCw size={12} className={loading ? 'animate-spin' : ''} />
-              <span>{loading ? '正在检测中...' : '重新检测'}</span>
+              <span>{loading ? '正在检测中...' : result ? '重新检测' : '开始检测'}</span>
             </button>
           </div>
         </div>

@@ -116,12 +116,12 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
   const xrayPort = serverItem?.node?.listen_port;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 animate-in fade-in duration-150">
+      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/80">
           <div className="flex items-center space-x-3">
-            <div className="p-2 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-400">
+            <div className="p-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-200">
               <Activity size={18} />
             </div>
             <div>
@@ -324,32 +324,32 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
                         {/* Status Badge */}
                         <div className="flex items-center space-x-2">
                           {isOpen && (
-                            <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-md text-xs font-medium bg-emerald-950/60 text-emerald-300 border border-emerald-800/50">
-                              <CheckCircle2 size={13} />
+                            <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-md text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700">
+                              <CheckCircle2 size={13} className="text-emerald-400" />
                               <span>开放 (Open)</span>
-                              <span className="font-mono text-[11px] ml-1">
+                              <span className="font-mono text-[11px] ml-1 text-slate-300">
                                 {r.latency_ms.toFixed(1)} ms
                               </span>
                             </span>
                           )}
                           {isClosed && (
-                            <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-md text-xs font-medium bg-rose-950/60 text-rose-300 border border-rose-800/50">
-                              <XCircle size={13} />
+                            <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-md text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700">
+                              <XCircle size={13} className="text-rose-400" />
                               <span>关闭 / 拒绝 (Closed)</span>
-                              <span className="font-mono text-[11px] ml-1">
+                              <span className="font-mono text-[11px] ml-1 text-slate-300">
                                 {r.latency_ms.toFixed(1)} ms
                               </span>
                             </span>
                           )}
                           {isTimeout && (
-                            <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-md text-xs font-medium bg-amber-950/60 text-amber-300 border border-amber-800/50">
-                              <Clock size={13} />
+                            <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-md text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700">
+                              <Clock size={13} className="text-amber-400" />
                               <span>超时 / 阻断 (Filtered)</span>
                             </span>
                           )}
                           {!isOpen && !isClosed && !isTimeout && (
-                            <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-md text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">
-                              <AlertTriangle size={13} />
+                            <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-md text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">
+                              <AlertTriangle size={13} className="text-amber-400" />
                               <span>异常: {r.status}</span>
                             </span>
                           )}
@@ -385,7 +385,7 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
           {!loading && !result && !error && (
             <div className="py-16 text-center text-xs text-slate-500">
               <Activity size={24} className="text-slate-600 mx-auto mb-2" />
-              <span>请在上方的端口输入框中填写待测端口，然后点击右下角的“开始检测”按钮</span>
+              <span>输入目标端口并点击“开始检测”测量网络连通性与时延</span>
             </div>
           )}
         </div>
@@ -396,7 +396,7 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
             {result ? (
               <span>检测时间: {new Date(result.tested_at).toLocaleTimeString()}</span>
             ) : (
-              <span>点击右侧按钮发起探测</span>
+              <span>等待发起检测</span>
             )}
           </div>
           <div className="flex items-center space-x-2.5">

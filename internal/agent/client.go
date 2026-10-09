@@ -186,7 +186,7 @@ func (c *Client) reportOnce() {
 
 	ver := c.cfg.Version
 	if ver == "" {
-		ver = "2.0.1"
+		ver = "2.0.2"
 	}
 	stats.AgentVersion = ver
 
@@ -532,6 +532,9 @@ func (c *Client) performSelfUpgrade(downloadURL string) {
 		fmt.Printf("[%s] ❌ 获取自身执行路径失败: %v\n", time.Now().Format("15:04:05"), err)
 		return
 	}
+	if realPath, err := filepath.EvalSymlinks(execPath); err == nil && realPath != "" {
+		execPath = realPath
+	}
 
 	tmpPath := execPath + ".tmp"
 	req, err := http.NewRequest("GET", downloadURL, nil)
@@ -540,12 +543,14 @@ func (c *Client) performSelfUpgrade(downloadURL string) {
 	}
 	req.Header.Set("User-Agent", "qy-agent-updater/2.0")
 
-	resp, err := c.httpClient.Do(req)
+	// Use dedicated HTTP client with generous timeout for downloading binary
+	upgradeClient := &http.Client{Timeout: 90 * time.Second}
+	resp, err := upgradeClient.Do(req)
 	if err != nil || resp.StatusCode != http.StatusOK {
 		if resp != nil {
 			_ = resp.Body.Close()
 		}
-		fmt.Printf("[%s] ❌ 下载新版 Agent 失败: %v\n", time.Now().Format("15:04:05"), err)
+		fmt.Printf("[%s] ❌ 下载新版 Agent 失败 (URL: %s): %v\n", time.Now().Format("15:04:05"), downloadURL, err)
 		return
 	}
 	defer resp.Body.Close()
@@ -562,6 +567,10 @@ func (c *Client) performSelfUpgrade(downloadURL string) {
 		return
 	}
 
+	_ = os.Chmod(tmpPath, 0755)
+
+	// Unlink old binary first to avoid ETXTBSY (text file busy) on Linux
+	_ = os.Remove(execPath)
 	if err := os.Rename(tmpPath, execPath); err != nil {
 		_ = os.Remove(tmpPath)
 		fmt.Printf("[%s] ❌ 替换可执行文件失败: %v\n", time.Now().Format("15:04:05"), err)

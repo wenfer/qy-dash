@@ -115,13 +115,82 @@ func (c *Client) ListZones(ctx context.Context) ([]cf.Zone, error) {
 	return zones, nil
 }
 
+// ResolveZoneID attempts multiple strategies to resolve the Zone ID and Zone Name for a given domain:
+// 1. If explicitZoneID is provided, verify it directly via DNS access / Zone details.
+// 2. Direct lookup: ZoneIDByName(domain).
+// 3. Parent domain fallback: if domain is sub.example.com, try parent domain example.com.
+// 4. ListZones scan: match against any accessible zones (either exact match or suffix match).
+func (c *Client) ResolveZoneID(ctx context.Context, domain string, explicitZoneID string) (string, string, error) {
+	explicitZoneID = strings.TrimSpace(explicitZoneID)
+	domain = strings.TrimSpace(strings.ToLower(domain))
+
+	// 1. If an explicit Zone ID is provided, verify it directly
+	if explicitZoneID != "" {
+		rc := cf.ZoneIdentifier(explicitZoneID)
+		_, _, err := c.api.ListDNSRecords(ctx, rc, cf.ListDNSRecordsParams{})
+		if err == nil {
+			zoneName := domain
+			if z, err := c.api.ZoneDetails(ctx, explicitZoneID); err == nil && z.Name != "" {
+				zoneName = z.Name
+			}
+			return explicitZoneID, zoneName, nil
+		}
+		return "", "", fmt.Errorf("指定的 Zone ID (%s) 无法通过当前 Token 访问或不存在: %w", explicitZoneID, err)
+	}
+
+	if domain == "" {
+		// If no domain provided, try checking if token has access to exactly one zone
+		zones, err := c.api.ListZones(ctx)
+		if err == nil && len(zones) == 1 {
+			return zones[0].ID, zones[0].Name, nil
+		}
+		return "", "", fmt.Errorf("请提供托管主域名 (Domain) 或 Zone ID")
+	}
+
+	// 2. Direct match by zone name
+	zid, err := c.api.ZoneIDByName(domain)
+	if err == nil && zid != "" {
+		return zid, domain, nil
+	}
+
+	// 3. Parent domain fallback (e.g. user provided "node.example.com", actual zone is "example.com")
+	parts := strings.Split(domain, ".")
+	for i := 1; i < len(parts)-1; i++ {
+		parent := strings.Join(parts[i:], ".")
+		zid, err := c.api.ZoneIDByName(parent)
+		if err == nil && zid != "" {
+			return zid, parent, nil
+		}
+	}
+
+	// 4. Scan accessible zones
+	zones, err := c.api.ListZones(ctx)
+	if err == nil && len(zones) > 0 {
+		// Exact match
+		for _, z := range zones {
+			if strings.EqualFold(z.Name, domain) {
+				return z.ID, z.Name, nil
+			}
+		}
+		// Subdomain suffix match
+		for _, z := range zones {
+			if strings.HasSuffix(domain, "."+strings.ToLower(z.Name)) {
+				return z.ID, z.Name, nil
+			}
+		}
+		// If user didn't match and only 1 zone is available
+		if len(zones) == 1 {
+			return zones[0].ID, zones[0].Name, nil
+		}
+	}
+
+	return "", "", fmt.Errorf("未能通过 API 自动检索到域名 %s 对应的 Zone。若您的 Token 权限已严格收敛（无全局区域读取权限），请在 Zone ID 输入框中直接填入该域名的 Zone ID 进行绑定", domain)
+}
+
 // GetZoneID finds the Zone ID for a given domain name (e.g. "example.com")
 func (c *Client) GetZoneID(ctx context.Context, zoneName string) (string, error) {
-	zoneID, err := c.api.ZoneIDByName(zoneName)
-	if err != nil {
-		return "", fmt.Errorf("未找到域名对应的 Zone: %s: %w", zoneName, err)
-	}
-	return zoneID, nil
+	zid, _, err := c.ResolveZoneID(ctx, zoneName, "")
+	return zid, err
 }
 
 // SyncResult stores the synced Cloudflare DNS record IDs

@@ -17,7 +17,7 @@ import (
 )
 
 var (
-	version = "2.0.1"
+	version = "2.0.2"
 )
 
 func main() {
@@ -114,6 +114,7 @@ func main() {
 			Secret:     *secret,
 			WebUser:    *webUser,
 			WebPass:    *webPass,
+			Version:    version,
 		},
 		serverRepo,
 		nodeRepo,

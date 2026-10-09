@@ -1,0 +1,422 @@
+import React, { useEffect } from 'react';
+import { ServerWithStats } from '../types';
+import {
+  X,
+  SquareTerminal,
+  Globe,
+  Activity,
+  ShieldCheck,
+  Play,
+  Pause,
+  RotateCw,
+  FileCode,
+  QrCode,
+  Settings,
+  Trash2,
+  ArrowUpCircle,
+  Edit2,
+  Server as ServerIcon,
+  Cpu,
+  Layers,
+  HardDrive,
+  Copy,
+  Check,
+} from 'lucide-react';
+import { formatBytes, formatUptime } from '../utils/format';
+
+interface ServerDrawerProps {
+  isOpen: boolean;
+  onClose: () => void;
+  item: ServerWithStats | null;
+  onOpenTTY: (item: ServerWithStats) => void;
+  onCheckIPQuality?: (item: ServerWithStats) => void;
+  onCheckPortConnectivity?: (item: ServerWithStats) => void;
+  onDeploy: (item: ServerWithStats) => void;
+  onShowQR: (item: ServerWithStats) => void;
+  onManageXrayConfig: (item: ServerWithStats) => void;
+  onToggleXray: (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => void;
+  onUninstallXray: (item: ServerWithStats) => void;
+  onUpgradeAgent: (item: ServerWithStats) => void;
+  onEdit: (item: ServerWithStats) => void;
+  onDelete: (item: ServerWithStats) => void;
+}
+
+export const ServerDrawer: React.FC<ServerDrawerProps> = ({
+  isOpen,
+  onClose,
+  item,
+  onOpenTTY,
+  onCheckIPQuality,
+  onCheckPortConnectivity,
+  onDeploy,
+  onShowQR,
+  onManageXrayConfig,
+  onToggleXray,
+  onUninstallXray,
+  onUpgradeAgent,
+  onEdit,
+  onDelete,
+}) => {
+  const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
+
+  // Close drawer on Escape
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isOpen) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen || !item) return null;
+
+  const { server: s, node, stats } = item;
+  const isOnline = (stats?.ssh_reachable ?? false) || s.status === 'online';
+
+  const handleCopy = (key: string, text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(null), 2000);
+  };
+
+  const ipv4 = s.detected_ipv4 || s.host;
+  const ipv6 = s.detected_ipv6;
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-hidden">
+      {/* Backdrop */}
+      <div
+        className="fixed inset-0 bg-slate-950/75 transition-opacity"
+        onClick={onClose}
+      />
+
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
+        <div className="w-screen max-w-md bg-slate-900 border-l border-slate-800 flex flex-col justify-between animate-in slide-in-from-right duration-200">
+          {/* Drawer Header */}
+          <div className="p-5 border-b border-slate-800 bg-slate-950/40 flex items-start justify-between">
+            <div className="min-w-0 pr-3">
+              <div className="flex items-center space-x-2.5">
+                <span
+                  className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                    isOnline ? 'bg-emerald-400' : 'bg-rose-500'
+                  }`}
+                />
+                <h2 className="text-lg font-semibold text-white tracking-tight truncate" title={s.name}>
+                  {s.name}
+                </h2>
+              </div>
+              <p className="text-xs text-slate-400 mt-1 font-mono truncate">
+                {s.host} &bull; 架构: {stats?.arch || 'Linux'}
+              </p>
+            </div>
+            <button
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer shrink-0"
+              title="关闭抽屉 (Esc)"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          {/* Drawer Content Body */}
+          <div className="flex-1 overflow-y-auto p-5 space-y-5">
+            {/* 1. Network & System Diagnostic Tools */}
+            <div>
+              <div className="text-xs font-semibold text-slate-300 mb-2">
+                网络与运维诊断
+              </div>
+              <div className="grid grid-cols-1 gap-2.5">
+                {/* Web TTY Terminal */}
+                <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between hover:border-slate-700 transition">
+                  <div className="flex items-center space-x-2.5">
+                    <div className="w-8 h-8 rounded-md bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-slate-300 shrink-0">
+                      <SquareTerminal size={16} />
+                    </div>
+                    <div>
+                      <div className="text-xs font-medium text-white">Web 交互终端</div>
+                      <div className="text-[11px] text-slate-400">直连 VPS 节点执行 Shell 指令</div>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      onClose();
+                      onOpenTTY(item);
+                    }}
+                    className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 hover:text-white transition cursor-pointer shrink-0"
+                  >
+                    打开终端
+                  </button>
+                </div>
+
+                {/* IP Quality & Songzhong Probe */}
+                {onCheckIPQuality && (
+                  <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between hover:border-slate-700 transition">
+                    <div className="flex items-center space-x-2.5">
+                      <div className="w-8 h-8 rounded-md bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-slate-300 shrink-0">
+                        <Globe size={16} />
+                      </div>
+                      <div>
+                        <div className="text-xs font-medium text-white">IP 质量与送中检测</div>
+                        <div className="text-[11px] text-slate-400">Google 定位、流媒体与 AI 服务解锁检测</div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => {
+                        onClose();
+                        onCheckIPQuality(item);
+                      }}
+                      className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 hover:text-white transition cursor-pointer shrink-0"
+                    >
+                      开始检测
+                    </button>
+                  </div>
+                )}
+
+                {/* Port Connectivity TCPing */}
+                {onCheckPortConnectivity && (
+                  <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between hover:border-slate-700 transition">
+                    <div className="flex items-center space-x-2.5">
+                      <div className="w-8 h-8 rounded-md bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-slate-300 shrink-0">
+                        <Activity size={16} />
+                      </div>
+                      <div>
+                        <div className="text-xs font-medium text-white">端口连通性检查 (TCPing)</div>
+                        <div className="text-[11px] text-slate-400">测量 TCP 握手时延与端口阻断排查</div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => {
+                        onClose();
+                        onCheckPortConnectivity(item);
+                      }}
+                      className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 hover:text-white transition cursor-pointer shrink-0"
+                    >
+                      开始检测
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 2. Xray Extension Service Section */}
+            <div>
+              <div className="text-xs font-semibold text-slate-300 mb-2 flex items-center justify-between">
+                <span>Xray 协议扩展服务</span>
+                {node && (
+                  <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        node.is_running ? 'bg-emerald-400' : 'bg-slate-500'
+                      }`}
+                    />
+                    <span>{node.is_running ? '服务运行中' : '服务已停止'}</span>
+                  </span>
+                )}
+              </div>
+
+              {node ? (
+                <div className="bg-slate-950/60 border border-slate-800 rounded-lg p-3.5 space-y-3">
+                  {/* Service Meta Details */}
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="p-2 rounded bg-slate-900 border border-slate-800/70">
+                      <div className="text-[10px] text-slate-400">监听端口</div>
+                      <div className="font-mono text-slate-200 font-semibold mt-0.5">
+                        :{node.listen_port}
+                      </div>
+                    </div>
+                    <div className="p-2 rounded bg-slate-900 border border-slate-800/70">
+                      <div className="text-[10px] text-slate-400">协议与传输</div>
+                      <div className="font-mono text-slate-200 font-semibold mt-0.5 truncate">
+                        VLESS-Reality
+                      </div>
+                    </div>
+                  </div>
+
+                  {node.server_name && (
+                    <div className="text-xs p-2 rounded bg-slate-900 border border-slate-800/70">
+                      <div className="text-[10px] text-slate-400">伪装域名 (Reality SNI)</div>
+                      <div className="font-mono text-sky-400 truncate mt-0.5">
+                        {node.server_name}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Actions Deck */}
+                  <div className="pt-2 border-t border-slate-800/60 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onToggleXray(item, node.is_running ? 'stop' : 'start')}
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer bg-slate-800 hover:bg-slate-700 border border-slate-700 ${
+                        node.is_running
+                          ? 'text-slate-200 hover:text-rose-400'
+                          : 'text-slate-200 hover:text-emerald-400'
+                      }`}
+                    >
+                      {node.is_running ? (
+                        <>
+                          <Pause size={12} />
+                          <span>停止服务</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play size={12} />
+                          <span>启动服务</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onToggleXray(item, 'restart')}
+                      className="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition flex items-center space-x-1.5 cursor-pointer"
+                      title="重启 Xray 服务"
+                    >
+                      <RotateCw size={12} />
+                      <span>重启服务</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onManageXrayConfig(item);
+                      }}
+                      className="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition flex items-center space-x-1.5 cursor-pointer"
+                    >
+                      <FileCode size={12} />
+                      <span>查看配置</span>
+                    </button>
+
+                    {node.share_link && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onShowQR(item);
+                        }}
+                        className="px-3 py-1.5 rounded-md bg-sky-950/50 hover:bg-sky-900/60 border border-sky-800/50 text-xs font-medium text-sky-300 transition flex items-center space-x-1.5 cursor-pointer"
+                      >
+                        <QrCode size={12} />
+                        <span>扫码连接</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onDeploy(item);
+                      }}
+                      className="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 transition flex items-center space-x-1.5 cursor-pointer"
+                    >
+                      <Settings size={12} />
+                      <span>重新配置</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onUninstallXray(item);
+                      }}
+                      className="px-3 py-1.5 rounded-md bg-rose-950/30 hover:bg-rose-900/40 text-rose-300 border border-rose-800/40 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer ml-auto"
+                    >
+                      <Trash2 size={12} />
+                      <span>卸载扩展</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-slate-950/60 border border-dashed border-slate-800 rounded-lg p-4 text-center space-y-2.5">
+                  <ShieldCheck size={26} className="text-slate-600 mx-auto" />
+                  <div className="text-xs text-slate-300 font-medium">尚未部署 Xray 协议扩展</div>
+                  <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
+                    支持一键自动化部署 VLESS-Reality 传输协议与域名解析。
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onDeploy(item);
+                    }}
+                    className="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium transition cursor-pointer"
+                  >
+                    一键部署 Xray
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Agent Maintenance & Host Controls */}
+            <div>
+              <div className="text-xs font-semibold text-slate-300 mb-2">
+                探针维护与系统管理
+              </div>
+              <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between">
+                <div>
+                  <div className="text-xs font-medium text-white flex items-center space-x-1.5">
+                    <span>QY-Agent 客户端</span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-800 text-sky-400">
+                      v{stats?.agent_version || '2.0.2'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-400 mt-0.5">
+                    运行时间: {formatUptime(stats?.uptime_seconds ?? 0)}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onUpgradeAgent(item);
+                  }}
+                  className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 hover:text-white transition flex items-center space-x-1 cursor-pointer shrink-0"
+                >
+                  <ArrowUpCircle size={13} className="text-sky-400" />
+                  <span>更新探针</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Drawer Footer */}
+          <div className="p-4 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onEdit(item);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer"
+              >
+                <Edit2 size={12} />
+                <span>编辑主机</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onDelete(item);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-rose-950/30 hover:bg-rose-900/40 text-rose-300 border border-rose-800/40 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer"
+              >
+                <Trash2 size={12} />
+                <span>删除主机</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-medium transition cursor-pointer"
+            >
+              关闭
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

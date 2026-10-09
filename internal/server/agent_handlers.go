@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"qy-xray/internal/model"
 
@@ -140,6 +141,25 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 
 	// Update ProbeStats in manager and broadcast to WebSocket
 	s.probeManager.UpdateAgentStats(srv, report.Stats)
+
+	// Automated Agent Hot-Upgrade: If the connected node reports an agent version differing from server version,
+	// automatically dispatch an upgrade command so all VPS agents keep in sync without manual intervention.
+	if s.version != "" && report.Stats != nil && report.Stats.AgentVersion != "" && report.Stats.AgentVersion != s.version {
+		now := time.Now()
+		if val, ok := s.lastUpgradeAttempt.Load(srv.ID); !ok || now.Sub(val.(time.Time)) > 15*time.Minute {
+			s.lastUpgradeAttempt.Store(srv.ID, now)
+			go func(serverID, serverName, currentVer, targetVer string) {
+				time.Sleep(1500 * time.Millisecond) // slight delay to let initial connection settle
+				agentConn := s.agentHub.GetAgent(serverID)
+				if agentConn != nil {
+					fmt.Printf("🔄 [AutoUpgrade] 节点 %s (ID: %s) 运行的 Agent 版本 (v%s) 落后于服务端 (v%s)，自动下发热升级指令...\n",
+						serverName, serverID, currentVer, targetVer)
+					_ = agentConn.SendFrame(model.FrameUpgrade, 0, nil)
+				}
+			}(srv.ID, srv.Name, report.Stats.AgentVersion, s.version)
+		}
+	}
+
 	return srv, nil
 }
 
@@ -365,8 +385,10 @@ func (s *Server) handleAgentBinaryDownload(w http.ResponseWriter, r *http.Reques
 	// Possible binary search locations in container or local dev
 	candidatePaths := []string{
 		fmt.Sprintf("/app/agents/qy-agent-linux-%s", arch),
+		fmt.Sprintf("bin/dist/agents/qy-agent-linux-%s", arch),
 		fmt.Sprintf("bin/qy-agent-linux-%s", arch),
 		fmt.Sprintf("/app/bin/qy-agent-linux-%s", arch),
+		fmt.Sprintf("/data/agents/qy-agent-linux-%s", arch),
 		"/app/bin/qy-agent",
 		"/app/qy-agent",
 		"bin/qy-agent",
@@ -528,8 +550,7 @@ func (s *Server) handleUpgradeAgent(w http.ResponseWriter, r *http.Request, serv
 
 	agentConn := s.agentHub.GetAgent(serverID)
 	if agentConn != nil {
-		downloadURL := fmt.Sprintf("%s/api/v1/agent/bin/amd64", serverURL)
-		if err := agentConn.SendFrame(model.FrameUpgrade, 0, []byte(downloadURL)); err == nil {
+		if err := agentConn.SendFrame(model.FrameUpgrade, 0, nil); err == nil {
 			s.writeJSON(w, http.StatusOK, map[string]any{
 				"status":  "ok",
 				"mode":    "online",

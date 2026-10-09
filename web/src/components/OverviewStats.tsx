@@ -140,12 +140,12 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
               </p>
             </div>
           ) : (
-            <div>
-              <div className="text-base font-semibold text-slate-300">未部署节点</div>
-              <p className="text-[10px] text-slate-500 mt-1">
-                可在各主机卡片一键部署扩展服务
-              </p>
-            </div>
+              <div>
+                <div className="text-base font-semibold text-slate-300">未部署节点</div>
+                <p className="text-[10px] text-slate-500 mt-1">
+                  可在主机卡片或管理抽屉中部署
+                </p>
+              </div>
           )}
         </div>
       </div>

@@ -35,8 +35,8 @@ export const Header: React.FC<HeaderProps> = ({
           <div>
             <div className="flex items-center space-x-2">
               <h1 className="text-xl font-bold text-white tracking-tight font-sans">QY-XRAY</h1>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded font-medium bg-slate-800 text-sky-400 border border-slate-700" title="控制台版本: v2.0.1">
-                v2.0.1
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded font-medium bg-slate-800 text-sky-400 border border-slate-700" title="控制台版本: v2.0.2">
+                v2.0.2
               </span>
             </div>
             <div className="text-[11px] text-slate-400 flex items-center space-x-1.5">
@@ -82,7 +82,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={onRefresh}
             className="p-2 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition cursor-pointer"
-            title="手动刷新指标"
+            title="刷新数据"
           >
             <RefreshCw size={15} />
           </button>
@@ -92,7 +92,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={onOpenPortCheck}
               className="px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-300 hover:text-white transition flex items-center space-x-1.5 cursor-pointer"
-              title="IP 端口连通性检查与 TCPing"
+              title="端口连通性检查 (TCPing)"
             >
               <Network size={14} className="text-sky-400" />
               <span className="hidden sm:inline">端口检测</span>
@@ -103,6 +103,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={onOpenCloudflare}
             className="px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-300 hover:text-white transition flex items-center space-x-1.5 cursor-pointer"
+            title="Cloudflare DNS 自动化配置"
           >
             <Settings size={14} className="text-slate-400" />
             <span className="hidden sm:inline">Cloudflare DNS</span>
@@ -126,7 +127,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={onLogout}
             className="p-2 rounded-lg border border-slate-800 bg-slate-900 hover:bg-rose-500/10 hover:border-rose-500/30 text-slate-400 hover:text-rose-400 transition cursor-pointer"
-            title="退出控制台"
+            title="退出登录"
           >
             <LogOut size={15} />
           </button>

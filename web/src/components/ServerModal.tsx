@@ -138,12 +138,12 @@ export const ServerModal: React.FC<ServerModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-white">
-                {initialServer ? '编辑 VPS 节点' : '添加 VPS 监控节点'}
+                {initialServer ? '编辑主机' : '添加主机'}
               </h3>
               <p className="text-[11px] text-slate-400">
                 {initialServer
-                  ? '修改节点网络属性与基础配置'
-                  : '主流 C/S 客户端架构，命令行一键安装并自动注册'}
+                  ? '修改主机网络属性与基础配置'
+                  : '在目标 Linux VPS 执行安装命令，探针将自动完成注册接入'}
               </p>
             </div>
           </div>
@@ -198,7 +198,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               <div className="flex justify-between items-center text-slate-300">
                 <span className="font-medium flex items-center space-x-1.5">
                   <Terminal size={13} className="text-sky-400" />
-                  <span>Linux 原生安装命令 (一键运行)</span>
+                  <span>Linux 一键安装命令</span>
                 </span>
                 <button
                   type="button"
@@ -228,7 +228,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               <div className="flex justify-between items-center text-slate-300">
                 <span className="font-medium flex items-center space-x-1.5">
                   <Terminal size={13} className="text-emerald-400" />
-                  <span>Docker 容器运行命令 (可选)</span>
+                  <span>Docker 运行命令 (可选)</span>
                 </span>
                 <button
                   type="button"
@@ -257,7 +257,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
             <div className="p-3 bg-slate-950 border border-slate-800 rounded-lg flex items-center justify-between text-slate-300 text-xs">
               <div className="flex items-center space-x-2">
                 <Radio size={14} className="text-emerald-400 shrink-0" />
-                <span>正在等待客户端上线... 运行上方命令后节点将自动出现在列表。</span>
+                <span>等待探针上线... 运行上方命令后主机将自动注册接入。</span>
               </div>
               <button
                 type="button"
@@ -265,9 +265,9 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   onSuccess();
                   onClose();
                 }}
-                className="text-[11px] font-semibold text-slate-400 hover:text-white underline cursor-pointer"
+                className="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer"
               >
-                完成关闭
+                完成
               </button>
             </div>
           </div>
@@ -288,7 +288,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
 
             <div>
               <label className="block text-slate-300 font-medium mb-1">
-                主机 IP / 通信地址 <span className="text-slate-500 font-normal">(由 Agent 自动上报探测)</span>
+                主机通信地址 <span className="text-slate-500 font-normal">(由探针自动上报)</span>
               </label>
               <div className="w-full bg-slate-950/70 border border-slate-800/80 rounded-lg px-3 py-2 text-slate-400 font-mono select-all">
                 {initialServer.host}

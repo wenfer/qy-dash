@@ -21,31 +21,46 @@ func NewIPQualityTester() *IPQualityTester {
 const qualityTestScript = `#!/bin/sh
 export LC_ALL=C
 
-# 1. Cloudflare Trace
-CF_TRACE=$(curl -s --max-time 5 "https://www.cloudflare.com/cdn-cgi/trace" 2>/dev/null)
+TMPDIR=$(mktemp -d 2>/dev/null || mktemp -d -t 'qy_qtest' 2>/dev/null || (mkdir -p /tmp/qy_qtest_$$ && echo /tmp/qy_qtest_$$))
+
+# Run all network probes concurrently in background subshells
+(curl -s --connect-timeout 2 --max-time 4 "https://www.cloudflare.com/cdn-cgi/trace" > "$TMPDIR/cf_trace" 2>/dev/null) &
+(curl -s --connect-timeout 2 --max-time 4 "http://ip-api.com/json/?fields=status,country,countryCode,regionName,city,isp,as,query,hosting" > "$TMPDIR/ip_api" 2>/dev/null) &
+(curl -sI --connect-timeout 2 --max-time 4 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" "https://www.google.com" > "$TMPDIR/g_head" 2>/dev/null) &
+(curl -sL --connect-timeout 2 --max-time 5 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" "https://www.youtube.com/premium" > "$TMPDIR/yt_body" 2>/dev/null) &
+(curl -s --connect-timeout 2 --max-time 4 "https://api.openai.com/v1/models" > "$TMPDIR/oai_resp" 2>/dev/null) &
+(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 2 --max-time 4 "https://www.netflix.com/title/81280792" > "$TMPDIR/nf_res" 2>/dev/null) &
+(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 2 --max-time 4 "https://www.netflix.com/title/80018499" > "$TMPDIR/nf_orig" 2>/dev/null) &
+(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 2 --max-time 4 "https://www.disneyplus.com" > "$TMPDIR/dp_res" 2>/dev/null) &
+
+# Wait for all background probes to finish
+wait
+
+# Parse Cloudflare Trace
+CF_TRACE=$(cat "$TMPDIR/cf_trace" 2>/dev/null)
 CF_IP=$(echo "$CF_TRACE" | grep "^ip=" | cut -d= -f2)
 CF_COLO=$(echo "$CF_TRACE" | grep "^colo=" | cut -d= -f2)
 CF_LOC=$(echo "$CF_TRACE" | grep "^loc=" | cut -d= -f2)
 CF_WARP=$(echo "$CF_TRACE" | grep "^warp=" | cut -d= -f2)
 [ -z "$CF_WARP" ] && CF_WARP="off"
 
-# 2. IP-API (IP Geo & Hosting Type)
-IP_API_RAW=$(curl -s --max-time 5 "http://ip-api.com/json/?fields=status,country,countryCode,regionName,city,isp,as,query,hosting" 2>/dev/null)
+# Parse IP-API
+IP_API_RAW=$(cat "$TMPDIR/ip_api" 2>/dev/null)
 
-# 3. Google Redirect Location
-G_HEAD=$(curl -sI --max-time 5 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" "https://www.google.com" 2>/dev/null)
+# Parse Google Location
+G_HEAD=$(cat "$TMPDIR/g_head" 2>/dev/null)
 G_LOC=$(echo "$G_HEAD" | grep -i "^location:" | awk '{print $2}' | tr -d '\r\n')
 
-# 4. YouTube Premium & GL Region
-YT_BODY=$(curl -sL --max-time 5 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" "https://www.youtube.com/premium" 2>/dev/null)
+# Parse YouTube
+YT_BODY=$(cat "$TMPDIR/yt_body" 2>/dev/null)
 YT_GL=$(echo "$YT_BODY" | grep -oE '("INNERTUBE_CONTEXT_GL":"[A-Z]{2}"|"countryCode":"[A-Z]{2}"|"GL":"[A-Z]{2}")' | head -n 1 | cut -d'"' -f4)
 YT_NOT_AVAIL=0
 if echo "$YT_BODY" | grep -qE -i "not available in your country|在您所在的国家/地区尚未推出"; then
     YT_NOT_AVAIL=1
 fi
 
-# 5. OpenAI / ChatGPT Check
-OAI_RESP=$(curl -s --max-time 5 "https://api.openai.com/v1/models" 2>/dev/null)
+# Parse OpenAI
+OAI_RESP=$(cat "$TMPDIR/oai_resp" 2>/dev/null)
 OAI_UNSUPPORTED=0
 OAI_AUTH_ERR=0
 if echo "$OAI_RESP" | grep -qE "unsupported_country|Country, region, or territory not supported"; then
@@ -54,12 +69,13 @@ elif echo "$OAI_RESP" | grep -qE "invalid_request_error|You didn't provide an AP
     OAI_AUTH_ERR=1
 fi
 
-# 6. Netflix Check
-NF_RES=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "https://www.netflix.com/title/81280792" 2>/dev/null)
-NF_ORIG=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "https://www.netflix.com/title/80018499" 2>/dev/null)
+# Parse Streaming Codes
+NF_RES=$(cat "$TMPDIR/nf_res" 2>/dev/null)
+NF_ORIG=$(cat "$TMPDIR/nf_orig" 2>/dev/null)
+DP_RES=$(cat "$TMPDIR/dp_res" 2>/dev/null)
 
-# 7. Disney+ Check
-DP_RES=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "https://www.disneyplus.com" 2>/dev/null)
+# Clean up tempdir
+rm -rf "$TMPDIR" 2>/dev/null
 
 echo "===BEGIN_RESULT==="
 echo "CF_IP=$CF_IP"

@@ -18,6 +18,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
 }) => {
   const [token, setToken] = useState('');
   const [domain, setDomain] = useState('');
+  const [zoneId, setZoneId] = useState('');
   const [saving, setSaving] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState<CloudflareTokenVerifyResult | null>(null);
@@ -28,10 +29,12 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
   useEffect(() => {
     if (initialConfig) {
       setToken(initialConfig.api_token || '');
-      setDomain(initialConfig.domain || '');
+      setDomain(initialConfig.domain || initialConfig.zone_name || '');
+      setZoneId(initialConfig.zone_id || '');
     } else {
       setToken('');
       setDomain('');
+      setZoneId('');
     }
     setVerifyResult(null);
     setStatusMsg(null);
@@ -62,8 +65,12 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
       setVerifyResult(data);
 
       if (data.valid) {
+        if (data.zone_id) {
+          setZoneId(data.zone_id);
+        }
         if (!domain.trim() && data.zones && data.zones.length === 1) {
           setDomain(data.zones[0].name);
+          setZoneId(data.zones[0].id);
         }
       }
     } catch (err: any) {
@@ -88,6 +95,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
         body: JSON.stringify({
           api_token: token.trim(),
           domain: domain.trim(),
+          zone_id: zoneId.trim(),
         }),
       });
 
@@ -98,16 +106,19 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
 
       const updatedCfg: CloudflareConfig = {
         api_token: token.trim(),
-        zone_id: data.zone_id || '',
-        zone_name: domain.trim(),
-        domain: domain.trim(),
+        zone_id: data.zone_id || zoneId.trim() || '',
+        zone_name: data.zone_name || domain.trim(),
+        domain: data.domain || domain.trim(),
       };
 
       setStatusMsg({
         type: 'success',
-        text: `配置保存成功！已关联 Zone ID: ${data.zone_id || '成功'}`,
+        text: `配置保存成功！已关联 Zone: ${data.zone_id || zoneId.trim() || domain.trim() || '已生效'}`,
       });
       onSuccess(updatedCfg);
+      setTimeout(() => {
+        onClose();
+      }, 1000);
     } catch (err: any) {
       setStatusMsg({
         type: 'error',
@@ -173,7 +184,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                 ) : (
                   <>
                     <ShieldCheck size={12} className="shrink-0" />
-                    <span>验证有效性</span>
+                    <span>验证 Token</span>
                   </>
                 )}
               </button>
@@ -250,7 +261,10 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                           <button
                             key={z.id}
                             type="button"
-                            onClick={() => setDomain(z.name)}
+                            onClick={() => {
+                              setDomain(z.name);
+                              setZoneId(z.id);
+                            }}
                             className={`px-2 py-0.5 rounded text-[11px] font-mono border transition cursor-pointer ${
                               domain === z.name
                                 ? 'bg-sky-500/20 border-sky-500 text-sky-300'
@@ -307,36 +321,48 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-sky-500"
             />
             <p className="text-[10px] text-slate-500 mt-1">
-              在此主域名下自动化下发 VPS 节点的 A / AAAA 直连解析记录
+              用于节点自动生成解析并绑定子域名 (Proxied=false)
+            </p>
+          </div>
+
+          {/* Zone ID Input (Optional/Auto-detected) */}
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-slate-300 font-medium">
+                Zone ID (区域 ID)
+              </label>
+              <span className="text-[10px] text-slate-500">
+                {zoneId ? '已自动获取 / 填充' : '选填，系统通常自动检索'}
+              </span>
+            </div>
+            <input
+              type="text"
+              placeholder="例如: 023e105f4ecef8ad9ca31a8372d0c353 (可选)"
+              value={zoneId}
+              onChange={(e) => setZoneId(e.target.value)}
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-sky-500 text-xs"
+            />
+            <p className="text-[10px] text-slate-500 mt-1">
+              若 Token 仅具备 DNS 编辑而未开放全局区域读取权限，可在此直接填入对应域名的 Zone ID
             </p>
           </div>
 
           {/* Modal Actions */}
-          <div className="flex items-center justify-between pt-3 border-t border-slate-800">
+          <div className="flex items-center justify-end space-x-2.5 pt-3 border-t border-slate-800">
             <button
               type="button"
-              onClick={handleVerify}
-              disabled={verifying}
-              className="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-medium transition cursor-pointer disabled:opacity-50"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition cursor-pointer"
             >
-              {verifying ? '正在检测...' : '测试当前 Token'}
+              取消
             </button>
-            <div className="flex space-x-2.5">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition cursor-pointer"
-              >
-                关闭
-              </button>
-              <button
-                type="submit"
-                disabled={saving || verifying}
-                className="px-5 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-medium transition cursor-pointer shadow-sm"
-              >
-                {saving ? '正在保存...' : '验证并保存'}
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={saving || verifying}
+              className="px-5 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-medium transition cursor-pointer shadow-sm"
+            >
+              {saving ? '正在保存...' : '保存配置'}
+            </button>
           </div>
         </form>
       </div>
