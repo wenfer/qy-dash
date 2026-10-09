@@ -10,9 +10,81 @@ import {
   Layers,
   ArrowRight,
   Server as ServerIcon,
+  Globe,
+  Tag,
 } from 'lucide-react';
 import { ServerWithStats, ConnectivityCheckResponse, PortCheckResult } from '../types';
 import { checkServerConnectivity, checkNetworkConnectivity } from '../utils/api';
+
+export interface HostTarget {
+  id: string;
+  type: 'domain' | 'ipv4' | 'ipv6' | 'host';
+  label: string;
+  host: string;
+  description?: string;
+}
+
+export const getAvailableTargets = (item: ServerWithStats | null): HostTarget[] => {
+  if (!item) return [];
+  const targets: HostTarget[] = [];
+  const seen = new Set<string>();
+
+  // 1. Xray 节点绑定的域名 (若已部署配置)
+  const domain = item.node?.domain?.trim();
+  if (domain && !seen.has(domain.toLowerCase())) {
+    seen.add(domain.toLowerCase());
+    targets.push({
+      id: 'domain',
+      type: 'domain',
+      label: 'Xray 域名',
+      host: domain,
+      description: 'Reality 节点绑定的公网解析域名',
+    });
+  }
+
+  // 2. 节点检测到的公网 IPv4
+  const v4 = item.server.detected_ipv4?.trim();
+  if (v4 && !seen.has(v4.toLowerCase())) {
+    seen.add(v4.toLowerCase());
+    targets.push({
+      id: 'ipv4',
+      type: 'ipv4',
+      label: '公网 IPv4',
+      host: v4,
+      description: '节点探针探测到的公网 IPv4 地址',
+    });
+  }
+
+  // 3. 节点检测到的公网 IPv6
+  const v6 = item.server.detected_ipv6?.trim();
+  if (v6 && !seen.has(v6.toLowerCase())) {
+    seen.add(v6.toLowerCase());
+    targets.push({
+      id: 'ipv6',
+      type: 'ipv6',
+      label: '公网 IPv6',
+      host: v6,
+      description: '节点探针探测到的公网 IPv6 地址',
+    });
+  }
+
+  // 4. 主机地址 (server.host，如果与上述不同)
+  const host = item.server.host?.trim();
+  if (host && !seen.has(host.toLowerCase())) {
+    seen.add(host.toLowerCase());
+    const isV6 = host.includes(':');
+    const isV4 = /^\d+\.\d+\.\d+\.\d+$/.test(host);
+    targets.push({
+      id: 'host',
+      type: isV6 ? 'ipv6' : isV4 ? 'ipv4' : 'host',
+      label: isV6 ? '主机 IPv6' : isV4 ? '主机 IPv4' : '主机地址',
+      host: host,
+      description: '注册节点时填写的初始主机地址',
+    });
+  }
+
+  return targets;
+};
 
 interface PortCheckModalProps {
   isOpen: boolean;
@@ -31,6 +103,10 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
   const [timeoutMs, setTimeoutMs] = useState(2500);
   const [checkLocal, setCheckLocal] = useState(true);
 
+  const [availableTargets, setAvailableTargets] = useState<HostTarget[]>([]);
+  const [batchResults, setBatchResults] = useState<Record<string, ConnectivityCheckResponse>>({});
+  const [batchLoading, setBatchLoading] = useState(false);
+
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<ConnectivityCheckResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,13 +115,28 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
     if (!isOpen) {
       setResult(null);
       setError(null);
+      setBatchResults({});
+      setAvailableTargets([]);
       return;
     }
 
     if (serverItem) {
       setActiveTab('server');
-      setTargetHost(serverItem.server.host || '');
-      // Assemble default recommended port list
+      const targets = getAvailableTargets(serverItem);
+      setAvailableTargets(targets);
+      setBatchResults({});
+
+      // 智能选取首选目标：优先 Xray 绑定的域名，其次公网 IPv4，其次公网 IPv6 或 Host
+      let preferredHost = serverItem.server.host || '';
+      if (targets.length > 0) {
+        const domainTarget = targets.find((t) => t.type === 'domain');
+        const v4Target = targets.find((t) => t.type === 'ipv4');
+        const v6Target = targets.find((t) => t.type === 'ipv6');
+        preferredHost = domainTarget ? domainTarget.host : v4Target ? v4Target.host : v6Target ? v6Target.host : targets[0].host;
+      }
+      setTargetHost(preferredHost);
+
+      // 组装推荐测试端口：SSH端口、Xray监听端口、80、443
       const defaultPorts: number[] = [];
       const sshP = serverItem.server.ssh_port || 22;
       defaultPorts.push(sshP);
@@ -56,14 +147,52 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
       if (!defaultPorts.includes(443)) defaultPorts.push(443);
 
       setPortsInput(defaultPorts.join(', '));
-      // Auto run first check when opened
-      handleRunCheck(serverItem.server.host, defaultPorts.join(', '), true);
+      // 开启时自动运行首选目标检查
+      handleRunCheck(preferredHost, defaultPorts.join(', '), true);
     } else {
       setActiveTab('custom');
       setTargetHost('');
+      setAvailableTargets([]);
+      setBatchResults({});
       setPortsInput('80, 443, 22');
     }
   }, [isOpen, serverItem]);
+
+  const handleCheckAllTargets = async () => {
+    if (!serverItem || availableTargets.length === 0) return;
+    const finalPorts = portsInput.trim();
+    if (!finalPorts) {
+      setError('请输入待检测的端口列表');
+      return;
+    }
+    setBatchLoading(true);
+    setError(null);
+    const resultsMap: Record<string, ConnectivityCheckResponse> = {};
+    try {
+      for (const t of availableTargets) {
+        try {
+          const data = await checkServerConnectivity(serverItem.server.id, {
+            target_host: t.host,
+            ports: finalPorts,
+            timeout_ms: timeoutMs,
+            check_local: checkLocal,
+          });
+          resultsMap[t.host] = data;
+        } catch {
+          // ignore single target error in batch
+        }
+      }
+      setBatchResults(resultsMap);
+      if (resultsMap[targetHost]) {
+        setResult(resultsMap[targetHost]);
+      } else if (availableTargets[0] && resultsMap[availableTargets[0].host]) {
+        setTargetHost(availableTargets[0].host);
+        setResult(resultsMap[availableTargets[0].host]);
+      }
+    } finally {
+      setBatchLoading(false);
+    }
+  };
 
   const handleRunCheck = async (
     hostToTest?: string,
@@ -152,9 +281,17 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
             <button
               onClick={() => {
                 setActiveTab('server');
-                setTargetHost(serverItem.server.host);
+                if (availableTargets.length > 0) {
+                  const domainTarget = availableTargets.find((t) => t.type === 'domain');
+                  const v4Target = availableTargets.find((t) => t.type === 'ipv4');
+                  const v6Target = availableTargets.find((t) => t.type === 'ipv6');
+                  const pHost = domainTarget ? domainTarget.host : v4Target ? v4Target.host : v6Target ? v6Target.host : availableTargets[0].host;
+                  setTargetHost(pHost);
+                } else {
+                  setTargetHost(serverItem.server.host);
+                }
               }}
-              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 ${
+              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'server'
                   ? 'border-sky-500 text-sky-400'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -165,7 +302,7 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
             </button>
             <button
               onClick={() => setActiveTab('custom')}
-              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 ${
+              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'custom'
                   ? 'border-sky-500 text-sky-400'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -180,10 +317,23 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
         {/* Control Form */}
         <div className="px-6 py-4 bg-slate-950/30 border-b border-slate-800/80 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-2 space-y-1">
-              <label className="text-[11px] font-medium text-slate-400 block">
-                {activeTab === 'server' ? '目标主机 (IP / 域名)' : '自定义目标 IP / 域名'}
-              </label>
+            <div className="sm:col-span-2 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-medium text-slate-400 block">
+                  {activeTab === 'server' ? '目标主机 (IP / 域名)' : '自定义目标 IP / 域名'}
+                </label>
+                {activeTab === 'server' && availableTargets.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={handleCheckAllTargets}
+                    disabled={loading || batchLoading}
+                    className="text-[11px] text-sky-400 hover:text-sky-300 font-medium px-2 py-0.5 rounded bg-sky-950/50 border border-sky-800/60 transition cursor-pointer disabled:opacity-50 flex items-center space-x-1"
+                  >
+                    {batchLoading && <RotateCw size={11} className="animate-spin" />}
+                    <span>{batchLoading ? '正在测试全部地址...' : `一键测试该节点全部地址 (${availableTargets.length})`}</span>
+                  </button>
+                )}
+              </div>
               <input
                 type="text"
                 value={targetHost}
@@ -191,6 +341,44 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
                 placeholder="例如 1.2.3.4 或 example.com"
                 className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500 transition"
               />
+
+              {activeTab === 'server' && availableTargets.length > 0 && (
+                <div className="pt-0.5 space-y-1">
+                  <div className="flex flex-wrap gap-1.5">
+                    {availableTargets.map((t) => {
+                      const isSelected = targetHost.trim() === t.host.trim();
+                      return (
+                        <button
+                          key={t.id + t.host}
+                          type="button"
+                          onClick={() => {
+                            setTargetHost(t.host);
+                            handleRunCheck(t.host);
+                          }}
+                          title={t.description}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-mono border transition flex items-center space-x-1.5 cursor-pointer ${
+                            isSelected
+                              ? 'bg-sky-500/15 border-sky-500/80 text-sky-300 font-semibold shadow-sm'
+                              : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                              t.type === 'domain'
+                                ? 'bg-amber-400'
+                                : t.type === 'ipv4'
+                                ? 'bg-emerald-400'
+                                : 'bg-sky-400'
+                            }`}
+                          />
+                          <span className="font-sans font-normal text-slate-400">{t.label}:</span>
+                          <span className="truncate max-w-[200px]">{t.host}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
             <div className="space-y-1">
               <label className="text-[11px] font-medium text-slate-400 block">单端口超时</label>
@@ -288,15 +476,61 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
 
           {!loading && result && (
             <>
+              {/* Batch results switcher if multiple targets have results */}
+              {Object.keys(batchResults).length > 1 && (
+                <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-lg bg-slate-950/80 border border-slate-800 text-xs">
+                  <span className="text-[11px] text-slate-400 font-medium mr-1">多地址诊断报告:</span>
+                  {availableTargets.map((t) => {
+                    const r = batchResults[t.host];
+                    if (!r) return null;
+                    const isCurrent = (result?.target_host || targetHost).trim() === t.host.trim();
+                    const openCount = r.results.filter((p) => p.status === 'open').length;
+                    return (
+                      <button
+                        key={t.host}
+                        type="button"
+                        onClick={() => {
+                          setTargetHost(t.host);
+                          setResult(r);
+                        }}
+                        className={`px-2.5 py-1 rounded text-[11px] font-mono border transition flex items-center space-x-1.5 cursor-pointer ${
+                          isCurrent
+                            ? 'bg-sky-500/20 border-sky-500 text-sky-300 font-medium'
+                            : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${
+                          t.type === 'domain' ? 'bg-amber-400' : t.type === 'ipv4' ? 'bg-emerald-400' : 'bg-sky-400'
+                        }`} />
+                        <span>{t.label}:</span>
+                        <span className={`px-1 py-0.2 rounded text-[10px] ${openCount > 0 ? 'bg-emerald-950/60 text-emerald-400 font-bold' : 'bg-slate-800 text-slate-400'}`}>
+                          {openCount}/{r.results.length} 开放
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               {/* Summary Bar */}
               <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-300 flex items-center justify-between">
                 <div className="flex items-center space-x-2">
                   <Activity size={14} className="text-sky-400" />
                   <span className="font-medium text-slate-200">{result.summary}</span>
                 </div>
-                <span className="text-[11px] font-mono text-slate-400">
-                  目标: {result.target_host}
-                </span>
+                <div className="flex items-center space-x-2 text-[11px] font-mono text-slate-400">
+                  {(() => {
+                    const matched = availableTargets.find(
+                      (t) => t.host.trim() === result.target_host.trim()
+                    );
+                    return matched ? (
+                      <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[10px] font-sans">
+                        {matched.label}
+                      </span>
+                    ) : null;
+                  })()}
+                  <span>目标: {result.target_host}</span>
+                </div>
               </div>
 
               {/* Port Result Cards */}

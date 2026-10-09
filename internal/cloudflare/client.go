@@ -257,6 +257,15 @@ func (c *Client) SyncDualStackRecord(
 	shouldHaveV4 := isV4Valid && (netType == model.NetworkTypeIPv4Only || netType == model.NetworkTypeDualStack || netType == model.NetworkTypeIPv4NAT || netType == "")
 	shouldHaveV6 := isV6Valid && (netType == model.NetworkTypeIPv6Only || netType == model.NetworkTypeDualStack || netType == "")
 
+	// Graceful fallback: If only one valid IP stack is available, ensure that stack is synced regardless of netType mismatch
+	if !shouldHaveV4 && !shouldHaveV6 {
+		if isV4Valid {
+			shouldHaveV4 = true
+		} else if isV6Valid {
+			shouldHaveV6 = true
+		}
+	}
+
 	// If neither has a valid IP, return informative error
 	if !shouldHaveV4 && !shouldHaveV6 {
 		return nil, fmt.Errorf("未能检测到有效的公网 IPv4 或 IPv6 地址 (输入 IPv4: %q, IPv6: %q)，无法创建 Cloudflare DNS 解析记录", ipv4, ipv6)

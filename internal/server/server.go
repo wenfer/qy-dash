@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"strconv"
@@ -394,32 +395,95 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		return
 	}
 
-	// Optional Cloudflare DNS auto-bind
-	var cfV4, cfV6 string
-	if req.AutoBindCF && req.Subdomain != "" {
-		cf, _ := s.settingsRepo.GetCloudflare(s.crypto)
-		if cf != nil && cf.APIToken != "" && cf.ZoneID != "" {
-			cfClient, err := cloudflare.NewClient(cf.APIToken)
-			if err == nil {
-				v4 := srv.ResolvedIPv4()
-				v6 := srv.ResolvedIPv6()
-				res, err := cfClient.SyncDualStackRecord(ctx, cf.ZoneID, req.Subdomain, v4, v6, srv.NetworkType)
-				if err != nil {
-					s.writeError(w, http.StatusInternalServerError, "Cloudflare DNS 同步失败: "+err.Error())
-					return
-				}
-				cfV4 = res.RecordIDV4
-				cfV6 = res.RecordIDV6
-			}
-		}
-	}
-
 	var deployLogs []string
 	var logMu sync.Mutex
 	logFunc := func(msg string) {
 		logMu.Lock()
 		deployLogs = append(deployLogs, msg)
 		logMu.Unlock()
+	}
+
+	// Optional Cloudflare DNS auto-bind
+	var cfV4, cfV6 string
+	if req.AutoBindCF && req.Subdomain != "" {
+		logFunc(fmt.Sprintf("[DNS] 准备为子域名 %s 同步 Cloudflare 解析记录...", req.Subdomain))
+		cf, err := s.settingsRepo.GetCloudflare(s.crypto)
+		if err != nil || cf == nil || strings.TrimSpace(cf.APIToken) == "" {
+			errMsg := "系统尚未配置有效的 Cloudflare API Token，无法为该节点自动绑定域名。请前往系统右上角完成 Cloudflare 绑定，或取消勾选自动同步"
+			logFunc("[DNS] ✖ 部署失败: " + errMsg)
+			s.lastDeployLogs.Store(serverID, deployLogs)
+			s.writeJSON(w, http.StatusBadRequest, map[string]any{
+				"error": errMsg,
+				"logs":  deployLogs,
+			})
+			return
+		}
+
+		cfClient, err := cloudflare.NewClient(cf.APIToken)
+		if err != nil {
+			errMsg := "初始化 Cloudflare API 客户端失败: " + err.Error()
+			logFunc("[DNS] ✖ 部署失败: " + errMsg)
+			s.lastDeployLogs.Store(serverID, deployLogs)
+			s.writeJSON(w, http.StatusBadRequest, map[string]any{
+				"error": errMsg,
+				"logs":  deployLogs,
+			})
+			return
+		}
+
+		// Dynamically resolve matching zone ID (subdomain exact zone -> parent zone -> stored zone)
+		targetZoneID := cf.ZoneID
+		resolvedZoneID, zoneName, err := cfClient.ResolveZoneID(ctx, req.Subdomain, targetZoneID)
+		if err != nil && cf.Domain != "" {
+			resolvedZoneID, zoneName, err = cfClient.ResolveZoneID(ctx, cf.Domain, targetZoneID)
+		}
+		if err != nil {
+			errMsg := "未能定位子域名 " + req.Subdomain + " 对应的 Cloudflare Zone: " + err.Error()
+			logFunc("[DNS] ✖ 部署失败: " + errMsg)
+			s.lastDeployLogs.Store(serverID, deployLogs)
+			s.writeJSON(w, http.StatusBadRequest, map[string]any{
+				"error": errMsg,
+				"logs":  deployLogs,
+			})
+			return
+		}
+		targetZoneID = resolvedZoneID
+		logFunc(fmt.Sprintf("  [DNS] 成功匹配 Cloudflare Zone: %s (Zone ID: %s)", zoneName, targetZoneID))
+
+		v4 := srv.ResolvedIPv4()
+		v6 := srv.ResolvedIPv6()
+		if v4 == "" && v6 == "" && srv.Host != "" {
+			if ips, err := net.LookupIP(srv.Host); err == nil && len(ips) > 0 {
+				for _, ip := range ips {
+					if ip.To4() != nil && v4 == "" {
+						v4 = ip.String()
+					} else if ip.To4() == nil && v6 == "" {
+						v6 = ip.String()
+					}
+				}
+			}
+		}
+
+		logFunc(fmt.Sprintf("  [DNS] 节点网络类型: %s (IPv4: %s, IPv6: %s)", srv.NetworkType, v4, v6))
+		res, err := cfClient.SyncDualStackRecord(ctx, targetZoneID, req.Subdomain, v4, v6, srv.NetworkType)
+		if err != nil {
+			errMsg := "Cloudflare DNS 同步失败: " + err.Error()
+			logFunc("[DNS] ✖ 部署失败: " + errMsg)
+			s.lastDeployLogs.Store(serverID, deployLogs)
+			s.writeJSON(w, http.StatusInternalServerError, map[string]any{
+				"error": errMsg,
+				"logs":  deployLogs,
+			})
+			return
+		}
+		cfV4 = res.RecordIDV4
+		cfV6 = res.RecordIDV6
+		if cfV4 != "" {
+			logFunc(fmt.Sprintf("  [DNS] ✔ 成功同步 A 记录 (IPv4: %s, Record ID: %s)", v4, cfV4))
+		}
+		if cfV6 != "" {
+			logFunc(fmt.Sprintf("  [DNS] ✔ 成功同步 AAAA 记录 (IPv6: %s, Record ID: %s)", v6, cfV6))
+		}
 	}
 
 	deployRes, err := s.deployer.Deploy(ctx, xray.DeployOptions{

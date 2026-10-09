@@ -271,17 +271,29 @@ export const DeployModal: React.FC<DeployModalProps> = ({
               />
             </div>
 
-            <div className="flex items-center space-x-2 pt-1">
-              <input
-                type="checkbox"
-                id="autoCF"
-                checked={autoCF}
-                onChange={(e) => setAutoCF(e.target.checked)}
-                className="w-4 h-4 rounded text-sky-500 bg-slate-950 border-slate-800 focus:ring-0"
-              />
-              <label htmlFor="autoCF" className="text-slate-300 text-xs cursor-pointer">
-                自动在 Cloudflare 同步解析记录 (A / AAAA 直连)
-              </label>
+            <div className="space-y-1 pt-1">
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="autoCF"
+                  checked={autoCF}
+                  onChange={(e) => setAutoCF(e.target.checked)}
+                  className="w-4 h-4 rounded text-sky-500 bg-slate-950 border-slate-800 focus:ring-0"
+                />
+                <label htmlFor="autoCF" className="text-slate-300 text-xs cursor-pointer">
+                  自动在 Cloudflare 同步解析记录 (A / AAAA 直连)
+                </label>
+              </div>
+              {autoCF && !cfConfig?.domain && (
+                <p className="text-[11px] text-amber-400/90 pl-6">
+                  未检测到全局 Cloudflare 凭证。若需自动同步解析，请先在控制台右上角完成 Cloudflare 配置，或取消勾选后手动解析。
+                </p>
+              )}
+              {autoCF && cfConfig?.domain && (
+                <p className="text-[11px] text-slate-400 pl-6">
+                  已关联 Cloudflare 域名: <span className="font-mono text-slate-300">{cfConfig.domain}</span>，部署时将自动同步 A / AAAA 记录。
+                </p>
+              )}
             </div>
 
             <button
