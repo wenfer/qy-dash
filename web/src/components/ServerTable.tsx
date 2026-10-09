@@ -26,6 +26,7 @@ import {
   Globe,
   Activity,
   SlidersHorizontal,
+  FileText,
 } from 'lucide-react';
 
 interface ServerTableProps {
@@ -41,6 +42,7 @@ interface ServerTableProps {
   onUpgradeAgent: (item: ServerWithStats) => void;
   onCheckIPQuality?: (item: ServerWithStats) => void;
   onCheckPortConnectivity?: (item: ServerWithStats) => void;
+  onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'deploy' | 'agent' | 'system') => void;
   onOpenDrawer: (item: ServerWithStats) => void;
 }
 
@@ -57,6 +59,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   onUpgradeAgent,
   onCheckIPQuality,
   onCheckPortConnectivity,
+  onOpenLogs,
   onOpenDrawer,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -249,6 +252,17 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                       >
                         <SquareTerminal size={14} />
                       </button>
+
+                      {/* Log Viewer Trigger */}
+                      {onOpenLogs && (
+                        <button
+                          onClick={() => onOpenLogs(item, node ? 'xray' : 'deploy')}
+                          className="p-1.5 text-slate-300 hover:text-sky-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+                          title="查看节点服务与部署日志"
+                        >
+                          <FileText size={14} />
+                        </button>
+                      )}
 
                       {/* Xray Quick Actions */}
                       {node ? (

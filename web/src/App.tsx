@@ -14,6 +14,7 @@ import { XrayConfigModal } from './components/XrayConfigModal';
 import { IPQualityModal } from './components/IPQualityModal';
 import { PortCheckModal } from './components/PortCheckModal';
 import { ServerDrawer } from './components/ServerDrawer';
+import { ServerLogModal } from './components/ServerLogModal';
 import { APP_VERSION } from './version';
 import { apiFetch, getWsUrl, checkAuth, logout } from './utils/api';
 import {
@@ -82,6 +83,16 @@ export const App: React.FC = () => {
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerItem, setDrawerItem] = useState<ServerWithStats | null>(null);
+
+  const [logModalOpen, setLogModalOpen] = useState(false);
+  const [logItem, setLogItem] = useState<ServerWithStats | null>(null);
+  const [logInitialTab, setLogInitialTab] = useState<'xray' | 'deploy' | 'agent' | 'system'>('xray');
+
+  const handleOpenLogs = (item: ServerWithStats, tab: 'xray' | 'deploy' | 'agent' | 'system' = 'xray') => {
+    setLogItem(item);
+    setLogInitialTab(tab);
+    setLogModalOpen(true);
+  };
 
   // Check auth status on mount
   useEffect(() => {
@@ -557,6 +568,7 @@ export const App: React.FC = () => {
                 onUpgradeAgent={handleUpgradeAgent}
                 onCheckIPQuality={handleCheckIPQuality}
                 onCheckPortConnectivity={handleCheckPortConnectivity}
+                onOpenLogs={handleOpenLogs}
                 onOpenDrawer={handleOpenDrawer}
               />
             ))}
@@ -575,6 +587,7 @@ export const App: React.FC = () => {
             onUpgradeAgent={handleUpgradeAgent}
             onCheckIPQuality={handleCheckIPQuality}
             onCheckPortConnectivity={handleCheckPortConnectivity}
+            onOpenLogs={handleOpenLogs}
             onOpenDrawer={handleOpenDrawer}
           />
         )}
@@ -621,6 +634,7 @@ export const App: React.FC = () => {
         onSuccess={fetchAllData}
         item={deployingItem}
         cfConfig={cfConfig}
+        onOpenLogs={handleOpenLogs}
       />
 
       <QRCodeModal
@@ -759,8 +773,20 @@ export const App: React.FC = () => {
         onToggleXray={handleToggleXray}
         onUninstallXray={handleUninstallXray}
         onUpgradeAgent={handleUpgradeAgent}
+        onOpenLogs={handleOpenLogs}
         onEdit={handleEdit}
         onDelete={handleDelete}
+      />
+
+      {/* Node Service & Deployment Logs Modal */}
+      <ServerLogModal
+        isOpen={logModalOpen}
+        onClose={() => {
+          setLogModalOpen(false);
+          setLogItem(null);
+        }}
+        item={logItem ? servers.find((s) => s.server.id === logItem.server.id) || logItem : null}
+        initialTab={logInitialTab}
       />
     </div>
   );

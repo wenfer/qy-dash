@@ -598,6 +598,65 @@ func TestConnectivityCheckEndpoints(t *testing.T) {
 	}
 }
 
+func TestServerLogs(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	handler := srv.Router()
+
+	loginPayload, _ := json.Marshal(map[string]string{"username": "admin", "password": "admin123"})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(loginPayload))
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("login failed: %d", w.Code)
+	}
+	var loginResp struct {
+		Token string `json:"token"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &loginResp)
+	token := loginResp.Token
+
+	// Create test server
+	serverRecord := &model.Server{
+		ID:          "srv-logs-test",
+		Name:        "Log Test Node",
+		Host:        "192.168.1.100",
+		SSHPort:     22,
+		NetworkType: model.NetworkTypeDualStack,
+	}
+	_ = srv.serverRepo.Create(serverRecord)
+
+	// 1. Test cached deploy logs
+	srv.lastDeployLogs.Store("srv-logs-test", []string{"[1/6] init deploy", "[2/6] done"})
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/servers/srv-logs-test/logs?service=deploy", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK for deploy logs, got %d", w.Code)
+	}
+	var deployLogResp struct {
+		Service string   `json:"service"`
+		Logs    []string `json:"logs"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &deployLogResp)
+	if len(deployLogResp.Logs) != 2 || deployLogResp.Logs[0] != "[1/6] init deploy" {
+		t.Fatalf("unexpected deploy logs: %+v", deployLogResp)
+	}
+
+	// 2. Test live service log when agent offline and no credentials -> returns 400
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/servers/srv-logs-test/logs?service=xray", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 Bad Request when offline, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
 
 
 

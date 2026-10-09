@@ -21,6 +21,7 @@ import {
   HardDrive,
   Copy,
   Check,
+  FileText,
 } from 'lucide-react';
 import { formatBytes, formatUptime } from '../utils/format';
 import { APP_VERSION } from '../version';
@@ -32,6 +33,7 @@ interface ServerDrawerProps {
   onOpenTTY: (item: ServerWithStats) => void;
   onCheckIPQuality?: (item: ServerWithStats) => void;
   onCheckPortConnectivity?: (item: ServerWithStats) => void;
+  onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'deploy' | 'agent' | 'system') => void;
   onDeploy: (item: ServerWithStats) => void;
   onShowQR: (item: ServerWithStats) => void;
   onManageXrayConfig: (item: ServerWithStats) => void;
@@ -49,6 +51,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   onOpenTTY,
   onCheckIPQuality,
   onCheckPortConnectivity,
+  onOpenLogs,
   onDeploy,
   onShowQR,
   onManageXrayConfig,
@@ -198,6 +201,30 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </button>
                   </div>
                 )}
+
+                {/* Server Logs Center */}
+                {onOpenLogs && (
+                  <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between hover:border-slate-700 transition">
+                    <div className="flex items-center space-x-2.5">
+                      <div className="w-8 h-8 rounded-md bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-sky-400 shrink-0">
+                        <FileText size={16} />
+                      </div>
+                      <div>
+                        <div className="text-xs font-medium text-white">运行与部署日志中心</div>
+                        <div className="text-[11px] text-slate-400">查看 Xray 服务运行、部署记录、探针及系统日志</div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => {
+                        onClose();
+                        onOpenLogs(item, node ? 'xray' : 'deploy');
+                      }}
+                      className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 hover:text-white transition cursor-pointer shrink-0"
+                    >
+                      查看日志
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -316,6 +343,21 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       <span>重新配置</span>
                     </button>
 
+                    {onOpenLogs && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenLogs(item, 'xray');
+                        }}
+                        className="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition flex items-center space-x-1.5 cursor-pointer"
+                        title="查看 Xray 服务运行日志"
+                      >
+                        <FileText size={12} className="text-sky-400" />
+                        <span>运行日志</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => {
@@ -336,16 +378,31 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
                     支持一键自动化部署 VLESS-Reality 传输协议与域名解析。
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onDeploy(item);
-                    }}
-                    className="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium transition cursor-pointer"
-                  >
-                    一键部署 Xray
-                  </button>
+                  <div className="flex items-center justify-center space-x-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onDeploy(item);
+                      }}
+                      className="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium transition cursor-pointer"
+                    >
+                      一键部署 Xray
+                    </button>
+                    {onOpenLogs && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenLogs(item, 'deploy');
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-medium transition cursor-pointer flex items-center space-x-1"
+                      >
+                        <FileText size={12} />
+                        <span>查看部署记录</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -367,17 +424,33 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     运行时间: {formatUptime(stats?.uptime_seconds ?? 0)}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onUpgradeAgent(item);
-                  }}
-                  className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 hover:text-white transition flex items-center space-x-1 cursor-pointer shrink-0"
-                >
-                  <ArrowUpCircle size={13} className="text-sky-400" />
-                  <span>更新探针</span>
-                </button>
+                <div className="flex items-center space-x-2 shrink-0">
+                  {onOpenLogs && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenLogs(item, 'agent');
+                      }}
+                      className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 hover:text-white transition flex items-center space-x-1 cursor-pointer"
+                      title="查看 Agent 探针运行日志"
+                    >
+                      <FileText size={12} className="text-sky-400" />
+                      <span>探针日志</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onUpgradeAgent(item);
+                    }}
+                    className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 hover:text-white transition flex items-center space-x-1 cursor-pointer shrink-0"
+                  >
+                    <ArrowUpCircle size={13} className="text-sky-400" />
+                    <span>更新探针</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

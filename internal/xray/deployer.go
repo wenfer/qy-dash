@@ -83,20 +83,24 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 		}
 		log("✔ 检测到系统架构: %s (Xray包架构: %s)", archStr, xrayArch)
 
-		// Check IPv6-only and setup NAT64 if GitHub is unreachable
-		isV6Only := opts.Server.NetworkType == model.NetworkTypeIPv6Only || (opts.Server.ResolvedIPv4() == "" && opts.Server.ResolvedIPv6() != "")
-		if isV6Only {
-			log("ℹ 检测为纯 IPv6 环境，正在检查 GitHub 连通性并在必要时配置 NAT64...")
-			nat64Script := `
-if ! curl -I -s -m 4 https://github.com >/dev/null 2>&1; then
-    cp /etc/resolv.conf /etc/resolv.conf.bak 2>/dev/null
-    echo "nameserver 2a01:4f9:c010:3f02::1" > /etc/resolv.conf
-    echo "nameserver 2a00:1098:2b::1" >> /etc/resolv.conf
-    echo "nameserver 2a00:1098:2c::1" >> /etc/resolv.conf
+		// Check IPv6-only or external reachability, and setup NAT64 if GitHub is unreachable
+		log("ℹ 正在探测 VPS 对 GitHub 与外部资源的连通性...")
+		nat64Script := `
+if ! curl -I -s -m 5 https://github.com >/dev/null 2>&1; then
+    echo "ℹ GitHub 直连超时，正在配置公共 NAT64/DNS64 域名解析..."
+    for ns in "2a01:4f9:c010:3f02::1" "2a00:1098:2b::1" "2a00:1098:2c::1"; do
+        if ! grep -q "$ns" /etc/resolv.conf 2>/dev/null; then
+            echo "nameserver $ns" >> /etc/resolv.conf 2>/dev/null || true
+        fi
+    done
 fi
 `
-			if _, err := runner(nat64Script); err == nil {
-				log("✔ NAT64 环境检查就绪")
+		if out, err := runner(nat64Script); err == nil {
+			trimmed := strings.TrimSpace(out)
+			if trimmed != "" {
+				log("✔ %s", trimmed)
+			} else {
+				log("✔ 外部网络与 DNS 状态就绪")
 			}
 		}
 	} else {
@@ -120,16 +124,12 @@ fi
 		xrayArch = sysInfo.XrayArch
 		log("✔ 检测到 OS: %s, 架构: %s (Xray包架构: %s)", sysInfo.OS, sysInfo.Arch, sysInfo.XrayArch)
 
-		// If IPv6-Only or GitHub unreachable, setup NAT64
-		if opts.Server.NetworkType == model.NetworkTypeIPv6Only || (!sysInfo.HasIPv4 && sysInfo.HasIPv6) {
-			log("ℹ 检测为纯 IPv6 环境，正在检查 GitHub 连通性与配置 NAT64...")
-			injected, err := inspector.SetupNAT64IfNeeded()
-			if err != nil {
-				return nil, fmt.Errorf("配置 NAT64 失败: %w", err)
-			}
-			if injected {
-				log("✔ 已自动注入公共 NAT64 DNS，GitHub 访问畅通")
-			}
+		// Check GitHub connectivity and setup NAT64 if needed
+		injected, err := inspector.SetupNAT64IfNeeded()
+		if err != nil {
+			log("⚠ 配置 NAT64 遇到警告: %v", err)
+		} else if injected {
+			log("✔ 已自动注入公共 NAT64 DNS，GitHub 访问畅通")
 		}
 
 		runner = func(cmd string) (string, error) {
@@ -150,31 +150,83 @@ VERSION="%s"
 mkdir -p /tmp/xray_install
 cd /tmp/xray_install
 
-# 补齐必要工具
-if command -v apt-get >/dev/null 2>&1; then
-    apt-get update -qq >/dev/null 2>&1 || true
-    apt-get install -y -qq curl unzip wget >/dev/null 2>&1 || true
-elif command -v yum >/dev/null 2>&1; then
-    yum install -y -q curl unzip wget >/dev/null 2>&1 || true
-elif command -v apk >/dev/null 2>&1; then
-    apk add --no-cache curl unzip wget >/dev/null 2>&1 || true
+echo "准备检查并补齐安装工具 (curl, unzip, wget)..."
+if ! command -v curl >/dev/null 2>&1 || ! command -v unzip >/dev/null 2>&1; then
+    if command -v apt-get >/dev/null 2>&1; then
+        apt-get update -qq >/dev/null 2>&1 || true
+        apt-get install -y -qq curl unzip wget ca-certificates >/dev/null 2>&1 || true
+    elif command -v yum >/dev/null 2>&1; then
+        yum install -y -q curl unzip wget ca-certificates >/dev/null 2>&1 || true
+    elif command -v apk >/dev/null 2>&1; then
+        apk add --no-cache curl unzip wget ca-certificates >/dev/null 2>&1 || true
+    fi
 fi
 
-DOWNLOAD_URL="https://github.com/XTLS/Xray-core/releases/download/${VERSION}/Xray-linux-${ARCH}.zip"
-curl -L -s -m 60 -f -o xray.zip "${DOWNLOAD_URL}" || \
-curl -L -s -m 60 -f -o xray.zip "https://ghproxy.net/${DOWNLOAD_URL}" || \
-curl -L -s -m 60 -f -o xray.zip "https://mirror.ghproxy.com/${DOWNLOAD_URL}"
+TARGET_FILE="Xray-linux-${ARCH}.zip"
+DOWNLOAD_SUCCESS=0
 
-unzip -o -q xray.zip
+# 多镜像高可用下载链路 (官方源 -> 全球加速镜像 -> 境内加速镜像)
+URL_LIST=(
+    "https://github.com/XTLS/Xray-core/releases/download/${VERSION}/${TARGET_FILE}"
+    "https://gh-proxy.com/https://github.com/XTLS/Xray-core/releases/download/${VERSION}/${TARGET_FILE}"
+    "https://ghproxy.net/https://github.com/XTLS/Xray-core/releases/download/${VERSION}/${TARGET_FILE}"
+    "https://github.moeyy.xyz/https://github.com/XTLS/Xray-core/releases/download/${VERSION}/${TARGET_FILE}"
+)
+
+for URL in "${URL_LIST[@]}"; do
+    echo "正在尝试从镜像下载: ${URL}"
+    rm -f xray.zip
+    if curl -f -L --show-error -m 60 --connect-timeout 8 -o xray.zip "${URL}"; then
+        if [ -s xray.zip ]; then
+            if command -v unzip >/dev/null 2>&1 && unzip -t xray.zip >/dev/null 2>&1; then
+                DOWNLOAD_SUCCESS=1
+                echo "✔ 下载校验成功: ${URL}"
+                break
+            elif command -v python3 >/dev/null 2>&1 && python3 -c "import zipfile; zipfile.ZipFile('xray.zip').testzip()" >/dev/null 2>&1; then
+                DOWNLOAD_SUCCESS=1
+                echo "✔ 下载校验成功 (Python): ${URL}"
+                break
+            fi
+        fi
+    fi
+    echo "⚠ 当前源下载或校验未通过，尝试下一个备用镜像..."
+done
+
+if [ "$DOWNLOAD_SUCCESS" -ne 1 ]; then
+    echo "❌ 所有下载镜像均未成功，请检查目标主机网络连通性或 DNS"
+    exit 1
+fi
+
+echo "正在解压并部署 Xray-core 二进制..."
+if command -v unzip >/dev/null 2>&1; then
+    unzip -o -q xray.zip
+elif command -v python3 >/dev/null 2>&1; then
+    python3 -m zipfile -e xray.zip .
+elif command -v python >/dev/null 2>&1; then
+    python -m zipfile -e xray.zip .
+else
+    echo "❌ 缺少解压工具 unzip"
+    exit 1
+fi
+
 mkdir -p /usr/local/bin /usr/local/etc/xray
 cp -f xray /usr/local/bin/xray
 chmod 755 /usr/local/bin/xray
 
 cd /
 rm -rf /tmp/xray_install
+echo "✔ Xray-core 二进制已部署至 /usr/local/bin/xray"
 `, xrayArch, opts.XrayVersion)
 
-	if _, err := runner(installScript); err != nil {
+	out, err := runner(installScript)
+	if strings.TrimSpace(out) != "" {
+		for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+			if l := strings.TrimSpace(line); l != "" {
+				log("  [远端] %s", l)
+			}
+		}
+	}
+	if err != nil {
 		return nil, fmt.Errorf("安装 Xray-core 二进制失败: %w", err)
 	}
 	log("✔ Xray-core 二进制安装成功并已部署至 /usr/local/bin/xray")

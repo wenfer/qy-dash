@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"qy-xray/internal/config"
 	"qy-xray/internal/model"
 	"qy-xray/internal/probe"
+	"qy-xray/internal/ssh"
 	"qy-xray/internal/store"
 	"qy-xray/internal/xray"
 	"qy-xray/web"
@@ -55,6 +57,7 @@ type Server struct {
 	qualityCache       sync.Map // serverID -> *model.IPQualityResult
 	portChecker        *probe.PortChecker
 	lastUpgradeAttempt sync.Map // serverID -> time.Time
+	lastDeployLogs     sync.Map // serverID -> []string
 }
 
 func NewServer(
@@ -240,6 +243,12 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Route: GET /api/v1/servers/:id/logs
+	if len(parts) >= 2 && parts[1] == "logs" {
+		s.handleServerLogs(w, r, serverID)
+		return
+	}
+
 	// Route: /api/v1/servers/:id/xray/*
 	if len(parts) >= 2 && parts[1] == "xray" {
 		if len(parts) >= 3 {
@@ -405,6 +414,14 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		}
 	}
 
+	var deployLogs []string
+	var logMu sync.Mutex
+	logFunc := func(msg string) {
+		logMu.Lock()
+		deployLogs = append(deployLogs, msg)
+		logMu.Unlock()
+	}
+
 	deployRes, err := s.deployer.Deploy(ctx, xray.DeployOptions{
 		Server:        srv,
 		RawCredential: rawCred,
@@ -413,9 +430,17 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		DestSNI:       req.DestSNI,
 		CryptoService: s.crypto,
 		AgentRunner:   agentRunner,
+		LogFunc:       logFunc,
 	})
+
+	// Cache last deployment logs
+	s.lastDeployLogs.Store(serverID, deployLogs)
+
 	if err != nil {
-		s.writeError(w, http.StatusInternalServerError, "部署失败: "+err.Error())
+		s.writeJSON(w, http.StatusInternalServerError, map[string]any{
+			"error": "部署失败: " + err.Error(),
+			"logs":  deployLogs,
+		})
 		return
 	}
 
@@ -430,6 +455,93 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		"message":    "Xray 扩展服务部署成功！",
 		"node":       deployRes.Node,
 		"share_link": deployRes.ShareLink,
+		"logs":       deployLogs,
+	})
+}
+
+// GET /api/v1/servers/:id/logs
+func (s *Server) handleServerLogs(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodGet {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "Server not found")
+		return
+	}
+
+	serviceType := r.URL.Query().Get("service")
+	if serviceType == "" {
+		serviceType = "xray"
+	}
+
+	lines := 100
+	if lStr := r.URL.Query().Get("lines"); lStr != "" {
+		if n, err := strconv.Atoi(lStr); err == nil && n > 0 && n <= 1000 {
+			lines = n
+		}
+	}
+
+	// Deploy logs cached from last deployment run
+	if serviceType == "deploy" {
+		var logs []string
+		if val, ok := s.lastDeployLogs.Load(serverID); ok {
+			logs = val.([]string)
+		}
+		s.writeJSON(w, http.StatusOK, map[string]any{
+			"service":   "deploy",
+			"server_id": serverID,
+			"logs":      logs,
+		})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+
+	agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, "无法建立与目标主机的执行通道: "+err.Error())
+		return
+	}
+
+	var cmd string
+	switch serviceType {
+	case "xray":
+		cmd = fmt.Sprintf("journalctl -u xray -n %d --no-pager 2>&1 || cat /var/log/xray/error.log 2>/dev/null || cat /var/log/xray/access.log 2>/dev/null", lines)
+	case "agent":
+		cmd = fmt.Sprintf("journalctl -u qy-agent -n %d --no-pager 2>&1", lines)
+	case "system":
+		cmd = fmt.Sprintf("journalctl -n %d --no-pager 2>&1 || dmesg -T | tail -n %d 2>&1", lines, lines)
+	default:
+		s.writeError(w, http.StatusBadRequest, "不支持的日志类型: "+serviceType)
+		return
+	}
+
+	var logContent string
+	if agentRunner != nil {
+		logContent, err = agentRunner(cmd)
+	} else if rawCred != "" {
+		client, dialErr := ssh.Dial(srv, rawCred, 8*time.Second)
+		if dialErr != nil {
+			s.writeError(w, http.StatusBadGateway, "SSH 连接失败: "+dialErr.Error())
+			return
+		}
+		defer client.Close()
+		logContent, _, err = client.Run(cmd)
+	}
+
+	if err != nil && strings.TrimSpace(logContent) == "" {
+		s.writeError(w, http.StatusInternalServerError, "获取日志失败: "+err.Error())
+		return
+	}
+
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"service":   serviceType,
+		"server_id": serverID,
+		"content":   logContent,
 	})
 }
 

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ServerWithStats, CloudflareConfig } from '../types';
-import { X, Play, Terminal, CheckCircle2, AlertCircle, Shuffle } from 'lucide-react';
+import { X, Play, Terminal, CheckCircle2, AlertCircle, Shuffle, FileText, Copy, Check, Activity } from 'lucide-react';
 import { apiFetch } from '../utils/api';
 
 interface DeployModalProps {
@@ -9,6 +9,7 @@ interface DeployModalProps {
   onSuccess: () => void;
   item: ServerWithStats | null;
   cfConfig: CloudflareConfig | null;
+  onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'deploy' | 'agent' | 'system') => void;
 }
 
 export const DeployModal: React.FC<DeployModalProps> = ({
@@ -17,6 +18,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
   onSuccess,
   item,
   cfConfig,
+  onOpenLogs,
 }) => {
   const [port, setPort] = useState(443);
   const [sni, setSni] = useState('itunes.apple.com');
@@ -84,6 +86,14 @@ export const DeployModal: React.FC<DeployModalProps> = ({
 
   if (!isOpen || !item) return null;
 
+  const [copiedLogs, setCopiedLogs] = useState(false);
+
+  const handleCopyLogs = () => {
+    navigator.clipboard.writeText(logs.join('\n'));
+    setCopiedLogs(true);
+    setTimeout(() => setCopiedLogs(false), 2000);
+  };
+
   const handleStartDeploy = async () => {
     setErrorMsg('');
 
@@ -119,22 +129,40 @@ export const DeployModal: React.FC<DeployModalProps> = ({
 
       const data = await res.json();
       if (!res.ok) {
+        if (data.logs && Array.isArray(data.logs) && data.logs.length > 0) {
+          setLogs([
+            `[1/6] 准备启动部署任务: ${item.server.name} (${item.server.host})...`,
+            `[2/6] 校验端口 ${port} 与网络栈 (${netStackDesc})...`,
+            ...data.logs,
+            `[ERROR] 部署失败: ${data.error || '部署任务失败'}`,
+          ]);
+        } else {
+          setLogs((prev) => [...prev, `[ERROR] 部署失败: ${data.error || '部署任务失败'}`]);
+        }
         throw new Error(data.error || '部署任务失败');
       }
 
-      setLogs((prev) => [
-        ...prev,
-        `[3/6] 连接节点并检测 Linux 发行版与 CPU 架构...`,
-        `[4/6] 正在下载并解压 Xray-core 二进制...`,
-        `[5/6] 自动生成 x25519 密钥对并下发 Reality 配置...`,
-        `[6/6] 配置 systemd 服务并验证 active (running)...`,
-        `[OK] 部署成功！客户端链接已生成。`,
-      ]);
+      if (data.logs && Array.isArray(data.logs) && data.logs.length > 0) {
+        setLogs([
+          `[1/6] 准备启动部署任务: ${item.server.name} (${item.server.host})...`,
+          `[2/6] 校验端口 ${port} 与网络栈 (${netStackDesc})...`,
+          ...data.logs,
+          `[OK] 部署成功！客户端链接已生成。`,
+        ]);
+      } else {
+        setLogs((prev) => [
+          ...prev,
+          `[3/6] 连接节点并检测 Linux 发行版与 CPU 架构...`,
+          `[4/6] 正在下载并解压 Xray-core 二进制...`,
+          `[5/6] 自动生成 x25519 密钥对并下发 Reality 配置...`,
+          `[6/6] 配置 systemd 服务并验证 active (running)...`,
+          `[OK] 部署成功！客户端链接已生成。`,
+        ]);
+      }
       setDeploySuccess(true);
       setDeployDone(true);
       onSuccess();
     } catch (err: any) {
-      setLogs((prev) => [...prev, `[ERROR] 部署失败: ${err.message || '未知错误'}`]);
       setErrorMsg(err.message || '部署失败');
       setDeploySuccess(false);
       setDeployDone(true);
@@ -268,7 +296,39 @@ export const DeployModal: React.FC<DeployModalProps> = ({
 
         {/* Live Terminal Output Console */}
         {(deploying || deployDone) && (
-          <div className="flex-1 flex flex-col min-h-[260px] overflow-hidden">
+          <div className="flex-1 flex flex-col min-h-[280px] overflow-hidden">
+            <div className="flex items-center justify-between pb-2 text-xs text-slate-400">
+              <span className="flex items-center space-x-1.5 font-medium text-slate-300">
+                <Terminal size={14} className="text-sky-400" />
+                <span>实时部署输出流</span>
+              </span>
+              <div className="flex items-center space-x-2">
+                <button
+                  type="button"
+                  onClick={handleCopyLogs}
+                  className="px-2 py-0.5 rounded text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 transition flex items-center space-x-1 cursor-pointer"
+                  title="复制当前日志"
+                >
+                  {copiedLogs ? <Check size={11} className="text-emerald-400" /> : <Copy size={11} />}
+                  <span>{copiedLogs ? '已复制' : '复制日志'}</span>
+                </button>
+                {onOpenLogs && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenLogs(item, deploySuccess ? 'xray' : 'deploy');
+                    }}
+                    className="px-2 py-0.5 rounded text-[11px] bg-slate-800 hover:bg-slate-700 text-sky-400 hover:text-sky-300 transition flex items-center space-x-1 cursor-pointer"
+                    title="在日志中心打开"
+                  >
+                    <FileText size={11} />
+                    <span>详细日志窗口</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
             <div className="bg-black/90 rounded-lg p-3.5 font-mono text-[11px] text-emerald-400 flex-1 overflow-y-auto border border-slate-800 space-y-1 terminal-scroll">
               {logs.map((line, idx) => (
                 <div
@@ -278,6 +338,12 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                       ? 'text-rose-400 font-bold'
                       : line.startsWith('[OK]')
                       ? 'text-emerald-300 font-bold'
+                      : line.includes('✔')
+                      ? 'text-emerald-400'
+                      : line.includes('⚠')
+                      ? 'text-amber-400'
+                      : line.startsWith('  [远端]')
+                      ? 'text-slate-400 pl-2'
                       : 'text-slate-300'
                   }
                 >
@@ -285,12 +351,12 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                 </div>
               ))}
               {deploying && (
-                <div className="text-sky-400">正在执行远端操作，请稍候...</div>
+                <div className="text-sky-400 animate-pulse">正在执行远端操作，请稍候...</div>
               )}
             </div>
 
             {deployDone && (
-              <div className="mt-4 flex items-center justify-between">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center space-x-2 text-xs">
                   {deploySuccess ? (
                     <span className="text-emerald-400 flex items-center space-x-1 font-medium">
@@ -298,18 +364,48 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                       <span>部署完成，节点已就绪</span>
                     </span>
                   ) : (
-                    <span className="text-rose-400 flex items-center space-x-1 font-medium">
-                      <AlertCircle size={16} />
-                      <span>部署未完成，请检查日志</span>
-                    </span>
+                    <div className="flex items-center space-x-2">
+                      <span className="text-rose-400 flex items-center space-x-1 font-medium">
+                        <AlertCircle size={16} />
+                        <span>部署未完成</span>
+                      </span>
+                      {onOpenLogs && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onOpenLogs(item, 'deploy');
+                          }}
+                          className="px-2.5 py-1 rounded bg-rose-950/60 hover:bg-rose-900/60 border border-rose-800/80 text-rose-300 text-xs font-medium transition flex items-center space-x-1 cursor-pointer"
+                        >
+                          <FileText size={12} />
+                          <span>检查完整日志</span>
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
-                <button
-                  onClick={onClose}
-                  className="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer"
-                >
-                  完成
-                </button>
+                <div className="flex items-center space-x-2">
+                  {deploySuccess && onOpenLogs && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenLogs(item, 'xray');
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition flex items-center space-x-1 cursor-pointer"
+                    >
+                      <Activity size={13} className="text-emerald-400" />
+                      <span>查看服务运行日志</span>
+                    </button>
+                  )}
+                  <button
+                    onClick={onClose}
+                    className="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium cursor-pointer transition"
+                  >
+                    完成
+                  </button>
+                </div>
               </div>
             )}
           </div>

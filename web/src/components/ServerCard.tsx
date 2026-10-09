@@ -30,6 +30,7 @@ import {
   Globe,
   Activity,
   SlidersHorizontal,
+  FileText,
 } from 'lucide-react';
 
 interface ServerCardProps {
@@ -45,6 +46,7 @@ interface ServerCardProps {
   onUpgradeAgent: (item: ServerWithStats) => void;
   onCheckIPQuality?: (item: ServerWithStats) => void;
   onCheckPortConnectivity?: (item: ServerWithStats) => void;
+  onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'deploy' | 'agent' | 'system') => void;
   onOpenDrawer: (item: ServerWithStats) => void;
 }
 
@@ -61,6 +63,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   onUpgradeAgent,
   onCheckIPQuality,
   onCheckPortConnectivity,
+  onOpenLogs,
   onOpenDrawer,
 }) => {
   const { server: s, stats, node } = item;
@@ -359,6 +362,18 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             <SquareTerminal size={13} className="text-emerald-400" />
             <span>终端</span>
           </button>
+
+          {/* Logs Trigger */}
+          {onOpenLogs && (
+            <button
+              onClick={() => onOpenLogs(item, node ? 'xray' : 'deploy')}
+              className="px-2 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition flex items-center space-x-1 cursor-pointer hover:text-white"
+              title="查看节点服务与部署日志"
+            >
+              <FileText size={12} className="text-sky-400" />
+              <span>日志</span>
+            </button>
+          )}
 
           {/* Quick Xray status indicator */}
           {node && (
