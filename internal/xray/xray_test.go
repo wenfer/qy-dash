@@ -81,4 +81,18 @@ func TestBuildRealityShareLink(t *testing.T) {
 	if len(qr) == 0 {
 		t.Fatalf("qr code string should not be empty")
 	}
+
+	// Test IPv6 address gets formatted with brackets
+	ipv6Link := BuildRealityShareLink(ShareLinkParams{
+		UUID:      "a8098c1a-f86e-11da-bd1a-00112444be1e",
+		Host:      "2a03:4000:38:925:2815:bdff:fe89:1ebe",
+		Port:      41443,
+		PublicKey: "pubKey123",
+		ShortID:   "abcd1234",
+		SNI:       "itunes.apple.com",
+		NodeName:  "DE-NC-1O",
+	})
+	if !strings.Contains(ipv6Link, "@[2a03:4000:38:925:2815:bdff:fe89:1ebe]:41443") {
+		t.Fatalf("expected bracketed IPv6 in url, got: %s", ipv6Link)
+	}
 }

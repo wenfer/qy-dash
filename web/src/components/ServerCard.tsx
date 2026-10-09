@@ -250,7 +250,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </span>
             <div className="flex items-center space-x-2 shrink-0">
               <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 font-mono" title="当前被控端 Agent 运行版本">
-                v{stats?.agent_version || '2.0.2'}
+                v{stats?.agent_version || '2.0.3'}
               </span>
               <span className="text-slate-500">
                 运行: {formatUptime(stats?.uptime_seconds ?? 0)}

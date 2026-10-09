@@ -82,6 +82,23 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 			xrayArch = "arm32-v7a"
 		}
 		log("✔ 检测到系统架构: %s (Xray包架构: %s)", archStr, xrayArch)
+
+		// Check IPv6-only and setup NAT64 if GitHub is unreachable
+		isV6Only := opts.Server.NetworkType == model.NetworkTypeIPv6Only || (opts.Server.ResolvedIPv4() == "" && opts.Server.ResolvedIPv6() != "")
+		if isV6Only {
+			log("ℹ 检测为纯 IPv6 环境，正在检查 GitHub 连通性并在必要时配置 NAT64...")
+			nat64Script := `
+if ! curl -I -s -m 4 https://github.com >/dev/null 2>&1; then
+    cp /etc/resolv.conf /etc/resolv.conf.bak 2>/dev/null
+    echo "nameserver 2a01:4f9:c010:3f02::1" > /etc/resolv.conf
+    echo "nameserver 2a00:1098:2b::1" >> /etc/resolv.conf
+    echo "nameserver 2a00:1098:2c::1" >> /etc/resolv.conf
+fi
+`
+			if _, err := runner(nat64Script); err == nil {
+				log("✔ NAT64 环境检查就绪")
+			}
+		}
 	} else {
 		if opts.RawCredential == "" {
 			return nil, fmt.Errorf("目标主机未连接 Agent，且未配置 SSH 登录凭证")
@@ -144,7 +161,9 @@ elif command -v apk >/dev/null 2>&1; then
 fi
 
 DOWNLOAD_URL="https://github.com/XTLS/Xray-core/releases/download/${VERSION}/Xray-linux-${ARCH}.zip"
-curl -L -s -m 60 -f -o xray.zip "${DOWNLOAD_URL}" || curl -L -s -m 60 -f -o xray.zip "https://ghproxy.net/${DOWNLOAD_URL}"
+curl -L -s -m 60 -f -o xray.zip "${DOWNLOAD_URL}" || \
+curl -L -s -m 60 -f -o xray.zip "https://ghproxy.net/${DOWNLOAD_URL}" || \
+curl -L -s -m 60 -f -o xray.zip "https://mirror.ghproxy.com/${DOWNLOAD_URL}"
 
 unzip -o -q xray.zip
 mkdir -p /usr/local/bin /usr/local/etc/xray

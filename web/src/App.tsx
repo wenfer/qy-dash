@@ -585,7 +585,7 @@ export const App: React.FC = () => {
           <div className="flex items-center space-x-2">
             <span className="font-semibold text-slate-300">QY-XRAY</span>
             <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-md bg-slate-800 text-sky-400 border border-slate-700">
-              v2.0.2
+              v2.0.3
             </span>
             <span className="text-slate-600">&bull;</span>
             <span className="text-slate-400">Linux 节点自动化管理与监控系统</span>

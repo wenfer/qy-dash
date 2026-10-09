@@ -89,6 +89,14 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 			srv.DetectedIPv6 = remoteIP
 		}
 
+		if srv.DetectedIPv4 != "" && srv.DetectedIPv6 != "" {
+			srv.NetworkType = model.NetworkTypeDualStack
+		} else if srv.DetectedIPv6 != "" {
+			srv.NetworkType = model.NetworkTypeIPv6Only
+		} else if srv.DetectedIPv4 != "" {
+			srv.NetworkType = model.NetworkTypeIPv4Only
+		}
+
 		if err := s.serverRepo.Create(srv); err != nil {
 			return nil, fmt.Errorf("自动注册服务器失败: %w", err)
 		}
@@ -133,6 +141,22 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		if srv.AuthType != model.AuthTypeAgent {
 			srv.AuthType = model.AuthTypeAgent
 			changed = true
+		}
+		if srv.NetworkType != model.NetworkTypeIPv4NAT {
+			hasV4 := srv.ResolvedIPv4() != ""
+			hasV6 := srv.ResolvedIPv6() != ""
+			var expectedNet model.NetworkType
+			if hasV4 && hasV6 {
+				expectedNet = model.NetworkTypeDualStack
+			} else if hasV6 {
+				expectedNet = model.NetworkTypeIPv6Only
+			} else if hasV4 {
+				expectedNet = model.NetworkTypeIPv4Only
+			}
+			if expectedNet != "" && srv.NetworkType != expectedNet {
+				srv.NetworkType = expectedNet
+				changed = true
+			}
 		}
 		if changed {
 			_ = s.serverRepo.Update(srv)

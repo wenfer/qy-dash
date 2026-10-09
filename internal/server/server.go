@@ -92,7 +92,7 @@ func NewServer(
 
 	ver := cfg.Version
 	if ver == "" {
-		ver = "2.0.2"
+		ver = "2.0.3"
 	}
 
 	return &Server{
@@ -392,7 +392,9 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		if cf != nil && cf.APIToken != "" && cf.ZoneID != "" {
 			cfClient, err := cloudflare.NewClient(cf.APIToken)
 			if err == nil {
-				res, err := cfClient.SyncDualStackRecord(ctx, cf.ZoneID, req.Subdomain, srv.Host, srv.DetectedIPv6, srv.NetworkType)
+				v4 := srv.ResolvedIPv4()
+				v6 := srv.ResolvedIPv6()
+				res, err := cfClient.SyncDualStackRecord(ctx, cf.ZoneID, req.Subdomain, v4, v6, srv.NetworkType)
 				if err != nil {
 					s.writeError(w, http.StatusInternalServerError, "Cloudflare DNS 同步失败: "+err.Error())
 					return

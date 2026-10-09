@@ -105,7 +105,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         {s.name}
                       </span>
                       <span className="text-[10px] text-slate-400 font-mono font-normal">
-                        v{stats?.agent_version || '2.0.2'}
+                        v{stats?.agent_version || '2.0.3'}
                       </span>
                     </div>
                   </td>

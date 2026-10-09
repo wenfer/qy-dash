@@ -1,6 +1,10 @@
 package model
 
-import "time"
+import (
+	"net"
+	"strings"
+	"time"
+)
 
 // AuthType represents the VPS connection / authentication method
 type AuthType string
@@ -50,4 +54,40 @@ type AgentReport struct {
 	IPv6     string      `json:"ipv6,omitempty"`
 	Version  string      `json:"version,omitempty"`
 	Stats    *ProbeStats `json:"stats"`
+}
+
+// ResolvedIPv4 returns the validated IPv4 address for the server, or empty string if none.
+func (s *Server) ResolvedIPv4() string {
+	if s == nil {
+		return ""
+	}
+	if s.DetectedIPv4 != "" {
+		if ip := net.ParseIP(strings.TrimSpace(s.DetectedIPv4)); ip != nil && ip.To4() != nil {
+			return ip.String()
+		}
+	}
+	if s.Host != "" {
+		if ip := net.ParseIP(strings.TrimSpace(s.Host)); ip != nil && ip.To4() != nil {
+			return ip.String()
+		}
+	}
+	return ""
+}
+
+// ResolvedIPv6 returns the validated IPv6 address for the server, or empty string if none.
+func (s *Server) ResolvedIPv6() string {
+	if s == nil {
+		return ""
+	}
+	if s.DetectedIPv6 != "" {
+		if ip := net.ParseIP(strings.TrimSpace(s.DetectedIPv6)); ip != nil && ip.To4() == nil {
+			return ip.String()
+		}
+	}
+	if s.Host != "" {
+		if ip := net.ParseIP(strings.TrimSpace(s.Host)); ip != nil && ip.To4() == nil {
+			return ip.String()
+		}
+	}
+	return ""
 }

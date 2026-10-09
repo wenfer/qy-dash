@@ -1,5 +1,5 @@
 BUILD_DIR = bin
-VERSION = 2.0.2
+VERSION = 2.0.3
 LDFLAGS = -s -w -X main.version=$(VERSION)
 
 .PHONY: all build build-web build-core build-tui test clean build-all

@@ -393,7 +393,9 @@ func (m AppModel) startDeployTask(
 			if err != nil {
 				return DeployDoneMsg{Success: false, ErrText: "初始化 Cloudflare 失败: " + err.Error()}
 			}
-			res, err := cfClient.SyncDualStackRecord(ctx, m.cfConfig.ZoneID, subdomain, srv.Host, srv.DetectedIPv6, srv.NetworkType)
+			v4 := srv.ResolvedIPv4()
+			v6 := srv.ResolvedIPv6()
+			res, err := cfClient.SyncDualStackRecord(ctx, m.cfConfig.ZoneID, subdomain, v4, v6, srv.NetworkType)
 			if err != nil {
 				return DeployDoneMsg{Success: false, ErrText: "Cloudflare 同步解析失败: " + err.Error()}
 			}

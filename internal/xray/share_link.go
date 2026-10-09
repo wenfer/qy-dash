@@ -2,7 +2,9 @@ package xray
 
 import (
 	"fmt"
+	"net"
 	"net/url"
+	"strings"
 
 	"github.com/skip2/go-qrcode"
 )
@@ -24,6 +26,13 @@ func BuildRealityShareLink(p ShareLinkParams) string {
 		p.SNI = "itunes.apple.com"
 	}
 
+	host := p.Host
+	if ip := net.ParseIP(host); ip != nil && ip.To4() == nil {
+		if !strings.HasPrefix(host, "[") && !strings.HasSuffix(host, "]") {
+			host = "[" + host + "]"
+		}
+	}
+
 	values := url.Values{}
 	values.Set("encryption", "none")
 	values.Set("flow", "xtls-rprx-vision")
@@ -36,7 +45,7 @@ func BuildRealityShareLink(p ShareLinkParams) string {
 
 	rawURL := fmt.Sprintf("vless://%s@%s:%d?%s#%s",
 		p.UUID,
-		p.Host,
+		host,
 		p.Port,
 		values.Encode(),
 		url.QueryEscape(p.NodeName),

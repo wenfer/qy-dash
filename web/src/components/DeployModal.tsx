@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ServerWithStats, CloudflareConfig } from '../types';
-import { X, Play, Terminal, CheckCircle2, AlertCircle } from 'lucide-react';
+import { X, Play, Terminal, CheckCircle2, AlertCircle, Shuffle } from 'lucide-react';
 import { apiFetch } from '../utils/api';
 
 interface DeployModalProps {
@@ -32,6 +32,21 @@ export const DeployModal: React.FC<DeployModalProps> = ({
   // 记录当前弹窗已初始化的服务器 ID，防止 WebSocket 遥测数据更新触发重渲染时冲掉用户正在修改的端口和域名
   const initializedServerIdRef = useRef<string | null>(null);
 
+  const generateRandomPort = () => {
+    if (item?.server.network_type === 'ipv4_nat' && item?.server.nat_port_range) {
+      const parts = item.server.nat_port_range.split('-');
+      if (parts.length === 2) {
+        const min = parseInt(parts[0], 10);
+        const max = parseInt(parts[1], 10);
+        if (!isNaN(min) && !isNaN(max) && max >= min) {
+          return Math.floor(min + Math.random() * (max - min + 1));
+        }
+      }
+    }
+    // 生成 10000 - 65000 之间的随机高位端口，避免常用端口被扫描阻断
+    return Math.floor(10000 + Math.random() * 55000);
+  };
+
   useEffect(() => {
     if (!isOpen) {
       initializedServerIdRef.current = null;
@@ -45,6 +60,9 @@ export const DeployModal: React.FC<DeployModalProps> = ({
       if (s.network_type === 'ipv4_nat' && s.nat_port_range) {
         const firstPort = parseInt(s.nat_port_range.split('-')[0].split(',')[0]);
         if (!isNaN(firstPort)) defaultPort = firstPort;
+      } else {
+        // 标准 VPS 默认推荐随机高位端口，降低443等敏感端口被主动探测风险
+        defaultPort = Math.floor(10000 + Math.random() * 55000);
       }
       setPort(defaultPort);
       setSni('itunes.apple.com');
@@ -75,10 +93,16 @@ export const DeployModal: React.FC<DeployModalProps> = ({
     }
 
     setDeploying(true);
-    setDeployDone(false);
+    const netStackDesc =
+      item.server.detected_ipv4 && item.server.detected_ipv6
+        ? '双栈 (dual_stack)'
+        : item.server.detected_ipv6
+        ? '纯 IPv6 (ipv6_only)'
+        : '纯 IPv4 (ipv4_only)';
+
     setLogs([
       `[1/6] 准备启动部署任务: ${item.server.name} (${item.server.host})...`,
-      `[2/6] 校验端口 ${port} 与网络栈 (${item.server.network_type})...`,
+      `[2/6] 校验端口 ${port} 与网络栈 (${netStackDesc})...`,
     ]);
 
     try {
@@ -154,22 +178,44 @@ export const DeployModal: React.FC<DeployModalProps> = ({
           <div className="space-y-3.5 text-xs mb-4">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-slate-300 font-medium mb-1">监听与连接端口</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={65535}
-                  value={port || ''}
-                  onChange={(e) => {
-                    const v = parseInt(e.target.value);
-                    setPort(isNaN(v) ? 0 : v);
-                  }}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-sky-500"
-                />
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-slate-300 font-medium">监听与连接端口</label>
+                  <button
+                    type="button"
+                    onClick={() => setPort(generateRandomPort())}
+                    className="text-[11px] text-sky-400 hover:text-sky-300 flex items-center space-x-1 cursor-pointer transition"
+                    title="生成随机高位端口"
+                  >
+                    <Shuffle size={11} />
+                    <span>随机端口</span>
+                  </button>
+                </div>
+                <div className="relative flex items-center">
+                  <input
+                    type="number"
+                    min={1}
+                    max={65535}
+                    value={port || ''}
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value);
+                      setPort(isNaN(v) ? 0 : v);
+                    }}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-3 pr-16 py-2 text-white font-mono focus:outline-none focus:border-sky-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setPort(generateRandomPort())}
+                    className="absolute right-1.5 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 hover:text-white transition cursor-pointer flex items-center space-x-1"
+                    title="重新生成随机端口"
+                  >
+                    <Shuffle size={10} />
+                    <span>随机</span>
+                  </button>
+                </div>
                 <p className="text-[11px] text-slate-400 mt-1">
                   {isNAT
                     ? `必须在 NAT 端口段内: ${item.server.nat_port_range}`
-                    : '标准 VPS 推荐 443'}
+                    : '推荐使用 10000-65535 随机高位端口，降低阻断风险'}
                 </p>
               </div>
 

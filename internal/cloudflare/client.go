@@ -3,6 +3,7 @@ package cloudflare
 import (
 	"context"
 	"fmt"
+	"net"
 	"strings"
 	"time"
 
@@ -212,6 +213,55 @@ func (c *Client) SyncDualStackRecord(
 	subdomain = strings.TrimSpace(strings.ToLower(subdomain))
 	res := &SyncResult{}
 
+	// Clean and strictly validate IPv4 & IPv6
+	v4 := strings.TrimSpace(ipv4)
+	isV4Valid := false
+	if ip := net.ParseIP(v4); ip != nil && ip.To4() != nil {
+		isV4Valid = true
+		v4 = ip.String()
+	}
+
+	v6 := strings.TrimSpace(ipv6)
+	isV6Valid := false
+	if ip := net.ParseIP(v6); ip != nil && ip.To4() == nil {
+		isV6Valid = true
+		v6 = ip.String()
+	}
+
+	// Auto-correct if caller accidentally passed IPv6 into ipv4 parameter, or vice versa
+	if !isV4Valid && !isV6Valid {
+		if ip := net.ParseIP(v4); ip != nil && ip.To4() == nil {
+			isV6Valid = true
+			v6 = ip.String()
+			v4 = ""
+		} else if ip := net.ParseIP(v6); ip != nil && ip.To4() != nil {
+			isV4Valid = true
+			v4 = ip.String()
+			v6 = ""
+		}
+	} else if !isV4Valid && v4 != "" {
+		if ip := net.ParseIP(v4); ip != nil && ip.To4() == nil && !isV6Valid {
+			isV6Valid = true
+			v6 = ip.String()
+			v4 = ""
+		}
+	} else if !isV6Valid && v6 != "" {
+		if ip := net.ParseIP(v6); ip != nil && ip.To4() != nil && !isV4Valid {
+			isV4Valid = true
+			v4 = ip.String()
+			v6 = ""
+		}
+	}
+
+	// Decide whether A (IPv4) or AAAA (IPv6) should be created
+	shouldHaveV4 := isV4Valid && (netType == model.NetworkTypeIPv4Only || netType == model.NetworkTypeDualStack || netType == model.NetworkTypeIPv4NAT || netType == "")
+	shouldHaveV6 := isV6Valid && (netType == model.NetworkTypeIPv6Only || netType == model.NetworkTypeDualStack || netType == "")
+
+	// If neither has a valid IP, return informative error
+	if !shouldHaveV4 && !shouldHaveV6 {
+		return nil, fmt.Errorf("未能检测到有效的公网 IPv4 或 IPv6 地址 (输入 IPv4: %q, IPv6: %q)，无法创建 Cloudflare DNS 解析记录", ipv4, ipv6)
+	}
+
 	// Retrieve existing DNS records for this exact name
 	rc := cf.ZoneIdentifier(zoneID)
 	existingRecords, _, err := c.api.ListDNSRecords(ctx, rc, cf.ListDNSRecordsParams{
@@ -229,16 +279,14 @@ func (c *Client) SyncDualStackRecord(
 	proxiedFalse := false
 
 	// Handle IPv4 (A record)
-	shouldHaveV4 := (netType == model.NetworkTypeIPv4Only || netType == model.NetworkTypeDualStack || netType == model.NetworkTypeIPv4NAT) && ipv4 != ""
 	if shouldHaveV4 {
 		if rec, exists := existingMap["A"]; exists {
-			if rec.Content != ipv4 || (rec.Proxied != nil && *rec.Proxied) {
-				// Update existing A record
+			if rec.Content != v4 || (rec.Proxied != nil && *rec.Proxied) {
 				updateParams := cf.UpdateDNSRecordParams{
 					ID:      rec.ID,
 					Type:    "A",
 					Name:    subdomain,
-					Content: ipv4,
+					Content: v4,
 					TTL:     1, // Auto TTL
 					Proxied: &proxiedFalse,
 				}
@@ -251,11 +299,10 @@ func (c *Client) SyncDualStackRecord(
 				res.RecordIDV4 = rec.ID
 			}
 		} else {
-			// Create new A record
 			createParams := cf.CreateDNSRecordParams{
 				Type:    "A",
 				Name:    subdomain,
-				Content: ipv4,
+				Content: v4,
 				TTL:     1,
 				Proxied: &proxiedFalse,
 			}
@@ -265,19 +312,20 @@ func (c *Client) SyncDualStackRecord(
 			}
 			res.RecordIDV4 = created.ID
 		}
+	} else if rec, exists := existingMap["A"]; exists {
+		// Node does not have IPv4 (e.g. IPv6-only), remove stale A record to prevent connection failures
+		_ = c.api.DeleteDNSRecord(ctx, rc, rec.ID)
 	}
 
 	// Handle IPv6 (AAAA record)
-	shouldHaveV6 := (netType == model.NetworkTypeIPv6Only || netType == model.NetworkTypeDualStack) && ipv6 != ""
 	if shouldHaveV6 {
 		if rec, exists := existingMap["AAAA"]; exists {
-			if rec.Content != ipv6 || (rec.Proxied != nil && *rec.Proxied) {
-				// Update existing AAAA record
+			if rec.Content != v6 || (rec.Proxied != nil && *rec.Proxied) {
 				updateParams := cf.UpdateDNSRecordParams{
 					ID:      rec.ID,
 					Type:    "AAAA",
 					Name:    subdomain,
-					Content: ipv6,
+					Content: v6,
 					TTL:     1,
 					Proxied: &proxiedFalse,
 				}
@@ -290,11 +338,10 @@ func (c *Client) SyncDualStackRecord(
 				res.RecordIDV6 = rec.ID
 			}
 		} else {
-			// Create new AAAA record
 			createParams := cf.CreateDNSRecordParams{
 				Type:    "AAAA",
 				Name:    subdomain,
-				Content: ipv6,
+				Content: v6,
 				TTL:     1,
 				Proxied: &proxiedFalse,
 			}
@@ -304,6 +351,9 @@ func (c *Client) SyncDualStackRecord(
 			}
 			res.RecordIDV6 = created.ID
 		}
+	} else if rec, exists := existingMap["AAAA"]; exists {
+		// Node does not have IPv6 (e.g. IPv4-only), remove stale AAAA record
+		_ = c.api.DeleteDNSRecord(ctx, rc, rec.ID)
 	}
 
 	return res, nil

@@ -186,7 +186,7 @@ func (c *Client) reportOnce() {
 
 	ver := c.cfg.Version
 	if ver == "" {
-		ver = "2.0.2"
+		ver = "2.0.3"
 	}
 	stats.AgentVersion = ver
 
