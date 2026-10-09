@@ -210,8 +210,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         <FileText size={16} />
                       </div>
                       <div>
-                        <div className="text-xs font-medium text-white">运行与部署日志中心</div>
-                        <div className="text-[11px] text-slate-400">查看 Xray 服务运行、部署记录、探针及系统日志</div>
+                        <div className="text-xs font-medium text-white">节点日志</div>
+                        <div className="text-[11px] text-slate-400">查看 Xray、Agent 及部署执行日志</div>
                       </div>
                     </div>
                     <button
@@ -228,10 +228,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               </div>
             </div>
 
-            {/* 2. Xray Extension Service Section */}
+            {/* 2. Xray Service Section */}
             <div>
               <div className="text-xs font-semibold text-slate-300 mb-2 flex items-center justify-between">
-                <span>Xray 协议扩展服务</span>
+                <span>Xray 节点服务</span>
                 {node && (
                   <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
                     <span

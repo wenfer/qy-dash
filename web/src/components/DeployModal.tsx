@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ServerWithStats, CloudflareConfig } from '../types';
-import { X, Play, Terminal, CheckCircle2, AlertCircle, Shuffle, FileText, Copy, Check, Activity } from 'lucide-react';
+import { X, Play, Terminal, CheckCircle2, AlertCircle, Shuffle, FileText, Copy, Check, Activity, Loader2 } from 'lucide-react';
 import { apiFetch } from '../utils/api';
 
 interface DeployModalProps {
@@ -351,7 +351,10 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                 </div>
               ))}
               {deploying && (
-                <div className="text-sky-400 animate-pulse">正在执行远端操作，请稍候...</div>
+                <div className="text-slate-400 flex items-center space-x-2 pt-1 text-xs">
+                  <Loader2 size={13} className="animate-spin text-sky-400 shrink-0" />
+                  <span>正在执行远端操作，请稍候...</span>
+                </div>
               )}
             </div>
 

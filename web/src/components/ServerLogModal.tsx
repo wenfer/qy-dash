@@ -163,13 +163,13 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
       lower.includes('✖') ||
       lower.includes('❌')
     ) {
-      textColor = 'text-rose-400 font-medium bg-rose-950/20';
+      textColor = 'text-rose-400 font-medium';
     } else if (
       lower.includes('warn') ||
       lower.includes('warning') ||
       lower.includes('⚠')
     ) {
-      textColor = 'text-amber-400 bg-amber-950/20';
+      textColor = 'text-amber-400';
     } else if (
       lower.includes('✔') ||
       lower.includes('success') ||
@@ -206,7 +206,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
       <div
-        className={`bg-slate-900 border border-slate-800 rounded-xl shadow-2xl flex flex-col transition-all duration-200 overflow-hidden ${
+        className={`bg-slate-900 border border-slate-800 rounded-xl shadow-lg flex flex-col overflow-hidden ${
           isMaximized ? 'w-full h-full rounded-none' : 'w-full max-w-5xl h-[85vh] max-h-[850px]'
         }`}
       >
@@ -229,10 +229,10 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
                 </span>
               </div>
               <div className="text-[11px] text-slate-400 flex items-center space-x-2 mt-0.5">
-                <span>实时遥测与日志流检索</span>
+                <span>实时日志流与检索</span>
                 {autoRefresh && (
-                  <span className="flex items-center space-x-1 text-emerald-400 font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="flex items-center space-x-1.5 text-emerald-400 font-medium">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                     <span>自动刷新开启 (5s)</span>
                   </span>
                 )}
@@ -428,7 +428,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
           {loading && !logText ? (
             <div className="h-full flex flex-col items-center justify-center space-y-3 text-slate-500">
               <RefreshCw size={24} className="animate-spin text-sky-400" />
-              <div className="text-xs">正在通过 Agent 专属通道拉取日志...</div>
+              <div className="text-xs">正在加载日志...</div>
             </div>
           ) : filteredLines.length > 0 ? (
             <div className="py-1">
@@ -451,12 +451,11 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
               总计: <span className="text-slate-300 font-mono">{filteredLines.length}</span> 行
             </span>
             {searchQuery && (
-              <span className="text-sky-400">已过滤检索: &quot;{searchQuery}&quot;</span>
+              <span className="text-sky-400">已过滤: &quot;{searchQuery}&quot;</span>
             )}
             <span>服务类型: <span className="text-slate-300 font-mono uppercase">{activeTab}</span></span>
           </div>
-          <div className="flex items-center space-x-3">
-            <span>长连接安全管道传输</span>
+          <div>
             <button
               onClick={onClose}
               className="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition cursor-pointer"
