@@ -537,7 +537,12 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 
 		case model.FrameTermClose:
 			if sess := s.agentHub.GetTerminalSession(sessionID); sess != nil {
-				_ = sess.WriteToBrowser(websocket.TextMessage, []byte("\r\n[终端会话已退出]\r\n"))
+				if len(payload) > 0 {
+					errMsg := string(payload)
+					_ = sess.WriteToBrowser(websocket.TextMessage, []byte(fmt.Sprintf("\r\n\033[1;31m✖ 终端会话退出: %s\033[0m\r\n", errMsg)))
+				} else {
+					_ = sess.WriteToBrowser(websocket.TextMessage, []byte("\r\n\033[1;33m[终端会话已退出]\033[0m\r\n"))
+				}
 				s.agentHub.CloseTerminalSession(sessionID)
 			}
 
