@@ -235,15 +235,15 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                       <div className="flex items-center space-x-1.5">
                         <span
                           className={`w-1.5 h-1.5 rounded-full ${
-                            node.is_running ? 'bg-emerald-400' : 'bg-slate-500'
+                            isOnline && node.is_running ? 'bg-emerald-400' : 'bg-slate-500'
                           }`}
                         />
                         <span
                           className={`text-xs ${
-                            node.is_running ? 'text-emerald-400' : 'text-slate-400'
+                            isOnline && node.is_running ? 'text-emerald-400' : 'text-slate-400'
                           }`}
                         >
-                          {node.is_running ? '运行中' : '已停止'}
+                          {!isOnline ? '主机离线' : node.is_running ? '运行中' : '已停止'}
                         </span>
                         <span className="text-[10px] font-mono text-slate-400">
                           (:{node.listen_port})

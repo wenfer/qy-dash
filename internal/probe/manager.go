@@ -306,7 +306,7 @@ func (m *Manager) GetGlobalOverview() (*model.GlobalOverview, error) {
 		}
 		if item.Node != nil {
 			overview.TotalXrayNodes++
-			if item.Node.IsRunning {
+			if isOnline && item.Node.IsRunning {
 				overview.ActiveXrayNodes++
 			}
 		}

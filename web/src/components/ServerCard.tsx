@@ -390,13 +390,19 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {node && (
             <span
               className={`inline-flex items-center space-x-1.5 px-2 py-1 rounded-md text-[11px] font-mono border ${
-                node.is_running
+                isOnline && node.is_running
                   ? 'bg-emerald-950/40 text-emerald-300 border-emerald-800/40'
                   : 'bg-slate-800 text-slate-400 border-slate-700'
               }`}
-              title={node.is_running ? `Xray 服务运行中 (端口 :${node.listen_port})` : 'Xray 服务已停止'}
+              title={
+                !isOnline
+                  ? '宿主机离线 (Xray 服务不可达)'
+                  : node.is_running
+                  ? `Xray 服务运行中 (端口 :${node.listen_port})`
+                  : 'Xray 服务已停止'
+              }
             >
-              <span className={`w-1.5 h-1.5 rounded-full ${node.is_running ? 'bg-emerald-400' : 'bg-slate-500'}`} />
+              <span className={`w-1.5 h-1.5 rounded-full ${isOnline && node.is_running ? 'bg-emerald-400' : 'bg-slate-500'}`} />
               <span>Xray :{node.listen_port}</span>
             </span>
           )}
