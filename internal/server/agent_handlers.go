@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -166,9 +167,9 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 	// Update ProbeStats in manager and broadcast to WebSocket
 	s.probeManager.UpdateAgentStats(srv, report.Stats)
 
-	// Automated Agent Hot-Upgrade: If the connected node reports an agent version differing from server version,
+	// Automated Agent Hot-Upgrade: Only when the server version is strictly greater than the client Agent version,
 	// automatically dispatch an upgrade command so all VPS agents keep in sync without manual intervention.
-	if s.version != "" && s.version != "dev" && report.Stats != nil && report.Stats.AgentVersion != "" && report.Stats.AgentVersion != "dev" && report.Stats.AgentVersion != s.version {
+	if s.version != "" && s.version != "dev" && report.Stats != nil && report.Stats.AgentVersion != "" && compareVersions(s.version, report.Stats.AgentVersion) > 0 {
 		now := time.Now()
 		if val, ok := s.lastUpgradeAttempt.Load(srv.ID); !ok || now.Sub(val.(time.Time)) > 15*time.Minute {
 			s.lastUpgradeAttempt.Store(srv.ID, now)
@@ -185,6 +186,41 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 	}
 
 	return srv, nil
+}
+
+// compareVersions compares two semver strings (e.g. "2.0.6" vs "2.0.5").
+// Returns 1 if v1 > v2, -1 if v1 < v2, and 0 if equal or uncomparable.
+func compareVersions(v1, v2 string) int {
+	clean1 := strings.TrimPrefix(strings.TrimSpace(v1), "v")
+	clean2 := strings.TrimPrefix(strings.TrimSpace(v2), "v")
+	if clean1 == clean2 {
+		return 0
+	}
+	if clean1 == "dev" || clean2 == "dev" || clean1 == "" || clean2 == "" {
+		return 0
+	}
+	parts1 := strings.Split(clean1, ".")
+	parts2 := strings.Split(clean2, ".")
+	maxLen := len(parts1)
+	if len(parts2) > maxLen {
+		maxLen = len(parts2)
+	}
+	for i := 0; i < maxLen; i++ {
+		var n1, n2 int
+		if i < len(parts1) {
+			n1, _ = strconv.Atoi(parts1[i])
+		}
+		if i < len(parts2) {
+			n2, _ = strconv.Atoi(parts2[i])
+		}
+		if n1 > n2 {
+			return 1
+		}
+		if n1 < n2 {
+			return -1
+		}
+	}
+	return 0
 }
 
 // POST /api/v1/agent/report

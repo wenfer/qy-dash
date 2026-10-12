@@ -139,3 +139,29 @@ func TestAgentHubPassiveTerminal(t *testing.T) {
 		t.Fatalf("expected error when requesting terminal from offline agent, got nil")
 	}
 }
+
+func TestCompareVersions(t *testing.T) {
+	tests := []struct {
+		v1   string
+		v2   string
+		want int
+	}{
+		{"2.0.6", "2.0.5", 1},
+		{"2.0.6", "2.0.6", 0},
+		{"2.0.5", "2.0.6", -1},
+		{"v2.0.6", "2.0.5", 1},
+		{"2.0.6", "v2.0.6", 0},
+		{"2.1.0", "2.0.9", 1},
+		{"2.0.6", "2.1.0", -1},
+		{"2.0.6", "dev", 0},
+		{"dev", "dev", 0},
+		{"", "2.0.6", 0},
+	}
+
+	for _, tc := range tests {
+		got := compareVersions(tc.v1, tc.v2)
+		if got != tc.want {
+			t.Errorf("compareVersions(%q, %q) = %d, want %d", tc.v1, tc.v2, got, tc.want)
+		}
+	}
+}

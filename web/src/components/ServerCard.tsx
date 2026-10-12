@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ServerWithStats } from '../types';
 import { APP_VERSION } from '../version';
+import { isAgentUpgradable } from '../utils/version';
 import {
   formatBytes,
   formatSpeed,
@@ -70,6 +71,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   const isOnline = (stats?.ssh_reachable ?? false) || s.status === 'online';
   const latencyBadge = getLatencyBadge(stats?.ping_latency_ms ?? -1, isOnline);
   const ips = getServerIPs(s);
+  const canUpgrade = isAgentUpgradable(APP_VERSION, stats?.agent_version);
   const [copiedField, setCopiedField] = useState<'ipv4' | 'ipv6' | 'domain' | null>(null);
 
   const handleCopy = (e: React.MouseEvent, field: 'ipv4' | 'ipv6' | 'domain', text: string) => {
@@ -124,13 +126,15 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               {netTypeLabel}
             </span>
             <div className="flex items-center space-x-0.5 ml-1 pl-1 border-l border-slate-800">
-              <button
-                onClick={() => onUpgradeAgent(item)}
-                className="p-1 text-slate-400 hover:text-sky-400 rounded hover:bg-slate-800 transition cursor-pointer"
-                title="更新探针 Agent"
-              >
-                <ArrowUpCircle size={12} />
-              </button>
+              {canUpgrade && (
+                <button
+                  onClick={() => onUpgradeAgent(item)}
+                  className="p-1 text-amber-400 hover:text-amber-300 rounded hover:bg-slate-800 transition cursor-pointer"
+                  title={`发现新版本 Agent (当前: v${stats?.agent_version} ➔ 最新: v${APP_VERSION})`}
+                >
+                  <ArrowUpCircle size={12} />
+                </button>
+              )}
               <button
                 onClick={() => onEdit(item)}
                 className="p-1 text-slate-400 hover:text-slate-200 rounded hover:bg-slate-800 transition cursor-pointer"
@@ -253,8 +257,15 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               {stats?.os ? `${stats.os} (${stats.arch})` : 'Linux'} • {stats?.cpu_cores ? `${stats.cpu_cores}核` : ''}
             </span>
             <div className="flex items-center space-x-2 shrink-0">
-              <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 font-mono" title="当前被控端 Agent 运行版本">
-                v{stats?.agent_version || APP_VERSION}
+              <span
+                className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${
+                  canUpgrade
+                    ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                    : 'bg-slate-800 text-slate-300'
+                }`}
+                title={`当前被控端 Agent 运行版本: v${stats?.agent_version || '未知'}${canUpgrade ? ` (可升级至 v${APP_VERSION})` : ''}`}
+              >
+                v{stats?.agent_version || '--'}
               </span>
               <span className="text-slate-500">
                 运行: {formatUptime(stats?.uptime_seconds ?? 0)}

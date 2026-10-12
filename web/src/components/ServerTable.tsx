@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ServerWithStats } from '../types';
 import { APP_VERSION } from '../version';
+import { isAgentUpgradable } from '../utils/version';
 import {
   formatBytes,
   formatSpeed,
@@ -95,6 +96,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
               const latencyBadge = getLatencyBadge(stats?.ping_latency_ms ?? -1, isOnline);
               const netLabel = formatNetworkType(s.network_type, s.nat_port_range);
               const ips = getServerIPs(s);
+              const canUpgrade = isAgentUpgradable(APP_VERSION, stats?.agent_version);
 
               return (
                 <tr key={s.id} className="hover:bg-slate-800/35 transition-colors">
@@ -108,8 +110,18 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                       <span className="truncate max-w-[140px]" title={s.name}>
                         {s.name}
                       </span>
-                      <span className="text-[10px] text-slate-400 font-mono font-normal">
-                        v{stats?.agent_version || APP_VERSION}
+                      <span className="text-[10px] text-slate-400 font-mono font-normal flex items-center space-x-1">
+                        <span>v{stats?.agent_version || '--'}</span>
+                        {canUpgrade && (
+                          <button
+                            type="button"
+                            onClick={() => onUpgradeAgent(item)}
+                            className="text-amber-400 hover:text-amber-300 transition cursor-pointer"
+                            title={`发现新版本 Agent (可更新至 v${APP_VERSION})`}
+                          >
+                            <ArrowUpCircle size={11} />
+                          </button>
+                        )}
                       </span>
                     </div>
                   </td>
