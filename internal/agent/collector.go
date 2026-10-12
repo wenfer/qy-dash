@@ -307,7 +307,7 @@ func (c *Collector) collectTCPConns(stats *model.ProbeStats) {
 }
 
 func (c *Collector) collectXrayStatus(stats *model.ProbeStats) {
-	// 1. Check systemctl is-active xray
+	// 1. Check systemctl is-active xray (Systemd)
 	if out, err := exec.Command("systemctl", "is-active", "xray").Output(); err == nil {
 		if strings.TrimSpace(string(out)) == "active" {
 			stats.XrayActive = true
@@ -315,7 +315,13 @@ func (c *Collector) collectXrayStatus(stats *model.ProbeStats) {
 		}
 	}
 
-	// 2. Fallback: check /proc cmdline or comm
+	// 2. Check rc-service xray status (OpenRC on Alpine Linux)
+	if err := exec.Command("rc-service", "xray", "status").Run(); err == nil {
+		stats.XrayActive = true
+		return
+	}
+
+	// 3. Fallback: check /proc cmdline or comm
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
 		return

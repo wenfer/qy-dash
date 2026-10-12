@@ -47,7 +47,7 @@ df -B1 / 2>/dev/null | tail -n 1 || true
 echo "===UNAME==="
 uname -srm 2>/dev/null || true
 echo "===XRAY==="
-systemctl is-active xray 2>/dev/null || echo "inactive"
+systemctl is-active xray 2>/dev/null || (rc-service xray status >/dev/null 2>&1 && echo "active") || (pgrep -x xray >/dev/null 2>&1 && echo "active") || echo "inactive"
 echo "===TCP==="
 cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | wc -l || echo "0"
 echo "===CPUINFO==="

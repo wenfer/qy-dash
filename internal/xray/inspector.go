@@ -25,8 +25,14 @@ for p in /usr/local/bin/xray /usr/bin/xray $(which xray 2>/dev/null); do
 done
 
 ACTIVE="inactive"
-if command -v systemctl >/dev/null 2>&1; then
+if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
     ACTIVE=$(systemctl is-active xray 2>/dev/null || echo "inactive")
+elif [ -f /sbin/openrc-run ] || command -v rc-service >/dev/null 2>&1; then
+    if rc-service xray status >/dev/null 2>&1; then
+        ACTIVE="active"
+    fi
+elif pgrep -x xray >/dev/null 2>&1; then
+    ACTIVE="active"
 fi
 
 VER=""
@@ -260,7 +266,7 @@ echo "APPLY_OK"
 
 	// 4. Optionally restart service
 	if autoRestart {
-		_, _ = runner("systemctl restart xray")
+		_, _ = runner("systemctl restart xray 2>/dev/null || rc-service xray restart 2>/dev/null || true")
 	}
 
 	// 5. Re-inspect and return updated info

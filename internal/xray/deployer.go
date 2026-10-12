@@ -166,14 +166,11 @@ TARGET_FILE="Xray-linux-${ARCH}.zip"
 DOWNLOAD_SUCCESS=0
 
 # 多镜像高可用下载链路 (官方源 -> 全球加速镜像 -> 境内加速镜像)
-URL_LIST=(
-    "https://github.com/XTLS/Xray-core/releases/download/${VERSION}/${TARGET_FILE}"
-    "https://gh-proxy.com/https://github.com/XTLS/Xray-core/releases/download/${VERSION}/${TARGET_FILE}"
-    "https://ghproxy.net/https://github.com/XTLS/Xray-core/releases/download/${VERSION}/${TARGET_FILE}"
-    "https://github.moeyy.xyz/https://github.com/XTLS/Xray-core/releases/download/${VERSION}/${TARGET_FILE}"
-)
-
-for URL in "${URL_LIST[@]}"; do
+for URL in \
+    "https://github.com/XTLS/Xray-core/releases/download/${VERSION}/${TARGET_FILE}" \
+    "https://gh-proxy.com/https://github.com/XTLS/Xray-core/releases/download/${VERSION}/${TARGET_FILE}" \
+    "https://ghproxy.net/https://github.com/XTLS/Xray-core/releases/download/${VERSION}/${TARGET_FILE}" \
+    "https://github.moeyy.xyz/https://github.com/XTLS/Xray-core/releases/download/${VERSION}/${TARGET_FILE}"; do
     echo "正在尝试从镜像下载: ${URL}"
     rm -f xray.zip
     if curl -f -L --show-error -m 60 --connect-timeout 8 -o xray.zip "${URL}"; then
@@ -245,15 +242,31 @@ echo "✔ Xray-core 二进制已部署至 /usr/local/bin/xray"
 		return nil, fmt.Errorf("生成 Xray 配置文件失败: %w", err)
 	}
 
-	// Write config and systemd unit file
+	// Write config and service unit file
 	serviceSetupScript := fmt.Sprintf(`
 set -e
+mkdir -p /usr/local/etc/xray
 cat << 'EOF' > /usr/local/etc/xray/config.json
 %s
 EOF
 chmod 600 /usr/local/etc/xray/config.json
 
-cat << 'EOF' > /etc/systemd/system/xray.service
+# 自动放行防火墙端口
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "active"; then
+    ufw allow %d/tcp >/dev/null 2>&1 || true
+fi
+if command -v firewall-cmd >/dev/null 2>&1 && command -v systemctl >/dev/null 2>&1 && systemctl is-active firewalld >/dev/null 2>&1; then
+    firewall-cmd --add-port=%d/tcp --permanent >/dev/null 2>&1 || true
+    firewall-cmd --reload >/dev/null 2>&1 || true
+fi
+if command -v iptables >/dev/null 2>&1; then
+    iptables -I INPUT -p tcp --dport %d -j ACCEPT >/dev/null 2>&1 || true
+fi
+
+# 识别系统守护类型 (Systemd vs OpenRC)
+if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+    mkdir -p /etc/systemd/system
+    cat << 'EOF' > /etc/systemd/system/xray.service
 [Unit]
 Description=Xray Service
 Documentation=https://github.com/xtls
@@ -274,35 +287,94 @@ LimitNOFILE=1000000
 WantedBy=multi-user.target
 EOF
 
-# 自动放行防火墙端口
-if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "active"; then
-    ufw allow %d/tcp >/dev/null 2>&1 || true
-fi
-if command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active firewalld >/dev/null 2>&1; then
-    firewall-cmd --add-port=%d/tcp --permanent >/dev/null 2>&1 || true
-    firewall-cmd --reload >/dev/null 2>&1 || true
-fi
-if command -v iptables >/dev/null 2>&1; then
-    iptables -I INPUT -p tcp --dport %d -j ACCEPT >/dev/null 2>&1 || true
-fi
+    systemctl daemon-reload
+    systemctl enable xray >/dev/null 2>&1 || true
+    systemctl restart xray
 
-systemctl daemon-reload
-systemctl enable xray >/dev/null 2>&1 || true
-systemctl restart xray
+elif [ -f /sbin/openrc-run ] || command -v rc-service >/dev/null 2>&1; then
+    mkdir -p /etc/init.d /var/log
+    if [ -x /sbin/supervise-daemon ] || command -v supervise-daemon >/dev/null 2>&1; then
+        cat << 'EOF' > /etc/init.d/xray
+#!/sbin/openrc-run
+
+name="xray"
+description="Xray Service"
+supervisor="supervise-daemon"
+command="/usr/local/bin/xray"
+command_args="run -config /usr/local/etc/xray/config.json"
+supervise_daemon_args="--stdout /var/log/xray.log --stderr /var/log/xray.log"
+
+depend() {
+    need net
+    after firewall
+}
+EOF
+    else
+        cat << 'EOF' > /etc/init.d/xray
+#!/sbin/openrc-run
+
+name="xray"
+description="Xray Service"
+command="/usr/local/bin/xray"
+command_args="run -config /usr/local/etc/xray/config.json"
+command_background=true
+pidfile="/run/xray.pid"
+output_log="/var/log/xray.log"
+error_log="/var/log/xray.log"
+
+depend() {
+    need net
+    after firewall
+}
+EOF
+    fi
+
+    chmod 755 /etc/init.d/xray
+    rc-update add xray default >/dev/null 2>&1 || true
+    rc-service xray restart >/dev/null 2>&1 || rc-service xray start >/dev/null 2>&1
+
+else
+    mkdir -p /var/log
+    pkill -x xray >/dev/null 2>&1 || true
+    nohup /usr/local/bin/xray run -config /usr/local/etc/xray/config.json >/var/log/xray.log 2>&1 &
+fi
 `, cfgJSON, opts.Port, opts.Port, opts.Port)
 
 	_, err = runner(serviceSetupScript)
 	if err != nil {
-		return nil, fmt.Errorf("配置并启动 systemd 服务失败: %w", err)
+		return nil, fmt.Errorf("配置并启动 Xray 守护服务失败: %w", err)
 	}
 
 	// 6. Verify Service Status
 	log("[6/6] 正在校验 Xray 服务运行状态...")
-	statusOut, _ := runner("systemctl is-active xray")
+	statusCheckScript := `
+if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+    systemctl is-active xray 2>/dev/null || echo "inactive"
+elif command -v rc-service >/dev/null 2>&1; then
+    if rc-service xray status >/dev/null 2>&1; then
+        echo "active"
+    else
+        echo "inactive"
+    fi
+elif pgrep -x xray >/dev/null 2>&1; then
+    echo "active"
+else
+    echo "inactive"
+fi
+`
+	statusOut, _ := runner(statusCheckScript)
 	isActive := strings.TrimSpace(statusOut) == "active"
 	if !isActive {
-		journalOut, _ := runner("journalctl -u xray -n 20 --no-pager")
-		return nil, fmt.Errorf("Xray 启动失败，最近日志:\n%s", journalOut)
+		logDumpScript := `
+if [ -d /run/systemd/system ] && command -v journalctl >/dev/null 2>&1; then
+    journalctl -u xray -n 20 --no-pager 2>/dev/null || true
+elif [ -f /var/log/xray.log ]; then
+    tail -n 20 /var/log/xray.log 2>/dev/null || true
+fi
+/usr/local/bin/xray run -test -config /usr/local/etc/xray/config.json 2>&1 || true
+`
+		dumpOut, _ := runner(logDumpScript)
+		return nil, fmt.Errorf("Xray 启动失败，最近日志 / 配置自检信息:\n%s", dumpOut)
 	}
 	log("✔ Xray 服务状态: active (running)")
 
@@ -352,12 +424,20 @@ systemctl restart xray
 // Uninstall removes the Xray service, binaries, and configurations from the remote host
 func (d *DeployOrchestrator) Uninstall(ctx context.Context, server *model.Server, rawCredential string, agentRunner func(script string) (string, error)) error {
 	uninstallScript := `
-systemctl stop xray >/dev/null 2>&1 || true
-systemctl disable xray >/dev/null 2>&1 || true
-rm -f /etc/systemd/system/xray.service
-systemctl daemon-reload >/dev/null 2>&1 || true
+if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+    systemctl stop xray >/dev/null 2>&1 || true
+    systemctl disable xray >/dev/null 2>&1 || true
+    rm -f /etc/systemd/system/xray.service
+    systemctl daemon-reload >/dev/null 2>&1 || true
+elif [ -f /sbin/openrc-run ] || command -v rc-service >/dev/null 2>&1; then
+    rc-service xray stop >/dev/null 2>&1 || true
+    rc-update del xray default >/dev/null 2>&1 || true
+    rm -f /etc/init.d/xray
+else
+    pkill -x xray >/dev/null 2>&1 || true
+fi
 rm -rf /usr/local/etc/xray /etc/xray
-rm -f /usr/local/bin/xray
+rm -f /usr/local/bin/xray /var/log/xray.log
 `
 	if agentRunner != nil {
 		_, err := agentRunner(uninstallScript)
@@ -381,16 +461,45 @@ rm -f /usr/local/bin/xray
 	return nil
 }
 
-// ControlService controls the remote Xray systemd service ("start", "stop", "restart")
+// ControlService controls the remote Xray service ("start", "stop", "restart")
 func (d *DeployOrchestrator) ControlService(ctx context.Context, server *model.Server, rawCredential string, action string, agentRunner func(script string) (string, error)) (bool, error) {
 	var cmd string
 	switch action {
 	case "start":
-		cmd = "systemctl start xray && systemctl is-active xray"
+		cmd = `
+if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+    systemctl start xray && systemctl is-active xray
+elif command -v rc-service >/dev/null 2>&1; then
+    rc-service xray start >/dev/null 2>&1 || rc-service xray restart >/dev/null 2>&1
+    rc-service xray status >/dev/null 2>&1 && echo "active" || echo "inactive"
+else
+    pkill -x xray >/dev/null 2>&1 || true
+    nohup /usr/local/bin/xray run -config /usr/local/etc/xray/config.json >/var/log/xray.log 2>&1 &
+    sleep 1
+    pgrep -x xray >/dev/null 2>&1 && echo "active" || echo "inactive"
+fi`
 	case "stop":
-		cmd = "systemctl stop xray"
+		cmd = `
+if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+    systemctl stop xray
+elif command -v rc-service >/dev/null 2>&1; then
+    rc-service xray stop >/dev/null 2>&1 || true
+else
+    pkill -x xray >/dev/null 2>&1 || true
+fi`
 	case "restart":
-		cmd = "systemctl restart xray && systemctl is-active xray"
+		cmd = `
+if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+    systemctl restart xray && systemctl is-active xray
+elif command -v rc-service >/dev/null 2>&1; then
+    rc-service xray restart >/dev/null 2>&1 || rc-service xray start >/dev/null 2>&1
+    rc-service xray status >/dev/null 2>&1 && echo "active" || echo "inactive"
+else
+    pkill -x xray >/dev/null 2>&1 || true
+    nohup /usr/local/bin/xray run -config /usr/local/etc/xray/config.json >/var/log/xray.log 2>&1 &
+    sleep 1
+    pgrep -x xray >/dev/null 2>&1 && echo "active" || echo "inactive"
+fi`
 	default:
 		return false, fmt.Errorf("不支持的控制指令: %s", action)
 	}
@@ -400,7 +509,7 @@ func (d *DeployOrchestrator) ControlService(ctx context.Context, server *model.S
 		if action == "stop" {
 			return false, err
 		}
-		isActive := strings.TrimSpace(out) == "active"
+		isActive := strings.Contains(strings.TrimSpace(out), "active")
 		return isActive, err
 	}
 
@@ -418,6 +527,6 @@ func (d *DeployOrchestrator) ControlService(ctx context.Context, server *model.S
 	if action == "stop" {
 		return false, err
 	}
-	isActive := strings.TrimSpace(out) == "active"
+	isActive := strings.Contains(strings.TrimSpace(out), "active")
 	return isActive, err
 }
