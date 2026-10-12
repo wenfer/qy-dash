@@ -46,7 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
                   wsConnected ? 'bg-emerald-400' : 'bg-amber-400'
                 }`}
               />
-              <span className="font-medium">{wsConnected ? '遥测流已连接' : '正在重新连接...'}</span>
+              <span className="font-medium">{wsConnected ? '实时监控已连接' : '正在重新连接...'}</span>
             </div>
           </div>
         </div>

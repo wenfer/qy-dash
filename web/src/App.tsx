@@ -519,7 +519,7 @@ export const App: React.FC = () => {
             </div>
             <h3 className="text-base font-semibold text-white mb-2">暂无已接入的主机节点</h3>
             <p className="text-xs text-slate-400 max-w-md mx-auto mb-6 leading-relaxed">
-              在目标 Linux VPS 上执行一行安装命令，轻量探针 Agent 将自动向控制台注册并开启实时遥测与多路通道。
+              在目标 Linux VPS 上执行一行安装命令，轻量探针 Agent 将自动向控制台注册并开启实时数据采集与通信通道。
             </p>
             <div className="flex items-center justify-center">
               <button
