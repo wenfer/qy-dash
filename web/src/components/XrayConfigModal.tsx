@@ -16,6 +16,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Loader2,
+  Zap,
 } from 'lucide-react';
 
 interface XrayConfigModalProps {
@@ -23,6 +24,7 @@ interface XrayConfigModalProps {
   onClose: () => void;
   onSuccess: () => void;
   onShowQR: (link: string, title: string) => void;
+  onProbeXray?: (item: ServerWithStats) => void;
   item: ServerWithStats | null;
 }
 
@@ -31,6 +33,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
   onClose,
   onSuccess,
   onShowQR,
+  onProbeXray,
   item,
 }) => {
   const [activeTab, setActiveTab] = useState<'inbounds' | 'editor' | 'status'>('inbounds');
@@ -268,13 +271,28 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                     <div>
                       检测到 <span className="text-white font-bold">{info.inbounds?.length || 0}</span> 个入站连接通道
                     </div>
-                    <button
-                      onClick={fetchConfig}
-                      className="px-2.5 py-1 rounded border border-slate-800 hover:bg-slate-800 text-slate-300 transition flex items-center space-x-1 cursor-pointer"
-                    >
-                      <RefreshCw size={12} />
-                      <span>刷新配置</span>
-                    </button>
+                    <div className="flex items-center space-x-2">
+                      {onProbeXray && (
+                        <button
+                          onClick={() => {
+                            onClose();
+                            onProbeXray(item);
+                          }}
+                          className="px-2.5 py-1 rounded border border-sky-800/60 bg-sky-950/40 hover:bg-sky-900/60 text-sky-300 transition flex items-center space-x-1 cursor-pointer font-medium"
+                          title="测试当前节点代理连通性与本地直连延迟"
+                        >
+                          <Zap size={12} className="text-sky-400" />
+                          <span>节点测活</span>
+                        </button>
+                      )}
+                      <button
+                        onClick={fetchConfig}
+                        className="px-2.5 py-1 rounded border border-slate-800 hover:bg-slate-800 text-slate-300 transition flex items-center space-x-1 cursor-pointer"
+                      >
+                        <RefreshCw size={12} />
+                        <span>刷新配置</span>
+                      </button>
+                    </div>
                   </div>
 
                   {(!info.inbounds || info.inbounds.length === 0) ? (

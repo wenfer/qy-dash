@@ -22,6 +22,7 @@ import {
   Copy,
   Check,
   FileText,
+  Zap,
 } from 'lucide-react';
 import { formatBytes, formatUptime } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
@@ -33,6 +34,7 @@ interface ServerDrawerProps {
   onOpenTTY: (item: ServerWithStats) => void;
   onCheckIPQuality?: (item: ServerWithStats) => void;
   onCheckPortConnectivity?: (item: ServerWithStats) => void;
+  onProbeXray?: (item: ServerWithStats) => void;
   onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'deploy' | 'agent' | 'system') => void;
   onDeploy: (item: ServerWithStats) => void;
   onShowQR: (item: ServerWithStats) => void;
@@ -51,6 +53,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   onOpenTTY,
   onCheckIPQuality,
   onCheckPortConnectivity,
+  onProbeXray,
   onOpenLogs,
   onDeploy,
   onShowQR,
@@ -203,6 +206,30 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   </div>
                 )}
 
+                {/* Xray Dual-Dimension Connectivity Probe */}
+                {onProbeXray && node && (
+                  <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between hover:border-slate-700 transition">
+                    <div className="flex items-center space-x-2.5">
+                      <div className="w-8 h-8 rounded-md bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-sky-400 shrink-0">
+                        <Zap size={16} />
+                      </div>
+                      <div>
+                        <div className="text-xs font-medium text-white">Xray 节点连通性测活</div>
+                        <div className="text-[11px] text-slate-400">服务端代理隧道拨测与客户端直连 RTT 双维检测</div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => {
+                        onClose();
+                        onProbeXray(item);
+                      }}
+                      className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 hover:text-white transition cursor-pointer shrink-0"
+                    >
+                      开始测活
+                    </button>
+                  </div>
+                )}
+
                 {/* Server Logs Center */}
                 {onOpenLogs && (
                   <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between hover:border-slate-700 transition">
@@ -317,6 +344,21 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       <FileCode size={12} />
                       <span>查看配置</span>
                     </button>
+
+                    {onProbeXray && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onProbeXray(item);
+                        }}
+                        className="px-3 py-1.5 rounded-md bg-sky-950/50 hover:bg-sky-900/60 border border-sky-800/50 text-xs font-medium text-sky-300 transition flex items-center space-x-1.5 cursor-pointer"
+                        title="测试 VLESS-Reality 代理全链路与本地直连延迟"
+                      >
+                        <Zap size={12} className="text-sky-400" />
+                        <span>节点测活</span>
+                      </button>
+                    )}
 
                     {node.share_link && (
                       <button

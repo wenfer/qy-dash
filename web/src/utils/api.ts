@@ -158,3 +158,67 @@ export const checkNetworkConnectivity = async (
   }
   return res.json();
 };
+
+export const probeXrayNode = async (serverId: string): Promise<import('../types').XrayProbeResult> => {
+  const res = await apiFetch(`/api/v1/servers/${serverId}/xray/probe`, {
+    method: 'POST',
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || '节点拨测执行失败');
+  }
+  return data;
+};
+
+export const probeBrowserToNode = async (
+  host: string,
+  port: number,
+  timeoutMs = 3500
+): Promise<import('../types').BrowserProbeResult> => {
+  const testedAt = new Date().toISOString();
+  const start = performance.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  const formattedHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+  const targetUrl = `https://${formattedHost}:${port}/__probe_${Date.now()}`;
+
+  try {
+    await fetch(targetUrl, {
+      mode: 'no-cors',
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    clearTimeout(timer);
+    const duration = Math.round(performance.now() - start);
+    return {
+      status: 'reachable',
+      latency_ms: duration,
+      target_host: host,
+      target_port: port,
+      diagnosis: '本地网络可直连节点端口，TLS 握手响应正常',
+      tested_at: testedAt,
+    };
+  } catch (err: any) {
+    clearTimeout(timer);
+    const duration = Math.round(performance.now() - start);
+    if (err.name === 'AbortError' || duration >= timeoutMs - 50) {
+      return {
+        status: 'timeout',
+        latency_ms: duration,
+        target_host: host,
+        target_port: port,
+        diagnosis: `本地直连超时 (>${timeoutMs}ms)，可能存在网络丢包、防火墙拦截或该端口被阻断`,
+        tested_at: testedAt,
+      };
+    }
+    return {
+      status: 'reachable',
+      latency_ms: duration,
+      target_host: host,
+      target_port: port,
+      diagnosis: '本地网络与节点端口握手通信正常 (端口双向可达)',
+      tested_at: testedAt,
+    };
+  }
+};

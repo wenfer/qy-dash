@@ -18,6 +18,7 @@ import (
 	"qy-xray/internal/model"
 	"qy-xray/internal/probe"
 	"qy-xray/internal/store"
+	"qy-xray/internal/xray"
 )
 
 type mockConn struct {
@@ -365,6 +366,76 @@ func TestXrayExtensionEndpoints(t *testing.T) {
 	nodeAfter, err := srv.nodeRepo.GetByServerID(srvRecord.ID)
 	if err == nil && nodeAfter != nil {
 		t.Fatalf("expected node to be deleted from DB after uninstall")
+	}
+}
+
+func TestXrayProbeEndpoint(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	handler := srv.Router()
+
+	loginPayload, _ := json.Marshal(map[string]string{"username": "admin", "password": "admin123"})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(loginPayload))
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("login failed: %d", w.Code)
+	}
+	var loginResp struct {
+		Token string `json:"token"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &loginResp)
+	token := loginResp.Token
+
+	_ = srv.serverRepo.Create(&model.Server{
+		ID:       "test-server-01",
+		Name:     "Test Server",
+		Host:     "127.0.0.1",
+		AuthType: model.AuthTypeAgent,
+		Status:   model.ServerStatusOnline,
+	})
+
+	// 1. Probe when node is not deployed -> 400 Bad Request
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/servers/test-server-01/xray/probe", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 when node is not deployed, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// 2. Pre-create node record and probe (will fail gracefully with connection refusal since port not actually open in test)
+	keyPair, _ := xray.GenerateRealityKeyPair()
+	_ = srv.nodeRepo.Upsert(&model.XrayNode{
+		ServerID:            "test-server-01",
+		Protocol:            model.ProtocolVLESSReality,
+		ListenPort:          59998,
+		UUID:                xray.GenerateUUID(),
+		PublicKey:           keyPair.PublicKey,
+		PrivateKeyEncrypted: []byte("test-private-key"),
+		ShortID:             "1234abcd",
+		ServerName:          "www.apple.com",
+	})
+
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/servers/test-server-01/xray/probe", bytes.NewReader([]byte(`{"timeout_ms": 300}`)))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 with probe result JSON, got %d: %s", w.Code, w.Body.String())
+	}
+
+	var res model.XrayProbeResult
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+		t.Fatalf("failed to unmarshal probe result: %v", err)
+	}
+	if res.TargetPort != 80 {
+		t.Fatalf("expected target port 80, got %d", res.TargetPort)
+	}
+	if res.Protocol != "vless_reality" {
+		t.Fatalf("expected protocol vless_reality, got %s", res.Protocol)
 	}
 }
 

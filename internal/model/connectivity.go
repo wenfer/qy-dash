@@ -29,3 +29,16 @@ type ConnectivityCheckResponse struct {
 	Summary    string             `json:"summary"`
 	DurationMs int64              `json:"duration_ms"`
 }
+
+// XrayProbeResult represents the outcome of an end-to-end VLESS-Reality proxy probe
+type XrayProbeResult struct {
+	Success     bool    `json:"success"`
+	LatencyMs   float64 `json:"latency_ms"`            // total roundtrip latency in ms
+	HandshakeMs float64 `json:"handshake_ms"`          // Reality TLS handshake latency in ms
+	HTTPStatus  int     `json:"http_status,omitempty"` // response status code from test target
+	TargetHost  string  `json:"target_host"`
+	TargetPort  int     `json:"target_port"`
+	Protocol    string  `json:"protocol"` // "vless_reality"
+	Diagnosis   string  `json:"diagnosis"`
+	Error       string  `json:"error,omitempty"`
+}

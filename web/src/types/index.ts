@@ -196,3 +196,24 @@ export interface ConnectivityCheckResponse {
   duration_ms: number;
 }
 
+export interface XrayProbeResult {
+  success: boolean;
+  latency_ms: number;
+  handshake_ms: number;
+  http_status?: number;
+  target_host: string;
+  target_port: number;
+  protocol: string;
+  diagnosis: string;
+  error?: string;
+}
+
+export interface BrowserProbeResult {
+  status: 'reachable' | 'blocked' | 'timeout' | 'error';
+  latency_ms: number;
+  target_host: string;
+  target_port: number;
+  diagnosis: string;
+  tested_at: string;
+}
+

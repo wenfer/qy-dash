@@ -13,6 +13,7 @@ import { LoginModal } from './components/LoginModal';
 import { XrayConfigModal } from './components/XrayConfigModal';
 import { IPQualityModal } from './components/IPQualityModal';
 import { PortCheckModal } from './components/PortCheckModal';
+import { XrayProbeModal } from './components/XrayProbeModal';
 import { ServerDrawer } from './components/ServerDrawer';
 import { ServerLogModal } from './components/ServerLogModal';
 import { APP_VERSION } from './utils/version';
@@ -80,6 +81,9 @@ export const App: React.FC = () => {
 
   const [portCheckModalOpen, setPortCheckModalOpen] = useState(false);
   const [portCheckItem, setPortCheckItem] = useState<ServerWithStats | null>(null);
+
+  const [probeModalOpen, setProbeModalOpen] = useState(false);
+  const [probeItem, setProbeItem] = useState<ServerWithStats | null>(null);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerItem, setDrawerItem] = useState<ServerWithStats | null>(null);
@@ -362,6 +366,11 @@ export const App: React.FC = () => {
     setPortCheckModalOpen(true);
   };
 
+  const handleProbeXray = (item: ServerWithStats) => {
+    setProbeItem(item);
+    setProbeModalOpen(true);
+  };
+
   const handleOpenDrawer = (item: ServerWithStats) => {
     setDrawerItem(item);
     setDrawerOpen(true);
@@ -568,6 +577,7 @@ export const App: React.FC = () => {
                 onUpgradeAgent={handleUpgradeAgent}
                 onCheckIPQuality={handleCheckIPQuality}
                 onCheckPortConnectivity={handleCheckPortConnectivity}
+                onProbeXray={handleProbeXray}
                 onOpenLogs={handleOpenLogs}
                 onOpenDrawer={handleOpenDrawer}
               />
@@ -587,6 +597,7 @@ export const App: React.FC = () => {
             onUpgradeAgent={handleUpgradeAgent}
             onCheckIPQuality={handleCheckIPQuality}
             onCheckPortConnectivity={handleCheckPortConnectivity}
+            onProbeXray={handleProbeXray}
             onOpenLogs={handleOpenLogs}
             onOpenDrawer={handleOpenDrawer}
           />
@@ -656,6 +667,7 @@ export const App: React.FC = () => {
           setCustomQR({ link, title });
           setQrModalOpen(true);
         }}
+        onProbeXray={handleProbeXray}
         item={xrayConfigItem}
       />
 
@@ -686,6 +698,18 @@ export const App: React.FC = () => {
         isOpen={portCheckModalOpen}
         onClose={() => setPortCheckModalOpen(false)}
         serverItem={portCheckItem}
+      />
+
+      <XrayProbeModal
+        isOpen={probeModalOpen}
+        onClose={() => {
+          setProbeModalOpen(false);
+          setProbeItem(null);
+        }}
+        serverItem={probeItem ? servers.find((s) => s.server.id === probeItem.server.id) || probeItem : null}
+        onOpenLogs={handleOpenLogs}
+        onManageXrayConfig={handleManageXrayConfig}
+        onCheckPortConnectivity={handleCheckPortConnectivity}
       />
 
       {/* Agent Upgrade / Overwrite Install Modal */}
@@ -771,6 +795,7 @@ export const App: React.FC = () => {
         onOpenTTY={handleOpenTTY}
         onCheckIPQuality={handleCheckIPQuality}
         onCheckPortConnectivity={handleCheckPortConnectivity}
+        onProbeXray={handleProbeXray}
         onDeploy={handleDeploy}
         onShowQR={handleShowQR}
         onManageXrayConfig={handleManageXrayConfig}

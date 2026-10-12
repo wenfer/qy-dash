@@ -369,6 +369,9 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 			case "action":
 				s.handleXrayAction(w, r, serverID)
 				return
+			case "probe":
+				s.handleXrayProbe(w, r, serverID)
+				return
 			case "config":
 				if r.Method == http.MethodGet {
 					s.handleXrayInspect(w, r, serverID)
@@ -975,6 +978,67 @@ func (s *Server) handleXrayUninstall(w http.ResponseWriter, r *http.Request, ser
 	s.writeJSON(w, http.StatusOK, map[string]string{
 		"message": "Xray 扩展服务已彻底卸载并清理远端配置与关联解析",
 	})
+}
+
+// POST & GET /api/v1/servers/:id/xray/probe
+func (s *Server) handleXrayProbe(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodPost && r.Method != http.MethodGet {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "服务器不存在")
+		return
+	}
+
+	node, err := s.nodeRepo.GetByServerID(serverID)
+	if err != nil || node == nil {
+		s.writeError(w, http.StatusBadRequest, "该服务器尚未部署 Xray 节点")
+		return
+	}
+
+	var req struct {
+		TargetHost string `json:"target_host"`
+		TimeoutMs  int    `json:"timeout_ms"`
+	}
+	if r.Body != nil {
+		_ = json.NewDecoder(r.Body).Decode(&req)
+	}
+
+	timeout := 5 * time.Second
+	if req.TimeoutMs > 0 {
+		timeout = time.Duration(req.TimeoutMs) * time.Millisecond
+	}
+
+	targetHost := req.TargetHost
+	if targetHost == "" {
+		targetHost = "cp.cloudflare.com"
+	}
+
+	host := srv.Host
+	if srv.DetectedIPv4 != "" {
+		host = srv.DetectedIPv4
+	}
+
+	params := xray.VLESSRealityProbeParams{
+		Host:       host,
+		Port:       node.ListenPort,
+		UUID:       node.UUID,
+		PublicKey:  node.PublicKey,
+		ShortID:    node.ShortID,
+		ServerName: node.ServerName,
+		TargetHost: targetHost,
+		TargetPort: 80,
+		Timeout:    timeout,
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), timeout+2*time.Second)
+	defer cancel()
+
+	result := xray.ProbeVLESSReality(ctx, params)
+	s.writeJSON(w, http.StatusOK, result)
 }
 
 // GET & POST /api/v1/servers/:id/quality-test

@@ -27,6 +27,7 @@ import {
   Activity,
   SlidersHorizontal,
   FileText,
+  Zap,
 } from 'lucide-react';
 
 interface ServerTableProps {
@@ -42,6 +43,7 @@ interface ServerTableProps {
   onUpgradeAgent: (item: ServerWithStats) => void;
   onCheckIPQuality?: (item: ServerWithStats) => void;
   onCheckPortConnectivity?: (item: ServerWithStats) => void;
+  onProbeXray?: (item: ServerWithStats) => void;
   onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'deploy' | 'agent' | 'system') => void;
   onOpenDrawer: (item: ServerWithStats) => void;
 }
@@ -59,6 +61,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   onUpgradeAgent,
   onCheckIPQuality,
   onCheckPortConnectivity,
+  onProbeXray,
   onOpenLogs,
   onOpenDrawer,
 }) => {
@@ -307,6 +310,15 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                               title="查看配置"
                             >
                               <FileCode size={14} />
+                            </button>
+                          )}
+                          {onProbeXray && (
+                            <button
+                              onClick={() => onProbeXray(item)}
+                              className="p-1.5 text-slate-300 hover:text-sky-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+                              title="节点双维连通性测活"
+                            >
+                              <Zap size={14} className="text-sky-400" />
                             </button>
                           )}
                         </>

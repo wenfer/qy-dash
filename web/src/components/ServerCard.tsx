@@ -31,6 +31,7 @@ import {
   Activity,
   SlidersHorizontal,
   FileText,
+  Zap,
 } from 'lucide-react';
 
 interface ServerCardProps {
@@ -46,6 +47,7 @@ interface ServerCardProps {
   onUpgradeAgent: (item: ServerWithStats) => void;
   onCheckIPQuality?: (item: ServerWithStats) => void;
   onCheckPortConnectivity?: (item: ServerWithStats) => void;
+  onProbeXray?: (item: ServerWithStats) => void;
   onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'deploy' | 'agent' | 'system') => void;
   onOpenDrawer: (item: ServerWithStats) => void;
 }
@@ -63,6 +65,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   onUpgradeAgent,
   onCheckIPQuality,
   onCheckPortConnectivity,
+  onProbeXray,
   onOpenLogs,
   onOpenDrawer,
 }) => {
@@ -387,23 +390,25 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
           {/* Quick Xray status indicator */}
           {node && (
-            <span
-              className={`inline-flex items-center space-x-1.5 px-2 py-1 rounded-md text-[11px] font-mono border ${
+            <button
+              onClick={() => (onProbeXray ? onProbeXray(item) : onOpenDrawer(item))}
+              className={`inline-flex items-center space-x-1.5 px-2 py-1 rounded-md text-[11px] font-mono border transition cursor-pointer ${
                 isOnline && node.is_running
-                  ? 'bg-emerald-950/40 text-emerald-300 border-emerald-800/40'
-                  : 'bg-slate-800 text-slate-400 border-slate-700'
+                  ? 'bg-emerald-950/40 text-emerald-300 border-emerald-800/40 hover:bg-emerald-900/60'
+                  : 'bg-slate-800 text-slate-400 border-slate-700 hover:bg-slate-700'
               }`}
               title={
                 !isOnline
                   ? '宿主机离线 (Xray 服务不可达)'
                   : node.is_running
-                  ? `Xray 服务运行中 (端口 :${node.listen_port})`
-                  : 'Xray 服务已停止'
+                  ? `Xray 服务运行中 (端口 :${node.listen_port}) - 点击快速测活`
+                  : 'Xray 服务已停止 - 点击管理'
               }
             >
               <span className={`w-1.5 h-1.5 rounded-full ${isOnline && node.is_running ? 'bg-emerald-400' : 'bg-slate-500'}`} />
               <span>Xray :{node.listen_port}</span>
-            </span>
+              <Zap size={11} className="text-sky-400 ml-0.5" />
+            </button>
           )}
         </div>
 
