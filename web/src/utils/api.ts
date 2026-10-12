@@ -222,3 +222,25 @@ export const probeBrowserToNode = async (
     };
   }
 };
+
+export const modifyXrayNode = async (
+  serverId: string,
+  params: {
+    port?: number;
+    dest_sni?: string;
+    subdomain?: string;
+    auto_bind_cf?: boolean;
+    regenerate_keys?: boolean;
+  }
+): Promise<{ message: string; node: import('../types').XrayNode; share_link: string }> => {
+  const res = await apiFetch(`/api/v1/servers/${serverId}/xray/modify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || '修改节点配置失败');
+  }
+  return data;
+};

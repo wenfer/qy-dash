@@ -366,6 +366,9 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 			case "deploy":
 				s.handleDeploy(w, r, serverID)
 				return
+			case "modify", "update":
+				s.handleXrayModifyNode(w, r, serverID)
+				return
 			case "action":
 				s.handleXrayAction(w, r, serverID)
 				return
@@ -474,6 +477,60 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (s *Server) syncCloudflareDNS(ctx context.Context, srv *model.Server, subdomain string, logFunc func(string)) (string, string, error) {
+	if logFunc == nil {
+		logFunc = func(string) {}
+	}
+	logFunc(fmt.Sprintf("[DNS] 准备为子域名 %s 同步 Cloudflare 解析记录...", subdomain))
+	cf, err := s.settingsRepo.GetCloudflare(s.crypto)
+	if err != nil || cf == nil || strings.TrimSpace(cf.APIToken) == "" {
+		return "", "", fmt.Errorf("系统尚未配置有效的 Cloudflare API Token，无法为该节点自动绑定域名。请前往系统右上角完成 Cloudflare 绑定，或取消勾选自动同步")
+	}
+
+	cfClient, err := cloudflare.NewClient(cf.APIToken)
+	if err != nil {
+		return "", "", fmt.Errorf("初始化 Cloudflare API 客户端失败: %w", err)
+	}
+
+	targetZoneID := cf.ZoneID
+	resolvedZoneID, zoneName, err := cfClient.ResolveZoneID(ctx, subdomain, targetZoneID)
+	if err != nil && cf.Domain != "" {
+		resolvedZoneID, zoneName, err = cfClient.ResolveZoneID(ctx, cf.Domain, targetZoneID)
+	}
+	if err != nil {
+		return "", "", fmt.Errorf("未能定位子域名 %s 对应的 Cloudflare Zone: %w", subdomain, err)
+	}
+	targetZoneID = resolvedZoneID
+	logFunc(fmt.Sprintf("  [DNS] 成功匹配 Cloudflare Zone: %s (Zone ID: %s)", zoneName, targetZoneID))
+
+	v4 := srv.ResolvedIPv4()
+	v6 := srv.ResolvedIPv6()
+	if v4 == "" && v6 == "" && srv.Host != "" {
+		if ips, err := net.LookupIP(srv.Host); err == nil && len(ips) > 0 {
+			for _, ip := range ips {
+				if ip.To4() != nil && v4 == "" {
+					v4 = ip.String()
+				} else if ip.To4() == nil && v6 == "" {
+					v6 = ip.String()
+				}
+			}
+		}
+	}
+
+	logFunc(fmt.Sprintf("  [DNS] 节点网络类型: %s (IPv4: %s, IPv6: %s)", srv.NetworkType, v4, v6))
+	res, err := cfClient.SyncDualStackRecord(ctx, targetZoneID, subdomain, v4, v6, srv.NetworkType)
+	if err != nil {
+		return "", "", fmt.Errorf("Cloudflare DNS 同步失败: %w", err)
+	}
+	if res.RecordIDV4 != "" {
+		logFunc(fmt.Sprintf("  [DNS] ✔ 成功同步 A 记录 (IPv4: %s, Record ID: %s)", v4, res.RecordIDV4))
+	}
+	if res.RecordIDV6 != "" {
+		logFunc(fmt.Sprintf("  [DNS] ✔ 成功同步 AAAA 记录 (IPv6: %s, Record ID: %s)", v6, res.RecordIDV6))
+	}
+	return res.RecordIDV4, res.RecordIDV6, nil
+}
+
 func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID string) {
 	if r.Method != http.MethodPost {
 		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
@@ -518,84 +575,18 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 	// Optional Cloudflare DNS auto-bind
 	var cfV4, cfV6 string
 	if req.AutoBindCF && req.Subdomain != "" {
-		logFunc(fmt.Sprintf("[DNS] 准备为子域名 %s 同步 Cloudflare 解析记录...", req.Subdomain))
-		cf, err := s.settingsRepo.GetCloudflare(s.crypto)
-		if err != nil || cf == nil || strings.TrimSpace(cf.APIToken) == "" {
-			errMsg := "系统尚未配置有效的 Cloudflare API Token，无法为该节点自动绑定域名。请前往系统右上角完成 Cloudflare 绑定，或取消勾选自动同步"
-			logFunc("[DNS] ✖ 部署失败: " + errMsg)
+		v4, v6, err := s.syncCloudflareDNS(ctx, srv, req.Subdomain, logFunc)
+		if err != nil {
+			logFunc("[DNS] ✖ 部署失败: " + err.Error())
 			s.lastDeployLogs.Store(serverID, deployLogs)
 			s.writeJSON(w, http.StatusBadRequest, map[string]any{
-				"error": errMsg,
+				"error": err.Error(),
 				"logs":  deployLogs,
 			})
 			return
 		}
-
-		cfClient, err := cloudflare.NewClient(cf.APIToken)
-		if err != nil {
-			errMsg := "初始化 Cloudflare API 客户端失败: " + err.Error()
-			logFunc("[DNS] ✖ 部署失败: " + errMsg)
-			s.lastDeployLogs.Store(serverID, deployLogs)
-			s.writeJSON(w, http.StatusBadRequest, map[string]any{
-				"error": errMsg,
-				"logs":  deployLogs,
-			})
-			return
-		}
-
-		// Dynamically resolve matching zone ID (subdomain exact zone -> parent zone -> stored zone)
-		targetZoneID := cf.ZoneID
-		resolvedZoneID, zoneName, err := cfClient.ResolveZoneID(ctx, req.Subdomain, targetZoneID)
-		if err != nil && cf.Domain != "" {
-			resolvedZoneID, zoneName, err = cfClient.ResolveZoneID(ctx, cf.Domain, targetZoneID)
-		}
-		if err != nil {
-			errMsg := "未能定位子域名 " + req.Subdomain + " 对应的 Cloudflare Zone: " + err.Error()
-			logFunc("[DNS] ✖ 部署失败: " + errMsg)
-			s.lastDeployLogs.Store(serverID, deployLogs)
-			s.writeJSON(w, http.StatusBadRequest, map[string]any{
-				"error": errMsg,
-				"logs":  deployLogs,
-			})
-			return
-		}
-		targetZoneID = resolvedZoneID
-		logFunc(fmt.Sprintf("  [DNS] 成功匹配 Cloudflare Zone: %s (Zone ID: %s)", zoneName, targetZoneID))
-
-		v4 := srv.ResolvedIPv4()
-		v6 := srv.ResolvedIPv6()
-		if v4 == "" && v6 == "" && srv.Host != "" {
-			if ips, err := net.LookupIP(srv.Host); err == nil && len(ips) > 0 {
-				for _, ip := range ips {
-					if ip.To4() != nil && v4 == "" {
-						v4 = ip.String()
-					} else if ip.To4() == nil && v6 == "" {
-						v6 = ip.String()
-					}
-				}
-			}
-		}
-
-		logFunc(fmt.Sprintf("  [DNS] 节点网络类型: %s (IPv4: %s, IPv6: %s)", srv.NetworkType, v4, v6))
-		res, err := cfClient.SyncDualStackRecord(ctx, targetZoneID, req.Subdomain, v4, v6, srv.NetworkType)
-		if err != nil {
-			errMsg := "Cloudflare DNS 同步失败: " + err.Error()
-			logFunc("[DNS] ✖ 部署失败: " + errMsg)
-			s.lastDeployLogs.Store(serverID, deployLogs)
-			s.writeJSON(w, http.StatusInternalServerError, map[string]any{
-				"error": errMsg,
-				"logs":  deployLogs,
-			})
-			return
-		}
-		cfV4 = res.RecordIDV4
-		cfV6 = res.RecordIDV6
-		if cfV4 != "" {
-			logFunc(fmt.Sprintf("  [DNS] ✔ 成功同步 A 记录 (IPv4: %s, Record ID: %s)", v4, cfV4))
-		}
-		if cfV6 != "" {
-			logFunc(fmt.Sprintf("  [DNS] ✔ 成功同步 AAAA 记录 (IPv6: %s, Record ID: %s)", v6, cfV6))
-		}
+		cfV4 = v4
+		cfV6 = v6
 	}
 
 	deployRes, err := s.deployer.Deploy(ctx, xray.DeployOptions{
@@ -924,6 +915,188 @@ func (s *Server) handleXrayUpdateConfig(w http.ResponseWriter, r *http.Request, 
 	s.writeJSON(w, http.StatusOK, map[string]any{
 		"message": "Xray 配置文件已成功保存并在远端应用！",
 		"info":    info,
+	})
+}
+
+// POST /api/v1/servers/:id/xray/modify
+func (s *Server) handleXrayModifyNode(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodPost && r.Method != http.MethodPut {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "服务器不存在")
+		return
+	}
+
+	node, err := s.nodeRepo.GetByServerID(serverID)
+	if err != nil || node == nil {
+		s.writeError(w, http.StatusBadRequest, "该服务器尚未部署 Xray 节点，请先进行部署")
+		return
+	}
+
+	var req struct {
+		Port           int    `json:"port"`
+		DestSNI        string `json:"dest_sni"`
+		Subdomain      string `json:"subdomain"`
+		AutoBindCF     bool   `json:"auto_bind_cf"`
+		RegenerateKeys bool   `json:"regenerate_keys"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "解析请求参数失败: "+err.Error())
+		return
+	}
+
+	// 1. Port check
+	if req.Port <= 0 {
+		req.Port = node.ListenPort
+	}
+	if req.Port <= 0 || req.Port > 65535 {
+		s.writeError(w, http.StatusBadRequest, "无效的端口号，取值范围必须在 1-65535 之间")
+		return
+	}
+	if srv.NetworkType == model.NetworkTypeIPv4NAT {
+		if !model.IsPortAllowed(req.Port, srv.NATPortRange) {
+			s.writeError(w, http.StatusBadRequest, fmt.Sprintf("端口 %d 不在允许的 NAT 端口段 [%s] 内", req.Port, srv.NATPortRange))
+			return
+		}
+	}
+
+	// 2. DestSNI check
+	req.DestSNI = strings.TrimSpace(req.DestSNI)
+	if req.DestSNI == "" {
+		req.DestSNI = node.ServerName
+	}
+	if req.DestSNI == "" {
+		req.DestSNI = "itunes.apple.com"
+	}
+
+	// 3. Keys preparation
+	uuid := node.UUID
+	shortID := node.ShortID
+	pubKey := node.PublicKey
+	privKey := ""
+
+	if len(node.PrivateKeyEncrypted) > 0 && s.crypto != nil {
+		if dec, err := s.crypto.DecryptString(node.PrivateKeyEncrypted); err == nil {
+			privKey = dec
+		}
+	}
+
+	var newPrivEnc []byte
+	if req.RegenerateKeys || privKey == "" || uuid == "" || shortID == "" || pubKey == "" {
+		kp, err := xray.GenerateRealityKeyPair()
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, "生成 Reality 密钥对失败: "+err.Error())
+			return
+		}
+		uuid = xray.GenerateUUID()
+		shortID = xray.GenerateShortID()
+		pubKey = kp.PublicKey
+		privKey = kp.PrivateKey
+		if s.crypto != nil {
+			newPrivEnc, _ = s.crypto.EncryptString(privKey)
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+
+	// 4. Optional Cloudflare DNS auto-bind
+	cfV4 := node.CFRecordIDV4
+	cfV6 := node.CFRecordIDV6
+	subdomain := strings.TrimSpace(req.Subdomain)
+	if req.AutoBindCF && subdomain != "" {
+		v4, v6, err := s.syncCloudflareDNS(ctx, srv, subdomain, nil)
+		if err != nil {
+			s.writeError(w, http.StatusBadRequest, "Cloudflare DNS 同步失败: "+err.Error())
+			return
+		}
+		cfV4 = v4
+		cfV6 = v6
+	}
+
+	// 5. Generate new configuration
+	cfgJSON, err := xray.GenerateRealityConfig(req.Port, uuid, req.DestSNI, privKey, shortID)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "生成配置失败: "+err.Error())
+		return
+	}
+
+	// 6. Connect to remote host and apply configuration
+	runner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	// Open firewall port if port changed
+	if req.Port != node.ListenPort {
+		fwScript := fmt.Sprintf(`
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "active"; then
+    ufw allow %d/tcp >/dev/null 2>&1 || true
+fi
+if command -v firewall-cmd >/dev/null 2>&1 && command -v systemctl >/dev/null 2>&1 && systemctl is-active firewalld >/dev/null 2>&1; then
+    firewall-cmd --add-port=%d/tcp --permanent >/dev/null 2>&1 || true
+    firewall-cmd --reload >/dev/null 2>&1 || true
+fi
+if command -v iptables >/dev/null 2>&1; then
+    iptables -I INPUT -p tcp --dport %d -j ACCEPT >/dev/null 2>&1 || true
+fi
+`, req.Port, req.Port, req.Port)
+		_, _ = runner(fwScript)
+	}
+
+	// Safely test and update remote Xray config
+	info, err := xray.UpdateServerXrayConfig(ctx, srv, rawCred, cfgJSON, true, runner)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, "远程应用配置失败: "+err.Error())
+		return
+	}
+
+	// 7. Update database record
+	node.ListenPort = req.Port
+	node.ServerName = req.DestSNI
+	node.UUID = uuid
+	node.PublicKey = pubKey
+	node.ShortID = shortID
+	if newPrivEnc != nil {
+		node.PrivateKeyEncrypted = newPrivEnc
+	}
+	if subdomain != "" {
+		node.Domain = subdomain
+	}
+	node.CFRecordIDV4 = cfV4
+	node.CFRecordIDV6 = cfV6
+	node.IsRunning = info.IsRunning
+
+	connHost := node.Domain
+	if connHost == "" {
+		connHost = srv.Host
+	}
+	node.ShareLink = xray.BuildRealityShareLink(xray.ShareLinkParams{
+		UUID:      node.UUID,
+		Host:      connHost,
+		Port:      node.ListenPort,
+		PublicKey: node.PublicKey,
+		ShortID:   node.ShortID,
+		SNI:       node.ServerName,
+		NodeName:  srv.Name,
+	})
+
+	now := time.Now().UTC()
+	node.LastDeployedAt = &now
+	if err := s.nodeRepo.Update(node); err != nil {
+		s.writeError(w, http.StatusInternalServerError, "更新节点数据失败: "+err.Error())
+		return
+	}
+
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"message":    "Xray 节点配置修改成功并已热重载生效！",
+		"node":       node,
+		"share_link": node.ShareLink,
 	})
 }
 

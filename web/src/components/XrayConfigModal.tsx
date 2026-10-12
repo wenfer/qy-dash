@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   Loader2,
   Zap,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 interface XrayConfigModalProps {
@@ -25,6 +26,7 @@ interface XrayConfigModalProps {
   onSuccess: () => void;
   onShowQR: (link: string, title: string) => void;
   onProbeXray?: (item: ServerWithStats) => void;
+  onModifyXray?: (item: ServerWithStats) => void;
   item: ServerWithStats | null;
 }
 
@@ -34,6 +36,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
   onSuccess,
   onShowQR,
   onProbeXray,
+  onModifyXray,
   item,
 }) => {
   const [activeTab, setActiveTab] = useState<'inbounds' | 'editor' | 'status'>('inbounds');
@@ -283,6 +286,19 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                         >
                           <Zap size={12} className="text-sky-400" />
                           <span>节点测活</span>
+                        </button>
+                      )}
+                      {onModifyXray && (
+                        <button
+                          onClick={() => {
+                            onClose();
+                            onModifyXray(item);
+                          }}
+                          className="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition flex items-center space-x-1 cursor-pointer font-medium"
+                          title="快捷热更新端口、SNI 或域名，免重新下载部署"
+                        >
+                          <SlidersHorizontal size={12} className="text-sky-400" />
+                          <span>修改参数</span>
                         </button>
                       )}
                       <button

@@ -23,6 +23,7 @@ import {
   Check,
   FileText,
   Zap,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { formatBytes, formatUptime } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
@@ -37,6 +38,7 @@ interface ServerDrawerProps {
   onProbeXray?: (item: ServerWithStats) => void;
   onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'deploy' | 'agent' | 'system') => void;
   onDeploy: (item: ServerWithStats) => void;
+  onModifyXray?: (item: ServerWithStats) => void;
   onShowQR: (item: ServerWithStats) => void;
   onManageXrayConfig: (item: ServerWithStats) => void;
   onToggleXray: (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => void;
@@ -56,6 +58,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   onProbeXray,
   onOpenLogs,
   onDeploy,
+  onModifyXray,
   onShowQR,
   onManageXrayConfig,
   onToggleXray,
@@ -374,6 +377,21 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       </button>
                     )}
 
+                    {onModifyXray && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onModifyXray(item);
+                        }}
+                        className="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-sky-300 hover:text-sky-200 border border-slate-700 transition flex items-center space-x-1.5 cursor-pointer"
+                        title="热修改端口、SNI 或域名，免重新下载安装包"
+                      >
+                        <SlidersHorizontal size={12} className="text-sky-400" />
+                        <span>修改参数</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => {
@@ -381,9 +399,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         onDeploy(item);
                       }}
                       className="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 transition flex items-center space-x-1.5 cursor-pointer"
+                      title="完全重新下载并覆盖安装 Xray 核心"
                     >
                       <Settings size={12} />
-                      <span>重新配置</span>
+                      <span>重新安装</span>
                     </button>
 
                     {onOpenLogs && (

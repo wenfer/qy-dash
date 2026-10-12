@@ -6,6 +6,7 @@ import { ServerCard } from './components/ServerCard';
 import { ServerTable } from './components/ServerTable';
 import { ServerModal } from './components/ServerModal';
 import { DeployModal } from './components/DeployModal';
+import { XrayModifyModal } from './components/XrayModifyModal';
 import { QRCodeModal } from './components/QRCodeModal';
 import { CloudflareModal } from './components/CloudflareModal';
 const TerminalModal = React.lazy(() => import('./components/TerminalModal').then(m => ({ default: m.TerminalModal })));
@@ -54,6 +55,9 @@ export const App: React.FC = () => {
 
   const [deployModalOpen, setDeployModalOpen] = useState(false);
   const [deployingItem, setDeployingItem] = useState<ServerWithStats | null>(null);
+
+  const [modifyModalOpen, setModifyModalOpen] = useState(false);
+  const [modifyItem, setModifyItem] = useState<ServerWithStats | null>(null);
 
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [qrItem, setQrItem] = useState<ServerWithStats | null>(null);
@@ -254,6 +258,11 @@ export const App: React.FC = () => {
   const handleDeploy = (item: ServerWithStats) => {
     setDeployingItem(item);
     setDeployModalOpen(true);
+  };
+
+  const handleModifyXray = (item: ServerWithStats) => {
+    setModifyItem(item);
+    setModifyModalOpen(true);
   };
 
   const handleShowQR = (item: ServerWithStats) => {
@@ -648,6 +657,21 @@ export const App: React.FC = () => {
         onOpenLogs={handleOpenLogs}
       />
 
+      <XrayModifyModal
+        isOpen={modifyModalOpen}
+        onClose={() => {
+          setModifyModalOpen(false);
+          setModifyItem(null);
+        }}
+        onSuccess={fetchAllData}
+        item={modifyItem ? servers.find((s) => s.server.id === modifyItem.server.id) || modifyItem : null}
+        cfConfig={cfConfig}
+        onShowQR={(link, title) => {
+          setCustomQR({ link, title });
+          setQrModalOpen(true);
+        }}
+      />
+
       <QRCodeModal
         isOpen={qrModalOpen}
         onClose={() => {
@@ -668,6 +692,7 @@ export const App: React.FC = () => {
           setQrModalOpen(true);
         }}
         onProbeXray={handleProbeXray}
+        onModifyXray={handleModifyXray}
         item={xrayConfigItem}
       />
 
@@ -797,6 +822,7 @@ export const App: React.FC = () => {
         onCheckPortConnectivity={handleCheckPortConnectivity}
         onProbeXray={handleProbeXray}
         onDeploy={handleDeploy}
+        onModifyXray={handleModifyXray}
         onShowQR={handleShowQR}
         onManageXrayConfig={handleManageXrayConfig}
         onToggleXray={handleToggleXray}

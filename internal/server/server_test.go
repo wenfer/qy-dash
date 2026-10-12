@@ -439,6 +439,95 @@ func TestXrayProbeEndpoint(t *testing.T) {
 	}
 }
 
+func TestXrayModifyNodeEndpoint(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	handler := srv.Router()
+
+	token := srv.GenerateAuthToken("admin", time.Hour)
+
+	natServer := &model.Server{
+		ID:           "test-nat-server-01",
+		Name:         "NAT Server",
+		Host:         "127.0.0.1",
+		AuthType:     model.AuthTypeAgent,
+		NetworkType:  model.NetworkTypeIPv4NAT,
+		NATPortRange: "20000-20050",
+		Status:       model.ServerStatusOnline,
+	}
+	_ = srv.serverRepo.Create(natServer)
+
+	// 1. Modify when node is not deployed -> 400 Bad Request
+	modifyPayload, _ := json.Marshal(map[string]any{
+		"port":     20010,
+		"dest_sni": "gateway.icloud.com",
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/servers/test-nat-server-01/xray/modify", bytes.NewReader(modifyPayload))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "尚未部署 Xray 节点") {
+		t.Fatalf("expected 400 when node not deployed, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// 2. Pre-create node record
+	keyPair, _ := xray.GenerateRealityKeyPair()
+	privKeyEnc, _ := srv.crypto.EncryptString(keyPair.PrivateKey)
+	_ = srv.nodeRepo.Create(&model.XrayNode{
+		ServerID:            "test-nat-server-01",
+		Protocol:            model.ProtocolVLESSReality,
+		ListenPort:          20001,
+		UUID:                xray.GenerateUUID(),
+		PublicKey:           keyPair.PublicKey,
+		PrivateKeyEncrypted: privKeyEnc,
+		ShortID:             "abcdef12",
+		ServerName:          "itunes.apple.com",
+	})
+
+	// 3. Port out of NAT range -> 400 Bad Request
+	modifyBadPort, _ := json.Marshal(map[string]any{
+		"port":     30000,
+		"dest_sni": "gateway.icloud.com",
+	})
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/servers/test-nat-server-01/xray/modify", bytes.NewReader(modifyBadPort))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "不在允许的 NAT 端口段") {
+		t.Fatalf("expected 400 for NAT port violation, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// 4. Invalid port range (< 1 or > 65535) -> 400
+	modifyInvalidPort, _ := json.Marshal(map[string]any{
+		"port": 70000,
+	})
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/servers/test-nat-server-01/xray/modify", bytes.NewReader(modifyInvalidPort))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "无效的端口号") {
+		t.Fatalf("expected 400 for invalid port, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// 5. Offline without credentials -> 400 Bad Request
+	modifyValid, _ := json.Marshal(map[string]any{
+		"port":     20020,
+		"dest_sni": "gateway.icloud.com",
+	})
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/servers/test-nat-server-01/xray/modify", bytes.NewReader(modifyValid))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "处于离线状态且未配置 SSH 登录凭据") {
+		t.Fatalf("expected 400 when offline without credentials, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
 func TestVerifyCloudflareToken(t *testing.T) {
 	srv, cleanup := setupTestServer(t)
 	defer cleanup()
