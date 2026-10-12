@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { ServerWithStats } from '../types';
-import { APP_VERSION } from '../version';
-import { isAgentUpgradable } from '../utils/version';
+import { APP_VERSION, isAgentUpgradable } from '../utils/version';
 import {
   formatBytes,
   formatSpeed,

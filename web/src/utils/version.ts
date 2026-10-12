@@ -1,3 +1,7 @@
+import pkg from '../../package.json';
+
+export const APP_VERSION = pkg.version;
+
 /**
  * Compares two semantic version strings (e.g. "2.0.6" vs "2.0.5").
  * Returns:

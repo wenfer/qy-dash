@@ -1,6 +1,6 @@
 import React from 'react';
 import { Settings, Plus, RefreshCw, LayoutGrid, List, Activity, User, LogOut, Network } from 'lucide-react';
-import { APP_VERSION } from '../version';
+import { APP_VERSION } from '../utils/version';
 
 interface HeaderProps {
   onAddServer: () => void;

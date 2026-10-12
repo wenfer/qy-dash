@@ -15,7 +15,7 @@ import { IPQualityModal } from './components/IPQualityModal';
 import { PortCheckModal } from './components/PortCheckModal';
 import { ServerDrawer } from './components/ServerDrawer';
 import { ServerLogModal } from './components/ServerLogModal';
-import { APP_VERSION } from './version';
+import { APP_VERSION } from './utils/version';
 import { apiFetch, getWsUrl, checkAuth, logout } from './utils/api';
 import {
   Plus,

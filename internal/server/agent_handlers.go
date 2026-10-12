@@ -24,10 +24,7 @@ func (s *Server) getAgentSecret() string {
 	if env := os.Getenv("AGENT_SECRET"); env != "" {
 		return env
 	}
-	if s.cfg.Secret != "" {
-		return s.cfg.Secret
-	}
-	// Fallback to a stable hash derived from persistent authKey
+	// Stable unique token permanently derived from persistent authKey
 	h := sha256.Sum256(append([]byte("qy-agent-secret:"), s.authKey...))
 	return hex.EncodeToString(h[:16])
 }
@@ -242,15 +239,7 @@ func (s *Server) handleAgentReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	remoteIP := r.Header.Get("CF-Connecting-IP")
-	if remoteIP == "" {
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			remoteIP = strings.TrimSpace(strings.Split(xff, ",")[0])
-		}
-	}
-	if remoteIP == "" {
-		remoteIP, _, _ = net.SplitHostPort(r.RemoteAddr)
-	}
+	remoteIP := s.getClientIP(r)
 
 	srv, err := s.processAgentReport(&report, remoteIP)
 	if err != nil {
@@ -267,11 +256,7 @@ func (s *Server) handleAgentReport(w http.ResponseWriter, r *http.Request) {
 
 // GET /install.sh & GET /api/v1/agent/install.sh
 func (s *Server) handleAgentInstallScript(w http.ResponseWriter, r *http.Request) {
-	scheme := "http"
-	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
-		scheme = "https"
-	}
-	serverURL := fmt.Sprintf("%s://%s", scheme, r.Host)
+	serverURL := s.getServerURL(r)
 	secret := s.getAgentSecret()
 
 	scriptTemplate := `#!/bin/sh
@@ -627,11 +612,7 @@ func (s *Server) handleAgentInstallInfo(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	scheme := "http"
-	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
-		scheme = "https"
-	}
-	serverURL := fmt.Sprintf("%s://%s", scheme, r.Host)
+	serverURL := s.getServerURL(r)
 	secret := s.getAgentSecret()
 
 	installCmd := fmt.Sprintf("curl -fsSL %s/install.sh | sh -s -- --server %s --secret %s", serverURL, serverURL, secret)
@@ -674,15 +655,7 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	remoteIP := r.Header.Get("CF-Connecting-IP")
-	if remoteIP == "" {
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			remoteIP = strings.TrimSpace(strings.Split(xff, ",")[0])
-		}
-	}
-	if remoteIP == "" {
-		remoteIP, _, _ = net.SplitHostPort(r.RemoteAddr)
-	}
+	remoteIP := s.getClientIP(r)
 
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -761,11 +734,7 @@ func (s *Server) handleUpgradeAgent(w http.ResponseWriter, r *http.Request, serv
 		return
 	}
 
-	scheme := "http"
-	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
-		scheme = "https"
-	}
-	serverURL := fmt.Sprintf("%s://%s", scheme, r.Host)
+	serverURL := s.getServerURL(r)
 	secret := s.getAgentSecret()
 	installCmd := fmt.Sprintf("curl -fsSL %s/install.sh | sh -s -- --server %s --secret %s", serverURL, serverURL, secret)
 

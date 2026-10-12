@@ -24,8 +24,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { formatBytes, formatUptime } from '../utils/format';
-import { APP_VERSION } from '../version';
-import { isAgentUpgradable } from '../utils/version';
+import { APP_VERSION, isAgentUpgradable } from '../utils/version';
 
 interface ServerDrawerProps {
   isOpen: boolean;
