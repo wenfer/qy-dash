@@ -21,11 +21,11 @@ import (
 
 // getAgentSecret returns the configured agent communication secret
 func (s *Server) getAgentSecret() string {
-	if s.cfg.Secret != "" {
-		return s.cfg.Secret
-	}
 	if env := os.Getenv("AGENT_SECRET"); env != "" {
 		return env
+	}
+	if s.cfg.Secret != "" {
+		return s.cfg.Secret
 	}
 	// Fallback to a stable hash derived from authKey
 	h := sha256.Sum256(append([]byte("qy-agent-secret:"), s.authKey...))

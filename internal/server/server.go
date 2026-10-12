@@ -80,11 +80,11 @@ func NewServer(
 	}
 
 	authKey := make([]byte, 32)
-	if cfg.Secret != "" {
-		h := sha256.Sum256([]byte("qy-auth-key:" + cfg.Secret))
-		copy(authKey, h[:])
-	} else if env := os.Getenv("AGENT_SECRET"); env != "" {
+	if env := os.Getenv("AGENT_SECRET"); env != "" {
 		h := sha256.Sum256([]byte("qy-auth-key:" + env))
+		copy(authKey, h[:])
+	} else if cfg.Secret != "" {
+		h := sha256.Sum256([]byte("qy-auth-key:" + cfg.Secret))
 		copy(authKey, h[:])
 	} else {
 		// Load existing persistent authKey from database, or generate and save permanently
