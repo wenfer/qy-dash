@@ -574,11 +574,11 @@ func (s *Server) handleServerLogs(w http.ResponseWriter, r *http.Request, server
 	var cmd string
 	switch serviceType {
 	case "xray":
-		cmd = fmt.Sprintf("journalctl -u xray -n %d --no-pager 2>&1 || cat /var/log/xray/error.log 2>/dev/null || cat /var/log/xray/access.log 2>/dev/null", lines)
+		cmd = fmt.Sprintf("(journalctl -u xray -n %d --no-pager 2>/dev/null || tail -n %d /var/log/xray.log 2>/dev/null || cat /var/log/xray/error.log 2>/dev/null || cat /var/log/xray/access.log 2>/dev/null) 2>&1", lines, lines)
 	case "agent":
-		cmd = fmt.Sprintf("journalctl -u qy-agent -n %d --no-pager 2>&1", lines)
+		cmd = fmt.Sprintf("(journalctl -u qy-agent -n %d --no-pager 2>/dev/null || tail -n %d /var/log/qy-agent.log 2>/dev/null) 2>&1", lines, lines)
 	case "system":
-		cmd = fmt.Sprintf("journalctl -n %d --no-pager 2>&1 || dmesg -T | tail -n %d 2>&1", lines, lines)
+		cmd = fmt.Sprintf("(journalctl -n %d --no-pager 2>/dev/null || tail -n %d /var/log/messages 2>/dev/null || dmesg | tail -n %d) 2>&1", lines, lines, lines)
 	default:
 		s.writeError(w, http.StatusBadRequest, "不支持的日志类型: "+serviceType)
 		return
