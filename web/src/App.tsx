@@ -665,7 +665,6 @@ export const App: React.FC = () => {
         }}
         onSuccess={fetchAllData}
         item={modifyItem ? servers.find((s) => s.server.id === modifyItem.server.id) || modifyItem : null}
-        cfConfig={cfConfig}
         onShowQR={(link, title) => {
           setCustomQR({ link, title });
           setQrModalOpen(true);

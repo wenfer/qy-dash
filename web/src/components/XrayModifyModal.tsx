@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ServerWithStats, CloudflareConfig, XrayNode } from '../types';
+import { ServerWithStats, XrayNode } from '../types';
 import {
   X,
   Shuffle,
@@ -22,7 +22,6 @@ interface XrayModifyModalProps {
   onClose: () => void;
   onSuccess: () => void;
   item: ServerWithStats | null;
-  cfConfig: CloudflareConfig | null;
   onShowQR?: (link: string, title: string) => void;
 }
 
@@ -31,13 +30,10 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
   onClose,
   onSuccess,
   item,
-  cfConfig,
   onShowQR,
 }) => {
   const [port, setPort] = useState<number>(443);
   const [sni, setSni] = useState<string>('itunes.apple.com');
-  const [subdomain, setSubdomain] = useState<string>('');
-  const [autoCF, setAutoCF] = useState<boolean>(true);
   const [regenerateKeys, setRegenerateKeys] = useState<boolean>(false);
 
   const [saving, setSaving] = useState<boolean>(false);
@@ -91,17 +87,14 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
       if (currentNode) {
         setPort(currentNode.listen_port || 443);
         setSni(currentNode.server_name || 'itunes.apple.com');
-        setSubdomain(currentNode.domain || '');
       } else {
         setPort(443);
         setSni('itunes.apple.com');
-        setSubdomain('');
       }
 
-      setAutoCF(!!cfConfig?.domain);
       setRegenerateKeys(false); // 默认保留既有 UUID 和密钥对
     }
-  }, [isOpen, item, cfConfig]);
+  }, [isOpen, item]);
 
   if (!isOpen || !item) return null;
 
@@ -142,8 +135,6 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
       const res = await modifyXrayNode(s.id, {
         port,
         dest_sni: sni.trim(),
-        subdomain: subdomain.trim(),
-        auto_bind_cf: autoCF,
         regenerate_keys: regenerateKeys,
       });
 
@@ -384,41 +375,16 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
               </div>
             </div>
 
-            {/* Custom Domain & CF Sync */}
-            <div className="space-y-2 pt-2 border-t border-slate-800/70">
-              <label className="text-xs font-medium text-slate-300 flex items-center justify-between">
-                <span className="flex items-center space-x-1.5">
+            {/* Domain Info (Untouched) */}
+            {node?.domain && (
+              <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between text-xs">
+                <span className="text-slate-400 flex items-center space-x-1.5">
                   <Globe size={13} className="text-slate-400" />
-                  <span>节点连接域名 (可选)</span>
+                  <span>已绑定连接域名 (保持不变)</span>
                 </span>
-                {cfConfig?.domain && (
-                  <span className="text-[10px] text-slate-400 font-mono">
-                    Zone: {cfConfig.domain}
-                  </span>
-                )}
-              </label>
-              <input
-                type="text"
-                value={subdomain}
-                onChange={(e) => setSubdomain(e.target.value)}
-                disabled={saving}
-                placeholder={cfConfig?.domain ? `例如: ${s.name.toLowerCase()}` : 'node.yourdomain.com 或留空'}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 font-mono transition"
-              />
-
-              {cfConfig?.domain && (
-                <label className="flex items-center space-x-2 text-xs text-slate-400 cursor-pointer pt-1">
-                  <input
-                    type="checkbox"
-                    checked={autoCF}
-                    onChange={(e) => setAutoCF(e.target.checked)}
-                    disabled={saving}
-                    className="rounded bg-slate-950 border-slate-800 text-sky-500 focus:ring-0 focus:ring-offset-0"
-                  />
-                  <span>同步更新 Cloudflare DNS 解析 (自动将域名 A/AAAA 记录指向服务器 IP)</span>
-                </label>
-              )}
-            </div>
+                <span className="font-mono text-slate-200">{node.domain}</span>
+              </div>
+            )}
 
             {/* Keypair Preservation Settings */}
             <div className="p-3.5 bg-slate-950/80 border border-slate-800 rounded-lg space-y-2">

@@ -228,8 +228,6 @@ export const modifyXrayNode = async (
   params: {
     port?: number;
     dest_sni?: string;
-    subdomain?: string;
-    auto_bind_cf?: boolean;
     regenerate_keys?: boolean;
   }
 ): Promise<{ message: string; node: import('../types').XrayNode; share_link: string }> => {

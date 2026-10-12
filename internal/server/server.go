@@ -940,8 +940,6 @@ func (s *Server) handleXrayModifyNode(w http.ResponseWriter, r *http.Request, se
 	var req struct {
 		Port           int    `json:"port"`
 		DestSNI        string `json:"dest_sni"`
-		Subdomain      string `json:"subdomain"`
-		AutoBindCF     bool   `json:"auto_bind_cf"`
 		RegenerateKeys bool   `json:"regenerate_keys"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -1004,30 +1002,14 @@ func (s *Server) handleXrayModifyNode(w http.ResponseWriter, r *http.Request, se
 	ctx, cancel := context.WithTimeout(r.Context(), 75*time.Second)
 	defer cancel()
 
-	// 4. Optional Cloudflare DNS auto-bind
-	cfV4 := node.CFRecordIDV4
-	cfV6 := node.CFRecordIDV6
-	subdomain := strings.TrimSpace(req.Subdomain)
-	if req.AutoBindCF && subdomain != "" {
-		cfCtx, cfCancel := context.WithTimeout(ctx, 20*time.Second)
-		v4, v6, err := s.syncCloudflareDNS(cfCtx, srv, subdomain, nil)
-		cfCancel()
-		if err != nil {
-			s.writeError(w, http.StatusBadRequest, "Cloudflare DNS 同步失败: "+err.Error())
-			return
-		}
-		cfV4 = v4
-		cfV6 = v6
-	}
-
-	// 5. Generate new configuration
+	// 4. Generate new configuration
 	cfgJSON, err := xray.GenerateRealityConfig(req.Port, uuid, req.DestSNI, privKey, shortID)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, "生成配置失败: "+err.Error())
 		return
 	}
 
-	// 6. Connect to remote host and apply configuration
+	// 5. Connect to remote host and apply configuration
 	runner, rawCred, err := s.getRunnerAndCred(ctx, srv)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
@@ -1062,7 +1044,7 @@ fi
 		return
 	}
 
-	// 7. Update database record
+	// 6. Update database record (Cloudflare DNS records and Domain are preserved without changes)
 	node.ListenPort = req.Port
 	node.ServerName = req.DestSNI
 	node.UUID = uuid
@@ -1071,11 +1053,6 @@ fi
 	if newPrivEnc != nil {
 		node.PrivateKeyEncrypted = newPrivEnc
 	}
-	if subdomain != "" {
-		node.Domain = subdomain
-	}
-	node.CFRecordIDV4 = cfV4
-	node.CFRecordIDV6 = cfV6
 	node.IsRunning = info.IsRunning
 
 	connHost := node.Domain
