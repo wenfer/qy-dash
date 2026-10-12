@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // CryptoService provides AES-256-GCM encryption and decryption for sensitive data.
@@ -19,39 +20,45 @@ type CryptoService struct {
 
 // NewCryptoService creates a new CryptoService.
 // If secret is non-empty, a 32-byte key is derived via SHA-256.
-// If secret is empty, it loads or generates a 32-byte random key stored in ~/.qy-xray/master.key.
-func NewCryptoService(secret string) (*CryptoService, error) {
+// If secret is empty, it loads or generates a 32-byte random key stored in master.key.
+// If customDir is specified, it prioritizes reading and saving master.key in that directory.
+func NewCryptoService(secret string, customDir ...string) (*CryptoService, error) {
 	var key [32]byte
 	if secret != "" {
 		key = sha256.Sum256([]byte(secret))
 		return &CryptoService{key: key}, nil
 	}
 
-	// Load or create local master key
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return nil, fmt.Errorf("无法获取用户根目录: %w", err)
+	var candidatePaths []string
+	if len(customDir) > 0 && strings.TrimSpace(customDir[0]) != "" && customDir[0] != "." {
+		candidatePaths = append(candidatePaths, filepath.Join(customDir[0], "master.key"))
 	}
 
-	dir := filepath.Join(home, ".qy-xray")
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return nil, fmt.Errorf("创建配置目录失败: %w", err)
+	if home, err := os.UserHomeDir(); err == nil {
+		candidatePaths = append(candidatePaths, filepath.Join(home, ".qy-xray", "master.key"))
 	}
 
-	keyPath := filepath.Join(dir, "master.key")
-	if data, err := os.ReadFile(keyPath); err == nil && len(data) == 32 {
-		copy(key[:], data)
-		return &CryptoService{key: key}, nil
+	// 1. Check existing keys
+	for _, p := range candidatePaths {
+		if data, err := os.ReadFile(p); err == nil && len(data) == 32 {
+			copy(key[:], data)
+			return &CryptoService{key: key}, nil
+		}
 	}
 
-	// Generate a new 32-byte random key
+	// 2. Generate a new 32-byte random key
 	if _, err := io.ReadFull(rand.Reader, key[:]); err != nil {
 		return nil, fmt.Errorf("生成随机加密密钥失败: %w", err)
 	}
 
-	// Save with strict 0600 file permissions
-	if err := os.WriteFile(keyPath, key[:], 0600); err != nil {
-		return nil, fmt.Errorf("写入主密钥失败: %w", err)
+	// 3. Save to first available candidate directory
+	for _, p := range candidatePaths {
+		dir := filepath.Dir(p)
+		if err := os.MkdirAll(dir, 0700); err == nil {
+			if err := os.WriteFile(p, key[:], 0600); err == nil {
+				return &CryptoService{key: key}, nil
+			}
+		}
 	}
 
 	return &CryptoService{key: key}, nil

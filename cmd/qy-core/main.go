@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -83,8 +84,8 @@ func main() {
 
 	fmt.Printf("⚡ 启动 QY-XRAY Core 守护进程 v%s ...\n", version)
 
-	// 1. Initialize Encryption
-	crypto, err := config.NewCryptoService(*secret)
+	// 1. Initialize Encryption (persisted alongside database directory)
+	crypto, err := config.NewCryptoService(*secret, filepath.Dir(*dbPath))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "初始化加密模块失败: %v\n", err)
 		os.Exit(1)

@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"qy-xray/internal/config"
 	"qy-xray/internal/store"
@@ -17,8 +18,8 @@ func main() {
 	secret := flag.String("secret", "", "主密码/密钥 (留空则使用本机安全密钥)")
 	flag.Parse()
 
-	// 1. Initialize Encryption Service
-	crypto, err := config.NewCryptoService(*secret)
+	// 1. Initialize Encryption Service (persisted alongside database directory)
+	crypto, err := config.NewCryptoService(*secret, filepath.Dir(*dbPath))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "初始化加密服务失败: %v\n", err)
 		os.Exit(1)

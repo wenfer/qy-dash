@@ -82,7 +82,10 @@ func (r *SettingsRepository) GetCloudflare(crypto *config.CryptoService) (*model
 		}
 		dec, err := crypto.DecryptString(enc)
 		if err != nil {
-			return nil, fmt.Errorf("解密配置项 %s 失败: %w", k, err)
+			// Decryption failed (e.g. key changed or mismatch)
+			// Return empty string gracefully so user can re-configure without 500 error
+			vals[k] = ""
+			continue
 		}
 		vals[k] = dec
 	}

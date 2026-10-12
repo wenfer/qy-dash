@@ -48,3 +48,32 @@ func TestCryptoService(t *testing.T) {
 		t.Fatalf("expected error on tampered ciphertext, but got nil")
 	}
 }
+
+func TestCryptoServiceCustomDir(t *testing.T) {
+	tempDir := t.TempDir()
+
+	// 1. First init: should generate master.key in tempDir
+	c1, err := NewCryptoService("", tempDir)
+	if err != nil {
+		t.Fatalf("failed to create c1: %v", err)
+	}
+
+	enc, err := c1.EncryptString("my-secret-token")
+	if err != nil {
+		t.Fatalf("failed to encrypt: %v", err)
+	}
+
+	// 2. Second init: should reload the same master.key from tempDir
+	c2, err := NewCryptoService("", tempDir)
+	if err != nil {
+		t.Fatalf("failed to create c2: %v", err)
+	}
+
+	dec, err := c2.DecryptString(enc)
+	if err != nil {
+		t.Fatalf("failed to decrypt with c2: %v", err)
+	}
+	if dec != "my-secret-token" {
+		t.Fatalf("expected my-secret-token, got %s", dec)
+	}
+}
