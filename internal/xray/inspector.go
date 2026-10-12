@@ -231,7 +231,11 @@ EOF
 
 # If xray binary exists, test configuration syntax
 if [ -n "%s" ] && [ -x "%s" ]; then
-    TEST_OUT=$(%s run -test -c /tmp/qy_xray_test_dir/config.json 2>&1 || %s -test -config /tmp/qy_xray_test_dir/config.json 2>&1 || true)
+    TO_CMD=""
+    if command -v timeout >/dev/null 2>&1; then
+        TO_CMD="timeout 5s"
+    fi
+    TEST_OUT=$($TO_CMD %s run -test -c /tmp/qy_xray_test_dir/config.json 2>&1 || $TO_CMD %s -test -config /tmp/qy_xray_test_dir/config.json 2>&1 || true)
     if echo "$TEST_OUT" | grep -iq "failed"; then
         echo "TEST_FAILED:$TEST_OUT"
         rm -rf /tmp/qy_xray_test_dir
@@ -266,7 +270,14 @@ echo "APPLY_OK"
 
 	// 4. Optionally restart service
 	if autoRestart {
-		_, _ = runner("systemctl restart xray 2>/dev/null || rc-service xray restart 2>/dev/null || true")
+		restartScript := `
+if command -v timeout >/dev/null 2>&1; then
+    timeout 10s systemctl restart xray 2>/dev/null || timeout 10s rc-service xray restart 2>/dev/null || true
+else
+    systemctl restart xray 2>/dev/null || rc-service xray restart 2>/dev/null || true
+fi
+`
+		_, _ = runner(restartScript)
 	}
 
 	// 5. Re-inspect and return updated info

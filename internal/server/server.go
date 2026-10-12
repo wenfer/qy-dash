@@ -874,7 +874,7 @@ func (s *Server) handleXrayUpdateConfig(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 	defer cancel()
 
 	runner, rawCred, err := s.getRunnerAndCred(ctx, srv)
@@ -1001,7 +1001,7 @@ func (s *Server) handleXrayModifyNode(w http.ResponseWriter, r *http.Request, se
 		}
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 75*time.Second)
 	defer cancel()
 
 	// 4. Optional Cloudflare DNS auto-bind
@@ -1009,7 +1009,9 @@ func (s *Server) handleXrayModifyNode(w http.ResponseWriter, r *http.Request, se
 	cfV6 := node.CFRecordIDV6
 	subdomain := strings.TrimSpace(req.Subdomain)
 	if req.AutoBindCF && subdomain != "" {
-		v4, v6, err := s.syncCloudflareDNS(ctx, srv, subdomain, nil)
+		cfCtx, cfCancel := context.WithTimeout(ctx, 20*time.Second)
+		v4, v6, err := s.syncCloudflareDNS(cfCtx, srv, subdomain, nil)
+		cfCancel()
 		if err != nil {
 			s.writeError(w, http.StatusBadRequest, "Cloudflare DNS 同步失败: "+err.Error())
 			return
@@ -1035,15 +1037,19 @@ func (s *Server) handleXrayModifyNode(w http.ResponseWriter, r *http.Request, se
 	// Open firewall port if port changed
 	if req.Port != node.ListenPort {
 		fwScript := fmt.Sprintf(`
+TO_CMD=""
+if command -v timeout >/dev/null 2>&1; then
+    TO_CMD="timeout 5s"
+fi
 if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "active"; then
-    ufw allow %d/tcp >/dev/null 2>&1 || true
+    $TO_CMD ufw allow %d/tcp >/dev/null 2>&1 || true
 fi
 if command -v firewall-cmd >/dev/null 2>&1 && command -v systemctl >/dev/null 2>&1 && systemctl is-active firewalld >/dev/null 2>&1; then
-    firewall-cmd --add-port=%d/tcp --permanent >/dev/null 2>&1 || true
-    firewall-cmd --reload >/dev/null 2>&1 || true
+    $TO_CMD firewall-cmd --add-port=%d/tcp --permanent >/dev/null 2>&1 || true
+    $TO_CMD firewall-cmd --reload >/dev/null 2>&1 || true
 fi
 if command -v iptables >/dev/null 2>&1; then
-    iptables -I INPUT -p tcp --dport %d -j ACCEPT >/dev/null 2>&1 || true
+    $TO_CMD iptables -I INPUT -p tcp --dport %d -j ACCEPT >/dev/null 2>&1 || true
 fi
 `, req.Port, req.Port, req.Port)
 		_, _ = runner(fwScript)
