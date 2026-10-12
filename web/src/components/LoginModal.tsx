@@ -43,7 +43,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
           <div className="w-10 h-10 mx-auto mb-3 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-sky-400">
             <Activity size={20} />
           </div>
-          <h2 className="text-lg font-bold text-white tracking-tight">QY-XRAY 控制台</h2>
+          <h2 className="text-xl font-bold text-white tracking-tight">QY-XRAY 控制台</h2>
           <p className="text-xs text-slate-400 mt-1">请输入管理员账号与密码登录控制台</p>
         </div>
 

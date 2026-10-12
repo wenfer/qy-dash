@@ -109,7 +109,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     isOnline ? 'bg-emerald-400' : 'bg-rose-500'
                   }`}
                 />
-                <h2 className="text-lg font-semibold text-white tracking-tight truncate" title={s.name}>
+                <h2 className="text-xl font-semibold text-white tracking-tight truncate" title={s.name}>
                   {s.name}
                 </h2>
               </div>
@@ -421,7 +421,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <span
                       className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${
                         canUpgrade
-                          ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                          ? 'bg-slate-800 text-amber-400 border border-slate-700'
                           : 'bg-slate-800 text-sky-400'
                       }`}
                       title={`当前被控端 Agent 运行版本: v${stats?.agent_version || '未知'}${canUpgrade ? ` (可升级至 v${APP_VERSION})` : ''}`}
@@ -455,7 +455,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         onClose();
                         onUpgradeAgent(item);
                       }}
-                      className="px-2.5 py-1.5 rounded-md bg-amber-500/10 hover:bg-amber-500/20 text-xs font-medium text-amber-400 hover:text-amber-300 border border-amber-500/30 transition flex items-center space-x-1 cursor-pointer shrink-0"
+                      className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-amber-400 hover:text-white border border-slate-700 transition flex items-center space-x-1 cursor-pointer shrink-0"
                       title={`更新探针至最新 v${APP_VERSION}`}
                     >
                       <ArrowUpCircle size={13} className="text-amber-400" />

@@ -204,7 +204,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 animate-in fade-in duration-200">
       <div
         className={`bg-slate-900 border border-slate-800 rounded-xl shadow-lg flex flex-col overflow-hidden ${
           isMaximized ? 'w-full h-full rounded-none' : 'w-full max-w-5xl h-[85vh] max-h-[850px]'

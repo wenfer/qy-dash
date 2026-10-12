@@ -260,7 +260,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <span
                 className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${
                   canUpgrade
-                    ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                    ? 'bg-slate-800 text-amber-400 border border-slate-700'
                     : 'bg-slate-800 text-slate-300'
                 }`}
                 title={`当前被控端 Agent 运行版本: v${stats?.agent_version || '未知'}${canUpgrade ? ` (可升级至 v${APP_VERSION})` : ''}`}
