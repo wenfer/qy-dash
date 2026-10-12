@@ -579,13 +579,19 @@ func (c *Client) performSelfUpgrade(downloadURL string) {
 
 	fmt.Printf("[%s] ✔ Agent 二进制已热替换，准备重启进程生效...\n", time.Now().Format("15:04:05"))
 
-	// 优先使用 systemctl 重启自身服务
+	// 优先使用 systemctl 重启自身服务 (Systemd 环境)
 	cmd := exec.Command("systemctl", "restart", "qy-agent")
 	if err := cmd.Start(); err == nil {
 		return
 	}
 
-	// 非 systemd 环境退出，让外层守护进程自动拉起
+	// 支持 OpenRC 重启自身服务 (Alpine Linux 等环境)
+	cmd = exec.Command("rc-service", "qy-agent", "restart")
+	if err := cmd.Start(); err == nil {
+		return
+	}
+
+	// 非 systemd / OpenRC 环境退出，让外层守护进程自动拉起
 	os.Exit(0)
 }
 
@@ -593,7 +599,11 @@ func (c *Client) handleExecCommand(sessionID uint32, script string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, "bash", "-c", script)
+	shell := "sh"
+	if _, err := exec.LookPath("bash"); err == nil {
+		shell = "bash"
+	}
+	cmd := exec.CommandContext(ctx, shell, "-c", script)
 	out, err := cmd.CombinedOutput()
 
 	var exitCode byte = 0

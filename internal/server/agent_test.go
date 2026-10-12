@@ -56,6 +56,21 @@ func TestAgentInstallScriptEndpoint(t *testing.T) {
 	if !bytes.Contains([]byte(body), []byte("qy-agent")) {
 		t.Errorf("script does not mention qy-agent")
 	}
+	if !bytes.Contains([]byte(body), []byte("#!/bin/sh")) {
+		t.Errorf("script does not use #!/bin/sh shebang")
+	}
+	if !bytes.Contains([]byte(body), []byte("rc-service")) || !bytes.Contains([]byte(body), []byte("/etc/init.d/qy-agent")) {
+		t.Errorf("script does not contain Alpine OpenRC support")
+	}
+	if bytes.Contains([]byte(body), []byte("[[")) {
+		t.Errorf("script contains non-POSIX [[ syntax")
+	}
+	if bytes.Contains([]byte(body), []byte("$EUID")) {
+		t.Errorf("script contains bash-specific $EUID")
+	}
+	if bytes.Contains([]byte(body), []byte("&>/dev/null")) {
+		t.Errorf("script contains non-POSIX &>/dev/null redirection")
+	}
 }
 
 func TestAgentReportAndAutoRegister(t *testing.T) {

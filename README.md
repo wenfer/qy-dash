@@ -40,29 +40,36 @@
 
 ## 快速接入被控 VPS 节点 (C/S 架构即插即用)
 
-服务端启动后，在控制台点击 **“添加服务器”**，或直接在任何需要监控的被控 Linux VPS（支持 x86_64 与 ARM64）上以 root 权限执行：
+服务端启动后，在控制台点击 **“添加服务器”**，或直接在任何需要监控的被控 Linux VPS（支持 x86_64 与 ARM64，全面兼容 Debian/Ubuntu/CentOS 以及 Alpine Linux）上以 root 权限执行：
 
 ```bash
-curl -fsSL http://<你的服务端IP或域名>:2026/api/v1/agent/install-script | bash -s -- --server http://<你的服务端IP或域名>:2026 --name <节点名称>
+# 通用 Linux (Debian / Ubuntu / CentOS 等)
+curl -fsSL http://<你的服务端IP或域名>:2026/install.sh | sh -s -- --server http://<你的服务端IP或域名>:2026 --name <节点名称>
+
+# Alpine Linux / 极简环境 (无需 curl / bash)
+wget -qO- http://<你的服务端IP或域名>:2026/install.sh | sh -s -- --server http://<你的服务端IP或域名>:2026 --name <节点名称>
 ```
 
 ### 安装脚本执行过程：
 1. 自动检测 VPS 的 CPU 架构（`x86_64` / `aarch64`）。
-2. 从服务端获取匹配的 `qy-agent` 二进制至 `/usr/local/bin/qy-agent`。
-3. 创建 systemd 服务 `/etc/systemd/system/qy-agent.service` 并设为开机自启。
-4. 立即启动并向服务端发送握手包，秒级在 Web 控制台点亮上线。
+2. 从服务端获取匹配的静态二进制 `qy-agent` 至 `/usr/local/bin/qy-agent`。
+3. 自动识别守护进程管理器：
+   - **Systemd**：配置 `/etc/systemd/system/qy-agent.service` 并设为开机自启。
+   - **OpenRC (Alpine Linux)**：配置 `/etc/init.d/qy-agent`，使用 `supervise-daemon` 实现崩溃自启与后台常驻。
+4. 立即启动并向服务端建立长连接隧道，秒级在 Web 控制台点亮上线。
 
 ### 被控端常用运维命令：
 ```bash
 # 查看 Agent 运行状态
-systemctl status qy-agent
+systemctl status qy-agent          # Systemd (Debian / Ubuntu / CentOS)
+rc-service qy-agent status         # Alpine Linux (OpenRC)
 
 # 查看实时采集上报日志
-journalctl -u qy-agent -f
+journalctl -u qy-agent -f          # Systemd
+tail -f /var/log/qy-agent.log       # Alpine Linux (OpenRC)
 
-# 停止并卸载 Agent
-systemctl stop qy-agent && systemctl disable qy-agent && rm -f /etc/systemd/system/qy-agent.service /usr/local/bin/qy-agent
-```
+# 一键卸载 Agent
+curl -fsSL http://<你的服务端IP或域名>:2026/install.sh | sh -s -- --uninstall
 
 ---
 

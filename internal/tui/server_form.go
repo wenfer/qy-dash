@@ -190,7 +190,7 @@ func (m ServerFormModel) View() string {
 			Padding(1, 2)
 
 		cmdText := lipgloss.NewStyle().Foreground(styles.ColorSuccess).Bold(true).Render(
-			"curl -fsSL http://<服务端地址>:<端口>/install.sh | bash",
+			"curl -fsSL http://<服务端地址>:<端口>/install.sh | sh",
 		)
 
 		instructions := fmt.Sprintf(

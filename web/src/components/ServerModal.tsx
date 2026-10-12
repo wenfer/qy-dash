@@ -21,6 +21,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   const [customServerUrl, setCustomServerUrl] = useState('');
   const [customNodeName, setCustomNodeName] = useState('');
   const [copiedType, setCopiedType] = useState<'sh' | 'docker' | null>(null);
+  const [shTool, setShTool] = useState<'curl' | 'wget'>('curl');
 
   // Edit states
   const [name, setName] = useState('');
@@ -60,7 +61,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
           setInstallInfo({
             server_url: defaultOrigin,
             secret: 'qy-agent-token',
-            install_cmd: `curl -fsSL ${defaultOrigin}/install.sh | bash -s -- --server ${defaultOrigin}`,
+            install_cmd: `curl -fsSL ${defaultOrigin}/install.sh | sh -s -- --server ${defaultOrigin}`,
             docker_cmd: `docker run -d --name qy-agent --restart always --net=host ghcr.io/wenfer/qy-xray:latest /app/qy-agent --server ${defaultOrigin}`,
           });
         });
@@ -75,7 +76,9 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   const secret = installInfo?.secret || '';
   const nodeNameParam = customNodeName.trim() ? ` --name "${customNodeName.trim()}"` : '';
 
-  const shellCommand = `curl -fsSL ${serverUrl}/install.sh | bash -s -- --server ${serverUrl} --secret ${secret}${nodeNameParam}`;
+  const shellCurlCommand = `curl -fsSL ${serverUrl}/install.sh | sh -s -- --server ${serverUrl} --secret ${secret}${nodeNameParam}`;
+  const shellWgetCommand = `wget -qO- ${serverUrl}/install.sh | sh -s -- --server ${serverUrl} --secret ${secret}${nodeNameParam}`;
+  const activeShellCommand = shTool === 'curl' ? shellCurlCommand : shellWgetCommand;
   const dockerCommand = `docker run -d --name qy-agent --restart always --net=host ghcr.io/wenfer/qy-xray:latest /app/qy-agent --server ${serverUrl} --secret ${secret}${nodeNameParam}`;
 
   const copyToClipboard = (text: string, type: 'sh' | 'docker') => {
@@ -196,13 +199,39 @@ export const ServerModal: React.FC<ServerModalProps> = ({
             {/* Shell Command */}
             <div className="space-y-1.5">
               <div className="flex justify-between items-center text-slate-300">
-                <span className="font-medium flex items-center space-x-1.5">
-                  <Terminal size={13} className="text-sky-400" />
-                  <span>Linux 一键安装命令</span>
-                </span>
+                <div className="flex items-center space-x-2">
+                  <span className="font-medium flex items-center space-x-1.5 text-xs">
+                    <Terminal size={13} className="text-sky-400" />
+                    <span>Linux 一键安装</span>
+                  </span>
+                  <div className="flex items-center bg-slate-900 border border-slate-800 rounded p-0.5 text-[10px]">
+                    <button
+                      type="button"
+                      onClick={() => setShTool('curl')}
+                      className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
+                        shTool === 'curl'
+                          ? 'bg-sky-500/20 text-sky-400 font-medium'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      curl (通用)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShTool('wget')}
+                      className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
+                        shTool === 'wget'
+                          ? 'bg-sky-500/20 text-sky-400 font-medium'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      wget (Alpine / 精简版)
+                    </button>
+                  </div>
+                </div>
                 <button
                   type="button"
-                  onClick={() => copyToClipboard(shellCommand, 'sh')}
+                  onClick={() => copyToClipboard(activeShellCommand, 'sh')}
                   className="text-sky-400 hover:text-sky-300 flex items-center space-x-1 text-[11px] cursor-pointer"
                 >
                   {copiedType === 'sh' ? (
@@ -219,7 +248,11 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 </button>
               </div>
               <div className="bg-slate-900/90 border border-slate-800 rounded-md p-2.5 font-mono text-[11px] text-slate-300 break-all select-all leading-relaxed">
-                {shellCommand}
+                {activeShellCommand}
+              </div>
+              <div className="text-[11px] text-slate-400 flex items-center space-x-1.5 pt-0.5">
+                <span className="text-emerald-400 font-bold">✓</span>
+                <span>全自动识别 Systemd (Debian/Ubuntu/CentOS) 与 OpenRC (Alpine Linux) 守护与开机自启</span>
               </div>
             </div>
 

@@ -232,9 +232,11 @@ func (s *Server) handleAgentInstallScript(w http.ResponseWriter, r *http.Request
 	serverURL := fmt.Sprintf("%s://%s", scheme, r.Host)
 	secret := s.getAgentSecret()
 
-	script := fmt.Sprintf(`#!/usr/bin/env bash
+	scriptTemplate := `#!/bin/sh
 # ==============================================================================
 # QY-XRAY Agent 一键全自动安装脚本
+# 支持: Debian / Ubuntu / CentOS / RHEL / Rocky / Fedora (Systemd)
+#       Alpine Linux (OpenRC)
 # ==============================================================================
 set -e
 
@@ -244,13 +246,14 @@ SKY='\033[0;36m'
 YELLOW='\033[1;33m'
 PLAIN='\033[0m'
 
-SERVER_URL="%s"
-AGENT_SECRET="%s"
+SERVER_URL="__SERVER_URL__"
+AGENT_SECRET="__AGENT_SECRET__"
 NODE_NAME=""
+ACTION="install"
+CLEAN_INSTALL="false"
 
-# 解析命令行参数
-CLEAN_INSTALL=false
-while [[ $# -gt 0 ]]; do
+# 解析命令行参数 (POSIX sh 兼容)
+while [ $# -gt 0 ]; do
     case "$1" in
         -s|--server)
             SERVER_URL="$2"
@@ -265,34 +268,70 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         --clean|--reset)
-            CLEAN_INSTALL=true
-            shift
+            CLEAN_INSTALL="true"
+            shift 1
+            ;;
+        --uninstall)
+            ACTION="uninstall"
+            shift 1
             ;;
         *)
-            shift
+            shift 1
             ;;
     esac
 done
 
-if [[ -z "$SERVER_URL" ]]; then
-    echo -e "${RED}❌ 错误: 未指定服务端地址！请使用 -s <URL> 传入${PLAIN}"
+if [ -z "$SERVER_URL" ]; then
+    printf "${RED}❌ 错误: 未指定服务端地址！请使用 -s <URL> 传入${PLAIN}\n"
     exit 1
 fi
 
-echo -e "${SKY}====================================================${PLAIN}"
-echo -e "${SKY}       ⚡ 正在安装 / 覆盖更新 QY-XRAY Agent        ${PLAIN}"
-echo -e "${SKY}====================================================${PLAIN}"
-echo -e "📍 服务端地址: ${GREEN}${SERVER_URL}${PLAIN}"
-[[ -n "$NODE_NAME" ]] && echo -e "🏷️ 节点别名: ${GREEN}${NODE_NAME}${PLAIN}"
-
-# 1. 检查 root 权限
-if [[ $EUID -ne 0 ]]; then
-    echo -e "${RED}❌ 错误: 安装 Agent 必须使用 root 用户或 sudo 执行${PLAIN}"
+# 1. 检查 root 权限 (POSIX id -u)
+CURRENT_UID="$(id -u 2>/dev/null || echo 1)"
+if [ "$CURRENT_UID" -ne 0 ]; then
+    printf "${RED}❌ 错误: 操作 Agent 必须使用 root 用户或 sudo 执行${PLAIN}\n"
     exit 1
 fi
 
-# 2. 识别系统架构
-ARCH=$(uname -m)
+# 2. 识别系统 Init 管理器 (Systemd vs OpenRC)
+INIT_SYSTEM=""
+if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+    INIT_SYSTEM="systemd"
+elif [ -f /sbin/openrc-run ] || command -v rc-service >/dev/null 2>&1; then
+    INIT_SYSTEM="openrc"
+fi
+
+# 如果是卸载流程
+if [ "$ACTION" = "uninstall" ]; then
+    printf "${YELLOW}正在卸载 QY-XRAY Agent...${PLAIN}\n"
+    if [ "$INIT_SYSTEM" = "systemd" ]; then
+        systemctl stop qy-agent >/dev/null 2>&1 || true
+        systemctl disable qy-agent >/dev/null 2>&1 || true
+        rm -f /etc/systemd/system/qy-agent.service
+        systemctl daemon-reload >/dev/null 2>&1 || true
+    elif [ "$INIT_SYSTEM" = "openrc" ]; then
+        rc-service qy-agent stop >/dev/null 2>&1 || true
+        rc-update del qy-agent default >/dev/null 2>&1 || true
+        rm -f /etc/init.d/qy-agent
+    else
+        pkill -f "/usr/local/bin/qy-agent" >/dev/null 2>&1 || true
+    fi
+    rm -f /usr/local/bin/qy-agent
+    rm -f /var/log/qy-agent.log
+    printf "${GREEN}✔ QY-XRAY Agent 服务与可执行文件已清理完毕。${PLAIN}\n"
+    exit 0
+fi
+
+printf "${SKY}====================================================${PLAIN}\n"
+printf "${SKY}       ⚡ 正在安装 / 覆盖更新 QY-XRAY Agent        ${PLAIN}\n"
+printf "${SKY}====================================================${PLAIN}\n"
+printf "📍 服务端地址: ${GREEN}%s${PLAIN}\n" "${SERVER_URL}"
+if [ -n "$NODE_NAME" ]; then
+    printf "🏷️  节点别名: ${GREEN}%s${PLAIN}\n" "${NODE_NAME}"
+fi
+
+# 3. 识别系统架构
+ARCH="$(uname -m)"
 case "$ARCH" in
     x86_64|amd64)
         BIN_ARCH="amd64"
@@ -301,58 +340,83 @@ case "$ARCH" in
         BIN_ARCH="arm64"
         ;;
     *)
-        echo -e "${RED}❌ 不支持的 CPU 架构: ${ARCH}${PLAIN}"
+        printf "${RED}❌ 不支持的 CPU 架构: %s${PLAIN}\n" "${ARCH}"
         exit 1
         ;;
 esac
+printf "🔍 检测到系统架构: ${GREEN}%s (${BIN_ARCH})${PLAIN}\n" "${ARCH}"
 
-echo -e "🔍 检测到系统架构: ${GREEN}${ARCH} (${BIN_ARCH})${PLAIN}"
-
-# 3. 如果已有旧服务运行，先优雅停止，避免二进制写入时报 Text file busy
-if systemctl is-active --quiet qy-agent 2>/dev/null; then
-    echo -e "🔄 检测到已有 Agent 正在运行，正在停止旧服务进行平滑升级..."
-    systemctl stop qy-agent 2>/dev/null || true
+# 4. 停止正在运行的旧服务，避免写入时遭遇 Text file busy
+if [ "$INIT_SYSTEM" = "systemd" ]; then
+    if systemctl is-active --quiet qy-agent >/dev/null 2>&1; then
+        printf "🔄 检测到已有 Agent 正在运行，正在停止旧服务进行平滑升级...\n"
+        systemctl stop qy-agent >/dev/null 2>&1 || true
+    fi
+elif [ "$INIT_SYSTEM" = "openrc" ]; then
+    if rc-service qy-agent status >/dev/null 2>&1; then
+        printf "🔄 检测到已有 Agent 正在运行，正在停止旧服务进行平滑升级...\n"
+        rc-service qy-agent stop >/dev/null 2>&1 || true
+    fi
+else
+    pkill -f "/usr/local/bin/qy-agent" >/dev/null 2>&1 || true
 fi
 
-# 4. 下载 Agent 二进制至临时文件并原子替换
+# 5. 检查并补齐下载工具与 CA 根证书 (特别是 Alpine 极简镜像)
+if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
+    if command -v apk >/dev/null 2>&1; then
+        printf "📦 正在通过 apk 安装 curl 与 ca-certificates...\n"
+        apk update >/dev/null 2>&1 && apk add --no-cache curl ca-certificates >/dev/null 2>&1 || true
+    elif command -v apt-get >/dev/null 2>&1; then
+        printf "📦 正在通过 apt 安装 curl 与 ca-certificates...\n"
+        apt-get update -y >/dev/null 2>&1 && apt-get install -y curl ca-certificates >/dev/null 2>&1 || true
+    elif command -v yum >/dev/null 2>&1; then
+        printf "📦 正在通过 yum 安装 curl 与 ca-certificates...\n"
+        yum install -y curl ca-certificates >/dev/null 2>&1 || true
+    fi
+fi
+
+# 6. 下载 Agent 二进制至临时文件并原子替换
 INSTALL_DIR="/usr/local/bin"
 AGENT_BIN="${INSTALL_DIR}/qy-agent"
 AGENT_TMP="${INSTALL_DIR}/qy-agent.tmp"
 mkdir -p "${INSTALL_DIR}"
 
 DOWNLOAD_URL="${SERVER_URL}/api/v1/agent/bin/${BIN_ARCH}"
-echo -e "📥 正在从服务端下载最新 Agent: ${DOWNLOAD_URL} ..."
+printf "📥 正在从服务端下载最新 Agent: %s ...\n" "${DOWNLOAD_URL}"
 
-if command -v curl &>/dev/null; then
+if command -v curl >/dev/null 2>&1; then
     curl -fsSL "${DOWNLOAD_URL}" -o "${AGENT_TMP}"
-elif command -v wget &>/dev/null; then
+elif command -v wget >/dev/null 2>&1; then
     wget -qO "${AGENT_TMP}" "${DOWNLOAD_URL}"
 else
-    echo -e "${RED}❌ 未检测到 curl 或 wget，请先安装 curl${PLAIN}"
+    printf "${RED}❌ 未检测到 curl 或 wget，请先安装基础网络工具${PLAIN}\n"
     exit 1
 fi
 
 chmod +x "${AGENT_TMP}"
+rm -f "${AGENT_BIN}"
 mv -f "${AGENT_TMP}" "${AGENT_BIN}"
-echo -e "${GREEN}✓ 客户端二进制已就绪: ${AGENT_BIN}${PLAIN}"
+printf "${GREEN}✓ 客户端二进制已就绪: %s${PLAIN}\n" "${AGENT_BIN}"
 
-# 5. 持久化 Client ID 目录与重置
+# 7. 持久化配置目录与重置
 mkdir -p /etc/qy-agent
-if [[ "$CLEAN_INSTALL" == "true" ]]; then
-    echo -e "🧹 正在清除旧节点 ID 以作为全新节点注册..."
+if [ "$CLEAN_INSTALL" = "true" ]; then
+    printf "🧹 正在清除旧节点 ID 以作为全新节点注册...\n"
     rm -f /etc/qy-agent/client_id
 fi
 
-# 6. 配置 systemd 系统服务
-SERVICE_FILE="/etc/systemd/system/qy-agent.service"
-echo -e "⚙️ 正在配置 systemd 系统守护服务: ${SERVICE_FILE} ..."
-
+# 8. 组装启动参数
 ARGS="--server ${SERVER_URL} --secret ${AGENT_SECRET}"
-if [[ -n "$NODE_NAME" ]]; then
+if [ -n "$NODE_NAME" ]; then
     ARGS="${ARGS} --name ${NODE_NAME}"
 fi
 
-cat <<EOF > "${SERVICE_FILE}"
+# 9. 配置守护服务并启动
+if [ "$INIT_SYSTEM" = "systemd" ]; then
+    SERVICE_FILE="/etc/systemd/system/qy-agent.service"
+    printf "⚙️ 正在配置 systemd 系统守护服务: %s ...\n" "${SERVICE_FILE}"
+
+    cat <<EOF > "${SERVICE_FILE}"
 [Unit]
 Description=QY-XRAY Server Monitor Agent
 After=network.target network-online.target
@@ -371,24 +435,97 @@ StandardError=journal
 WantedBy=multi-user.target
 EOF
 
-# 7. 重新加载并启动服务
-systemctl daemon-reload
-systemctl enable qy-agent >/dev/null 2>&1
-systemctl restart qy-agent
+    systemctl daemon-reload
+    systemctl enable qy-agent >/dev/null 2>&1
+    systemctl restart qy-agent
 
-sleep 1
-if systemctl is-active --quiet qy-agent; then
-    echo -e "${SKY}====================================================${PLAIN}"
-    echo -e "${GREEN}🎉 QY-XRAY Agent 安装/覆盖更新成功并已顺利启动！${PLAIN}"
-    echo -e "📡 节点已自动连接至服务端控制台，请在 Web 面板查看。"
-    echo -e "📋 查看运行日志: ${YELLOW}journalctl -u qy-agent -f${PLAIN}"
-    echo -e "${SKY}====================================================${PLAIN}"
+    sleep 1
+    if systemctl is-active --quiet qy-agent >/dev/null 2>&1; then
+        printf "${SKY}====================================================${PLAIN}\n"
+        printf "${GREEN}🎉 QY-XRAY Agent 安装/覆盖更新成功并已顺利启动！(Systemd)${PLAIN}\n"
+        printf "📡 节点已自动连接至服务端控制台，请在 Web 面板查看。\n"
+        printf "📋 查看运行日志: ${YELLOW}journalctl -u qy-agent -f${PLAIN}\n"
+        printf "${SKY}====================================================${PLAIN}\n"
+    else
+        printf "${RED}⚠️ 服务启动可能遇到问题，正在检查状态:${PLAIN}\n"
+        systemctl status qy-agent --no-pager || true
+        exit 1
+    fi
+
+elif [ "$INIT_SYSTEM" = "openrc" ]; then
+    INIT_FILE="/etc/init.d/qy-agent"
+    printf "⚙️ 正在配置 OpenRC 系统守护服务 (Alpine Linux): %s ...\n" "${INIT_FILE}"
+    mkdir -p /var/log
+
+    if [ -x /sbin/supervise-daemon ] || command -v supervise-daemon >/dev/null 2>&1; then
+        cat <<EOF > "${INIT_FILE}"
+#!/sbin/openrc-run
+
+name="qy-agent"
+description="QY-XRAY Server Monitor Agent"
+supervisor="supervise-daemon"
+command="${AGENT_BIN}"
+command_args="${ARGS}"
+supervise_daemon_args="--stdout /var/log/qy-agent.log --stderr /var/log/qy-agent.log"
+
+depend() {
+    need net
+    after firewall
+}
+EOF
+    else
+        cat <<EOF > "${INIT_FILE}"
+#!/sbin/openrc-run
+
+name="qy-agent"
+description="QY-XRAY Server Monitor Agent"
+command="${AGENT_BIN}"
+command_args="${ARGS}"
+command_background=true
+pidfile="/run/qy-agent.pid"
+output_log="/var/log/qy-agent.log"
+error_log="/var/log/qy-agent.log"
+
+depend() {
+    need net
+    after firewall
+}
+EOF
+    fi
+
+    chmod 755 "${INIT_FILE}"
+    rc-update add qy-agent default >/dev/null 2>&1 || true
+    rc-service qy-agent restart >/dev/null 2>&1 || rc-service qy-agent start >/dev/null 2>&1
+
+    sleep 1
+    if rc-service qy-agent status >/dev/null 2>&1; then
+        printf "${SKY}====================================================${PLAIN}\n"
+        printf "${GREEN}🎉 QY-XRAY Agent 安装/覆盖更新成功并已顺利启动！(Alpine OpenRC)${PLAIN}\n"
+        printf "📡 节点已自动连接至服务端控制台，请在 Web 面板查看。\n"
+        printf "📋 查看运行日志: ${YELLOW}tail -f /var/log/qy-agent.log${PLAIN}\n"
+        printf "⚙️ 服务状态管理: ${YELLOW}rc-service qy-agent status|restart${PLAIN}\n"
+        printf "${SKY}====================================================${PLAIN}\n"
+    else
+        printf "${RED}⚠️ OpenRC 服务启动可能遇到问题，正在检查状态:${PLAIN}\n"
+        rc-service qy-agent status || true
+        exit 1
+    fi
+
 else
-    echo -e "${RED}⚠️ 服务启动可能遇到问题，正在检查状态:${PLAIN}"
-    systemctl status qy-agent --no-pager
-    exit 1
+    printf "⚠️ 未检测到 systemd 或 OpenRC 服务管理器，正在以后台常驻进程方式启动...\n"
+    mkdir -p /var/log
+    nohup "${AGENT_BIN}" ${ARGS} >/var/log/qy-agent.log 2>&1 &
+    sleep 1
+    printf "${SKY}====================================================${PLAIN}\n"
+    printf "${GREEN}🎉 QY-XRAY Agent 已在后台启动！${PLAIN}\n"
+    printf "📡 节点已连接至服务端控制台，请在 Web 面板查看。\n"
+    printf "📋 查看运行日志: ${YELLOW}tail -f /var/log/qy-agent.log${PLAIN}\n"
+    printf "${SKY}====================================================${PLAIN}\n"
 fi
-`, serverURL, secret)
+`
+
+	script := strings.ReplaceAll(scriptTemplate, "__SERVER_URL__", serverURL)
+	script = strings.ReplaceAll(script, "__AGENT_SECRET__", secret)
 
 	w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
@@ -455,7 +592,7 @@ func (s *Server) handleAgentInstallInfo(w http.ResponseWriter, r *http.Request) 
 	serverURL := fmt.Sprintf("%s://%s", scheme, r.Host)
 	secret := s.getAgentSecret()
 
-	installCmd := fmt.Sprintf("curl -fsSL %s/install.sh | bash -s -- --server %s --secret %s", serverURL, serverURL, secret)
+	installCmd := fmt.Sprintf("curl -fsSL %s/install.sh | sh -s -- --server %s --secret %s", serverURL, serverURL, secret)
 	dockerCmd := fmt.Sprintf("docker run -d --name qy-agent --restart always --net=host ghcr.io/%s:latest /app/qy-agent --server %s --secret %s",
 		"wenfer/qy-xray", serverURL, secret)
 
@@ -575,7 +712,7 @@ func (s *Server) handleUpgradeAgent(w http.ResponseWriter, r *http.Request, serv
 	}
 	serverURL := fmt.Sprintf("%s://%s", scheme, r.Host)
 	secret := s.getAgentSecret()
-	installCmd := fmt.Sprintf("curl -fsSL %s/install.sh | bash -s -- --server %s --secret %s", serverURL, serverURL, secret)
+	installCmd := fmt.Sprintf("curl -fsSL %s/install.sh | sh -s -- --server %s --secret %s", serverURL, serverURL, secret)
 
 	agentConn := s.agentHub.GetAgent(serverID)
 	if agentConn != nil {
