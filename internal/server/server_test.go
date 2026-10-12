@@ -657,6 +657,54 @@ func TestServerLogs(t *testing.T) {
 	}
 }
 
+func TestGzipMiddleware(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	handler := srv.Router()
+
+	// 1. With gzip Accept-Encoding
+	req := httptest.NewRequest(http.MethodGet, "/install.sh", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d", w.Code)
+	}
+	if w.Header().Get("Content-Encoding") != "gzip" {
+		t.Fatalf("expected Content-Encoding: gzip, got %s", w.Header().Get("Content-Encoding"))
+	}
+
+	// 2. Without gzip Accept-Encoding
+	reqNoGzip := httptest.NewRequest(http.MethodGet, "/install.sh", nil)
+	wNoGzip := httptest.NewRecorder()
+	handler.ServeHTTP(wNoGzip, reqNoGzip)
+
+	if wNoGzip.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d", wNoGzip.Code)
+	}
+	if wNoGzip.Header().Get("Content-Encoding") != "" {
+		t.Fatalf("expected no Content-Encoding, got %s", wNoGzip.Header().Get("Content-Encoding"))
+	}
+
+	// 3. Static Web frontend root "/" through server router
+	reqWeb := httptest.NewRequest(http.MethodGet, "/", nil)
+	reqWeb.Header.Set("Accept-Encoding", "gzip")
+	wWeb := httptest.NewRecorder()
+	handler.ServeHTTP(wWeb, reqWeb)
+
+	if wWeb.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d", wWeb.Code)
+	}
+	if wWeb.Header().Get("Content-Encoding") != "gzip" {
+		t.Fatalf("expected Content-Encoding: gzip for web root, got %s", wWeb.Header().Get("Content-Encoding"))
+	}
+	if !strings.Contains(wWeb.Header().Get("Cache-Control"), "no-cache") {
+		t.Fatalf("expected Cache-Control: no-cache, got %s", wWeb.Header().Get("Cache-Control"))
+	}
+}
+
 
 
 

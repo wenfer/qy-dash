@@ -1,11 +1,14 @@
 package server
 
 import (
+	"bufio"
+	"compress/gzip"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -147,7 +150,96 @@ func (s *Server) Router() http.Handler {
 	// Embedded Static React Web Frontend (Public, handles client routing)
 	mux.Handle("/", web.Handler())
 
-	return s.corsMiddleware(s.authMiddleware(mux))
+	return s.corsMiddleware(s.gzipMiddleware(s.authMiddleware(mux)))
+}
+
+var gzipWriterPool = sync.Pool{
+	New: func() any {
+		gw, _ := gzip.NewWriterLevel(io.Discard, gzip.BestSpeed)
+		return gw
+	},
+}
+
+type gzipResponseWriter struct {
+	http.ResponseWriter
+	writer      *gzip.Writer
+	wroteHeader bool
+	shouldGzip  bool
+}
+
+func (w *gzipResponseWriter) WriteHeader(code int) {
+	if w.wroteHeader {
+		return
+	}
+	w.wroteHeader = true
+
+	// If Content-Encoding is already set (e.g. static assets pre-gzipped) or status is No Content/Not Modified, skip gzip
+	if w.Header().Get("Content-Encoding") != "" || code == http.StatusNoContent || code == http.StatusNotModified {
+		w.shouldGzip = false
+		w.ResponseWriter.WriteHeader(code)
+		return
+	}
+
+	w.shouldGzip = true
+	w.Header().Set("Content-Encoding", "gzip")
+	w.Header().Add("Vary", "Accept-Encoding")
+	w.Header().Del("Content-Length")
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *gzipResponseWriter) Write(b []byte) (int, error) {
+	if !w.wroteHeader {
+		w.WriteHeader(http.StatusOK)
+	}
+	if w.shouldGzip {
+		return w.writer.Write(b)
+	}
+	return w.ResponseWriter.Write(b)
+}
+
+func (w *gzipResponseWriter) Flush() {
+	if w.shouldGzip && w.writer != nil {
+		_ = w.writer.Flush()
+	}
+	if fl, ok := w.ResponseWriter.(http.Flusher); ok {
+		fl.Flush()
+	}
+}
+
+func (w *gzipResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	if hj, ok := w.ResponseWriter.(http.Hijacker); ok {
+		return hj.Hijack()
+	}
+	return nil, nil, fmt.Errorf("underlying ResponseWriter does not implement http.Hijacker")
+}
+
+func (s *Server) gzipMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Skip if client doesn't support gzip
+		if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		// Skip WebSocket connections
+		if strings.EqualFold(r.Header.Get("Upgrade"), "websocket") || strings.Contains(strings.ToLower(r.Header.Get("Connection")), "upgrade") {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		gw := gzipWriterPool.Get().(*gzip.Writer)
+		gw.Reset(w)
+		defer func() {
+			_ = gw.Close()
+			gzipWriterPool.Put(gw)
+		}()
+
+		gzw := &gzipResponseWriter{
+			ResponseWriter: w,
+			writer:         gw,
+		}
+		next.ServeHTTP(gzw, r)
+	})
 }
 
 func (s *Server) corsMiddleware(next http.Handler) http.Handler {

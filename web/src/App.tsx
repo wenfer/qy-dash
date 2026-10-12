@@ -8,7 +8,7 @@ import { ServerModal } from './components/ServerModal';
 import { DeployModal } from './components/DeployModal';
 import { QRCodeModal } from './components/QRCodeModal';
 import { CloudflareModal } from './components/CloudflareModal';
-import { TerminalModal } from './components/TerminalModal';
+const TerminalModal = React.lazy(() => import('./components/TerminalModal').then(m => ({ default: m.TerminalModal })));
 import { LoginModal } from './components/LoginModal';
 import { XrayConfigModal } from './components/XrayConfigModal';
 import { IPQualityModal } from './components/IPQualityModal';
@@ -666,11 +666,15 @@ export const App: React.FC = () => {
         initialConfig={cfConfig}
       />
 
-      <TerminalModal
-        isOpen={terminalModalOpen}
-        onClose={() => setTerminalModalOpen(false)}
-        item={terminalItem}
-      />
+      {terminalModalOpen && (
+        <React.Suspense fallback={null}>
+          <TerminalModal
+            isOpen={terminalModalOpen}
+            onClose={() => setTerminalModalOpen(false)}
+            item={terminalItem}
+          />
+        </React.Suspense>
+      )}
 
       <IPQualityModal
         isOpen={ipQualityModalOpen}
