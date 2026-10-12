@@ -19,7 +19,7 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-// getAgentSecret returns the configured agent communication secret
+// getAgentSecret returns the configured agent registration secret
 func (s *Server) getAgentSecret() string {
 	if env := os.Getenv("AGENT_SECRET"); env != "" {
 		return env
@@ -27,7 +27,7 @@ func (s *Server) getAgentSecret() string {
 	if s.cfg.Secret != "" {
 		return s.cfg.Secret
 	}
-	// Fallback to a stable hash derived from authKey
+	// Fallback to a stable hash derived from persistent authKey
 	h := sha256.Sum256(append([]byte("qy-agent-secret:"), s.authKey...))
 	return hex.EncodeToString(h[:16])
 }
@@ -38,11 +38,6 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		return nil, fmt.Errorf("client_id 不能为空")
 	}
 
-	expectedSecret := s.getAgentSecret()
-	if subtle.ConstantTimeCompare([]byte(report.Secret), []byte(expectedSecret)) != 1 {
-		return nil, fmt.Errorf("Agent 密钥验证失败")
-	}
-
 	if report.Stats == nil {
 		return nil, fmt.Errorf("stats 数据不能为空")
 	}
@@ -51,13 +46,24 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		report.Stats.AgentVersion = report.Version
 	}
 
-	// Find or automatically register the server
+	// 1. Check if the server is already a registered node in the database
 	srv, err := s.serverRepo.GetByID(report.ClientID)
 	if err != nil {
 		return nil, fmt.Errorf("查询服务器失败: %w", err)
 	}
 
+	expectedSecret := s.getAgentSecret()
+
+	// 2. New node registration: Security interception requires valid registration key
 	if srv == nil {
+		valid := subtle.ConstantTimeCompare([]byte(report.Secret), []byte(expectedSecret)) == 1
+		if !valid && s.cfg.Secret != "" {
+			valid = subtle.ConstantTimeCompare([]byte(report.Secret), []byte(s.cfg.Secret)) == 1
+		}
+		if !valid {
+			return nil, fmt.Errorf("Agent 密钥验证失败 (新节点注册需要有效 Key)")
+		}
+
 		// Auto-register new node
 		nodeName := report.Name
 		if nodeName == "" {
@@ -643,15 +649,28 @@ func (s *Server) handleAgentInstallInfo(w http.ResponseWriter, r *http.Request) 
 // GET /api/v1/agent/ws?client_id=...&secret=...
 func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
-	secret := query.Get("secret")
-	if secret != s.getAgentSecret() {
-		http.Error(w, "Unauthorized: invalid agent secret", http.StatusUnauthorized)
-		return
-	}
-
 	clientID := query.Get("client_id")
 	if clientID == "" {
 		http.Error(w, "Bad Request: client_id required", http.StatusBadRequest)
+		return
+	}
+
+	secret := query.Get("secret")
+	srv, _ := s.serverRepo.GetByID(clientID)
+
+	// Authorization:
+	// Allow if node is already enrolled/registered in database, or secret matches registration key
+	authorized := srv != nil
+	if !authorized {
+		expectedSecret := s.getAgentSecret()
+		if subtle.ConstantTimeCompare([]byte(secret), []byte(expectedSecret)) == 1 ||
+			(s.cfg.Secret != "" && subtle.ConstantTimeCompare([]byte(secret), []byte(s.cfg.Secret)) == 1) {
+			authorized = true
+		}
+	}
+
+	if !authorized {
+		http.Error(w, "Unauthorized: invalid agent secret", http.StatusUnauthorized)
 		return
 	}
 

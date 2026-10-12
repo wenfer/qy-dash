@@ -165,3 +165,59 @@ func TestCompareVersions(t *testing.T) {
 		}
 	}
 }
+
+func TestAgentHeartbeatForRegisteredNode(t *testing.T) {
+	srv, serverRepo := setupAgentTestServer(t)
+
+	// Pre-register a node in repository (as if registered previously)
+	existingNode := &model.Server{
+		ID:       "pre-registered-node-01",
+		Name:     "Existing Node",
+		Host:     "198.51.100.1",
+		AuthType: model.AuthTypeAgent,
+		Status:   model.ServerStatusOnline,
+	}
+	_ = serverRepo.Create(existingNode)
+
+	// 1. Unregistered stranger node with wrong secret -> REJECTED (HTTP 400)
+	unregisteredReport := model.AgentReport{
+		ClientID: "stranger-node-999",
+		Secret:   "wrong-secret",
+		Stats: &model.ProbeStats{
+			HostName: "rogue-host",
+		},
+	}
+	p1, _ := json.Marshal(unregisteredReport)
+	r1 := httptest.NewRequest(http.MethodPost, "/api/v1/agent/report", bytes.NewReader(p1))
+	r1.Header.Set("Content-Type", "application/json")
+	w1 := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w1, r1)
+
+	if w1.Code != http.StatusBadRequest {
+		t.Fatalf("expected unregistered node with wrong secret to fail with 400, got %d", w1.Code)
+	}
+
+	// 2. Pre-registered node heartbeat -> MUST BE ACCEPTED (HTTP 200) even if secret differs
+	registeredReport := model.AgentReport{
+		ClientID: "pre-registered-node-01",
+		Secret:   "old-registered-secret",
+		Stats: &model.ProbeStats{
+			HostName:   "existing-host",
+			CPUPercent: 42.0,
+		},
+	}
+	p2, _ := json.Marshal(registeredReport)
+	r2 := httptest.NewRequest(http.MethodPost, "/api/v1/agent/report", bytes.NewReader(p2))
+	r2.Header.Set("Content-Type", "application/json")
+	w2 := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w2, r2)
+
+	if w2.Code != http.StatusOK {
+		t.Fatalf("expected registered node heartbeat to be accepted with 200, got %d: %s", w2.Code, w2.Body.String())
+	}
+
+	stats := srv.probeManager.GetStats("pre-registered-node-01")
+	if stats == nil || stats.CPUPercent != 42.0 {
+		t.Fatalf("expected stats to be updated for registered node, got %+v", stats)
+	}
+}

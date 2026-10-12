@@ -5,13 +5,11 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -80,21 +78,13 @@ func NewServer(
 	}
 
 	authKey := make([]byte, 32)
-	if env := os.Getenv("AGENT_SECRET"); env != "" {
-		h := sha256.Sum256([]byte("qy-auth-key:" + env))
-		copy(authKey, h[:])
-	} else if cfg.Secret != "" {
-		h := sha256.Sum256([]byte("qy-auth-key:" + cfg.Secret))
-		copy(authKey, h[:])
+	// Load existing persistent authKey from database, or generate and save permanently
+	storedKey, err := settingsRepo.Get(model.SettingKeyAuthKey)
+	if err == nil && len(storedKey) == 32 {
+		copy(authKey, storedKey)
 	} else {
-		// Load existing persistent authKey from database, or generate and save permanently
-		storedKey, err := settingsRepo.Get(model.SettingKeyAuthKey)
-		if err == nil && len(storedKey) == 32 {
-			copy(authKey, storedKey)
-		} else {
-			_, _ = rand.Read(authKey)
-			_ = settingsRepo.Set(model.SettingKeyAuthKey, authKey)
-		}
+		_, _ = rand.Read(authKey)
+		_ = settingsRepo.Set(model.SettingKeyAuthKey, authKey)
 	}
 
 	ver := cfg.Version
