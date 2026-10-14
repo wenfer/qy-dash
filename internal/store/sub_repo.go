@@ -154,7 +154,9 @@ func (r *SubscriptionSourceRepo) List() ([]*model.SubscriptionSource, error) {
 	}
 	defer rows.Close()
 
-	var out []*model.SubscriptionSource
+	// 预置为空切片：nil slice 会被 JSON 序列化成 null，
+	// 前端拿到 null 后遍历即崩（空列表是「新用户还没配置」的常态）。
+	out := []*model.SubscriptionSource{}
 	for rows.Next() {
 		s, err := scanSubSource(rows.Scan)
 		if err != nil {
@@ -175,7 +177,9 @@ func (r *SubscriptionSourceRepo) ListEnabled() ([]*model.SubscriptionSource, err
 	}
 	defer rows.Close()
 
-	var out []*model.SubscriptionSource
+	// 预置为空切片：nil slice 会被 JSON 序列化成 null，
+	// 前端拿到 null 后遍历即崩（空列表是「新用户还没配置」的常态）。
+	out := []*model.SubscriptionSource{}
 	for rows.Next() {
 		s, err := scanSubSource(rows.Scan)
 		if err != nil {
@@ -352,7 +356,7 @@ func (r *ConversionRuleRepo) List() ([]*model.ConversionRule, error) {
 	}
 	defer rows.Close()
 
-	var out []*model.ConversionRule
+	out := []*model.ConversionRule{}
 	for rows.Next() {
 		rule, err := scanRule(rows.Scan)
 		if err != nil {
@@ -535,7 +539,7 @@ func (r *SubscriptionOutputRepo) List() ([]*model.SubscriptionOutput, error) {
 	}
 	defer rows.Close()
 
-	var out []*model.SubscriptionOutput
+	out := []*model.SubscriptionOutput{}
 	for rows.Next() {
 		o, err := scanOutput(rows.Scan)
 		if err != nil {

@@ -133,7 +133,7 @@ func (r *ServerRepository) List() ([]*model.Server, error) {
 	}
 	defer rows.Close()
 
-	var list []*model.Server
+	list := []*model.Server{}
 	for rows.Next() {
 		s, err := scanServer(rows)
 		if err != nil {

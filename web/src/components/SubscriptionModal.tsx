@@ -78,9 +78,12 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
     setError('');
     try {
       const [s, r, o] = await Promise.all([getSubSources(), getSubRules(), getSubOutputs()]);
-      setSources(s);
-      setRules(r);
-      setOutputs(o);
+      // 三层防护：接口可能返回 null（后端空列表序列化问题），
+      // 也可能返回 undefined（异常响应）。任一为 null 时后续遍历会崩，
+      // 且崩在渲染阶段——整个弹窗白屏，连错误提示都看不到。
+      setSources(Array.isArray(s) ? s : []);
+      setRules(Array.isArray(r) ? r : []);
+      setOutputs(Array.isArray(o) ? o : []);
     } catch (e) {
       setError(e instanceof Error ? e.message : '加载订阅配置失败');
     } finally {

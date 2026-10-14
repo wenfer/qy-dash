@@ -256,7 +256,8 @@ func (m *Manager) GetAllServersWithStats() ([]*model.ServerWithStats, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	var result []*model.ServerWithStats
+	// 空列表必须是 [] 而非 null：前端拿到 null 后遍历即崩
+	result := []*model.ServerWithStats{}
 	// 一次性取出全部节点，避免对每个 server 各查一次（N+1）
 	nodesByServer, err := m.nodeRepo.NodesByServerID()
 	if err != nil {

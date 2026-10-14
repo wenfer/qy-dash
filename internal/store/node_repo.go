@@ -154,7 +154,7 @@ func (r *NodeRepository) ListWithDomain() ([]*model.XrayNode, error) {
 	}
 	defer rows.Close()
 
-	var out []*model.XrayNode
+	out := []*model.XrayNode{}
 	for rows.Next() {
 		n, err := scanNode(rows.Scan)
 		if err != nil {
@@ -205,7 +205,7 @@ func (r *NodeRepository) ListWithShareLink() ([]*model.XrayNode, error) {
 	}
 	defer rows.Close()
 
-	var out []*model.XrayNode
+	out := []*model.XrayNode{}
 	for rows.Next() {
 		n, err := scanNode(rows.Scan)
 		if err != nil {

@@ -37,6 +37,10 @@ const (
 	// 不是查询周期——绝大多数巡检轮次不会产生任何外部请求。
 	DefaultSweepInterval = 6 * time.Hour
 
+	// initialSweepDelay 是启动后首轮巡检的延迟。
+	// 给服务留出初始化时间，避免刚启动就发起外部查询。
+	initialSweepDelay = 10 * time.Second
+
 	// 失败退避：base * 2^(failures-1)，封顶 max
 	failureBackoffBase = 5 * time.Minute
 	failureBackoffMax  = 6 * time.Hour
@@ -240,8 +244,25 @@ func (r *Resolver) failureNextTryAt(serverID string) time.Time {
 }
 
 // Start 启动后台巡检循环。
+//
+// 启动后**立即跑一轮**，之后才按 interval 周期执行。
+// 纯 ticker 会让首轮等满6 小时——而升级到本版本的存量节点
+// 本来就期待立刻看到国旗，让用户对着占位符空等6 小时是设计失误。
 func (r *Resolver) Start(ctx context.Context) {
 	go func() {
+		// 首轮延迟一小会儿再跑：服务刚启动时数据库连接与网络尚未就绪，
+		// 立刻发起外部查询容易拿到无意义的失败并触发一轮退避。
+		firstRun := time.NewTimer(initialSweepDelay)
+		defer firstRun.Stop()
+		select {
+		case <-ctx.Done():
+			return
+		case <-r.stopChan:
+			return
+		case <-firstRun.C:
+		}
+		r.runOnce(ctx)
+
 		ticker := time.NewTicker(r.interval)
 		defer ticker.Stop()
 		for {
@@ -251,14 +272,21 @@ func (r *Resolver) Start(ctx context.Context) {
 			case <-r.stopChan:
 				return
 			case <-ticker.C:
-				if n, err := r.ResolveAll(ctx); err != nil {
-					log.Printf("[GeoIP] 巡检失败: %v", err)
-				} else if n > 0 {
-					log.Printf("[GeoIP] 本轮解析 %d 台服务器", n)
-				}
+				r.runOnce(ctx)
 			}
 		}
 	}()
+}
+
+// runOnce 执行一轮巡检并记录日志。
+func (r *Resolver) runOnce(ctx context.Context) {
+	n, err := r.ResolveAll(ctx)
+	switch {
+	case err != nil && ctx.Err() == nil:
+		log.Printf("[GeoIP] 巡检失败: %v", err)
+	case n > 0:
+		log.Printf("[GeoIP] 本轮解析 %d 台服务器", n)
+	}
 }
 
 // Stop 停止巡检循环。

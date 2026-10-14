@@ -268,7 +268,10 @@ export const getSubSources = async (): Promise<import('../types').SubscriptionSo
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || '获取订阅源失败');
   }
-  return res.json();
+  // 后端空列表若序列化为 null，这里直接透传出去会让调用方遍历崩溃。
+  // 统一收敛为空数组，让调用方无需判空。
+  const data = await res.json();
+  return Array.isArray(data) ? data : [];
 };
 
 export const createSubSource = async (params: {
@@ -343,7 +346,10 @@ export const getSubRules = async (): Promise<import('../types').ConversionRule[]
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || '获取转换规则失败');
   }
-  return res.json();
+  // 后端空列表若序列化为 null，这里直接透传出去会让调用方遍历崩溃。
+  // 统一收敛为空数组，让调用方无需判空。
+  const data = await res.json();
+  return Array.isArray(data) ? data : [];
 };
 
 export const createSubRule = async (
@@ -387,7 +393,10 @@ export const getSubOutputs = async (): Promise<import('../types').SubscriptionOu
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || '获取输出订阅失败');
   }
-  return res.json();
+  // 后端空列表若序列化为 null，这里直接透传出去会让调用方遍历崩溃。
+  // 统一收敛为空数组，让调用方无需判空。
+  const data = await res.json();
+  return Array.isArray(data) ? data : [];
 };
 
 export const createSubOutput = async (params: {
