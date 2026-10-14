@@ -72,6 +72,79 @@ export function formatNetworkType(netType?: string, natRange?: string): string {
   }
 }
 
+/** 网络栈的极简英文标记，用于空间受限的表格标签。 */
+export function shortNetworkType(netType?: string): string {
+  switch (netType) {
+    case 'dual_stack':
+      return 'v4/6';
+    case 'ipv4_nat':
+      return 'NAT';
+    case 'ipv6_only':
+      return 'v6';
+    case 'ipv4_only':
+    default:
+      return 'v4';
+  }
+}
+
+/**
+ * 把 /etc/os-release 的 PRETTY_NAME 压成短标识。
+ *
+ * Agent 上报的是完整发行版名（如 "Debian GNU/Linux 12 (bookworm)"），
+ * 直接渲染会占满整列并撑破表格。这里只保留「发行版 + 版本号」主干，
+ * 详细名称通过单元格 title 展示。
+ */
+export function formatOS(os?: string): string {
+  if (!os) return 'Linux';
+  let s = os.trim();
+
+  // 去掉括号代号与发行版后缀噪声，如 "(bookworm)" "(Blue Onyx)" "(Workstation Edition)"
+  s = s.replace(/\s*\(.*\)\s*$/g, '').trim();
+  // Debian 系名字里冗长的 GNU/Linux 后缀
+  s = s.replace(/\s*GNU\/Linux\s*$/i, '').trim();
+  // "Linux" 结尾的发行版名（CentOS Linux / Rocky Linux）在提取版本号后再剥掉，
+  // 否则 "CentOS Linux 7" 会因词尾多一个词而匹配不到版本号
+  if (!s) return 'Linux';
+
+  // 抽取版本号：允许行尾残留 LTS/ED/等后缀标识，
+  // 如 "Ubuntu 22.04.3 LTS" 必须能取到 22.04.3，否则版本号会整个丢失。
+  const m = s.match(/^(.*?)[\s]+[vV]?([0-9][0-9.]*)\b/);
+  let name = m ? m[1].trim() : s;
+  const ver = m ? m[2] : '';
+
+  // 从名字里取短标识。
+  // "CentOS Linux" → "CentOS"、"Rocky Linux" → "Rocky"；
+  // "Linux Mint" → "Mint"（Linux 在前时反而是被修饰的噪声词，要取后一个词）。
+  name = name.replace(/\s+Linux$/i, '').trim();
+  let short: string;
+  if (/^Linux\b/i.test(name)) {
+    // "Linux Mint" 这种前缀式，去掉开头的 Linux 再取词
+    const rest = name.replace(/^Linux\s+/i, '').trim();
+    short = rest.match(/^([A-Za-z][A-Za-z0-9]*)/)?.[1] ?? 'Linux';
+  } else {
+    short = name.match(/^([A-Za-z][A-Za-z0-9]*)/)?.[1] ?? name;
+  }
+  if (!short) short = 'Linux';
+
+  return ver ? `${short} ${ver}` : short;
+}
+
+/** 架构收敛为短标签：amd64 → x64，arm64 → arm。 */
+export function formatArch(arch?: string): string {
+  switch (arch) {
+    case 'amd64':
+      return 'x64';
+    case 'arm64':
+      return 'arm';
+    case '386':
+      return 'x86';
+    case 'arm':
+      return 'armv7';
+    default:
+      return arch || '-';
+  }
+}
+
 export interface ServerIPs {
   ipv4: string;
   ipv6: string;
