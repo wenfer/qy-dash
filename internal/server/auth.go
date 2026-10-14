@@ -11,8 +11,144 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
+
+// ============================================================
+// 登录防护
+//
+// 登录接口此前没有任何失败计数或延迟，叠加全局
+// Access-Control-Allow-Origin: *，攻击者可在浏览器里跨源无限次爆破。
+// 这里按「客户端 IP + 用户名」维度做失败计数与指数退避锁定。
+// ============================================================
+
+const (
+	// loginMaxFailures 同一 IP+账号在窗口内允许的失败次数，超过即锁定。
+	loginMaxFailures = 10
+	// loginFailureWindow 失败计数窗口。
+	loginFailureWindow = 5 * time.Minute
+	// loginBaseBackoff 锁定退避基数：第 n 次超限等待 n × base（上限 15 分钟）。
+	loginBaseBackoff = 30 * time.Second
+	// loginMaxBackoff 单次锁定上限。
+	loginMaxBackoff = 15 * time.Minute
+)
+
+// loginGuard 记录登录失败并维护吊销的 token。
+type loginGuard struct {
+	mu sync.Mutex
+	// failures 计数键为 "ip|username"
+	failures map[string]*loginAttempt
+	// revoked 已吊销 token → 过期时刻
+	revoked map[string]time.Time
+	// lastSweep 上次清理时间
+	lastSweep time.Time
+}
+
+type loginAttempt struct {
+	count     int
+	firstFail time.Time
+	lockedTil time.Time
+}
+
+func newLoginGuard() *loginGuard {
+	return &loginGuard{
+		failures: make(map[string]*loginAttempt),
+		revoked:  make(map[string]time.Time),
+	}
+}
+
+func loginKey(ip, username string) string { return ip + "|" + username }
+
+// allow 判断该 IP+账号此刻是否允许尝试登录；不允许时返回剩余等待秒数。
+func (g *loginGuard) allow(ip, username string) (bool, int) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.sweepLocked()
+
+	key := loginKey(ip, username)
+	a, ok := g.failures[key]
+	if !ok || !a.lockedTil.After(time.Now()) {
+		return true, 0
+	}
+	return false, int(time.Until(a.lockedTil).Seconds()) + 1
+}
+
+// recordFailure 记录一次失败；达到阈值后进入锁定。
+func (g *loginGuard) recordFailure(ip, username string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.sweepLocked()
+
+	key := loginKey(ip, username)
+	now := time.Now()
+	a, ok := g.failures[key]
+	if !ok || now.Sub(a.firstFail) > loginFailureWindow {
+		a = &loginAttempt{firstFail: now}
+		g.failures[key] = a
+	}
+	a.count++
+	if a.count >= loginMaxFailures {
+		// 超限次数越多等待越久，上限封顶
+		over := a.count - loginMaxFailures + 1
+		backoff := time.Duration(over) * loginBaseBackoff
+		if backoff > loginMaxBackoff || backoff <= 0 {
+			backoff = loginMaxBackoff
+		}
+		a.lockedTil = now.Add(backoff)
+	}
+}
+
+// recordSuccess 清除计数。
+func (g *loginGuard) recordSuccess(ip, username string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	delete(g.failures, loginKey(ip, username))
+}
+
+// revoke 吊销一个 token（直到其自然过期）。
+func (g *loginGuard) revoke(token string, until time.Time) {
+	if token == "" {
+		return
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.revoked[token] = until
+}
+
+// isRevoked 判断 token 是否已被吊销。
+func (g *loginGuard) isRevoked(token string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	until, ok := g.revoked[token]
+	if !ok {
+		return false
+	}
+	if time.Now().After(until) {
+		delete(g.revoked, token)
+		return false
+	}
+	return true
+}
+
+// sweepLocked 清理过期计数与吊销记录，防止长期运行内存无界增长。
+func (g *loginGuard) sweepLocked() {
+	now := time.Now()
+	if now.Sub(g.lastSweep) < time.Minute {
+		return
+	}
+	g.lastSweep = now
+	for k, a := range g.failures {
+		if !a.lockedTil.After(now) && now.Sub(a.firstFail) > loginFailureWindow {
+			delete(g.failures, k)
+		}
+	}
+	for k, until := range g.revoked {
+		if now.After(until) {
+			delete(g.revoked, k)
+		}
+	}
+}
 
 // GenerateAuthToken generates a signed, tamper-proof, time-limited token for a username
 func (s *Server) GenerateAuthToken(username string, duration time.Duration) string {
@@ -27,6 +163,11 @@ func (s *Server) GenerateAuthToken(username string, duration time.Duration) stri
 // ValidateAuthToken validates the token string and returns the username if valid
 func (s *Server) ValidateAuthToken(tokenStr string) (string, bool) {
 	if tokenStr == "" {
+		return "", false
+	}
+	// 已登出的 token 即便签名有效也不得再用——否则「退出登录」形同虚设，
+	// 旧 token 在 7 天有效期内仍可继续访问。
+	if s.loginGuard.isRevoked(tokenStr) {
 		return "", false
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(tokenStr)
@@ -84,13 +225,26 @@ func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	clientIP := s.getClientIP(r)
+
+	// 失败过多时直接拒绝，避免爆破
+	if allowed, retryAfter := s.loginGuard.allow(clientIP, req.Username); !allowed {
+		w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+		s.writeError(w, http.StatusTooManyRequests,
+			fmt.Sprintf("登录尝试过于频繁，请在 %d 秒后重试", retryAfter))
+		return
+	}
+
 	userMatch := subtle.ConstantTimeCompare([]byte(req.Username), []byte(s.cfg.WebUser)) == 1
 	passMatch := subtle.ConstantTimeCompare([]byte(req.Password), []byte(s.cfg.WebPass)) == 1
 
 	if !userMatch || !passMatch {
+		// 用户名与密码都参与恒定时间比较，避免通过响应时间区分「用户不存在」与「密码错误」
+		s.loginGuard.recordFailure(clientIP, req.Username)
 		s.writeError(w, http.StatusUnauthorized, "用户名或密码错误")
 		return
 	}
+	s.loginGuard.recordSuccess(clientIP, req.Username)
 
 	// 7 days token validity
 	token := s.GenerateAuthToken(req.Username, 7*24*time.Hour)
@@ -124,6 +278,12 @@ func (s *Server) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
+	// 真正吊销当前 token：此前是空实现，签名有效的旧 token 在 7 天内仍可继续使用，
+	// 「退出登录」对已泄露的 token 毫无作用。
+	token := s.extractToken(r)
+	if token != "" {
+		s.loginGuard.revoke(token, time.Now().Add(7*24*time.Hour))
+	}
 	s.writeJSON(w, http.StatusOK, map[string]string{
 		"message": "已成功退出登录",
 	})
@@ -139,7 +299,9 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 
 		path := r.URL.Path
 
-		// Public endpoints: static frontend assets, favicon, auth routes, and agent registration/scripts
+		// Public endpoints: static frontend assets, favicon, auth routes, agent registration/scripts,
+		// and the subscription endpoint (clients cannot attach an Authorization header,
+		// so it carries a high-entropy token in the path instead).
 		if path == "/" ||
 			strings.HasPrefix(path, "/assets/") ||
 			path == "/favicon.ico" ||
@@ -150,7 +312,8 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			path == "/api/v1/agent/ws" ||
 			strings.HasPrefix(path, "/api/v1/agent/bin/") ||
 			path == "/api/v1/auth/login" ||
-			path == "/api/v1/auth/status" {
+			path == "/api/v1/auth/status" ||
+			strings.HasPrefix(path, "/sub/") {
 			next.ServeHTTP(w, r)
 			return
 		}

@@ -35,6 +35,12 @@
   - **远端本地监听交叉校验**：联动在线 Agent 探测目标操作系统本地是否真正处于 `LISTEN` 状态。
   - **智能排障根因判定**：自动定位并指出“服务已在本地监听但外部完全超时，多为云服务商入方向安全组或系统防火墙未放行，亦或端口遭受网络阻断”等关键根因。
   - **双模式运行**：既可在单机节点操作栏一键发起，亦可在控制台顶部全局发起对任意第三方 IP/域名的通用 TCPing 测试。
+- **订阅转换（多来源合并为一条订阅链接）**：
+  - **多源聚合**：把机场订阅（v2ray Base64 / Clash YAML / sing-box JSON）与本系统自建节点合并为一个订阅地址，客户端导入一次即可用全部节点。
+  - **转换管道**：Fetch → Decode → Merge → Filter → Dedup → Rename → Sort → Limit → Render，支持协议白名单、包含/排除关键词、自动剔除「过期 / 失效 / 官网 / 群」等引流占位节点、去重、重命名模板（含 `{region}` 等占位符）、地区排序与节点数截断。
+  - **多格式渲染**：按目标格式输出 v2ray、Clash、Clash.Meta 与 sing-box；客户端按 `User-Agent` 自动适配格式，也可通过 `/clash`、`/singbox` 或 `?format=` 强制指定。
+  - **失败隔离与缓存**：上游任一源故障不影响整体输出，自动降级为最后一次成功的内容；渲染结果落库缓存，避免高频拉取反复回源触发机场风控。
+  - **安全默认**：上游 URL 加密存储并脱敏展示；拉取外部地址启用 SSRF 防护（scheme 白名单、私有网段拦截、重定向逐跳校验、响应体上限）；公开订阅端点采用 256 位熵 Token 与按 IP 限流，并支持一键轮换。
 
 ---
 
@@ -43,12 +49,21 @@
 服务端启动后，在控制台点击 **“添加服务器”**，或直接在任何需要监控的被控 Linux VPS（支持 x86_64 与 ARM64，全面兼容 Debian/Ubuntu/CentOS 以及 Alpine Linux）上以 root 权限执行：
 
 ```bash
+# 注册密钥可在控制台「添加主机」页面查看
+SECRET=<你的注册密钥>
+
 # 通用 Linux (Debian / Ubuntu / CentOS 等)
-curl -fsSL http://<你的服务端IP或域名>:2026/install.sh | sh -s -- --server http://<你的服务端IP或域名>:2026 --name <节点名称>
+curl -fsSL http://<你的服务端IP或域名>:2026/install.sh | sh -s -- \
+  --server http://<你的服务端IP或域名>:2026 --secret $SECRET --name <节点名称>
 
 # Alpine Linux / 极简环境 (无需 curl / bash)
-wget -qO- http://<你的服务端IP或域名>:2026/install.sh | sh -s -- --server http://<你的服务端IP或域名>:2026 --name <节点名称>
+wget -qO- http://<你的服务端IP或域名>:2026/install.sh | sh -s -- \
+  --server http://<你的服务端IP或域名>:2026 --secret $SECRET --name <节点名称>
 ```
+
+> **安全说明**：安装脚本是**完全静态**的公开文件，服务端地址与注册密钥一律经
+> `--server` / `--secret` 参数传入——任何人都能下载脚本，但拿不到面板密钥。
+> 控制台「添加主机」页面会直接生成含密钥的完整命令，复制即可。
 
 ### 安装脚本执行过程：
 1. 自动检测 VPS 的 CPU 架构（`x86_64` / `aarch64`）。
@@ -175,7 +190,9 @@ git push origin v2.0.1
 | `WEB_PASS` | `-pass` | `admin123` | Web 控制台管理员密码 |
 | `LISTEN` | `-listen` | `:2026` | 服务监听端口与地址 |
 | `DB_PATH` | `-db` | `~/.qy-core/qy-core.db` | SQLite 数据库路径 (Docker 中为 `/data/qy-xray.db`) |
-| `SECRET` | `-secret` | *(自动生成)* | AES-256 加密主密钥 (留空则自动生成并持久化) |
+| `SECRET` | `-secret` | *(自动生成)* | AES-256 加密主密钥。留空时自动生成并持久化到 `master.key`；**若该文件无法写入，服务会拒绝启动**（否则重启后所有加密数据将永久无法解密）。**迁移数据库目录时必须一并迁移同目录的 `master.key`，否则旧数据不可解**；最稳妥的做法是显式设置本项 |
+| `WEB_PASS` | `-pass` | ⚠️ `admin123` | 控制台管理员密码。**首次启动务必修改**——默认值公开可知，启动时若检测到弱口令会打印醒目告警 |
+| `TRUSTED_PROXIES` | `-trusted-proxies` | *(空)* | 可信反向代理网段，逗号分隔的 CIDR 或单个 IP。**仅当服务位于 Nginx / Cloudflare 等反代之后时才需配置**；留空表示不采信 `CF-Connecting-IP` / `X-Forwarded-For`（裸机直连部署的默认即安全）。填错或过宽会削弱限流与审计的 IP 可信度 |
 
 ---
 
@@ -226,5 +243,17 @@ make test
 | `POST` | `/api/v1/servers/:id/xray/action` | 需认证 | 控制远程 Xray 服务的启动、停止与重启 |
 | `DELETE` | `/api/v1/servers/:id/xray` | 需认证 | 彻底卸载 Xray 服务并清理 DNS 解析 |
 | `GET/POST`| `/api/v1/settings/cloudflare` | 需认证 | 配置与验证 Cloudflare API Token 及主域名 |
+| `GET/POST` | `/api/v1/subscriptions/sources` | 需认证 | 订阅源列表（URL 脱敏）与新增 |
+| `PUT/DELETE` | `/api/v1/subscriptions/sources/:id` | 需认证 | 更新 / 删除订阅源 |
+| `POST` | `/api/v1/subscriptions/sources/:id/preview` | 需认证 | 试拉取 + 解析预览（不入库） |
+| `POST` | `/api/v1/subscriptions/sources/:id/refresh` | 需认证 | 手动立即刷新指定源 |
+| `GET/POST` | `/api/v1/subscriptions/rules` | 需认证 | 转换规则列表与新增 |
+| `PUT/DELETE` | `/api/v1/subscriptions/rules/:id` | 需认证 | 更新 / 删除转换规则 |
+| `GET/POST` | `/api/v1/subscriptions/outputs` | 需认证 | 输出订阅列表（含订阅链接）与新增 |
+| `PUT/DELETE` | `/api/v1/subscriptions/outputs/:id` | 需认证 | 更新 / 删除输出订阅 |
+| `POST` | `/api/v1/subscriptions/outputs/:id/rotate-token` | 需认证 | 重置公开 Token（旧链接立即失效） |
+| `POST` | `/api/v1/subscriptions/outputs/:id/preview` | 需认证 | 用真实数据预览转换结果 |
+| `GET` | `/sub/:token` | 公开（Token） | 客户端订阅入口，按 `User-Agent` 自动协商格式 |
+| `GET` | `/sub/:token/clash`、`/sub/:token/singbox` | 公开（Token） | 指定格式后缀的订阅快捷方式 |
 | `WS` | `/ws/metrics` | 需认证 | 探针实时指标推送管道（支持 `?token=` 鉴权） |
 | `WS` | `/ws/tty` | 需认证 | 远程免客户端 Web SSH 终端直连 |

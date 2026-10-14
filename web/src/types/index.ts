@@ -126,6 +126,39 @@ export interface CloudflareTokenVerifyResult {
   message: string;
 }
 
+/** IP 自动维护 (DDNS) 状态 */
+export interface DDNSStatus {
+  enabled: boolean;
+  /** 巡检间隔，单位秒 */
+  interval: number;
+  last_sync_at: string;
+  last_result: string;
+  /** 已绑定域名、纳入自动维护的节点数 */
+  managed_nodes: number;
+  min_interval: number;
+  max_interval: number;
+  default_interval: number;
+}
+
+/** 单个节点的解析同步结果 */
+export interface DDNSSyncOutcome {
+  node_id: string;
+  node_name: string;
+  domain: string;
+  changed: boolean;
+  reason: string;
+  error?: string;
+  synced_at: string;
+}
+
+export interface DDNSSyncResult {
+  message?: string;
+  checked?: number;
+  changed?: number;
+  failed?: number;
+  outcomes?: DDNSSyncOutcome[];
+}
+
 export interface XrayInboundDetail {
   tag: string;
   protocol: string;
@@ -217,3 +250,114 @@ export interface BrowserProbeResult {
   tested_at: string;
 }
 
+
+/** One teardown stage reported by the dual-sided host purge. */
+export interface PurgeStep {
+  stage: string;
+  status: 'done' | 'skipped' | 'failed';
+  detail?: string;
+}
+
+/** Full report returned by DELETE /api/v1/servers/:id. */
+export interface PurgeResult {
+  message: string;
+  steps: PurgeStep[];
+  warnings?: string[];
+}
+
+/* ============================================================
+ * 订阅转换（Subscription Conversion）
+ * 对应后端：internal/subscriber、internal/model/subscriber.go
+ * ============================================================ */
+
+export interface SubscriptionSource {
+  id: string;
+  name: string;
+  source_type: 'remote' | 'builtin_xray';
+  /** 脱敏后的上游 URL，仅作展示；编辑时需重新输入 */
+  url_masked?: string;
+  format: 'auto' | 'v2ray' | 'clash' | 'singbox';
+  enabled: boolean;
+  sort_order: number;
+  request_headers?: string;
+  timeout_sec: number;
+  last_status: 'never' | 'ok' | 'error';
+  last_error?: string;
+  last_userinfo?: string;
+  node_count: number;
+  last_fetch_at?: string;
+  last_success_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConversionRule {
+  id: string;
+  name: string;
+  description?: string;
+  include_keywords: string;
+  exclude_keywords: string;
+  protocols: string;
+  filter_expired: boolean;
+  dedup_by: 'host_port' | 'full_link' | 'name';
+  rename_template?: string;
+  keep_original_name: boolean;
+  sort_by: 'source' | 'name' | 'region';
+  max_nodes: number;
+  sort_order: number;
+  /** 该规则生效时把本系统自建节点并入节点集合（多规则时任一勾选即并入） */
+  embed_local_nodes: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SubscriptionOutput {
+  id: string;
+  name: string;
+  format: 'v2ray' | 'clash' | 'clash_meta' | 'singbox';
+  source_ids: string[];
+  /** 引用 conversion_rules.id 的数组（多对多），按各规则 sort_order 串行执行 */
+  rule_ids: string[];
+  strip_prefix: string;
+  cache_ttl_sec: number;
+  enabled: boolean;
+  hit_count: number;
+  last_access_at?: string;
+  /** 服务端拼装的完整订阅链接 */
+  sub_url?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** 预览返回的单个节点（后端 ProxyNode 的 JSON 投影） */
+export interface SubPreviewNode {
+  protocol: string;
+  name: string;
+  host: string;
+  port: number;
+}
+
+/** POST /api/v1/subscriptions/sources/:id/preview 响应 */
+export interface SubSourcePreview {
+  ok: boolean;
+  format_detected: string;
+  node_count: number;
+  elapsed_ms: number;
+  protocol_breakdown: Record<string, number>;
+  samples: SubPreviewNode[];
+  userinfo?: string;
+  error?: string;
+  truncated?: boolean;
+}
+
+/** POST /api/v1/subscriptions/outputs/:id/preview 响应 */
+export interface SubOutputPreview {
+  ok: boolean;
+  format: string;
+  node_count: number;
+  elapsed_ms: number;
+  protocol_breakdown: Record<string, number>;
+  nodes: SubPreviewNode[];
+  skipped?: number;
+  error?: string;
+}

@@ -1,11 +1,12 @@
 import React from 'react';
-import { Settings, Plus, RefreshCw, LayoutGrid, List, Activity, User, LogOut, Network } from 'lucide-react';
+import { Settings, Plus, RefreshCw, LayoutGrid, List, Activity, User, LogOut, Network, Share2 } from 'lucide-react';
 import { APP_VERSION } from '../utils/version';
 
 interface HeaderProps {
   onAddServer: () => void;
   onOpenCloudflare: () => void;
   onOpenPortCheck?: () => void;
+  onOpenSubscription?: () => void;
   onRefresh: () => void;
   viewMode: 'grid' | 'table';
   onToggleViewMode: (mode: 'grid' | 'table') => void;
@@ -18,6 +19,7 @@ export const Header: React.FC<HeaderProps> = ({
   onAddServer,
   onOpenCloudflare,
   onOpenPortCheck,
+  onOpenSubscription,
   onRefresh,
   viewMode,
   onToggleViewMode,
@@ -54,7 +56,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Global Action Controls */}
         <div className="flex items-center space-x-2 sm:space-x-3">
           {/* Grid / Table View Switcher */}
-          <div className="hidden sm:flex items-center bg-slate-950/80 p-0.5 rounded-lg border border-slate-800">
+          <div className="flex items-center bg-slate-950/80 p-0.5 rounded-lg border border-slate-800">
             <button
               onClick={() => onToggleViewMode('grid')}
               className={`p-1.5 rounded-md text-xs transition cursor-pointer ${
@@ -63,6 +65,7 @@ export const Header: React.FC<HeaderProps> = ({
                   : 'text-slate-400 hover:text-white'
               }`}
               title="卡片网格视图"
+              aria-pressed={viewMode === 'grid'}
             >
               <LayoutGrid size={15} />
             </button>
@@ -74,6 +77,7 @@ export const Header: React.FC<HeaderProps> = ({
                   : 'text-slate-400 hover:text-white'
               }`}
               title="紧凑表格视图"
+              aria-pressed={viewMode === 'table'}
             >
               <List size={15} />
             </button>
@@ -97,6 +101,18 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Network size={14} className="text-sky-400" />
               <span className="hidden sm:inline">端口检测</span>
+            </button>
+          )}
+
+          {/* Subscription Conversion */}
+          {onOpenSubscription && (
+            <button
+              onClick={onOpenSubscription}
+              className="px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-300 hover:text-white transition flex items-center space-x-1.5 cursor-pointer"
+              title="订阅转换：合并多来源节点生成订阅链接"
+            >
+              <Share2 size={14} className="text-sky-400" />
+              <span className="hidden sm:inline">订阅转换</span>
             </button>
           )}
 

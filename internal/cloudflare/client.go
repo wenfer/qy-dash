@@ -2,8 +2,10 @@ package cloudflare
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"strings"
 	"time"
 
@@ -375,4 +377,43 @@ func (c *Client) DeleteRecord(ctx context.Context, zoneID string, recordID strin
 	}
 	rc := cf.ZoneIdentifier(zoneID)
 	return c.api.DeleteDNSRecord(ctx, rc, recordID)
+}
+
+// ListDNSRecords returns the DNS records currently present for an exact hostname.
+// DDNS uses this to compare what Cloudflare serves against the node's real IP.
+func (c *Client) ListDNSRecords(ctx context.Context, zoneID, name string) ([]cf.DNSRecord, error) {
+	name = strings.TrimSpace(strings.ToLower(name))
+	rc := cf.ZoneIdentifier(zoneID)
+	records, _, err := c.api.ListDNSRecords(ctx, rc, cf.ListDNSRecordsParams{Name: name})
+	if err != nil {
+		return nil, err
+	}
+	return records, nil
+}
+
+// IsRateLimited 判断错误是否为 Cloudflare 限流（HTTP 429）。
+//
+// DDNS 巡检据此做全局冷却：限流是**账号级**的，按节点各自重试只会
+// 继续消耗配额，形成「限流—失败—再限流」的死循环。
+func IsRateLimited(err error) bool {
+	var apiErr *cf.Error
+	if errors.As(err, &apiErr) {
+		return apiErr.StatusCode == http.StatusTooManyRequests
+	}
+	// SDK 某些路径会把错误包成字符串，兜底做一次文本匹配
+	if err != nil {
+		msg := strings.ToLower(err.Error())
+		return strings.Contains(msg, "429") || strings.Contains(msg, "rate limit")
+	}
+	return false
+}
+
+// IsAuthError 判断错误是否为鉴权/权限问题（401/403）。
+// 这类错误重试无意义，应尽早暴露给用户而不是反复消耗巡检次数。
+func IsAuthError(err error) bool {
+	var apiErr *cf.Error
+	if errors.As(err, &apiErr) {
+		return apiErr.StatusCode == http.StatusUnauthorized || apiErr.StatusCode == http.StatusForbidden
+	}
+	return false
 }

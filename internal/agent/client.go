@@ -42,20 +42,25 @@ type agentTerminalSession struct {
 
 // Client represents the active background agent daemon
 type Client struct {
-	cfg          Config
-	clientID     string
-	collector    *Collector
-	httpClient   *http.Client
-	targetAddr   string
+	cfg        Config
+	clientID   string
+	collector  *Collector
+	httpClient *http.Client
+	targetAddr string
+	// ipMu 保护下面三个字段：探测在独立 goroutine 中进行，
+	// 与主循环（reportOnce）的读取并发发生，无同步即为数据竞争。
+	ipMu         sync.RWMutex
 	detectedIPv4 string
 	detectedIPv6 string
 	lastIPCheck  time.Time
+	// ipCheckBusy 保证同一时刻最多只有一个公网 IP 探测在途
+	ipCheckBusy bool
 
 	// Multiplexed Tunnel State
-	wsConn       *websocket.Conn
-	wsSendMu     sync.Mutex
-	sessMu       sync.RWMutex
-	sessions     map[uint32]*agentTerminalSession
+	wsConn   *websocket.Conn
+	wsSendMu sync.Mutex
+	sessMu   sync.RWMutex
+	sessions map[uint32]*agentTerminalSession
 }
 
 // NewClient initializes a new agent client
@@ -106,7 +111,7 @@ func (c *Client) Start(ctx context.Context) error {
 	defer ticker.Stop()
 
 	// Initial report
-	c.reportOnce()
+	c.reportOnce(ctx)
 
 	// Maintain persistent control channel for passive reverse connections
 	go c.runControlLoop(ctx)
@@ -117,67 +122,160 @@ func (c *Client) Start(ctx context.Context) error {
 			fmt.Println("🛑 QY-Agent 收到退出信号，已停止运行")
 			return nil
 		case <-ticker.C:
-			c.reportOnce()
+			c.reportOnce(ctx)
 		}
 	}
 }
 
-func (c *Client) updatePublicIPs() {
-	if time.Since(c.lastIPCheck) < 5*time.Minute && (c.detectedIPv4 != "" || c.detectedIPv6 != "") {
+// 公网 IP 探测的节流参数。
+const (
+	// ipCheckInterval 探测成功后到下次探测的间隔。
+	ipCheckInterval = 5 * time.Minute
+	// ipCheckRetryDelay 探测失败后的重试间隔。
+	//
+	// 原实现的守卫把「距上次检查的时间」与「是否已拿到 IP」用 && 连接：
+	// 在无 IPv6 且所有 IPv4 出口均不可达时（有 IPv6 的机器是常态，
+	// 出口被封的机器则会走到这里），两个条件永远不同时满足，
+	// 于是每 3 秒新建一个探测 goroutine，每天泄漏 2.8 万个，
+	// 每个还内含最多 5 次 HTTP 请求。失败重试必须存在，但要**有上界**。
+	ipCheckRetryDelay = time.Minute
+)
+
+// updatePublicIPs 刷新本机公网 IP。
+//
+// 修复的两个问题：
+//  1. goroutine 泄漏——原守卫在「拿不到任何 IP」时永不成立，
+//     导致每次心跳都新建一个探测 goroutine。现改为单飞 + 有上界的节流。
+//  2. 数据竞争——探测 goroutine 写 detectedIPv4/6、主循环读，
+//     原本无任何同步，go test -race 必然报竞态。现统一由 ipMu 保护。
+//
+// 探测接受 ctx：进程退出时未完成的 HTTP 请求会被立即取消，不会残留。
+func (c *Client) updatePublicIPs(ctx context.Context) {
+	if !c.beginIPCheck() {
 		return
 	}
-	c.lastIPCheck = time.Now()
 
-	// 1. Check local network interfaces for global unicast IPv6
+	// 1. 扫描本机网卡取全局单播 IPv6（纯本地操作，同步执行即可）
 	if addrs, err := net.InterfaceAddrs(); err == nil {
 		for _, addr := range addrs {
-			if ipNet, ok := addr.(*net.IPNet); ok && !ipNet.IP.IsLoopback() {
-				ip := ipNet.IP
-				if ip.To4() == nil && ip.IsGlobalUnicast() && !isPrivateIPv6(ip) {
-					c.detectedIPv6 = ip.String()
+			ipNet, ok := addr.(*net.IPNet)
+			if !ok || ipNet.IP.IsLoopback() {
+				continue
+			}
+			ip := ipNet.IP
+			if ip.To4() == nil && ip.IsGlobalUnicast() && !isPrivateIPv6(ip) {
+				c.setDetectedIP("", ip.String())
+				break
+			}
+		}
+	}
+
+	// 2. 公网 IP 需要走网络，放到后台，避免阻塞心跳
+	go c.discoverPublicIPs(ctx)
+}
+
+// beginIPCheck 决定是否发起一次公网 IP 探测。
+//
+// 两个独立闸门：
+//   - 单飞：已有探测在途时直接返回，杜绝并发叠加
+//   - 节流：距上次检查不足间隔时返回；**与是否拿到 IP 无关**，
+//     这是修复泄漏的关键——失败也要有重试上界
+func (c *Client) beginIPCheck() bool {
+	c.ipMu.Lock()
+	defer c.ipMu.Unlock()
+
+	if c.ipCheckBusy {
+		return false
+	}
+	interval := ipCheckRetryDelay
+	if c.detectedIPv4 != "" || c.detectedIPv6 != "" {
+		interval = ipCheckInterval
+	}
+	if !c.lastIPCheck.IsZero() && time.Since(c.lastIPCheck) < interval {
+		return false
+	}
+	c.lastIPCheck = time.Now()
+	c.ipCheckBusy = true
+	return true
+}
+
+func (c *Client) endIPCheck() {
+	c.ipMu.Lock()
+	c.ipCheckBusy = false
+	c.ipMu.Unlock()
+}
+
+// setDetectedIP 写入探测结果；空值表示「本次没探到」，不清除已有结果。
+func (c *Client) setDetectedIP(ipv4, ipv6 string) {
+	c.ipMu.Lock()
+	defer c.ipMu.Unlock()
+	if ipv4 != "" {
+		c.detectedIPv4 = ipv4
+	}
+	if ipv6 != "" {
+		c.detectedIPv6 = ipv6
+	}
+}
+
+// publicIPs 返回当前已探测到的公网 IP。
+func (c *Client) publicIPs() (string, string) {
+	c.ipMu.RLock()
+	defer c.ipMu.RUnlock()
+	return c.detectedIPv4, c.detectedIPv6
+}
+
+// discoverPublicIPs 通过公共 IP 查询服务补齐 IPv4 / IPv6。
+func (c *Client) discoverPublicIPs(ctx context.Context) {
+	defer c.endIPCheck()
+
+	client := &http.Client{Timeout: 3 * time.Second}
+	get := func(endpoint string) string {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+		if err != nil {
+			return ""
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			return ""
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return ""
+		}
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			return ""
+		}
+		return strings.TrimSpace(string(body))
+	}
+
+	for _, ep := range []string{"https://api.ipify.org", "https://ip.sb", "https://checkip.amazonaws.com"} {
+		if str := get(ep); str != "" {
+			if parsed := net.ParseIP(str); parsed != nil && parsed.To4() != nil {
+				c.setDetectedIP(str, "")
+				break
+			}
+		}
+	}
+
+	if _, ipv6 := c.publicIPs(); ipv6 == "" {
+		for _, ep := range []string{"https://api6.ipify.org", "https://ipv6.icanhazip.com"} {
+			if str := get(ep); str != "" {
+				if parsed := net.ParseIP(str); parsed != nil && parsed.To4() == nil {
+					c.setDetectedIP("", str)
 					break
 				}
 			}
 		}
 	}
-
-	// 2. Query public IPv4 via fast HTTP in background
-	go func() {
-		client := &http.Client{Timeout: 3 * time.Second}
-		for _, ep := range []string{"https://api.ipify.org", "https://ip.sb", "https://checkip.amazonaws.com"} {
-			if resp, err := client.Get(ep); err == nil && resp.StatusCode == http.StatusOK {
-				body, _ := io.ReadAll(resp.Body)
-				resp.Body.Close()
-				str := strings.TrimSpace(string(body))
-				if parsed := net.ParseIP(str); parsed != nil && parsed.To4() != nil {
-					c.detectedIPv4 = str
-					break
-				}
-			}
-		}
-
-		if c.detectedIPv6 == "" {
-			for _, ep := range []string{"https://api6.ipify.org", "https://ipv6.icanhazip.com"} {
-				if resp, err := client.Get(ep); err == nil && resp.StatusCode == http.StatusOK {
-					body, _ := io.ReadAll(resp.Body)
-					resp.Body.Close()
-					str := strings.TrimSpace(string(body))
-					if parsed := net.ParseIP(str); parsed != nil && parsed.To4() == nil {
-						c.detectedIPv6 = str
-						break
-					}
-				}
-			}
-		}
-	}()
 }
 
 func isPrivateIPv6(ip net.IP) bool {
 	return len(ip) >= 2 && (ip[0]&0xfe == 0xfc || (ip[0] == 0xfe && (ip[1]&0xc0) == 0x80))
 }
 
-func (c *Client) reportOnce() {
-	c.updatePublicIPs()
+func (c *Client) reportOnce(ctx context.Context) {
+	c.updatePublicIPs(ctx)
 	stats := c.collector.Collect(c.clientID)
 
 	// Measure round-trip ping latency to Master
@@ -190,12 +288,13 @@ func (c *Client) reportOnce() {
 	}
 	stats.AgentVersion = ver
 
+	ipv4, ipv6 := c.publicIPs()
 	report := &model.AgentReport{
 		ClientID: c.clientID,
 		Secret:   c.cfg.Secret,
 		Name:     c.cfg.NodeName,
-		IPv4:     c.detectedIPv4,
-		IPv6:     c.detectedIPv6,
+		IPv4:     ipv4,
+		IPv6:     ipv6,
 		Version:  ver,
 		Stats:    stats,
 	}
@@ -621,4 +720,3 @@ func (c *Client) handleExecCommand(sessionID uint32, script string) {
 
 	_ = c.sendTunnelFrame(model.FrameExecResp, sessionID, respPayload)
 }
-

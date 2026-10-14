@@ -1,0 +1,272 @@
+package subscriber
+
+import (
+	"fmt"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// ============================================================
+// Clash YAML 手写输出器
+//
+// 为什么不用 yaml.Marshal：yaml.v3 的 is_printable 只接受 ≤3 字节 UTF-8，
+// 4 字节的 emoji（国旗、🚀）会被转义成 \U0001F1ED 形式，订阅文件可读性极差。
+// Clash 输出的结构完全固定（标量 + 两层嵌套 map），手写输出更可控。
+// ============================================================
+
+type yamlWriter struct {
+	sb strings.Builder
+}
+
+func (w *yamlWriter) line(indent int, text string) {
+	w.sb.WriteString(strings.Repeat(" ", indent))
+	w.sb.WriteString(text)
+	w.sb.WriteString("\n")
+}
+
+// kv 输出 "key: value"，value 已是字面量文本。
+func (w *yamlWriter) kv(indent int, key, value string) {
+	w.line(indent, key+": "+value)
+}
+
+func (w *yamlWriter) kvString(indent int, key, value string) {
+	w.kv(indent, key, yamlScalar(value))
+}
+
+func (w *yamlWriter) kvBool(indent int, key string, value bool) {
+	w.kv(indent, key, strconv.FormatBool(value))
+}
+
+func (w *yamlWriter) kvInt(indent int, key string, value int) {
+	w.kv(indent, key, strconv.Itoa(value))
+}
+
+func (w *yamlWriter) key(indent int, key string) {
+	w.line(indent, key+":")
+}
+
+// writeClashYAML 输出完整的 Clash 订阅内容（proxies + proxy-groups + rules）。
+func writeClashYAML(proxies []clashProxy, groups []clashGroup) string {
+	w := &yamlWriter{}
+
+	w.key(0, "proxies")
+	for _, p := range proxies {
+		writeClashProxy(w, p)
+	}
+
+	w.key(0, "proxy-groups")
+	for _, g := range groups {
+		w.line(2, "- name: "+yamlScalar(g.Name))
+		w.kvString(4, "type", g.Type)
+		w.key(4, "proxies")
+		for _, name := range g.Proxies {
+			w.line(6, "- "+yamlScalar(name))
+		}
+		if g.URL != "" {
+			w.kvString(4, "url", g.URL)
+		}
+		if g.Interval > 0 {
+			w.kvInt(4, "interval", g.Interval)
+		}
+		if g.Tolerance > 0 {
+			w.kvInt(4, "tolerance", g.Tolerance)
+		}
+	}
+
+	w.key(0, "rules")
+	// MATCH 目标必须与 proxy-groups 中的主组同名，Clash 遇到指向
+	// 不存在策略组的规则会整份配置加载失败（症状是节点全空且不报错）。
+	for _, rule := range []string{"MATCH," + clashGroupMain} {
+		w.line(2, "- "+yamlScalar(rule))
+	}
+
+	return w.sb.String()
+}
+
+// writeClashProxy 输出单个 proxy 项（首字段带 "- " 前缀）。
+func writeClashProxy(w *yamlWriter, p clashProxy) {
+	w.line(2, "- name: "+yamlScalar(p.Name))
+	w.kvString(4, "type", p.Type)
+	w.kvString(4, "server", p.Server)
+	w.kvInt(4, "port", p.Port)
+	if p.Password != "" {
+		w.kvString(4, "password", p.Password)
+	}
+	if p.UUID != "" {
+		w.kvString(4, "uuid", p.UUID)
+	}
+	if p.AlterId > 0 {
+		w.kvInt(4, "alterId", p.AlterId)
+	}
+	if p.Cipher != "" {
+		w.kvString(4, "cipher", p.Cipher)
+	}
+	if p.UDP {
+		w.kvBool(4, "udp", true)
+	}
+	if p.TLS {
+		w.kvBool(4, "tls", true)
+	}
+	if p.Servername != "" {
+		w.kvString(4, "servername", p.Servername)
+	}
+	if p.Flow != "" {
+		w.kvString(4, "flow", p.Flow)
+	}
+	if p.ClientFingerprint != "" {
+		w.kvString(4, "client-fingerprint", p.ClientFingerprint)
+	}
+	if p.SkipCertVerify {
+		w.kvBool(4, "skip-cert-verify", true)
+	}
+	if p.Network != "" {
+		w.kvString(4, "network", p.Network)
+	}
+
+	if p.RealityOpts != nil {
+		w.key(4, "reality-opts")
+		w.kvString(6, "public-key", p.RealityOpts.PublicKey)
+		w.kvString(6, "short-id", p.RealityOpts.ShortID)
+	}
+	if p.WSOpts != nil {
+		w.key(4, "ws-opts")
+		w.kvString(6, "path", p.WSOpts.Path)
+		if len(p.WSOpts.Headers) > 0 {
+			w.key(6, "headers")
+			for _, k := range sortedKeys(p.WSOpts.Headers) {
+				w.kvString(8, k, p.WSOpts.Headers[k])
+			}
+		}
+	}
+	if p.H2Opts != nil {
+		w.key(4, "h2-opts")
+		writeStringList(w, 6, "path", p.H2Opts.Path)
+		writeStringList(w, 6, "host", p.H2Opts.Host)
+	}
+	if p.GRPCOpts != nil && p.GRPCOpts.GRPCServiceName != "" {
+		w.key(4, "grpc-opts")
+		w.kvString(6, "grpc-service-name", p.GRPCOpts.GRPCServiceName)
+	}
+	if p.Plugin != "" {
+		w.kvString(4, "plugin", p.Plugin)
+		if len(p.PluginOpts) > 0 {
+			w.key(4, "plugin-opts")
+			for _, k := range sortedAnyKeys(p.PluginOpts) {
+				w.kvString(6, k, fmt.Sprintf("%v", p.PluginOpts[k]))
+			}
+		}
+	}
+}
+
+func writeStringList(w *yamlWriter, indent int, key string, values []string) {
+	if len(values) == 0 {
+		return
+	}
+	w.key(indent, key)
+	for _, v := range values {
+		w.line(indent+2, "- "+yamlScalar(v))
+	}
+}
+
+func sortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func sortedAnyKeys(m map[string]any) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// yamlScalar 按 YAML 规范输出标量：安全的裸字符串直接输出，其余双引号包裹。
+func yamlScalar(s string) string {
+	if s == "" {
+		return `""`
+	}
+	if yamlPlainSafe(s) {
+		return s
+	}
+	return yamlQuoted(s)
+}
+
+// yamlPlainSafe 判断能否作为裸标量输出。
+func yamlPlainSafe(s string) bool {
+	// 空串无首字符可判断，直接交给引号分支
+	if s == "" {
+		return false
+	}
+	// 换行、制表符、首尾空格必须引号化
+	if strings.ContainsAny(s, "\n\r\t") {
+		return false
+	}
+	if strings.TrimSpace(s) != s {
+		return false
+	}
+	// 首字符为 YAML 指示符时需引号化
+	switch s[0] {
+	case '-', '?', ':', ',', '[', ']', '{', '}', '#', '&', '*', '!', '|', '>', '\'', '"', '%', '@', '`':
+		return false
+	}
+	// 裸标量内不能出现 ": " 与 " #"
+	if strings.Contains(s, ": ") || strings.Contains(s, " #") {
+		return false
+	}
+	// 以冒号结尾同样是 YAML 语法错误（mapping values are not allowed），
+	// 且属于**文件级**错误 —— 一个节点名出问题的后果是整份订阅所有节点全部丢失。
+	if strings.HasSuffix(s, ":") {
+		return false
+	}
+	// 会被 YAML 隐式解析为非字符串的标量必须加引号：机场节点名里
+	// 纯数字、"true"、"null" 都不罕见，一旦类型被改写，Clash 按名字匹配
+	// proxy-groups 就会失配，表现为「节点存在但组里选不到」。
+	if yamlImplicitNonString.MatchString(s) {
+		return false
+	}
+	return true
+}
+
+// yamlImplicitNonString 匹配会被 YAML 隐式解析为非字符串类型的标量
+// （null / bool / int / float / inf / nan / 时间戳），覆盖 YAML 1.1 的常见写法。
+var yamlImplicitNonString = regexp.MustCompile(`^(?:` +
+	`~|null|Null|NULL|` +
+	`true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|` +
+	`[-+]?(?:0[bB][01_]+|0[oO]?[0-7_]+|0[xX][0-9a-fA-F_]+|[0-9][0-9_]*)|` +
+	`[-+]?(?:[0-9][0-9_]*)?\.[0-9_]*(?:[eE][-+]?[0-9]+)?|` +
+	`[-+]?[0-9][0-9_]*[eE][-+]?[0-9]+|` +
+	`[-+]?\.(?:inf|Inf|INF|nan|NaN|NAN)|` +
+	`\d{4}-\d{1,2}-\d{1,2}(?:[Tt ].*)?` +
+	`)$`)
+
+// yamlQuoted 双引号包裹并转义（emoji 等 4 字节 UTF-8 原样保留）。
+func yamlQuoted(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '"':
+			b.WriteString(`\"`)
+		case '\\':
+			b.WriteString(`\\`)
+		case '\n':
+			b.WriteString(`\n`)
+		case '\r':
+			b.WriteString(`\r`)
+		case '\t':
+			b.WriteString(`\t`)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
+}

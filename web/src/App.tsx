@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { ServerWithStats, GlobalOverview, CloudflareConfig } from './types';
+import { ServerWithStats, GlobalOverview, CloudflareConfig, PurgeResult } from './types';
 import { Header } from './components/Header';
 import { OverviewStats } from './components/OverviewStats';
 import { ServerCard } from './components/ServerCard';
@@ -14,6 +14,7 @@ import { LoginModal } from './components/LoginModal';
 import { XrayConfigModal } from './components/XrayConfigModal';
 import { IPQualityModal } from './components/IPQualityModal';
 import { PortCheckModal } from './components/PortCheckModal';
+import { SubscriptionModal } from './components/SubscriptionModal';
 import { XrayProbeModal } from './components/XrayProbeModal';
 import { ServerDrawer } from './components/ServerDrawer';
 import { ServerLogModal } from './components/ServerLogModal';
@@ -31,6 +32,7 @@ import {
   ArrowUpCircle,
   Copy,
   Check,
+  AlertTriangle,
 } from 'lucide-react';
 
 export const App: React.FC = () => {
@@ -42,8 +44,18 @@ export const App: React.FC = () => {
   const [overview, setOverview] = useState<GlobalOverview | null>(null);
   const [cfConfig, setCfConfig] = useState<CloudflareConfig | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
-  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const [viewMode, setViewMode] = useState<'grid' | 'table'>(() => {
+    // Honour the operator's last choice; table view matters most on phones,
+    // where three-column cards force a lot of vertical scrolling.
+    const saved = localStorage.getItem('qy-xray:view-mode');
+    return saved === 'table' || saved === 'grid' ? saved : window.innerWidth < 640 ? 'table' : 'grid';
+  });
   const [loading, setLoading] = useState(true);
+
+  // Persist the view choice so it survives reloads.
+  useEffect(() => {
+    localStorage.setItem('qy-xray:view-mode', viewMode);
+  }, [viewMode]);
 
   // Search and Filter States
   const [searchQuery, setSearchQuery] = useState('');
@@ -86,6 +98,8 @@ export const App: React.FC = () => {
   const [portCheckModalOpen, setPortCheckModalOpen] = useState(false);
   const [portCheckItem, setPortCheckItem] = useState<ServerWithStats | null>(null);
 
+  const [subscriptionModalOpen, setSubscriptionModalOpen] = useState(false);
+
   const [probeModalOpen, setProbeModalOpen] = useState(false);
   const [probeItem, setProbeItem] = useState<ServerWithStats | null>(null);
 
@@ -95,6 +109,12 @@ export const App: React.FC = () => {
   const [logModalOpen, setLogModalOpen] = useState(false);
   const [logItem, setLogItem] = useState<ServerWithStats | null>(null);
   const [logInitialTab, setLogInitialTab] = useState<'xray' | 'deploy' | 'agent' | 'system'>('xray');
+
+  // Dual-sided purge feedback
+  const [purgingId, setPurgingId] = useState<string | null>(null);
+  const [purgeReport, setPurgeReport] = useState<{ name: string; result: PurgeResult } | null>(
+    null
+  );
 
   const handleOpenLogs = (item: ServerWithStats, tab: 'xray' | 'deploy' | 'agent' | 'system' = 'xray') => {
     setLogItem(item);
@@ -287,18 +307,35 @@ export const App: React.FC = () => {
   };
 
   const handleDelete = async (item: ServerWithStats) => {
-    if (!confirm(`确定要彻底删除主机 [${item.server.name}] 吗？`)) return;
+    const hasNode = !!item.node;
+    const confirmed = window.confirm(
+      `确定要删除主机 [${item.server.name}] 吗？\n\n` +
+        `此操作将执行「双端卸载」：\n` +
+        `  1. 远程停止并清除 Xray 服务${hasNode ? '' : '（该主机未部署 Xray，将跳过）'}\n` +
+        `  2. 远程停止并清除 qy-agent 探针\n` +
+        `  3. 删除 Cloudflare 上关联的 DNS 解析记录\n` +
+        `  4. 清除控制台内的主机与节点记录\n\n` +
+        `卸载探针后该主机将彻底脱离纳管，需重新执行安装命令才能再次接入。\n` +
+        `若主机当前失联，远端文件可能无法清除，但解析记录与本地记录仍会被清理。`
+    );
+    if (!confirmed) return;
+
+    setPurgingId(item.server.id);
     try {
-      const res = await apiFetch(`/api/v1/servers/${item.server.id}?clean_dns=true`, {
+      const res = await apiFetch(`/api/v1/servers/${item.server.id}`, {
         method: 'DELETE',
       });
-      if (res.ok) {
-        fetchAllData();
-      } else {
-        alert('删除主机失败');
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.error || '删除主机失败');
       }
+      // 分步结果比单一成败更有价值：远端失联时本地仍已清理，需要如实告知。
+      setPurgeReport({ name: item.server.name, result: data as PurgeResult });
+      fetchAllData();
     } catch (err: any) {
-      alert('网络错误: ' + err.message);
+      alert('删除主机失败: ' + err.message);
+    } finally {
+      setPurgingId(null);
     }
   };
 
@@ -412,6 +449,7 @@ export const App: React.FC = () => {
         }}
         onOpenCloudflare={() => setCfModalOpen(true)}
         onOpenPortCheck={() => handleCheckPortConnectivity(null)}
+        onOpenSubscription={() => setSubscriptionModalOpen(true)}
         onRefresh={fetchAllData}
         viewMode={viewMode}
         onToggleViewMode={setViewMode}
@@ -589,6 +627,7 @@ export const App: React.FC = () => {
                 onProbeXray={handleProbeXray}
                 onOpenLogs={handleOpenLogs}
                 onOpenDrawer={handleOpenDrawer}
+                purgingId={purgingId}
               />
             ))}
           </div>
@@ -609,6 +648,7 @@ export const App: React.FC = () => {
             onProbeXray={handleProbeXray}
             onOpenLogs={handleOpenLogs}
             onOpenDrawer={handleOpenDrawer}
+            purgingId={purgingId}
           />
         )}
       </main>
@@ -724,6 +764,11 @@ export const App: React.FC = () => {
         serverItem={portCheckItem}
       />
 
+      <SubscriptionModal
+        isOpen={subscriptionModalOpen}
+        onClose={() => setSubscriptionModalOpen(false)}
+      />
+
       <XrayProbeModal
         isOpen={probeModalOpen}
         onClose={() => {
@@ -811,6 +856,78 @@ export const App: React.FC = () => {
           </div>
         </div>
       )}
+      {/* Dual-Sided Purge Report */}
+      {purgeReport && (
+        <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-md w-full p-5 shadow-xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center space-x-2.5 mb-4">
+              <div
+                className={`w-8 h-8 rounded-lg border flex items-center justify-center ${
+                  purgeReport.result.warnings?.length
+                    ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                    : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                }`}
+              >
+                {purgeReport.result.warnings?.length ? <AlertTriangle size={18} /> : <Check size={18} />}
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-white">卸载报告 - [{purgeReport.name}]</h3>
+                <p className="text-[11px] text-slate-400">主机已从控制台移除，以下为各步骤执行结果</p>
+              </div>
+            </div>
+
+            <div className="space-y-1.5 mb-4">
+              {purgeReport.result.steps?.map((step, i) => {
+                const tone =
+                  step.status === 'done'
+                    ? 'text-emerald-400'
+                    : step.status === 'failed'
+                    ? 'text-rose-400'
+                    : 'text-slate-500';
+                const stageLabel: Record<string, string> = {
+                  xray: 'Xray 服务',
+                  agent: 'Agent 探针',
+                  dns: 'DNS 解析',
+                  database: '本地记录',
+                };
+                return (
+                  <div key={i} className="flex items-start gap-2 text-[11px]">
+                    <span className={`font-mono shrink-0 ${tone}`}>
+                      {step.status === 'done' ? '✔' : step.status === 'failed' ? '✖' : '–'}
+                    </span>
+                    <div className="min-w-0">
+                      <span className="text-slate-300 font-medium">
+                        {stageLabel[step.stage] || step.stage}
+                      </span>
+                      {step.detail && <span className="text-slate-500"> · {step.detail}</span>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {purgeReport.result.warnings?.length ? (
+              <div className="p-2.5 rounded-lg bg-amber-500/5 border border-amber-500/20 mb-4">
+                {purgeReport.result.warnings.map((w, i) => (
+                  <p key={i} className="text-[11px] text-amber-300/90 leading-relaxed">
+                    • {w}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="flex justify-end">
+              <button
+                onClick={() => setPurgeReport(null)}
+                className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 transition cursor-pointer"
+              >
+                知道了
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Node Extensions & Operations Drawer */}
       <ServerDrawer
         isOpen={drawerOpen}

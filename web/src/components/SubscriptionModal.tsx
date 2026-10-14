@@ -1,0 +1,718 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  Filter,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Server,
+  Share2,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  createSubOutput,
+  deleteSubRule,
+  getSubOutputs,
+  getSubRules,
+  getSubSources,
+  previewSubOutput,
+  previewSubSource,
+  updateSubOutput,
+} from '../utils/api';
+import type {
+  ConversionRule,
+  SubOutputPreview,
+  SubscriptionOutput,
+  SubscriptionSource,
+  SubSourcePreview,
+} from '../types';
+import { SubSourceCard } from './SubSourceCard';
+import { SubSourceForm } from './SubSourceForm';
+import { SubRuleForm } from './SubRuleForm';
+import { SubOutputCard } from './SubOutputCard';
+import { SubPreviewModal } from './SubPreviewModal';
+
+interface SubscriptionModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+type Tab = 'sources' | 'rules' | 'outputs';
+
+const FORMAT_OPTIONS = [
+  { value: 'v2ray', label: 'v2ray (Base64) — v2rayN / Shadowrocket / Nekoray' },
+  { value: 'clash_meta', label: 'Clash.Meta (Mihomo) — 支持 REALITY / Hysteria2' },
+  { value: 'clash', label: 'Clash 经典版 — 不支持 REALITY 节点' },
+  { value: 'singbox', label: 'sing-box' },
+];
+
+export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, onClose }) => {
+  const [activeTab, setActiveTab] = useState<Tab>('sources');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const [sources, setSources] = useState<SubscriptionSource[]>([]);
+  const [rules, setRules] = useState<ConversionRule[]>([]);
+  const [outputs, setOutputs] = useState<SubscriptionOutput[]>([]);
+
+  const [sourceFormOpen, setSourceFormOpen] = useState(false);
+  const [editingSource, setEditingSource] = useState<SubscriptionSource | null>(null);
+
+  const [ruleFormOpen, setRuleFormOpen] = useState(false);
+  const [editingRule, setEditingRule] = useState<ConversionRule | null>(null);
+  const [deletingRuleId, setDeletingRuleId] = useState<string | null>(null);
+
+  const [outputFormOpen, setOutputFormOpen] = useState(false);
+  const [editingOutput, setEditingOutput] = useState<SubscriptionOutput | null>(null);
+
+  const [previewState, setPreviewState] = useState<{
+    title: string;
+    loading: boolean;
+    source?: SubSourcePreview | null;
+    output?: SubOutputPreview | null;
+  } | null>(null);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [s, r, o] = await Promise.all([getSubSources(), getSubRules(), getSubOutputs()]);
+      setSources(s);
+      setRules(r);
+      setOutputs(o);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '加载订阅配置失败');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab('sources');
+      loadData();
+    } else {
+      // 关闭时清理子表单状态
+      setSourceFormOpen(false);
+      setEditingSource(null);
+      setRuleFormOpen(false);
+      setEditingRule(null);
+      setOutputFormOpen(false);
+      setEditingOutput(null);
+      setPreviewState(null);
+      setError('');
+    }
+  }, [isOpen, loadData]);
+
+  if (!isOpen) return null;
+
+  const handleSourcePreview = async (source: SubscriptionSource) => {
+    setPreviewState({ title: `预览订阅源 · ${source.name}`, loading: true, source: null });
+    try {
+      const result = await previewSubSource(source.id);
+      setPreviewState({ title: `预览订阅源 · ${source.name}`, loading: false, source: result });
+    } catch (e) {
+      setPreviewState({
+        title: `预览订阅源 · ${source.name}`,
+        loading: false,
+        source: {
+          ok: false,
+          format_detected: '',
+          node_count: 0,
+          elapsed_ms: 0,
+          protocol_breakdown: {},
+          samples: [],
+          error: e instanceof Error ? e.message : '预览失败',
+        },
+      });
+    }
+  };
+
+  const handleRuleDelete = async (rule: ConversionRule) => {
+    if (!window.confirm(`确定删除转换规则「${rule.name}」？引用它的输出订阅将不再套用该规则。`))
+      return;
+    setDeletingRuleId(rule.id);
+    setError('');
+    try {
+      await deleteSubRule(rule.id);
+      await loadData();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '删除规则失败');
+    } finally {
+      setDeletingRuleId(null);
+    }
+  };
+
+  const handleOutputPreview = async (output: SubscriptionOutput) => {
+    setPreviewState({ title: `预览输出订阅 · ${output.name}`, loading: true, output: null });
+    try {
+      const result = await previewSubOutput(output.id);
+      setPreviewState({ title: `预览输出订阅 · ${output.name}`, loading: false, output: result });
+    } catch (e) {
+      setPreviewState({
+        title: `预览输出订阅 · ${output.name}`,
+        loading: false,
+        output: {
+          ok: false,
+          format: output.format,
+          node_count: 0,
+          elapsed_ms: 0,
+          protocol_breakdown: {},
+          nodes: [],
+          error: e instanceof Error ? e.message : '预览失败',
+        },
+      });
+    }
+  };
+
+  return (
+    <>
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 animate-in fade-in duration-150">
+        <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+          {/* 头部 */}
+          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/80">
+            <div className="flex items-center space-x-3">
+              <div className="p-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-200">
+                <Share2 size={18} />
+              </div>
+              <div>
+                <h3 className="font-semibold text-slate-100 text-sm">订阅转换</h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  合并多个来源的节点，转换为一条订阅链接供客户端导入
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={loadData}
+                title="刷新列表"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition cursor-pointer"
+              >
+                <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+              </button>
+              <button
+                onClick={onClose}
+                className="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+          </div>
+
+          {/* Tab 栏 */}
+          <div className="flex border-b border-slate-800 bg-slate-950/40 px-6 pt-2">
+            <button
+              onClick={() => setActiveTab('sources')}
+              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
+                activeTab === 'sources'
+                  ? 'border-sky-500 text-sky-400'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Server size={13} />
+              <span>订阅源 ({sources.length})</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('rules')}
+              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
+                activeTab === 'rules'
+                  ? 'border-sky-500 text-sky-400'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Filter size={13} />
+              <span>转换规则 ({rules.length})</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('outputs')}
+              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
+                activeTab === 'outputs'
+                  ? 'border-sky-500 text-sky-400'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Share2 size={13} />
+              <span>输出订阅 ({outputs.length})</span>
+            </button>
+          </div>
+
+          {/* 主体 */}
+          <div className="p-6 overflow-y-auto space-y-3 flex-1">
+            {error && (
+              <div className="flex items-start gap-1.5 text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2">
+                <AlertCircle size={13} className="mt-0.5 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {loading && sources.length === 0 && outputs.length === 0 && rules.length === 0 && (
+              <div className="flex items-center justify-center gap-2 py-10 text-slate-400 text-xs">
+                <Loader2 size={16} className="animate-spin" />
+                加载中...
+              </div>
+            )}
+
+            {/* --- 订阅源 --- */}
+            {activeTab === 'sources' && (
+              <>
+                {sources.length === 0 && !loading && (
+                  <div className="text-center py-10 space-y-3">
+                    <p className="text-xs text-slate-500">
+                      还没有订阅源。添加机场订阅链接，或直接使用本系统自建节点。
+                    </p>
+                  </div>
+                )}
+                {sources.map((source) => (
+                  <SubSourceCard
+                    key={source.id}
+                    source={source}
+                    onEdit={(s) => {
+                      setEditingSource(s);
+                      setSourceFormOpen(true);
+                    }}
+                    onChanged={loadData}
+                    onPreview={handleSourcePreview}
+                  />
+                ))}
+              </>
+            )}
+
+            {/* --- 转换规则 --- */}
+            {activeTab === 'rules' && (
+              <>
+                {rules.length === 0 && !loading && (
+                  <div className="text-center py-10">
+                    <p className="text-xs text-slate-500">
+                      还没有转换规则。不配置规则时只做合并与前缀剔除。
+                    </p>
+                  </div>
+                )}
+                {rules.map((rule) => (
+                  <div
+                    key={rule.id}
+                    className="bg-slate-950/40 border border-slate-800 rounded-lg p-4 flex items-start justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-slate-200 truncate">
+                          {rule.name}
+                        </span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400 shrink-0">
+                          {rule.dedup_by}
+                        </span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-500 shrink-0">
+                          顺序 {rule.sort_order}
+                        </span>
+                        {rule.embed_local_nodes && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/10 border border-sky-500/30 text-sky-400 shrink-0">
+                            含自建
+                          </span>
+                        )}
+                      </div>
+                      {rule.description && (
+                        <p className="text-[11px] text-slate-400 mt-1">{rule.description}</p>
+                      )}
+                      <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] text-slate-400">
+                        {rule.protocols && <span className="font-mono">协议: {rule.protocols}</span>}
+                        {rule.include_keywords && (
+                          <span className="font-mono">包含: {rule.include_keywords}</span>
+                        )}
+                        {rule.exclude_keywords && (
+                          <span className="font-mono">排除: {rule.exclude_keywords}</span>
+                        )}
+                        {rule.rename_template && (
+                          <span className="font-mono">模板: {rule.rename_template}</span>
+                        )}
+                        {rule.max_nodes > 0 && (
+                          <span className="font-mono">上限: {rule.max_nodes}</span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={() => {
+                          setEditingRule(rule);
+                          setRuleFormOpen(true);
+                        }}
+                        className="text-[11px] px-2.5 py-1 rounded-md text-slate-400 hover:text-sky-400 hover:bg-slate-800 transition cursor-pointer"
+                      >
+                        编辑
+                      </button>
+                      <button
+                        onClick={() => handleRuleDelete(rule)}
+                        disabled={deletingRuleId === rule.id}
+                        title="删除规则"
+                        className="p-1.5 rounded-md text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+                      >
+                        {deletingRuleId === rule.id ? (
+                          <Loader2 size={13} className="animate-spin" />
+                        ) : (
+                          <Trash2 size={13} />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
+
+            {/* --- 输出订阅 --- */}
+            {activeTab === 'outputs' && (
+              <>
+                {outputs.length === 0 && !loading && (
+                  <div className="text-center py-10">
+                    <p className="text-xs text-slate-500">
+                      还没有输出订阅。选择源与规则后即可生成一条订阅链接。
+                    </p>
+                  </div>
+                )}
+                {outputs.map((output) => (
+                  <SubOutputCard
+                    key={output.id}
+                    output={output}
+                    onEdit={(o) => {
+                      setEditingOutput(o);
+                      setOutputFormOpen(true);
+                    }}
+                    onChanged={loadData}
+                    onPreview={handleOutputPreview}
+                  />
+                ))}
+              </>
+            )}
+          </div>
+
+          {/* 底部操作栏 */}
+          <div className="px-6 py-3.5 border-t border-slate-800 bg-slate-900/90 flex items-center justify-between">
+            <p className="text-[10px] text-slate-500">
+              订阅链接含凭据，请勿公开分享；发现泄漏可重置 Token
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={onClose}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+              >
+                关闭
+              </button>
+              {activeTab === 'sources' && (
+                <button
+                  onClick={() => {
+                    setEditingSource(null);
+                    setSourceFormOpen(true);
+                  }}
+                  className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer"
+                >
+                  <Plus size={12} />
+                  <span>添加订阅源</span>
+                </button>
+              )}
+              {activeTab === 'rules' && (
+                <button
+                  onClick={() => {
+                    setEditingRule(null);
+                    setRuleFormOpen(true);
+                  }}
+                  className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer"
+                >
+                  <Plus size={12} />
+                  <span>新增规则</span>
+                </button>
+              )}
+              {activeTab === 'outputs' && (
+                <button
+                  onClick={() => {
+                    setEditingOutput(null);
+                    setOutputFormOpen(true);
+                  }}
+                  className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer"
+                >
+                  <Plus size={12} />
+                  <span>新建订阅</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 子表单与预览 */}
+      {sourceFormOpen && (
+        <SubSourceForm
+          source={editingSource}
+          onClose={() => setSourceFormOpen(false)}
+          onSaved={() => {
+            setSourceFormOpen(false);
+            loadData();
+          }}
+        />
+      )}
+
+      {ruleFormOpen && (
+        <SubRuleForm
+          rule={editingRule}
+          onClose={() => setRuleFormOpen(false)}
+          onSaved={() => {
+            setRuleFormOpen(false);
+            loadData();
+          }}
+        />
+      )}
+
+      {outputFormOpen && (
+        <SubOutputForm
+          output={editingOutput}
+          sources={sources}
+          rules={rules}
+          onClose={() => setOutputFormOpen(false)}
+          onSaved={() => {
+            setOutputFormOpen(false);
+            loadData();
+          }}
+        />
+      )}
+
+      {previewState && (
+        <SubPreviewModal
+          isOpen
+          title={previewState.title}
+          sourcePreview={previewState.source}
+          outputPreview={previewState.output}
+          loading={previewState.loading}
+          onClose={() => setPreviewState(null)}
+        />
+      )}
+    </>
+  );
+};
+
+/* ============================================================
+ * 输出订阅表单（内联在主 Modal 中，避免多层嵌套弹窗）
+ * ============================================================ */
+
+interface SubOutputFormProps {
+  output: SubscriptionOutput | null;
+  sources: SubscriptionSource[];
+  rules: ConversionRule[];
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+const SubOutputForm: React.FC<SubOutputFormProps> = ({
+  output,
+  sources,
+  rules,
+  onClose,
+  onSaved,
+}) => {
+  const isEdit = !!output;
+  const [name, setName] = useState(output?.name || '');
+  const [format, setFormat] = useState<SubscriptionOutput['format']>(
+    output?.format || 'clash_meta'
+  );
+  const [sourceIds, setSourceIds] = useState<string[]>(output?.source_ids || []);
+  const [ruleIds, setRuleIds] = useState<string[]>(output?.rule_ids || []);
+  const [stripPrefix, setStripPrefix] = useState(output?.strip_prefix || '');
+  const [cacheTtl, setCacheTtl] = useState(output?.cache_ttl_sec ?? 300);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const toggleSource = (id: string) => {
+    setSourceIds((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]));
+  };
+
+  const toggleRule = (id: string) => {
+    setRuleIds((prev) => (prev.includes(id) ? prev.filter((r) => r !== id) : [...prev, id]));
+  };
+
+  const handleSubmit = async () => {
+    if (!name.trim()) {
+      setError('请填写订阅名称');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      const payload = {
+        name: name.trim(),
+        format,
+        source_ids: sourceIds,
+        rule_ids: ruleIds,
+        strip_prefix: stripPrefix.trim(),
+        cache_ttl_sec: cacheTtl,
+      };
+      if (isEdit && output) {
+        await updateSubOutput(output.id, payload);
+      } else {
+        await createSubOutput(payload);
+      }
+      onSaved();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '保存失败');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[60] bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150">
+      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+          <div>
+            <h3 className="font-semibold text-slate-100 text-sm">
+              {isEdit ? '编辑输出订阅' : '新建输出订阅'}
+            </h3>
+            <p className="text-[11px] text-slate-400 mt-0.5">保存后自动生成 256 位熵的订阅链接</p>
+          </div>
+          <button
+            onClick={onClose}
+            className="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-4 overflow-y-auto flex-1">
+          <div>
+            <label className="block text-xs text-slate-400 mb-1.5">名称 *</label>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="例如：我的全量订阅"
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 outline-none focus:border-sky-500 transition"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs text-slate-400 mb-1.5">目标格式</label>
+            <select
+              value={format}
+              onChange={(e) => setFormat(e.target.value as SubscriptionOutput['format'])}
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 outline-none focus:border-sky-500 transition"
+            >
+              {FORMAT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <p className="text-[10px] text-slate-500 mt-1">
+              这是默认格式；客户端仍可通过 /clash、/singbox 或 ?format= 覆盖
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs text-slate-400 mb-1.5">引用订阅源</label>
+            {sources.length === 0 ? (
+              <p className="text-[11px] text-amber-400/90">请先在「订阅源」页签添加至少一个源</p>
+            ) : (
+              <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                {sources.map((s) => (
+                  <label
+                    key={s.id}
+                    className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer hover:text-slate-100"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={sourceIds.includes(s.id)}
+                      onChange={() => toggleSource(s.id)}
+                      className="accent-sky-500 w-3.5 h-3.5 cursor-pointer"
+                    />
+                    <span className="truncate">{s.name}</span>
+                    <span className="text-[10px] text-slate-500 shrink-0">
+                      {s.node_count > 0 ? `${s.node_count} 节点` : '未拉取'}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs text-slate-400 mb-1.5">
+              转换规则
+              <span className="text-slate-500 ml-1">可多选，按执行顺序串行生效</span>
+            </label>
+            {rules.length === 0 ? (
+              <p className="text-[11px] text-amber-400/90">
+                还没有转换规则。不挂规则时仅做合并与前缀剔除，也不会并入自建节点。
+              </p>
+            ) : (
+              <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                {rules.map((r) => (
+                  <label
+                    key={r.id}
+                    className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer hover:text-slate-100"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={ruleIds.includes(r.id)}
+                      onChange={() => toggleRule(r.id)}
+                      className="accent-sky-500 w-3.5 h-3.5 cursor-pointer"
+                    />
+                    <span className="truncate">{r.name}</span>
+                    <span className="text-[10px] text-slate-500 shrink-0">顺序 {r.sort_order}</span>
+                    {r.embed_local_nodes && (
+                      <span className="text-[10px] text-sky-400/80 shrink-0">含自建</span>
+                    )}
+                  </label>
+                ))}
+              </div>
+            )}
+            <p className="text-[10px] text-slate-500 mt-1">
+              规则按各自「执行顺序」升序串联：过滤 → 去重 → 重命名 → 排序 → 截断
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs text-slate-400 mb-1.5">名称前缀剔除</label>
+            <input
+              value={stripPrefix}
+              onChange={(e) => setStripPrefix(e.target.value)}
+              placeholder="【精品】"
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 outline-none focus:border-sky-500 transition"
+            />
+            <p className="text-[10px] text-slate-500 mt-1">用于消除机场在节点名前拼接的广告位</p>
+          </div>
+
+          <div>
+            <label className="block text-xs text-slate-400 mb-1.5">缓存时长（秒）</label>
+            <input
+              type="number"
+              min={0}
+              value={cacheTtl}
+              onChange={(e) => setCacheTtl(Math.max(0, Number(e.target.value) || 0))}
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 outline-none focus:border-sky-500 transition tabular-nums"
+            />
+            <p className="text-[10px] text-slate-500 mt-1">
+              缓存用于承接客户端高频拉取，0 表示按服务端默认 300 秒
+            </p>
+          </div>
+
+          {error && (
+            <div className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2">
+              {error}
+            </div>
+          )}
+        </div>
+
+        <div className="px-6 py-3.5 border-t border-slate-800 flex items-center justify-between">
+          <button
+            onClick={onClose}
+            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+          >
+            取消
+          </button>
+          <button
+            onClick={handleSubmit}
+            disabled={saving}
+            className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer"
+          >
+            {saving && <Loader2 size={12} className="animate-spin" />}
+            <span>{saving ? '保存中...' : '保存'}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

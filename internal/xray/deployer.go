@@ -49,7 +49,7 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 		opts.XrayVersion = "v1.8.24"
 	}
 	if opts.DestSNI == "" {
-		opts.DestSNI = "itunes.apple.com"
+		opts.DestSNI = DefaultDestSNI
 	}
 
 	// 1. Validate NAT Port Range restriction
@@ -85,16 +85,12 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 
 		// Check IPv6-only or external reachability, and setup NAT64 if GitHub is unreachable
 		log("ℹ 正在探测 VPS 对 GitHub 与外部资源的连通性...")
+		// 与 SSH 路径共用同一脚本（追加去重，不覆盖既有 DNS）
 		nat64Script := `
 if ! curl -I -s -m 5 https://github.com >/dev/null 2>&1; then
     echo "ℹ GitHub 直连超时，正在配置公共 NAT64/DNS64 域名解析..."
-    for ns in "2a01:4f9:c010:3f02::1" "2a00:1098:2b::1" "2a00:1098:2c::1"; do
-        if ! grep -q "$ns" /etc/resolv.conf 2>/dev/null; then
-            echo "nameserver $ns" >> /etc/resolv.conf 2>/dev/null || true
-        fi
-    done
 fi
-`
+` + ssh.NAT64DNSScript
 		if out, err := runner(nat64Script); err == nil {
 			trimmed := strings.TrimSpace(out)
 			if trimmed != "" {
@@ -108,7 +104,7 @@ fi
 			return nil, fmt.Errorf("目标主机未连接 Agent，且未配置 SSH 登录凭证")
 		}
 		log("[2/6] 正在建立 SSH 远程安全通道 (%s:%d)...", opts.Server.Host, opts.Server.SSHPort)
-		client, err := ssh.Dial(opts.Server, opts.RawCredential, 12*time.Second)
+		client, err := ssh.DialContext(ctx, opts.Server, opts.RawCredential, 12*time.Second)
 		if err != nil {
 			return nil, fmt.Errorf("SSH 连接失败: %w", err)
 		}
@@ -132,8 +128,10 @@ fi
 			log("✔ 已自动注入公共 NAT64 DNS，GitHub 访问畅通")
 		}
 
+		// 透传 ctx：部署脚本含 4 个 `curl -m 60`，最坏 240 秒。
+		// 不接 ctx 的话上层超时形同虚设，请求也无法被取消。
 		runner = func(cmd string) (string, error) {
-			out, stderr, err := client.Run(cmd)
+			out, stderr, err := client.RunContext(ctx, cmd)
 			if err != nil {
 				return out, fmt.Errorf("%w: %s", err, stderr)
 			}
@@ -235,7 +233,10 @@ echo "✔ Xray-core 二进制已部署至 /usr/local/bin/xray"
 		return nil, fmt.Errorf("生成 Reality 密钥失败: %w", err)
 	}
 	nodeUUID := GenerateUUID()
-	shortID := GenerateShortID()
+	shortID, err := GenerateShortID()
+	if err != nil {
+		return nil, err
+	}
 
 	cfgJSON, err := GenerateRealityConfig(opts.Port, nodeUUID, opts.DestSNI, keyPair.PrivateKey, shortID)
 	if err != nil {
@@ -246,6 +247,12 @@ echo "✔ Xray-core 二进制已部署至 /usr/local/bin/xray"
 	serviceSetupScript := fmt.Sprintf(`
 set -e
 mkdir -p /usr/local/etc/xray
+# 覆盖前先备份既有配置：后续步骤失败时据此恢复。
+# 只备份被覆盖的文件，不做「删干净」——若本机原本就有可运行的部署，
+# 删干净反而比留着新配置更糟。
+if [ -f /usr/local/etc/xray/config.json ]; then
+    cp -p /usr/local/etc/xray/config.json /usr/local/etc/xray/config.json.qy-bak || true
+fi
 cat << 'EOF' > /usr/local/etc/xray/config.json
 %s
 EOF
@@ -374,6 +381,32 @@ fi
 /usr/local/bin/xray run -test -config /usr/local/etc/xray/config.json 2>&1 || true
 `
 		dumpOut, _ := runner(logDumpScript)
+
+		// 回滚：恢复被覆盖的既有配置并重启服务。
+		// 没有备份说明这是首次部署，无可回滚——此时保留新配置仅供排查。
+		rollbackScript := `
+if [ -f /usr/local/etc/xray/config.json.qy-bak ]; then
+    cp -p /usr/local/etc/xray/config.json.qy-bak /usr/local/etc/xray/config.json
+    rm -f /usr/local/etc/xray/config.json.qy-bak
+    if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+        systemctl restart xray >/dev/null 2>&1 || true
+    elif command -v rc-service >/dev/null 2>&1; then
+        rc-service xray restart >/dev/null 2>&1 || true
+    elif pgrep -x xray >/dev/null 2>&1; then
+        pkill -x xray >/dev/null 2>&1 || true
+        /usr/local/bin/xray -config /usr/local/etc/xray/config.json >/var/log/xray.log 2>&1 &
+    fi
+    echo "ROLLBACK_RESTORED"
+else
+    echo "ROLLBACK_NO_BACKUP"
+fi
+`
+		if out, rerr := runner(rollbackScript); rerr == nil && strings.Contains(out, "ROLLBACK_RESTORED") {
+			log("✔ 检测到部署失败，已回滚到上一份可用配置并尝试重启服务")
+		} else {
+			log("⚠ 部署失败且无可回滚的旧配置（首次部署或旧配置已损坏），请手工检查远端状态")
+		}
+
 		return nil, fmt.Errorf("Xray 启动失败，最近日志 / 配置自检信息:\n%s", dumpOut)
 	}
 	log("✔ Xray 服务状态: active (running)")
@@ -448,14 +481,66 @@ rm -f /usr/local/bin/xray /var/log/xray.log
 		return fmt.Errorf("未配置 SSH 登录凭据且 Agent 处于离线状态")
 	}
 
-	client, err := ssh.Dial(server, rawCredential, 12*time.Second)
+	client, err := ssh.DialContext(ctx, server, rawCredential, 12*time.Second)
 	if err != nil {
 		return fmt.Errorf("SSH 连接失败: %w", err)
 	}
 	defer client.Close()
 
-	_, _, err = client.Run(uninstallScript)
+	_, _, err = client.RunContext(ctx, uninstallScript)
 	if err != nil {
+		return fmt.Errorf("执行远程卸载脚本失败: %w", err)
+	}
+	return nil
+}
+
+// UninstallAgent removes the qy-agent probe from a remote server: service unit,
+// executable, config directory and logs.
+//
+// Self-bootstrap caveat: when the script is dispatched through the agent's own
+// exec channel, tearing down the service kills the very process waiting for the
+// command to return. The teardown is therefore detached via `nohup ... &` with a
+// short sleep so the caller still receives a clean exit status.
+func (d *DeployOrchestrator) UninstallAgent(ctx context.Context, server *model.Server, rawCredential string, agentRunner func(script string) (string, error)) error {
+	// Body executed in every case; kept in a variable so the SSH path runs it
+	// inline while the agent path detaches it.
+	const teardown = `
+if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+    systemctl stop qy-agent >/dev/null 2>&1 || true
+    systemctl disable qy-agent >/dev/null 2>&1 || true
+    rm -f /etc/systemd/system/qy-agent.service
+    systemctl daemon-reload >/dev/null 2>&1 || true
+elif [ -f /sbin/openrc-run ] || command -v rc-service >/dev/null 2>&1; then
+    rc-service qy-agent stop >/dev/null 2>&1 || true
+    rc-update del qy-agent default >/dev/null 2>&1 || true
+    rm -f /etc/init.d/qy-agent
+else
+    pkill -f "/usr/local/bin/qy-agent" >/dev/null 2>&1 || true
+fi
+rm -f /usr/local/bin/qy-agent
+rm -f /var/log/qy-agent.log
+rm -rf /etc/qy-agent
+`
+
+	if agentRunner != nil {
+		// Detach so killing qy-agent does not truncate our own response.
+		script := "nohup sh -c '" + strings.ReplaceAll(teardown, "'", `'\''`) +
+			"' >/dev/null 2>&1 &\nsleep 1\necho QY_AGENT_UNINSTALL_SCHEDULED"
+		_, err := agentRunner(script)
+		return err
+	}
+
+	if rawCredential == "" {
+		return fmt.Errorf("未配置 SSH 登录凭据且 Agent 处于离线状态")
+	}
+
+	client, err := ssh.DialContext(ctx, server, rawCredential, 12*time.Second)
+	if err != nil {
+		return fmt.Errorf("SSH 连接失败: %w", err)
+	}
+	defer client.Close()
+
+	if _, _, err := client.RunContext(ctx, teardown); err != nil {
 		return fmt.Errorf("执行远程卸载脚本失败: %w", err)
 	}
 	return nil
@@ -509,24 +594,36 @@ fi`
 		if action == "stop" {
 			return false, err
 		}
-		isActive := strings.Contains(strings.TrimSpace(out), "active")
-		return isActive, err
+		return isServiceActive(out), err
 	}
 
 	if rawCredential == "" {
 		return false, fmt.Errorf("未配置 SSH 登录凭据且 Agent 处于离线状态")
 	}
 
-	client, err := ssh.Dial(server, rawCredential, 12*time.Second)
+	client, err := ssh.DialContext(ctx, server, rawCredential, 12*time.Second)
 	if err != nil {
 		return false, fmt.Errorf("SSH 连接失败: %w", err)
 	}
 	defer client.Close()
 
-	out, _, err := client.Run(cmd)
+	out, _, err := client.RunContext(ctx, cmd)
 	if action == "stop" {
 		return false, err
 	}
-	isActive := strings.Contains(strings.TrimSpace(out), "active")
-	return isActive, err
+	return isServiceActive(out), err
+}
+
+// isServiceActive 判断命令输出中是否有**整行等于 active**。
+//
+// 不能用 strings.Contains(out, "active")：systemctl / rc-service 在服务停止时
+// 输出的是 "inactive"，而 "inactive" 含有子串 "active"，会让已停止的服务
+// 被误判为运行中——同文件另有两处用的是精确比较，三种写法语义不一致。
+func isServiceActive(out string) bool {
+	for _, line := range strings.Split(out, "\n") {
+		if strings.TrimSpace(line) == "active" {
+			return true
+		}
+	}
+	return false
 }

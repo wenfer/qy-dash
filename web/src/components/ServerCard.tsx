@@ -10,25 +10,17 @@ import {
   getServerIPs,
 } from '../utils/format';
 import {
-  QrCode,
-  Play,
-  Pause,
-  RotateCw,
   Edit2,
   Trash2,
+  RotateCw,
   SquareTerminal,
-  Settings,
   Plus,
-  FileCode,
-  Search,
   Copy,
   Check,
   Cpu,
   HardDrive,
   Layers,
   ArrowUpCircle,
-  Globe,
-  Activity,
   SlidersHorizontal,
   FileText,
   Zap,
@@ -50,6 +42,8 @@ interface ServerCardProps {
   onProbeXray?: (item: ServerWithStats) => void;
   onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'deploy' | 'agent' | 'system') => void;
   onOpenDrawer: (item: ServerWithStats) => void;
+  /** serverID currently being torn down; its delete button shows a spinner. */
+  purgingId?: string | null;
 }
 
 export const ServerCard: React.FC<ServerCardProps> = ({
@@ -68,6 +62,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   onProbeXray,
   onOpenLogs,
   onOpenDrawer,
+  purgingId,
 }) => {
   const { server: s, stats, node } = item;
   const isOnline = (stats?.ssh_reachable ?? false) || s.status === 'online';
@@ -100,10 +95,10 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   const netTypeLabel = formatNetworkType(s.network_type, s.nat_port_range);
 
   return (
-    <div className="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl p-5 flex flex-col justify-between transition-colors duration-150 group">
+    <div className="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl p-3.5 flex flex-col justify-between transition-colors duration-150 group">
       <div>
         {/* Top Header: Name, Status Indicator, Badges & Host Actions */}
-        <div className="flex items-start justify-between mb-3">
+        <div className="flex items-start justify-between mb-2">
           <div className="flex items-center space-x-2.5 min-w-0">
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
@@ -146,17 +141,22 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               </button>
               <button
                 onClick={() => onDelete(item)}
-                className="p-1 text-slate-400 hover:text-rose-400 rounded hover:bg-slate-800 transition cursor-pointer"
-                title="删除主机"
+                disabled={purgingId === s.id}
+                className="p-1 text-slate-400 hover:text-rose-400 rounded hover:bg-slate-800 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                title="卸载并删除主机（清理 Xray、Agent 探针与 DNS 解析）"
               >
-                <Trash2 size={12} />
+                {purgingId === s.id ? (
+                  <RotateCw size={12} className="animate-spin" />
+                ) : (
+                  <Trash2 size={12} />
+                )}
               </button>
             </div>
           </div>
         </div>
 
         {/* Network Addresses Block (IPv4 & IPv6 with individual copy buttons) */}
-        <div className="bg-slate-950/70 rounded-lg p-2.5 border border-slate-800/70 mb-3.5 space-y-2">
+        <div className="bg-slate-950/70 rounded-lg p-2 border border-slate-800/70 mb-2.5 space-y-1">
           {/* IPv4 Display & Copy */}
           {ips.ipv4 && (
             <div className="flex items-center justify-between text-xs">
@@ -171,19 +171,13 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <button
                 type="button"
                 onClick={(e) => handleCopy(e, 'ipv4', ips.ipv4)}
-                className="ml-2 px-1.5 py-0.5 rounded text-[11px] text-slate-400 hover:text-white hover:bg-slate-800 transition flex items-center space-x-1 shrink-0 cursor-pointer"
+                className="ml-1.5 p-1 rounded text-slate-500 hover:text-white hover:bg-slate-800 transition shrink-0 cursor-pointer"
                 title="复制 IPv4 地址"
               >
                 {copiedField === 'ipv4' ? (
-                  <>
-                    <Check size={11} className="text-emerald-400" />
-                    <span className="text-[10px] text-emerald-400 font-medium">已复制</span>
-                  </>
+                  <Check size={11} className="text-emerald-400" />
                 ) : (
-                  <>
-                    <Copy size={11} />
-                    <span className="text-[10px]">复制</span>
-                  </>
+                  <Copy size={11} />
                 )}
               </button>
             </div>
@@ -203,19 +197,13 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <button
                 type="button"
                 onClick={(e) => handleCopy(e, 'ipv6', ips.ipv6)}
-                className="ml-2 px-1.5 py-0.5 rounded text-[11px] text-slate-400 hover:text-white hover:bg-slate-800 transition flex items-center space-x-1 shrink-0 cursor-pointer"
+                className="ml-1.5 p-1 rounded text-slate-500 hover:text-white hover:bg-slate-800 transition shrink-0 cursor-pointer"
                 title="复制 IPv6 地址"
               >
                 {copiedField === 'ipv6' ? (
-                  <>
-                    <Check size={11} className="text-emerald-400" />
-                    <span className="text-[10px] text-emerald-400 font-medium">已复制</span>
-                  </>
+                  <Check size={11} className="text-emerald-400" />
                 ) : (
-                  <>
-                    <Copy size={11} />
-                    <span className="text-[10px]">复制</span>
-                  </>
+                  <Copy size={11} />
                 )}
               </button>
             </div>
@@ -235,26 +223,20 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <button
                 type="button"
                 onClick={(e) => handleCopy(e, 'domain', ips.domain)}
-                className="ml-2 px-1.5 py-0.5 rounded text-[11px] text-slate-400 hover:text-white hover:bg-slate-800 transition flex items-center space-x-1 shrink-0 cursor-pointer"
+                className="ml-1.5 p-1 rounded text-slate-500 hover:text-white hover:bg-slate-800 transition shrink-0 cursor-pointer"
                 title="复制域名"
               >
                 {copiedField === 'domain' ? (
-                  <>
-                    <Check size={11} className="text-emerald-400" />
-                    <span className="text-[10px] text-emerald-400 font-medium">已复制</span>
-                  </>
+                  <Check size={11} className="text-emerald-400" />
                 ) : (
-                  <>
-                    <Copy size={11} />
-                    <span className="text-[10px]">复制</span>
-                  </>
+                  <Copy size={11} />
                 )}
               </button>
             </div>
           )}
 
           {/* Hardware Specs & Uptime Row */}
-          <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 border-t border-slate-800/50">
+          <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 mt-0.5 border-t border-slate-800/50">
             <span className="truncate max-w-[200px]" title={stats?.cpu_model ? `${stats.cpu_model} (${stats.cpu_cores}C)` : stats?.os || 'Linux'}>
               {stats?.os ? `${stats.os} (${stats.arch})` : 'Linux'} • {stats?.cpu_cores ? `${stats.cpu_cores}核` : ''}
             </span>
@@ -277,10 +259,10 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         </div>
 
         {/* Resource Telemetry Gauges */}
-        <div className="bg-slate-950/40 rounded-lg p-3 border border-slate-800/50 space-y-2.5 mb-3.5">
+        <div className="bg-slate-950/40 rounded-lg p-2 border border-slate-800/50 space-y-1.5 mb-2.5">
           {/* CPU Gauge */}
           <div>
-            <div className="flex justify-between text-[11px] mb-1">
+            <div className="flex justify-between text-[11px] mb-0.5">
               <span className="text-slate-400 flex items-center space-x-1">
                 <Cpu size={11} className="text-sky-400" />
                 <span>CPU 使用率</span>
@@ -289,9 +271,9 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 {cpuPercent.toFixed(1)}%
               </span>
             </div>
-            <div className="w-full bg-slate-800 rounded-sm h-1.5 overflow-hidden">
+            <div className="w-full bg-slate-800 rounded-sm h-1 overflow-hidden">
               <div
-                className={`h-1.5 rounded-sm transition-[width] duration-150 ease-out ${cpuBarColor}`}
+                className={`h-1 rounded-sm transition-[width] duration-150 ease-out ${cpuBarColor}`}
                 style={{ width: `${Math.min(100, Math.max(0, cpuPercent))}%` }}
               />
             </div>
@@ -299,7 +281,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
           {/* Memory Gauge */}
           <div>
-            <div className="flex justify-between text-[11px] mb-1">
+            <div className="flex justify-between text-[11px] mb-0.5">
               <span className="text-slate-400 flex items-center space-x-1">
                 <Layers size={11} className="text-emerald-400" />
                 <span>
@@ -310,9 +292,9 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 {(stats?.mem_percent ?? 0).toFixed(1)}%
               </span>
             </div>
-            <div className="w-full bg-slate-800 rounded-sm h-1.5 overflow-hidden">
+            <div className="w-full bg-slate-800 rounded-sm h-1 overflow-hidden">
               <div
-                className={`h-1.5 rounded-sm transition-[width] duration-150 ease-out ${memBarColor}`}
+                className={`h-1 rounded-sm transition-[width] duration-150 ease-out ${memBarColor}`}
                 style={{ width: `${Math.min(100, Math.max(0, stats?.mem_percent ?? 0))}%` }}
               />
             </div>
@@ -320,7 +302,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
           {/* Disk Gauge */}
           <div>
-            <div className="flex justify-between text-[11px] mb-1">
+            <div className="flex justify-between text-[11px] mb-0.5">
               <span className="text-slate-400 flex items-center space-x-1">
                 <HardDrive size={11} className="text-slate-400" />
                 <span>
@@ -331,9 +313,9 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 {(stats?.disk_percent ?? 0).toFixed(1)}%
               </span>
             </div>
-            <div className="w-full bg-slate-800 rounded-sm h-1.5 overflow-hidden">
+            <div className="w-full bg-slate-800 rounded-sm h-1 overflow-hidden">
               <div
-                className={`h-1.5 rounded-sm transition-[width] duration-150 ease-out ${diskBarColor}`}
+                className={`h-1 rounded-sm transition-[width] duration-150 ease-out ${diskBarColor}`}
                 style={{ width: `${Math.min(100, Math.max(0, stats?.disk_percent ?? 0))}%` }}
               />
             </div>
@@ -341,7 +323,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         </div>
 
         {/* Real-time Network Rates */}
-        <div className="grid grid-cols-2 gap-2 text-xs bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/60 mb-4">
+        <div className="grid grid-cols-2 gap-2 text-xs bg-slate-950/60 p-2 rounded-lg border border-slate-800/60 mb-2.5">
           <div>
             <div className="text-emerald-400 flex items-center text-[11px] font-semibold">
               <span className="mr-1">↑</span>
@@ -364,7 +346,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
       </div>
 
       {/* Unified Action Deck: Web TTY & Extensions Drawer */}
-      <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+      <div className="pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-xs">
         <div className="flex items-center space-x-2">
           {/* TTY Terminal Trigger */}
           <button

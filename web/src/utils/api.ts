@@ -242,3 +242,204 @@ export const modifyXrayNode = async (
   }
   return data;
 };
+
+/* ============================================================
+ * 订阅转换 API
+ * ============================================================ */
+
+export const getSubSources = async (): Promise<import('../types').SubscriptionSource[]> => {
+  const res = await apiFetch('/api/v1/subscriptions/sources');
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '获取订阅源失败');
+  }
+  return res.json();
+};
+
+export const createSubSource = async (params: {
+  name: string;
+  source_type: 'remote' | 'builtin_xray';
+  url?: string;
+  format?: string;
+  enabled?: boolean;
+  sort_order?: number;
+  request_headers?: string;
+  timeout_sec?: number;
+}): Promise<import('../types').SubscriptionSource> => {
+  const res = await apiFetch('/api/v1/subscriptions/sources', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '创建订阅源失败');
+  return data;
+};
+
+export const updateSubSource = async (
+  id: string,
+  params: Partial<{
+    name: string;
+    url: string;
+    format: string;
+    enabled: boolean;
+    sort_order: number;
+    request_headers: string;
+    timeout_sec: number;
+  }>
+): Promise<import('../types').SubscriptionSource> => {
+  const res = await apiFetch(`/api/v1/subscriptions/sources/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '更新订阅源失败');
+  return data;
+};
+
+export const deleteSubSource = async (id: string): Promise<void> => {
+  const res = await apiFetch(`/api/v1/subscriptions/sources/${id}`, { method: 'DELETE' });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '删除订阅源失败');
+  }
+};
+
+/** 试拉取 + 解析预览（不入库、不回写状态） */
+export const previewSubSource = async (id: string): Promise<import('../types').SubSourcePreview> => {
+  const res = await apiFetch(`/api/v1/subscriptions/sources/${id}/preview`, { method: 'POST' });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '预览订阅源失败');
+  return data;
+};
+
+/** 手动立即刷新 */
+export const refreshSubSource = async (id: string): Promise<import('../types').SubscriptionSource> => {
+  const res = await apiFetch(`/api/v1/subscriptions/sources/${id}/refresh`, { method: 'POST' });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '刷新订阅源失败');
+  return data;
+};
+
+export const getSubRules = async (): Promise<import('../types').ConversionRule[]> => {
+  const res = await apiFetch('/api/v1/subscriptions/rules');
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '获取转换规则失败');
+  }
+  return res.json();
+};
+
+export const createSubRule = async (
+  params: Partial<import('../types').ConversionRule>
+): Promise<import('../types').ConversionRule> => {
+  const res = await apiFetch('/api/v1/subscriptions/rules', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '创建转换规则失败');
+  return data;
+};
+
+export const updateSubRule = async (
+  id: string,
+  params: Partial<import('../types').ConversionRule>
+): Promise<import('../types').ConversionRule> => {
+  const res = await apiFetch(`/api/v1/subscriptions/rules/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '更新转换规则失败');
+  return data;
+};
+
+export const deleteSubRule = async (id: string): Promise<void> => {
+  const res = await apiFetch(`/api/v1/subscriptions/rules/${id}`, { method: 'DELETE' });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '删除转换规则失败');
+  }
+};
+
+export const getSubOutputs = async (): Promise<import('../types').SubscriptionOutput[]> => {
+  const res = await apiFetch('/api/v1/subscriptions/outputs');
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '获取输出订阅失败');
+  }
+  return res.json();
+};
+
+export const createSubOutput = async (params: {
+  name: string;
+  format: string;
+  source_ids: string[];
+  rule_ids?: string[];
+  strip_prefix?: string;
+  cache_ttl_sec?: number;
+  enabled?: boolean;
+}): Promise<import('../types').SubscriptionOutput> => {
+  const res = await apiFetch('/api/v1/subscriptions/outputs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '创建输出订阅失败');
+  return data;
+};
+
+export const updateSubOutput = async (
+  id: string,
+  params: Partial<{
+    name: string;
+    format: string;
+    source_ids: string[];
+    rule_ids: string[];
+    strip_prefix: string;
+    cache_ttl_sec: number;
+    enabled: boolean;
+  }>
+): Promise<import('../types').SubscriptionOutput> => {
+  const res = await apiFetch(`/api/v1/subscriptions/outputs/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '更新输出订阅失败');
+  return data;
+};
+
+export const deleteSubOutput = async (id: string): Promise<void> => {
+  const res = await apiFetch(`/api/v1/subscriptions/outputs/${id}`, { method: 'DELETE' });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '删除输出订阅失败');
+  }
+};
+
+/** 重置公开 Token（旧链接立即失效） */
+export const rotateSubOutputToken = async (id: string): Promise<import('../types').SubscriptionOutput> => {
+  const res = await apiFetch(`/api/v1/subscriptions/outputs/${id}/rotate-token`, { method: 'POST' });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '重置 Token 失败');
+  return data;
+};
+
+/** 用真实数据预览转换结果（不走缓存） */
+export const previewSubOutput = async (
+  id: string,
+  format?: string
+): Promise<import('../types').SubOutputPreview> => {
+  const query = format ? `?format=${encodeURIComponent(format)}` : '';
+  const res = await apiFetch(`/api/v1/subscriptions/outputs/${id}/preview${query}`, { method: 'POST' });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '预览输出订阅失败');
+  return data;
+};

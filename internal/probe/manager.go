@@ -14,16 +14,16 @@ type BroadcastListener chan *model.ServerWithStats
 
 // Manager periodically probes all servers and maintains in-memory real-time metrics
 type Manager struct {
-	mu           sync.RWMutex
-	collector    *Collector
-	serverRepo   *store.ServerRepository
-	nodeRepo     *store.NodeRepository
-	crypto       *config.CryptoService
-	interval     time.Duration
-	statsMap     map[string]*model.ProbeStats // serverID -> ProbeStats
-	listeners    map[BroadcastListener]struct{}
-	listenerMu   sync.RWMutex
-	stopChan     chan struct{}
+	mu         sync.RWMutex
+	collector  *Collector
+	serverRepo *store.ServerRepository
+	nodeRepo   *store.NodeRepository
+	crypto     *config.CryptoService
+	interval   time.Duration
+	statsMap   map[string]*model.ProbeStats // serverID -> ProbeStats
+	listeners  map[BroadcastListener]struct{}
+	listenerMu sync.RWMutex
+	stopChan   chan struct{}
 }
 
 func NewManager(
@@ -36,14 +36,14 @@ func NewManager(
 		interval = 3 * time.Second
 	}
 	return &Manager{
-		collector:    NewCollector(),
-		serverRepo:   serverRepo,
-		nodeRepo:     nodeRepo,
-		crypto:       crypto,
-		interval:     interval,
-		statsMap:     make(map[string]*model.ProbeStats),
-		listeners:    make(map[BroadcastListener]struct{}),
-		stopChan:     make(chan struct{}),
+		collector:  NewCollector(),
+		serverRepo: serverRepo,
+		nodeRepo:   nodeRepo,
+		crypto:     crypto,
+		interval:   interval,
+		statsMap:   make(map[string]*model.ProbeStats),
+		listeners:  make(map[BroadcastListener]struct{}),
+		stopChan:   make(chan struct{}),
 	}
 }
 
@@ -238,6 +238,14 @@ func (m *Manager) GetStats(serverID string) *model.ProbeStats {
 	return m.statsMap[serverID]
 }
 
+// ForgetServer drops the cached metrics for a server so a removed host does not
+// keep occupying memory or resurface in derived views.
+func (m *Manager) ForgetServer(serverID string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.statsMap, serverID)
+}
+
 // GetAllServersWithStats returns all servers along with their latest stats and nodes
 func (m *Manager) GetAllServersWithStats() ([]*model.ServerWithStats, error) {
 	servers, err := m.serverRepo.List()
@@ -249,6 +257,12 @@ func (m *Manager) GetAllServersWithStats() ([]*model.ServerWithStats, error) {
 	defer m.mu.RUnlock()
 
 	var result []*model.ServerWithStats
+	// 一次性取出全部节点，避免对每个 server 各查一次（N+1）
+	nodesByServer, err := m.nodeRepo.NodesByServerID()
+	if err != nil {
+		return nil, err
+	}
+
 	for _, s := range servers {
 		stats := m.statsMap[s.ID]
 		// Synchronize runtime status for agent-managed servers
@@ -261,11 +275,10 @@ func (m *Manager) GetAllServersWithStats() ([]*model.ServerWithStats, error) {
 				s.PingLatencyMs = stats.PingLatencyMs
 			}
 		}
-		node, _ := m.nodeRepo.GetByServerID(s.ID)
 		result = append(result, &model.ServerWithStats{
 			Server: *s,
 			Stats:  stats,
-			Node:   node,
+			Node:   nodesByServer[s.ID],
 		})
 	}
 	return result, nil

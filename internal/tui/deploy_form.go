@@ -7,6 +7,7 @@ import (
 
 	"qy-xray/internal/model"
 	"qy-xray/internal/tui/styles"
+	"qy-xray/internal/xray"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -47,8 +48,8 @@ func NewDeployFormModel(s *model.Server, cfConfig *model.CloudflareConfig) Deplo
 	subdom.Placeholder = "例如: hk-01.example.com (留空则直连IP)"
 
 	sni := textinput.New()
-	sni.SetValue("itunes.apple.com")
-	sni.Placeholder = "例如: itunes.apple.com"
+	sni.SetValue(xray.DefaultDestSNI)
+	sni.Placeholder = "例如: " + xray.DefaultDestSNI
 
 	return DeployFormModel{
 		server:       s,
@@ -135,7 +136,7 @@ func (m DeployFormModel) Validate() (port int, subdomain string, sni string, aut
 	subdomain = strings.TrimSpace(m.subdomInput.Value())
 	sni = strings.TrimSpace(m.sniInput.Value())
 	if sni == "" {
-		sni = "itunes.apple.com"
+		sni = xray.DefaultDestSNI
 	}
 
 	autoBind = m.autoBindCF && m.hasCFSetting && subdomain != ""

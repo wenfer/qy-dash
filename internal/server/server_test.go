@@ -54,6 +54,7 @@ func setupTestServer(t *testing.T) (*Server, func()) {
 
 	srv := NewServer(
 		Config{ListenAddr: ":2026"},
+		db,
 		serverRepo,
 		nodeRepo,
 		settingsRepo,
@@ -251,7 +252,6 @@ func TestServerRESTEndpoints(t *testing.T) {
 		t.Fatalf("expected 0 servers after delete, got %d", len(emptyList))
 	}
 }
-
 
 func TestProbeManagerOverview(t *testing.T) {
 	srv, cleanup := setupTestServer(t)
@@ -864,7 +864,3 @@ func TestGzipMiddleware(t *testing.T) {
 		t.Fatalf("expected Cache-Control: no-cache, got %s", wWeb.Header().Get("Cache-Control"))
 	}
 }
-
-
-
-

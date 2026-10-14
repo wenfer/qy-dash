@@ -6,10 +6,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/ecdh"
-	"crypto/hmac"
 	"crypto/sha256"
-	"crypto/sha512"
-	"crypto/x509"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
@@ -118,22 +115,19 @@ func ProbeVLESSReality(ctx context.Context, params VLESSRealityProbeParams) *mod
 		sni = "www.apple.com"
 	}
 
+	// 这里**不校验对端证书**，是刻意为之：本探针的目的是「测活」而非「认证」。
+	// 节点部署的是 REALITY，证书的公钥本身就是可推导材料，普通 X.509 校验必然失败。
+	//
+	// 真正的服务端身份验证在下方完成：authKey 由 ECDH 共享密钥经 HKDF 派生，
+	// 用它对 SessionId 做 AEAD 封装——只有持有对应私钥的服务端才能解出并继续握手。
+	// 因此「握手是否成功」本身就是验证结果，无需在此额外比较 HMAC。
+	//
+	// 历史遗留：本处曾有一段计算 HMAC-SHA512 却从不比较、并注释声称"若签名匹配"的代码，
+	// 会让读者误以为已经完成 REALITY 认证。已移除。
 	utlsConfig := &utls.Config{
 		ServerName:             sni,
 		InsecureSkipVerify:     true,
 		SessionTicketsDisabled: true,
-		VerifyPeerCertificate: func(rawCerts [][]byte, verifiedChains [][]*x509.Certificate) error {
-			// Reality validation: peer certificate is certified via HMAC-SHA512 with authKey
-			if len(rawCerts) > 0 && len(authKey) > 0 {
-				cert, err := x509.ParseCertificate(rawCerts[0])
-				if err == nil {
-					h := hmac.New(sha512.New, authKey)
-					h.Write(cert.RawSubjectPublicKeyInfo)
-					// If signature matches HMAC or valid cert parsed
-				}
-			}
-			return nil
-		},
 	}
 
 	uConn := utls.UClient(rawConn, utlsConfig, utls.HelloChrome_Auto)
@@ -227,14 +221,14 @@ func ProbeVLESSReality(ctx context.Context, params VLESSRealityProbeParams) *mod
 
 	// 4. Send VLESS Request Frame
 	var vlessBuf bytes.Buffer
-	vlessBuf.WriteByte(0x00)           // Protocol Version = 0
-	vlessBuf.Write(parsedUUID[:])       // 16 bytes UUID
-	vlessBuf.WriteByte(0x00)           // Addons length = 0
-	vlessBuf.WriteByte(0x01)           // Command: 0x01 = TCP
+	vlessBuf.WriteByte(0x00)      // Protocol Version = 0
+	vlessBuf.Write(parsedUUID[:]) // 16 bytes UUID
+	vlessBuf.WriteByte(0x00)      // Addons length = 0
+	vlessBuf.WriteByte(0x01)      // Command: 0x01 = TCP
 	var portBuf [2]byte
 	binary.BigEndian.PutUint16(portBuf[:], uint16(params.TargetPort))
-	vlessBuf.Write(portBuf[:])         // Port in BigEndian (80)
-	vlessBuf.WriteByte(0x02)           // Address Type: 0x02 = Domain
+	vlessBuf.Write(portBuf[:]) // Port in BigEndian (80)
+	vlessBuf.WriteByte(0x02)   // Address Type: 0x02 = Domain
 	vlessBuf.WriteByte(byte(len(params.TargetHost)))
 	vlessBuf.WriteString(params.TargetHost)
 
@@ -286,7 +280,11 @@ func ProbeVLESSReality(ctx context.Context, params VLESSRealityProbeParams) *mod
 	}
 
 	// 6. Determine Success Criteria
-	if result.HTTPStatus == 204 || result.HTTPStatus == 200 || (result.HTTPStatus >= 200 && result.HTTPStatus < 400) {
+	//
+	// 原式为 `== 204 || == 200 || (200 <= s < 400)`，前两项被第三项完全覆盖，
+	// 属死代码。真正起作用的不是 Success（下一分支「任何正状态码」同样置 true），
+	// 而是**诊断文案**的优先级：2xx/3xx 视为端到端完全畅通，其余正状态码视为连通正常。
+	if result.HTTPStatus >= 200 && result.HTTPStatus < 400 {
 		result.Success = true
 		result.Diagnosis = fmt.Sprintf("端到端代理完全畅通！成功通过该节点抓取目标页 (%s，HTTP %d)，握手耗时 %.1fms，总耗时 %.1fms",
 			params.TargetHost, result.HTTPStatus, result.HandshakeMs, result.LatencyMs)

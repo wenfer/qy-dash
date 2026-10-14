@@ -78,13 +78,13 @@ fi
 		if rawCredential == "" {
 			return nil, fmt.Errorf("未配置 SSH 登录凭据且 Agent 处于离线状态")
 		}
-		client, err := ssh.Dial(server, rawCredential, 12*time.Second)
+		client, err := ssh.DialContext(ctx, server, rawCredential, 12*time.Second)
 		if err != nil {
 			return nil, fmt.Errorf("SSH 连接失败: %w", err)
 		}
 		defer client.Close()
 
-		out, stderr, err := client.Run(inspectScript)
+		out, stderr, err := client.RunContext(ctx, inspectScript)
 		if err != nil && out == "" {
 			return nil, fmt.Errorf("执行检查脚本失败: %v, %s", err, stderr)
 		}
@@ -154,13 +154,13 @@ func UpdateServerXrayConfig(ctx context.Context, server *model.Server, rawCreden
 		if rawCredential == "" {
 			return nil, fmt.Errorf("未配置 SSH 登录凭据且 Agent 处于离线状态")
 		}
-		client, err := ssh.Dial(server, rawCredential, 12*time.Second)
+		client, err := ssh.DialContext(ctx, server, rawCredential, 12*time.Second)
 		if err != nil {
 			return nil, fmt.Errorf("SSH 连接失败: %w", err)
 		}
 		defer client.Close()
 		runner = func(cmd string) (string, error) {
-			out, stderr, err := client.Run(cmd)
+			out, stderr, err := client.RunContext(ctx, cmd)
 			if err != nil {
 				return out, fmt.Errorf("%w: %s", err, stderr)
 			}
@@ -221,43 +221,15 @@ echo "CONF:$CONF"
 		}
 	}
 
+	// binPath / confPath 来自**远端输出**（systemctl cat 的 ExecStart 行），
+	// 属不可信输入：被入侵的远端只要在 unit 文件里放一个带引号的路径，
+	// 就能闭合下方脚本的双引号，把命令注入到**控制端**执行。
+	// 白名单校验，不合法一律退回已知安全默认值（功能略降但边界守住）。
+	binPath = sanitizeRemotePath(binPath, "")
+	confPath = sanitizeRemotePath(confPath, "/usr/local/etc/xray/config.json")
+
 	// 3. Write temp config & test on remote host
-	applyScript := fmt.Sprintf(`
-set -e
-mkdir -p /tmp/qy_xray_test_dir
-cat << 'EOF' > /tmp/qy_xray_test_dir/config.json
-%s
-EOF
-
-# If xray binary exists, test configuration syntax
-if [ -n "%s" ] && [ -x "%s" ]; then
-    TO_CMD=""
-    if command -v timeout >/dev/null 2>&1; then
-        TO_CMD="timeout 5s"
-    fi
-    TEST_OUT=$($TO_CMD %s run -test -c /tmp/qy_xray_test_dir/config.json 2>&1 || $TO_CMD %s -test -config /tmp/qy_xray_test_dir/config.json 2>&1 || true)
-    if echo "$TEST_OUT" | grep -iq "failed"; then
-        echo "TEST_FAILED:$TEST_OUT"
-        rm -rf /tmp/qy_xray_test_dir
-        exit 1
-    fi
-fi
-
-# Ensure target directory exists
-mkdir -p "$(dirname "%s")"
-
-# Backup existing config
-if [ -f "%s" ]; then
-    cp -f "%s" "%s.bak.$(date +%%s)" 2>/dev/null || true
-fi
-
-# Apply new config
-cp -f /tmp/qy_xray_test_dir/config.json "%s"
-chmod 600 "%s"
-rm -rf /tmp/qy_xray_test_dir
-
-echo "APPLY_OK"
-`, newConfigRaw, binPath, binPath, binPath, binPath, confPath, confPath, confPath, confPath, confPath, confPath)
+	applyScript := buildApplyScript(newConfigRaw, binPath, confPath)
 
 	out, err := runner(applyScript)
 	if err != nil {
@@ -282,4 +254,85 @@ fi
 
 	// 5. Re-inspect and return updated info
 	return InspectServerXray(ctx, server, rawCredential, agentRunner)
+}
+
+// sanitizeRemotePath 校验来自远端的路径是否可以安全使用。
+//
+// 只接受「绝对路径 + 安全字符集」：任何 shell 元字符、引号、空格、反斜杠一律拒绝，
+// 宁可退回默认值（功能降级）也不能让远端内容进入控制端 shell。
+// fallback 为空串表示该值可选（留空即不执行二进制测试）。
+func sanitizeRemotePath(raw, fallback string) string {
+	p := strings.TrimSpace(raw)
+	if p == "" {
+		return fallback
+	}
+	if !strings.HasPrefix(p, "/") || len(p) > 512 {
+		return fallback
+	}
+	for _, c := range p {
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+		case c == '/' || c == '.' || c == '-' || c == '_':
+		default:
+			return fallback
+		}
+	}
+	if strings.Contains(p, "..") {
+		return fallback
+	}
+	return p
+}
+
+// shellQuote 用单引号包裹值并转义其中的单引号。
+//
+// 双引号不足以保护 shell：$()、反引号在 "..." 内仍会被求值。
+// 单引号内不做任何展开，唯一要处理的是值里的单引号本身。
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// buildApplyScript 生成远端「配置语法校验 + 应用」脚本。
+//
+// 独立成函数以便直接对它做命令注入回归测试。
+// bin/conf 已在调用处做过白名单校验，这里再叠一层 shell 引用作为纵深防御：
+// 将来若新增调用点绕过校验，也不会直接退化成注入。
+func buildApplyScript(newConfigRaw, binPath, confPath string) string {
+	bin := shellQuote(binPath)
+	conf := shellQuote(confPath)
+	return fmt.Sprintf(`
+set -e
+mkdir -p /tmp/qy_xray_test_dir
+cat << 'EOF' > /tmp/qy_xray_test_dir/config.json
+%s
+EOF
+
+# If xray binary exists, test configuration syntax
+if [ -n %s ] && [ -x %s ]; then
+    TO_CMD=""
+    if command -v timeout >/dev/null 2>&1; then
+        TO_CMD="timeout 5s"
+    fi
+    TEST_OUT=$($TO_CMD %s run -test -c /tmp/qy_xray_test_dir/config.json 2>&1 || $TO_CMD %s -test -config /tmp/qy_xray_test_dir/config.json 2>&1 || true)
+    if echo "$TEST_OUT" | grep -iq "failed"; then
+        echo "TEST_FAILED:$TEST_OUT"
+        rm -rf /tmp/qy_xray_test_dir
+        exit 1
+    fi
+fi
+
+# Ensure target directory exists
+mkdir -p "$(dirname %s)"
+
+# Backup existing config
+if [ -f %s ]; then
+    cp -f %s %s.bak.$(date +%%s) 2>/dev/null || true
+fi
+
+# Apply new config
+cp -f /tmp/qy_xray_test_dir/config.json %s
+chmod 600 %s
+rm -rf /tmp/qy_xray_test_dir
+
+echo "APPLY_OK"
+`, newConfigRaw, bin, bin, bin, bin, conf, conf, conf, conf, conf, conf)
 }

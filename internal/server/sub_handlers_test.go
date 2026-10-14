@@ -1,0 +1,769 @@
+package server
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"qy-xray/internal/model"
+	"qy-xray/internal/subscriber"
+)
+
+// testFetcherAllowLoopback 放行 loopback 的取源器，便于测试驱动 httptest 上游。
+// 生产代码一律使用 subscriber.NewFetcher()（含完整 SSRF 防护）。
+func testFetcherAllowLoopback() *subscriber.Fetcher {
+	return subscriber.NewFetcherWithIPGuard(func(ip net.IP) error {
+		if ip.IsLoopback() {
+			return nil
+		}
+		return fmt.Errorf("目标 %s 不允许访问", ip)
+	})
+}
+
+// authedReq 构造带管理端鉴权头的请求。
+func authedReq(srv *Server, method, path string, body any) *http.Request {
+	var reader *bytes.Reader
+	if body != nil {
+		raw, _ := json.Marshal(body)
+		reader = bytes.NewReader(raw)
+	} else {
+		reader = bytes.NewReader(nil)
+	}
+	req := httptest.NewRequest(method, path, reader)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	req.Header.Set("Authorization", "Bearer "+srv.GenerateAuthToken("admin", 3600_000_000_000))
+	return req
+}
+
+func doJSON(t *testing.T, srv *Server, method, path string, body any, wantStatus int) map[string]any {
+	t.Helper()
+	w := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w, authedReq(srv, method, path, body))
+	if w.Code != wantStatus {
+		t.Fatalf("%s %s: 期望状态 %d, 实际 %d, body=%s", method, path, wantStatus, w.Code, w.Body.String())
+	}
+	var out map[string]any
+	if w.Body.Len() > 0 {
+		_ = json.Unmarshal(w.Body.Bytes(), &out)
+	}
+	return out
+}
+
+func doJSONList(t *testing.T, srv *Server, method, path string, body any, wantStatus int) []map[string]any {
+	t.Helper()
+	w := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w, authedReq(srv, method, path, body))
+	if w.Code != wantStatus {
+		t.Fatalf("%s %s: 期望状态 %d, 实际 %d, body=%s", method, path, wantStatus, w.Code, w.Body.String())
+	}
+	var out []map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &out)
+	return out
+}
+
+// ---- 鉴权 ----
+
+func TestSubManagementEndpointsRequireAuth(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	for _, path := range []string{
+		"/api/v1/subscriptions/sources",
+		"/api/v1/subscriptions/rules",
+		"/api/v1/subscriptions/outputs",
+	} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		w := httptest.NewRecorder()
+		srv.Router().ServeHTTP(w, req)
+		if w.Code != http.StatusUnauthorized {
+			t.Fatalf("%s 未鉴权应返回 401, got %d", path, w.Code)
+		}
+	}
+}
+
+// ---- 订阅源 ----
+
+func TestSubSourceCRUDAPI(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	// 创建
+	created := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources", map[string]any{
+		"name":        "机场 A",
+		"source_type": "remote",
+		"url":         "https://sub.example.com/link/abc?token=secret",
+		"format":      "auto",
+		"sort_order":  1,
+		"timeout_sec": 20,
+		"enabled":     true,
+	}, http.StatusCreated)
+	id, _ := created["id"].(string)
+	if id == "" {
+		t.Fatalf("创建应返回 id: %v", created)
+	}
+
+	// 列表：URL 必须脱敏，且不得出现明文 token
+	list := doJSONList(t, srv, http.MethodGet, "/api/v1/subscriptions/sources", nil, http.StatusOK)
+	if len(list) != 1 {
+		t.Fatalf("列表应有 1 条, got %d", len(list))
+	}
+	raw, _ := json.Marshal(list[0])
+	if strings.Contains(string(raw), "token=secret") {
+		t.Fatalf("响应泄露明文 URL: %s", raw)
+	}
+	masked, _ := list[0]["url_masked"].(string)
+	if !strings.HasPrefix(masked, "https://sub.example.com/") || !strings.HasSuffix(masked, "****") {
+		t.Fatalf("脱敏格式错误: %q", masked)
+	}
+
+	// 更新
+	updated := doJSON(t, srv, http.MethodPut, "/api/v1/subscriptions/sources/"+id, map[string]any{
+		"name": "机场 A 改名",
+	}, http.StatusOK)
+	if updated["name"] != "机场 A 改名" {
+		t.Fatalf("更新未生效: %v", updated)
+	}
+	// 更新后 URL 仍应脱敏且可解密（通过 preview 可间接验证）
+	masked2, _ := updated["url_masked"].(string)
+	if masked2 != masked {
+		t.Fatalf("未传 URL 时脱敏值不应变化: %q vs %q", masked2, masked)
+	}
+
+	// 删除
+	doJSON(t, srv, http.MethodDelete, "/api/v1/subscriptions/sources/"+id, nil, http.StatusOK)
+	doJSON(t, srv, http.MethodGet, "/api/v1/subscriptions/sources/"+id, nil, http.StatusNotFound)
+}
+
+func TestSubSourceValidation(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	// 名称为空
+	doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources", map[string]any{
+		"name": "  ", "url": "https://a.example.com/sub",
+	}, http.StatusBadRequest)
+
+	// 远端源缺 URL
+	doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources", map[string]any{
+		"name": "无URL", "source_type": "remote",
+	}, http.StatusBadRequest)
+
+	// 非法源类型
+	doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources", map[string]any{
+		"name": "X", "source_type": "unknown", "url": "https://a.example.com/sub",
+	}, http.StatusBadRequest)
+}
+
+func TestSubSourceBuiltinTypeNeedsNoURL(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	created := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources", map[string]any{
+		"name": "自建节点", "source_type": "builtin_xray",
+	}, http.StatusCreated)
+	if created["source_type"] != "builtin_xray" {
+		t.Fatalf("内置源类型错误: %v", created)
+	}
+}
+
+func TestSubSourcePreviewAPI(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	// 上游（loopback 在生产会被 SSRF 拦截，这里替换 Manager 的 fetcher 放行）
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("subscription-userinfo", "total=100")
+		body := base64.StdEncoding.EncodeToString([]byte(
+			"vless://u1@a.example.com:443#A\ntrojan://pw@b.example.com:8443#B\nvless://u2@c.example.com:443#C"))
+		_, _ = w.Write([]byte(body))
+	}))
+	defer upstream.Close()
+	srv.subManager.SetFetcher(testFetcherAllowLoopback())
+
+	created := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources", map[string]any{
+		"name": "机场 A", "url": upstream.URL,
+	}, http.StatusCreated)
+	id := created["id"].(string)
+
+	preview := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources/"+id+"/preview", nil, http.StatusOK)
+	if preview["ok"] != true {
+		t.Fatalf("预览应成功: %v", preview)
+	}
+	if preview["format_detected"] != "v2ray" {
+		t.Fatalf("格式嗅探错误: %v", preview["format_detected"])
+	}
+	count := int(preview["node_count"].(float64))
+	if count != 3 {
+		t.Fatalf("节点数应为 3, got %d", count)
+	}
+	if preview["userinfo"] != "total=100" {
+		t.Fatalf("userinfo 应回显: %v", preview["userinfo"])
+	}
+	breakdown := preview["protocol_breakdown"].(map[string]any)
+	if int(breakdown["vless"].(float64)) != 2 || int(breakdown["trojan"].(float64)) != 1 {
+		t.Fatalf("协议分布错误: %v", breakdown)
+	}
+}
+
+func TestSubSourceRefreshAPI(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(base64.StdEncoding.EncodeToString([]byte("vless://u1@a.example.com:443#A"))))
+	}))
+	defer upstream.Close()
+	srv.subManager.SetFetcher(testFetcherAllowLoopback())
+
+	created := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources", map[string]any{
+		"name": "机场 A", "url": upstream.URL,
+	}, http.StatusCreated)
+	id := created["id"].(string)
+
+	refreshed := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources/"+id+"/refresh", nil, http.StatusOK)
+	if refreshed["last_status"] != "ok" {
+		t.Fatalf("刷新后状态应为 ok: %v", refreshed)
+	}
+	if int(refreshed["node_count"].(float64)) != 1 {
+		t.Fatalf("节点数应为 1: %v", refreshed)
+	}
+}
+
+func TestSubSourceRefreshFailureReturnsError(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer upstream.Close()
+	srv.subManager.SetFetcher(testFetcherAllowLoopback())
+
+	created := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources", map[string]any{
+		"name": "坏源", "url": upstream.URL,
+	}, http.StatusCreated)
+	id := created["id"].(string)
+
+	w := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w, authedReq(srv, http.MethodPost, "/api/v1/subscriptions/sources/"+id+"/refresh", nil))
+	if w.Code != http.StatusBadGateway {
+		t.Fatalf("上游故障应返回 502, got %d", w.Code)
+	}
+}
+
+// ---- 转换规则 ----
+
+func TestSubRuleCRUDAPI(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	created := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/rules", map[string]any{
+		"name":             "默认规则",
+		"include_keywords": "香港",
+		"exclude_keywords": "过期",
+		"protocols":        "vless",
+		"filter_expired":   true,
+		"dedup_by":         "host_port",
+		"sort_by":          "name",
+		"max_nodes":        50,
+	}, http.StatusCreated)
+	id := created["id"].(string)
+
+	if created["dedup_by"] != "host_port" || created["sort_by"] != "name" {
+		t.Fatalf("枚举值错误: %v", created)
+	}
+	if int(created["max_nodes"].(float64)) != 50 {
+		t.Fatalf("max_nodes 错误: %v", created)
+	}
+
+	// 非法枚举归一为默认值
+	bad := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/rules", map[string]any{
+		"name": "坏枚举", "dedup_by": "bogus", "sort_by": "bogus", "max_nodes": -5,
+	}, http.StatusCreated)
+	if bad["dedup_by"] != "host_port" || bad["sort_by"] != "source" {
+		t.Fatalf("非法枚举应归一: %v", bad)
+	}
+	if int(bad["max_nodes"].(float64)) != 0 {
+		t.Fatalf("负数 max_nodes 应归零: %v", bad)
+	}
+
+	updated := doJSON(t, srv, http.MethodPut, "/api/v1/subscriptions/rules/"+id, map[string]any{
+		"name": "改名规则", "sort_by": "region",
+	}, http.StatusOK)
+	if updated["name"] != "改名规则" || updated["sort_by"] != "region" {
+		t.Fatalf("更新未生效: %v", updated)
+	}
+
+	list := doJSONList(t, srv, http.MethodGet, "/api/v1/subscriptions/rules", nil, http.StatusOK)
+	if len(list) != 2 {
+		t.Fatalf("列表应有 2 条, got %d", len(list))
+	}
+
+	// 输出引用该规则，删除后引用应被清理。
+	// 引用必须是真实存在的规则——保存时会校验存在性。
+	otherRule := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/rules", map[string]any{
+		"name": "另一个规则",
+	}, http.StatusCreated)
+	srcForRule := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources", map[string]any{
+		"name": "源", "url": "https://a.example.com/sub",
+	}, http.StatusCreated)
+	outRef := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/outputs", map[string]any{
+		"name": "引用规则的输出", "format": "v2ray",
+		"source_ids": []string{srcForRule["id"].(string)},
+		"rule_ids":   []string{id, otherRule["id"].(string)},
+	}, http.StatusCreated)
+
+	doJSON(t, srv, http.MethodDelete, "/api/v1/subscriptions/rules/"+id, nil, http.StatusOK)
+	doJSON(t, srv, http.MethodGet, "/api/v1/subscriptions/rules/"+id, nil, http.StatusNotFound)
+
+	afterDelete := doJSON(t, srv, http.MethodGet, "/api/v1/subscriptions/outputs/"+outRef["id"].(string), nil, http.StatusOK)
+	remaining, _ := afterDelete["rule_ids"].([]any)
+	if len(remaining) != 1 || remaining[0] != otherRule["id"] {
+		t.Fatalf("删除规则后输出应仅保留其他引用: %v（期望保留 %v）", afterDelete["rule_ids"], otherRule["id"])
+	}
+}
+
+// ---- 输出订阅 ----
+
+func TestSubOutputCRUDAndSubURL(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	src := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources", map[string]any{
+		"name": "机场 A", "url": "https://a.example.com/sub",
+	}, http.StatusCreated)
+	srcID := src["id"].(string)
+
+	// 引用必须是真实存在的规则——保存时会校验存在性
+	ruleA := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/rules", map[string]any{"name": "规则A"}, http.StatusCreated)
+	ruleB := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/rules", map[string]any{"name": "规则B"}, http.StatusCreated)
+
+	created := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/outputs", map[string]any{
+		"name":          "我的全量订阅",
+		"format":        "clash_meta",
+		"source_ids":    []string{srcID},
+		"rule_ids":      []string{ruleA["id"].(string), ruleB["id"].(string)},
+		"strip_prefix":  "【精品】",
+		"cache_ttl_sec": 600,
+		"enabled":       true,
+	}, http.StatusCreated)
+	if ids, _ := created["rule_ids"].([]any); len(ids) != 2 {
+		t.Fatalf("rule_ids 应保留两个规则: %v", created["rule_ids"])
+	}
+	id := created["id"].(string)
+
+	raw, _ := json.Marshal(created)
+	if strings.Contains(string(raw), "\"token\"") {
+		t.Fatalf("响应不应直接暴露 token 字段: %s", raw)
+	}
+	subURL, _ := created["sub_url"].(string)
+	if !strings.Contains(subURL, "/sub/") {
+		t.Fatalf("sub_url 未拼装: %q", subURL)
+	}
+	// sub_url 中的 token 应能命中 GetByToken
+	token := subURL[strings.LastIndex(subURL, "/")+1:]
+	found, err := srv.subOutputRepo.GetByToken(token)
+	if err != nil || found == nil {
+		t.Fatalf("sub_url 中的 token 无法命中: %v", err)
+	}
+
+	// 更新
+	updated := doJSON(t, srv, http.MethodPut, "/api/v1/subscriptions/outputs/"+id, map[string]any{
+		"name": "改名订阅", "format": "v2ray",
+	}, http.StatusOK)
+	if updated["name"] != "改名订阅" || updated["format"] != "v2ray" {
+		t.Fatalf("更新未生效: %v", updated)
+	}
+
+	// 非法格式
+	w := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w, authedReq(srv, http.MethodPut, "/api/v1/subscriptions/outputs/"+id, map[string]any{"format": "bogus"}))
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("非法格式应 400, got %d", w.Code)
+	}
+
+	// Token 轮换：旧链接立即失效
+	rotated := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/outputs/"+id+"/rotate-token", nil, http.StatusOK)
+	newURL := rotated["sub_url"].(string)
+	newToken := newURL[strings.LastIndex(newURL, "/")+1:]
+	if newToken == token {
+		t.Fatalf("轮换后 token 应变化")
+	}
+	if _, err := srv.subOutputRepo.GetByToken(token); err != nil {
+		t.Fatalf("查询旧 token 出错: %v", err)
+	} else if old, _ := srv.subOutputRepo.GetByToken(token); old != nil {
+		t.Fatalf("旧 token 应失效")
+	}
+
+	// 列表含 sub_url
+	list := doJSONList(t, srv, http.MethodGet, "/api/v1/subscriptions/outputs", nil, http.StatusOK)
+	if len(list) != 1 {
+		t.Fatalf("列表应有 1 条, got %d", len(list))
+	}
+	if list[0]["sub_url"] == nil || list[0]["sub_url"] == "" {
+		t.Fatalf("列表应返回 sub_url")
+	}
+
+	doJSON(t, srv, http.MethodDelete, "/api/v1/subscriptions/outputs/"+id, nil, http.StatusOK)
+}
+
+// ---- 公开端点 ----
+
+func seedPublicOutput(t *testing.T, srv *Server, format model.SubOutputFormat, body string) string {
+	t.Helper()
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("subscription-userinfo", "total=107374182400; expire=1767225600")
+		_, _ = w.Write([]byte(base64.StdEncoding.EncodeToString([]byte(body))))
+	}))
+	t.Cleanup(upstream.Close)
+	srv.subManager.SetFetcher(testFetcherAllowLoopback())
+
+	src := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources", map[string]any{
+		"name": "机场 A", "url": upstream.URL,
+	}, http.StatusCreated)
+	srcID := src["id"].(string)
+
+	out := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/outputs", map[string]any{
+		"name": "公开订阅", "format": format, "source_ids": []string{srcID},
+	}, http.StatusCreated)
+
+	// 预热一次以写入源状态
+	doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources/"+srcID+"/refresh", nil, http.StatusOK)
+
+	subURL := out["sub_url"].(string)
+	idx := strings.Index(subURL, "/sub/")
+	if idx < 0 {
+		t.Fatalf("sub_url 缺少 /sub/ 段: %q", subURL)
+	}
+	return subURL[idx:]
+}
+
+func TestPublicSubEndpointServesV2ray(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	path := seedPublicOutput(t, srv, model.OutputFormatV2ray, "vless://u1@a.example.com:443#A")
+
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	w := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("公开端点应 200（无需鉴权）, got %d: %s", w.Code, w.Body.String())
+	}
+	if ct := w.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/plain") {
+		t.Fatalf("Content-Type 错误: %q", ct)
+	}
+	if cd := w.Header().Get("Content-Disposition"); !strings.Contains(cd, ".txt") {
+		t.Fatalf("Content-Disposition 扩展名错误: %q", cd)
+	}
+	if w.Header().Get("subscription-userinfo") == "" {
+		t.Fatalf("subscription-userinfo 应透传")
+	}
+	if w.Header().Get("ETag") == "" {
+		t.Fatalf("ETag 应存在")
+	}
+	if w.Header().Get("Cache-Control") != "no-cache" {
+		t.Fatalf("Cache-Control 错误: %q", w.Header().Get("Cache-Control"))
+	}
+
+	decoded, err := base64.StdEncoding.DecodeString(w.Body.String())
+	if err != nil {
+		t.Fatalf("v2ray 输出应为 base64: %v", err)
+	}
+	if !strings.Contains(string(decoded), "vless://u1@a.example.com:443") {
+		t.Fatalf("输出内容错误: %q", string(decoded))
+	}
+}
+
+func TestPublicSubEndpointETagNegotiation(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+	path := seedPublicOutput(t, srv, model.OutputFormatV2ray, "vless://u1@a.example.com:443#A")
+
+	// 首次取 ETag
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	w := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w, req)
+	etag := w.Header().Get("ETag")
+	if etag == "" {
+		t.Fatalf("首次响应应有 ETag")
+	}
+
+	// 带 If-None-Match → 304
+	req2 := httptest.NewRequest(http.MethodGet, path, nil)
+	req2.Header.Set("If-None-Match", etag)
+	w2 := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w2, req2)
+	if w2.Code != http.StatusNotModified {
+		t.Fatalf("ETag 命中应返回 304, got %d", w2.Code)
+	}
+	if w2.Body.Len() != 0 {
+		t.Fatalf("304 不应有响应体")
+	}
+}
+
+func TestPublicSubEndpointFormatNegotiation(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+	path := seedPublicOutput(t, srv, model.OutputFormatV2ray, "vless://u1@a.example.com:443#A")
+
+	// 限流按客户端 IP 生效，这里模拟不同设备（不同出口 IP）
+	clientIP := func(i int) string { return fmt.Sprintf("203.0.113.%d:12345", i) }
+
+	// 1. UA 嗅探：clash → clash_meta
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req.RemoteAddr = clientIP(1)
+	req.Header.Set("User-Agent", "clash-verge/v1.5.0")
+	w := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w, req)
+	if ct := w.Header().Get("Content-Type"); ct != "application/yaml" {
+		t.Fatalf("clash UA 应返回 YAML, got %q", ct)
+	}
+	if !strings.Contains(w.Body.String(), "proxies:") {
+		t.Fatalf("应返回 Clash 配置")
+	}
+
+	// 2. UA 嗅探：v2rayN → v2ray
+	req2 := httptest.NewRequest(http.MethodGet, path, nil)
+	req2.RemoteAddr = clientIP(2)
+	req2.Header.Set("User-Agent", "v2rayN/6.0")
+	w2 := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w2, req2)
+	if !strings.HasPrefix(w2.Header().Get("Content-Type"), "text/plain") {
+		t.Fatalf("v2rayN UA 应返回 base64 文本, got %q", w2.Header().Get("Content-Type"))
+	}
+
+	// 3. UA 嗅探：sing-box → singbox
+	req3 := httptest.NewRequest(http.MethodGet, path, nil)
+	req3.RemoteAddr = clientIP(3)
+	req3.Header.Set("User-Agent", "sing-box 1.9.0")
+	w3 := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w3, req3)
+	if ct := w3.Header().Get("Content-Type"); ct != "application/json" {
+		t.Fatalf("sing-box UA 应返回 JSON, got %q", ct)
+	}
+
+	// 4. ?format= 显式覆盖
+	req4 := httptest.NewRequest(http.MethodGet, path+"?format=clash", nil)
+	req4.RemoteAddr = clientIP(4)
+	w4 := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w4, req4)
+	if ct := w4.Header().Get("Content-Type"); ct != "application/yaml" {
+		t.Fatalf("?format=clash 应返回 YAML, got %q", ct)
+	}
+
+	// 5. 路径后缀
+	req5 := httptest.NewRequest(http.MethodGet, path+"/singbox", nil)
+	req5.RemoteAddr = clientIP(5)
+	w5 := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w5, req5)
+	if ct := w5.Header().Get("Content-Type"); ct != "application/json" {
+		t.Fatalf("/singbox 后缀应返回 JSON, got %q", ct)
+	}
+
+	// 6. 非法 format
+	req6 := httptest.NewRequest(http.MethodGet, path+"?format=bogus", nil)
+	req6.RemoteAddr = clientIP(6)
+	w6 := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w6, req6)
+	if w6.Code != http.StatusBadRequest {
+		t.Fatalf("非法 format 应 400, got %d", w6.Code)
+	}
+}
+
+func TestPublicSubEndpointBadToken(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	req := httptest.NewRequest(http.MethodGet, "/sub/deadbeef-not-exist", nil)
+	w := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w, req)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("无效 Token 应 404, got %d", w.Code)
+	}
+}
+
+func TestPublicSubEndpointRateLimit(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	// 替换限流器为极小额度，快速触发 429
+	srv.subRateLimiter = newSubLimiterWith(1, 1)
+
+	hitCount := 0
+	for i := 0; i < 10; i++ {
+		req := httptest.NewRequest(http.MethodGet, "/sub/anytoken", nil)
+		req.RemoteAddr = "203.0.113.9:12345"
+		w := httptest.NewRecorder()
+		srv.Router().ServeHTTP(w, req)
+		switch w.Code {
+		case http.StatusTooManyRequests:
+			if w.Header().Get("Retry-After") == "" {
+				t.Fatalf("429 应带 Retry-After 头")
+			}
+			return // 触发即通过
+		case http.StatusNotFound:
+			hitCount++
+		default:
+			t.Fatalf("意外状态码 %d: %s", w.Code, w.Body.String())
+		}
+	}
+	t.Fatalf("限流未生效，%d 次请求全部通过", hitCount)
+}
+
+func TestPublicSubDisabledOutput(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+	path := seedPublicOutput(t, srv, model.OutputFormatV2ray, "vless://u1@a.example.com:443#A")
+
+	// 取出 ID 并禁用
+	list := doJSONList(t, srv, http.MethodGet, "/api/v1/subscriptions/outputs", nil, http.StatusOK)
+	id := list[0]["id"].(string)
+	doJSON(t, srv, http.MethodPut, "/api/v1/subscriptions/outputs/"+id, map[string]any{"enabled": false}, http.StatusOK)
+
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	w := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w, req)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("禁用后应 404, got %d", w.Code)
+	}
+}
+
+func TestSubOutputPreviewAPI(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+	path := seedPublicOutput(t, srv, model.OutputFormatClashMeta, "vless://u1@a.example.com:443#香港 01\ntrojan://pw@b.example.com:8443#过期")
+
+	list := doJSONList(t, srv, http.MethodGet, "/api/v1/subscriptions/outputs", nil, http.StatusOK)
+	id := list[0]["id"].(string)
+	_ = path
+
+	preview := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/outputs/"+id+"/preview", nil, http.StatusOK)
+	if preview["ok"] != true {
+		t.Fatalf("预览应成功: %v", preview)
+	}
+	if int(preview["node_count"].(float64)) != 2 {
+		t.Fatalf("节点数应为 2: %v", preview)
+	}
+	if preview["format"] != "clash_meta" {
+		t.Fatalf("格式错误: %v", preview["format"])
+	}
+}
+
+func TestSubHelpers(t *testing.T) {
+	// parseSubPath
+	cases := []struct {
+		path       string
+		wantToken  string
+		wantFormat model.SubOutputFormat
+		wantErr    bool
+	}{
+		{"/sub/abc123", "abc123", "", false},
+		{"/sub/abc123/", "abc123", "", false},
+		{"/sub/abc123/clash", "abc123", model.OutputFormatClashMeta, false},
+		{"/sub/abc123/mihomo", "abc123", model.OutputFormatClashMeta, false},
+		{"/sub/abc123/singbox", "abc123", model.OutputFormatSingbox, false},
+		{"/sub/abc123/sing-box", "abc123", model.OutputFormatSingbox, false},
+		{"/sub/abc123/v2ray", "abc123", model.OutputFormatV2ray, false},
+		{"/sub/abc123/bogus", "", "", true},
+	}
+	for _, c := range cases {
+		token, format, err := parseSubPath(c.path)
+		if c.wantErr {
+			if err == nil {
+				t.Fatalf("%s 应报错", c.path)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("%s 解析失败: %v", c.path, err)
+		}
+		if token != c.wantToken || format != c.wantFormat {
+			t.Fatalf("%s = (%q, %q), want (%q, %q)", c.path, token, format, c.wantToken, c.wantFormat)
+		}
+	}
+
+	// etagMatches
+	if !etagMatches(`"abc"`, `"abc"`) || !etagMatches("*", `"abc"`) || !etagMatches(`W/"abc"`, `"abc"`) {
+		t.Fatalf("etag 匹配逻辑错误")
+	}
+	if etagMatches(`"xyz"`, `"abc"`) {
+		t.Fatalf("不匹配的 ETag 不应命中")
+	}
+
+	// UA 嗅探
+	casesUA := map[string]model.SubOutputFormat{
+		"clash-verge/v1.5": model.OutputFormatClashMeta,
+		"mihomo/1.18":      model.OutputFormatClashMeta,
+		"sing-box 1.9":     model.OutputFormatSingbox,
+		"SFA/1.0":          model.OutputFormatSingbox,
+		"v2rayN/6.0":       model.OutputFormatV2ray,
+		"Shadowrocket/2.0": model.OutputFormatV2ray,
+		"NekoBox/1.0":      model.OutputFormatV2ray,
+		"v2rayNG/1.8":      model.OutputFormatV2ray,
+		"curl/8.0":         model.OutputFormatV2ray, // 未知 UA 回落到默认
+	}
+	for ua, want := range casesUA {
+		if got := subOutputFormatForUA(ua, model.OutputFormatV2ray); got != want {
+			t.Fatalf("UA %q 推断为 %q, want %q", ua, got, want)
+		}
+	}
+
+	// 归一化
+	if got := normalizeSubCacheTTL(0); got != 300 {
+		t.Fatalf("默认缓存 TTL 应 300, got %d", got)
+	}
+	if got := normalizeSubCacheTTL(999999); got != 86400 {
+		t.Fatalf("缓存 TTL 应封顶 86400, got %d", got)
+	}
+	if got := normalizeSubTimeout(0); got != 15 {
+		t.Fatalf("默认超时应 15, got %d", got)
+	}
+	if got := normalizeSubTimeout(9999); got != 120 {
+		t.Fatalf("超时应封顶 120, got %d", got)
+	}
+
+	// Token 生成：长度与唯一性
+	t1, err := generateSubToken()
+	if err != nil || len(t1) != 64 {
+		t.Fatalf("Token 应为 64 位 hex: %q %v", t1, err)
+	}
+	t2, _ := generateSubToken()
+	if t1 == t2 {
+		t.Fatalf("Token 不应重复")
+	}
+
+	// buildSubURL
+	out := &model.SubscriptionOutput{Token: "abc"}
+	if got := buildSubURL("https://h.example.com", out); got != "https://h.example.com/sub/abc" {
+		t.Fatalf("buildSubURL 错误: %q", got)
+	}
+	if got := buildSubURL("https://h.example.com", nil); got != "" {
+		t.Fatalf("nil 输出应返回空串: %q", got)
+	}
+}
+
+func TestSubOutputPreviewFormatOverride(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+	seedPublicOutput(t, srv, model.OutputFormatV2ray, "vless://u1@a.example.com:443#A")
+
+	list := doJSONList(t, srv, http.MethodGet, "/api/v1/subscriptions/outputs", nil, http.StatusOK)
+	id := list[0]["id"].(string)
+
+	preview := doJSON(t, srv, http.MethodPost,
+		fmt.Sprintf("/api/v1/subscriptions/outputs/%s/preview?format=clash_meta", id), nil, http.StatusOK)
+	if preview["format"] != "clash_meta" {
+		t.Fatalf("预览格式覆盖未生效: %v", preview["format"])
+	}
+}

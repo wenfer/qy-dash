@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -30,6 +31,39 @@ func (s *Server) getAgentSecret() string {
 }
 
 // processAgentReport registers or updates server metrics from an agent report
+// ErrAgentAuthFailed 表示 Agent 密钥校验失败。
+// 用哨兵错误而非字符串比对，让 HTTP 层能把「鉴权失败」与「请求本身不合法」
+// 区分开：前者应回 401，后者才是 400。
+var ErrAgentAuthFailed = errors.New("Agent 密钥验证失败")
+
+// verifyAgentSecret 校验 Agent 携带的密钥是否有效。
+//
+// 两个可接受来源：
+//   - AGENT_SECRET 环境变量派生值（getAgentSecret）
+//   - 面板自身的 SECRET（即安装时下发给 Agent 的注册密钥）
+//
+// 对已注册节点同样必须校验：本接口在 auth 白名单中是公开的，若按 client_id
+// 放行，任意人猜到/拿到 client_id 即可冒名上报，改写 servers.Host 与
+// DetectedIPv4 —— 前者会作为 SSH 连接目标（凭据外泄），后者驱动 DDNS
+// 改写 Cloudflare 解析（DNS 劫持）。
+func (s *Server) verifyAgentSecret(provided string) bool {
+	if provided == "" {
+		return false
+	}
+	expected := s.getAgentSecret()
+	if subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) == 1 {
+		return true
+	}
+	if s.cfg.Secret != "" && subtle.ConstantTimeCompare([]byte(provided), []byte(s.cfg.Secret)) == 1 {
+		return true
+	}
+	return false
+}
+
+// processAgentReport 处理 Agent 上报。
+//
+// 鉴权对「已注册」与「新注册」一视同仁：两者都必须通过密钥校验。
+// 历史上已注册节点免校验，那等于把 client_id 当成凭据，而它是公开传输的标识符。
 func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) (*model.Server, error) {
 	if report.ClientID == "" {
 		return nil, fmt.Errorf("client_id 不能为空")
@@ -43,23 +77,18 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		report.Stats.AgentVersion = report.Version
 	}
 
+	if !s.verifyAgentSecret(report.Secret) {
+		return nil, ErrAgentAuthFailed
+	}
+
 	// 1. Check if the server is already a registered node in the database
 	srv, err := s.serverRepo.GetByID(report.ClientID)
 	if err != nil {
 		return nil, fmt.Errorf("查询服务器失败: %w", err)
 	}
 
-	expectedSecret := s.getAgentSecret()
-
-	// 2. New node registration: Security interception requires valid registration key
+	// 2. New node registration
 	if srv == nil {
-		valid := subtle.ConstantTimeCompare([]byte(report.Secret), []byte(expectedSecret)) == 1
-		if !valid && s.cfg.Secret != "" {
-			valid = subtle.ConstantTimeCompare([]byte(report.Secret), []byte(s.cfg.Secret)) == 1
-		}
-		if !valid {
-			return nil, fmt.Errorf("Agent 密钥验证失败 (新节点注册需要有效 Key)")
-		}
 
 		// Auto-register new node
 		nodeName := report.Name
@@ -108,6 +137,12 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 	} else {
 		// Existing node: update attributes if changed
 		changed := false
+		// Capture the pre-update addresses so we can tell an actual IP change
+		// apart from cosmetic updates (rename, latency, and so on). Only a real
+		// address change should wake the DDNS synchronizer.
+		prevV4 := srv.ResolvedIPv4()
+		prevV6 := srv.ResolvedIPv6()
+
 		if report.Name != "" && srv.Name != report.Name {
 			srv.Name = report.Name
 			changed = true
@@ -164,6 +199,13 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		}
 		if changed {
 			_ = s.serverRepo.Update(srv)
+		}
+
+		// IP drift detected: hand off to the DDNS manager so the Cloudflare
+		// record follows the new address within seconds rather than on the next
+		// scheduled sweep.
+		if srv.ResolvedIPv4() != prevV4 || srv.ResolvedIPv6() != prevV6 {
+			s.ddnsManager.NotifyServerIP(srv.ID)
 		}
 	}
 
@@ -243,6 +285,11 @@ func (s *Server) handleAgentReport(w http.ResponseWriter, r *http.Request) {
 
 	srv, err := s.processAgentReport(&report, remoteIP)
 	if err != nil {
+		// 鉴权失败回 401，让 Agent 与运维能一眼区分「密钥不对」和「数据不合法」
+		if errors.Is(err, ErrAgentAuthFailed) {
+			s.writeError(w, http.StatusUnauthorized, err.Error())
+			return
+		}
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -255,10 +302,18 @@ func (s *Server) handleAgentReport(w http.ResponseWriter, r *http.Request) {
 }
 
 // GET /install.sh & GET /api/v1/agent/install.sh
+// handleAgentInstallScript 返回**静态**安装脚本。
+//
+// 安全约束（勿回退）：脚本正文不得包含任何服务端数据。
+//   - 曾把 AGENT_SECRET 直接替换进正文，而该端点在 auth 白名单中是公开的
+//     ——任何人 curl 一次即可拿到全面板共用的 Agent 密钥，进而顶替真实 Agent
+//     接管 Web 终端、改写节点 IP 与 DNS 绑定。
+//   - 曾用未经校验的 r.Host 拼进 SERVER_URL，配合双引号占位符形成
+//     Host 头注入 → 未认证即可投递的 RCE 载荷。
+//
+// 现在服务端地址与密钥一律由命令行参数传入（控制台生成的安装命令本就带
+// --server/--secret），脚本因此可以被安全地公开分发。
 func (s *Server) handleAgentInstallScript(w http.ResponseWriter, r *http.Request) {
-	serverURL := s.getServerURL(r)
-	secret := s.getAgentSecret()
-
 	scriptTemplate := `#!/bin/sh
 # ==============================================================================
 # QY-XRAY Agent 一键全自动安装脚本
@@ -273,8 +328,9 @@ SKY='\033[0;36m'
 YELLOW='\033[1;33m'
 PLAIN='\033[0m'
 
-SERVER_URL="__SERVER_URL__"
-AGENT_SECRET="__AGENT_SECRET__"
+# 服务端地址与注册密钥必须由命令行传入（见控制台生成的安装命令）
+SERVER_URL=""
+AGENT_SECRET=""
 NODE_NAME=""
 ACTION="install"
 CLEAN_INSTALL="false"
@@ -307,11 +363,6 @@ while [ $# -gt 0 ]; do
             ;;
     esac
 done
-
-if [ -z "$SERVER_URL" ]; then
-    printf "${RED}❌ 错误: 未指定服务端地址！请使用 -s <URL> 传入${PLAIN}\n"
-    exit 1
-fi
 
 # 1. 检查 root 权限 (POSIX id -u)
 CURRENT_UID="$(id -u 2>/dev/null || echo 1)"
@@ -347,6 +398,17 @@ if [ "$ACTION" = "uninstall" ]; then
     rm -f /var/log/qy-agent.log
     printf "${GREEN}✔ QY-XRAY Agent 服务与可执行文件已清理完毕。${PLAIN}\n"
     exit 0
+fi
+
+if [ -z "$SERVER_URL" ]; then
+    printf "${RED}❌ 错误: 未指定服务端地址！请使用 -s <URL> 传入${PLAIN}\n"
+    exit 1
+fi
+
+if [ -z "$AGENT_SECRET" ]; then
+    printf "${RED}❌ 错误: 未指定注册密钥！请使用 -p <SECRET> 传入${PLAIN}\n"
+    printf "   注册密钥可在控制台「添加主机」页面查看${PLAIN}\n"
+    exit 1
 fi
 
 printf "${SKY}====================================================${PLAIN}\n"
@@ -551,12 +613,9 @@ else
 fi
 `
 
-	script := strings.ReplaceAll(scriptTemplate, "__SERVER_URL__", serverURL)
-	script = strings.ReplaceAll(script, "__AGENT_SECRET__", secret)
-
 	w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(script))
+	_, _ = w.Write([]byte(scriptTemplate))
 }
 
 // GET /api/v1/agent/bin/:arch
@@ -637,20 +696,11 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	secret := query.Get("secret")
-	srv, _ := s.serverRepo.GetByID(clientID)
 
-	// Authorization:
-	// Allow if node is already enrolled/registered in database, or secret matches registration key
-	authorized := srv != nil
-	if !authorized {
-		expectedSecret := s.getAgentSecret()
-		if subtle.ConstantTimeCompare([]byte(secret), []byte(expectedSecret)) == 1 ||
-			(s.cfg.Secret != "" && subtle.ConstantTimeCompare([]byte(secret), []byte(s.cfg.Secret)) == 1) {
-			authorized = true
-		}
-	}
-
-	if !authorized {
+	// 鉴权：已注册节点同样必须通过密钥校验。
+	// 该通道承载远程终端与部署指令，仅凭 client_id 放行等于把 shell 暴露给
+	// 任何拿到该标识符的人；client_id 在每次上报中都会明文传输，不是秘密。
+	if !s.verifyAgentSecret(secret) {
 		http.Error(w, "Unauthorized: invalid agent secret", http.StatusUnauthorized)
 		return
 	}

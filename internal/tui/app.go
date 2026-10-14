@@ -96,11 +96,11 @@ func (m *AppModel) reload() {
 	if err == nil {
 		m.servers = servers
 	}
-	m.nodes = make(map[string]*model.XrayNode)
-	for _, s := range m.servers {
-		if node, err := m.nodeRepo.GetByServerID(s.ID); err == nil && node != nil {
-			m.nodes[s.ID] = node
-		}
+	// 一次性取出全部节点，避免逐个查询（N+1）
+	if nodes, err := m.nodeRepo.NodesByServerID(); err == nil {
+		m.nodes = nodes
+	} else {
+		m.nodes = make(map[string]*model.XrayNode)
 	}
 	if cf, err := m.settingsRepo.GetCloudflare(m.crypto); err == nil {
 		m.cfConfig = cf

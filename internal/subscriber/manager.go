@@ -1,0 +1,962 @@
+// Package subscriber 的 Manager 负责取源调度与结果缓存。
+//
+// 客户端拉取订阅是高频行为（Clash 默认 60s 一次，多设备会放大到分钟级），
+// 若每次请求都回源拉取全部上游机场站，既慢又极易触发上游风控。因此：
+//
+//   - 后台定时刷新上游，内容变化时写回 content_hash
+//   - 公开端点按「内容派生缓存键」命中已渲染结果
+//   - 上游故障时继续服务旧缓存（降级可用）
+package subscriber
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"log"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"qy-xray/internal/model"
+	"qy-xray/internal/store"
+)
+
+const (
+	// scanInterval 后台扫描周期。
+	scanInterval = 60 * time.Second
+	// sourceRefreshInterval 同一源两次自动刷新的最小间隔。
+	// 上游机场站风控敏感，不宜过于频繁；客户端侧由 cache_ttl_sec 兜底新鲜度。
+	sourceRefreshInterval = 5 * time.Minute
+	// previewSampleLimit 预览返回的样本节点上限。
+	previewSampleLimit = 20
+	// outputPreviewNodeLimit 输出预览返回的节点上限。
+	outputPreviewNodeLimit = 100
+)
+
+// hitCounter 是命中数的内存累加器。
+//
+// 公开订阅端点是高频请求路径，而本项目 SetMaxOpenConns(1)：每服务一次就写一次
+// SQLite，会与缓存读取争抢唯一连接，把一次「读缓存」变成「读+写」。
+// 因此先在内存累加，随 Sweep 周期批量落库。进程重启会丢失尚未落库的计数，
+// 对「命中统计」这类近似指标可接受。
+type hitCounter struct {
+	mu      sync.Mutex
+	pending map[string]int
+}
+
+func newHitCounter() *hitCounter {
+	return &hitCounter{pending: make(map[string]int)}
+}
+
+func (c *hitCounter) add(id string, n int) {
+	if c == nil || id == "" || n <= 0 {
+		return
+	}
+	c.mu.Lock()
+	c.pending[id] += n
+	c.mu.Unlock()
+}
+
+// drain 取走并清空当前累计值。
+func (c *hitCounter) drain() map[string]int {
+	if c == nil {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.pending) == 0 {
+		return nil
+	}
+	out := c.pending
+	c.pending = make(map[string]int)
+	return out
+}
+
+// Manager 拥有上游刷新循环与转换结果缓存。
+type Manager struct {
+	sourceRepo *store.SubscriptionSourceRepo
+	ruleRepo   *store.ConversionRuleRepo
+	outputRepo *store.SubscriptionOutputRepo
+	cacheRepo  *store.SubCacheRepo
+	nodeRepo   *store.NodeRepository
+	fetcher    *Fetcher
+
+	// interval 扫描周期
+	interval time.Duration
+
+	mu sync.RWMutex
+	// inflight 防止定时刷新与手动刷新 API 并发拉取同一源
+	inflight map[string]struct{}
+	// inflightOutput 防止同一输出的并发构建
+	inflightOutput map[string]*sync.Mutex
+
+	stopOnce sync.Once
+	stopChan chan struct{}
+
+	// hits 内存命中累加器，随 Sweep 批量落库
+	hits *hitCounter
+
+	// onChange 状态变更回调（前端轮询/WS 刷新用）
+	onChange func(sourceID string, status string)
+}
+
+func NewManager(
+	sourceRepo *store.SubscriptionSourceRepo,
+	ruleRepo *store.ConversionRuleRepo,
+	outputRepo *store.SubscriptionOutputRepo,
+	cacheRepo *store.SubCacheRepo,
+	nodeRepo *store.NodeRepository,
+) *Manager {
+	return &Manager{
+		sourceRepo:     sourceRepo,
+		ruleRepo:       ruleRepo,
+		outputRepo:     outputRepo,
+		cacheRepo:      cacheRepo,
+		nodeRepo:       nodeRepo,
+		fetcher:        NewFetcher(),
+		interval:       scanInterval,
+		inflight:       make(map[string]struct{}),
+		inflightOutput: make(map[string]*sync.Mutex),
+		hits:           newHitCounter(),
+		stopChan:       make(chan struct{}),
+	}
+}
+
+// SetChangeHook 注册状态变更回调。
+func (m *Manager) SetChangeHook(fn func(sourceID string, status string)) {
+	m.mu.Lock()
+	m.onChange = fn
+	m.mu.Unlock()
+}
+
+// SetFetcher 替换取源器（依赖注入，便于测试注入放行 loopback 的 Fetcher）。
+func (m *Manager) SetFetcher(f *Fetcher) {
+	m.mu.Lock()
+	m.fetcher = f
+	m.mu.Unlock()
+}
+
+// Start 启动定时刷新循环。
+func (m *Manager) Start(ctx context.Context) {
+	go func() {
+		ticker := time.NewTicker(m.currentInterval())
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-m.stopChan:
+				return
+			case <-ticker.C:
+				if err := m.Sweep(ctx); err != nil {
+					log.Printf("[订阅转换] 周期刷新失败: %v", err)
+				}
+				// 惰性清理过期缓存行
+				if err := m.cacheRepo.PurgeExpired(); err != nil {
+					log.Printf("[订阅转换] 清理过期缓存失败: %v", err)
+				}
+				// 批量落库命中数：放在 tick 而非 Sweep 内，
+				// 以免某次刷新出错就跳过计数落库
+				m.flushHits()
+			}
+		}
+	}()
+}
+
+// Stop 终止刷新循环（幂等）。
+func (m *Manager) Stop() {
+	m.stopOnce.Do(func() { close(m.stopChan) })
+}
+
+func (m *Manager) currentInterval() time.Duration {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if m.interval <= 0 {
+		return scanInterval
+	}
+	return m.interval
+}
+
+// ---- inflight 守卫 ----
+
+func (m *Manager) acquireSource(id string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, busy := m.inflight[id]; busy {
+		return false
+	}
+	m.inflight[id] = struct{}{}
+	return true
+}
+
+func (m *Manager) releaseSource(id string) {
+	m.mu.Lock()
+	delete(m.inflight, id)
+	m.mu.Unlock()
+}
+
+// outputLock 返回该输出的构建锁，保证同一输出并发请求只构建一次。
+func (m *Manager) outputLock(id string) *sync.Mutex {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if lock, ok := m.inflightOutput[id]; ok {
+		return lock
+	}
+	lock := &sync.Mutex{}
+	m.inflightOutput[id] = lock
+	return lock
+}
+
+// ---- 取源调度 ----
+
+// Sweep 刷新所有「到期需刷新」的启用中源。
+func (m *Manager) Sweep(ctx context.Context) error {
+	sources, err := m.sourceRepo.ListEnabled()
+	if err != nil {
+		return err
+	}
+	for _, s := range sources {
+		if !m.needsRefresh(s) {
+			continue
+		}
+		if err := m.RefreshSource(ctx, s.ID); err != nil {
+			// 单源失败不影响整体（错误已写入 last_error）
+			log.Printf("[订阅转换] 刷新源 %s 失败: %v", s.Name, err)
+		}
+	}
+	return nil
+}
+
+// flushHits 把内存中累计的命中数落库。落库失败则回填，
+// 避免计数丢失后下个周期又被覆盖。
+func (m *Manager) flushHits() {
+	for id, n := range m.hits.drain() {
+		if err := m.outputRepo.AddHits(id, n); err != nil {
+			log.Printf("[订阅转换] 记录订阅命中数失败 (output=%s, n=%d): %v", id, n, err)
+			m.hits.add(id, n)
+		}
+	}
+}
+
+// needsRefresh 判断源是否到达自动刷新时间点。
+func (m *Manager) needsRefresh(s *model.SubscriptionSource) bool {
+	if s.SourceType != model.SubSourceRemote {
+		return false // 内置源无远端内容需刷新
+	}
+	if s.LastFetchAt == nil {
+		return true
+	}
+	return time.Since(*s.LastFetchAt) >= sourceRefreshInterval
+}
+
+// RefreshSource 立即拉取并解析指定源，回写运行时状态。
+// 拉取失败时记录 last_error 但保留旧状态内容（降级可用）。
+func (m *Manager) RefreshSource(ctx context.Context, sourceID string) error {
+	if !m.acquireSource(sourceID) {
+		return nil // 已有刷新在进行中
+	}
+	defer m.releaseSource(sourceID)
+
+	src, err := m.sourceRepo.GetByID(sourceID)
+	if err != nil {
+		return err
+	}
+	if src == nil {
+		return fmt.Errorf("订阅源不存在")
+	}
+
+	if src.SourceType == model.SubSourceBuiltinXray {
+		nodes, err := m.loadBuiltinNodes()
+		if err != nil {
+			m.recordSourceError(src, err)
+			return err
+		}
+		now := time.Now().UTC()
+		src.LastFetchAt = &now
+		src.LastSuccessAt = &now
+		src.LastStatus = model.SubStatusOK
+		src.LastError = ""
+		src.NodeCount = len(nodes)
+		src.ContentHash = hashNodes(nodes)
+		if err := m.sourceRepo.UpdateFetchStatus(src); err != nil {
+			return err
+		}
+		m.notify(src.ID, string(model.SubStatusOK))
+		return nil
+	}
+
+	if strings.TrimSpace(src.URLPlain) == "" {
+		err := fmt.Errorf("订阅源未配置 URL")
+		m.recordSourceError(src, err)
+		return err
+	}
+
+	headers, err := parseRequestHeaders(src.RequestHeaders)
+	if err != nil {
+		m.recordSourceError(src, err)
+		return err
+	}
+
+	nodes, fetchMeta, err := m.fetchAndParse(ctx, src, headers)
+	now := time.Now().UTC()
+	if err == errNotModified {
+		// 上游 304：内容未变，仅刷新时间戳，节点数与内容哈希沿用旧值
+		src.LastFetchAt = &now
+		src.LastSuccessAt = &now
+		src.LastStatus = model.SubStatusOK
+		src.LastError = ""
+		if err := m.sourceRepo.UpdateFetchStatus(src); err != nil {
+			return err
+		}
+		m.notify(src.ID, string(model.SubStatusOK))
+		return nil
+	}
+	if err != nil {
+		m.recordSourceError(src, err)
+		return err
+	}
+	src.LastFetchAt = &now
+	src.LastSuccessAt = &now
+	src.LastStatus = model.SubStatusOK
+	src.LastError = ""
+	src.NodeCount = len(nodes)
+	src.ContentHash = hashNodes(nodes)
+	if fetchMeta.etag != "" {
+		src.LastETag = fetchMeta.etag
+	}
+	src.LastUserInfo = fetchMeta.userInfo
+	if err := m.sourceRepo.UpdateFetchStatus(src); err != nil {
+		return err
+	}
+	m.notify(src.ID, string(model.SubStatusOK))
+	return nil
+}
+
+// fetchMeta 记录一次拉取协商到的元信息。
+type fetchMeta struct {
+	etag     string
+	userInfo string
+}
+
+// fetchAndParse 拉取并按源配置解析上游内容。
+func (m *Manager) fetchAndParse(ctx context.Context, src *model.SubscriptionSource, headers map[string]string) ([]model.ProxyNode, fetchMeta, error) {
+	res, err := m.currentFetcher().Fetch(ctx, src.URLPlain, headers, src.LastETag, src.TimeoutSec)
+	if err != nil {
+		return nil, fetchMeta{}, err
+	}
+	if res.NotModified {
+		// 上游 304：内容未变，沿用已记录的节点数与内容哈希
+		return nil, fetchMeta{etag: src.LastETag, userInfo: src.LastUserInfo}, errNotModified
+	}
+
+	nodes, err := m.parseByFormat(src.Format, res.Content)
+	if err != nil {
+		return nil, fetchMeta{}, err
+	}
+	// 标注来源，便于前端溯源与 {source} 占位符
+	for i := range nodes {
+		nodes[i].SourceID = src.ID
+		nodes[i].SourceName = src.Name
+		nodes[i].SourceOrder = src.SortOrder
+	}
+	return nodes, fetchMeta{etag: res.ETag, userInfo: res.UserInfo}, nil
+}
+
+// errNotModified 表示上游返回 304（内容未变化）。
+var errNotModified = fmt.Errorf("上游内容未变化")
+
+// parseByFormat 按源配置解析上游内容；format=auto 时自动嗅探。
+func (m *Manager) parseByFormat(format model.SubSourceFormat, content string) ([]model.ProxyNode, error) {
+	switch format {
+	case model.SubFormatV2ray:
+		return ParseV2rayBase64(content)
+	case model.SubFormatClash:
+		return ParseClashYAML(content)
+	case model.SubFormatSingbox:
+		return ParseSingboxJSON(content)
+	default:
+		return ParseContent(content)
+	}
+}
+
+// recordSourceError 回写失败状态（保留旧缓存继续服务）。
+func (m *Manager) recordSourceError(src *model.SubscriptionSource, cause error) {
+	now := time.Now().UTC()
+	src.LastFetchAt = &now
+	src.LastStatus = model.SubStatusError
+	src.LastError = truncateError(cause)
+	_ = m.sourceRepo.UpdateFetchStatus(src)
+	m.notify(src.ID, string(model.SubStatusError))
+}
+
+func truncateError(err error) string {
+	if err == nil {
+		return ""
+	}
+	msg := err.Error()
+	if len(msg) > 500 {
+		msg = msg[:500] + "..."
+	}
+	return msg
+}
+
+func parseRequestHeaders(raw string) (map[string]string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	var m map[string]string
+	if err := json.Unmarshal([]byte(raw), &m); err != nil {
+		return nil, fmt.Errorf("自定义请求头不是合法的 JSON 对象: %w", err)
+	}
+	return m, nil
+}
+
+// ---- 内置源 ----
+
+func (m *Manager) loadBuiltinNodes() ([]model.ProxyNode, error) {
+	nodes, err := m.nodeRepo.ListWithShareLink()
+	if err != nil {
+		return nil, err
+	}
+	return FetchBuiltinNodes(nodes), nil
+}
+
+// ---- Merge / 转换 ----
+
+// mergeNodes 按 sub_sources.sort_order 升序拼接各源节点。
+// builtin_xray 类型的源直接读自建节点；任一引用规则勾选 embed_local_nodes 时
+// 额外并入全部自建节点（多个来源/规则勾选也只并入一次）。
+func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput, rules []*model.ConversionRule) ([]model.ProxyNode, error) {
+	all, err := m.sourceRepo.List()
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[string]*model.SubscriptionSource, len(all))
+	for _, s := range all {
+		byID[s.ID] = s
+	}
+
+	// 按输出声明的源集合，并按 sort_order 升序拼接
+	var picked []*model.SubscriptionSource
+	for _, id := range out.SourceIDs {
+		if s, ok := byID[id]; ok {
+			picked = append(picked, s)
+		}
+	}
+	sort.SliceStable(picked, func(i, j int) bool {
+		return picked[i].SortOrder < picked[j].SortOrder
+	})
+
+	var nodes []model.ProxyNode
+	// builtinMerged 标记本次合并是否已并入自建节点，避免多个源重复追加
+	builtinMerged := false
+	remoteCount, remoteFailed := 0, 0
+	for _, s := range picked {
+		if !s.Enabled {
+			continue
+		}
+		if s.SourceType == model.SubSourceBuiltinXray {
+			if !builtinMerged {
+				builtin, err := m.loadBuiltinNodes()
+				if err != nil {
+					return nil, err
+				}
+				nodes = append(nodes, annotate(builtin, s.ID, s.Name, s.SortOrder)...)
+				builtinMerged = true
+			}
+			continue
+		}
+		remoteCount++
+		sourceNodes, err := m.nodesOfSource(ctx, s)
+		if err != nil {
+			// 单源失败不阻断整体：跳过该源，其余源继续服务
+			log.Printf("[订阅转换] 合并阶段拉取源 %s 失败: %v", s.Name, err)
+			remoteFailed++
+			continue
+		}
+		nodes = append(nodes, sourceNodes...)
+	}
+
+	// 全部远端源都失败：视为构建失败，让上层走降级（服务旧缓存），
+	// 而不是把一份空订阅发给客户端。
+	if remoteCount > 0 && remoteFailed == remoteCount {
+		return nil, fmt.Errorf("全部 %d 个远端订阅源均拉取失败", remoteCount)
+	}
+
+	// 规则级开关：任一规则勾选即并入自建节点（已并入过则不重复追加）
+	if !builtinMerged && rulesIncludeLocalNodes(rules) {
+		builtin, err := m.loadBuiltinNodes()
+		if err != nil {
+			return nil, err
+		}
+		nodes = append(nodes, builtin...)
+	}
+
+	return ApplyRules(nodes, rules, out.StripPrefix), nil
+}
+
+// rulesIncludeLocalNodes 判断规则集中是否有规则要求并入自建节点。
+func rulesIncludeLocalNodes(rules []*model.ConversionRule) bool {
+	for _, r := range rules {
+		if r != nil && r.EmbedLocalNodes {
+			return true
+		}
+	}
+	return false
+}
+
+// loadRules 按输出声明的规则顺序（各自 sort_order 升序）加载规则实体，
+// 忽略已被删除的悬空引用。
+func (m *Manager) loadRules(ruleIDs []string) ([]*model.ConversionRule, error) {
+	if len(ruleIDs) == 0 {
+		return nil, nil
+	}
+	var loaded []*model.ConversionRule
+	for _, id := range ruleIDs {
+		rule, err := m.ruleRepo.GetByID(id)
+		if err != nil {
+			return nil, err
+		}
+		if rule != nil {
+			loaded = append(loaded, rule)
+		}
+	}
+	sort.SliceStable(loaded, func(i, j int) bool {
+		return loaded[i].SortOrder < loaded[j].SortOrder
+	})
+	return loaded, nil
+}
+
+// nodesOfSource 解析单个远端源的节点（供合并与预览使用）。
+func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource) ([]model.ProxyNode, error) {
+	if strings.TrimSpace(s.URLPlain) == "" {
+		return nil, fmt.Errorf("订阅源未配置 URL")
+	}
+	headers, err := parseRequestHeaders(s.RequestHeaders)
+	if err != nil {
+		return nil, err
+	}
+	// 渲染路径必须拿到完整响应体：系统不缓存解析后的节点，只缓存最终渲染产物，
+	// 缓存一旦过期就必然要全量内容。若此处带上 If-None-Match，上游回 304 会让本函数
+	// 返回「内容未变化」，而 Merge 阶段无从区分它与网络失败 → 该源被整批丢弃 →
+	// 最终对外表现为 HTTP 502。ETag 协商是后台 RefreshSource 的专属职责。
+	res, err := m.currentFetcher().Fetch(ctx, s.URLPlain, headers, "", s.TimeoutSec)
+	if err != nil {
+		return nil, err
+	}
+	if res.NotModified {
+		// 未发送 If-None-Match 却收到 304，属上游协议违规；给出可诊断的错误而非静默返回空
+		return nil, fmt.Errorf("上游在未协商 ETag 的情况下返回 304（协议违规）")
+	}
+	nodes, err := m.parseByFormat(s.Format, res.Content)
+	if err != nil {
+		return nil, err
+	}
+	return annotate(nodes, s.ID, s.Name, s.SortOrder), nil
+}
+
+// currentFetcher 返回当前取源器（可被 SetFetcher 替换）。
+func (m *Manager) currentFetcher() *Fetcher {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.fetcher
+}
+
+// annotate 为节点补充溯源信息。
+func annotate(nodes []model.ProxyNode, sourceID, sourceName string, order int) []model.ProxyNode {
+	for i := range nodes {
+		nodes[i].SourceID = sourceID
+		nodes[i].SourceName = sourceName
+		nodes[i].SourceOrder = order
+	}
+	return nodes
+}
+
+// ---- 预览 ----
+
+// PreviewSource 试拉取 + 解析预览（不入库、不回写状态）。
+func (m *Manager) PreviewSource(ctx context.Context, sourceID string) *model.SourcePreview {
+	start := time.Now()
+	preview := &model.SourcePreview{ProtocolBreakdown: map[string]int{}}
+
+	src, err := m.sourceRepo.GetByID(sourceID)
+	if err != nil || src == nil {
+		preview.Error = "订阅源不存在"
+		preview.ElapsedMS = time.Since(start).Milliseconds()
+		return preview
+	}
+
+	var nodes []model.ProxyNode
+	var userInfo string
+
+	if src.SourceType == model.SubSourceBuiltinXray {
+		nodes, err = m.loadBuiltinNodes()
+		preview.FormatDetected = FormatPlain
+	} else {
+		headers, herr := parseRequestHeaders(src.RequestHeaders)
+		if herr != nil {
+			preview.Error = herr.Error()
+			preview.ElapsedMS = time.Since(start).Milliseconds()
+			return preview
+		}
+		res, ferr := m.currentFetcher().Fetch(ctx, src.URLPlain, headers, "", src.TimeoutSec)
+		if ferr != nil {
+			preview.Error = ferr.Error()
+			preview.ElapsedMS = time.Since(start).Milliseconds()
+			return preview
+		}
+		userInfo = res.UserInfo
+		preview.FormatDetected = DetectFormat(res.Content)
+		nodes, err = m.parseByFormat(src.Format, res.Content)
+	}
+
+	preview.ElapsedMS = time.Since(start).Milliseconds()
+	if err != nil {
+		preview.Error = err.Error()
+		return preview
+	}
+
+	for _, n := range nodes {
+		preview.ProtocolBreakdown[n.Protocol]++
+	}
+	preview.OK = true
+	preview.NodeCount = len(nodes)
+	preview.UserInfo = userInfo
+	if len(nodes) > previewSampleLimit {
+		preview.Samples = nodes[:previewSampleLimit]
+		preview.Truncated = true
+	} else {
+		preview.Samples = nodes
+	}
+	return preview
+}
+
+// PreviewOutput 用真实数据预览转换结果（不走缓存）。
+func (m *Manager) PreviewOutput(ctx context.Context, outputID string, formatOverride model.SubOutputFormat) *model.OutputPreview {
+	start := time.Now()
+	preview := &model.OutputPreview{ProtocolBreakdown: map[string]int{}}
+
+	out, err := m.outputRepo.GetByID(outputID)
+	if err != nil || out == nil {
+		preview.Error = "输出订阅不存在"
+		preview.ElapsedMS = time.Since(start).Milliseconds()
+		return preview
+	}
+	format := out.Format
+	if formatOverride != "" {
+		format = formatOverride
+	}
+	preview.Format = string(format)
+
+	rules, err := m.loadRules(out.RuleIDs)
+	if err != nil {
+		preview.Error = err.Error()
+		preview.ElapsedMS = time.Since(start).Milliseconds()
+		return preview
+	}
+
+	nodes, err := m.mergeNodes(ctx, out, rules)
+	preview.ElapsedMS = time.Since(start).Milliseconds()
+	if err != nil {
+		preview.Error = err.Error()
+		return preview
+	}
+
+	rendered, err := Render(nodes, format)
+	if err != nil {
+		preview.Error = err.Error()
+		return preview
+	}
+
+	for _, n := range nodes {
+		preview.ProtocolBreakdown[n.Protocol]++
+	}
+	preview.OK = true
+	preview.NodeCount = len(nodes)
+	preview.Skipped = rendered.Skipped
+	if len(nodes) > outputPreviewNodeLimit {
+		preview.Nodes = nodes[:outputPreviewNodeLimit]
+	} else {
+		preview.Nodes = nodes
+	}
+	return preview
+}
+
+// ---- 公开端点服务 ----
+
+// ServedSubscription 一次订阅请求的服务结果。
+type ServedSubscription struct {
+	Content     string
+	ContentType string
+	ETag        string
+	NodeCount   int
+	// UserInfo 上游 subscription-userinfo（首个非空），透传给客户端
+	UserInfo string
+	// Degraded 为 true 表示上游故障、正以降级方式服务旧缓存
+	Degraded bool
+	// Format 实际使用的输出格式
+	Format model.SubOutputFormat
+}
+
+// ServeOutput 按 token/输出服务订阅内容，命中缓存则直接返回。
+func (m *Manager) ServeOutput(ctx context.Context, outputID string, formatOverride model.SubOutputFormat) (*ServedSubscription, error) {
+	lock := m.outputLock(outputID)
+	lock.Lock()
+	defer lock.Unlock()
+
+	out, err := m.outputRepo.GetByID(outputID)
+	if err != nil {
+		return nil, err
+	}
+	if out == nil {
+		return nil, fmt.Errorf("输出订阅不存在")
+	}
+	if !out.Enabled {
+		return nil, fmt.Errorf("该订阅已被禁用")
+	}
+
+	format := out.Format
+	if formatOverride != "" {
+		format = formatOverride
+	}
+
+	rules, err := m.loadRules(out.RuleIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	key, err := m.cacheKey(out, rules, format)
+	if err != nil {
+		return nil, err
+	}
+
+	// 快路径：内容未变化且缓存未过期
+	if cached, err := m.cacheRepo.Get(key); err == nil && cached != nil && time.Now().Before(cached.ExpiresAt) {
+		return m.finishServe(out, cached, format, false), nil
+	}
+
+	// 慢路径：重新构建
+	nodes, err := m.mergeNodes(ctx, out, rules)
+	if err != nil {
+		// 构建失败：降级服务未过期的旧缓存（若有）
+		if cached, gerr := m.cacheRepo.Get(key); gerr == nil && cached != nil {
+			log.Printf("[订阅转换] 输出 %s 构建失败，降级服务旧缓存: %v", out.Name, err)
+			return m.finishServe(out, cached, format, true), nil
+		}
+		return nil, err
+	}
+
+	rendered, err := Render(nodes, format)
+	if err != nil {
+		return nil, err
+	}
+
+	// 构建期间可能发生了源刷新导致 key 变化，按最新状态重新计算并落库
+	freshKey, err := m.cacheKey(out, rules, format)
+	if err != nil {
+		return nil, err
+	}
+	ttl := time.Duration(out.CacheTTLSec) * time.Second
+	if ttl <= 0 {
+		ttl = 300 * time.Second
+	}
+	etag := hashString(rendered.Content)
+	cache := &model.SubCache{
+		CacheKey:    freshKey,
+		Payload:     []byte(rendered.Content),
+		ContentType: rendered.ContentType,
+		ETag:        etag,
+		NodeCount:   rendered.NodeCount,
+		ExpiresAt:   time.Now().UTC().Add(ttl),
+	}
+	if err := m.cacheRepo.Put(cache); err != nil {
+		log.Printf("[订阅转换] 写入订阅缓存失败: %v", err)
+	}
+
+	// 旧键惰性清理（配置变更或内容变更后残留）
+	if freshKey != key {
+		_ = m.cacheRepo.PurgeExpired()
+	}
+	return m.finishServe(out, cache, format, false), nil
+}
+
+// finishServe 组装最终响应所需的元信息，并累加命中数。
+//
+// 计数放在这里而非各调用点：ServeOutput 有三条返回路径（快路径命中、构建失败降级、
+// 慢路径重建），历史上正是因为漏了其中两条，统计口径变成了「重建次数」，
+// 而前端显示的是「命中次数」。
+func (m *Manager) finishServe(out *model.SubscriptionOutput, cache *model.SubCache, format model.SubOutputFormat, degraded bool) *ServedSubscription {
+	m.hits.add(out.ID, 1)
+	return &ServedSubscription{
+		Content:     string(cache.Payload),
+		ContentType: cache.ContentType,
+		ETag:        cache.ETag,
+		NodeCount:   cache.NodeCount,
+		UserInfo:    m.userInfoForOutput(out),
+		Degraded:    degraded,
+		Format:      format,
+	}
+}
+
+// userInfoForOutput 取输出所引用源中首个非空的 subscription-userinfo。
+func (m *Manager) userInfoForOutput(out *model.SubscriptionOutput) string {
+	all, err := m.sourceRepo.List()
+	if err != nil {
+		return ""
+	}
+	byID := make(map[string]*model.SubscriptionSource, len(all))
+	for _, s := range all {
+		byID[s.ID] = s
+	}
+	for _, id := range out.SourceIDs {
+		if s, ok := byID[id]; ok && s.LastUserInfo != "" {
+			return s.LastUserInfo
+		}
+	}
+	return ""
+}
+
+// cacheKey 内容派生缓存键：
+//
+//	output_id | format | output.updated_at | 各 rule.updated_at
+//	         | 各源 配置指纹 + content_hash | strip_prefix
+//
+// 任一依赖变化自然产生新键，避免「手动失效遗漏」导致用户拿到陈旧订阅。
+//
+// 两个关键取舍：
+//   - format 必须入键：同一输出可按 ?format= 或 UA 协商渲染成不同格式，
+//     否则 v2ray 请求会命中 clash 的缓存内容。
+//   - 源用「配置指纹 + content_hash」而非 updated_at / last_success_at：
+//     前两者会被运行时写入污染（UpdateFetchStatus 每次刷新都动 updated_at，
+//     后台拿到 304 也照样更新 last_success_at），入键等于每轮刷新都让缓存失效。
+//     content_hash 因 hashNodes 已覆盖凭据，足以代表内容本身。
+func (m *Manager) cacheKey(out *model.SubscriptionOutput, rules []*model.ConversionRule, format model.SubOutputFormat) (string, error) {
+	h := sha256.New()
+	h.Write([]byte(out.ID))
+	h.Write([]byte("|"))
+	h.Write([]byte(string(format)))
+	h.Write([]byte("|"))
+	h.Write([]byte(out.UpdatedAt.UTC().Format(time.RFC3339Nano)))
+	h.Write([]byte("|"))
+	// 多规则：按 ID 排序后逐一纳入，任一规则变更都会产生新键
+	sortedRules := append([]*model.ConversionRule(nil), rules...)
+	sort.SliceStable(sortedRules, func(i, j int) bool {
+		return sortedRules[i].ID < sortedRules[j].ID
+	})
+	for _, rule := range sortedRules {
+		h.Write([]byte(rule.ID))
+		h.Write([]byte("@"))
+		h.Write([]byte(rule.UpdatedAt.UTC().Format(time.RFC3339Nano)))
+		h.Write([]byte("|"))
+	}
+
+	all, err := m.sourceRepo.List()
+	if err != nil {
+		// 不能静默降级：残缺键会被写进缓存库，造成无谓重建与缓存污染
+		return "", fmt.Errorf("计算订阅缓存键失败: %w", err)
+	}
+	byID := make(map[string]*model.SubscriptionSource, len(all))
+	for _, s := range all {
+		byID[s.ID] = s
+	}
+	// 按 ID 排序，避免列表顺序波动导致 key 抖动
+	ids := append([]string(nil), out.SourceIDs...)
+	sort.Strings(ids)
+	for _, id := range ids {
+		h.Write([]byte("|"))
+		s, ok := byID[id]
+		if !ok {
+			// 源被删除：留下显式标记，使键与「源存在」时必然不同
+			h.Write([]byte(id + ":missing"))
+			continue
+		}
+		h.Write([]byte(id))
+		h.Write([]byte(":"))
+		h.Write([]byte(sourceConfigFingerprint(s)))
+		h.Write([]byte(":"))
+		h.Write([]byte(s.ContentHash))
+	}
+	// 输出级前缀剔除也会影响内容（自建节点并入与否已由规则 updated_at 体现）
+	h.Write([]byte(fmt.Sprintf("|prefix=%s", out.StripPrefix)))
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func hashString(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return `"` + hex.EncodeToString(sum[:])[:32] + `"`
+}
+
+// hashNodes 用节点集合指纹填充 content_hash。
+//
+// 必须覆盖凭据（uuid / 密码 / 加密方式等）：否则同 host:port 轮换 uuid 或改密码时
+// 指纹不变，缓存键不变，客户端会一直拿到失效凭据。
+// Params 的遍历顺序随机，因此按键排序后写入以保证指纹稳定。
+func hashNodes(nodes []model.ProxyNode) string {
+	h := sha256.New()
+	for _, n := range nodes {
+		h.Write([]byte(n.Protocol))
+		h.Write([]byte("|"))
+		h.Write([]byte(strings.ToLower(n.Host)))
+		h.Write([]byte("|"))
+		fmt.Fprintf(h, "%d|", n.Port)
+		h.Write([]byte(n.Name))
+		h.Write([]byte("|"))
+		h.Write([]byte(n.RawLink))
+
+		keys := make([]string, 0, len(n.Params))
+		for k := range n.Params {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			h.Write([]byte(k))
+			h.Write([]byte("="))
+			h.Write([]byte(n.Params[k]))
+			h.Write([]byte(","))
+		}
+		h.Write([]byte(";"))
+	}
+	return hex.EncodeToString(h.Sum(nil))[:32]
+}
+
+// sourceConfigFingerprint 计算源的「配置指纹」：凡影响输出的配置项全部纳入。
+//
+// 用它替代 updated_at 是因为 updated_at 会被运行时状态写入
+// （UpdateFetchStatus）污染——每 5 分钟的后台刷新都会改动它，
+// 若入键会导致每次刷新都让客户端缓存失效。
+// 覆盖：URL（含其变更）、启用状态、上游格式、拼接顺序、源名称（影响 {source} 占位符）、
+// 自定义请求头、超时。
+func sourceConfigFingerprint(s *model.SubscriptionSource) string {
+	h := sha256.New()
+	h.Write([]byte(string(s.SourceType)))
+	h.Write([]byte("|"))
+	h.Write([]byte(string(s.Format)))
+	h.Write([]byte("|"))
+	if s.Enabled {
+		h.Write([]byte("on"))
+	} else {
+		h.Write([]byte("off"))
+	}
+	fmt.Fprintf(h, "|%d|", s.SortOrder)
+	h.Write([]byte(s.Name))
+	h.Write([]byte("|"))
+	fmt.Fprintf(h, "%d|", s.TimeoutSec)
+	h.Write([]byte(s.RequestHeaders))
+	h.Write([]byte("|"))
+	// URL 是凭据，只参与哈希不落明文；URLPlain 仅在服务内解密后可得
+	h.Write([]byte(s.URLPlain))
+	return hex.EncodeToString(h.Sum(nil))[:32]
+}
+
+func (m *Manager) notify(sourceID, status string) {
+	m.mu.RLock()
+	hook := m.onChange
+	m.mu.RUnlock()
+	if hook != nil {
+		hook(sourceID, status)
+	}
+}

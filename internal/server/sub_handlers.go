@@ -1,0 +1,665 @@
+package server
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"qy-xray/internal/model"
+)
+
+// ============================================================
+// 订阅转换管理端 API（需登录鉴权）
+//
+//	GET    /api/v1/subscriptions/sources
+//	POST   /api/v1/subscriptions/sources
+//	PUT    /api/v1/subscriptions/sources/:id
+//	DELETE /api/v1/subscriptions/sources/:id
+//	POST   /api/v1/subscriptions/sources/:id/preview
+//	POST   /api/v1/subscriptions/sources/:id/refresh
+//	（rules / outputs 同构，见各自 handler）
+// ============================================================
+
+// ---- 订阅源 ----
+
+func (s *Server) handleSubSources(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		sources, err := s.subSourceRepo.List()
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		s.writeJSON(w, http.StatusOK, sources)
+	case http.MethodPost:
+		s.createSubSource(w, r)
+	default:
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+func (s *Server) createSubSource(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Name           string `json:"name"`
+		SourceType     string `json:"source_type"`
+		URL            string `json:"url"`
+		Format         string `json:"format"`
+		Enabled        *bool  `json:"enabled"`
+		SortOrder      int    `json:"sort_order"`
+		RequestHeaders string `json:"request_headers"`
+		TimeoutSec     int    `json:"timeout_sec"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "解析请求参数失败")
+		return
+	}
+	if strings.TrimSpace(req.Name) == "" {
+		s.writeError(w, http.StatusBadRequest, "订阅源名称不能为空")
+		return
+	}
+
+	sourceType := model.SubSourceType(req.SourceType)
+	if sourceType == "" {
+		sourceType = model.SubSourceRemote
+	}
+	if sourceType != model.SubSourceRemote && sourceType != model.SubSourceBuiltinXray {
+		s.writeError(w, http.StatusBadRequest, "不支持的源类型")
+		return
+	}
+	url := strings.TrimSpace(req.URL)
+	if sourceType == model.SubSourceRemote && url == "" {
+		s.writeError(w, http.StatusBadRequest, "远端订阅源必须填写 URL")
+		return
+	}
+
+	src := &model.SubscriptionSource{
+		Name:           strings.TrimSpace(req.Name),
+		SourceType:     sourceType,
+		URLPlain:       url,
+		Format:         subSourceFormatOrDefault(req.Format),
+		Enabled:        true,
+		SortOrder:      req.SortOrder,
+		RequestHeaders: strings.TrimSpace(req.RequestHeaders),
+		TimeoutSec:     normalizeSubTimeout(req.TimeoutSec),
+	}
+	if req.Enabled != nil {
+		src.Enabled = *req.Enabled
+	}
+
+	if err := s.subSourceRepo.Create(src); err != nil {
+		s.writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.writeJSON(w, http.StatusCreated, src)
+}
+
+// handleSubSourceByID 分发 /sources/:id 及其子动作。
+func (s *Server) handleSubSourceByID(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimPrefix(r.URL.Path, "/api/v1/subscriptions/sources/")
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	if len(parts) == 0 || parts[0] == "" {
+		s.writeError(w, http.StatusNotFound, "缺少订阅源 ID")
+		return
+	}
+	id := parts[0]
+
+	if len(parts) >= 2 {
+		switch parts[1] {
+		case "preview":
+			if r.Method != http.MethodPost {
+				s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+				return
+			}
+			preview := s.subManager.PreviewSource(r.Context(), id)
+			s.writeJSON(w, http.StatusOK, preview)
+			return
+		case "refresh":
+			if r.Method != http.MethodPost {
+				s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+				return
+			}
+			if err := s.subManager.RefreshSource(r.Context(), id); err != nil {
+				s.writeError(w, http.StatusBadGateway, err.Error())
+				return
+			}
+			src, _ := s.subSourceRepo.GetByID(id)
+			s.writeJSON(w, http.StatusOK, src)
+			return
+		}
+		s.writeError(w, http.StatusNotFound, "未知的子路径")
+		return
+	}
+
+	switch r.Method {
+	case http.MethodGet:
+		src, err := s.subSourceRepo.GetByID(id)
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if src == nil {
+			s.writeError(w, http.StatusNotFound, "订阅源不存在")
+			return
+		}
+		s.writeJSON(w, http.StatusOK, src)
+	case http.MethodPut:
+		s.updateSubSource(w, r, id)
+	case http.MethodDelete:
+		if err := s.subSourceRepo.Delete(id); err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		s.writeJSON(w, http.StatusOK, map[string]string{"message": "订阅源已删除"})
+	default:
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+func (s *Server) updateSubSource(w http.ResponseWriter, r *http.Request, id string) {
+	existing, err := s.subSourceRepo.GetByID(id)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if existing == nil {
+		s.writeError(w, http.StatusNotFound, "订阅源不存在")
+		return
+	}
+
+	var req struct {
+		Name           *string `json:"name"`
+		URL            *string `json:"url"`
+		Format         *string `json:"format"`
+		Enabled        *bool   `json:"enabled"`
+		SortOrder      *int    `json:"sort_order"`
+		RequestHeaders *string `json:"request_headers"`
+		TimeoutSec     *int    `json:"timeout_sec"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "解析请求参数失败")
+		return
+	}
+
+	// URL 仅在显式传入非空值时更新（留空表示保持原密文）
+	if req.URL != nil && strings.TrimSpace(*req.URL) != "" {
+		existing.URLPlain = strings.TrimSpace(*req.URL)
+	}
+	if req.Name != nil && strings.TrimSpace(*req.Name) != "" {
+		existing.Name = strings.TrimSpace(*req.Name)
+	}
+	if req.Format != nil {
+		existing.Format = subSourceFormatOrDefault(*req.Format)
+	}
+	if req.Enabled != nil {
+		existing.Enabled = *req.Enabled
+	}
+	if req.SortOrder != nil {
+		existing.SortOrder = *req.SortOrder
+	}
+	if req.RequestHeaders != nil {
+		existing.RequestHeaders = strings.TrimSpace(*req.RequestHeaders)
+	}
+	if req.TimeoutSec != nil {
+		existing.TimeoutSec = normalizeSubTimeout(*req.TimeoutSec)
+	}
+
+	if err := s.subSourceRepo.Update(existing); err != nil {
+		s.writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.writeJSON(w, http.StatusOK, existing)
+}
+
+// validateOutputReferences 校验输出引用的源与规则均真实存在。
+//
+// 缺了这一步，前端传错一个 UUID 会导致订阅「成功返回 200 但少了节点」，
+// 而运行期对查不到的引用是静默跳过的——用户完全无从排查。
+func (s *Server) validateOutputReferences(sourceIDs, ruleIDs []string) error {
+	for _, id := range sourceIDs {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			return fmt.Errorf("订阅源 ID 不能为空")
+		}
+		src, err := s.subSourceRepo.GetByID(id)
+		if err != nil {
+			return fmt.Errorf("校验订阅源 %s 失败: %w", id, err)
+		}
+		if src == nil {
+			return fmt.Errorf("订阅源不存在: %s", id)
+		}
+	}
+	for _, id := range ruleIDs {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			return fmt.Errorf("转换规则 ID 不能为空")
+		}
+		rule, err := s.subRuleRepo.GetByID(id)
+		if err != nil {
+			return fmt.Errorf("校验转换规则 %s 失败: %w", id, err)
+		}
+		if rule == nil {
+			return fmt.Errorf("转换规则不存在: %s", id)
+		}
+	}
+	return nil
+}
+
+// ---- 转换规则 ----
+
+func (s *Server) handleSubRules(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		rules, err := s.subRuleRepo.List()
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		s.writeJSON(w, http.StatusOK, rules)
+	case http.MethodPost:
+		var rule model.ConversionRule
+		if err := json.NewDecoder(r.Body).Decode(&rule); err != nil {
+			s.writeError(w, http.StatusBadRequest, "解析请求参数失败")
+			return
+		}
+		if strings.TrimSpace(rule.Name) == "" {
+			s.writeError(w, http.StatusBadRequest, "规则名称不能为空")
+			return
+		}
+		normalizeSubRule(&rule)
+		if err := s.subRuleRepo.Create(&rule); err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		s.writeJSON(w, http.StatusCreated, rule)
+	default:
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+func (s *Server) handleSubRuleByID(w http.ResponseWriter, r *http.Request) {
+	id := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/v1/subscriptions/rules/"), "/")
+	if id == "" {
+		s.writeError(w, http.StatusNotFound, "缺少规则 ID")
+		return
+	}
+
+	switch r.Method {
+	case http.MethodGet:
+		rule, err := s.subRuleRepo.GetByID(id)
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if rule == nil {
+			s.writeError(w, http.StatusNotFound, "转换规则不存在")
+			return
+		}
+		s.writeJSON(w, http.StatusOK, rule)
+	case http.MethodPut:
+		existing, err := s.subRuleRepo.GetByID(id)
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if existing == nil {
+			s.writeError(w, http.StatusNotFound, "转换规则不存在")
+			return
+		}
+		var req model.ConversionRule
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			s.writeError(w, http.StatusBadRequest, "解析请求参数失败")
+			return
+		}
+		req.ID = existing.ID
+		req.CreatedAt = existing.CreatedAt
+		if strings.TrimSpace(req.Name) == "" {
+			s.writeError(w, http.StatusBadRequest, "规则名称不能为空")
+			return
+		}
+		normalizeSubRule(&req)
+		if err := s.subRuleRepo.Update(&req); err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		s.writeJSON(w, http.StatusOK, req)
+	case http.MethodDelete:
+		// 清理引用与删除规则由 RuleRepo.Delete 在同一事务内完成
+		if err := s.subRuleRepo.Delete(id); err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		s.writeJSON(w, http.StatusOK, map[string]string{"message": "转换规则已删除"})
+	default:
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+// ---- 输出订阅 ----
+
+func (s *Server) handleSubOutputs(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		outputs, err := s.subOutputRepo.List()
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		base := s.getServerURL(r)
+		for _, o := range outputs {
+			o.SubURL = buildSubURL(base, o)
+		}
+		s.writeJSON(w, http.StatusOK, outputs)
+	case http.MethodPost:
+		s.createSubOutput(w, r)
+	default:
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+func (s *Server) createSubOutput(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Name        string   `json:"name"`
+		Format      string   `json:"format"`
+		SourceIDs   []string `json:"source_ids"`
+		RuleIDs     []string `json:"rule_ids"`
+		StripPrefix string   `json:"strip_prefix"`
+		CacheTTLSec int      `json:"cache_ttl_sec"`
+		Enabled     *bool    `json:"enabled"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "解析请求参数失败")
+		return
+	}
+	if strings.TrimSpace(req.Name) == "" {
+		s.writeError(w, http.StatusBadRequest, "输出订阅名称不能为空")
+		return
+	}
+	format, err := normalizeOutputFormat(req.Format)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.validateOutputReferences(req.SourceIDs, req.RuleIDs); err != nil {
+		s.writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	token, err := generateSubToken()
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	out := &model.SubscriptionOutput{
+		Name:        strings.TrimSpace(req.Name),
+		Token:       token,
+		Format:      format,
+		SourceIDs:   req.SourceIDs,
+		RuleIDs:     req.RuleIDs,
+		StripPrefix: strings.TrimSpace(req.StripPrefix),
+		CacheTTLSec: normalizeSubCacheTTL(req.CacheTTLSec),
+		Enabled:     true,
+	}
+	if req.Enabled != nil {
+		out.Enabled = *req.Enabled
+	}
+
+	if err := s.subOutputRepo.Create(out); err != nil {
+		s.writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	out.SubURL = buildSubURL(s.getServerURL(r), out)
+	s.writeJSON(w, http.StatusCreated, out)
+}
+
+func (s *Server) handleSubOutputByID(w http.ResponseWriter, r *http.Request) {
+	path := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/v1/subscriptions/outputs/"), "/")
+	parts := strings.Split(path, "/")
+	if len(parts) == 0 || parts[0] == "" {
+		s.writeError(w, http.StatusNotFound, "缺少输出订阅 ID")
+		return
+	}
+	id := parts[0]
+
+	if len(parts) >= 2 {
+		switch parts[1] {
+		case "rotate-token":
+			if r.Method != http.MethodPost {
+				s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+				return
+			}
+			token, err := generateSubToken()
+			if err != nil {
+				s.writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			if err := s.subOutputRepo.RotateToken(id, token); err != nil {
+				s.writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			out, err := s.subOutputRepo.GetByID(id)
+			if err != nil || out == nil {
+				s.writeError(w, http.StatusNotFound, "输出订阅不存在")
+				return
+			}
+			out.SubURL = buildSubURL(s.getServerURL(r), out)
+			s.writeJSON(w, http.StatusOK, out)
+			return
+		case "preview":
+			if r.Method != http.MethodPost {
+				s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+				return
+			}
+			format := model.SubOutputFormat(r.URL.Query().Get("format"))
+			if format != "" {
+				if _, err := normalizeOutputFormat(string(format)); err != nil {
+					s.writeError(w, http.StatusBadRequest, err.Error())
+					return
+				}
+			}
+			preview := s.subManager.PreviewOutput(r.Context(), id, format)
+			s.writeJSON(w, http.StatusOK, preview)
+			return
+		}
+		s.writeError(w, http.StatusNotFound, "未知的子路径")
+		return
+	}
+
+	switch r.Method {
+	case http.MethodGet:
+		out, err := s.subOutputRepo.GetByID(id)
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if out == nil {
+			s.writeError(w, http.StatusNotFound, "输出订阅不存在")
+			return
+		}
+		out.SubURL = buildSubURL(s.getServerURL(r), out)
+		s.writeJSON(w, http.StatusOK, out)
+	case http.MethodPut:
+		s.updateSubOutput(w, r, id)
+	case http.MethodDelete:
+		if err := s.subOutputRepo.Delete(id); err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		s.writeJSON(w, http.StatusOK, map[string]string{"message": "输出订阅已删除"})
+	default:
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+func (s *Server) updateSubOutput(w http.ResponseWriter, r *http.Request, id string) {
+	existing, err := s.subOutputRepo.GetByID(id)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if existing == nil {
+		s.writeError(w, http.StatusNotFound, "输出订阅不存在")
+		return
+	}
+
+	var req struct {
+		Name        *string   `json:"name"`
+		Format      *string   `json:"format"`
+		SourceIDs   *[]string `json:"source_ids"`
+		RuleIDs     *[]string `json:"rule_ids"`
+		StripPrefix *string   `json:"strip_prefix"`
+		CacheTTLSec *int      `json:"cache_ttl_sec"`
+		Enabled     *bool     `json:"enabled"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "解析请求参数失败")
+		return
+	}
+
+	if req.Name != nil && strings.TrimSpace(*req.Name) != "" {
+		existing.Name = strings.TrimSpace(*req.Name)
+	}
+	if req.Format != nil {
+		format, err := normalizeOutputFormat(*req.Format)
+		if err != nil {
+			s.writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		existing.Format = format
+	}
+	if req.SourceIDs != nil {
+		existing.SourceIDs = *req.SourceIDs
+	}
+	if req.RuleIDs != nil {
+		existing.RuleIDs = *req.RuleIDs
+	}
+	if req.StripPrefix != nil {
+		existing.StripPrefix = strings.TrimSpace(*req.StripPrefix)
+	}
+	if req.CacheTTLSec != nil {
+		existing.CacheTTLSec = normalizeSubCacheTTL(*req.CacheTTLSec)
+	}
+	if req.Enabled != nil {
+		existing.Enabled = *req.Enabled
+	}
+
+	// 以最终生效的引用做校验（请求未携带的字段沿用原值）
+	if err := s.validateOutputReferences(existing.SourceIDs, existing.RuleIDs); err != nil {
+		s.writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	if err := s.subOutputRepo.Update(existing); err != nil {
+		s.writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	existing.SubURL = buildSubURL(s.getServerURL(r), existing)
+	s.writeJSON(w, http.StatusOK, existing)
+}
+
+// ---- 辅助 ----
+
+// generateSubToken 生成 256 位熵的公开访问凭据。
+func generateSubToken() (string, error) {
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		return "", fmt.Errorf("生成订阅 Token 失败: %w", err)
+	}
+	return hex.EncodeToString(buf), nil
+}
+
+// buildSubURL 拼装公开订阅链接。
+func buildSubURL(base string, out *model.SubscriptionOutput) string {
+	if out == nil || out.Token == "" {
+		return ""
+	}
+	return base + "/sub/" + out.Token
+}
+
+func subSourceFormatOrDefault(format string) model.SubSourceFormat {
+	switch model.SubSourceFormat(strings.TrimSpace(format)) {
+	case model.SubFormatV2ray, model.SubFormatClash, model.SubFormatSingbox:
+		return model.SubSourceFormat(strings.TrimSpace(format))
+	default:
+		return model.SubFormatAuto
+	}
+}
+
+func normalizeOutputFormat(format string) (model.SubOutputFormat, error) {
+	switch model.SubOutputFormat(strings.TrimSpace(format)) {
+	case model.OutputFormatV2ray:
+		return model.OutputFormatV2ray, nil
+	case model.OutputFormatClash:
+		return model.OutputFormatClash, nil
+	case model.OutputFormatClashMeta:
+		return model.OutputFormatClashMeta, nil
+	case model.OutputFormatSingbox:
+		return model.OutputFormatSingbox, nil
+	default:
+		return "", fmt.Errorf("不支持的输出格式 %q", format)
+	}
+}
+
+func normalizeSubTimeout(sec int) int {
+	if sec <= 0 {
+		return 15
+	}
+	if sec > 120 {
+		return 120
+	}
+	return sec
+}
+
+func normalizeSubCacheTTL(sec int) int {
+	if sec <= 0 {
+		return 300
+	}
+	if sec > 86400 {
+		return 86400
+	}
+	return sec
+}
+
+// normalizeSubRule 填充枚举默认值，避免非法值落库导致管道行为不可预期。
+func normalizeSubRule(rule *model.ConversionRule) {
+	switch rule.DedupBy {
+	case model.DedupByFullLink, model.DedupByName:
+	default:
+		rule.DedupBy = model.DedupByHostPort
+	}
+	switch rule.SortBy {
+	case model.SortByName, model.SortByRegion:
+	default:
+		rule.SortBy = model.SortBySource
+	}
+	if rule.MaxNodes < 0 {
+		rule.MaxNodes = 0
+	}
+}
+
+// subOutputFormatForUA 按 User-Agent 嗅探输出格式（未显式指定时）。
+func subOutputFormatForUA(ua string, fallback model.SubOutputFormat) model.SubOutputFormat {
+	lower := strings.ToLower(ua)
+	switch {
+	case strings.Contains(lower, "clash"), strings.Contains(lower, "mihomo"), strings.Contains(lower, "clash-verge"):
+		return model.OutputFormatClashMeta
+	case strings.Contains(lower, "sing-box"), strings.Contains(lower, "sfa"), strings.Contains(lower, "singbox"):
+		return model.OutputFormatSingbox
+	case strings.Contains(lower, "v2rayn"), strings.Contains(lower, "shadowrocket"),
+		strings.Contains(lower, "nekoray"), strings.Contains(lower, "v2rayng"):
+		return model.OutputFormatV2ray
+	default:
+		return fallback
+	}
+}
+
+// parseFormatQuery 解析 ?format= 参数。
+func parseFormatQuery(v string) (model.SubOutputFormat, error) {
+	if strings.TrimSpace(v) == "" {
+		return "", nil
+	}
+	return normalizeOutputFormat(v)
+}

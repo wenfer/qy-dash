@@ -15,7 +15,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { modifyXrayNode } from '../utils/api';
-import { REALITY_SNI_PRESETS } from './DeployModal';
+import { REALITY_SNI_PRESETS, DEFAULT_REALITY_SNI } from './DeployModal';
 
 interface XrayModifyModalProps {
   isOpen: boolean;
@@ -33,7 +33,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
   onShowQR,
 }) => {
   const [port, setPort] = useState<number>(443);
-  const [sni, setSni] = useState<string>('itunes.apple.com');
+  const [sni, setSni] = useState<string>(DEFAULT_REALITY_SNI);
   const [regenerateKeys, setRegenerateKeys] = useState<boolean>(false);
 
   const [saving, setSaving] = useState<boolean>(false);
@@ -86,10 +86,10 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
       const currentNode = item.node;
       if (currentNode) {
         setPort(currentNode.listen_port || 443);
-        setSni(currentNode.server_name || 'itunes.apple.com');
+        setSni(currentNode.server_name || DEFAULT_REALITY_SNI);
       } else {
         setPort(443);
-        setSni('itunes.apple.com');
+        setSni(DEFAULT_REALITY_SNI);
       }
 
       setRegenerateKeys(false); // 默认保留既有 UUID 和密钥对
@@ -160,7 +160,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 flex items-center justify-center p-4">
-      <div className="relative w-full max-w-xl bg-slate-900 border border-slate-800 rounded-lg shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="relative w-full max-w-xl bg-slate-900 border border-slate-800 rounded-lg shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="p-5 border-b border-slate-800 bg-slate-950/40 flex items-center justify-between">
           <div className="flex items-center space-x-2.5">
@@ -348,7 +348,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
                 value={sni}
                 onChange={(e) => setSni(e.target.value)}
                 disabled={saving}
-                placeholder="itunes.apple.com"
+                placeholder={DEFAULT_REALITY_SNI}
                 className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 font-mono transition"
               />
 

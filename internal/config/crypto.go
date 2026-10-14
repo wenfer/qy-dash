@@ -52,16 +52,36 @@ func NewCryptoService(secret string, customDir ...string) (*CryptoService, error
 	}
 
 	// 3. Save to first available candidate directory
-	for _, p := range candidatePaths {
-		dir := filepath.Dir(p)
-		if err := os.MkdirAll(dir, 0700); err == nil {
-			if err := os.WriteFile(p, key[:], 0600); err == nil {
-				return &CryptoService{key: key}, nil
-			}
-		}
+	//
+	// 持久化失败必须显式报错，绝不能「返回只在内存里的密钥」那样静默降级：
+	// 那样服务本次运行一切正常，但重启后会生成一把新密钥，
+	// 此后所有已加密内容（Cloudflare Token、节点私钥、authKey、订阅 URL）
+	// 永久无法解密，而用户拿不到任何提示——静默的数据丢失比启动失败危险得多。
+	if len(candidatePaths) == 0 {
+		return nil, fmt.Errorf(
+			"未指定加密主密钥（SECRET），且未能确定 master.key 的存放目录；" +
+				"请设置 SECRET 环境变量，或确保 HOME 可写")
 	}
 
-	return &CryptoService{key: key}, nil
+	var writeErrs []string
+	for _, p := range candidatePaths {
+		dir := filepath.Dir(p)
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			writeErrs = append(writeErrs, fmt.Sprintf("%s（创建目录失败: %v）", p, err))
+			continue
+		}
+		if err := os.WriteFile(p, key[:], 0600); err != nil {
+			writeErrs = append(writeErrs, fmt.Sprintf("%s（写入失败: %v）", p, err))
+			continue
+		}
+		return &CryptoService{key: key}, nil
+	}
+
+	return nil, fmt.Errorf(
+		"生成并持久化加密主密钥失败，已尝试: %s。"+
+			"若继续以内存密钥运行，重启后所有已加密数据将永久无法解密；"+
+			"请修复上述目录的写权限，或改用 SECRET 环境变量指定固定主密钥",
+		strings.Join(writeErrs, "; "))
 }
 
 // Encrypt encrypts plain bytes using AES-256-GCM with a random 12-byte nonce.

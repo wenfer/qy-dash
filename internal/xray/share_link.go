@@ -23,7 +23,7 @@ type ShareLinkParams struct {
 // BuildRealityShareLink generates a standard vless:// URI
 func BuildRealityShareLink(p ShareLinkParams) string {
 	if p.SNI == "" {
-		p.SNI = "itunes.apple.com"
+		p.SNI = DefaultDestSNI
 	}
 
 	host := p.Host

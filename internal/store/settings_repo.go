@@ -3,6 +3,8 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"qy-xray/internal/config"
@@ -96,4 +98,62 @@ func (r *SettingsRepository) GetCloudflare(crypto *config.CryptoService) (*model
 		ZoneName: vals[model.SettingKeyCFZoneName],
 		Domain:   vals[model.SettingKeyCFDomain],
 	}, nil
+}
+
+// SetString encrypts and stores a plain string setting.
+func (r *SettingsRepository) SetString(crypto *config.CryptoService, key, val string) error {
+	encrypted, err := crypto.EncryptString(val)
+	if err != nil {
+		return fmt.Errorf("加密配置项 %s 失败: %w", key, err)
+	}
+	return r.Set(key, encrypted)
+}
+
+// GetString retrieves and decrypts a string setting.
+// A missing key yields an empty string rather than an error.
+func (r *SettingsRepository) GetString(crypto *config.CryptoService, key string) (string, error) {
+	enc, err := r.Get(key)
+	if err != nil {
+		return "", err
+	}
+	if len(enc) == 0 {
+		return "", nil
+	}
+	dec, err := crypto.DecryptString(enc)
+	if err != nil {
+		return "", nil
+	}
+	return dec, nil
+}
+
+// SetBool stores a boolean setting.
+func (r *SettingsRepository) SetBool(crypto *config.CryptoService, key string, val bool) error {
+	return r.SetString(crypto, key, fmt.Sprintf("%t", val))
+}
+
+// GetBool retrieves a boolean setting, defaulting to false when absent.
+func (r *SettingsRepository) GetBool(crypto *config.CryptoService, key string) (bool, error) {
+	raw, err := r.GetString(crypto, key)
+	if err != nil {
+		return false, err
+	}
+	return strings.EqualFold(strings.TrimSpace(raw), "true"), nil
+}
+
+// SetInt stores an integer setting.
+func (r *SettingsRepository) SetInt(crypto *config.CryptoService, key string, val int) error {
+	return r.SetString(crypto, key, fmt.Sprintf("%d", val))
+}
+
+// GetInt retrieves an integer setting, returning 0 when absent or unparsable.
+func (r *SettingsRepository) GetInt(crypto *config.CryptoService, key string) (int, error) {
+	raw, err := r.GetString(crypto, key)
+	if err != nil {
+		return 0, err
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil {
+		return 0, nil
+	}
+	return n, nil
 }

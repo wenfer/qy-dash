@@ -11,15 +11,15 @@ import (
 
 // SystemInfo represents inspected hardware & OS specs
 type SystemInfo struct {
-	OS          string // e.g. "debian", "ubuntu", "centos", "alpine"
-	OSVersion   string // e.g. "12", "22.04"
-	Arch        string // e.g. "amd64", "arm64"
-	XrayArch    string // Corresponding Xray release arch: "64", "arm64-v8a", etc.
-	PublicIPv4  string
-	PublicIPv6  string
-	HasIPv4     bool
-	HasIPv6     bool
-	IsSystemd   bool
+	OS         string // e.g. "debian", "ubuntu", "centos", "alpine"
+	OSVersion  string // e.g. "12", "22.04"
+	Arch       string // e.g. "amd64", "arm64"
+	XrayArch   string // Corresponding Xray release arch: "64", "arm64-v8a", etc.
+	PublicIPv4 string
+	PublicIPv6 string
+	HasIPv4    bool
+	HasIPv6    bool
+	IsSystemd  bool
 }
 
 // Inspector provides remote host inspection functions
@@ -92,6 +92,39 @@ func (ins *Inspector) Inspect() (*SystemInfo, error) {
 	return info, nil
 }
 
+// NAT64DNSScript 向 /etc/resolv.conf **追加**公共 NAT64 DNS 并去重。
+//
+// 必须是追加而非覆盖：/etc/resolv.conf 里通常还有 VPS 自配的 nameserver、
+// search 域与 options，用 ">" 覆盖会把它们全部摧毁，导致节点既解析不了
+// 自己的内网域名、也丢掉原有外网 DNS。
+//
+// 早期 SSH 路径（SetupNAT64IfNeeded）用的正是 ">" 覆盖，而部署路径
+// （xray.DeployOrchestrator）用的是追加去重——同一件事两套实现导致行为分裂。
+// 现统一到本常量，两个调用方共用，杜绝再次漂移。
+const NAT64DNSScript = `
+for ns in "2a01:4f9:c010:3f02::1" "2a00:1098:2b::1" "2a00:1098:2c::1"; do
+    grep -q "$ns" /etc/resolv.conf 2>/dev/null || echo "nameserver $ns" >> /etc/resolv.conf 2>/dev/null || true
+done
+`
+
+// NAT64DNSScriptRevert 删除上述三个条目中「本次注入新增」的行。
+// 只删新增行：原本就存在的 DNS 属于机器自身配置，不应被动到。
+//
+// 实现上刻意避开 sed -i：BSD sed（macOS）的 -i 必须跟一个后缀参数，
+// GNU sed 则是原地编辑，两者行为不同；而 "\\|...|d" 在 GNU sed 中反斜杠+竖线
+// 表示「或」，末尾空分支会匹配**所有行**，等于删光 resolv.conf。
+// 这里用 grep -v + 重定向，两种 sed 语义都不依赖，且保留原文件权限与 inode。
+const NAT64DNSScriptRevert = `
+for ns in "2a01:4f9:c010:3f02::1" "2a00:1098:2b::1" "2a00:1098:2c::1"; do
+    grep -q "^nameserver $ns$" /etc/resolv.conf 2>/dev/null || continue
+    tmp="/etc/resolv.conf.qy-tmp.$$"
+    if grep -v "^nameserver $ns$" /etc/resolv.conf > "$tmp" 2>/dev/null; then
+        cat "$tmp" > /etc/resolv.conf 2>/dev/null || true
+    fi
+    rm -f "$tmp" 2>/dev/null || true
+done
+`
+
 // SetupNAT64IfNeeded checks if IPv4 is unreachable. If unreachable and IPv6 works,
 // it injects well-known public NAT64 DNS entries to enable GitHub access.
 func (ins *Inspector) SetupNAT64IfNeeded() (bool, error) {
@@ -103,33 +136,29 @@ func (ins *Inspector) SetupNAT64IfNeeded() (bool, error) {
 	}
 
 	// Inject NAT64 DNS (Trezor / Kaspa / Cloudflare public NAT64 DNS)
-	injectCmd := `
-	cp /etc/resolv.conf /etc/resolv.conf.bak 2>/dev/null
-	echo "nameserver 2a01:4f9:c010:3f02::1" > /etc/resolv.conf
-	echo "nameserver 2a00:1098:2b::1" >> /etc/resolv.conf
-	echo "nameserver 2a00:1098:2c::1" >> /etc/resolv.conf
-	`
-	_, _, err = ins.client.Run(injectCmd)
-	if err != nil {
+	if _, _, err = ins.client.Run(NAT64DNSScript); err != nil {
 		return false, fmt.Errorf("注入 NAT64 DNS 失败: %w", err)
 	}
 
 	// Verify if GitHub is now reachable
 	_, _, err = ins.client.Run("curl -I -s -m 6 https://github.com")
 	if err != nil {
+		// 注入无效：还原本次追加的内容，避免留下无用且可能干扰的 DNS 条目。
+		// 追加方式无法靠备份文件还原（备份是注入前状态，但期间可能有其他变更），
+		// 故只删除本次写入的、原本不存在的那些行。
+		if _, _, rerr := ins.client.Run(NAT64DNSScriptRevert); rerr != nil {
+			return false, fmt.Errorf("注入 NAT64 后仍无法访问 GitHub，且回滚 DNS 失败（请手工检查 /etc/resolv.conf）: %w", err)
+		}
 		return false, fmt.Errorf("注入 NAT64 后仍无法访问 GitHub，请检查 VPS IPv6 网络: %w", err)
 	}
 
 	return true, nil
 }
 
-// IsPortAvailable checks if a specific port is currently NOT in use on the remote host
-func (ins *Inspector) IsPortAvailable(port int) (bool, error) {
-	checkCmd := fmt.Sprintf("ss -tulpn | grep -E ':%d\\b'", port)
-	stdout, _, _ := ins.client.Run(checkCmd)
-	// If grep output is empty, port is available
-	return strings.TrimSpace(stdout) == "", nil
-}
+// 说明：端口占用检测请使用 probe.PortChecker.InspectLocalListeningPorts，
+// 它做了 ss → netstat → /proc/net/tcp 三级回退。此前本文件还有一个
+// IsPortAvailable，仅执行 `ss` 并丢弃 error：Alpine 等无 ss 的环境下
+// stdout 恒为空，会把「已占用」误报为「可用」。该函数无调用方，已移除。
 
 // PingLatency performs a fast TCP latency check from the local machine to the server's SSH port
 func PingLatency(host string, port int, timeout time.Duration) (int64, error) {

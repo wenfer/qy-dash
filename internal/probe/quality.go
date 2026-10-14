@@ -103,13 +103,13 @@ func (t *IPQualityTester) RunTest(ctx context.Context, server *model.Server, raw
 		if rawCredential == "" {
 			return nil, fmt.Errorf("主机 Agent 离线且未配置 SSH 登录凭据")
 		}
-		client, err := ssh.Dial(server, rawCredential, 12*time.Second)
+		client, err := ssh.DialContext(ctx, server, rawCredential, 12*time.Second)
 		if err != nil {
 			return nil, fmt.Errorf("建立 SSH 连接失败: %w", err)
 		}
 		defer client.Close()
 		execRunner = func(cmd string) (string, error) {
-			out, stderr, err := client.Run(cmd)
+			out, stderr, err := client.RunContext(ctx, cmd)
 			if err != nil {
 				return out, fmt.Errorf("%w: %s", err, stderr)
 			}

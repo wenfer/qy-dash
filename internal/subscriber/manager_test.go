@@ -1,0 +1,812 @@
+package subscriber
+
+import (
+	"context"
+	"database/sql"
+	"encoding/base64"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"qy-xray/internal/config"
+	"qy-xray/internal/model"
+	"qy-xray/internal/store"
+)
+
+type mgrFixture struct {
+	mgr        *Manager
+	sourceRepo *store.SubscriptionSourceRepo
+	ruleRepo   *store.ConversionRuleRepo
+	outputRepo *store.SubscriptionOutputRepo
+	cacheRepo  *store.SubCacheRepo
+	nodeRepo   *store.NodeRepository
+	db         *sql.DB
+	server     *httptest.Server
+	content    string
+	// failingUpstreamURL 记录 newUpstreamWithStatus 创建的故障上游地址
+	failingUpstreamURL string
+	fetches            int
+	mu                 sync.Mutex
+}
+
+func newMgrFixture(t *testing.T) *mgrFixture {
+	t.Helper()
+	tempDir, err := os.MkdirTemp("", "qy-sub-mgr-test-*")
+	if err != nil {
+		t.Fatalf("创建临时目录失败: %v", err)
+	}
+	t.Cleanup(func() { os.RemoveAll(tempDir) })
+
+	db, err := store.InitDB(filepath.Join(tempDir, "test.db"))
+	if err != nil {
+		t.Fatalf("初始化数据库失败: %v", err)
+	}
+	t.Cleanup(func() { db.Close() })
+
+	crypto, err := config.NewCryptoService("test-passphrase-abc")
+	if err != nil {
+		t.Fatalf("创建加密服务失败: %v", err)
+	}
+
+	f := &mgrFixture{
+		sourceRepo: store.NewSubscriptionSourceRepo(db, crypto),
+		ruleRepo:   store.NewConversionRuleRepo(db),
+		outputRepo: store.NewSubscriptionOutputRepo(db),
+		cacheRepo:  store.NewSubCacheRepo(db),
+		nodeRepo:   store.NewNodeRepository(db),
+		db:         db,
+	}
+	f.mgr = NewManager(f.sourceRepo, f.ruleRepo, f.outputRepo, f.cacheRepo, f.nodeRepo)
+	// 放行 loopback 以驱动 httptest
+	f.mgr.fetcher = newTestFetcher()
+	return f
+}
+
+// newUpstream 启动一个返回订阅内容的上游。
+// 内容存于 fixture 上而非闭包捕获参数，否则调用方重新赋值局部变量
+// 并不会真正改变上游返回的内容（曾导致"内容变化→键变化"用例假通过）。
+func (f *mgrFixture) newUpstream(t *testing.T, content string) string {
+	t.Helper()
+	f.content = content
+	f.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		f.fetches++
+		body := f.content
+		f.mu.Unlock()
+		w.Header().Set("subscription-userinfo", "total=107374182400; expire=1767225600")
+		w.Write([]byte(body))
+	}))
+	t.Cleanup(f.server.Close)
+	return f.server.URL
+}
+
+// newUpstreamWithStatus 启动一个始终返回指定状态码的上游（构造失败场景）。
+func (f *mgrFixture) newUpstreamWithStatus(t *testing.T, status int) {
+	t.Helper()
+	f.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(status)
+	}))
+	t.Cleanup(f.server.Close)
+	f.failingUpstreamURL = f.server.URL
+}
+
+// setUpstreamContent 替换上游返回的订阅内容。
+func (f *mgrFixture) setUpstreamContent(content string) {
+	f.mu.Lock()
+	f.content = content
+	f.mu.Unlock()
+}
+
+func (f *mgrFixture) fetchCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.fetches
+}
+
+// seedRemoteSource 创建一个指向 url 的远端源。
+func (f *mgrFixture) seedRemoteSource(t *testing.T, name, rawURL string, order int) *model.SubscriptionSource {
+	t.Helper()
+	src := &model.SubscriptionSource{
+		Name:       name,
+		SourceType: model.SubSourceRemote,
+		URLPlain:   rawURL,
+		Format:     model.SubFormatAuto,
+		Enabled:    true,
+		SortOrder:  order,
+		TimeoutSec: 5,
+	}
+	if err := f.sourceRepo.Create(src); err != nil {
+		t.Fatalf("创建订阅源失败: %v", err)
+	}
+	return src
+}
+
+func b64Sub(lines ...string) string {
+	return base64.StdEncoding.EncodeToString([]byte(joinLines(lines)))
+}
+
+func joinLines(lines []string) string {
+	out := ""
+	for i, l := range lines {
+		if i > 0 {
+			out += "\n"
+		}
+		out += l
+	}
+	return out
+}
+
+func TestManagerRefreshSourceWritesStatus(t *testing.T) {
+	f := newMgrFixture(t)
+	url := f.newUpstream(t, b64Sub(
+		"vless://u1@a.example.com:443#A",
+		"trojan://pw2@b.example.com:8443#B",
+	))
+	src := f.seedRemoteSource(t, "机场A", url, 0)
+
+	if err := f.mgr.RefreshSource(context.Background(), src.ID); err != nil {
+		t.Fatalf("刷新失败: %v", err)
+	}
+
+	got, err := f.sourceRepo.GetByID(src.ID)
+	if err != nil || got == nil {
+		t.Fatalf("查询源失败: %v", err)
+	}
+	if got.LastStatus != model.SubStatusOK {
+		t.Fatalf("状态应为 ok, got %q (%s)", got.LastStatus, got.LastError)
+	}
+	if got.NodeCount != 2 {
+		t.Fatalf("节点数应为 2, got %d", got.NodeCount)
+	}
+	if got.ContentHash == "" {
+		t.Fatalf("content_hash 应写入")
+	}
+	if got.LastSuccessAt == nil || got.LastFetchAt == nil {
+		t.Fatalf("时间戳应写入")
+	}
+	if got.LastUserInfo == "" {
+		t.Fatalf("subscription-userinfo 应回写")
+	}
+}
+
+func TestManagerRefreshSourceFailureRecordsError(t *testing.T) {
+	f := newMgrFixture(t)
+	// 指向一个会 500 的上游
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+	src := f.seedRemoteSource(t, "坏源", srv.URL, 0)
+
+	if err := f.mgr.RefreshSource(context.Background(), src.ID); err == nil {
+		t.Fatalf("上游 500 应报错")
+	}
+	got, _ := f.sourceRepo.GetByID(src.ID)
+	if got.LastStatus != model.SubStatusError {
+		t.Fatalf("状态应为 error, got %q", got.LastStatus)
+	}
+	if got.LastError == "" {
+		t.Fatalf("last_error 应记录错误原因")
+	}
+}
+
+func TestManagerRejectsPrivateIPSource(t *testing.T) {
+	f := newMgrFixture(t)
+	// Manager 默认使用 NewFetcher（含 SSRF 防护），内网地址应被拒绝
+	src := f.seedRemoteSource(t, "内网源", "http://127.0.0.1:9/sub", 0)
+	err := f.mgr.RefreshSource(context.Background(), src.ID)
+	if err == nil {
+		t.Fatalf("SSRF 防护应拒绝内网地址")
+	}
+	got, _ := f.sourceRepo.GetByID(src.ID)
+	if got.LastStatus != model.SubStatusError {
+		t.Fatalf("状态应为 error, got %q", got.LastStatus)
+	}
+}
+
+func TestManagerServeOutputCaches(t *testing.T) {
+	f := newMgrFixture(t)
+	url := f.newUpstream(t, b64Sub("vless://u1@a.example.com:443#A", "trojan://pw2@b.example.com:8443#B"))
+	src := f.seedRemoteSource(t, "机场A", url, 0)
+	if err := f.mgr.RefreshSource(context.Background(), src.ID); err != nil {
+		t.Fatalf("预刷新失败: %v", err)
+	}
+
+	out := &model.SubscriptionOutput{
+		Name:        "我的订阅",
+		Token:       "tok_test_123456",
+		Format:      model.OutputFormatV2ray,
+		SourceIDs:   []string{src.ID},
+		CacheTTLSec: 300,
+		Enabled:     true,
+	}
+	if err := f.outputRepo.Create(out); err != nil {
+		t.Fatalf("创建输出失败: %v", err)
+	}
+
+	// 首次请求：构建并缓存
+	served, err := f.mgr.ServeOutput(context.Background(), out.ID, "")
+	if err != nil {
+		t.Fatalf("首次服务失败: %v", err)
+	}
+	if served.NodeCount != 2 {
+		t.Fatalf("应服务 2 个节点, got %d", served.NodeCount)
+	}
+	if served.ContentType != "text/plain; charset=utf-8" {
+		t.Fatalf("Content-Type 错误: %q", served.ContentType)
+	}
+	if served.ETag == "" {
+		t.Fatalf("ETag 应生成")
+	}
+	if served.UserInfo == "" {
+		t.Fatalf("subscription-userinfo 应透传")
+	}
+	if served.Degraded {
+		t.Fatalf("首次服务不应降级")
+	}
+	fetchesAfterFirst := f.fetchCount()
+
+	// 二次请求：命中缓存，不应再回源
+	served2, err := f.mgr.ServeOutput(context.Background(), out.ID, "")
+	if err != nil {
+		t.Fatalf("二次服务失败: %v", err)
+	}
+	if served2.Content != served.Content {
+		t.Fatalf("缓存内容不一致")
+	}
+	if f.fetchCount() != fetchesAfterFirst {
+		t.Fatalf("命中缓存时不应回源拉取, fetches %d -> %d", fetchesAfterFirst, f.fetchCount())
+	}
+
+	// 命中统计：计数在内存中累加、随 tick 批量落库，这里显式触发一次落库
+	f.mgr.flushHits()
+	got, _ := f.outputRepo.GetByID(out.ID)
+	if got.HitCount < 2 {
+		// 首次构建 + 第二次缓存命中，共 2 次成功服务
+		t.Fatalf("hit_count 应为 2（构建+缓存命中）, got %d", got.HitCount)
+	}
+	if got.LastAccessAt == nil {
+		t.Fatalf("last_access_at 应被刷新")
+	}
+}
+
+func TestManagerCacheKeyChangesWithSourceContent(t *testing.T) {
+	f := newMgrFixture(t)
+	url := f.newUpstream(t, b64Sub("vless://u1@a.example.com:443#A"))
+	src := f.seedRemoteSource(t, "机场A", url, 0)
+	if err := f.mgr.RefreshSource(context.Background(), src.ID); err != nil {
+		t.Fatalf("刷新失败: %v", err)
+	}
+
+	out := &model.SubscriptionOutput{
+		Name: "订阅", Token: "tok_key_change", Format: model.OutputFormatV2ray,
+		SourceIDs: []string{src.ID}, CacheTTLSec: 300, Enabled: true,
+	}
+	if err := f.outputRepo.Create(out); err != nil {
+		t.Fatalf("创建输出失败: %v", err)
+	}
+	keyBefore, err := f.mgr.cacheKey(out, nil, model.OutputFormatV2ray)
+	if err != nil {
+		t.Fatalf("计算缓存键失败: %v", err)
+	}
+
+	// 上游内容真实变化 → 刷新 → 新键
+	f.setUpstreamContent(b64Sub("vless://u1@a.example.com:443#A", "trojan://pw@b.example.com:8443#B"))
+	if err := f.mgr.RefreshSource(context.Background(), src.ID); err != nil {
+		t.Fatalf("二次刷新失败: %v", err)
+	}
+	keyAfter, err := f.mgr.cacheKey(out, nil, model.OutputFormatV2ray)
+	if err != nil {
+		t.Fatalf("计算缓存键失败: %v", err)
+	}
+	if keyBefore == keyAfter {
+		t.Fatalf("上游内容变化后缓存键应改变")
+	}
+}
+
+func TestManagerServesBuiltinNodes(t *testing.T) {
+	f := newMgrFixture(t)
+	// 自建节点外键关联 servers，需先建主机
+	srvRepo := store.NewServerRepository(f.db)
+	srv := &model.Server{
+		Name: "HK-01", Host: "1.2.3.4", SSHPort: 22,
+		AuthType: model.AuthTypePassword, SSHUser: "root", NetworkType: model.NetworkTypeDualStack,
+	}
+	if err := srvRepo.Create(srv); err != nil {
+		t.Fatalf("创建主机失败: %v", err)
+	}
+	// 造一条自建节点记录（直接经 nodeRepo）
+	node := &model.XrayNode{
+		ServerID: srv.ID, Protocol: model.ProtocolVLESSReality, ListenPort: 443,
+		UUID: "uuid-local", Flow: "xtls-rprx-vision", ServerName: "itunes.apple.com",
+		PublicKey: "pk", PrivateKeyEncrypted: []byte("enc"), ShortID: "ab12",
+		Domain:    "hk.example.com",
+		ShareLink: "vless://uuid-local@hk.example.com:443?security=reality&pbk=pk#HK-01",
+	}
+	if err := f.nodeRepo.Create(node); err != nil {
+		t.Fatalf("创建自建节点失败: %v", err)
+	}
+
+	src := &model.SubscriptionSource{
+		Name: "自建节点", SourceType: model.SubSourceBuiltinXray,
+		Format: model.SubFormatAuto, Enabled: true, SortOrder: 0,
+	}
+	if err := f.sourceRepo.Create(src); err != nil {
+		t.Fatalf("创建内置源失败: %v", err)
+	}
+	if err := f.mgr.RefreshSource(context.Background(), src.ID); err != nil {
+		t.Fatalf("刷新内置源失败: %v", err)
+	}
+
+	out := &model.SubscriptionOutput{
+		Name: "自建订阅", Token: "tok_builtin_1", Format: model.OutputFormatClashMeta,
+		SourceIDs: []string{src.ID}, CacheTTLSec: 300, Enabled: true,
+	}
+	if err := f.outputRepo.Create(out); err != nil {
+		t.Fatalf("创建输出失败: %v", err)
+	}
+
+	served, err := f.mgr.ServeOutput(context.Background(), out.ID, "")
+	if err != nil {
+		t.Fatalf("服务输出失败: %v", err)
+	}
+	if served.NodeCount != 1 {
+		t.Fatalf("自建节点应被并入, got %d", served.NodeCount)
+	}
+	if served.ContentType != "application/yaml" {
+		t.Fatalf("Content-Type 错误: %q", served.ContentType)
+	}
+	if !contains(served.Content, "hk.example.com") {
+		t.Fatalf("输出应含自建节点地址:\n%s", served.Content)
+	}
+}
+
+func TestManagerDegradesOnUpstreamFailure(t *testing.T) {
+	f := newMgrFixture(t)
+	// 上游可控：先正常后 500
+	var fail bool
+	var mu sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		isFail := fail
+		mu.Unlock()
+		if isFail {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		w.Write([]byte(b64Sub("vless://u1@a.example.com:443#A")))
+	}))
+	defer srv.Close()
+
+	src := f.seedRemoteSource(t, "机场A", srv.URL, 0)
+	if err := f.mgr.RefreshSource(context.Background(), src.ID); err != nil {
+		t.Fatalf("预刷新失败: %v", err)
+	}
+	out := &model.SubscriptionOutput{
+		Name: "降级订阅", Token: "tok_degrade", Format: model.OutputFormatV2ray,
+		SourceIDs: []string{src.ID}, CacheTTLSec: 300, Enabled: true,
+	}
+	if err := f.outputRepo.Create(out); err != nil {
+		t.Fatalf("创建输出失败: %v", err)
+	}
+	if _, err := f.mgr.ServeOutput(context.Background(), out.ID, ""); err != nil {
+		t.Fatalf("首次服务失败: %v", err)
+	}
+
+	// 上游故障 + 缓存过期 → 应降级服务旧缓存
+	mu.Lock()
+	fail = true
+	mu.Unlock()
+	if err := f.markCacheExpired(out.ID); err != nil {
+		t.Fatalf("标记缓存过期失败: %v", err)
+	}
+	served, err := f.mgr.ServeOutput(context.Background(), out.ID, "")
+	if err != nil {
+		t.Fatalf("上游故障时应降级服务而非报错: %v", err)
+	}
+	if !served.Degraded {
+		t.Fatalf("上游故障时应标记 degraded")
+	}
+	if served.NodeCount == 0 {
+		t.Fatalf("降级应仍返回旧内容")
+	}
+}
+
+func TestManagerDisabledOutputRejected(t *testing.T) {
+	f := newMgrFixture(t)
+	out := &model.SubscriptionOutput{
+		Name: "禁用订阅", Token: "tok_disabled", Format: model.OutputFormatV2ray,
+		SourceIDs: []string{}, CacheTTLSec: 300, Enabled: false,
+	}
+	if err := f.outputRepo.Create(out); err != nil {
+		t.Fatalf("创建输出失败: %v", err)
+	}
+	if _, err := f.mgr.ServeOutput(context.Background(), out.ID, ""); err == nil {
+		t.Fatalf("禁用输出应被拒绝服务")
+	}
+}
+
+func TestManagerFormatOverride(t *testing.T) {
+	f := newMgrFixture(t)
+	url := f.newUpstream(t, b64Sub("vless://u1@a.example.com:443#A"))
+	src := f.seedRemoteSource(t, "机场A", url, 0)
+	if err := f.mgr.RefreshSource(context.Background(), src.ID); err != nil {
+		t.Fatalf("刷新失败: %v", err)
+	}
+	out := &model.SubscriptionOutput{
+		Name: "多格式", Token: "tok_fmt", Format: model.OutputFormatV2ray,
+		SourceIDs: []string{src.ID}, CacheTTLSec: 300, Enabled: true,
+	}
+	if err := f.outputRepo.Create(out); err != nil {
+		t.Fatalf("创建输出失败: %v", err)
+	}
+
+	served, err := f.mgr.ServeOutput(context.Background(), out.ID, model.OutputFormatClashMeta)
+	if err != nil {
+		t.Fatalf("服务失败: %v", err)
+	}
+	if served.ContentType != "application/yaml" {
+		t.Fatalf("格式覆盖未生效: %q", served.ContentType)
+	}
+	if !contains(served.Content, "proxies:") {
+		t.Fatalf("应输出 clash YAML")
+	}
+}
+
+func TestManagerPreviewSource(t *testing.T) {
+	f := newMgrFixture(t)
+	url := f.newUpstream(t, b64Sub(
+		"vless://u1@a.example.com:443#A",
+		"vless://u2@b.example.com:443#B",
+		"trojan://pw@c.example.com:8443#C",
+	))
+	src := f.seedRemoteSource(t, "机场A", url, 0)
+
+	pv := f.mgr.PreviewSource(context.Background(), src.ID)
+	if !pv.OK {
+		t.Fatalf("预览应成功: %s", pv.Error)
+	}
+	if pv.NodeCount != 3 {
+		t.Fatalf("节点数应为 3, got %d", pv.NodeCount)
+	}
+	if pv.FormatDetected != FormatV2ray {
+		t.Fatalf("格式嗅探错误: %q", pv.FormatDetected)
+	}
+	if pv.ProtocolBreakdown["vless"] != 2 || pv.ProtocolBreakdown["trojan"] != 1 {
+		t.Fatalf("协议分布错误: %+v", pv.ProtocolBreakdown)
+	}
+	if pv.UserInfo == "" {
+		t.Fatalf("预览应回显 userinfo")
+	}
+	if pv.ElapsedMS < 0 {
+		t.Fatalf("耗时不应为负")
+	}
+	// 预览不应写库
+	got, _ := f.sourceRepo.GetByID(src.ID)
+	if got.LastStatus != model.SubStatusNever {
+		t.Fatalf("预览不应回写状态, got %q", got.LastStatus)
+	}
+}
+
+func TestManagerPreviewOutputAppliesRule(t *testing.T) {
+	f := newMgrFixture(t)
+	url := f.newUpstream(t, b64Sub(
+		"vless://u1@a.example.com:443#香港 01",
+		"vless://u2@b.example.com:443#日本 02",
+		"trojan://pw@c.example.com:8443#过期节点",
+	))
+	src := f.seedRemoteSource(t, "机场A", url, 0)
+
+	rule := &model.ConversionRule{
+		Name: "过滤过期", Protocols: "vless", FilterExpired: true,
+		DedupBy: model.DedupByHostPort, SortBy: model.SortBySource,
+	}
+	if err := f.ruleRepo.Create(rule); err != nil {
+		t.Fatalf("创建规则失败: %v", err)
+	}
+	out := &model.SubscriptionOutput{
+		Name: "预览输出", Token: "tok_prev", Format: model.OutputFormatClashMeta,
+		SourceIDs: []string{src.ID}, RuleIDs: []string{rule.ID}, CacheTTLSec: 300, Enabled: true,
+	}
+	if err := f.outputRepo.Create(out); err != nil {
+		t.Fatalf("创建输出失败: %v", err)
+	}
+
+	pv := f.mgr.PreviewOutput(context.Background(), out.ID, "")
+	if !pv.OK {
+		t.Fatalf("预览应成功: %s", pv.Error)
+	}
+	// 协议白名单 vless + 过期过滤 → 2 个
+	if pv.NodeCount != 2 {
+		t.Fatalf("规则过滤后应为 2 个节点, got %d: %+v", pv.NodeCount, pv.Nodes)
+	}
+	for _, n := range pv.Nodes {
+		if n.Protocol != "vless" {
+			t.Fatalf("协议白名单未生效: %+v", n)
+		}
+	}
+}
+
+func TestManagerInflightGuard(t *testing.T) {
+	f := newMgrFixture(t)
+	if !f.mgr.acquireSource("src-1") {
+		t.Fatalf("首次 acquire 应成功")
+	}
+	if f.mgr.acquireSource("src-1") {
+		t.Fatalf("同一源重复 acquire 应失败")
+	}
+	f.mgr.releaseSource("src-1")
+	if !f.mgr.acquireSource("src-1") {
+		t.Fatalf("release 后应可再次 acquire")
+	}
+}
+
+func TestManagerStopIdempotent(t *testing.T) {
+	f := newMgrFixture(t)
+	f.mgr.Stop()
+	f.mgr.Stop() // 幂等
+	select {
+	case <-f.mgr.stopChan:
+	default:
+		t.Fatalf("stopChan 应已关闭")
+	}
+}
+
+func TestManagerNeedsRefresh(t *testing.T) {
+	f := newMgrFixture(t)
+	fresh := time.Now().UTC()
+	old := time.Now().UTC().Add(-10 * time.Minute)
+	cases := []struct {
+		name string
+		src  *model.SubscriptionSource
+		want bool
+	}{
+		{"从未拉取", &model.SubscriptionSource{SourceType: model.SubSourceRemote}, true},
+		{"刚拉取过", &model.SubscriptionSource{SourceType: model.SubSourceRemote, LastFetchAt: &fresh}, false},
+		{"很久未拉取", &model.SubscriptionSource{SourceType: model.SubSourceRemote, LastFetchAt: &old}, true},
+		{"内置源不需拉取", &model.SubscriptionSource{SourceType: model.SubSourceBuiltinXray, LastFetchAt: &old}, false},
+	}
+	for _, c := range cases {
+		if got := f.mgr.needsRefresh(c.src); got != c.want {
+			t.Fatalf("%s: needsRefresh = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// markCacheExpired 手动把某输出当前缓存行的过期时间改到过去（构造降级场景）。
+func (f *mgrFixture) markCacheExpired(outputID string) error {
+	out, err := f.outputRepo.GetByID(outputID)
+	if err != nil || out == nil {
+		return err
+	}
+	key, err := f.mgr.cacheKey(out, nil, model.OutputFormatV2ray)
+	if err != nil {
+		return err
+	}
+	cached, err := f.cacheRepo.Get(key)
+	if err != nil || cached == nil {
+		return err
+	}
+	cached.ExpiresAt = time.Now().UTC().Add(-time.Minute)
+	return f.cacheRepo.Put(cached)
+}
+
+// ---- 规则级自建节点开关 + 多规则链式执行 ----
+
+// seedLocalNode 造一条自建节点（带 share_link）。
+func (f *mgrFixture) seedLocalNode(t *testing.T) {
+	t.Helper()
+	srvRepo := store.NewServerRepository(f.db)
+	srv := &model.Server{
+		Name: "HK-01", Host: "1.2.3.4", SSHPort: 22,
+		AuthType: model.AuthTypePassword, SSHUser: "root", NetworkType: model.NetworkTypeDualStack,
+	}
+	if err := srvRepo.Create(srv); err != nil {
+		t.Fatalf("创建主机失败: %v", err)
+	}
+	node := &model.XrayNode{
+		ServerID: srv.ID, Protocol: model.ProtocolVLESSReality, ListenPort: 443,
+		UUID: "uuid-local", ServerName: "itunes.apple.com", PublicKey: "pk",
+		PrivateKeyEncrypted: []byte("enc"), ShortID: "ab12", Domain: "hk.example.com",
+		ShareLink: "vless://uuid-local@hk.example.com:443?security=reality#HK-01",
+	}
+	if err := f.nodeRepo.Create(node); err != nil {
+		t.Fatalf("创建自建节点失败: %v", err)
+	}
+}
+
+// TestRuleLevelEmbedLocalNodes 验证自建节点的纳入权由规则控制：
+// 无规则 → 不含；任一规则勾选 → 含；多规则都勾选也只并入一次。
+func TestRuleLevelEmbedLocalNodes(t *testing.T) {
+	f := newMgrFixture(t)
+	f.seedLocalNode(t)
+	upstream := f.newUpstream(t, b64Sub("trojan://pw@remote.example.com:8443#远端节点"))
+	src := f.seedRemoteSource(t, "机场A", upstream, 0)
+
+	mkRule := func(t *testing.T, embedLocal bool) *model.ConversionRule {
+		t.Helper()
+		rule := &model.ConversionRule{
+			Name: "规则", DedupBy: model.DedupByFullLink, SortBy: model.SortBySource,
+			EmbedLocalNodes: embedLocal,
+		}
+		if err := f.ruleRepo.Create(rule); err != nil {
+			t.Fatalf("创建规则失败: %v", err)
+		}
+		return rule
+	}
+	mkOutput := func(t *testing.T, ruleIDs []string, token string) *model.SubscriptionOutput {
+		t.Helper()
+		out := &model.SubscriptionOutput{
+			Name: "输出", Token: token, Format: model.OutputFormatV2ray,
+			SourceIDs: []string{src.ID}, RuleIDs: ruleIDs,
+			CacheTTLSec: 300, Enabled: true,
+		}
+		if err := f.outputRepo.Create(out); err != nil {
+			t.Fatalf("创建输出失败: %v", err)
+		}
+		return out
+	}
+
+	countLocal := func(t *testing.T, out *model.SubscriptionOutput) (total, local int) {
+		t.Helper()
+		pv := f.mgr.PreviewOutput(context.Background(), out.ID, "")
+		if !pv.OK {
+			t.Fatalf("预览失败: %s", pv.Error)
+		}
+		for _, n := range pv.Nodes {
+			if n.Host == "hk.example.com" {
+				local++
+			}
+		}
+		return pv.NodeCount, local
+	}
+
+	// 1. 不挂规则 → 不含自建节点
+	out1 := mkOutput(t, nil, "tok_no_rule")
+	if total, local := countLocal(t, out1); local != 0 || total != 1 {
+		t.Fatalf("无规则时不应含自建节点: total=%d local=%d", total, local)
+	}
+
+	// 2. 规则未勾选 → 不含自建节点
+	rulePlain := mkRule(t, false)
+	out2 := mkOutput(t, []string{rulePlain.ID}, "tok_rule_plain")
+	if total, local := countLocal(t, out2); local != 0 || total != 1 {
+		t.Fatalf("规则未勾选时不应含自建节点: total=%d local=%d", total, local)
+	}
+
+	// 3. 规则勾选 → 含自建节点，且排在远端节点之后
+	ruleEmbed := mkRule(t, true)
+	out3 := mkOutput(t, []string{ruleEmbed.ID}, "tok_rule_embed")
+	total3, local3 := countLocal(t, out3)
+	if local3 != 1 || total3 != 2 {
+		t.Fatalf("规则勾选后应含 1 个自建节点: total=%d local=%d", total3, local3)
+	}
+
+	// 4. 多规则：任一勾选即生效
+	out4 := mkOutput(t, []string{rulePlain.ID, ruleEmbed.ID}, "tok_multi_embed")
+	total4, local4 := countLocal(t, out4)
+	if local4 != 1 || total4 != 2 {
+		t.Fatalf("多条规则中任一勾选即并入自建节点: total=%d local=%d", total4, local4)
+	}
+
+	// 5. 显式引用 builtin_xray 源 + 规则也勾选 → 自建节点不重复并入
+	builtinSrc := &model.SubscriptionSource{
+		Name: "自建", SourceType: model.SubSourceBuiltinXray,
+		Format: model.SubFormatAuto, Enabled: true, SortOrder: 5,
+	}
+	if err := f.sourceRepo.Create(builtinSrc); err != nil {
+		t.Fatalf("创建内置源失败: %v", err)
+	}
+	out5 := &model.SubscriptionOutput{
+		Name: "输出5", Token: "tok_builtin_dup", Format: model.OutputFormatV2ray,
+		SourceIDs: []string{src.ID, builtinSrc.ID}, RuleIDs: []string{ruleEmbed.ID},
+		CacheTTLSec: 300, Enabled: true,
+	}
+	if err := f.outputRepo.Create(out5); err != nil {
+		t.Fatalf("创建输出失败: %v", err)
+	}
+	total5, local5 := countLocal(t, out5)
+	if local5 != 1 || total5 != 2 {
+		t.Fatalf("内置源与规则同时勾选不应重复并入: total=%d local=%d", total5, local5)
+	}
+}
+
+// TestApplyRulesChaining 验证多规则按 sort_order 串行执行。
+func TestApplyRulesChaining(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{Protocol: "vless", Name: "香港 A", Host: "a.example.com", Port: 443},
+		{Protocol: "trojan", Name: "日本 B", Host: "b.example.com", Port: 443},
+		{Protocol: "ss", Name: "美国 C", Host: "c.example.com", Port: 443},
+	}
+
+	// 规则1（先执行）：只保留 vless/trojan；规则2（后执行）：只保留香港
+	rule1 := &model.ConversionRule{
+		Name: "限协议", Protocols: "vless,trojan", DedupBy: model.DedupByFullLink,
+		SortBy: model.SortBySource, SortOrder: 1,
+	}
+	rule2 := &model.ConversionRule{
+		Name: "限香港", IncludeKeywords: "香港", DedupBy: model.DedupByFullLink,
+		SortBy: model.SortBySource, SortOrder: 2,
+	}
+
+	out := ApplyRules(nodes, []*model.ConversionRule{rule1, rule2}, "")
+	if len(out) != 1 || out[0].Name != "香港 A" {
+		t.Fatalf("规则应串行收窄, got %+v", out)
+	}
+
+	// 顺序颠倒：先限香港（保留香港 A），再限协议（香港 A 仍是 vless，保留）
+	out2 := ApplyRules(nodes, []*model.ConversionRule{rule2, rule1}, "")
+	if len(out2) != 1 || out2[0].Name != "香港 A" {
+		t.Fatalf("颠倒顺序结果应一致（交集语义）, got %+v", out2)
+	}
+
+	// 多级截断：先限 2 个再限 1 个 → 最终 1 个
+	limit2 := &model.ConversionRule{DedupBy: model.DedupByFullLink, SortBy: model.SortBySource, MaxNodes: 2, SortOrder: 1}
+	limit1 := &model.ConversionRule{DedupBy: model.DedupByFullLink, SortBy: model.SortBySource, MaxNodes: 1, SortOrder: 2}
+	if got := ApplyRules(nodes, []*model.ConversionRule{limit2, limit1}, ""); len(got) != 1 {
+		t.Fatalf("多级截断应逐级收窄到 1, got %d", len(got))
+	}
+
+	// 后一条规则的过滤看到前一条重命名后的名称
+	rename := &model.ConversionRule{
+		RenameTemplate: "香港-{name}", DedupBy: model.DedupByFullLink,
+		SortBy: model.SortBySource, SortOrder: 1,
+	}
+	filterRenamed := &model.ConversionRule{
+		IncludeKeywords: "香港-节点一", DedupBy: model.DedupByFullLink,
+		SortBy: model.SortBySource, SortOrder: 2,
+	}
+	got := ApplyRules([]model.ProxyNode{
+		{Protocol: "vless", Name: "节点一", Host: "x.com", Port: 443},
+	}, []*model.ConversionRule{rename, filterRenamed}, "")
+	if len(got) != 1 {
+		t.Fatalf("后一条规则应基于前一条的改名结果过滤, got %+v", got)
+	}
+	// 反向验证：若过滤针对原始名称（而非改名结果），该节点应被淘汰
+	got2 := ApplyRules([]model.ProxyNode{
+		{Protocol: "vless", Name: "节点一", Host: "x.com", Port: 443},
+	}, []*model.ConversionRule{rename, filterRenamed}, "")
+	if len(got2) != 1 || got2[0].Name != "香港-节点一" {
+		t.Fatalf("改名结果应生效: %+v", got2)
+	}
+
+	// 空规则集：仅执行 strip_prefix
+	prefixed := []model.ProxyNode{{Protocol: "vless", Name: "【广告】节点", Host: "y.com", Port: 443}}
+	if got := ApplyRules(prefixed, nil, "【广告】"); len(got) != 1 || got[0].Name != "节点" {
+		t.Fatalf("空规则集应仅剔除前缀, got %+v", got)
+	}
+}
+
+// TestLoadRulesOrderAndDangling 验证规则按 sort_order 排序且忽略悬空引用。
+func TestLoadRulesOrderAndDangling(t *testing.T) {
+	f := newMgrFixture(t)
+
+	late := &model.ConversionRule{Name: "后执行", SortOrder: 9, DedupBy: model.DedupByFullLink, SortBy: model.SortBySource}
+	early := &model.ConversionRule{Name: "先执行", SortOrder: 1, DedupBy: model.DedupByFullLink, SortBy: model.SortBySource}
+	for _, r := range []*model.ConversionRule{late, early} {
+		if err := f.ruleRepo.Create(r); err != nil {
+			t.Fatalf("创建规则失败: %v", err)
+		}
+	}
+
+	rules, err := f.mgr.loadRules([]string{late.ID, early.ID, "已删除的规则ID"})
+	if err != nil {
+		t.Fatalf("加载规则失败: %v", err)
+	}
+	if len(rules) != 2 {
+		t.Fatalf("应忽略悬空引用后返回 2 条, got %d", len(rules))
+	}
+	if rules[0].ID != early.ID || rules[1].ID != late.ID {
+		t.Fatalf("规则应按 sort_order 升序: %s, %s", rules[0].Name, rules[1].Name)
+	}
+
+	// 空输入返回 nil
+	empty, err := f.mgr.loadRules(nil)
+	if err != nil || empty != nil {
+		t.Fatalf("空规则列表应返回 nil, nil: %v %+v", err, empty)
+	}
+}

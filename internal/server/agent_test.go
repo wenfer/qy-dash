@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,7 +33,7 @@ func setupAgentTestServer(t *testing.T) (*Server, *store.ServerRepository) {
 		WebPass: "admin123",
 	}
 
-	srv := NewServer(cfg, serverRepo, nodeRepo, settingsRepo, crypto, probeManager)
+	srv := NewServer(cfg, db, serverRepo, nodeRepo, settingsRepo, crypto, probeManager)
 	return srv, serverRepo
 }
 
@@ -50,8 +51,19 @@ func TestAgentInstallScriptEndpoint(t *testing.T) {
 	}
 
 	body := rec.Body.String()
-	if !bytes.Contains([]byte(body), []byte("SERVER_URL=\"http://panel.test.com:2026\"")) {
-		t.Errorf("script does not contain expected server url: %s", body)
+	// 脚本必须是静态的：不含服务端地址与 Agent 密钥，两者一律经命令行参数传入。
+	// 该端点在 auth 白名单中是公开的，任何人 curl 一次就能拿到正文。
+	if strings.Contains(body, "panel.test.com") {
+		t.Errorf("公开脚本不得内嵌服务端地址（Host 头注入 → RCE）")
+	}
+	if strings.Contains(body, srv.getAgentSecret()) {
+		t.Errorf("公开脚本不得内嵌 Agent 密钥")
+	}
+	if !strings.Contains(body, `SERVER_URL=""`) || !strings.Contains(body, `AGENT_SECRET=""`) {
+		t.Errorf("脚本应保留由命令行填充的空默认值: %s", body[:min(400, len(body))])
+	}
+	if !bytes.Contains([]byte(body), []byte("--secret|--token")) {
+		t.Errorf("script should accept --secret from CLI")
 	}
 	if !bytes.Contains([]byte(body), []byte("qy-agent")) {
 		t.Errorf("script does not mention qy-agent")
@@ -179,7 +191,8 @@ func TestAgentHeartbeatForRegisteredNode(t *testing.T) {
 	}
 	_ = serverRepo.Create(existingNode)
 
-	// 1. Unregistered stranger node with wrong secret -> REJECTED (HTTP 400)
+	// 1. Unregistered stranger node with wrong secret -> REJECTED (HTTP 401)
+	//密钥错误属于鉴权失败，必须是 401 而非 400，否则运维无法与「数据不合法」区分
 	unregisteredReport := model.AgentReport{
 		ClientID: "stranger-node-999",
 		Secret:   "wrong-secret",
@@ -193,14 +206,14 @@ func TestAgentHeartbeatForRegisteredNode(t *testing.T) {
 	w1 := httptest.NewRecorder()
 	srv.Router().ServeHTTP(w1, r1)
 
-	if w1.Code != http.StatusBadRequest {
-		t.Fatalf("expected unregistered node with wrong secret to fail with 400, got %d", w1.Code)
+	if w1.Code != http.StatusUnauthorized {
+		t.Fatalf("expected unregistered node with wrong secret to fail with 401, got %d", w1.Code)
 	}
 
-	// 2. Pre-registered node heartbeat -> MUST BE ACCEPTED (HTTP 200) even if secret differs
+	// 2. 已注册节点上报：密钥正确 → 接受 (HTTP 200)
 	registeredReport := model.AgentReport{
 		ClientID: "pre-registered-node-01",
-		Secret:   "old-registered-secret",
+		Secret:   "test-agent-secret",
 		Stats: &model.ProbeStats{
 			HostName:   "existing-host",
 			CPUPercent: 42.0,
@@ -213,11 +226,46 @@ func TestAgentHeartbeatForRegisteredNode(t *testing.T) {
 	srv.Router().ServeHTTP(w2, r2)
 
 	if w2.Code != http.StatusOK {
-		t.Fatalf("expected registered node heartbeat to be accepted with 200, got %d: %s", w2.Code, w2.Body.String())
+		t.Fatalf("已注册节点携带正确密钥应被接受, got %d: %s", w2.Code, w2.Body.String())
 	}
 
 	stats := srv.probeManager.GetStats("pre-registered-node-01")
 	if stats == nil || stats.CPUPercent != 42.0 {
 		t.Fatalf("expected stats to be updated for registered node, got %+v", stats)
+	}
+
+	// 3. 已注册节点上报但密钥错误 → 必须拒绝。
+	// 该接口在 auth 白名单中是公开的，若已注册节点免校验，任意人拿到 client_id
+	// 即可冒名上报并改写 servers.Host / DetectedIPv4（进而影响 DDNS 与 SSH 目标）。
+	// 历史实现曾把「已注册即放行」写成契约，现已收紧为密钥必须匹配。
+	spoofedReport := model.AgentReport{
+		ClientID: "pre-registered-node-01",
+		Secret:   "wrong-secret",
+		IPv4:     "6.6.6.6",
+		Stats: &model.ProbeStats{
+			HostName:   "rogue-host",
+			CPUPercent: 99.0,
+		},
+	}
+	p3, _ := json.Marshal(spoofedReport)
+	r3 := httptest.NewRequest(http.MethodPost, "/api/v1/agent/report", bytes.NewReader(p3))
+	r3.Header.Set("Content-Type", "application/json")
+	w3 := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w3, r3)
+
+	if w3.Code != http.StatusUnauthorized {
+		t.Fatalf("已注册节点使用错误密钥应返回 401，却返回了 %d", w3.Code)
+	}
+
+	// 拒绝后不得污染原有状态
+	afterSpoof, err := serverRepo.GetByID("pre-registered-node-01")
+	if err != nil || afterSpoof == nil {
+		t.Fatalf("读取节点失败: %v", err)
+	}
+	if afterSpoof.Host == "6.6.6.6" || afterSpoof.DetectedIPv4 == "6.6.6.6" {
+		t.Fatalf("伪造上报污染了节点数据: host=%q ipv4=%q", afterSpoof.Host, afterSpoof.DetectedIPv4)
+	}
+	if afterSpoof.Name != "Existing Node" {
+		t.Fatalf("伪造上报改写了节点名称: %q", afterSpoof.Name)
 	}
 }

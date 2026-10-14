@@ -26,14 +26,53 @@ type prevSample struct {
 	txBytes   uint64
 }
 
+// staticInfo 是开机后就不会再变化的机器信息。
+//
+// 这些字段此前每 3 秒（心跳间隔）都重新读一遍文件：/proc/cpuinfo 在
+// 64 核机器上约 100KB，/etc/os-release 与内核版本则是纯静态。
+// 单个 Agent 每秒因此产生约 33KB 的无效 I/O，而机器重装之前
+// 这些值不可能改变。
+type staticInfo struct {
+	hostName string
+	os       string
+	kernel   string
+	cpuModel string
+}
+
+// xrayProbeInterval 是「已知 xray 进程不存在」时，重新完整探测的最小间隔。
+//
+// 快路径（已知 PID 仍存活）不受它限制，每 3 秒只读一个 comm 文件。
+// 负缓存只覆盖 xray 已经停掉的情况：此时若仍每 3 秒 fork 两次服务管理器
+// 并全量扫 /proc，是一台完全空闲的机器上最没必要的开销。
+const xrayProbeInterval = 15 * time.Second
+
 // Collector collects system resources natively on the VPS
 type Collector struct {
 	mu         sync.Mutex
 	prevSample *prevSample
+
+	// 静态信息只采集一次。
+	staticOnce sync.Once
+	static     staticInfo
+
+	// xray 运行状态探测。
+	xrayMu         sync.Mutex
+	xrayPID        int       // 已确认存活的 xray 进程号，0 表示未知
+	xrayRunning    bool      // 上一次完整探测的结论
+	xrayLastProbe  time.Time // 上一次完整探测的时间
+	xrayProbedOnce bool
+
+	// 以下为可替换的外部依赖，仅测试使用。
+	procRoot      string
+	osReleasePath string
+	runCmd        func(name string, args ...string) ([]byte, error)
 }
 
 func NewCollector() *Collector {
-	return &Collector{}
+	return &Collector{
+		procRoot:      "/proc",
+		osReleasePath: "/etc/os-release",
+	}
 }
 
 // Collect gathers real-time system metrics
@@ -45,53 +84,103 @@ func (c *Collector) Collect(serverID string) *model.ProbeStats {
 		SSHReachable: true, // Agent is running locally on the VPS
 	}
 
-	// 1. Basic System & Hardware Info
-	stats.HostName, _ = os.Hostname()
-	stats.Arch = runtime.GOARCH
-	stats.CPUCores = runtime.NumCPU()
-
-	c.collectOSInfo(stats)
+	c.collectStatic(stats)
 	c.collectUptime(stats)
 	c.collectLoadAvg(stats)
-	c.collectCPUInfo(stats)
+	c.collectCPUUsage(stats)
 	c.collectMemory(stats)
 	c.collectDisk(stats)
 	c.collectNetwork(stats, now)
 	c.collectTCPConns(stats)
-	c.collectXrayStatus(stats)
+	stats.XrayActive = c.xrayActive()
 
 	return stats
 }
 
-func (c *Collector) collectOSInfo(stats *model.ProbeStats) {
-	// Try /etc/os-release
-	if data, err := os.ReadFile("/etc/os-release"); err == nil {
+// procPath 把 /proc 下的相对路径解析成绝对路径。
+// 走 procRoot 字段而非硬编码，是为了让测试能指向临时目录。
+func (c *Collector) procPath(rel string) string {
+	return filepath.Join(c.procRoot, rel)
+}
+
+// run 执行外部命令。nil 时退回 os/exec。
+func (c *Collector) run(name string, args ...string) ([]byte, error) {
+	if c.runCmd != nil {
+		return c.runCmd(name, args...)
+	}
+	return exec.Command(name, args...).Output()
+}
+
+// collectStatic 填充开机后恒定的字段（主机名、系统、内核、CPU 型号）。
+func (c *Collector) collectStatic(stats *model.ProbeStats) {
+	c.staticOnce.Do(func() {
+		hostName, _ := os.Hostname()
+		c.static = staticInfo{
+			hostName: hostName,
+			os:       c.readOSRelease(),
+			kernel:   c.readKernelVersion(),
+			cpuModel: c.readCPUModel(),
+		}
+	})
+
+	stats.HostName = c.static.hostName
+	stats.Arch = runtime.GOARCH
+	stats.CPUCores = runtime.NumCPU()
+	stats.OS = c.static.os
+	stats.Kernel = c.static.kernel
+	stats.CPUModel = c.static.cpuModel
+}
+
+func (c *Collector) readOSRelease() string {
+	name := ""
+	if data, err := os.ReadFile(c.osReleasePath); err == nil {
 		scanner := bufio.NewScanner(bytes.NewReader(data))
 		for scanner.Scan() {
 			line := scanner.Text()
 			if strings.HasPrefix(line, "PRETTY_NAME=") {
-				stats.OS = strings.Trim(strings.TrimPrefix(line, "PRETTY_NAME="), `"`)
+				name = strings.Trim(strings.TrimPrefix(line, "PRETTY_NAME="), `"`)
 				break
 			}
-			if stats.OS == "" && strings.HasPrefix(line, "NAME=") {
-				stats.OS = strings.Trim(strings.TrimPrefix(line, "NAME="), `"`)
+			if name == "" && strings.HasPrefix(line, "NAME=") {
+				name = strings.Trim(strings.TrimPrefix(line, "NAME="), `"`)
 			}
 		}
 	}
-	if stats.OS == "" {
-		stats.OS = runtime.GOOS
+	if name == "" {
+		return runtime.GOOS
 	}
+	return name
+}
 
-	// Kernel version
-	if data, err := os.ReadFile("/proc/sys/kernel/osrelease"); err == nil {
-		stats.Kernel = strings.TrimSpace(string(data))
-	} else {
-		stats.Kernel = runtime.Version()
+func (c *Collector) readKernelVersion() string {
+	if data, err := os.ReadFile(c.procPath("sys/kernel/osrelease")); err == nil {
+		return strings.TrimSpace(string(data))
 	}
+	return runtime.Version()
+}
+
+// readCPUModel 取 /proc/cpuinfo 里第一条型号描述。
+//
+// 只取第一条匹配行，却为此付出整份文件的读取代价（64 核约 100KB）——
+// 现已改为只随静态信息读一次。
+func (c *Collector) readCPUModel() string {
+	if data, err := os.ReadFile(c.procPath("cpuinfo")); err == nil {
+		scanner := bufio.NewScanner(bytes.NewReader(data))
+		for scanner.Scan() {
+			line := scanner.Text()
+			if strings.HasPrefix(line, "model name") || strings.HasPrefix(line, "Hardware") {
+				parts := strings.SplitN(line, ":", 2)
+				if len(parts) == 2 {
+					return strings.TrimSpace(parts[1])
+				}
+			}
+		}
+	}
+	return fmt.Sprintf("%d Cores", runtime.NumCPU())
 }
 
 func (c *Collector) collectUptime(stats *model.ProbeStats) {
-	if data, err := os.ReadFile("/proc/uptime"); err == nil {
+	if data, err := os.ReadFile(c.procPath("uptime")); err == nil {
 		parts := strings.Fields(string(data))
 		if len(parts) > 0 {
 			if secs, err := strconv.ParseFloat(parts[0], 64); err == nil {
@@ -102,7 +191,7 @@ func (c *Collector) collectUptime(stats *model.ProbeStats) {
 }
 
 func (c *Collector) collectLoadAvg(stats *model.ProbeStats) {
-	if data, err := os.ReadFile("/proc/loadavg"); err == nil {
+	if data, err := os.ReadFile(c.procPath("loadavg")); err == nil {
 		fields := strings.Fields(string(data))
 		if len(fields) >= 3 {
 			stats.Load1, _ = strconv.ParseFloat(fields[0], 64)
@@ -112,66 +201,52 @@ func (c *Collector) collectLoadAvg(stats *model.ProbeStats) {
 	}
 }
 
-func (c *Collector) collectCPUInfo(stats *model.ProbeStats) {
-	// CPU Model Name
-	if data, err := os.ReadFile("/proc/cpuinfo"); err == nil {
-		scanner := bufio.NewScanner(bytes.NewReader(data))
-		for scanner.Scan() {
-			line := scanner.Text()
-			if strings.HasPrefix(line, "model name") || strings.HasPrefix(line, "Hardware") {
-				parts := strings.SplitN(line, ":", 2)
-				if len(parts) == 2 {
-					stats.CPUModel = strings.TrimSpace(parts[1])
-					break
+// collectCPUUsage 从 /proc/stat 的累计计数算两次采样之间的利用率。
+// /proc/stat 每次心跳都在变，必须重读，因此与静态信息分开。
+func (c *Collector) collectCPUUsage(stats *model.ProbeStats) {
+	data, err := os.ReadFile(c.procPath("stat"))
+	if err != nil {
+		return
+	}
+	scanner := bufio.NewScanner(bytes.NewReader(data))
+	for scanner.Scan() {
+		line := scanner.Text()
+		if !strings.HasPrefix(line, "cpu ") {
+			continue
+		}
+		fields := strings.Fields(line)[1:]
+		if len(fields) >= 4 {
+			var total uint64
+			var idle uint64
+			for i, f := range fields {
+				val, _ := strconv.ParseUint(f, 10, 64)
+				total += val
+				if i == 3 { // idle field
+					idle = val
 				}
 			}
-		}
-	}
-	if stats.CPUModel == "" {
-		stats.CPUModel = fmt.Sprintf("%d Cores", stats.CPUCores)
-	}
 
-	// CPU Utilization from /proc/stat
-	if data, err := os.ReadFile("/proc/stat"); err == nil {
-		scanner := bufio.NewScanner(bytes.NewReader(data))
-		for scanner.Scan() {
-			line := scanner.Text()
-			if strings.HasPrefix(line, "cpu ") {
-				fields := strings.Fields(line)[1:]
-				if len(fields) >= 4 {
-					var total uint64
-					var idle uint64
-					for i, f := range fields {
-						val, _ := strconv.ParseUint(f, 10, 64)
-						total += val
-						if i == 3 { // idle field
-							idle = val
-						}
-					}
-
-					c.mu.Lock()
-					if c.prevSample != nil && c.prevSample.cpuTotal > 0 && total > c.prevSample.cpuTotal {
-						deltaTotal := total - c.prevSample.cpuTotal
-						deltaIdle := idle - c.prevSample.cpuIdle
-						if deltaTotal > 0 && deltaTotal >= deltaIdle {
-							stats.CPUPercent = float64(deltaTotal-deltaIdle) / float64(deltaTotal) * 100.0
-						}
-					}
-					if c.prevSample == nil {
-						c.prevSample = &prevSample{}
-					}
-					c.prevSample.cpuIdle = idle
-					c.prevSample.cpuTotal = total
-					c.mu.Unlock()
+			c.mu.Lock()
+			if c.prevSample != nil && c.prevSample.cpuTotal > 0 && total > c.prevSample.cpuTotal {
+				deltaTotal := total - c.prevSample.cpuTotal
+				deltaIdle := idle - c.prevSample.cpuIdle
+				if deltaTotal > 0 && deltaTotal >= deltaIdle {
+					stats.CPUPercent = float64(deltaTotal-deltaIdle) / float64(deltaTotal) * 100.0
 				}
-				break
 			}
+			if c.prevSample == nil {
+				c.prevSample = &prevSample{}
+			}
+			c.prevSample.cpuIdle = idle
+			c.prevSample.cpuTotal = total
+			c.mu.Unlock()
 		}
+		break
 	}
 }
 
 func (c *Collector) collectMemory(stats *model.ProbeStats) {
-	data, err := os.ReadFile("/proc/meminfo")
+	data, err := os.ReadFile(c.procPath("meminfo"))
 	if err != nil {
 		return
 	}
@@ -240,7 +315,7 @@ func (c *Collector) collectDisk(stats *model.ProbeStats) {
 }
 
 func (c *Collector) collectNetwork(stats *model.ProbeStats, now time.Time) {
-	data, err := os.ReadFile("/proc/net/dev")
+	data, err := os.ReadFile(c.procPath("net/dev"))
 	if err != nil {
 		return
 	}
@@ -295,8 +370,8 @@ func (c *Collector) collectNetwork(stats *model.ProbeStats, now time.Time) {
 
 func (c *Collector) collectTCPConns(stats *model.ProbeStats) {
 	count := 0
-	for _, path := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
-		if data, err := os.ReadFile(path); err == nil {
+	for _, name := range []string{"tcp", "tcp6"} {
+		if data, err := os.ReadFile(c.procPath(filepath.Join("net", name))); err == nil {
 			lines := strings.Split(strings.TrimSpace(string(data)), "\n")
 			if len(lines) > 1 {
 				count += len(lines) - 1 // minus header line
@@ -306,39 +381,99 @@ func (c *Collector) collectTCPConns(stats *model.ProbeStats) {
 	stats.TCPConnCount = count
 }
 
-func (c *Collector) collectXrayStatus(stats *model.ProbeStats) {
-	// 1. Check systemctl is-active xray (Systemd)
-	if out, err := exec.Command("systemctl", "is-active", "xray").Output(); err == nil {
-		if strings.TrimSpace(string(out)) == "active" {
-			stats.XrayActive = true
-			return
+// xrayActive 判断 xray 是否在运行。
+//
+// 探测顺序按「代价从低到高」排列，与原实现（先 systemctl 后 /proc）相反：
+//  1. 快路径：已知 PID 的进程仍存在 → 读一个 comm 文件即返回，不 fork；
+//  2. 全量扫 /proc 找 comm=xray 的进程 → 找到则记住 PID；
+//  3. 都失败才 fork systemctl / rc-service。
+//
+// 第 1 步让「xray 正在运行」这一常态退化成一次 4 字节的读操作，
+// 这是 Agent 在绝大多数时间所处的状态。
+//
+// 三种判据的并集与原实现一致，只是顺序不同；systemctl 在容器 /
+// 无 init 环境下不可靠，而 /proc 是内核直接提供的真实进程视图。
+func (c *Collector) xrayActive() bool {
+	c.xrayMu.Lock()
+	defer c.xrayMu.Unlock()
+
+	// 快路径：已知的 xray 进程还活着吗。
+	if c.xrayPID > 0 {
+		if c.procComm(c.xrayPID) == "xray" {
+			return true
 		}
+		// 进程没了（退出、重启，或 PID 被别的程序复用）。
+		// 这本身就是一次**状态变更**——上一轮的结论已经不可信，
+		// 必须立即重新完整探测，不能拿负缓存糊弄过去。
+		c.xrayPID = 0
+		return c.probeXrayLocked()
 	}
 
-	// 2. Check rc-service xray status (OpenRC on Alpine Linux)
-	if err := exec.Command("rc-service", "xray", "status").Run(); err == nil {
-		stats.XrayActive = true
-		return
+	// 没有已知 PID，且上一轮已确认未运行、还没到重试时间。
+	// 此时机器上确实没有 xray，是纯负缓存，省下的正是那两次 fork。
+	if c.xrayProbedOnce && !c.xrayRunning && time.Since(c.xrayLastProbe) < xrayProbeInterval {
+		return false
 	}
+	return c.probeXrayLocked()
+}
 
-	// 3. Fallback: check /proc cmdline or comm
-	entries, err := os.ReadDir("/proc")
+// probeXrayLocked 执行一次完整探测。调用方必须持有 xrayMu。
+func (c *Collector) probeXrayLocked() bool {
+	c.xrayProbedOnce = true
+	c.xrayLastProbe = time.Now()
+
+	active := c.probeXrayViaProc() || c.probeXrayViaServiceManager()
+	c.xrayRunning = active
+	return active
+}
+
+// probeXrayViaProc 全量扫描 /proc 查找 comm 为 xray 的进程。
+// 找到时记住 PID，供后续心跳走快路径。
+func (c *Collector) probeXrayViaProc() bool {
+	entries, err := os.ReadDir(c.procRoot)
 	if err != nil {
-		return
+		return false
 	}
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
 		}
 		name := entry.Name()
-		if len(name) > 0 && name[0] >= '0' && name[0] <= '9' {
-			comm, err := os.ReadFile(filepath.Join("/proc", name, "comm"))
-			if err == nil && strings.TrimSpace(string(comm)) == "xray" {
-				stats.XrayActive = true
-				return
-			}
+		if len(name) == 0 || name[0] < '0' || name[0] > '9' {
+			continue
+		}
+		pid, err := strconv.Atoi(name)
+		if err != nil {
+			continue
+		}
+		if c.procComm(pid) == "xray" {
+			c.xrayPID = pid
+			return true
 		}
 	}
+	return false
+}
+
+// probeXrayViaServiceManager 兜底问服务管理器。
+// 这是三种判据里最贵的（两次 fork），只在 /proc 找不到进程时才走。
+func (c *Collector) probeXrayViaServiceManager() bool {
+	if out, err := c.run("systemctl", "is-active", "xray"); err == nil {
+		if strings.TrimSpace(string(out)) == "active" {
+			return true
+		}
+	}
+	if _, err := c.run("rc-service", "xray", "status"); err == nil {
+		return true
+	}
+	return false
+}
+
+func (c *Collector) procComm(pid int) string {
+	data, err := os.ReadFile(c.procPath(filepath.Join(strconv.Itoa(pid), "comm")))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(data))
 }
 
 // MeasurePingLatency performs a fast TCP handshake to target server to measure latency

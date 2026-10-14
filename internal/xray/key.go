@@ -36,13 +36,16 @@ func GenerateRealityKeyPair() (*RealityKeyPair, error) {
 	}, nil
 }
 
-// GenerateShortID generates an 8-character hex string for Reality shortId
-func GenerateShortID() string {
-	bytes := make([]byte, 4)
-	if _, err := io.ReadFull(rand.Reader, bytes); err != nil {
-		return "1234abcd"
+// GenerateShortID 生成 8 位十六进制 Reality shortId。
+//
+// 熵源失败时返回错误而**不是**回退到固定常量：所有节点共用同一个 shortId
+// 会显著削弱 REALITY 的抗枚举能力，静默降级比显式失败危险得多。
+func GenerateShortID() (string, error) {
+	b := make([]byte, 4)
+	if _, err := io.ReadFull(rand.Reader, b); err != nil {
+		return "", fmt.Errorf("生成 Reality shortId 失败: %w", err)
 	}
-	return hex.EncodeToString(bytes)
+	return hex.EncodeToString(b), nil
 }
 
 // GenerateUUID generates a standard RFC4122 UUID v4
@@ -82,4 +85,3 @@ func DerivePublicKeyFromPrivate(privB64 string) (string, error) {
 
 	return base64.RawURLEncoding.EncodeToString(privKey.PublicKey().Bytes()), nil
 }
-

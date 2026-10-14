@@ -1,7 +1,30 @@
-import React, { useState, useEffect } from 'react';
-import { CloudflareConfig, CloudflareTokenVerifyResult } from '../types';
-import { X, CheckCircle2, AlertCircle, ShieldCheck, Loader2, Globe, Check } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  CloudflareConfig,
+  CloudflareTokenVerifyResult,
+  DDNSStatus,
+  DDNSSyncResult,
+} from '../types';
+import {
+  X,
+  CheckCircle2,
+  AlertCircle,
+  ShieldCheck,
+  Loader2,
+  Globe,
+  Check,
+  RefreshCw,
+} from 'lucide-react';
 import { apiFetch } from '../utils/api';
+
+/** 巡检间隔可选项（秒）。值受后端 min/max 约束。 */
+const INTERVAL_OPTIONS = [
+  { value: 30, label: '30 秒' },
+  { value: 60, label: '1 分钟' },
+  { value: 300, label: '5 分钟' },
+  { value: 900, label: '15 分钟' },
+  { value: 3600, label: '1 小时' },
+];
 
 interface CloudflareModalProps {
   isOpen: boolean;
@@ -26,6 +49,34 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
     null
   );
 
+  // IP 自动维护 (DDNS)
+  const [ddnsStatus, setDdnsStatus] = useState<DDNSStatus | null>(null);
+  const [ddnsEnabled, setDdnsEnabled] = useState(false);
+  const [ddnsInterval, setDdnsInterval] = useState(30);
+  const [ddnsLoading, setDdnsLoading] = useState(false);
+  const [syncingNow, setSyncingNow] = useState(false);
+  const [ddnsSyncMsg, setDdnsSyncMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(
+    null
+  );
+
+  const loadDdnsStatus = useCallback(async () => {
+    try {
+      const res = await apiFetch('/api/v1/ddns');
+      const data: DDNSStatus = await res.json();
+      setDdnsStatus(data);
+      setDdnsEnabled(data.enabled);
+      setDdnsInterval(data.interval || 30);
+    } catch {
+      // 状态读取失败不应阻断 Cloudflare 配置本身，静默降级即可
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      void loadDdnsStatus();
+    }
+  }, [isOpen, loadDdnsStatus]);
+
   useEffect(() => {
     if (initialConfig) {
       setToken(initialConfig.api_token || '');
@@ -38,9 +89,59 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
     }
     setVerifyResult(null);
     setStatusMsg(null);
+    setDdnsSyncMsg(null);
   }, [initialConfig, isOpen]);
 
   if (!isOpen) return null;
+
+  const persistDdns = async (enabled: boolean, interval: number) => {
+    setDdnsLoading(true);
+    setDdnsSyncMsg(null);
+    try {
+      await apiFetch('/api/v1/ddns', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled, interval }),
+      });
+      setDdnsEnabled(enabled);
+      await loadDdnsStatus();
+      setDdnsSyncMsg({
+        type: 'success',
+        text: enabled ? 'IP 自动维护已开启，将持续跟踪节点 IP 变化' : 'IP 自动维护已关闭',
+      });
+    } catch (err: any) {
+      setDdnsSyncMsg({ type: 'error', text: err.message || '保存自动维护设置失败' });
+      // 回滚开关，避免 UI 与后端状态不一致
+      await loadDdnsStatus();
+    } finally {
+      setDdnsLoading(false);
+    }
+  };
+
+  const handleToggleDDNS = () => {
+    void persistDdns(!ddnsEnabled, ddnsInterval);
+  };
+
+  const handleSyncNow = async () => {
+    setSyncingNow(true);
+    setDdnsSyncMsg(null);
+    try {
+      const res = await apiFetch('/api/v1/ddns/sync', { method: 'POST' });
+      const data: DDNSSyncResult = await res.json();
+      const changed = data.changed ?? 0;
+      const failed = data.failed ?? 0;
+      const checked = data.checked ?? 0;
+      setDdnsSyncMsg({
+        type: failed > 0 ? 'error' : 'success',
+        text: `巡检 ${checked} 个节点，更新 ${changed} 个${failed > 0 ? `，失败 ${failed} 个` : ''}`,
+      });
+      await loadDdnsStatus();
+    } catch (err: any) {
+      setDdnsSyncMsg({ type: 'error', text: err.message || '同步失败' });
+    } finally {
+      setSyncingNow(false);
+    }
+  };
 
   const handleVerify = async () => {
     const targetToken = token.trim();
@@ -345,6 +446,111 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
             <p className="text-[10px] text-slate-500 mt-1">
               若 Token 仅具备 DNS 编辑而未开放全局区域读取权限，可在此直接填入对应域名的 Zone ID
             </p>
+          </div>
+
+          {/* IP 自动维护 (DDNS) */}
+          <div className="pt-3 border-t border-slate-800">
+            <div className="flex items-center justify-between mb-2">
+              <div>
+                <div className="text-slate-300 font-medium flex items-center gap-1.5">
+                  <RefreshCw size={13} className={ddnsEnabled ? 'text-emerald-400' : 'text-slate-500'} />
+                  <span>IP 自动维护</span>
+                </div>
+                <p className="text-[10px] text-slate-500 mt-0.5">
+                  VPS / 容器更换公网 IP 后，自动改写 Cloudflare 解析记录
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={ddnsEnabled}
+                disabled={ddnsLoading || saving}
+                onClick={handleToggleDDNS}
+                className={`relative w-11 h-6 rounded-full transition-colors shrink-0 cursor-pointer disabled:opacity-50 ${
+                  ddnsEnabled ? 'bg-emerald-500' : 'bg-slate-700'
+                }`}
+                title={ddnsEnabled ? '点击关闭自动维护' : '点击开启自动维护'}
+              >
+                <span
+                  className={`absolute top-0.5 w-5 h-5 bg-white rounded-full transition-[left] ${
+                    ddnsEnabled ? 'left-[22px]' : 'left-0.5'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {ddnsStatus && (
+              <div className="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-2.5 text-[11px]">
+                <div className="flex items-center justify-between text-slate-400">
+                  <span>纳入维护的节点</span>
+                  <span className="font-mono text-slate-200">
+                    {ddnsStatus.managed_nodes} 个
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-slate-400">
+                  <span>巡检间隔</span>
+                  <select
+                    value={ddnsInterval}
+                    onChange={(e) => setDdnsInterval(Number(e.target.value))}
+                    disabled={!ddnsEnabled || ddnsLoading}
+                    className="bg-slate-900 border border-slate-800 rounded px-2 py-0.5 text-slate-200 font-mono text-[11px] focus:outline-none focus:border-sky-500 disabled:opacity-50 cursor-pointer"
+                  >
+                    {INTERVAL_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-between text-slate-400">
+                  <span>上次巡检</span>
+                  <span className="font-mono text-slate-300">
+                    {ddnsStatus.last_sync_at
+                      ? new Date(ddnsStatus.last_sync_at).toLocaleString('zh-CN')
+                      : '尚未执行'}
+                  </span>
+                </div>
+
+                {ddnsStatus.last_result && (
+                  <div className="pt-2 border-t border-slate-800/80 text-slate-400 leading-relaxed">
+                    {ddnsStatus.last_result}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleSyncNow}
+                  disabled={syncingNow || ddnsLoading}
+                  className="w-full inline-flex items-center justify-center space-x-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 hover:text-sky-300 disabled:opacity-50 transition border border-slate-700/80 cursor-pointer"
+                >
+                  {syncingNow ? (
+                    <>
+                      <Loader2 size={12} className="animate-spin shrink-0" />
+                      <span>正在校验并同步...</span>
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw size={12} className="shrink-0" />
+                      <span>立即巡检全部节点</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+
+            {ddnsSyncMsg && (
+              <div
+                className={`mt-2 text-[11px] px-3 py-2 rounded-lg border ${
+                  ddnsSyncMsg.type === 'success'
+                    ? 'bg-emerald-950/30 border-emerald-900/60 text-emerald-300'
+                    : 'bg-rose-950/30 border-rose-900/60 text-rose-300'
+                }`}
+              >
+                {ddnsSyncMsg.text}
+              </div>
+            )}
           </div>
 
           {/* Modal Actions */}

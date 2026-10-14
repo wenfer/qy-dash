@@ -6,3 +6,16 @@ bin/
 master.key
 node_modules/
 web/node_modules/
+
+# 内部研发文档：含安全缺陷细节、攻击面描述与线上环境信息，不随仓库分发。
+# docs/VERSIONING.md 是发版规范，需要提交，故在此逐个排除而非忽略整个目录。
+docs/CODE_REVIEW_*.md
+docs/FIX_IMPLEMENTATION_GUIDE.md
+docs/SUBSCRIPTION_CONVERSION.md
+docs/UPGRADE_*.md
+
+# 一次性本地验证工具（含大量伪造凭据样本，不进生产构建）
+cmd/subverify/
+
+# AI 助手的会话记忆与工作记录，不随仓库分发
+.workbuddy/

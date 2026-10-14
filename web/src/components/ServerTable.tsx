@@ -16,15 +16,11 @@ import {
   Edit2,
   Trash2,
   SquareTerminal,
-  Settings,
   Plus,
   FileCode,
-  Search,
   Copy,
   Check,
   ArrowUpCircle,
-  Globe,
-  Activity,
   SlidersHorizontal,
   FileText,
   Zap,
@@ -46,6 +42,8 @@ interface ServerTableProps {
   onProbeXray?: (item: ServerWithStats) => void;
   onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'deploy' | 'agent' | 'system') => void;
   onOpenDrawer: (item: ServerWithStats) => void;
+  /** serverID currently being torn down; its delete button shows a spinner. */
+  purgingId?: string | null;
 }
 
 export const ServerTable: React.FC<ServerTableProps> = ({
@@ -64,6 +62,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   onProbeXray,
   onOpenLogs,
   onOpenDrawer,
+  purgingId,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -79,16 +78,16 @@ export const ServerTable: React.FC<ServerTableProps> = ({
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-950/80 border-b border-slate-800/80 text-slate-400 font-medium">
             <tr>
-              <th className="py-3 px-4">节点别名</th>
-              <th className="py-3 px-4">主机地址</th>
-              <th className="py-3 px-4">网络栈</th>
-              <th className="py-3 px-4">系统/架构</th>
-              <th className="py-3 px-4">网络延迟</th>
-              <th className="py-3 px-4">CPU</th>
-              <th className="py-3 px-4">内存占用</th>
-              <th className="py-3 px-4">实时出/入带宽</th>
-              <th className="py-3 px-4">Xray 服务</th>
-              <th className="py-3 px-4 text-right">操作</th>
+              <th className="py-2 px-3">节点别名</th>
+              <th className="py-2 px-3">主机地址</th>
+              <th className="py-2 px-3">网络栈</th>
+              <th className="py-2 px-3">系统/架构</th>
+              <th className="py-2 px-3">网络延迟</th>
+              <th className="py-2 px-3">CPU</th>
+              <th className="py-2 px-3">内存占用</th>
+              <th className="py-2 px-3">实时出/入带宽</th>
+              <th className="py-2 px-3">Xray 服务</th>
+              <th className="py-2 px-3 text-right">操作</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/50">
@@ -102,7 +101,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
 
               return (
                 <tr key={s.id} className="hover:bg-slate-800/35 transition-colors">
-                  <td className="py-3 px-4 font-bold text-white flex items-center space-x-2">
+                  <td className="py-2 px-3 font-bold text-white flex items-center space-x-2">
                     <span
                       className={`w-2 h-2 rounded-full shrink-0 ${
                         isOnline ? 'bg-emerald-400' : 'bg-rose-500'
@@ -128,7 +127,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     </div>
                   </td>
 
-                  <td className="py-3 px-4 font-mono text-slate-300">
+                  <td className="py-2 px-3 font-mono text-slate-300">
                     <div className="space-y-1">
                       {ips.ipv4 && (
                         <div className="flex items-center space-x-1.5">
@@ -192,17 +191,17 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     </div>
                   </td>
 
-                  <td className="py-3 px-4">
+                  <td className="py-2 px-3">
                     <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700/60">
                       {netLabel}
                     </span>
                   </td>
 
-                  <td className="py-3 px-4 text-slate-400">
+                  <td className="py-2 px-3 text-slate-400">
                     {stats?.os || 'Linux'} ({stats?.arch || '-'})
                   </td>
 
-                  <td className="py-3 px-4">
+                  <td className="py-2 px-3">
                     <span
                       className={`px-2 py-0.5 rounded text-[10px] font-mono border ${latencyBadge.className}`}
                     >
@@ -210,19 +209,19 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     </span>
                   </td>
 
-                  <td className="py-3 px-4">
+                  <td className="py-2 px-3">
                     <span className="text-slate-200 font-mono tabular-nums">
                       {(stats?.cpu_percent ?? 0).toFixed(1)}%
                     </span>
                   </td>
 
-                  <td className="py-3 px-4">
+                  <td className="py-2 px-3">
                     <span className="text-slate-200 font-mono tabular-nums">
                       {(stats?.mem_percent ?? 0).toFixed(1)}%
                     </span>
                   </td>
 
-                  <td className="py-3 px-4 font-mono tabular-nums text-slate-300">
+                  <td className="py-2 px-3 font-mono tabular-nums text-slate-300">
                     <span className="text-emerald-400">
                       ↑{formatSpeed(stats?.net_upload_speed ?? 0)}
                     </span>
@@ -232,7 +231,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     </span>
                   </td>
 
-                  <td className="py-3 px-4">
+                  <td className="py-2 px-3">
                     {node ? (
                       <div className="flex items-center space-x-1.5">
                         <span
@@ -256,7 +255,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     )}
                   </td>
 
-                  <td className="py-3 px-4 text-right">
+                  <td className="py-2 px-3 text-right">
                     <div className="flex items-center justify-end space-x-1.5">
                       {/* Web TTY Terminal */}
                       <button
@@ -341,6 +340,29 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                       >
                         <SlidersHorizontal size={12} />
                         <span>管理</span>
+                      </button>
+
+                      {/* Edit Host */}
+                      <button
+                        onClick={() => onEdit(item)}
+                        className="p-1.5 text-slate-400 hover:text-sky-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+                        title="编辑主机"
+                      >
+                        <Edit2 size={13} />
+                      </button>
+
+                      {/* Dual-Sided Purge: uninstall Xray + Agent, clean DNS, drop records */}
+                      <button
+                        onClick={() => onDelete(item)}
+                        disabled={purgingId === s.id}
+                        className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-rose-500/10 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        title="卸载并删除主机（清理 Xray、Agent 探针与 DNS 解析）"
+                      >
+                        {purgingId === s.id ? (
+                          <RotateCw size={13} className="animate-spin" />
+                        ) : (
+                          <Trash2 size={13} />
+                        )}
                       </button>
                     </div>
                   </td>

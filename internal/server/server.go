@@ -5,11 +5,15 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
+	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,19 +21,43 @@ import (
 
 	"qy-xray/internal/cloudflare"
 	"qy-xray/internal/config"
+	"qy-xray/internal/ddns"
 	"qy-xray/internal/model"
 	"qy-xray/internal/probe"
 	"qy-xray/internal/ssh"
 	"qy-xray/internal/store"
+	"qy-xray/internal/subscriber"
 	"qy-xray/internal/xray"
 	"qy-xray/web"
 
 	"github.com/gorilla/websocket"
 )
 
+// upgrader 的 WebSocket 升级器。
+//
+// CheckOrigin 曾无条件返回 true：浏览器发起的 WebSocket **不受同源策略约束**，
+// 恶意页面可跨源连接 /ws/tty 拿到 root shell（叠加 token 走 URLquery，
+// 泄漏后可被任意站点直接利用）。
+//
+// 现改为同源校验；不带 Origin 头的一律放行——那是非浏览器客户端
+// （Agent 的 /api/v1/agent/ws、以及各类 curl/脚本工具），它们不受浏览器
+// 跨源策略威胁，误杀会导致 Agent 无法上线。
 var upgrader = websocket.Upgrader{
 	CheckOrigin: func(r *http.Request) bool {
-		return true // Allow all origins for dev/dashboard access
+		origin := r.Header.Get("Origin")
+		if origin == "" {
+			return true // 非浏览器客户端
+		}
+		u, err := url.Parse(origin)
+		if err != nil {
+			return false
+		}
+		// 代理后 r.Host 可能与 Origin 中的 host 不同（如反代改写），
+		// 但 scheme 不同不是同源，必须拒绝。
+		if !strings.EqualFold(u.Host, r.Host) {
+			return false
+		}
+		return u.Scheme == "http" || u.Scheme == "https"
 	},
 }
 
@@ -41,6 +69,10 @@ type Config struct {
 	WebUser    string
 	WebPass    string
 	Version    string
+	// TrustedProxies 可信反向代理网段（逗号分隔的 CIDR 或单个 IP）。
+	// 留空表示不信任任何代理头——裸机直连部署的默认即是安全的。
+	// 仅当服务确实处于 Nginx / Cloudflare 等反代之后时才需配置。
+	TrustedProxies string
 }
 
 // Server represents the QY-XRAY core backend HTTP/WS service
@@ -53,6 +85,15 @@ type Server struct {
 	crypto             *config.CryptoService
 	probeManager       *probe.Manager
 	deployer           *xray.DeployOrchestrator
+	ddnsManager        *ddns.Manager
+	subManager         *subscriber.Manager
+	subSourceRepo      *store.SubscriptionSourceRepo
+	subRuleRepo        *store.ConversionRuleRepo
+	subOutputRepo      *store.SubscriptionOutputRepo
+	subCacheRepo       *store.SubCacheRepo
+	subRateLimiter     *subLimiter
+	trustedProxies     *proxyTrust
+	loginGuard         *loginGuard
 	authKey            []byte
 	agentHub           *AgentHub
 	qualityTester      *probe.IPQualityTester
@@ -64,6 +105,7 @@ type Server struct {
 
 func NewServer(
 	cfg Config,
+	db *sql.DB,
 	serverRepo *store.ServerRepository,
 	nodeRepo *store.NodeRepository,
 	settingsRepo *store.SettingsRepository,
@@ -78,13 +120,31 @@ func NewServer(
 	}
 
 	authKey := make([]byte, 32)
-	// Load existing persistent authKey from database, or generate and save permanently
-	storedKey, err := settingsRepo.Get(model.SettingKeyAuthKey)
-	if err == nil && len(storedKey) == 32 {
-		copy(authKey, storedKey)
-	} else {
-		_, _ = rand.Read(authKey)
-		_ = settingsRepo.Set(model.SettingKeyAuthKey, authKey)
+	// authKey 是签发登录 Token 的根密钥，此前经 settingsRepo.Set **明文落库**——
+	// 与同库中 Cloudflare Token 等敏感项一律加密的策略不一致。
+	// 此处优先按密文读取；对 v2.0.13 及更早版本遗留的明文做原地升级，
+	// 密钥材料保持不变（否则升级会把所有在线用户踢下线）。
+	storedEnc, _ := settingsRepo.GetString(crypto, model.SettingKeyAuthKey)
+	switch {
+	case len(storedEnc) == 32:
+		copy(authKey, storedEnc)
+	default:
+		if rawKey, err := settingsRepo.Get(model.SettingKeyAuthKey); err == nil && len(rawKey) == 32 {
+			// 老版本明文：沿用原值并改写为密文，保证既有 Token 继续有效
+			copy(authKey, rawKey)
+			log.Printf("[Auth] 检测到旧版本明文 authKey，已原地升级为加密存储")
+		} else {
+			if _, err := rand.Read(authKey); err != nil {
+				// 熵源不可用时 authKey 将是全零，签发的 Token 可被伪造。
+				// 这种情况必须让服务起不来，而不是带着可预测密钥继续运行。
+				panic(fmt.Sprintf("[Auth] 生成 authKey 失败，服务无法安全启动: %v", err))
+			}
+		}
+		if err := settingsRepo.SetString(crypto, model.SettingKeyAuthKey, string(authKey)); err != nil {
+			// 持久化失败会导致重启后 Token 全部失效，但本次运行内存中的 key 仍有效；
+			// 记录告警而不中断启动，避免因存储异常导致面板完全不可访问。
+			log.Printf("[Auth] 警告: authKey 加密持久化失败，重启后需重新登录: %v", err)
+		}
 	}
 
 	ver := cfg.Version
@@ -92,20 +152,64 @@ func NewServer(
 		ver = web.Version()
 	}
 
-	return &Server{
-		cfg:           cfg,
-		version:       ver,
-		serverRepo:    serverRepo,
-		nodeRepo:      nodeRepo,
-		settingsRepo:  settingsRepo,
-		crypto:        crypto,
-		probeManager:  probeManager,
-		deployer:      xray.NewDeployOrchestrator(),
-		authKey:       authKey,
-		agentHub:      NewAgentHub(),
-		qualityTester: probe.NewIPQualityTester(),
-		portChecker:   probe.NewPortChecker(),
+	// 默认口令是公开可知的，攻击者无需爆破即可直接登录。
+	// 这里不强制改密码（会影响存量部署），但必须显式告警。
+	if isDefaultPassword(cfg.WebPass) {
+		log.Printf("╔══════════════════════════════════════════════════════════╗")
+		log.Printf("║ 严重安全警告：控制台仍在使用默认密码 %q                      ║", cfg.WebPass)
+		log.Printf("║ 任何人都可以直接登录并控制全部节点。请立即通过 WEB_PASS   ║")
+		log.Printf("║ 环境变量或 -pass 参数设置强密码。                            ║")
+		log.Printf("╚══════════════════════════════════════════════════════════╝")
 	}
+
+	dnsMgr := ddns.NewManager(serverRepo, nodeRepo, settingsRepo, crypto)
+
+	// 订阅转换：源 / 规则 / 输出 / 缓存 四张表的仓储与后台刷新管理器
+	subSourceRepo := store.NewSubscriptionSourceRepo(db, crypto)
+	subRuleRepo := store.NewConversionRuleRepo(db)
+	subOutputRepo := store.NewSubscriptionOutputRepo(db)
+	subCacheRepo := store.NewSubCacheRepo(db)
+	subMgr := subscriber.NewManager(subSourceRepo, subRuleRepo, subOutputRepo, subCacheRepo, nodeRepo)
+
+	srv := &Server{
+		cfg:            cfg,
+		version:        ver,
+		serverRepo:     serverRepo,
+		nodeRepo:       nodeRepo,
+		settingsRepo:   settingsRepo,
+		crypto:         crypto,
+		probeManager:   probeManager,
+		deployer:       xray.NewDeployOrchestrator(),
+		ddnsManager:    dnsMgr,
+		subManager:     subMgr,
+		subSourceRepo:  subSourceRepo,
+		subRuleRepo:    subRuleRepo,
+		subOutputRepo:  subOutputRepo,
+		subCacheRepo:   subCacheRepo,
+		subRateLimiter: newSubLimiter(),
+		trustedProxies: newProxyTrust(cfg.TrustedProxies),
+		loginGuard:     newLoginGuard(),
+		authKey:        authKey,
+		agentHub:       NewAgentHub(),
+		qualityTester:  probe.NewIPQualityTester(),
+		portChecker:    probe.NewPortChecker(),
+	}
+	dnsMgr.SetChangeHook(srv.notifyDDNSChange)
+	subMgr.SetChangeHook(srv.notifySubChange)
+	return srv
+}
+
+// notifySubChange 订阅源状态变化钩子。
+// 与 DDNS 一致，状态以列表接口回显为准，此处保留钩子供后续 WS 推送接入。
+func (s *Server) notifySubChange(sourceID string, status string) {
+	_, _ = sourceID, status
+}
+
+// StartBackgroundJobs launches the periodic loops owned by the server.
+// The caller supplies a context that cancels on shutdown.
+func (s *Server) StartBackgroundJobs(ctx context.Context) {
+	s.ddnsManager.Start(ctx)
+	s.subManager.Start(ctx)
 }
 
 // Router configures and returns the HTTP mux handler
@@ -131,11 +235,24 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/servers/", s.handleServerByID)
 	mux.HandleFunc("/api/v1/settings/cloudflare", s.handleCloudflareSettings)
 	mux.HandleFunc("/api/v1/settings/cloudflare/verify", s.handleVerifyCloudflareToken)
+	mux.HandleFunc("/api/v1/ddns", s.handleDDNSConfig)
+	mux.HandleFunc("/api/v1/ddns/sync", s.handleDDNSSync)
 	mux.HandleFunc("/api/v1/network/connectivity-check", s.handleNetworkConnectivityCheck)
+
+	// Subscription Conversion Admin Routes (Protected)
+	mux.HandleFunc("/api/v1/subscriptions/sources", s.handleSubSources)
+	mux.HandleFunc("/api/v1/subscriptions/sources/", s.handleSubSourceByID)
+	mux.HandleFunc("/api/v1/subscriptions/rules", s.handleSubRules)
+	mux.HandleFunc("/api/v1/subscriptions/rules/", s.handleSubRuleByID)
+	mux.HandleFunc("/api/v1/subscriptions/outputs", s.handleSubOutputs)
+	mux.HandleFunc("/api/v1/subscriptions/outputs/", s.handleSubOutputByID)
 
 	// WebSocket Routes (Protected)
 	mux.HandleFunc("/ws/metrics", s.handleWSMetrics)
 	mux.HandleFunc("/ws/tty", s.handleWSTTY)
+
+	// Public Subscription Endpoint (Token in path; clients cannot set headers)
+	mux.HandleFunc("/sub/", s.handleSubPublic)
 
 	// Embedded Static React Web Frontend (Public, handles client routing)
 	mux.Handle("/", web.Handler())
@@ -255,6 +372,18 @@ func (s *Server) writeError(w http.ResponseWriter, status int, msg string) {
 	s.writeJSON(w, status, map[string]string{"error": msg})
 }
 
+// 常见弱口令黑名单：命中即视为仍在使用默认/弱密码。
+var weakPasswords = map[string]bool{
+	"admin123": true, "admin": true, "password": true, "123456": true,
+	"admin888": true, "12345678": true, "root": true, "admin@123": true,
+}
+
+// isDefaultPassword 判断口令是否为空或属于常见弱口令。
+func isDefaultPassword(pass string) bool {
+	p := strings.TrimSpace(pass)
+	return p == "" || weakPasswords[strings.ToLower(p)]
+}
+
 // getServerURL returns the canonical base URL (scheme://host) for the incoming request
 func (s *Server) getServerURL(r *http.Request) string {
 	scheme := "http"
@@ -264,22 +393,12 @@ func (s *Server) getServerURL(r *http.Request) string {
 	return fmt.Sprintf("%s://%s", scheme, r.Host)
 }
 
-// getClientIP extracts the real remote client IP respecting reverse proxies (Cloudflare, X-Forwarded-For)
+// getClientIP 返回请求的真实客户端 IP。
+//
+// 委托给 clientIP：只有在 TCP 对端属于显式配置的可信代理网段时，才采信
+// CF-Connecting-IP / X-Forwarded-For。详见 proxytrust.go 的策略说明。
 func (s *Server) getClientIP(r *http.Request) string {
-	if ip := r.Header.Get("CF-Connecting-IP"); ip != "" {
-		return ip
-	}
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		if len(parts) > 0 {
-			return strings.TrimSpace(parts[0])
-		}
-	}
-	ip, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return ip
+	return s.clientIP(r)
 }
 
 // GET /api/v1/overview
@@ -452,29 +571,218 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		s.writeJSON(w, http.StatusOK, srv)
 
 	case http.MethodDelete:
-		cleanDNS := r.URL.Query().Get("clean_dns") == "true"
-		if cleanDNS {
-			node, _ := s.nodeRepo.GetByServerID(serverID)
-			cf, _ := s.settingsRepo.GetCloudflare(s.crypto)
-			if node != nil && cf != nil && cf.APIToken != "" && cf.ZoneID != "" {
-				if cfClient, err := cloudflare.NewClient(cf.APIToken); err == nil {
-					ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-					defer cancel()
-					_ = cfClient.DeleteRecord(ctx, cf.ZoneID, node.CFRecordIDV4)
-					_ = cfClient.DeleteRecord(ctx, cf.ZoneID, node.CFRecordIDV6)
-				}
-			}
-		}
-
-		if err := s.serverRepo.Delete(serverID); err != nil {
-			s.writeError(w, http.StatusInternalServerError, err.Error())
+		result := s.purgeServer(r, serverID)
+		if result.Fatal != "" {
+			s.writeError(w, http.StatusInternalServerError, result.Fatal)
 			return
 		}
-		s.writeJSON(w, http.StatusOK, map[string]string{"message": "Deleted successfully"})
+		s.writeJSON(w, http.StatusOK, result)
 
 	default:
 		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 	}
+}
+
+// PurgeStep records the outcome of a single teardown stage so the caller can
+// report precisely what was cleaned and what may still linger on the host.
+type PurgeStep struct {
+	Stage  string `json:"stage"`
+	Status string `json:"status"` // "done" | "skipped" | "failed"
+	Detail string `json:"detail,omitempty"`
+}
+
+// PurgeResult is the full teardown report returned to the client.
+type PurgeResult struct {
+	Message  string      `json:"message"`
+	Steps    []PurgeStep `json:"steps"`
+	Warnings []string    `json:"warnings,omitempty"`
+	Fatal    string      `json:"-"`
+}
+
+// purgeServer performs a full dual-sided teardown for a host: remote Xray
+// service, remote qy-agent probe, Cloudflare DNS records, then local records.
+//
+// Ordering matters. Xray must go first because removing the agent tears down
+// the very channel used to reach the host. A failing stage never aborts the
+// remaining ones — a host that cannot be reached must still lose its DNS
+// records and database entries, otherwise it lingers as a dead entry forever.
+func (s *Server) purgeServer(r *http.Request, serverID string) *PurgeResult {
+	result := &PurgeResult{}
+
+	// Honour the legacy opt-out, but default to a full cleanup.
+	cleanDNS := true
+	if raw := r.URL.Query().Get("clean_dns"); raw != "" {
+		cleanDNS = raw == "true"
+	}
+	uninstallAgent := r.URL.Query().Get("uninstall_agent") != "false"
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		result.Fatal = "服务器不存在"
+		return result
+	}
+	node, _ := s.nodeRepo.GetByServerID(serverID)
+
+	// --- Remote teardown -----------------------------------------------------
+	ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
+	defer cancel()
+
+	reachable := false
+	runner, rawCred, credErr := s.getRunnerAndCred(ctx, srv)
+	if credErr == nil && (runner != nil || rawCred != "") {
+		reachable = true
+	}
+
+	if node != nil {
+		if reachable {
+			if err := s.deployer.Uninstall(ctx, srv, rawCred, runner); err != nil {
+				result.Steps = append(result.Steps, PurgeStep{"xray", "failed", err.Error()})
+				result.Warnings = append(result.Warnings, "Xray 远端卸载失败: "+err.Error())
+			} else {
+				result.Steps = append(result.Steps, PurgeStep{"xray", "done", "服务、配置与二进制已清理"})
+			}
+		} else {
+			result.Steps = append(result.Steps, PurgeStep{"xray", "skipped", "主机失联，无法远程卸载"})
+			result.Warnings = append(result.Warnings,
+				"主机当前失联，Xray 服务与配置可能仍残留在远端，恢复连接后需手动清理")
+		}
+	} else {
+		result.Steps = append(result.Steps, PurgeStep{"xray", "skipped", "该主机未部署 Xray 扩展"})
+	}
+
+	if uninstallAgent {
+		// Only reachable through SSH at this point: an agent asked to delete
+		// itself loses the channel before confirming, so require SSH creds.
+		if rawCred != "" {
+			if err := s.deployer.UninstallAgent(ctx, srv, rawCred, nil); err != nil {
+				result.Steps = append(result.Steps, PurgeStep{"agent", "failed", err.Error()})
+				result.Warnings = append(result.Warnings, "Agent 远端卸载失败: "+err.Error())
+			} else {
+				result.Steps = append(result.Steps, PurgeStep{"agent", "done", "探针服务、二进制与配置目录已清理"})
+			}
+		} else if runner != nil {
+			// Fire-and-forget through the agent's own channel, detached so the
+			// teardown survives the connection dropping mid-command.
+			if err := s.deployer.UninstallAgent(ctx, srv, "", runner); err != nil {
+				result.Steps = append(result.Steps, PurgeStep{"agent", "failed", err.Error()})
+				result.Warnings = append(result.Warnings, "Agent 卸载指令下发失败: "+err.Error())
+			} else {
+				result.Steps = append(result.Steps, PurgeStep{"agent", "done", "探针自卸载指令已下发（主机将脱离纳管）"})
+			}
+		} else {
+			result.Steps = append(result.Steps, PurgeStep{"agent", "skipped", "主机失联且无 SSH 凭据，无法卸载探针"})
+			result.Warnings = append(result.Warnings,
+				"主机失联且未配置 SSH 凭据，qy-agent 探针仍可能运行，需登录主机手动卸载")
+		}
+	} else {
+		result.Steps = append(result.Steps, PurgeStep{"agent", "skipped", "调用方选择保留探针"})
+	}
+
+	// --- Cloudflare DNS ------------------------------------------------------
+	switch {
+	case !cleanDNS:
+		result.Steps = append(result.Steps, PurgeStep{"dns", "skipped", "调用方选择保留解析记录"})
+	case node == nil || node.Domain == "":
+		result.Steps = append(result.Steps, PurgeStep{"dns", "skipped", "该主机未绑定子域名"})
+	default:
+		detail, err := s.deleteNodeDNSRecords(node)
+		if err != nil {
+			result.Steps = append(result.Steps, PurgeStep{"dns", "failed", err.Error()})
+			result.Warnings = append(result.Warnings,
+				"Cloudflare 解析记录清理失败，请手动核对: "+node.Domain)
+		} else {
+			result.Steps = append(result.Steps, PurgeStep{"dns", "done", "已删除 " + detail})
+		}
+	}
+
+	// --- Local records & in-memory state -------------------------------------
+	// Delete the node explicitly rather than leaning on ON DELETE CASCADE: the
+	// cascade depends on a per-connection SQLite pragma, so an explicit delete
+	// guarantees no orphaned node (and its share link) survives.
+	if err := s.nodeRepo.DeleteByServerID(serverID); err != nil {
+		result.Fatal = "删除本地节点记录失败: " + err.Error()
+		return result
+	}
+	if err := s.serverRepo.Delete(serverID); err != nil {
+		result.Fatal = "删除本地主机记录失败: " + err.Error()
+		return result
+	}
+	result.Steps = append(result.Steps, PurgeStep{"database", "done", "主机与节点记录已删除"})
+
+	// Release runtime state so a deleted host leaves no residue behind.
+	s.probeManager.ForgetServer(serverID)
+	s.qualityCache.Delete(serverID)
+	s.lastDeployLogs.Delete(serverID)
+	s.lastUpgradeAttempt.Delete(serverID)
+	s.agentHub.CloseAllAgentSessions(serverID, "主机已被系统移除")
+
+	result.Message = "主机已删除，远端服务与关联解析已清理"
+	if len(result.Warnings) > 0 {
+		result.Message = "主机已从控制台移除，但存在未完全清理的残留，请查看警告"
+	}
+	return result
+}
+
+// deleteNodeDNSRecords removes the A/AAAA records bound to a node, falling back
+// to a lookup by record name when the stored IDs are missing.
+func (s *Server) deleteNodeDNSRecords(node *model.XrayNode) (string, error) {
+	cf, err := s.settingsRepo.GetCloudflare(s.crypto)
+	if err != nil {
+		return "", fmt.Errorf("读取 Cloudflare 配置失败: %w", err)
+	}
+	if cf == nil || cf.APIToken == "" || cf.ZoneID == "" {
+		return "", fmt.Errorf("系统未配置有效的 Cloudflare API Token 或 Zone ID")
+	}
+
+	cfClient, err := cloudflare.NewClient(cf.APIToken)
+	if err != nil {
+		return "", fmt.Errorf("初始化 Cloudflare API 客户端失败: %w", err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	deleted := 0
+	var lastErr error
+
+	remove := func(recordID string) {
+		if recordID == "" {
+			return
+		}
+		if err := cfClient.DeleteRecord(ctx, cf.ZoneID, recordID); err != nil {
+			lastErr = err
+			return
+		}
+		deleted++
+	}
+	remove(node.CFRecordIDV4)
+	remove(node.CFRecordIDV6)
+
+	// Stored IDs may be empty or stale (e.g. records created outside the panel),
+	// so sweep by name to guarantee no orphaned DNS entry survives.
+	if records, err := cfClient.ListDNSRecords(ctx, cf.ZoneID, node.Domain); err == nil {
+		for _, rec := range records {
+			if rec.Type != "A" && rec.Type != "AAAA" {
+				continue
+			}
+			if rec.ID == node.CFRecordIDV4 || rec.ID == node.CFRecordIDV6 {
+				continue // already removed above
+			}
+			if err := cfClient.DeleteRecord(ctx, cf.ZoneID, rec.ID); err != nil {
+				lastErr = err
+				continue
+			}
+			deleted++
+		}
+	}
+
+	if deleted == 0 && lastErr != nil {
+		return "", lastErr
+	}
+	if deleted == 0 {
+		return "未找到关联解析记录（可能已被手动清理）", nil
+	}
+	return fmt.Sprintf("%s 的 %d 条解析记录", node.Domain, deleted), nil
 }
 
 func (s *Server) syncCloudflareDNS(ctx context.Context, srv *model.Server, subdomain string, logFunc func(string)) (string, string, error) {
@@ -557,7 +865,13 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		req.Port = 443
 	}
 
-	ctx := r.Context()
+	// 部署会执行含 4 个 `curl -m 60` 的远端脚本，最坏约 240 秒；
+	// 同文件其他 handler 都设了超时，这里此前直接用 r.Context()，
+	// 导致部署既无法被取消、也没有服务端兜底 deadline。
+	// 5 分钟留足余量，同时确保客户端断开时能立即中止远端操作。
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
+	defer cancel()
+
 	agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
@@ -572,23 +886,15 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		logMu.Unlock()
 	}
 
-	// Optional Cloudflare DNS auto-bind
-	var cfV4, cfV6 string
-	if req.AutoBindCF && req.Subdomain != "" {
-		v4, v6, err := s.syncCloudflareDNS(ctx, srv, req.Subdomain, logFunc)
-		if err != nil {
-			logFunc("[DNS] ✖ 部署失败: " + err.Error())
-			s.lastDeployLogs.Store(serverID, deployLogs)
-			s.writeJSON(w, http.StatusBadRequest, map[string]any{
-				"error": err.Error(),
-				"logs":  deployLogs,
-			})
-			return
-		}
-		cfV4 = v4
-		cfV6 = v6
-	}
-
+	// 先部署，成功后再同步 DNS。
+	//
+	// 此前顺序相反（先改 DNS 再部署），部署在第 4/5/6 步失败时
+	// Cloudflare 的 A/AAAA 记录已经指向该 VPS，而上面没有任何服务在监听——
+	// 结果是一个「解析得到、连不上」的死节点，且失败路径不做任何回滚。
+	//
+	// 移到部署之后是根治而非补救：DNS 从此**任何时刻**都只指向已确认在跑的节点，
+	// 连瞬时的错误指向也不会出现。部署本身不依赖该子域名解析
+	// （安装脚本只从 GitHub 拉二进制，Subdomain 仅用于部署完成后生成分享链接）。
 	deployRes, err := s.deployer.Deploy(ctx, xray.DeployOptions{
 		Server:        srv,
 		RawCredential: rawCred,
@@ -604,11 +910,30 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 	s.lastDeployLogs.Store(serverID, deployLogs)
 
 	if err != nil {
+		// 部署失败：DNS 未被改动，无需回滚，节点不会处于「解析得到但连不上」的状态
 		s.writeJSON(w, http.StatusInternalServerError, map[string]any{
 			"error": "部署失败: " + err.Error(),
 			"logs":  deployLogs,
 		})
 		return
+	}
+
+	// 部署已成功。此时才同步 DNS。
+	// 若 DNS 失败，节点是「已部署但未绑定域名」——可重试恢复的中间态，
+	// 远好于「DNS 指向死节点」。因此不把它当作部署失败，而是明确回报部分成功。
+	var cfV4, cfV6 string
+	dnsOK := true
+	var dnsErr string
+	if req.AutoBindCF && req.Subdomain != "" {
+		v4, v6, err := s.syncCloudflareDNS(ctx, srv, req.Subdomain, logFunc)
+		if err != nil {
+			dnsOK = false
+			dnsErr = err.Error()
+			logFunc("[DNS] ✖ 部署已成功，但域名绑定失败: " + err.Error())
+		} else {
+			cfV4 = v4
+			cfV6 = v6
+		}
 	}
 
 	if deployRes.Node != nil {
@@ -618,12 +943,20 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		_ = s.nodeRepo.Create(deployRes.Node)
 	}
 
-	s.writeJSON(w, http.StatusOK, map[string]any{
+	resp := map[string]any{
 		"message":    "Xray 扩展服务部署成功！",
 		"node":       deployRes.Node,
 		"share_link": deployRes.ShareLink,
 		"logs":       deployLogs,
-	})
+	}
+	if !dnsOK {
+		// 部署本身成功，用 200 + 明确文案表达「部分成功」，
+		// 避免调用方把已跑起来的节点当成失败而重复部署
+		resp["message"] = "Xray 扩展服务部署成功，但域名绑定失败，请检查 Cloudflare 配置后重试绑定"
+		resp["dns_error"] = dnsErr
+		resp["deployed"] = true
+	}
+	s.writeJSON(w, http.StatusOK, resp)
 }
 
 // GET /api/v1/servers/:id/logs
@@ -691,13 +1024,13 @@ func (s *Server) handleServerLogs(w http.ResponseWriter, r *http.Request, server
 	if agentRunner != nil {
 		logContent, err = agentRunner(cmd)
 	} else if rawCred != "" {
-		client, dialErr := ssh.Dial(srv, rawCred, 8*time.Second)
+		client, dialErr := ssh.DialContext(ctx, srv, rawCred, 8*time.Second)
 		if dialErr != nil {
 			s.writeError(w, http.StatusBadGateway, "SSH 连接失败: "+dialErr.Error())
 			return
 		}
 		defer client.Close()
-		logContent, _, err = client.Run(cmd)
+		logContent, _, err = client.RunContext(ctx, cmd)
 	}
 
 	if err != nil && strings.TrimSpace(logContent) == "" {
@@ -818,27 +1151,42 @@ func (s *Server) handleXrayInspect(w http.ResponseWriter, r *http.Request, serve
 		return
 	}
 
-	// If remote has valid inbounds, synchronize to nodeRepo so overview & cards reflect the node
+	// 同步远端实际运行中的配置，让概览与卡片反映真实状态。
+	//
+	// 这里必须用局部更新而非 Upsert（全字段 UPDATE）：探测路径拿不到
+	// private_key_encrypted / domain / cf_record_id，用 Upsert 会把这些
+	// 部署期资产的零值覆盖回去 —— 私钥被清空会导致下次热修改静默轮换密钥对、
+	// 所有已分发订阅链接失效；domain 被清空会让节点退出 DDNS 管理。
 	if info.Installed && len(info.Inbounds) > 0 {
 		ib := info.Inbounds[0]
-		nodeProto := model.ProtocolType(ib.Protocol)
-		if ib.Security == "reality" {
-			nodeProto = model.ProtocolVLESSReality
+		if existing, err := s.nodeRepo.GetByServerID(srv.ID); err == nil && existing != nil {
+			if err := s.nodeRepo.UpdateRuntimeState(existing.ID, ib.Port, ib.UUID, ib.Flow,
+				ib.SNI, ib.PublicKey, ib.ShortID, info.PrimaryLink,
+				info.IsRunning, info.Version); err != nil {
+				log.Printf("[Xray] 同步节点运行期状态失败 (server=%s): %v", srv.ID, err)
+			}
+		} else {
+			// 首次探测：节点尚未入库，此时创建是合理的
+			nodeProto := model.ProtocolType(ib.Protocol)
+			if ib.Security == "reality" {
+				nodeProto = model.ProtocolVLESSReality
+			}
+			if err := s.nodeRepo.Create(&model.XrayNode{
+				ServerID:         srv.ID,
+				Protocol:         nodeProto,
+				ListenPort:       ib.Port,
+				UUID:             ib.UUID,
+				Flow:             ib.Flow,
+				ServerName:       ib.SNI,
+				PublicKey:        ib.PublicKey,
+				ShortID:          ib.ShortID,
+				ShareLink:        info.PrimaryLink,
+				IsRunning:        info.IsRunning,
+				InstalledVersion: info.Version,
+			}); err != nil {
+				log.Printf("[Xray] 首次登记节点失败 (server=%s): %v", srv.ID, err)
+			}
 		}
-		node := &model.XrayNode{
-			ServerID:         srv.ID,
-			Protocol:         nodeProto,
-			ListenPort:       ib.Port,
-			UUID:             ib.UUID,
-			Flow:             ib.Flow,
-			ServerName:       ib.SNI,
-			PublicKey:        ib.PublicKey,
-			ShortID:          ib.ShortID,
-			ShareLink:        info.PrimaryLink,
-			IsRunning:        info.IsRunning,
-			InstalledVersion: info.Version,
-		}
-		_ = s.nodeRepo.Upsert(node)
 	}
 
 	s.writeJSON(w, http.StatusOK, info)
@@ -889,27 +1237,37 @@ func (s *Server) handleXrayUpdateConfig(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	// Update nodeRepo with new info
+	// 同 handleXrayInspect：只同步运行期字段，保留部署期资产
+	// （private_key_encrypted / domain / cf_record_id）。
 	if info.Installed && len(info.Inbounds) > 0 {
 		ib := info.Inbounds[0]
-		nodeProto := model.ProtocolType(ib.Protocol)
-		if ib.Security == "reality" {
-			nodeProto = model.ProtocolVLESSReality
+		if existing, err := s.nodeRepo.GetByServerID(srv.ID); err == nil && existing != nil {
+			if err := s.nodeRepo.UpdateRuntimeState(existing.ID, ib.Port, ib.UUID, ib.Flow,
+				ib.SNI, ib.PublicKey, ib.ShortID, info.PrimaryLink,
+				info.IsRunning, info.Version); err != nil {
+				log.Printf("[Xray] 同步节点运行期状态失败 (server=%s): %v", srv.ID, err)
+			}
+		} else {
+			nodeProto := model.ProtocolType(ib.Protocol)
+			if ib.Security == "reality" {
+				nodeProto = model.ProtocolVLESSReality
+			}
+			if err := s.nodeRepo.Create(&model.XrayNode{
+				ServerID:         srv.ID,
+				Protocol:         nodeProto,
+				ListenPort:       ib.Port,
+				UUID:             ib.UUID,
+				Flow:             ib.Flow,
+				ServerName:       ib.SNI,
+				PublicKey:        ib.PublicKey,
+				ShortID:          ib.ShortID,
+				ShareLink:        info.PrimaryLink,
+				IsRunning:        info.IsRunning,
+				InstalledVersion: info.Version,
+			}); err != nil {
+				log.Printf("[Xray] 首次登记节点失败 (server=%s): %v", srv.ID, err)
+			}
 		}
-		node := &model.XrayNode{
-			ServerID:         srv.ID,
-			Protocol:         nodeProto,
-			ListenPort:       ib.Port,
-			UUID:             ib.UUID,
-			Flow:             ib.Flow,
-			ServerName:       ib.SNI,
-			PublicKey:        ib.PublicKey,
-			ShortID:          ib.ShortID,
-			ShareLink:        info.PrimaryLink,
-			IsRunning:        info.IsRunning,
-			InstalledVersion: info.Version,
-		}
-		_ = s.nodeRepo.Upsert(node)
 	}
 
 	s.writeJSON(w, http.StatusOK, map[string]any{
@@ -968,7 +1326,7 @@ func (s *Server) handleXrayModifyNode(w http.ResponseWriter, r *http.Request, se
 		req.DestSNI = node.ServerName
 	}
 	if req.DestSNI == "" {
-		req.DestSNI = "itunes.apple.com"
+		req.DestSNI = xray.DefaultDestSNI
 	}
 
 	// 3. Keys preparation
@@ -991,7 +1349,11 @@ func (s *Server) handleXrayModifyNode(w http.ResponseWriter, r *http.Request, se
 			return
 		}
 		uuid = xray.GenerateUUID()
-		shortID = xray.GenerateShortID()
+		shortID, err = xray.GenerateShortID()
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
 		pubKey = kp.PublicKey
 		privKey = kp.PrivateKey
 		if s.crypto != nil {
@@ -1102,18 +1464,9 @@ func (s *Server) handleXrayUninstall(w http.ResponseWriter, r *http.Request, ser
 	}
 
 	// 1. Clean Cloudflare DNS if configured
-	cf, _ := s.settingsRepo.GetCloudflare(s.crypto)
-	if cf != nil && cf.APIToken != "" && cf.ZoneID != "" {
-		if cfClient, err := cloudflare.NewClient(cf.APIToken); err == nil {
-			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-			defer cancel()
-			if node.CFRecordIDV4 != "" {
-				_ = cfClient.DeleteRecord(ctx, cf.ZoneID, node.CFRecordIDV4)
-			}
-			if node.CFRecordIDV6 != "" {
-				_ = cfClient.DeleteRecord(ctx, cf.ZoneID, node.CFRecordIDV6)
-			}
-		}
+	if _, err := s.deleteNodeDNSRecords(node); err != nil {
+		// Non-fatal: the remote uninstall below still matters more.
+		fmt.Fprintf(os.Stderr, "[qy-xray] 节点 %s 的 Cloudflare 解析记录清理失败: %v\n", serverID, err)
 	}
 
 	// 2. Clean host service via Agent or SSH

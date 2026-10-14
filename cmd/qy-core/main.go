@@ -44,9 +44,16 @@ func main() {
 		defaultSecret = os.Getenv("QY_SECRET")
 	}
 
+	// 可信反向代理网段：留空表示不采信任何代理头（裸机直连的默认即安全）
+	defaultTrustedProxies := os.Getenv("TRUSTED_PROXIES")
+	if defaultTrustedProxies == "" {
+		defaultTrustedProxies = os.Getenv("QY_TRUSTED_PROXIES")
+	}
+
 	listenAddr := flag.String("listen", defaultListen, "Web 控制台与 API 监听地址 (支持环境变量 LISTEN)")
 	dbPath := flag.String("db", defaultDB, "SQLite 数据库存储路径 (支持环境变量 DB_PATH, 默认 ~/.qy-core/qy-core.db)")
 	secret := flag.String("secret", defaultSecret, "加密主密钥 (支持环境变量 SECRET, 留空则使用本机安全密钥)")
+	trustedProxies := flag.String("trusted-proxies", defaultTrustedProxies, "可信反向代理网段(逗号分隔 CIDR, 支持环境变量 TRUSTED_PROXIES; 留空=不信任任何代理头)")
 	probeInterval := flag.Duration("interval", 3*time.Second, "探针采样时间间隔 (默认 3s)")
 	showVer := flag.Bool("v", false, "显示版本号")
 
@@ -120,7 +127,10 @@ func main() {
 			WebUser:    *webUser,
 			WebPass:    *webPass,
 			Version:    version,
+
+			TrustedProxies: *trustedProxies,
 		},
+		db,
 		serverRepo,
 		nodeRepo,
 		settingsRepo,
@@ -134,6 +144,9 @@ func main() {
 		ReadTimeout:  15 * time.Second,
 		WriteTimeout: 60 * time.Second,
 	}
+
+	// 5. Launch background maintenance loops (IP auto-maintenance / DDNS)
+	coreServer.StartBackgroundJobs(ctx)
 
 	// Graceful shutdown listener
 	sigChan := make(chan os.Signal, 1)
