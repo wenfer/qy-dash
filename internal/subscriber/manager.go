@@ -581,7 +581,14 @@ func annotate(nodes []model.ProxyNode, sourceID, sourceName string, order int) [
 // PreviewSource 试拉取 + 解析预览（不入库、不回写状态）。
 func (m *Manager) PreviewSource(ctx context.Context, sourceID string) *model.SourcePreview {
 	start := time.Now()
-	preview := &model.SourcePreview{ProtocolBreakdown: map[string]int{}}
+	// Samples 必须初始化为空切片而非留 nil：本函数有 4 条提前返回分支
+	// （源不存在 / 请求头非法 / 拉取失败 / 解析失败），都不经过下面的赋值，
+	// nil 切片序列化成 "samples": null，前端 sourcePreview?.samples.length
+	// 会直接抛 TypeError。空切片序列化成 []，前端无需判空。
+	preview := &model.SourcePreview{
+		ProtocolBreakdown: map[string]int{},
+		Samples:           []model.ProxyNode{},
+	}
 
 	src, err := m.sourceRepo.GetByID(sourceID)
 	if err != nil || src == nil {
@@ -629,7 +636,7 @@ func (m *Manager) PreviewSource(ctx context.Context, sourceID string) *model.Sou
 	if len(nodes) > previewSampleLimit {
 		preview.Samples = nodes[:previewSampleLimit]
 		preview.Truncated = true
-	} else {
+	} else if nodes != nil {
 		preview.Samples = nodes
 	}
 	return preview
@@ -638,7 +645,11 @@ func (m *Manager) PreviewSource(ctx context.Context, sourceID string) *model.Sou
 // PreviewOutput 用真实数据预览转换结果（不走缓存）。
 func (m *Manager) PreviewOutput(ctx context.Context, outputID string, formatOverride model.SubOutputFormat) *model.OutputPreview {
 	start := time.Now()
-	preview := &model.OutputPreview{ProtocolBreakdown: map[string]int{}}
+	// 同 PreviewSource：提前返回分支不赋值，Nodes 必须预置为空切片
+	preview := &model.OutputPreview{
+		ProtocolBreakdown: map[string]int{},
+		Nodes:             []model.ProxyNode{},
+	}
 
 	out, err := m.outputRepo.GetByID(outputID)
 	if err != nil || out == nil {
@@ -680,7 +691,7 @@ func (m *Manager) PreviewOutput(ctx context.Context, outputID string, formatOver
 	preview.Skipped = rendered.Skipped
 	if len(nodes) > outputPreviewNodeLimit {
 		preview.Nodes = nodes[:outputPreviewNodeLimit]
-	} else {
+	} else if nodes != nil {
 		preview.Nodes = nodes
 	}
 	return preview

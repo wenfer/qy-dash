@@ -52,12 +52,33 @@ var upgrader = websocket.Upgrader{
 		if err != nil {
 			return false
 		}
-		// 代理后 r.Host 可能与 Origin 中的 host 不同（如反代改写），
-		// 但 scheme 不同不是同源，必须拒绝。
-		if !strings.EqualFold(u.Host, r.Host) {
-			return false
+		if u.Scheme != "http" && u.Scheme != "https" {
+			return false // file:// 等一律拒绝
 		}
-		return u.Scheme == "http" || u.Scheme == "https"
+		// 同源判定：Origin 的 host 需等于 Host，或等于反代透传的原 Host。
+		//
+		// 为什么必须看 X-Forwarded-Host：面板常部署在反代之后
+		// （Nginx proxy_pass / Caddy / CF Tunnel），此时后端收到的 r.Host
+		// 可能是上游名或 host:port，而浏览器 Origin 是用户实际访问的域名，
+		// 两者天然不等。只认r.Host 会把所有反代部署的 WS 连接全部拒掉
+		// （线上症状：wss 连接建立前即被关闭）。
+		//
+		// 这不会削弱安全性：Origin 由浏览器强制设置，攻击者无法让受害者的
+		// Origin 变成自己的域名；反向伪造 X-Forwarded-Host 只能匹配攻击者
+		// 自己的域名，而那本就不是同源。
+		if strings.EqualFold(u.Host, r.Host) {
+			return true
+		}
+		if fwd := strings.TrimSpace(r.Header.Get("X-Forwarded-Host")); fwd != "" {
+			// 该头可能是逗号分隔的链，取第一项（最靠近客户端的原始 Host）
+			if i := strings.IndexByte(fwd, ','); i >= 0 {
+				fwd = strings.TrimSpace(fwd[:i])
+			}
+			if strings.EqualFold(u.Host, fwd) {
+				return true
+			}
+		}
+		return false
 	},
 }
 

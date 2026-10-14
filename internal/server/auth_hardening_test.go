@@ -142,18 +142,29 @@ func TestLogoutRevokesToken(t *testing.T) {
 // TestWebSocketOriginCheck 覆盖 CheckOrigin 的判定矩阵。
 func TestWebSocketOriginCheck(t *testing.T) {
 	cases := []struct {
-		name, origin, host string
-		want               bool
+		name, origin, host, fwdHost string
+		want                        bool
 	}{
-		{"无 Origin（非浏览器客户端）", "", "panel.example.com:2026", true},
-		{"同源 http", "http://panel.example.com:2026", "panel.example.com:2026", true},
-		{"同源 https", "https://panel.example.com:2026", "panel.example.com:2026", true},
-		{"同源大小写不同", "http://Panel.Example.com:2026", "panel.example.com:2026", true},
-		{"跨源", "http://evil.com", "panel.example.com:2026", false},
-		{"子域跨源", "http://sub.panel.example.com", "panel.example.com:2026", false},
-		{"端口不同", "http://panel.example.com:3000", "panel.example.com:2026", false},
-		{"非法 Origin", "not-a-url", "panel.example.com:2026", false},
-		{"file:// 协议", "file://", "panel.example.com:2026", false},
+		{"无 Origin（非浏览器客户端）", "", "panel.example.com:2026", "", true},
+		{"同源 http", "http://panel.example.com:2026", "panel.example.com:2026", "", true},
+		{"同源 https", "https://panel.example.com:2026", "panel.example.com:2026", "", true},
+		{"同源大小写不同", "http://Panel.Example.com:2026", "panel.example.com:2026", "", true},
+		{"跨源", "http://evil.com", "panel.example.com:2026", "", false},
+		{"子域跨源", "http://sub.panel.example.com", "panel.example.com:2026", "", false},
+		{"端口不同", "http://panel.example.com:3000", "panel.example.com:2026", "", false},
+		{"非法 Origin", "not-a-url", "panel.example.com:2026", "", false},
+		{"file:// 协议", "file://", "panel.example.com:2026", "", false},
+
+		// ---- 反向代理场景（线上回归）----
+		// 面板在反代之后：后端收到的是上游 Host，浏览器 Origin 是用户访问的域名。
+		// 只认 r.Host 会把这些部署的 WS 连接全部拒掉。
+		{"反代+透传原 Host", "https://dash.example.com", "127.0.0.1:2026", "dash.example.com", true},
+		{"反代+原 Host 带端口", "https://dash.example.com:443", "127.0.0.1:2026", "dash.example.com:443", true},
+		{"反代链取第一项", "https://dash.example.com", "backend:2026", "dash.example.com, backend", true},
+		{"反代但 Origin 不匹配", "https://evil.com", "127.0.0.1:2026", "dash.example.com", false},
+		{"无反代头且 Host 不符", "https://dash.example.com", "127.0.0.1:2026", "", false},
+		{"file 协议+反代头", "file://", "127.0.0.1:2026", "dash.example.com", false},
+		{"空 X-Forwarded-Host", "https://dash.example.com", "127.0.0.1:2026", "  ", false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -162,8 +173,12 @@ func TestWebSocketOriginCheck(t *testing.T) {
 			if c.origin != "" {
 				req.Header.Set("Origin", c.origin)
 			}
+			if c.fwdHost != "" {
+				req.Header.Set("X-Forwarded-Host", c.fwdHost)
+			}
 			if got := upgrader.CheckOrigin(req); got != c.want {
-				t.Fatalf("CheckOrigin(Origin=%q, Host=%q) = %v, want %v", c.origin, c.host, got, c.want)
+				t.Fatalf("CheckOrigin(Origin=%q, Host=%q, XFH=%q) = %v, want %v",
+					c.origin, c.host, c.fwdHost, got, c.want)
 			}
 		})
 	}

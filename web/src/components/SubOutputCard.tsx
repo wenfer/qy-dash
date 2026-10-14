@@ -114,10 +114,12 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
           </div>
           <div className="flex items-center gap-3 text-[11px] text-slate-400 mt-1">
             <span className="tabular-nums">
-              源 <span className="text-slate-300">{output.source_ids.length}</span> 个
+              {/* 后端已用 nonNilStrings 兜底不会返回 null，
+                  这里用 ?. 再兜一层：单个 null 字段不该让整张卡片白屏。 */}
+              源 <span className="text-slate-300">{output.source_ids?.length ?? 0}</span> 个
             </span>
             <span className="tabular-nums">
-              规则 <span className="text-slate-300">{output.rule_ids.length}</span> 条
+              规则 <span className="text-slate-300">{output.rule_ids?.length ?? 0}</span> 条
             </span>
             <span className="tabular-nums">
               命中 <span className="text-slate-300">{output.hit_count}</span> 次

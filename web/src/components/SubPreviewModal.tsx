@@ -165,10 +165,14 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
                     <div className="text-[11px] text-slate-400">
                       节点样例{sourcePreview?.truncated ? '（仅显示前若干条）' : ''}
                     </div>
+                    {/* 这里的 ?. 必须逐层写：sourcePreview?.samples?.length
+                        只保护了 sourcePreview 为 null，samples 自身为 null 时
+                        仍会抛 TypeError。后端已保证序列化为 []，
+                        前端再兜一层，避免任何来源的脏数据打挂整个界面。 */}
                     <NodeList
                       nodes={(sourcePreview?.samples || outputPreview?.nodes || []) as SubPreviewNode[]}
                       truncatedNote={
-                        nodeCount > (sourcePreview?.samples.length || outputPreview?.nodes.length || 0)
+                        nodeCount > (sourcePreview?.samples?.length || outputPreview?.nodes?.length || 0)
                           ? `共 ${nodeCount} 个节点，此处仅展示部分`
                           : undefined
                       }
