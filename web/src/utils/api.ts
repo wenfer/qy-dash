@@ -115,6 +115,21 @@ export const getServerIPQuality = async (serverId: string): Promise<any> => {
   return res.json();
 };
 
+/**
+ * 手动触发一轮地理解析。
+ *
+ * 后台巡检间隔较长（低频以保护 GeoIP 配额），新纳管节点时用户可手动触发
+ * 立即刷新国旗。批量接口：一次调用处理全部节点，避免逐台请求。
+ */
+export const resolveServerGeo = async (): Promise<{ resolved: number; message: string }> => {
+  const res = await apiFetch('/api/v1/servers-geo/resolve', { method: 'POST' });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '地理解析失败');
+  }
+  return res.json();
+};
+
 export const runServerIPQualityTest = async (serverId: string): Promise<any> => {
   const res = await apiFetch(`/api/v1/servers/${serverId}/quality-test`, {
     method: 'POST',

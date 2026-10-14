@@ -19,6 +19,64 @@ func NewServerRepository(db *sql.DB) *ServerRepository {
 	return &ServerRepository{db: db}
 }
 
+// serverSelectColumns 是 servers 表的公共查询列。
+//
+// 抽出常量而非在 GetByID/List 各写一遍：新增列时若只改一处，
+// 另一个函数会因 Scan 的参数个数与列数不匹配而报错——
+// 或者更糟，若列数恰好相同则静默错位读入其他字段。
+const serverSelectColumns = `id, name, host, ssh_port, auth_type, ssh_user,
+	ssh_credential_encrypted, network_type, nat_port_range,
+	detected_ipv4, detected_ipv6,
+	country_code, country_name, geo_resolved_at, geo_resolved_ip,
+	status, ping_latency_ms, created_at, updated_at`
+
+// scanServer 扫描一行服务器记录。
+// 入参必须与 serverSelectColumns 的列顺序严格一致。
+func scanServer(rows interface{ Scan(...any) error }) (*model.Server, error) {
+	var s model.Server
+	var authType, netType, status string
+	var natPortRange, detIPv4, detIPv6 sql.NullString
+	var countryCode, countryName, geoResolvedIP sql.NullString
+	var geoResolvedAt sql.NullTime
+
+	if err := rows.Scan(&s.ID, &s.Name, &s.Host, &s.SSHPort, &authType, &s.SSHUser,
+		&s.SSHCredentialEncrypted, &netType, &natPortRange,
+		&detIPv4, &detIPv6,
+		&countryCode, &countryName, &geoResolvedAt, &geoResolvedIP,
+		&status, &s.PingLatencyMs, &s.CreatedAt, &s.UpdatedAt,
+	); err != nil {
+		return nil, err
+	}
+
+	s.AuthType = model.AuthType(authType)
+	s.NetworkType = model.NetworkType(netType)
+	s.Status = model.ServerStatus(status)
+	if natPortRange.Valid {
+		s.NATPortRange = natPortRange.String
+	}
+	if detIPv4.Valid {
+		s.DetectedIPv4 = detIPv4.String
+	}
+	if detIPv6.Valid {
+		s.DetectedIPv6 = detIPv6.String
+	}
+	if countryCode.Valid {
+		s.CountryCode = countryCode.String
+	}
+	if countryName.Valid {
+		s.CountryName = countryName.String
+	}
+	if geoResolvedAt.Valid {
+		t := geoResolvedAt.Time
+		s.GeoResolvedAt = &t
+	}
+	if geoResolvedIP.Valid {
+		s.GeoResolvedIP = geoResolvedIP.String
+	}
+	s.HasCredential = len(s.SSHCredentialEncrypted) > 0
+	return &s, nil
+}
+
 func (r *ServerRepository) Create(s *model.Server) error {
 	if s.ID == "" {
 		s.ID = uuid.NewString()
@@ -37,14 +95,17 @@ func (r *ServerRepository) Create(s *model.Server) error {
 	INSERT INTO servers (
 		id, name, host, ssh_port, auth_type, ssh_user,
 		ssh_credential_encrypted, network_type, nat_port_range,
-		detected_ipv4, detected_ipv6, status, ping_latency_ms, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		detected_ipv4, detected_ipv6,
+		country_code, country_name, geo_resolved_at, geo_resolved_ip,
+		status, ping_latency_ms, created_at, updated_at
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err := r.db.Exec(query,
 		s.ID, s.Name, s.Host, s.SSHPort, string(s.AuthType), s.SSHUser,
 		s.SSHCredentialEncrypted, string(s.NetworkType), s.NATPortRange,
-		s.DetectedIPv4, s.DetectedIPv6, string(s.Status), s.PingLatencyMs,
-		s.CreatedAt, s.UpdatedAt,
+		s.DetectedIPv4, s.DetectedIPv6,
+		nullStr(s.CountryCode), nullStr(s.CountryName), nullTime(s.GeoResolvedAt), nullStr(s.GeoResolvedIP),
+		string(s.Status), s.PingLatencyMs, s.CreatedAt, s.UpdatedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("插入服务器记录失败: %w", err)
@@ -53,52 +114,19 @@ func (r *ServerRepository) Create(s *model.Server) error {
 }
 
 func (r *ServerRepository) GetByID(id string) (*model.Server, error) {
-	query := `
-	SELECT id, name, host, ssh_port, auth_type, ssh_user,
-	       ssh_credential_encrypted, network_type, nat_port_range,
-	       detected_ipv4, detected_ipv6, status, ping_latency_ms, created_at, updated_at
-	FROM servers WHERE id = ?
-	`
-	var s model.Server
-	var authType, netType, status string
-	var natPortRange, detIPv4, detIPv6 sql.NullString
-
-	err := r.db.QueryRow(query, id).Scan(
-		&s.ID, &s.Name, &s.Host, &s.SSHPort, &authType, &s.SSHUser,
-		&s.SSHCredentialEncrypted, &netType, &natPortRange,
-		&detIPv4, &detIPv6, &status, &s.PingLatencyMs, &s.CreatedAt, &s.UpdatedAt,
-	)
+	query := `SELECT ` + serverSelectColumns + ` FROM servers WHERE id = ?`
+	s, err := scanServer(r.db.QueryRow(query, id))
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("查询服务器记录失败: %w", err)
 	}
-
-	s.AuthType = model.AuthType(authType)
-	s.NetworkType = model.NetworkType(netType)
-	s.Status = model.ServerStatus(status)
-	if natPortRange.Valid {
-		s.NATPortRange = natPortRange.String
-	}
-	if detIPv4.Valid {
-		s.DetectedIPv4 = detIPv4.String
-	}
-	if detIPv6.Valid {
-		s.DetectedIPv6 = detIPv6.String
-	}
-	s.HasCredential = len(s.SSHCredentialEncrypted) > 0
-
-	return &s, nil
+	return s, nil
 }
 
 func (r *ServerRepository) List() ([]*model.Server, error) {
-	query := `
-	SELECT id, name, host, ssh_port, auth_type, ssh_user,
-	       ssh_credential_encrypted, network_type, nat_port_range,
-	       detected_ipv4, detected_ipv6, status, ping_latency_ms, created_at, updated_at
-	FROM servers ORDER BY created_at ASC
-	`
+	query := `SELECT ` + serverSelectColumns + ` FROM servers ORDER BY created_at ASC`
 	rows, err := r.db.Query(query)
 	if err != nil {
 		return nil, fmt.Errorf("查询服务器列表失败: %w", err)
@@ -107,34 +135,12 @@ func (r *ServerRepository) List() ([]*model.Server, error) {
 
 	var list []*model.Server
 	for rows.Next() {
-		var s model.Server
-		var authType, netType, status string
-		var natPortRange, detIPv4, detIPv6 sql.NullString
-
-		if err := rows.Scan(
-			&s.ID, &s.Name, &s.Host, &s.SSHPort, &authType, &s.SSHUser,
-			&s.SSHCredentialEncrypted, &netType, &natPortRange,
-			&detIPv4, &detIPv6, &status, &s.PingLatencyMs, &s.CreatedAt, &s.UpdatedAt,
-		); err != nil {
+		s, err := scanServer(rows)
+		if err != nil {
 			return nil, fmt.Errorf("解析服务器记录失败: %w", err)
 		}
-
-		s.AuthType = model.AuthType(authType)
-		s.NetworkType = model.NetworkType(netType)
-		s.Status = model.ServerStatus(status)
-		if natPortRange.Valid {
-			s.NATPortRange = natPortRange.String
-		}
-		if detIPv4.Valid {
-			s.DetectedIPv4 = detIPv4.String
-		}
-		if detIPv6.Valid {
-			s.DetectedIPv6 = detIPv6.String
-		}
-		s.HasCredential = len(s.SSHCredentialEncrypted) > 0
-		list = append(list, &s)
+		list = append(list, s)
 	}
-
 	return list, nil
 }
 
@@ -143,6 +149,9 @@ func (r *ServerRepository) Update(s *model.Server) error {
 	if s.SSHCredentialEncrypted == nil {
 		s.SSHCredentialEncrypted = []byte{}
 	}
+	// 注意：地理字段刻意**不**在此更新。它们由独立的解析任务维护，
+	// 若被这里用内存中的旧值覆盖，会把刚解析出的结果抹掉
+	// （典型场景：Agent 心跳更新 detected_ipv4 时顺手调Update）。
 	query := `
 	UPDATE servers SET
 		name = ?, host = ?, ssh_port = ?, auth_type = ?, ssh_user = ?,
@@ -158,6 +167,28 @@ func (r *ServerRepository) Update(s *model.Server) error {
 	)
 	if err != nil {
 		return fmt.Errorf("更新服务器记录失败: %w", err)
+	}
+	return nil
+}
+
+// UpdateGeo 单独更新地理归属字段。
+//
+// 独立于 Update 是必需的：Update 会被心跳/部署流程高频调用，
+// 那里拿到的 Server 对象通常是**部分字段**的快照。让它顺带写地理字段，
+// 会用陈旧值覆盖刚解析出的结果。
+//
+// 只写成功解析的字段；调用方解析失败时不应调用本方法，
+// 这样旧国旗得以保留（不清空）。
+func (r *ServerRepository) UpdateGeo(id, countryCode, countryName, resolvedIP string, at time.Time) error {
+	query := `
+	UPDATE servers SET
+		country_code = ?, country_name = ?, geo_resolved_ip = ?,
+		geo_resolved_at = ?, updated_at = ?
+	WHERE id = ?`
+	if _, err := r.db.Exec(query,
+		countryCode, countryName, resolvedIP, at.UTC(), time.Now().UTC(), id,
+	); err != nil {
+		return fmt.Errorf("更新服务器地理归属失败: %w", err)
 	}
 	return nil
 }

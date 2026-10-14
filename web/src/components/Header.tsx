@@ -1,11 +1,12 @@
 import React from 'react';
-import { Settings, Plus, RefreshCw, LayoutGrid, List, Activity, User, LogOut, Network, Share2 } from 'lucide-react';
+import { Settings, Plus, RefreshCw, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Globe } from 'lucide-react';
 import { APP_VERSION } from '../utils/version';
 
 interface HeaderProps {
   onAddServer: () => void;
   onOpenCloudflare: () => void;
   onOpenPortCheck?: () => void;
+  onResolveGeo?: () => void;
   onOpenSubscription?: () => void;
   onRefresh: () => void;
   viewMode: 'grid' | 'table';
@@ -19,6 +20,7 @@ export const Header: React.FC<HeaderProps> = ({
   onAddServer,
   onOpenCloudflare,
   onOpenPortCheck,
+  onResolveGeo,
   onOpenSubscription,
   onRefresh,
   viewMode,
@@ -91,6 +93,17 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <RefreshCw size={15} />
           </button>
+
+          {/* GeoIP Resolve Action */}
+          {onResolveGeo && (
+            <button
+              onClick={onResolveGeo}
+              className="p-2 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition cursor-pointer"
+              title="立即解析各节点的归属地（后台自动巡检间隔较长）"
+            >
+              <Globe size={15} />
+            </button>
+          )}
 
           {/* IP Port Connectivity Tool */}
           {onOpenPortCheck && (

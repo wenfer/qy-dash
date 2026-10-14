@@ -13,6 +13,7 @@ web/node_modules/
 docs/CODE_REVIEW_*.md
 docs/FIX_IMPLEMENTATION_GUIDE.md
 docs/DEPLOY_RISK_FIXES.md
+docs/FEATURE_*.md
 docs/.archive/
 
 # 一次性本地验证工具（含大量伪造凭据样本，不进生产构建）

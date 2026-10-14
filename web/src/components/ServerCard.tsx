@@ -9,6 +9,7 @@ import {
   formatNetworkType,
   getServerIPs,
 } from '../utils/format';
+import { flagWithFallback } from '../utils/geo';
 import {
   Edit2,
   Trash2,
@@ -108,6 +109,15 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             <h3 className="font-bold text-white text-base tracking-tight truncate" title={s.name}>
               {s.name}
             </h3>
+            {/* 国旗：纯装饰，故对读屏隐藏，把等价文本放进 title。
+                刻意不加边框/圆角/阴影——emoji 自带视觉分隔。 */}
+            <span
+              aria-hidden="true"
+              className="text-sm leading-none shrink-0"
+              title={s.country_name ? `归属地：${s.country_name}` : '尚未解析归属地'}
+            >
+              {flagWithFallback(s.country_code)}
+            </span>
           </div>
 
           <div className="flex items-center space-x-1.5 shrink-0">

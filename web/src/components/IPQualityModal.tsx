@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { ServerWithStats, IPQualityResult } from '../types';
 import { getServerIPQuality, runServerIPQualityTest } from '../utils/api';
+import { flagOf } from '../utils/geo';
 
 interface IPQualityModalProps {
   isOpen: boolean;
@@ -191,6 +192,10 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   <div className="bg-slate-900/80 p-2.5 rounded-md border border-slate-800/60">
                     <span className="text-slate-400 block text-[11px]">归属地</span>
                     <span className="text-slate-100 font-medium">
+                      {/* 此处已有国名文本，国旗对读屏是冗余信息，故 aria-hidden */}
+                      <span aria-hidden="true" className="mr-1">
+                        {flagOf(result.country_code)}
+                      </span>
                       {[result.country, result.city].filter(Boolean).join(' · ') || '未知'}
                     </span>
                   </div>

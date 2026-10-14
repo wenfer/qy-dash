@@ -19,7 +19,7 @@ import { XrayProbeModal } from './components/XrayProbeModal';
 import { ServerDrawer } from './components/ServerDrawer';
 import { ServerLogModal } from './components/ServerLogModal';
 import { APP_VERSION } from './utils/version';
-import { apiFetch, getWsUrl, checkAuth, logout } from './utils/api';
+import { apiFetch, getWsUrl, checkAuth, logout, resolveServerGeo } from './utils/api';
 import {
   Plus,
   Search,
@@ -412,6 +412,24 @@ export const App: React.FC = () => {
     setPortCheckModalOpen(true);
   };
 
+  /**
+   * 手动触发一轮地理解析并刷新列表。
+   *
+   * 后台巡检间隔较长（保护 GeoIP 配额），新纳管节点时用户想立刻看到国旗。
+   * 解析成功后必须重新拉数据，否则前端仍持有旧的 country_code。
+   */
+  const handleResolveGeo = async () => {
+    try {
+      const data = await resolveServerGeo();
+      if (data.resolved > 0) {
+        await fetchAllData();
+      }
+      alert(data.message);
+    } catch (err: any) {
+      alert(`地理解析失败: ${err.message}`);
+    }
+  };
+
   const handleProbeXray = (item: ServerWithStats) => {
     setProbeItem(item);
     setProbeModalOpen(true);
@@ -449,6 +467,7 @@ export const App: React.FC = () => {
         }}
         onOpenCloudflare={() => setCfModalOpen(true)}
         onOpenPortCheck={() => handleCheckPortConnectivity(null)}
+        onResolveGeo={handleResolveGeo}
         onOpenSubscription={() => setSubscriptionModalOpen(true)}
         onRefresh={fetchAllData}
         viewMode={viewMode}

@@ -39,6 +39,15 @@ type Server struct {
 	NATPortRange           string       `json:"nat_port_range"`         // e.g. "10000-10020" for ipv4_nat
 	DetectedIPv4           string       `json:"detected_ipv4"`          // Public IPv4 detected
 	DetectedIPv6           string       `json:"detected_ipv6"`          // Public IPv6 detected
+	// ---- 地理归属 ----
+	// 挂在 Server 而非 XrayNode：出口公网 IP 是**服务器级**属性，
+	// 一台机器部署 N 个 Xray 节点时它们共享同一个 IP，存 N 份既冗余
+	// 又会让 GeoIP 查询次数翻 N 倍（ip-api 免费额度仅 45 次/分钟）。
+	CountryCode    string     `json:"country_code"`              // ISO 3166-1 alpha-2，如 JP、SG、HK
+	CountryName    string     `json:"country_name"`              // 中文名，如 日本、新加坡
+	GeoResolvedAt  *time.Time `json:"geo_resolved_at,omitempty"` // 上次成功解析时间（调度依据）
+	GeoResolvedIP  string     `json:"geo_resolved_ip,omitempty"` // 上次解析所用的 IP；IP 变了才需重查
+
 	Status                 ServerStatus `json:"status"`                 // online / offline / unknown
 	PingLatencyMs          int64        `json:"ping_latency_ms"`        // Latency in ms (-1 if unreachable)
 	CreatedAt              time.Time    `json:"created_at"`

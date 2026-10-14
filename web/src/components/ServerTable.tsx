@@ -2,48 +2,57 @@ import React, { useState } from 'react';
 import { ServerWithStats } from '../types';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
 import {
-  formatBytes,
   formatSpeed,
   getLatencyBadge,
   formatNetworkType,
+  formatOS,
+  formatArch,
+  shortNetworkType,
   getServerIPs,
 } from '../utils/format';
+import { flagWithFallback } from '../utils/geo';
 import {
-  QrCode,
   Play,
   Pause,
   RotateCw,
-  Edit2,
-  Trash2,
   SquareTerminal,
   Plus,
-  FileCode,
-  Copy,
-  Check,
   ArrowUpCircle,
   SlidersHorizontal,
-  FileText,
-  Zap,
+  Trash2,
+  Copy,
+  Check,
 } from 'lucide-react';
 
 interface ServerTableProps {
   items: ServerWithStats[];
   onDeploy: (item: ServerWithStats) => void;
-  onShowQR: (item: ServerWithStats) => void;
-  onEdit: (item: ServerWithStats) => void;
   onDelete: (item: ServerWithStats) => void;
   onOpenTTY: (item: ServerWithStats) => void;
   onToggleXray: (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => void;
-  onUninstallXray: (item: ServerWithStats) => void;
-  onManageXrayConfig: (item: ServerWithStats) => void;
   onUpgradeAgent: (item: ServerWithStats) => void;
-  onCheckIPQuality?: (item: ServerWithStats) => void;
-  onCheckPortConnectivity?: (item: ServerWithStats) => void;
-  onProbeXray?: (item: ServerWithStats) => void;
-  onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'deploy' | 'agent' | 'system') => void;
   onOpenDrawer: (item: ServerWithStats) => void;
   /** serverID currently being torn down; its delete button shows a spinner. */
   purgingId?: string | null;
+
+  // 以下操作已收敛进「扩展管理抽屉」(ServerDrawer)，表格行不再重复入口。
+  // prop 保留是为了不改动 App.tsx 的传参；实现迁移完成前不要删除。
+  /** @deprecated 见 ServerDrawer 的「分享扫码」 */
+  onShowQR: (item: ServerWithStats) => void;
+  /** @deprecated 见 ServerDrawer 的「编辑主机」 */
+  onEdit: (item: ServerWithStats) => void;
+  /** @deprecated 见 ServerDrawer 的「卸载 Xray」 */
+  onUninstallXray: (item: ServerWithStats) => void;
+  /** @deprecated 见 ServerDrawer 的「查看配置」 */
+  onManageXrayConfig: (item: ServerWithStats) => void;
+  /** @deprecated 见 ServerDrawer 的「IP 质量检测」 */
+  onCheckIPQuality?: (item: ServerWithStats) => void;
+  /** @deprecated 见 ServerDrawer 的「端口连通性检测」 */
+  onCheckPortConnectivity?: (item: ServerWithStats) => void;
+  /** @deprecated 见 ServerDrawer 的「节点测活」 */
+  onProbeXray?: (item: ServerWithStats) => void;
+  /** @deprecated 见 ServerDrawer 的「日志」 */
+  onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'deploy' | 'agent' | 'system') => void;
 }
 
 export const ServerTable: React.FC<ServerTableProps> = ({
@@ -78,15 +87,14 @@ export const ServerTable: React.FC<ServerTableProps> = ({
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-950/80 border-b border-slate-800/80 text-slate-400 font-medium">
             <tr>
-              <th className="py-2 px-3">节点别名</th>
+              <th className="py-2 px-3">节点</th>
               <th className="py-2 px-3">主机地址</th>
-              <th className="py-2 px-3">网络栈</th>
-              <th className="py-2 px-3">系统/架构</th>
-              <th className="py-2 px-3">网络延迟</th>
+              <th className="py-2 px-3">系统</th>
+              <th className="py-2 px-3">延迟</th>
               <th className="py-2 px-3">CPU</th>
-              <th className="py-2 px-3">内存占用</th>
-              <th className="py-2 px-3">实时出/入带宽</th>
-              <th className="py-2 px-3">Xray 服务</th>
+              <th className="py-2 px-3">内存</th>
+              <th className="py-2 px-3">带宽 ↑/↓</th>
+              <th className="py-2 px-3">xray</th>
               <th className="py-2 px-3 text-right">操作</th>
             </tr>
           </thead>
@@ -96,31 +104,49 @@ export const ServerTable: React.FC<ServerTableProps> = ({
               const isOnline = (stats?.ssh_reachable ?? false) || s.status === 'online';
               const latencyBadge = getLatencyBadge(stats?.ping_latency_ms ?? -1, isOnline);
               const netLabel = formatNetworkType(s.network_type, s.nat_port_range);
+              const netShort = shortNetworkType(s.network_type);
+              const osLabel = `${formatOS(stats?.os)} ${formatArch(stats?.arch)}`;
+              const osFull = `${stats?.os || 'Linux'} (${stats?.arch || '-'})`;
               const ips = getServerIPs(s);
               const canUpgrade = isAgentUpgradable(APP_VERSION, stats?.agent_version);
 
               return (
                 <tr key={s.id} className="hover:bg-slate-800/35 transition-colors">
-                  <td className="py-2 px-3 font-bold text-white flex items-center space-x-2">
-                    <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${
-                        isOnline ? 'bg-emerald-400' : 'bg-rose-500'
-                      }`}
-                    />
-                    <div className="flex flex-col min-w-0">
-                      <span className="truncate max-w-[140px]" title={s.name}>
+                  <td className="py-2 px-3 font-bold text-white">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          isOnline ? 'bg-emerald-400' : 'bg-rose-500'
+                        }`}
+                      />
+                      <span className="truncate max-w-[110px]" title={s.name}>
                         {s.name}
                       </span>
-                      <span className="text-[10px] text-slate-400 font-mono font-normal flex items-center space-x-1">
-                        <span>v{stats?.agent_version || '--'}</span>
+                      {/* 表格密集场景下国旗是纯装饰：aria-hidden 避免读屏
+                          念出无意义的 emoji，等价信息放在 title 里。 */}
+                      <span
+                        aria-hidden="true"
+                        className="text-xs leading-none shrink-0"
+                        title={s.country_name ? `归属地：${s.country_name}` : '尚未解析归属地'}
+                      >
+                        {flagWithFallback(s.country_code)}
+                      </span>
+                      <span
+                        className="shrink-0 px-1 py-0.5 rounded text-[9px] font-medium bg-slate-800/80 text-slate-400 border border-slate-700/60"
+                        title={`网络栈：${netLabel}`}
+                      >
+                        {netShort}
+                      </span>
+                      <span className="text-[9px] text-slate-500 font-mono font-normal shrink-0 flex items-center">
+                        v{stats?.agent_version || '--'}
                         {canUpgrade && (
                           <button
                             type="button"
                             onClick={() => onUpgradeAgent(item)}
-                            className="text-amber-400 hover:text-amber-300 transition cursor-pointer"
+                            className="text-amber-400 hover:text-amber-300 transition cursor-pointer ml-0.5"
                             title={`发现新版本 Agent (可更新至 v${APP_VERSION})`}
                           >
-                            <ArrowUpCircle size={11} />
+                            <ArrowUpCircle size={10} />
                           </button>
                         )}
                       </span>
@@ -191,14 +217,8 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     </div>
                   </td>
 
-                  <td className="py-2 px-3">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700/60">
-                      {netLabel}
-                    </span>
-                  </td>
-
-                  <td className="py-2 px-3 text-slate-400">
-                    {stats?.os || 'Linux'} ({stats?.arch || '-'})
+                  <td className="py-2 px-3 text-slate-300 whitespace-nowrap">
+                    <span title={osFull}>{osLabel}</span>
                   </td>
 
                   <td className="py-2 px-3">
@@ -233,9 +253,9 @@ export const ServerTable: React.FC<ServerTableProps> = ({
 
                   <td className="py-2 px-3">
                     {node ? (
-                      <div className="flex items-center space-x-1.5">
+                      <div className="flex items-center gap-1.5 whitespace-nowrap">
                         <span
-                          className={`w-1.5 h-1.5 rounded-full ${
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                             isOnline && node.is_running ? 'bg-emerald-400' : 'bg-slate-500'
                           }`}
                         />
@@ -244,20 +264,20 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                             isOnline && node.is_running ? 'text-emerald-400' : 'text-slate-400'
                           }`}
                         >
-                          {!isOnline ? '主机离线' : node.is_running ? '运行中' : '已停止'}
+                          {!isOnline ? 'offline' : node.is_running ? 'running' : 'stopped'}
                         </span>
-                        <span className="text-[10px] font-mono text-slate-400">
-                          (:{node.listen_port})
+                        <span className="text-[10px] font-mono text-slate-500">
+                          :{node.listen_port}
                         </span>
                       </div>
                     ) : (
-                      <span className="text-slate-500 text-xs">未启用</span>
+                      <span className="text-slate-500 text-xs">—</span>
                     )}
                   </td>
 
                   <td className="py-2 px-3 text-right">
-                    <div className="flex items-center justify-end space-x-1.5">
-                      {/* Web TTY Terminal */}
+                    <div className="flex items-center justify-end gap-0.5">
+                      {/* 终端 */}
                       <button
                         onClick={() => onOpenTTY(item)}
                         className="p-1.5 text-slate-300 hover:text-emerald-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
@@ -266,65 +286,25 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         <SquareTerminal size={14} />
                       </button>
 
-                      {/* Log Viewer Trigger */}
-                      {onOpenLogs && (
-                        <button
-                          onClick={() => onOpenLogs(item, node ? 'xray' : 'deploy')}
-                          className="p-1.5 text-slate-300 hover:text-sky-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
-                          title="查看节点服务与部署日志"
-                        >
-                          <FileText size={14} />
-                        </button>
-                      )}
-
-                      {/* Xray Quick Actions */}
+                      {/* xray 启停：无节点时为部署 */}
                       {node ? (
-                        <>
-                          <button
-                            onClick={() =>
-                              onToggleXray(item, node.is_running ? 'stop' : 'start')
-                            }
-                            className={`p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer ${
-                              node.is_running
-                                ? 'text-amber-400 hover:text-amber-300'
-                                : 'text-emerald-400 hover:text-emerald-300'
-                            }`}
-                            title={node.is_running ? '停止服务' : '启动服务'}
-                          >
-                            {node.is_running ? <Pause size={13} /> : <Play size={13} />}
-                          </button>
-
-                          {node.share_link ? (
-                            <button
-                              onClick={() => onShowQR(item)}
-                              className="p-1.5 text-slate-300 hover:text-sky-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
-                              title="分享扫码"
-                            >
-                              <QrCode size={14} />
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() => onManageXrayConfig(item)}
-                              className="p-1.5 text-slate-300 hover:text-sky-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
-                              title="查看配置"
-                            >
-                              <FileCode size={14} />
-                            </button>
-                          )}
-                          {onProbeXray && (
-                            <button
-                              onClick={() => onProbeXray(item)}
-                              className="p-1.5 text-slate-300 hover:text-sky-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
-                              title="节点双维连通性测活"
-                            >
-                              <Zap size={14} className="text-sky-400" />
-                            </button>
-                          )}
-                        </>
+                        <button
+                          onClick={() =>
+                            onToggleXray(item, node.is_running ? 'stop' : 'start')
+                          }
+                          className={`p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer ${
+                            node.is_running
+                              ? 'text-amber-400 hover:text-amber-300'
+                              : 'text-emerald-400 hover:text-emerald-300'
+                          }`}
+                          title={node.is_running ? '停止服务' : '启动服务'}
+                        >
+                          {node.is_running ? <Pause size={13} /> : <Play size={13} />}
+                        </button>
                       ) : (
                         <button
                           onClick={() => onDeploy(item)}
-                          className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700/80 text-[11px] font-medium transition flex items-center space-x-1 cursor-pointer"
+                          className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700/80 text-[11px] font-medium transition flex items-center gap-1 cursor-pointer"
                           title="部署扩展服务"
                         >
                           <Plus size={12} />
@@ -332,31 +312,21 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         </button>
                       )}
 
-                      {/* Drawer Management Panel */}
+                      {/* 扩展管理抽屉：日志 / 配置 / 分享 / 测活 / IP 质量 / 端口检测 */}
                       <button
                         onClick={() => onOpenDrawer(item)}
-                        className="px-2.5 py-1 text-xs rounded-lg bg-sky-950/60 hover:bg-sky-900/80 text-sky-300 hover:text-sky-200 border border-sky-800/60 transition flex items-center space-x-1.5 cursor-pointer font-medium ml-1"
-                        title="打开节点扩展与管理抽屉"
+                        className="p-1.5 text-slate-300 hover:text-sky-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+                        title="更多操作（日志、配置、测活、IP 质量、升级 Agent）"
                       >
-                        <SlidersHorizontal size={12} />
-                        <span>管理</span>
+                        <SlidersHorizontal size={14} />
                       </button>
 
-                      {/* Edit Host */}
-                      <button
-                        onClick={() => onEdit(item)}
-                        className="p-1.5 text-slate-400 hover:text-sky-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
-                        title="编辑主机"
-                      >
-                        <Edit2 size={13} />
-                      </button>
-
-                      {/* Dual-Sided Purge: uninstall Xray + Agent, clean DNS, drop records */}
+                      {/* 删除 */}
                       <button
                         onClick={() => onDelete(item)}
                         disabled={purgingId === s.id}
                         className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-rose-500/10 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                        title="卸载并删除主机（清理 Xray、Agent 探针与 DNS 解析）"
+                        title="卸载并删除主机"
                       >
                         {purgingId === s.id ? (
                           <RotateCw size={13} className="animate-spin" />

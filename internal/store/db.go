@@ -188,7 +188,56 @@ func migrateSchema(db *sql.DB) error {
 	if err != nil {
 		return err
 	}
-	return migrateSubSchema(db)
+	if err := migrateSubSchema(db); err != nil {
+		return err
+	}
+	return migrateGeoSchema(db)
+}
+
+// ============================================================
+// 地理归属字段迁移
+//
+// servers 是已存在的表，CREATE TABLE IF NOT EXISTS 不会改结构，
+// 新增列必须写显式 ALTER TABLE ADD COLUMN。
+//
+// 挂在 servers 而非 xray_nodes：出口公网 IP 是服务器级属性，
+// 一台机器部署多个 Xray 节点时共享同一个 IP（见 model.Server 注释）。
+// ============================================================
+
+// geoColumns 是需要新增到 servers 的列。
+//
+// 一律可为空且无默认值约束：存量行升级后country_code 为空，
+// 由后台解析任务按需填充，不阻塞启动。
+var geoColumns = []struct{ name, ddl string }{
+	{"country_code", "ALTER TABLE servers ADD COLUMN country_code TEXT"},
+	{"country_name", "ALTER TABLE servers ADD COLUMN country_name TEXT"},
+	{"geo_resolved_at", "ALTER TABLE servers ADD COLUMN geo_resolved_at DATETIME"},
+	{"geo_resolved_ip", "ALTER TABLE servers ADD COLUMN geo_resolved_ip TEXT"},
+}
+
+// migrateGeoSchema 为 servers 表补充地理归属列。
+//
+// 整段包在事务里，且对已存在的列跳过，因此可重复执行（启动时每次都会跑）。
+func migrateGeoSchema(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("开启地理字段迁移事务失败: %w", err)
+	}
+	defer tx.Rollback()
+
+	for _, col := range geoColumns {
+		if hasColumn(tx, "servers", col.name) {
+			continue
+		}
+		if _, err := tx.Exec(col.ddl); err != nil {
+			return fmt.Errorf("迁移 servers.%s 失败: %w", col.name, err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("提交地理字段迁移事务失败: %w", err)
+	}
+	return nil
 }
 
 // querier 抽象 *sql.DB 与 *sql.Tx 的共同能力。

@@ -11,6 +11,12 @@ export interface Server {
   nat_port_range: string;
   detected_ipv4?: string;
   detected_ipv6?: string;
+  // 地理归属（服务端按detected_ipv4 查询 GeoIP 得到，挂在服务器而非节点：
+  // 同一台机器的多个 Xray 节点共享同一个出口 IP）
+  country_code?: string;
+  country_name?: string;
+  geo_resolved_at?: string;
+  geo_resolved_ip?: string;
   has_credential?: boolean;
   status: 'online' | 'offline' | 'unknown' | 'unreachable';
   ping_latency_ms: number;
