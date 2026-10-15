@@ -56,13 +56,22 @@ type Server struct {
 
 // AgentReport represents the heartbeat payload sent by the qy-agent to the server
 type AgentReport struct {
-	ClientID string      `json:"client_id"`
-	Secret   string      `json:"secret"`
-	Name     string      `json:"name,omitempty"`
-	IPv4     string      `json:"ipv4,omitempty"`
-	IPv6     string      `json:"ipv6,omitempty"`
-	Version  string      `json:"version,omitempty"`
-	Stats    *ProbeStats `json:"stats"`
+	ClientID string `json:"client_id"`
+	Secret   string `json:"secret"`
+	Name     string `json:"name,omitempty"`
+	IPv4     string `json:"ipv4,omitempty"`
+	IPv6     string `json:"ipv6,omitempty"`
+	Version  string `json:"version,omitempty"`
+	// CountryCode 是 Agent **在本机**探测到的出口归属（Cloudflare trace 的 loc）。
+	//
+	// 为什么由 Agent 报而不是服务端查：Cloudflare 的 cdn-cgi/trace 只能反映
+	//「发起请求方」的归属地，没有查询指定 IP 的接口。服务端自己请求得到的是
+	// 面板服务器的归属地，对节点而言是错的。
+	//
+	// 旧 Agent 不带此字段，服务端必须照常处理（不得报错），
+	// 否则一次服务端升级会让所有存量节点掉线。
+	CountryCode string      `json:"country_code,omitempty"`
+	Stats       *ProbeStats `json:"stats"`
 }
 
 // ResolvedIPv4 returns the validated IPv4 address for the server, or empty string if none.

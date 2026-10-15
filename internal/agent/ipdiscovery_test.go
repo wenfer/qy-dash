@@ -23,6 +23,7 @@ func newTestClient() *Client {
 		cfg:        Config{Interval: time.Second},
 		clientID:   "test-client",
 		targetAddr: "127.0.0.1:2026",
+		geo:        newGeoFetcher(),
 	}
 }
 

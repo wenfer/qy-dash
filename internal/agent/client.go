@@ -42,9 +42,11 @@ type agentTerminalSession struct {
 
 // Client represents the active background agent daemon
 type Client struct {
-	cfg        Config
-	clientID   string
-	collector  *Collector
+	cfg       Config
+	clientID  string
+	collector *Collector
+	// geo 探测本机出口归属地（带24 小时缓存）
+	geo        *geoFetcher
 	httpClient *http.Client
 	targetAddr string
 	// ipMu 保护下面三个字段：探测在独立 goroutine 中进行，
@@ -94,6 +96,7 @@ func NewClient(cfg Config) (*Client, error) {
 		cfg:        cfg,
 		clientID:   clientID,
 		collector:  NewCollector(),
+		geo:        newGeoFetcher(),
 		httpClient: &http.Client{Timeout: 8 * time.Second},
 		targetAddr: targetAddr,
 		sessions:   make(map[uint32]*agentTerminalSession),
@@ -289,14 +292,19 @@ func (c *Client) reportOnce(ctx context.Context) {
 	stats.AgentVersion = ver
 
 	ipv4, ipv6 := c.publicIPs()
+	// 归属地由 Agent 在**本机**探测：Cloudflare trace 只能反映发起请求方的
+	// 国家，服务端代查会得到面板服务器的归属地，对节点是错的。
+	// geoFetcher 内部有24 小时缓存，不会每 3 秒打一次外部请求。
+	countryCode := c.geo.CountryCode(ctx, ipv4)
 	report := &model.AgentReport{
-		ClientID: c.clientID,
-		Secret:   c.cfg.Secret,
-		Name:     c.cfg.NodeName,
-		IPv4:     ipv4,
-		IPv6:     ipv6,
-		Version:  ver,
-		Stats:    stats,
+		ClientID:    c.clientID,
+		Secret:      c.cfg.Secret,
+		Name:        c.cfg.NodeName,
+		IPv4:        ipv4,
+		IPv6:        ipv6,
+		Version:     ver,
+		CountryCode: countryCode,
+		Stats:       stats,
 	}
 
 	payload, err := json.Marshal(report)

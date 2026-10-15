@@ -115,6 +115,14 @@ func (r *Resolver) NeedResolve(s *model.Server, now time.Time) bool {
 	}
 	r.mu.Unlock()
 
+	// Agent 模式节点由 Agent 本机探测后随心跳上报，面板不代查。
+	//
+	// 原因：Cloudflare trace 只能反映「发起请求方」的归属地。面板代查得到的是
+	// **面板服务器**所在国家，对节点是错的——宁可暂时没有国旗，也不能显示错国旗。
+	if s.AuthType == model.AuthTypeAgent {
+		return false
+	}
+
 	// 从未解析过
 	if strings.TrimSpace(s.CountryCode) == "" {
 		return true

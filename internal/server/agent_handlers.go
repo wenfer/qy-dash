@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"qy-xray/internal/geo"
 	"qy-xray/internal/model"
 
 	"github.com/gorilla/websocket"
@@ -199,6 +201,23 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		}
 		if changed {
 			_ = s.serverRepo.Update(srv)
+		}
+
+		// 归属地由 Agent 在本机探测后随心跳上报（Cloudflare trace 只能反映
+		// 发起请求方的国家，服务端代查得到的是面板服务器的位置，对节点是错的）。
+		//
+		// 两点必须注意：
+		//  1. 字段为空（**旧版 Agent 不带此字段**）时必须跳过，绝不能清空已有值——
+		//     否则一次服务端升级就会让所有存量节点国旗集体消失。
+		//  2. 走独立的 UpdateGeo 而不并入上面的 Update：那里拿到的是部分字段
+		//     快照，混写会用陈旧值覆盖刚解析出的结果。
+		if cc := strings.ToUpper(strings.TrimSpace(report.CountryCode)); geo.IsValidCountryCode(cc) {
+			if srv.CountryCode != cc || srv.GeoResolvedIP != srv.ResolvedIPv4() {
+				_, nameCN := geo.FlagOf(cc)
+				if err := s.serverRepo.UpdateGeo(srv.ID, cc, nameCN, srv.ResolvedIPv4(), time.Now()); err != nil {
+					log.Printf("[GeoIP] 更新节点 %s 归属地失败: %v", srv.Name, err)
+				}
+			}
 		}
 
 		// IP drift detected: hand off to the DDNS manager so the Cloudflare
