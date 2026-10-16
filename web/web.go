@@ -48,7 +48,7 @@ type staticServer struct {
 }
 
 var (
-	handlerOnce sync.Once
+	handlerOnce   sync.Once
 	cachedHandler http.Handler
 )
 
