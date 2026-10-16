@@ -75,7 +75,7 @@ func (s *Server) handleSubProfileByID(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/subscriptions/profiles/")
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	if len(parts) == 0 || parts[0] == "" {
-		s.writeError(w, http.StatusNotFound, "缺少整形方案 ID")
+		s.writeError(w, http.StatusNotFound, "缺少分流规则 ID")
 		return
 	}
 
@@ -104,7 +104,7 @@ func (s *Server) handleSubProfileByID(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if p == nil {
-			s.writeError(w, http.StatusNotFound, "整形方案不存在")
+			s.writeError(w, http.StatusNotFound, "分流规则不存在")
 			return
 		}
 		s.writeJSON(w, http.StatusOK, p)
@@ -115,7 +115,7 @@ func (s *Server) handleSubProfileByID(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if existing == nil {
-			s.writeError(w, http.StatusNotFound, "整形方案不存在")
+			s.writeError(w, http.StatusNotFound, "分流规则不存在")
 			return
 		}
 		var req model.SubProfile
@@ -145,7 +145,7 @@ func (s *Server) handleSubProfileByID(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		s.writeJSON(w, http.StatusOK, map[string]string{"message": "整形方案已删除"})
+		s.writeJSON(w, http.StatusOK, map[string]string{"message": "分流规则已删除"})
 	default:
 		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 	}

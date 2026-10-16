@@ -257,15 +257,15 @@ func (s *Server) validateOutputReferences(sourceIDs, ruleIDs []string, profileID
 			return fmt.Errorf("转换规则不存在: %s", id)
 		}
 	}
-	// 整形方案写错 ID 时运行期会静默退回默认方案：用户配了一套分组，
-	// 订阅里却只有默认的两个组，而界面显示着「已绑定方案」。
+	// 分流规则写错 ID 时运行期会静默退回默认规则：用户配了一套分组，
+	// 订阅里却只有默认的两个组，而界面显示着「已绑定规则」。
 	if profileID = strings.TrimSpace(profileID); profileID != "" {
 		p, err := s.subProfileRepo.GetByID(profileID)
 		if err != nil {
-			return fmt.Errorf("校验整形方案 %s 失败: %w", profileID, err)
+			return fmt.Errorf("校验分流规则 %s 失败: %w", profileID, err)
 		}
 		if p == nil {
-			return fmt.Errorf("整形方案不存在: %s", profileID)
+			return fmt.Errorf("分流规则不存在: %s", profileID)
 		}
 	}
 	return nil

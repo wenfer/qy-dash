@@ -312,7 +312,7 @@ export interface ConversionRule {
   max_nodes: number;
   sort_order: number;
   /**
-   * 自定义转换脚本（JavaScript）。在规则内置阶段之后对节点全集做最终整形：
+   * 自定义转换脚本（JavaScript）。在规则内置阶段之后对节点全集做最终处理：
    * 过滤、改写、重排、限量都可以。为空表示不启用。
    * 入参 nodes 数组，每项含 name/protocol/host/port/sourceName/tags/regionCode/params；
    * 需定义 convert(nodes) 函数并返回同构数组。可用 console.log 输出调试信息
@@ -325,7 +325,7 @@ export interface ConversionRule {
   updated_at: string;
 }
 
-/** 整形方案：决定一份订阅的策略组与分流规则怎么生成 */
+/** 分流规则：决定一份订阅的策略组与路由规则怎么生成 */
 export interface SubProfile {
   id: string;
   name: string;

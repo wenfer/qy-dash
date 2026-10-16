@@ -125,7 +125,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
               规则 <span className="text-slate-300">{output.rule_ids?.length ?? 0}</span> 条
             </span>
             <span className="tabular-nums">
-              方案{' '}
+              分流{' '}
               <span className="text-slate-300">
                 {output.profile_id
                   ? profiles?.find((p) => p.id === output.profile_id)?.name || '已删除'

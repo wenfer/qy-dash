@@ -254,7 +254,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
               }`}
             >
               <Layers size={13} />
-              <span>整形方案 ({profiles.length})</span>
+              <span>分流规则 ({profiles.length})</span>
             </button>
             <button
               onClick={() => setActiveTab('outputs')}
@@ -394,17 +394,17 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
               </>
             )}
 
-            {/* --- 整形方案 --- */}
+            {/* --- 分流规则 --- */}
             {activeTab === 'profiles' && (
               <>
                 {profiles.length === 0 && !loading && (
                   <div className="text-center py-10 space-y-2">
                     <p className="text-xs text-slate-500">
-                      还没有整形方案。不配置时使用内置默认方案：一个手动主组 + 一个自动测速组 +
+                      还没有分流规则。不配置时使用内置默认规则：一个手动主组 + 一个自动测速组 +
                       一条 MATCH 兜底规则。
                     </p>
                     <p className="text-[11px] text-slate-600">
-                      需要自定义策略组（如「香港专线」「广告拦截」）或分流规则时再新建。
+                      需要自定义策略组（如「香港专线」「广告拦截」）或路由分流时再新建。
                     </p>
                   </div>
                 )}
@@ -460,7 +460,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                         onClick={async () => {
                           if (
                             !window.confirm(
-                              `确定删除整形方案「${profile.name}」？引用它的输出订阅将改回内置默认方案。`
+                              `确定删除分流规则「${profile.name}」？引用它的输出订阅将改回内置默认规则。`
                             )
                           )
                             return;
@@ -470,13 +470,13 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                             await deleteSubProfile(profile.id);
                             await loadData();
                           } catch (e) {
-                            setError(e instanceof Error ? e.message : '删除整形方案失败');
+                            setError(e instanceof Error ? e.message : '删除分流规则失败');
                           } finally {
                             setDeletingProfileId(null);
                           }
                         }}
                         disabled={deletingProfileId === profile.id}
-                        title="删除方案"
+                        title="删除分流规则"
                         className="p-1.5 rounded-md text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
                       >
                         {deletingProfileId === profile.id ? (
@@ -563,7 +563,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                   className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer"
                 >
                   <Plus size={12} />
-                  <span>新建方案</span>
+                  <span>新建分流规则</span>
                 </button>
               )}
               {activeTab === 'outputs' && (
@@ -831,8 +831,8 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
 
           <div>
             <label className="block text-xs text-slate-400 mb-1.5">
-              整形方案
-              <span className="text-slate-500 ml-1">决定策略组与分流规则怎么生成</span>
+              分流规则
+              <span className="text-slate-500 ml-1">决定策略组与路由规则怎么生成</span>
             </label>
             <div className="space-y-1.5">
               <label className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer hover:text-slate-100">
@@ -844,7 +844,7 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
                   className="accent-sky-500 w-3.5 h-3.5 mt-0.5 cursor-pointer"
                 />
                 <span>
-                  内置默认方案
+                  内置默认规则
                   <span className="block text-[10px] text-slate-500">
                     一个手动主组 + 一个自动测速组 + 一条 MATCH 兜底
                   </span>
@@ -874,7 +874,7 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
             </div>
             {profiles.length === 0 && (
               <p className="text-[10px] text-slate-500 mt-1">
-                可在「整形方案」页签自定义策略组与分流规则
+                可在「分流规则」页签自定义策略组与路由分流
               </p>
             )}
           </div>

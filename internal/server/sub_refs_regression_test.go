@@ -170,11 +170,11 @@ func TestValidateOutputReferencesHelper(t *testing.T) {
 	if err := srv.validateOutputReferences([]string{"   "}, nil, ""); err == nil {
 		t.Fatalf("空白 ID 应被拒绝")
 	}
-	// 整形方案：空串合法（用内置默认方案），不存在的 ID 必须被拒
+	// 分流规则：空串合法（用内置默认规则），不存在的 ID 必须被拒
 	if err := srv.validateOutputReferences(nil, nil, "   "); err != nil {
 		t.Fatalf("空白方案 ID 应被当作未绑定: %v", err)
 	}
 	if err := srv.validateOutputReferences(nil, nil, "nope"); err == nil {
-		t.Fatalf("不存在的整形方案应被拒绝")
+		t.Fatalf("不存在的分流规则应被拒绝")
 	}
 }

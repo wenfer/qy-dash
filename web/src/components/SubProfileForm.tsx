@@ -8,7 +8,7 @@ import {
 import type { ProxyGroupDef, RuleProviderDef, SubProfile, SubProxyGroupType } from '../types';
 
 /* ============================================================
- * 整形方案表单：策略组构建器 + 分流规则 + 规则集
+ * 分流规则表单：策略组构建器 + 路由分流 + 规则集
  *
  * 设计取舍：
  *   - 策略组用**逐组编辑**而不是一个大 JSON 文本框：组有七八个字段，
@@ -174,10 +174,10 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
           <div>
             <h3 className="font-semibold text-slate-100 text-sm">
-              {isEdit ? '编辑整形方案' : '新建整形方案'}
+              {isEdit ? '编辑分流规则' : '新建分流规则'}
             </h3>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              定义策略组与分流规则，决定订阅在客户端里长什么样
+              定义策略组与路由规则，决定订阅在客户端中的节点分组与流量分流
             </p>
           </div>
           <button

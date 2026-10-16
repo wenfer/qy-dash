@@ -387,12 +387,12 @@ export const deleteSubRule = async (id: string): Promise<void> => {
   }
 };
 
-// ---- 整形方案（策略组 + 分流规则） ----
+// ---- 分流规则（策略组 + 路由分流） ----
 
 export const getSubProfiles = async (): Promise<import('../types').SubProfile[]> => {
   const res = await apiFetch('/api/v1/subscriptions/profiles');
   const data = await res.json().catch(() => []);
-  if (!res.ok) throw new Error(data.error || '获取整形方案失败');
+  if (!res.ok) throw new Error(data.error || '获取分流规则失败');
   // 与规则列表同一处理：后端空列表可能序列化为 null
   return Array.isArray(data) ? data : [];
 };
@@ -406,7 +406,7 @@ export const createSubProfile = async (
     body: JSON.stringify(params),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '创建整形方案失败');
+  if (!res.ok) throw new Error(data.error || '创建分流规则失败');
   return data;
 };
 
@@ -420,7 +420,7 @@ export const updateSubProfile = async (
     body: JSON.stringify(params),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '更新整形方案失败');
+  if (!res.ok) throw new Error(data.error || '更新分流规则失败');
   return data;
 };
 
@@ -428,7 +428,7 @@ export const deleteSubProfile = async (id: string): Promise<void> => {
   const res = await apiFetch(`/api/v1/subscriptions/profiles/${id}`, { method: 'DELETE' });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || '删除整形方案失败');
+    throw new Error(err.error || '删除分流规则失败');
   }
 };
 
