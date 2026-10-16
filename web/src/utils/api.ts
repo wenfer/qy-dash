@@ -446,6 +446,42 @@ export const validateSubProfile = async (
   return { ok: !!data.ok, error: data.error, warnings: Array.isArray(data.warnings) ? data.warnings : [] };
 };
 
+export interface SubExportBundle {
+  version: string;
+  exported_at: string;
+  rules?: import('../types').ConversionRule[];
+  profiles?: import('../types').SubProfile[];
+}
+
+export interface SubImportResult {
+  message: string;
+  imported_rules: number;
+  imported_profiles: number;
+  warnings?: string[];
+}
+
+export const exportSubscriptions = async (
+  scope: 'all' | 'rules' | 'profiles' = 'all'
+): Promise<SubExportBundle> => {
+  const res = await apiFetch(`/api/v1/subscriptions/export?scope=${scope}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '导出失败');
+  }
+  return res.json();
+};
+
+export const importSubscriptions = async (data: any): Promise<SubImportResult> => {
+  const res = await apiFetch('/api/v1/subscriptions/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: typeof data === 'string' ? data : JSON.stringify(data),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || '导入失败');
+  return json;
+};
+
 export const getSubOutputs = async (): Promise<import('../types').SubscriptionOutput[]> => {
   const res = await apiFetch('/api/v1/subscriptions/outputs');
   if (!res.ok) {

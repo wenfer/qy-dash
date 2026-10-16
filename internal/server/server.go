@@ -300,6 +300,8 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/subscriptions/profiles/", s.handleSubProfileByID)
 	mux.HandleFunc("/api/v1/subscriptions/outputs", s.handleSubOutputs)
 	mux.HandleFunc("/api/v1/subscriptions/outputs/", s.handleSubOutputByID)
+	mux.HandleFunc("/api/v1/subscriptions/export", s.handleSubExport)
+	mux.HandleFunc("/api/v1/subscriptions/import", s.handleSubImport)
 
 	// WebSocket Routes (Protected)
 	mux.HandleFunc("/ws/metrics", s.handleWSMetrics)

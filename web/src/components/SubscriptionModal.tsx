@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
+  ArrowDownUp,
+  Check,
+  Download,
   Filter,
   Layers,
   Loader2,
@@ -9,6 +12,7 @@ import {
   Server,
   Share2,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import {
@@ -37,6 +41,7 @@ import { SubRuleForm } from './SubRuleForm';
 import { SubOutputCard } from './SubOutputCard';
 import { SubProfileForm } from './SubProfileForm';
 import { SubPreviewModal } from './SubPreviewModal';
+import { SubImportExportModal } from './SubImportExportModal';
 
 interface SubscriptionModalProps {
   isOpen: boolean;
@@ -82,6 +87,39 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
     source?: SubSourcePreview | null;
     output?: SubOutputPreview | null;
   } | null>(null);
+
+  const [importExportOpen, setImportExportOpen] = useState(false);
+  const [importExportTab, setImportExportTab] = useState<'import' | 'export'>('import');
+  const [exportScope, setExportScope] = useState<'all' | 'rules' | 'profiles'>('all');
+  const [exportedId, setExportedId] = useState<string | null>(null);
+
+  const handleExportSingleRule = async (rule: ConversionRule) => {
+    try {
+      const cleanRule = { ...rule };
+      delete (cleanRule as any).id;
+      delete (cleanRule as any).created_at;
+      delete (cleanRule as any).updated_at;
+      await navigator.clipboard.writeText(JSON.stringify(cleanRule, null, 2));
+      setExportedId(rule.id);
+      setTimeout(() => setExportedId(null), 2000);
+    } catch {
+      // fallback
+    }
+  };
+
+  const handleExportSingleProfile = async (profile: SubProfile) => {
+    try {
+      const cleanProf = { ...profile };
+      delete (cleanProf as any).id;
+      delete (cleanProf as any).created_at;
+      delete (cleanProf as any).updated_at;
+      await navigator.clipboard.writeText(JSON.stringify(cleanProf, null, 2));
+      setExportedId(profile.id);
+      setTimeout(() => setExportedId(null), 2000);
+    } catch {
+      // fallback
+    }
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -205,6 +243,17 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
               </div>
             </div>
             <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => {
+                  setImportExportTab('import');
+                  setImportExportOpen(true);
+                }}
+                title="导入与导出规则"
+                className="px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-sky-400 hover:bg-slate-800 transition flex items-center gap-1.5 text-xs cursor-pointer"
+              >
+                <ArrowDownUp size={14} />
+                <span className="hidden sm:inline font-medium">导入/导出</span>
+              </button>
               <button
                 onClick={loadData}
                 title="刷新列表"
@@ -368,6 +417,14 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
+                        onClick={() => handleExportSingleRule(rule)}
+                        title="复制该规则 JSON"
+                        className="text-[11px] px-2 py-1 rounded-md text-slate-400 hover:text-sky-400 hover:bg-slate-800 transition cursor-pointer flex items-center gap-1"
+                      >
+                        {exportedId === rule.id ? <Check size={11} className="text-emerald-400" /> : <Download size={11} />}
+                        <span>{exportedId === rule.id ? '已复制' : '导出'}</span>
+                      </button>
+                      <button
                         onClick={() => {
                           setEditingRule(rule);
                           setRuleFormOpen(true);
@@ -447,6 +504,14 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                       )}
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={() => handleExportSingleProfile(profile)}
+                        title="复制该分流规则 JSON"
+                        className="text-[11px] px-2 py-1 rounded-md text-slate-400 hover:text-sky-400 hover:bg-slate-800 transition cursor-pointer flex items-center gap-1"
+                      >
+                        {exportedId === profile.id ? <Check size={11} className="text-emerald-400" /> : <Download size={11} />}
+                        <span>{exportedId === profile.id ? '已复制' : '导出'}</span>
+                      </button>
                       <button
                         onClick={() => {
                           setEditingProfile(profile);
@@ -543,28 +608,52 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                 </button>
               )}
               {activeTab === 'rules' && (
-                <button
-                  onClick={() => {
-                    setEditingRule(null);
-                    setRuleFormOpen(true);
-                  }}
-                  className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer"
-                >
-                  <Plus size={12} />
-                  <span>新增规则</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      setImportExportTab('import');
+                      setImportExportOpen(true);
+                    }}
+                    className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition flex items-center space-x-1.5 cursor-pointer"
+                  >
+                    <Upload size={12} />
+                    <span>导入规则</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setEditingRule(null);
+                      setRuleFormOpen(true);
+                    }}
+                    className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer"
+                  >
+                    <Plus size={12} />
+                    <span>新增规则</span>
+                  </button>
+                </div>
               )}
               {activeTab === 'profiles' && (
-                <button
-                  onClick={() => {
-                    setEditingProfile(null);
-                    setProfileFormOpen(true);
-                  }}
-                  className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer"
-                >
-                  <Plus size={12} />
-                  <span>新建分流规则</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      setImportExportTab('import');
+                      setImportExportOpen(true);
+                    }}
+                    className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition flex items-center space-x-1.5 cursor-pointer"
+                  >
+                    <Upload size={12} />
+                    <span>导入规则</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setEditingProfile(null);
+                      setProfileFormOpen(true);
+                    }}
+                    className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer"
+                  >
+                    <Plus size={12} />
+                    <span>新建分流规则</span>
+                  </button>
+                </div>
               )}
               {activeTab === 'outputs' && (
                 <button
@@ -641,6 +730,18 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
           outputPreview={previewState.output}
           loading={previewState.loading}
           onClose={() => setPreviewState(null)}
+        />
+      )}
+
+      {importExportOpen && (
+        <SubImportExportModal
+          isOpen
+          onClose={() => setImportExportOpen(false)}
+          onImportSuccess={() => loadData()}
+          rules={rules}
+          profiles={profiles}
+          initialTab={importExportTab}
+          initialExportScope={exportScope}
         />
       )}
     </>
