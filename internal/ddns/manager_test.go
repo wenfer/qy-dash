@@ -28,7 +28,7 @@ func newTestManager(t *testing.T) (*Manager, *store.ServerRepository, *store.Nod
 	}
 	t.Cleanup(func() { db.Close() })
 
-	crypto, err := config.NewCryptoService("test-passphrase-abc")
+	crypto, err := config.NewCryptoService("test-passphrase-abc", tempDir)
 	if err != nil {
 		t.Fatalf("初始化加密模块失败: %v", err)
 	}

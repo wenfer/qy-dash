@@ -32,6 +32,16 @@ const (
 	// 出口 IP 变了会由 updatePublicIPs 的检测逻辑触发重查。
 	geoCacheTTL = 24 * time.Hour
 
+	// geoRetryDelay 是查询失败后的退避窗口。
+	//
+	// 没有它会发生什么：fetch 失败不更新 fetchedAt，而心跳每 3 秒调一次
+	// CountryCode——在 cloudflare.com 不可达的网络（出口过滤、DNS 污染）
+	// 里，每次心跳都会先同步等满 5 秒超时才发报告，心跳节奏从 3s 永久
+	// 退化到 8s。归属地是低价值数据，失败后休眠 10 分钟再试足够了。
+	// 面板侧 resolver.go 的同名机制（failureBackoffBase）与本常量是同一
+	// 个教训的两处落地，别只修一边。
+	geoRetryDelay = 10 * time.Minute
+
 	// geoTimeout 单次查询超时。超过即放弃本轮，下次心跳重试。
 	geoTimeout = 5 * time.Second
 )
@@ -46,7 +56,9 @@ type geoFetcher struct {
 	mu        sync.Mutex
 	cache     string // ISO alpha-2 国家码
 	fetchedAt time.Time
-	ip        string // 缓存对应的出口 IP，出口变化时立即失效
+	ip        string    // 最近一次心跳携带的出口 IP；与缓存值比较，变化即失效
+	nextRetry time.Time // 失败退避：此时刻之前不发起任何外部请求
+	inflight  bool      // 有一次探测正在进行，后来者直接用当前缓存
 }
 
 // newGeoFetcher 构造带缓存的归属地探测器。
@@ -64,30 +76,66 @@ func newGeoFetcher() *geoFetcher {
 // 缓存命中时零成本；未命中或出口 IP 变化时才发起一次查询。
 // 查询失败返回空串——调用方据此判定「本次无新信息」，
 // 绝不能因此中断心跳。
+//
+// 外部请求在锁**外**发起（fetch 最长 5 秒）。当前唯一调用方是心跳
+// goroutine，锁内做 IO 暂无实害，但与全项目「持锁不做慢操作」的纪律
+// 相悖——将来出现第二个调用方时，锁内 IO 会直接阻塞心跳。inflight
+// 标志保证并发场景下同一时刻最多一次探测，后来者直接取当前缓存。
 func (g *geoFetcher) CountryCode(ctx context.Context, publicIP string) string {
 	g.mu.Lock()
-	defer g.mu.Unlock()
-
 	now := time.Now()
-	// 出口 IP 变了 → 归属地可能也变了，立即失效
+	// 出口 IP 变了 → 归属地可能也变了，立即失效。IP 变化同时是**新信息**，
+	// 足以清除上一次失败留下的退避——节点都换了机房，旧失败的参考价值为零。
 	if g.ip != "" && publicIP != "" && g.ip != publicIP {
 		g.cache = ""
+		g.nextRetry = time.Time{}
+	}
+	// 无论本次走向哪个分支，都记录当前出口 IP：首次探测就失败时 g.ip
+	// 一直为空，之后的 IP 变化将无从感知，退避会带着旧网络的失败惩罚
+	// 跨过整个网络环境的切换。缓存非空时上面的判定已保证 g.ip ==
+	// publicIP，此赋值是无害的同值刷新。
+	if publicIP != "" {
+		g.ip = publicIP
 	}
 	if g.cache != "" && now.Sub(g.fetchedAt) < geoCacheTTL {
-		return g.cache
+		out := g.cache
+		g.mu.Unlock()
+		return out
 	}
+	// 失败退避窗口内不发起请求（理由见 geoRetryDelay 的注释）
+	if now.Before(g.nextRetry) {
+		out := g.cache
+		g.mu.Unlock()
+		return out
+	}
+	if g.inflight {
+		out := g.cache
+		g.mu.Unlock()
+		return out
+	}
+	g.inflight = true
+	g.mu.Unlock()
 
+	// ---- 锁外：外部 HTTPS 请求，最长 geoTimeout ----
 	code, err := g.fetch(ctx)
-	if err != nil {
-		// 失败时保留旧值：一次网络抖动不该让国旗消失
-		return g.cache
-	}
-	if code != "" {
+
+	g.mu.Lock()
+	g.inflight = false
+	if err == nil && code != "" {
 		g.cache = code
 		g.fetchedAt = now
 		g.ip = publicIP
+		out := g.cache
+		g.mu.Unlock()
+		return out
 	}
-	return g.cache
+	// 失败时保留旧值：一次网络抖动不该让国旗消失；同时进入退避。
+	// 注意 200+垃圾响应（被劫持/门户页回 HTML）也算失败——它和超时一样
+	// 不可自愈，不退避的话每 3 秒的心跳都会重试一个注定无效的端点。
+	g.nextRetry = now.Add(geoRetryDelay)
+	out := g.cache
+	g.mu.Unlock()
+	return out
 }
 
 // fetch 发起一次 trace 查询并解析出国家码。

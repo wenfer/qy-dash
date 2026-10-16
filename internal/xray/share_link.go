@@ -11,13 +11,13 @@ import (
 
 // ShareLinkParams holds the parameters needed to build a client VLESS-Reality link
 type ShareLinkParams struct {
-	UUID       string
-	Host       string // Subdomain or IP
-	Port       int
-	PublicKey  string
-	ShortID    string
-	SNI        string
-	NodeName   string
+	UUID      string
+	Host      string // Subdomain or IP
+	Port      int
+	PublicKey string
+	ShortID   string
+	SNI       string
+	NodeName  string
 }
 
 // BuildRealityShareLink generates a standard vless:// URI

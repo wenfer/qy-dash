@@ -37,7 +37,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80">
-      <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-lg shadow-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="p-6 pb-4 border-b border-slate-800/80 text-center">
           <div className="w-10 h-10 mx-auto mb-3 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-sky-400">

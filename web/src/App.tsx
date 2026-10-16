@@ -33,6 +33,7 @@ import {
   Copy,
   Check,
   AlertTriangle,
+  Minus,
 } from 'lucide-react';
 
 export const App: React.FC = () => {
@@ -878,13 +879,13 @@ export const App: React.FC = () => {
       {/* Dual-Sided Purge Report */}
       {purgeReport && (
         <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-md w-full p-5 shadow-xl animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-md w-full p-5 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center space-x-2.5 mb-4">
               <div
-                className={`w-8 h-8 rounded-lg border flex items-center justify-center ${
+                className={`w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center ${
                   purgeReport.result.warnings?.length
-                    ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-                    : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                    ? 'text-amber-400'
+                    : 'text-emerald-400'
                 }`}
               >
                 {purgeReport.result.warnings?.length ? <AlertTriangle size={18} /> : <Check size={18} />}
@@ -911,8 +912,14 @@ export const App: React.FC = () => {
                 };
                 return (
                   <div key={i} className="flex items-start gap-2 text-[11px]">
-                    <span className={`font-mono shrink-0 ${tone}`}>
-                      {step.status === 'done' ? '✔' : step.status === 'failed' ? '✖' : '–'}
+                    <span className={`shrink-0 mt-0.5 ${tone}`}>
+                      {step.status === 'done' ? (
+                        <Check size={12} />
+                      ) : step.status === 'failed' ? (
+                        <X size={12} />
+                      ) : (
+                        <Minus size={12} />
+                      )}
                     </span>
                     <div className="min-w-0">
                       <span className="text-slate-300 font-medium">
@@ -926,7 +933,7 @@ export const App: React.FC = () => {
             </div>
 
             {purgeReport.result.warnings?.length ? (
-              <div className="p-2.5 rounded-lg bg-amber-500/5 border border-amber-500/20 mb-4">
+              <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 mb-4 space-y-1">
                 {purgeReport.result.warnings.map((w, i) => (
                   <p key={i} className="text-[11px] text-amber-300/90 leading-relaxed">
                     • {w}

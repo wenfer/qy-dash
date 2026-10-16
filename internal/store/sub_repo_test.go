@@ -25,7 +25,7 @@ func newSubTestDB(t *testing.T) (*sql.DB, *config.CryptoService) {
 	}
 	t.Cleanup(func() { db.Close() })
 
-	crypto, err := config.NewCryptoService("test-passphrase-abc")
+	crypto, err := config.NewCryptoService("test-passphrase-abc", tempDir)
 	if err != nil {
 		t.Fatalf("failed to create crypto: %v", err)
 	}
@@ -401,7 +401,7 @@ func TestSubSchemaMigrationFromLegacy(t *testing.T) {
 	}
 	defer db.Close()
 
-	crypto, err := config.NewCryptoService("test-passphrase-abc")
+	crypto, err := config.NewCryptoService("test-passphrase-abc", tempDir)
 	if err != nil {
 		t.Fatalf("创建加密服务失败: %v", err)
 	}

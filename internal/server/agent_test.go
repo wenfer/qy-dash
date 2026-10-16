@@ -24,7 +24,7 @@ func setupAgentTestServer(t *testing.T) (*Server, *store.ServerRepository) {
 	serverRepo := store.NewServerRepository(db)
 	nodeRepo := store.NewNodeRepository(db)
 	settingsRepo := store.NewSettingsRepository(db)
-	crypto, _ := config.NewCryptoService("test-secret-key-32-bytes-long!!")
+	crypto, _ := config.NewCryptoService("test-secret-key-32-bytes-long!!", t.TempDir())
 	probeManager := probe.NewManager(serverRepo, nodeRepo, crypto, 1*time.Second)
 
 	cfg := Config{

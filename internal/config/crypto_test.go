@@ -2,10 +2,16 @@ package config
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
 func TestCryptoService(t *testing.T) {
+	// 隔离 HOME：新逻辑下 SECRET 派生的密钥会落盘到 ~/.qy-xray/master.key，
+	// 不隔离会污染开发机真实家目录，并让用例结果依赖本机是否已有密钥。
+	t.Setenv("HOME", t.TempDir())
+
 	crypto, err := NewCryptoService("test-secret-password-123")
 	if err != nil {
 		t.Fatalf("failed to create crypto service: %v", err)
@@ -50,12 +56,23 @@ func TestCryptoService(t *testing.T) {
 }
 
 func TestCryptoServiceCustomDir(t *testing.T) {
+	// 隔离 HOME：防止候选路径读到主机 ~/.qy-xray/master.key 而跳过 tempDir 内生成
+	t.Setenv("HOME", t.TempDir())
 	tempDir := t.TempDir()
 
 	// 1. First init: should generate master.key in tempDir
 	c1, err := NewCryptoService("", tempDir)
 	if err != nil {
 		t.Fatalf("failed to create c1: %v", err)
+	}
+
+	keyPath := filepath.Join(tempDir, "master.key")
+	info, err := os.Stat(keyPath)
+	if err != nil {
+		t.Fatalf("master.key 未在 tempDir 中生成: %v", err)
+	}
+	if info.Size() != 32 {
+		t.Fatalf("master.key 大小应为 32 字节，实际 %d", info.Size())
 	}
 
 	enc, err := c1.EncryptString("my-secret-token")

@@ -160,7 +160,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 flex items-center justify-center p-4">
-      <div className="relative w-full max-w-xl bg-slate-900 border border-slate-800 rounded-lg shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="relative w-full max-w-xl bg-slate-900 border border-slate-800 rounded-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="p-5 border-b border-slate-800 bg-slate-950/40 flex items-center justify-between">
           <div className="flex items-center space-x-2.5">
@@ -169,8 +169,8 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-semibold text-white">修改 Xray 节点配置</h3>
-              <p className="text-xs text-slate-400 font-mono">
-                {s.name} ({s.host})
+              <p className="text-xs text-slate-400">
+                {s.name} (<span className="font-mono text-slate-300">{s.host}</span>)
               </p>
             </div>
           </div>

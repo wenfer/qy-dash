@@ -206,14 +206,14 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 animate-in fade-in duration-200">
       <div
-        className={`bg-slate-900 border border-slate-800 rounded-xl shadow-lg flex flex-col overflow-hidden ${
+        className={`bg-slate-900 border border-slate-800 rounded-xl flex flex-col overflow-hidden ${
           isMaximized ? 'w-full h-full rounded-none' : 'w-full max-w-5xl h-[85vh] max-h-[850px]'
         }`}
       >
         {/* Header */}
         <div className="px-5 py-3.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-slate-800 border border-slate-700/80 flex items-center justify-center text-sky-400 shadow-sm shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-slate-800 border border-slate-700/80 flex items-center justify-center text-sky-400 shrink-0">
               <FileText size={18} />
             </div>
             <div className="min-w-0">

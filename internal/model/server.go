@@ -27,31 +27,31 @@ const (
 
 // Server represents a VPS machine asset
 type Server struct {
-	ID                     string       `json:"id"`
-	Name                   string       `json:"name"`                   // e.g. "HK-BGP-01"
-	Host                   string       `json:"host"`                   // IP or hostname
-	SSHPort                int          `json:"ssh_port"`               // Default 22
-	AuthType               AuthType     `json:"auth_type"`              // password, private_key, or agent
-	SSHUser                string       `json:"ssh_user"`               // Default "root"
-	SSHCredentialEncrypted []byte       `json:"-"`                      // AES-GCM encrypted password or key
-	HasCredential          bool         `json:"has_credential"`         // True if server has pre-stored credentials
-	NetworkType            NetworkType  `json:"network_type"`           // ipv4_only, dual_stack, ipv4_nat, ipv6_only
-	NATPortRange           string       `json:"nat_port_range"`         // e.g. "10000-10020" for ipv4_nat
-	DetectedIPv4           string       `json:"detected_ipv4"`          // Public IPv4 detected
-	DetectedIPv6           string       `json:"detected_ipv6"`          // Public IPv6 detected
+	ID                     string      `json:"id"`
+	Name                   string      `json:"name"`           // e.g. "HK-BGP-01"
+	Host                   string      `json:"host"`           // IP or hostname
+	SSHPort                int         `json:"ssh_port"`       // Default 22
+	AuthType               AuthType    `json:"auth_type"`      // password, private_key, or agent
+	SSHUser                string      `json:"ssh_user"`       // Default "root"
+	SSHCredentialEncrypted []byte      `json:"-"`              // AES-GCM encrypted password or key
+	HasCredential          bool        `json:"has_credential"` // True if server has pre-stored credentials
+	NetworkType            NetworkType `json:"network_type"`   // ipv4_only, dual_stack, ipv4_nat, ipv6_only
+	NATPortRange           string      `json:"nat_port_range"` // e.g. "10000-10020" for ipv4_nat
+	DetectedIPv4           string      `json:"detected_ipv4"`  // Public IPv4 detected
+	DetectedIPv6           string      `json:"detected_ipv6"`  // Public IPv6 detected
 	// ---- 地理归属 ----
 	// 挂在 Server 而非 XrayNode：出口公网 IP 是**服务器级**属性，
 	// 一台机器部署 N 个 Xray 节点时它们共享同一个 IP，存 N 份既冗余
 	// 又会让 GeoIP 查询次数翻 N 倍（ip-api 免费额度仅 45 次/分钟）。
-	CountryCode    string     `json:"country_code"`              // ISO 3166-1 alpha-2，如 JP、SG、HK
-	CountryName    string     `json:"country_name"`              // 中文名，如 日本、新加坡
-	GeoResolvedAt  *time.Time `json:"geo_resolved_at,omitempty"` // 上次成功解析时间（调度依据）
-	GeoResolvedIP  string     `json:"geo_resolved_ip,omitempty"` // 上次解析所用的 IP；IP 变了才需重查
+	CountryCode   string     `json:"country_code"`              // ISO 3166-1 alpha-2，如 JP、SG、HK
+	CountryName   string     `json:"country_name"`              // 中文名，如 日本、新加坡
+	GeoResolvedAt *time.Time `json:"geo_resolved_at,omitempty"` // 上次成功解析时间（调度依据）
+	GeoResolvedIP string     `json:"geo_resolved_ip,omitempty"` // 上次解析所用的 IP；IP 变了才需重查
 
-	Status                 ServerStatus `json:"status"`                 // online / offline / unknown
-	PingLatencyMs          int64        `json:"ping_latency_ms"`        // Latency in ms (-1 if unreachable)
-	CreatedAt              time.Time    `json:"created_at"`
-	UpdatedAt              time.Time    `json:"updated_at"`
+	Status        ServerStatus `json:"status"`          // online / offline / unknown
+	PingLatencyMs int64        `json:"ping_latency_ms"` // Latency in ms (-1 if unreachable)
+	CreatedAt     time.Time    `json:"created_at"`
+	UpdatedAt     time.Time    `json:"updated_at"`
 }
 
 // AgentReport represents the heartbeat payload sent by the qy-agent to the server

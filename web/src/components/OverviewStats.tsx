@@ -95,8 +95,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
         </div>
         <div className="mt-1 space-y-1.5">
           <div className="flex justify-between items-center text-xs">
-            <span className="text-slate-400 text-[11px] flex items-center">
-              <span className="w-1.5 h-1.5 rounded-full bg-slate-600 mr-1.5" />
+            <span className="text-slate-400 text-[11px]">
               累计出站:
             </span>
             <span className="font-mono text-slate-200 font-medium tabular-nums">
@@ -104,8 +103,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
             </span>
           </div>
           <div className="flex justify-between items-center text-xs">
-            <span className="text-slate-400 text-[11px] flex items-center">
-              <span className="w-1.5 h-1.5 rounded-full bg-slate-600 mr-1.5" />
+            <span className="text-slate-400 text-[11px]">
               累计入站:
             </span>
             <span className="font-mono text-slate-200 font-medium tabular-nums">

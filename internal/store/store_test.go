@@ -24,7 +24,7 @@ func TestStoreFullFlow(t *testing.T) {
 	}
 	defer db.Close()
 
-	crypto, err := config.NewCryptoService("test-passphrase-abc")
+	crypto, err := config.NewCryptoService("test-passphrase-abc", tempDir)
 	if err != nil {
 		t.Fatalf("failed to create crypto: %v", err)
 	}

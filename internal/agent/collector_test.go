@@ -165,10 +165,10 @@ func TestThrottleExpiresAllowingRecovery(t *testing.T) {
 	f.addProc(7, "xray")
 	c := f.collector()
 
-	c.Collect("srv-1")          // 确认在运行
-	f.removeProc(7)             // xray 退出
-	c.Collect("srv-1")          // 探测到退出
-	c.Collect("srv-1")          // 节流窗口内
+	c.Collect("srv-1") // 确认在运行
+	f.removeProc(7)    // xray 退出
+	c.Collect("srv-1") // 探测到退出
+	c.Collect("srv-1") // 节流窗口内
 
 	// 把上次探测时间拨回，确认超过间隔后能重新发现 xray 已被重新拉起
 	c.xrayMu.Lock()

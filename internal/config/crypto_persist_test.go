@@ -1,6 +1,8 @@
 package config
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -129,22 +131,130 @@ func TestKeyPersistedSuccessfully(t *testing.T) {
 	}
 }
 
-// TestExplicitSecretSkipsPersistence 确认指定 SECRET 时不依赖磁盘。
+// TestMasterKeyAlwaysWins 是风险 1 的核心回归测试：
+//
+// master.key 一旦存在，SECRET 的任何变更都不得影响密钥。
+// 修复前 SECRET 非空即硬切换且完全不读 master.key——中途给 SECRET 赋值
+// 等于换钥匙，此前用它加密的全部数据（authKey / Cloudflare Token /
+// 节点私钥 / 订阅 URL）永久无法解密，且全程无报错。
+func TestMasterKeyAlwaysWins(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HOME", t.TempDir())
+
+	// 首次部署：SECRET=A 派生初始密钥并落盘
+	c1, err := NewCryptoService("A", dir)
+	if err != nil {
+		t.Fatalf("首次创建失败: %v", err)
+	}
+	enc, err := c1.EncryptString("云端 Token")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 运维中途把 SECRET 改成了 B（真实事故场景）
+	c2, err := NewCryptoService("B", dir)
+	if err != nil {
+		t.Fatalf("SECRET 变更后创建失败: %v", err)
+	}
+	if c1.key != c2.key {
+		t.Fatal("master.key 存在时 SECRET 变更不得影响密钥（否则已加密数据全部解不开）")
+	}
+
+	// 旧数据必须仍可解密
+	plain, err := c2.DecryptString(enc)
+	if err != nil || plain != "云端 Token" {
+		t.Fatalf("SECRET 变更后旧密文必须仍可解密: %v %q", err, plain)
+	}
+
+	// master.key 内容不得被改写
+	data, err := os.ReadFile(filepath.Join(dir, "master.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data) != 32 {
+		t.Fatalf("master.key 应保持 32 字节，实际 %d", len(data))
+	}
+}
+
+// TestExplicitSecretSkipsPersistence 是历史用例重写（原断言「指定 SECRET 时不应生成 master.key」）：
+// 在新的主密钥唯一权威模型下，语义变更为：
+// 1. 指定 SECRET 首次启动时，SECRET 作为种子派生密钥并必须持久化落盘到 master.key（不再是跳过持久化）；
+// 2. 写入的 master.key 内容必须严格等于 sha256(SECRET)；
+// 3. 后续即使更换不同的 SECRET，系统也以已落盘的 master.key 为准，旧数据依然可解密（master.key 是唯一权威来源）。
 func TestExplicitSecretSkipsPersistence(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", t.TempDir())
+
+	// 首次部署：指定 SECRET 派生密钥并落盘
 	c, err := NewCryptoService("fixed-secret", dir)
 	if err != nil {
-		t.Fatalf("指定 SECRET 时不应依赖磁盘: %v", err)
+		t.Fatalf("指定 SECRET 时不应报错: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "master.key")); err == nil {
-		t.Fatal("指定 SECRET 时不应生成 master.key")
+
+	keyPath := filepath.Join(dir, "master.key")
+	data, err := os.ReadFile(keyPath)
+	if err != nil {
+		t.Fatalf("新语义下 SECRET 派生的初始密钥必须持久化为 master.key: %v", err)
 	}
-	// 同一 SECRET 必须派生出同一把密钥
-	enc, _ := c.EncryptString("x")
-	c2, _ := NewCryptoService("fixed-secret", dir)
+	if len(data) != 32 {
+		t.Fatalf("master.key 长度应为 32 字节，实际 %d", len(data))
+	}
+	expected := sha256.Sum256([]byte("fixed-secret"))
+	if !bytes.Equal(data, expected[:]) {
+		t.Fatalf("master.key 内容应为 sha256(SECRET)，实际不匹配")
+	}
+
+	// 加密一段数据
+	enc, err := c.EncryptString("secret-payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 二次启动：即使传入不同 SECRET，也必须复用已有 master.key
+	c2, err := NewCryptoService("different-secret", dir)
+	if err != nil {
+		t.Fatalf("二次启动失败: %v", err)
+	}
 	plain, err := c2.DecryptString(enc)
-	if err != nil || plain != "x" {
-		t.Fatalf("相同 SECRET 应派生出相同密钥: %v %q", err, plain)
+	if err != nil || plain != "secret-payload" {
+		t.Fatalf("master.key 存在时应忽略新 SECRET 并保持旧密钥有效: %v %q", err, plain)
+	}
+}
+
+// TestSecretSeedsMasterKey 确认相同 SECRET 在多次初始化时的一致性
+func TestSecretSeedsMasterKey(t *testing.T) {
+	TestExplicitSecretSkipsPersistence(t)
+}
+
+// TestSecretDeterministicAcrossDirs 确认 SECRET 是确定性种子：
+// 相同 SECRET 在不同数据目录应派生出相同密钥——多副本/多节点部署时，
+// 各副本必须固化出相同的 master.key，否则互相解不开对方写入的数据。
+func TestSecretDeterministicAcrossDirs(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	dir1, dir2 := t.TempDir(), t.TempDir()
+
+	c1, err := NewCryptoService("same-seed", dir1)
+	if err != nil {
+		t.Fatalf("dir1 创建失败: %v", err)
+	}
+	c2, err := NewCryptoService("same-seed", dir2)
+	if err != nil {
+		t.Fatalf("dir2 创建失败: %v", err)
+	}
+	if c1.key != c2.key {
+		t.Fatal("相同 SECRET 在不同目录应派生出相同密钥（多副本部署的前提）")
+	}
+
+	// 落盘的两份 master.key 内容也应一致
+	d1, err := os.ReadFile(filepath.Join(dir1, "master.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d2, err := os.ReadFile(filepath.Join(dir2, "master.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(d1) != string(d2) {
+		t.Fatal("相同 SECRET 派生并落盘的 master.key 应逐字节一致")
 	}
 }

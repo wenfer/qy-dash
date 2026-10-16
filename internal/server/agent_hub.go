@@ -14,11 +14,11 @@ import (
 // AgentHub manages persistent WebSocket control connections from qy-agent instances
 // and routes multiplexed virtual terminal sessions and metrics over a single tunnel.
 type AgentHub struct {
-	mu            sync.RWMutex
-	agents        map[string]*AgentControlClient // clientID -> agentControlClient
+	mu     sync.RWMutex
+	agents map[string]*AgentControlClient // clientID -> agentControlClient
 
 	termMu        sync.RWMutex
-	termSessions  map[uint32]*TerminalSession    // sessionID -> TerminalSession
+	termSessions  map[uint32]*TerminalSession // sessionID -> TerminalSession
 	nextSessionID uint32
 
 	execMu      sync.Mutex
@@ -261,4 +261,3 @@ func (h *AgentHub) DispatchExecResult(sessionID uint32, exitCode int, output str
 		}
 	}
 }
-

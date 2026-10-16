@@ -11,11 +11,11 @@ import (
 )
 
 type DeployProgressModel struct {
-	logs      []string
-	isDone    bool
-	isFailed  bool
-	errText   string
-	viewport  viewport.Model
+	logs       []string
+	isDone     bool
+	isFailed   bool
+	errText    string
+	viewport   viewport.Model
 	serverName string
 }
 

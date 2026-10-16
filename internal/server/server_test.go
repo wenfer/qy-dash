@@ -41,7 +41,7 @@ func setupTestServer(t *testing.T) (*Server, func()) {
 		t.Fatalf("failed to init db: %v", err)
 	}
 
-	crypto, err := config.NewCryptoService("test-secret-key-123")
+	crypto, err := config.NewCryptoService("test-secret-key-123", tempDir)
 	if err != nil {
 		t.Fatalf("failed to create crypto: %v", err)
 	}

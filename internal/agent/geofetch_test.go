@@ -205,6 +205,82 @@ func TestGeoFetcherRespectsContextCancellation(t *testing.T) {
 	}
 }
 
+// TestGeoFetcherBackoffAfterFailure 锁定失败退避——这是心跳稳定性的关键：
+//
+// cloudflare.com 不可达的网络（出口过滤、DNS 污染）里，若无退避，fetch 失败
+// 不更新时间戳，每 3 秒的心跳都会先同步等满 5 秒超时才发报告，心跳节奏从
+// 3s 永久退化到 8s。退避窗口内必须零请求；出口 IP 变化属于新信息，应清除
+// 退避并立即重查。
+func TestGeoFetcherBackoffAfterFailure(t *testing.T) {
+	var fail atomic.Bool
+	var calls atomic.Int32
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if fail.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		_, _ = w.Write([]byte("loc=JP\n"))
+	}))
+	defer srv.Close()
+
+	g := newGeoFetcher()
+	g.client = srv.Client()
+	g.endpoint = srv.URL
+
+	// 首次失败：返回空串（服务端收到空值会跳过更新，既有数据不受影响）
+	fail.Store(true)
+	if got := g.CountryCode(context.Background(), "203.0.113.1"); got != "" {
+		t.Fatalf("首次失败应返回空串, got %q", got)
+	}
+
+	// 退避窗口内模拟 5 次心跳：不得发起任何新请求
+	for i := 0; i < 5; i++ {
+		if got := g.CountryCode(context.Background(), "203.0.113.1"); got != "" {
+			t.Fatalf("退避窗口内应返回缓存值（空）, got %q", got)
+		}
+	}
+	if n := calls.Load(); n != 1 {
+		t.Fatalf("退避窗口内不应发起新请求（每 3 秒撞一次不可达端点=心跳被拖垮）, got %d", n)
+	}
+
+	// 出口 IP 变化 = 新信息：清除退避，立即重查
+	fail.Store(false)
+	if got := g.CountryCode(context.Background(), "198.51.100.9"); got != "JP" {
+		t.Fatalf("IP 变化应清除退避并立即重查到 JP, got %q", got)
+	}
+	if n := calls.Load(); n != 2 {
+		t.Fatalf("IP 变化应触发第 2 次请求, got %d", n)
+	}
+}
+
+// TestGeoFetcherBackoffOnGarbageResponse 锁定「200+垃圾响应」也进入退避：
+// 被劫持/门户页会返回 200 与 HTML 正文——它没有 err，但和超时一样不可自愈，
+// 不退避的话每 3 秒的心跳都会重试一个注定无效的端点。
+func TestGeoFetcherBackoffOnGarbageResponse(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		_, _ = w.Write([]byte("<html>403 Forbidden</html>"))
+	}))
+	defer srv.Close()
+
+	g := newGeoFetcher()
+	g.client = srv.Client()
+	g.endpoint = srv.URL
+
+	if got := g.CountryCode(context.Background(), "203.0.113.1"); got != "" {
+		t.Fatalf("垃圾响应不应被解析为国家码, got %q", got)
+	}
+	for i := 0; i < 3; i++ {
+		_ = g.CountryCode(context.Background(), "203.0.113.1")
+	}
+	if n := calls.Load(); n != 1 {
+		t.Fatalf("垃圾响应同样应触发退避（首次后零请求）, got %d", n)
+	}
+}
+
 // TestGeoFetcherConcurrentSafe 确认并发调用无数据竞争。
 // 心跳与 IP 探测在不同 goroutine 中运行。需配合 -race。
 func TestGeoFetcherConcurrentSafe(t *testing.T) {

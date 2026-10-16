@@ -4,13 +4,13 @@ import "time"
 
 // PortCheckResult represents the connectivity status of a single port
 type PortCheckResult struct {
-	Port        int      `json:"port"`
-	Protocol    string   `json:"protocol"`     // "tcp"
-	Status      string   `json:"status"`       // "open", "closed", "timeout", "error"
-	LatencyMs   float64  `json:"latency_ms"`   // RTT in milliseconds
-	LocalListen *bool    `json:"local_listen"` // true: local process is listening; false: not listening; nil: unknown/not checked
-	Diagnosis   string   `json:"diagnosis"`    // Smart human-readable diagnostic analysis
-	Error       string   `json:"error,omitempty"`
+	Port        int     `json:"port"`
+	Protocol    string  `json:"protocol"`     // "tcp"
+	Status      string  `json:"status"`       // "open", "closed", "timeout", "error"
+	LatencyMs   float64 `json:"latency_ms"`   // RTT in milliseconds
+	LocalListen *bool   `json:"local_listen"` // true: local process is listening; false: not listening; nil: unknown/not checked
+	Diagnosis   string  `json:"diagnosis"`    // Smart human-readable diagnostic analysis
+	Error       string  `json:"error,omitempty"`
 }
 
 // ConnectivityCheckRequest specifies target and ports to inspect
