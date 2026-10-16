@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { exportSubscriptions, importSubscriptions } from '../utils/api';
+import { APP_VERSION } from '../utils/version';
 import type { ConversionRule, SubProfile } from '../types';
 
 interface SubImportExportModalProps {
@@ -194,7 +195,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
     } catch {
       // 降级：从本地 props 组装
       const fallback: Record<string, any> = {
-        version: '2.1.5',
+        version: APP_VERSION,
         exported_at: new Date().toISOString(),
       };
       if (exportScope === 'all' || exportScope === 'rules') fallback.rules = rules;
