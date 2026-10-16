@@ -114,7 +114,7 @@ if [[ -f "web/package.json" ]]; then
             echo -e "🔨 重新编译前端静态资源以同步版本号..."
             (cd web && npm run build >/dev/null 2>&1)
         fi
-        git add web/package.json web/dist
+        git add -A web/package.json web/dist
         git commit -m "chore(release): bump version to ${NEW_TAG}"
     fi
 fi
