@@ -10,9 +10,9 @@ import {
   FileCode,
   FileText,
   Filter,
+  HelpCircle,
   Layers,
   Loader2,
-  Sparkles,
   Upload,
   X,
 } from 'lucide-react';
@@ -60,12 +60,12 @@ const AI_PROMPT_TEMPLATE = `你是一位网络代理与订阅转换配置专家�
       "description": "包含自动测速组与常用国内直连分流",
       "groups": [
         {
-          "name": "🚀 节点选择",
+          "name": "节点选择",
           "type": "select",
-          "includes": ["🇭🇰 香港自动", "DIRECT"]
+          "includes": ["香港自动", "DIRECT"]
         },
         {
-          "name": "🇭🇰 香港自动",
+          "name": "香港自动",
           "type": "url-test",
           "filter": "香港|HK",
           "url": "http://www.gstatic.com/generate_204",
@@ -74,9 +74,9 @@ const AI_PROMPT_TEMPLATE = `你是一位网络代理与订阅转换配置专家�
         }
       ],
       "rules": [
-        "DOMAIN-SUFFIX,google.com,🚀 节点选择",
+        "DOMAIN-SUFFIX,google.com,节点选择",
         "GEOIP,CN,DIRECT",
-        "MATCH,🚀 节点选择"
+        "MATCH,节点选择"
       ],
       "rule_providers": []
     }
@@ -114,12 +114,12 @@ const SAMPLE_PROFILE_JSON = `{
       "description": "包含手动主组、香港/日本自动测速组与直连规则",
       "groups": [
         {
-          "name": "🚀 节点选择",
+          "name": "节点选择",
           "type": "select",
-          "includes": ["🇭🇰 香港测速", "🇯🇵 日本测速", "DIRECT"]
+          "includes": ["香港测速", "日本测速", "DIRECT"]
         },
         {
-          "name": "🇭🇰 香港测速",
+          "name": "香港测速",
           "type": "url-test",
           "filter": "香港|HK",
           "url": "http://www.gstatic.com/generate_204",
@@ -127,7 +127,7 @@ const SAMPLE_PROFILE_JSON = `{
           "tolerance": 50
         },
         {
-          "name": "🇯🇵 日本测速",
+          "name": "日本测速",
           "type": "url-test",
           "filter": "日本|JP",
           "url": "http://www.gstatic.com/generate_204",
@@ -136,10 +136,10 @@ const SAMPLE_PROFILE_JSON = `{
         }
       ],
       "rules": [
-        "DOMAIN-SUFFIX,google.com,🚀 节点选择",
-        "DOMAIN-KEYWORD,github,🚀 节点选择",
+        "DOMAIN-SUFFIX,google.com,节点选择",
+        "DOMAIN-KEYWORD,github,节点选择",
         "GEOIP,CN,DIRECT",
-        "MATCH,🚀 节点选择"
+        "MATCH,节点选择"
       ],
       "rule_providers": []
     }
@@ -339,7 +339,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
             <div>
               <h3 className="font-semibold text-slate-100 text-sm">订阅规则导入与导出</h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                支持批量备份、分享配置，或通过 AI 将 Sub-Store 脚本快速转为规则格式
+                支持批量备份、导出配置，或配合转换提示词导入外部规则
               </p>
             </div>
           </div>
@@ -382,16 +382,16 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
           {/* TAB 1: 导入 */}
           {activeTab === 'import' && (
             <div className="space-y-4">
-              {/* AI 助手指引折叠区 */}
+              {/* 指引折叠区 */}
               <div className="bg-slate-950/60 border border-slate-800 rounded-lg overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setShowAIAssistant((prev) => !prev)}
                   className="w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-slate-900/60 transition cursor-pointer"
                 >
-                  <div className="flex items-center space-x-2 text-sky-400 font-medium">
-                    <Sparkles size={14} />
-                    <span>🤖 如何用 AI 快速转换 Sub-Store 脚本为本系统规则？</span>
+                  <div className="flex items-center space-x-2 text-slate-300 font-medium">
+                    <HelpCircle size={14} className="text-sky-400" />
+                    <span>Sub-Store 脚本转换指南与提示词</span>
                   </div>
                   {showAIAssistant ? (
                     <ChevronUp size={14} className="text-slate-400" />
@@ -416,7 +416,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                         className="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white font-medium text-[11px] transition flex items-center space-x-1 cursor-pointer"
                       >
                         {copiedPrompt ? <Check size={12} /> : <Copy size={12} />}
-                        <span>{copiedPrompt ? '已复制 Prompt' : '复制 AI 提示词'}</span>
+                        <span>{copiedPrompt ? '已复制' : '复制转换提示词'}</span>
                       </button>
                     </div>
                   </div>
