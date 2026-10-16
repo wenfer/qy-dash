@@ -306,3 +306,32 @@ func TestGeoFetcherConcurrentSafe(t *testing.T) {
 		<-done
 	}
 }
+
+// TestGeoFetcherEmptyPublicIPPreservesIPAnchor 确认 publicIP 为空时的成功探测不会清空 IP 锚点。
+func TestGeoFetcherEmptyPublicIPPreservesIPAnchor(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("loc=JP\n"))
+	}))
+	defer srv.Close()
+
+	g := newGeoFetcher()
+	g.client = srv.Client()
+	g.endpoint = srv.URL
+
+	// 首次探测带 IP
+	if got := g.CountryCode(context.Background(), "1.2.3.4"); got != "JP" {
+		t.Fatalf("got %q, want JP", got)
+	}
+	if g.ip != "1.2.3.4" {
+		t.Fatalf("g.ip 应记录初始 IP 1.2.3.4, got %q", g.ip)
+	}
+
+	// 模拟过期后传入空 IP 探测成功
+	g.fetchedAt = time.Time{}
+	if got := g.CountryCode(context.Background(), ""); got != "JP" {
+		t.Fatalf("got %q, want JP", got)
+	}
+	if g.ip != "1.2.3.4" {
+		t.Fatalf("传入空 publicIP 成功时不应清空既有 IP 锚点，实际: %q", g.ip)
+	}
+}

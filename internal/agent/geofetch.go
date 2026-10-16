@@ -124,7 +124,9 @@ func (g *geoFetcher) CountryCode(ctx context.Context, publicIP string) string {
 	if err == nil && code != "" {
 		g.cache = code
 		g.fetchedAt = now
-		g.ip = publicIP
+		if publicIP != "" {
+			g.ip = publicIP
+		}
 		out := g.cache
 		g.mu.Unlock()
 		return out
