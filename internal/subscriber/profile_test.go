@@ -1,0 +1,380 @@
+package subscriber
+
+import (
+	"strings"
+	"testing"
+
+	"qy-xray/internal/model"
+)
+
+// ============================================================
+// 输出整形方案测试
+//
+// golden_test.go 证明「默认方案与历史输出逐字节一致」；本文件证明
+// 「自定义方案确实生效」，以及选择器的语义边界。
+// ============================================================
+
+func profileTestProxies() []clashProxy {
+	return []clashProxy{
+		{Name: "🇭🇰香港 01", Type: "vless"},
+		{Name: "🇭🇰香港 02", Type: "trojan"},
+		{Name: "🇯🇵日本 01", Type: "vless"},
+		{Name: "🇺🇸美国 01", Type: "ss"},
+		{Name: "过期提醒-请续费", Type: "vless"},
+	}
+}
+
+func profileTestNodes() []model.ProxyNode {
+	return []model.ProxyNode{
+		{Protocol: "vless", Name: "香港 01", Host: "hk01.example.com", Port: 443,
+			Params: map[string]string{"uuid": "11111111-2222-3333-4444-555555555555"}},
+		{Protocol: "trojan", Name: "日本 02", Host: "jp02.example.com", Port: 443,
+			Params: map[string]string{"password": "pw"}},
+	}
+}
+
+// TestDefaultRenderProfileMatchesLegacyShape 锁住默认方案的结构。
+//
+// 与 golden 互补：golden 比的是最终字节，这里比的是方案本身的形状，
+// 便于在改坏时直接看出「是主组的选择器丢了」这类具体原因。
+func TestDefaultRenderProfileMatchesLegacyShape(t *testing.T) {
+	p := defaultRenderProfile()
+
+	if len(p.Groups) != 2 {
+		t.Fatalf("默认应有 2 个策略组，实际 %d", len(p.Groups))
+	}
+	main, auto := p.Groups[0], p.Groups[1]
+
+	if main.Name != clashGroupMain || main.Type != "select" {
+		t.Errorf("主组应为 select 且名为 %q，实际 %q/%q", clashGroupMain, main.Name, main.Type)
+	}
+	// 自动组必须是主组的第一项：Clash 默认选中策略组首项，首位决定默认出口
+	if len(main.Members) != 1 || main.Members[0] != clashGroupAuto {
+		t.Errorf("主组首项应为自动组，实际 %v", main.Members)
+	}
+	// 两组都必须「全选节点」——空条件的选择器即全选
+	for _, g := range []ProxyGroupSpec{main, auto} {
+		if g.Selector == nil {
+			t.Fatalf("组 %q 的选择器不应为 nil（会变成不含任何节点的空组）", g.Name)
+		}
+		for _, p := range profileTestProxies() {
+			if !g.Selector.matches(p) {
+				t.Errorf("组 %q 的选择器应全选，却漏掉了 %q", g.Name, p.Name)
+			}
+		}
+	}
+
+	if auto.Name != clashGroupAuto || auto.Type != "url-test" {
+		t.Errorf("自动组应为 url-test 且名为 %q，实际 %q/%q", clashGroupAuto, auto.Name, auto.Type)
+	}
+	if len(auto.Members) != 0 {
+		t.Errorf("自动组不应有显式成员，实际 %v", auto.Members)
+	}
+	if auto.URL != clashSpeedTestURL || auto.Interval != 300 || auto.Tolerance != 50 {
+		t.Errorf("自动组测速参数被改动: url=%q interval=%d tolerance=%d", auto.URL, auto.Interval, auto.Tolerance)
+	}
+
+	if len(p.Rules) != 1 || p.Rules[0] != "MATCH,"+clashGroupMain {
+		t.Errorf("默认规则应只有一条 MATCH 指向主组，实际 %v", p.Rules)
+	}
+}
+
+func TestExpandClashGroups(t *testing.T) {
+	proxies := []clashProxy{{Name: "节点A", Type: "vless"}, {Name: "节点B", Type: "trojan"}}
+	specs := []ProxyGroupSpec{
+		{Name: "纯组合", Type: "select", Members: []string{"DIRECT"}, Selector: nil},
+		{Name: "组合加全量", Type: "select", Members: []string{"纯组合"}, Selector: allNodesSelector()},
+		{Name: "纯全量", Type: "url-test", Selector: allNodesSelector()},
+	}
+	groups := expandClashGroups(specs, proxies)
+
+	if len(groups) != 3 {
+		t.Fatalf("组数不符: %d", len(groups))
+	}
+	// nil 选择器不得纳入任何节点
+	if strings.Join(groups[0].Proxies, "|") != "DIRECT" {
+		t.Errorf("纯组合组不应包含节点，实际 %v", groups[0].Proxies)
+	}
+	// 显式成员在前、选中的节点在后——顺序决定客户端里的默认选中项
+	if strings.Join(groups[1].Proxies, "|") != "纯组合|节点A|节点B" {
+		t.Errorf("成员顺序错误，实际 %v", groups[1].Proxies)
+	}
+	if strings.Join(groups[2].Proxies, "|") != "节点A|节点B" {
+		t.Errorf("纯全量组成员错误，实际 %v", groups[2].Proxies)
+	}
+}
+
+// TestCompileSelectorSemantics 覆盖「什么时候算全选、什么时候完全不选」。
+//
+// 这两个边界最容易写错，且错了都是静默的：要么组里凭空多出全部节点，
+// 要么组空掉被兜底成 DIRECT。
+func TestCompileSelectorSemantics(t *testing.T) {
+	t.Run("无条件无显式成员视为全选", func(t *testing.T) {
+		sel, err := compileSelector(model.ProxyGroupDef{Name: "g"})
+		if err != nil {
+			t.Fatalf("不该报错: %v", err)
+		}
+		if sel == nil {
+			t.Fatal("应返回全选选择器，否则该组必然为空、毫无意义")
+		}
+		if !sel.matches(clashProxy{Name: "任意", Type: "vless"}) {
+			t.Error("全选选择器应匹配任意节点")
+		}
+	})
+
+	t.Run("无条件但有显式成员视为纯组合组", func(t *testing.T) {
+		sel, err := compileSelector(model.ProxyGroupDef{
+			Name: "总开关", Includes: []string{"DIRECT", "别的组"},
+		})
+		if err != nil {
+			t.Fatalf("不该报错: %v", err)
+		}
+		if sel != nil {
+			t.Error("纯组合组不应纳入节点，选择器应为 nil")
+		}
+	})
+
+	t.Run("正则非法应报错而非静默忽略", func(t *testing.T) {
+		if _, err := compileSelector(model.ProxyGroupDef{Name: "g", Filter: "("}); err == nil {
+			t.Error("非法 Filter 正则应报错，让用户看到能照着改的提示")
+		}
+		if _, err := compileSelector(model.ProxyGroupDef{Name: "g", Exclude: "[z-a]"}); err == nil {
+			t.Error("非法 Exclude 正则应报错")
+		}
+	})
+}
+
+func TestNodeSelectorMatches(t *testing.T) {
+	proxies := profileTestProxies()
+
+	selected := func(g model.ProxyGroupDef) []string {
+		t.Helper()
+		sel, err := compileSelector(g)
+		if err != nil {
+			t.Fatalf("编译选择器失败: %v", err)
+		}
+		var out []string
+		for _, p := range proxies {
+			if sel.matches(p) {
+				out = append(out, p.Name)
+			}
+		}
+		return out
+	}
+
+	cases := []struct {
+		name string
+		def  model.ProxyGroupDef
+		want string
+	}{
+		{"按名称正则", model.ProxyGroupDef{Filter: "香港"}, "🇭🇰香港 01|🇭🇰香港 02"},
+		{"排除优先于纳入", model.ProxyGroupDef{Filter: "香港|日本", Exclude: "02"}, "🇭🇰香港 01|🇯🇵日本 01"},
+		{"按协议", model.ProxyGroupDef{Protocols: []string{"vless"}}, "🇭🇰香港 01|🇯🇵日本 01|过期提醒-请续费"},
+		{"协议大小写不敏感", model.ProxyGroupDef{Protocols: []string{"VLESS"}}, "🇭🇰香港 01|🇯🇵日本 01|过期提醒-请续费"},
+		{"按地区码", model.ProxyGroupDef{Regions: []string{"HK"}}, "🇭🇰香港 01|🇭🇰香港 02"},
+		{"地区码小写也认", model.ProxyGroupDef{Regions: []string{"jp"}}, "🇯🇵日本 01"},
+		{"多条件取交集", model.ProxyGroupDef{Regions: []string{"HK"}, Protocols: []string{"vless"}}, "🇭🇰香港 01"},
+		{"无法识别地区的节点不入地区组", model.ProxyGroupDef{Regions: []string{"HK", "JP", "US"}},
+			"🇭🇰香港 01|🇭🇰香港 02|🇯🇵日本 01|🇺🇸美国 01"},
+	}
+
+	for _, c := range cases {
+		if got := strings.Join(selected(c.def), "|"); got != c.want {
+			t.Errorf("%s: got %q want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestDetectRegionCode(t *testing.T) {
+	cases := []struct{ name, want string }{
+		{"🇭🇰 香港 01", "HK"},
+		{"HK-01", "HK"},
+		// 不带分隔符的编号是机场最常见的命名，必须认出
+		{"🇭🇰HK01", "HK"},
+		{"JP02", "JP"},
+		{"US003", "US"},
+		{"usa01", "US"}, // usa 比 us 更长，不能被 us 抢先后判成不匹配
+		{"日本东京 IEPL", "JP"},
+		{"US-Los Angeles", "US"},
+		{"台湾 彰化", "TW"},
+		// 放宽不能误伤英文单词
+		{"user-node", ""},
+		{"information", ""},
+		{"must-have", ""},
+		{"火星基地", ""}, // 识别不出就是空，不能瞎猜
+		{"", ""},
+	}
+	for _, c := range cases {
+		if got := detectRegionCode(c.name); got != c.want {
+			t.Errorf("detectRegionCode(%q) = %q want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestBuildRenderProfile(t *testing.T) {
+	t.Run("nil 退回默认方案", func(t *testing.T) {
+		p, err := buildRenderProfile(nil)
+		if err != nil {
+			t.Fatalf("不该报错: %v", err)
+		}
+		if len(p.Groups) != 2 || p.Groups[0].Name != clashGroupMain {
+			t.Errorf("应退回默认方案，实际 %+v", p.Groups)
+		}
+	})
+
+	t.Run("有方案但没定义任何组也退回默认", func(t *testing.T) {
+		// 「挂了方案但一个组都没配」与「没挂方案」对渲染端是同一件事，
+		// 都不该产出一份没有策略组的配置
+		p, err := buildRenderProfile(&model.SubProfile{Name: "空方案"})
+		if err != nil {
+			t.Fatalf("不该报错: %v", err)
+		}
+		if len(p.Groups) != 2 {
+			t.Errorf("应退回默认方案，实际 %d 个组", len(p.Groups))
+		}
+	})
+
+	t.Run("正则非法整体报错", func(t *testing.T) {
+		_, err := buildRenderProfile(&model.SubProfile{
+			Groups: []model.ProxyGroupDef{{Name: "坏组", Filter: "(["}},
+		})
+		if err == nil {
+			t.Error("非法正则应整体报错，而不是悄悄少一个组")
+		}
+	})
+
+	t.Run("字段完整映射", func(t *testing.T) {
+		p, err := buildRenderProfile(&model.SubProfile{
+			Groups: []model.ProxyGroupDef{{
+				Name: "港区", Type: model.GroupTypeURLTest, Filter: "香港",
+				Includes: []string{"DIRECT"}, URL: "http://x/generate_204",
+				Interval: 120, Tolerance: 20,
+			}},
+			Rules: []string{"MATCH,港区"},
+		})
+		if err != nil {
+			t.Fatalf("不该报错: %v", err)
+		}
+		g := p.Groups[0]
+		if g.Name != "港区" || g.Type != "url-test" || g.Interval != 120 || g.Tolerance != 20 {
+			t.Errorf("字段映射不完整: %+v", g)
+		}
+		if len(g.Members) != 1 || g.Members[0] != "DIRECT" {
+			t.Errorf("Includes 未映射到 Members: %v", g.Members)
+		}
+		if len(p.Rules) != 1 {
+			t.Errorf("规则未映射: %v", p.Rules)
+		}
+	})
+}
+
+// TestRenderWithCustomProfile 证明自定义方案真的被用上了，而不是被忽略。
+func TestRenderWithCustomProfile(t *testing.T) {
+	profile := &RenderProfile{
+		Groups: []ProxyGroupSpec{
+			{Name: "我的出口", Type: "select", Members: []string{"DIRECT"}, Selector: allNodesSelector()},
+			{Name: "仅广告拦截", Type: "select", Members: []string{"REJECT"}},
+		},
+		Rules: []string{
+			"DOMAIN-SUFFIX,ads.example.com,仅广告拦截",
+			"GEOIP,CN,DIRECT",
+			"MATCH,我的出口",
+		},
+	}
+
+	out, err := RenderWithProfile(profileTestNodes(), model.OutputFormatClashMeta, profile)
+	if err != nil {
+		t.Fatalf("渲染失败: %v", err)
+	}
+
+	for _, want := range []string{"name: 我的出口", "name: 仅广告拦截"} {
+		if !strings.Contains(out.Content, want) {
+			t.Errorf("缺少自定义策略组 %q:\n%s", want, out.Content)
+		}
+	}
+	// 默认组名必须消失——还在就说明 profile 被忽略了
+	if strings.Contains(out.Content, clashGroupMain) {
+		t.Errorf("自定义方案下不应再出现默认组 %q:\n%s", clashGroupMain, out.Content)
+	}
+	for _, want := range profile.Rules {
+		if !strings.Contains(out.Content, "- "+want) {
+			t.Errorf("缺少自定义规则 %q:\n%s", want, out.Content)
+		}
+	}
+	if err := assertParseableYAML(out.Content); err != nil {
+		t.Errorf("自定义方案产出的内容结构非法: %v", err)
+	}
+}
+
+// TestRenderRejectsUnreconcilableProfile 这些缺陷无法靠调和补救，必须报错。
+//
+// 与「空组」「规则目标消失」不同：那两类是节点集合变化导致的动态缺口，
+// 调和能给出一个不伪造用户意图的兜底。而下面这些是配置自身自相矛盾，
+// 任何兜底都等于替用户猜，只能报错。
+func TestRenderRejectsUnreconcilableProfile(t *testing.T) {
+	cases := []struct {
+		name    string
+		profile *RenderProfile
+	}{
+		{
+			"组成员指向不存在的组",
+			&RenderProfile{
+				Groups: []ProxyGroupSpec{{Name: "甲", Type: "select", Members: []string{"幽灵组"}}},
+				Rules:  []string{"MATCH,甲"},
+			},
+		},
+		{
+			"组引用成环",
+			&RenderProfile{
+				Groups: []ProxyGroupSpec{
+					{Name: "甲", Type: "select", Members: []string{"乙"}},
+					{Name: "乙", Type: "select", Members: []string{"甲"}},
+				},
+				Rules: []string{"MATCH,甲"},
+			},
+		},
+		{
+			"组名重复",
+			&RenderProfile{
+				Groups: []ProxyGroupSpec{
+					{Name: "重名", Type: "select", Selector: allNodesSelector()},
+					{Name: "重名", Type: "select", Members: []string{"DIRECT"}},
+				},
+				Rules: []string{"MATCH,重名"},
+			},
+		},
+		{
+			"组名撞上内置策略",
+			&RenderProfile{
+				Groups: []ProxyGroupSpec{{Name: "DIRECT", Type: "select", Selector: allNodesSelector()}},
+				Rules:  []string{"MATCH,DIRECT"},
+			},
+		},
+	}
+
+	for _, c := range cases {
+		if _, err := RenderWithProfile(profileTestNodes(), model.OutputFormatClashMeta, c.profile); err == nil {
+			t.Errorf("%s: 应在渲染期被拒绝，否则会发出一份客户端静默拒绝的配置", c.name)
+		}
+	}
+}
+
+// TestRenderNilProfileFallsBackToDefault 确认两参数的 Render 与显式传 nil 等价。
+func TestRenderNilProfileFallsBackToDefault(t *testing.T) {
+	for _, format := range []model.SubOutputFormat{
+		model.OutputFormatV2ray, model.OutputFormatClash,
+		model.OutputFormatClashMeta, model.OutputFormatSingbox,
+	} {
+		viaRender, err := Render(profileTestNodes(), format)
+		if err != nil {
+			t.Fatalf("%s Render 失败: %v", format, err)
+		}
+		viaNil, err := RenderWithProfile(profileTestNodes(), format, nil)
+		if err != nil {
+			t.Fatalf("%s RenderWithProfile(nil) 失败: %v", format, err)
+		}
+		if viaRender.Content != viaNil.Content {
+			t.Errorf("%s: Render 与 RenderWithProfile(nil) 输出不一致", format)
+		}
+	}
+}

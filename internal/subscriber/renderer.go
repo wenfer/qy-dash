@@ -21,19 +21,55 @@ type RenderedOutput struct {
 	NodeCount   int
 	// Skipped 因目标格式不支持而跳过的节点数（如非 Meta 的 Clash 遇 REALITY 节点）。
 	Skipped int
+	// Renamed 因重名被自动加序号的节点数。
+	//
+	// 重名不是用户的错：rename_template 用 {region} 必然让同地区节点同名。
+	// 但 Clash 对重名 proxy 拒绝加载整份配置，所以必须改名。改了就要让用户
+	// 知道，否则他会疑惑「我明明写的是统一名字，为什么出来带序号」。
+	Renamed int
+	// Warnings 渲染期调和所做的改动，面向用户的中文文案。
+	//
+	// 必须回显：空组被填了 DIRECT、规则被改指、组被移除，这些都在**悄悄
+	// 改变用户配置的实际效果**。不说出来，用户就只能靠猜。
+	Warnings []string
 }
 
-// Render 按目标格式渲染节点列表。
+// Render 按目标格式渲染节点列表，使用内置的默认整形方案。
+//
+// 保留这个两参数形态是刻意的：绝大多数调用点（以及大量测试）并不关心整形
+// 方案，让它们继续用默认值，重构就不必波及它们。
 func Render(nodes []model.ProxyNode, format model.SubOutputFormat) (*RenderedOutput, error) {
+	return RenderWithProfile(nodes, format, nil)
+}
+
+// RenderWithProfile 按目标格式与指定整形方案渲染节点列表。
+//
+// profile 为 nil 时的默认方案**按格式分流**：Clash 系用 defaultRenderProfile
+// （中文组名），sing-box 用 singboxDefaultProfile（proxy / auto）——两者的
+// 默认组名不同是为了与各自的 golden 输出逐字节一致，在顶层统一替换会让
+// sing-box 拿到 Clash 的组名。
+func RenderWithProfile(nodes []model.ProxyNode, format model.SubOutputFormat, profile *RenderProfile) (*RenderedOutput, error) {
 	switch format {
 	case model.OutputFormatV2ray:
+		// v2ray 是平铺的链接列表，没有策略组与分流的概念，profile 不适用
 		return renderV2ray(nodes)
 	case model.OutputFormatClash:
-		return renderClash(nodes, false)
+		if profile == nil {
+			p := defaultRenderProfile()
+			profile = &p
+		}
+		return renderClash(nodes, false, *profile)
 	case model.OutputFormatClashMeta:
-		return renderClash(nodes, true)
+		if profile == nil {
+			p := defaultRenderProfile()
+			profile = &p
+		}
+		return renderClash(nodes, true, *profile)
 	case model.OutputFormatSingbox:
-		return renderSingbox(nodes)
+		// sing-box 的策略组是 outbounds[].outbounds tag，与 Clash 的
+		// proxy-groups 不同构，翻译逻辑在 singbox.go；
+		// nil 时用它自己的默认方案（组名 proxy / auto）
+		return renderSingboxWithProfile(nodes, profile)
 	default:
 		return nil, fmt.Errorf("不支持的输出格式 %q", format)
 	}
@@ -311,17 +347,16 @@ var metaOnlyProtocols = map[string]struct{}{
 // 拒绝加载整份配置，症状是「订阅导入后节点全空」而非报错。
 // 因此这里定义为常量，rules 直接引用 clashGroupMain 而非重复字面量。
 const (
-	clashGroupMain   = "🚀 节点选择"
-	clashGroupAuto   = "♻️ 自动选择"
+	clashGroupMain    = "🚀 节点选择"
+	clashGroupAuto    = "♻️ 自动选择"
 	clashSpeedTestURL = "http://www.gstatic.com/generate_204"
 )
 
 // renderClash 渲染 Clash 配置。
 // meta=false（标准 Clash）时 REALITY 节点与 Meta 独有协议节点会被跳过并计数，
 // 而非静默丢弃——UI 需显式提示跳过数量。
-func renderClash(nodes []model.ProxyNode, meta bool) (*RenderedOutput, error) {
+func renderClash(nodes []model.ProxyNode, meta bool, profile RenderProfile) (*RenderedOutput, error) {
 	var proxies []clashProxy
-	var names []string
 	skipped := 0
 
 	for _, n := range nodes {
@@ -341,7 +376,6 @@ func renderClash(nodes []model.ProxyNode, meta bool) (*RenderedOutput, error) {
 			continue
 		}
 		proxies = append(proxies, p)
-		names = append(names, p.Name)
 	}
 
 	if len(proxies) == 0 {
@@ -352,20 +386,57 @@ func renderClash(nodes []model.ProxyNode, meta bool) (*RenderedOutput, error) {
 		}, nil
 	}
 
-	groups := []clashGroup{
-		{
-			Name:    clashGroupMain,
-			Type:    "select",
-			Proxies: append([]string{clashGroupAuto}, names...),
-		},
-		{
-			Name:      clashGroupAuto,
-			Type:      "url-test",
-			Proxies:   names,
-			URL:       clashSpeedTestURL,
-			Interval:  300,
-			Tolerance: 50,
-		},
+	// 名称唯一化必须在展开策略组之前：重名会让 mihomo 拒绝整份配置，
+	// 而上游不保证唯一（rename_template 用 {region} 就会塌缩同地区节点）。
+	// 选择器也必须对唯一化之后的名字求值，否则组里会出现 proxies 段没有的名字。
+	// 把策略组名预置进 used 集合：若节点与策略组同名，节点自动改名为「组名 2」，
+	// 防止撞车导致引用歧义与校验失败。
+	groupNames := make([]string, 0, len(profile.Groups))
+	for _, g := range profile.Groups {
+		groupNames = append(groupNames, g.Name)
+	}
+	renamed := uniquifyProxyNames(proxies, groupNames...)
+
+	groups := expandClashGroups(profile.Groups, proxies)
+
+	// 调和：节点集合在渲染期才确定，保存时合法的组可能此刻已是空组。
+	// 必须在校验之前做，否则一个「上游临时少了几个节点」就会让整份订阅报错。
+	groups, warnings := reconcileGroups(groups, profile.Rules)
+
+	// 规则可能指向被整组删掉的组，改指到第一个存活的组。
+	// 顺序：先调和组，再修规则——规则要知道最终还剩哪些组。
+	fallbackGroup := ""
+	if len(groups) > 0 {
+		fallbackGroup = groups[0].Name
+	}
+	rules, ruleWarnings := retargetOrphanRules(profile.Rules, groups, fallbackGroup)
+	warnings = append(warnings, ruleWarnings...)
+	if len(rules) == 0 && fallbackGroup != "" {
+		rules = []string{"MATCH," + fallbackGroup}
+		warnings = append(warnings, fmt.Sprintf("方案未定义分流规则或规则均已失效，已自动补充 MATCH,%s 兜底", fallbackGroup))
+	}
+
+	// 标准 Clash 不认 mihomo 专有的规则类型与目标，原样发出去会让它拒绝
+	// 加载整份配置。方案是可复用实体，同一份可能同时挂在两种格式的输出上，
+	// 所以这里降级而不是报错。
+	if !meta {
+		var downgradeWarnings []string
+		rules, downgradeWarnings = downgradeRulesForStandardClash(rules)
+		warnings = append(warnings, downgradeWarnings...)
+	}
+
+	// 只保留真正被规则引用的规则集：客户端会去**逐个下载**声明的规则集，
+	// 留着没人用的纯属让用户多等几次网络请求。
+	providers, providerWarnings := pruneUnusedProviders(profile.Providers, rules, meta)
+	warnings = append(warnings, providerWarnings...)
+
+	if err := validateClashConfig(proxies, groups, rules); err != nil {
+		return nil, fmt.Errorf("Clash 配置引用完整性校验失败: %w", err)
+	}
+
+	content := writeClashYAML(proxies, groups, providers, rules)
+	if err := assertParseableYAML(content); err != nil {
+		return nil, err
 	}
 
 	format := model.OutputFormatClash
@@ -373,10 +444,12 @@ func renderClash(nodes []model.ProxyNode, meta bool) (*RenderedOutput, error) {
 		format = model.OutputFormatClashMeta
 	}
 	return &RenderedOutput{
-		Content:     writeClashYAML(proxies, groups),
+		Content:     content,
 		ContentType: FormatContentType(format),
 		NodeCount:   len(proxies),
 		Skipped:     skipped,
+		Renamed:     renamed,
+		Warnings:    warnings,
 	}, nil
 }
 
@@ -520,6 +593,8 @@ type sbOutbound struct {
 	Outbounds  []string     `json:"outbounds,omitempty"`
 	URL        string       `json:"url,omitempty"`
 	Interval   string       `json:"interval,omitempty"`
+	// urltest 的容差（毫秒）：与 Clash 的 tolerance 同义
+	Tolerance int `json:"tolerance,omitempty"`
 }
 
 type sbTLS struct {
@@ -532,6 +607,10 @@ type sbTLS struct {
 }
 
 type sbUTLS struct {
+	// Enabled 必须显式为 true：sing-box 的 utls 默认关闭，而 REALITY
+	// 客户端强制要求 utls 开启——缺这个字段时新版 sing-box 直接拒绝
+	// 加载（"uTLS is required by reality client"）。
+	Enabled     bool   `json:"enabled"`
 	Fingerprint string `json:"fingerprint,omitempty"`
 }
 
@@ -549,60 +628,16 @@ type sbTransport struct {
 }
 
 type sbRoute struct {
-	Final string `json:"final"`
+	// RuleSet 规则集声明，供 rules 里的 rule_set 字段引用
+	RuleSet []sbRuleSet `json:"rule_set,omitempty"`
+	// Rules 分流规则；为空时整个字段省略（默认输出只有 final）
+	Rules []sbRouteRule `json:"rules,omitempty"`
+	Final string        `json:"final"`
 }
 
 type sbConfig struct {
 	Outbounds []any   `json:"outbounds"`
 	Route     sbRoute `json:"route"`
-}
-
-// renderSingbox 渲染 sing-box 订阅（outbounds + route 结构）。
-func renderSingbox(nodes []model.ProxyNode) (*RenderedOutput, error) {
-	var outbounds []any
-	var tags []string
-	skipped := 0
-
-	for _, n := range nodes {
-		ob, ok := nodeToSingboxOutbound(n)
-		if !ok {
-			skipped++
-			continue
-		}
-		outbounds = append(outbounds, ob)
-		tags = append(tags, ob.Tag)
-	}
-
-	if len(outbounds) == 0 {
-		return &RenderedOutput{
-			Content:     "",
-			ContentType: FormatContentType(model.OutputFormatSingbox),
-			Skipped:     skipped,
-		}, nil
-	}
-
-	// 附加 selector + urltest 组，route final 指向 selector
-	grouped := append([]any{}, outbounds...)
-	grouped = append(grouped,
-		sbOutbound{Type: "selector", Tag: "proxy", Outbounds: append([]string{"auto"}, tags...)},
-		sbOutbound{Type: "urltest", Tag: "auto", Outbounds: tags,
-			URL: "http://www.gstatic.com/generate_204", Interval: "5m"},
-	)
-
-	cfg := sbConfig{
-		Outbounds: grouped,
-		Route:     sbRoute{Final: "proxy"},
-	}
-	raw, err := json.MarshalIndent(cfg, "", "  ")
-	if err != nil {
-		return nil, fmt.Errorf("序列化 sing-box 配置失败: %w", err)
-	}
-	return &RenderedOutput{
-		Content:     string(raw),
-		ContentType: FormatContentType(model.OutputFormatSingbox),
-		NodeCount:   len(outbounds),
-		Skipped:     skipped,
-	}, nil
 }
 
 // nodeToSingboxOutbound 将 ProxyNode 映射为 sing-box outbound。
@@ -669,11 +704,21 @@ func nodeToSingboxOutbound(n model.ProxyNode) (sbOutbound, bool) {
 	}
 
 	// TLS / REALITY
+	//
+	// quic 系协议（hysteria2 / tuic）跑在 QUIC 上，而 TLS 是 QUIC 的固有
+	// 组成部分——sing-box 对这两类 outbound 强制要求 tls.enabled，缺了直接
+	// 拒绝加载（"TLS required"）。它们的链接里通常没有 security=tls 参数
+	// （不需要标注），所以这里按协议强制补上。
 	security := n.Params["security"]
-	if security == "tls" || security == "reality" {
+	quicBased := strings.ToLower(n.Protocol) == "hysteria2" || strings.ToLower(n.Protocol) == "tuic"
+	if security == "tls" || security == "reality" || quicBased {
 		tls := &sbTLS{Enabled: true}
 		if sni := n.Params["sni"]; sni != "" {
 			tls.ServerName = sni
+		} else if quicBased {
+			// QUIC 系没有 sni 时用服务器地址兜底：TLS 握手里 server_name
+			// 为空会让部分实现拒绝
+			tls.ServerName = n.Host
 		}
 		if v := n.Params["allow_insecure"]; v == "1" || v == "true" {
 			tls.Insecure = true
@@ -682,7 +727,7 @@ func nodeToSingboxOutbound(n model.ProxyNode) (sbOutbound, bool) {
 			tls.ALPN = strings.Split(alpn, ",")
 		}
 		if fp := n.Params["fp"]; fp != "" {
-			tls.UTLS = &sbUTLS{Fingerprint: fp}
+			tls.UTLS = &sbUTLS{Enabled: true, Fingerprint: fp}
 		}
 		if security == "reality" {
 			tls.Reality = &sbReality{
@@ -690,6 +735,15 @@ func nodeToSingboxOutbound(n model.ProxyNode) (sbOutbound, bool) {
 				PublicKey: n.Params["pbk"],
 				ShortID:   n.Params["sid"],
 			}
+			// REALITY 客户端强制要求 utls 开启（缺了 sing-box 直接拒绝
+			// 加载："uTLS is required by reality client"）。节点没带 fp
+			// 时补 chrome——机场订阅里最普遍的指纹，比留空让整份配置
+			// 加载失败要好。
+			fp := n.Params["fp"]
+			if fp == "" {
+				fp = "chrome"
+			}
+			tls.UTLS = &sbUTLS{Enabled: true, Fingerprint: fp}
 		}
 		ob.TLS = tls
 	}

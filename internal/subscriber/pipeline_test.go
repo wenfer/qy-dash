@@ -1,6 +1,7 @@
 package subscriber
 
 import (
+	"strings"
 	"testing"
 
 	"qy-xray/internal/model"
@@ -212,6 +213,75 @@ func TestDetectRegion(t *testing.T) {
 	for _, c := range cases {
 		if got := detectRegion(c.name); got != c.want {
 			t.Fatalf("detectRegion(%q) = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestValidateRenameTemplate(t *testing.T) {
+	cases := []struct {
+		name     string
+		template string
+		wantErr  bool
+	}{
+		{"合法模板全占位符", "{region} | {protocol} | {index}", false},
+		{"单个合法占位符", "{name}", false},
+		{"空模板表示不重命名", "", false},
+		{"纯文本无占位符", "固定名字", false},
+		{"拼写错误被拒", "{protocl} {name}", true},
+		{"大小写不符被拒", "{Name}", true},
+		{"空占位符被拒", "{} 前缀", true},
+		{"含花括号的非占位符文本", "价格 {100} 元", true},
+	}
+	for _, c := range cases {
+		err := ValidateRenameTemplate(c.template)
+		if c.wantErr && err == nil {
+			t.Errorf("%s：模板 %q 应被拒绝但通过了", c.name, c.template)
+		}
+		if !c.wantErr && err != nil {
+			t.Errorf("%s：模板 %q 应放行但报错: %v", c.name, c.template, err)
+		}
+	}
+}
+
+func TestValidateRenameTemplateNestedBraces(t *testing.T) {
+	// {{name}}：内层是合法占位符，外层花括号是普通字符，应当放行
+	if err := ValidateRenameTemplate("{{{name}}}"); err != nil {
+		t.Fatalf("嵌套花括号中的合法占位符被误拒: %v", err)
+	}
+}
+
+func TestValidateRenameTemplateErrorMessage(t *testing.T) {
+	err := ValidateRenameTemplate("{typo}")
+	if err == nil {
+		t.Fatal("应拒绝未知占位符")
+	}
+	msg := err.Error()
+	// 错误信息必须同时指出问题与可用清单，否则用户只能靠猜
+	if !strings.Contains(msg, "{typo}") {
+		t.Errorf("错误信息未指出问题占位符: %q", msg)
+	}
+	for _, p := range templatePlaceholders {
+		if !strings.Contains(msg, p) {
+			t.Errorf("错误信息未列出可用占位符 %s: %q", p, msg)
+		}
+	}
+}
+
+// TestTemplatePlaceholdersMatchRenderer 守住「名单与渲染器同源」这条不变式。
+//
+// 只断言一个方向：名单里的每一项都必须能被 renderTemplate 真正替换掉。
+// 漏掉的方向（渲染器支持但名单没有）会表现为合法模板被误拒，那是相反的问题，
+// 由 TestValidateRenameTemplate 的放行用例间接覆盖。
+func TestTemplatePlaceholdersMatchRenderer(t *testing.T) {
+	n := model.ProxyNode{
+		Protocol: "vless", Name: "🇭🇰 香港 01",
+		Host: "hk01.example.com", Port: 443, SourceName: "机场A",
+	}
+	for _, p := range templatePlaceholders {
+		out := renderTemplate(p, n, n.Name, 1)
+		if strings.ContainsAny(out, "{}") {
+			t.Errorf("占位符 %s 未被 renderTemplate 替换，渲染结果仍是 %q——"+
+				"templatePlaceholders 与 renderTemplate 已漂移", p, out)
 		}
 	}
 }

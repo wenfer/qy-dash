@@ -18,15 +18,16 @@ import (
 )
 
 type mgrFixture struct {
-	mgr        *Manager
-	sourceRepo *store.SubscriptionSourceRepo
-	ruleRepo   *store.ConversionRuleRepo
-	outputRepo *store.SubscriptionOutputRepo
-	cacheRepo  *store.SubCacheRepo
-	nodeRepo   *store.NodeRepository
-	db         *sql.DB
-	server     *httptest.Server
-	content    string
+	mgr         *Manager
+	sourceRepo  *store.SubscriptionSourceRepo
+	ruleRepo    *store.ConversionRuleRepo
+	outputRepo  *store.SubscriptionOutputRepo
+	cacheRepo   *store.SubCacheRepo
+	nodeRepo    *store.NodeRepository
+	profileRepo *store.SubProfileRepo
+	db          *sql.DB
+	server      *httptest.Server
+	content     string
 	// failingUpstreamURL 记录 newUpstreamWithStatus 创建的故障上游地址
 	failingUpstreamURL string
 	fetches            int
@@ -47,20 +48,21 @@ func newMgrFixture(t *testing.T) *mgrFixture {
 	}
 	t.Cleanup(func() { db.Close() })
 
-	crypto, err := config.NewCryptoService("test-passphrase-abc")
+	crypto, err := config.NewCryptoService("test-passphrase-abc", tempDir)
 	if err != nil {
 		t.Fatalf("创建加密服务失败: %v", err)
 	}
 
 	f := &mgrFixture{
-		sourceRepo: store.NewSubscriptionSourceRepo(db, crypto),
-		ruleRepo:   store.NewConversionRuleRepo(db),
-		outputRepo: store.NewSubscriptionOutputRepo(db),
-		cacheRepo:  store.NewSubCacheRepo(db),
-		nodeRepo:   store.NewNodeRepository(db),
-		db:         db,
+		sourceRepo:  store.NewSubscriptionSourceRepo(db, crypto),
+		ruleRepo:    store.NewConversionRuleRepo(db),
+		outputRepo:  store.NewSubscriptionOutputRepo(db),
+		cacheRepo:   store.NewSubCacheRepo(db),
+		nodeRepo:    store.NewNodeRepository(db),
+		profileRepo: store.NewSubProfileRepo(db),
+		db:          db,
 	}
-	f.mgr = NewManager(f.sourceRepo, f.ruleRepo, f.outputRepo, f.cacheRepo, f.nodeRepo)
+	f.mgr = NewManager(f.sourceRepo, f.ruleRepo, f.outputRepo, f.cacheRepo, f.nodeRepo, f.profileRepo)
 	// 放行 loopback 以驱动 httptest
 	f.mgr.fetcher = newTestFetcher()
 	return f

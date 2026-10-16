@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
   Filter,
+  Layers,
   Loader2,
   Plus,
   RefreshCw,
@@ -12,8 +13,10 @@ import {
 } from 'lucide-react';
 import {
   createSubOutput,
+  deleteSubProfile,
   deleteSubRule,
   getSubOutputs,
+  getSubProfiles,
   getSubRules,
   getSubSources,
   previewSubOutput,
@@ -23,6 +26,7 @@ import {
 import type {
   ConversionRule,
   SubOutputPreview,
+  SubProfile,
   SubscriptionOutput,
   SubscriptionSource,
   SubSourcePreview,
@@ -31,6 +35,7 @@ import { SubSourceCard } from './SubSourceCard';
 import { SubSourceForm } from './SubSourceForm';
 import { SubRuleForm } from './SubRuleForm';
 import { SubOutputCard } from './SubOutputCard';
+import { SubProfileForm } from './SubProfileForm';
 import { SubPreviewModal } from './SubPreviewModal';
 
 interface SubscriptionModalProps {
@@ -38,7 +43,7 @@ interface SubscriptionModalProps {
   onClose: () => void;
 }
 
-type Tab = 'sources' | 'rules' | 'outputs';
+type Tab = 'sources' | 'rules' | 'profiles' | 'outputs';
 
 const FORMAT_OPTIONS = [
   { value: 'v2ray', label: 'v2ray (Base64) — v2rayN / Shadowrocket / Nekoray' },
@@ -55,6 +60,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
   const [sources, setSources] = useState<SubscriptionSource[]>([]);
   const [rules, setRules] = useState<ConversionRule[]>([]);
   const [outputs, setOutputs] = useState<SubscriptionOutput[]>([]);
+  const [profiles, setProfiles] = useState<SubProfile[]>([]);
 
   const [sourceFormOpen, setSourceFormOpen] = useState(false);
   const [editingSource, setEditingSource] = useState<SubscriptionSource | null>(null);
@@ -65,6 +71,10 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
 
   const [outputFormOpen, setOutputFormOpen] = useState(false);
   const [editingOutput, setEditingOutput] = useState<SubscriptionOutput | null>(null);
+
+  const [profileFormOpen, setProfileFormOpen] = useState(false);
+  const [editingProfile, setEditingProfile] = useState<SubProfile | null>(null);
+  const [deletingProfileId, setDeletingProfileId] = useState<string | null>(null);
 
   const [previewState, setPreviewState] = useState<{
     title: string;
@@ -77,13 +87,19 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
     setLoading(true);
     setError('');
     try {
-      const [s, r, o] = await Promise.all([getSubSources(), getSubRules(), getSubOutputs()]);
+      const [s, r, o, p] = await Promise.all([
+        getSubSources(),
+        getSubRules(),
+        getSubOutputs(),
+        getSubProfiles(),
+      ]);
       // 三层防护：接口可能返回 null（后端空列表序列化问题），
       // 也可能返回 undefined（异常响应）。任一为 null 时后续遍历会崩，
       // 且崩在渲染阶段——整个弹窗白屏，连错误提示都看不到。
       setSources(Array.isArray(s) ? s : []);
       setRules(Array.isArray(r) ? r : []);
       setOutputs(Array.isArray(o) ? o : []);
+      setProfiles(Array.isArray(p) ? p : []);
     } catch (e) {
       setError(e instanceof Error ? e.message : '加载订阅配置失败');
     } finally {
@@ -103,6 +119,8 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
       setEditingRule(null);
       setOutputFormOpen(false);
       setEditingOutput(null);
+      setProfileFormOpen(false);
+      setEditingProfile(null);
       setPreviewState(null);
       setError('');
     }
@@ -228,6 +246,17 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
               <span>转换规则 ({rules.length})</span>
             </button>
             <button
+              onClick={() => setActiveTab('profiles')}
+              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
+                activeTab === 'profiles'
+                  ? 'border-sky-500 text-sky-400'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Layers size={13} />
+              <span>整形方案 ({profiles.length})</span>
+            </button>
+            <button
               onClick={() => setActiveTab('outputs')}
               className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'outputs'
@@ -249,7 +278,11 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
               </div>
             )}
 
-            {loading && sources.length === 0 && outputs.length === 0 && rules.length === 0 && (
+            {loading &&
+            sources.length === 0 &&
+            outputs.length === 0 &&
+            rules.length === 0 &&
+            profiles.length === 0 && (
               <div className="flex items-center justify-center gap-2 py-10 text-slate-400 text-xs">
                 <Loader2 size={16} className="animate-spin" />
                 加载中...
@@ -262,7 +295,8 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                 {sources.length === 0 && !loading && (
                   <div className="text-center py-10 space-y-3">
                     <p className="text-xs text-slate-500">
-                      还没有订阅源。添加机场订阅链接，或直接使用本系统自建节点。
+                      还没有订阅源。添加机场订阅链接后，可在「转换规则」中勾选「并入本系统自建节点」，
+                      让自建节点一起进入输出订阅。
                     </p>
                   </div>
                 )}
@@ -317,18 +351,18 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                         <p className="text-[11px] text-slate-400 mt-1">{rule.description}</p>
                       )}
                       <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] text-slate-400">
-                        {rule.protocols && <span className="font-mono">协议: {rule.protocols}</span>}
+                        {rule.protocols && <span>协议: <span className="font-mono text-slate-300">{rule.protocols}</span></span>}
                         {rule.include_keywords && (
-                          <span className="font-mono">包含: {rule.include_keywords}</span>
+                          <span>包含: <span className="font-mono text-slate-300">{rule.include_keywords}</span></span>
                         )}
                         {rule.exclude_keywords && (
-                          <span className="font-mono">排除: {rule.exclude_keywords}</span>
+                          <span>排除: <span className="font-mono text-slate-300">{rule.exclude_keywords}</span></span>
                         )}
                         {rule.rename_template && (
-                          <span className="font-mono">模板: {rule.rename_template}</span>
+                          <span>模板: <span className="font-mono text-slate-300">{rule.rename_template}</span></span>
                         )}
                         {rule.max_nodes > 0 && (
-                          <span className="font-mono">上限: {rule.max_nodes}</span>
+                          <span>上限: <span className="font-mono text-slate-300">{rule.max_nodes}</span></span>
                         )}
                       </div>
                     </div>
@@ -360,6 +394,103 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
               </>
             )}
 
+            {/* --- 整形方案 --- */}
+            {activeTab === 'profiles' && (
+              <>
+                {profiles.length === 0 && !loading && (
+                  <div className="text-center py-10 space-y-2">
+                    <p className="text-xs text-slate-500">
+                      还没有整形方案。不配置时使用内置默认方案：一个手动主组 + 一个自动测速组 +
+                      一条 MATCH 兜底规则。
+                    </p>
+                    <p className="text-[11px] text-slate-600">
+                      需要自定义策略组（如「香港专线」「广告拦截」）或分流规则时再新建。
+                    </p>
+                  </div>
+                )}
+                {profiles.map((profile) => (
+                  <div
+                    key={profile.id}
+                    className="bg-slate-950/40 border border-slate-800 rounded-lg p-4 flex items-start justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-slate-200 truncate">
+                          {profile.name}
+                        </span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400 shrink-0">
+                          {profile.groups?.length || 0} 组
+                        </span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400 shrink-0">
+                          {profile.rules?.length || 0} 规则
+                        </span>
+                        {profile.rule_providers?.length > 0 && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-500 shrink-0">
+                            {profile.rule_providers.length} 规则集
+                          </span>
+                        )}
+                      </div>
+                      {profile.description && (
+                        <p className="text-[11px] text-slate-400 mt-1">{profile.description}</p>
+                      )}
+                      {profile.groups && profile.groups.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] text-slate-400">
+                          {profile.groups.slice(0, 6).map((g, i) => (
+                            <span key={i} className="font-mono">
+                              {g.name}({g.type})
+                            </span>
+                          ))}
+                          {profile.groups.length > 6 && (
+                            <span className="text-slate-600">+{profile.groups.length - 6}</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={() => {
+                          setEditingProfile(profile);
+                          setProfileFormOpen(true);
+                        }}
+                        className="text-[11px] px-2.5 py-1 rounded-md text-slate-400 hover:text-sky-400 hover:bg-slate-800 transition cursor-pointer"
+                      >
+                        编辑
+                      </button>
+                      <button
+                        onClick={async () => {
+                          if (
+                            !window.confirm(
+                              `确定删除整形方案「${profile.name}」？引用它的输出订阅将改回内置默认方案。`
+                            )
+                          )
+                            return;
+                          setDeletingProfileId(profile.id);
+                          setError('');
+                          try {
+                            await deleteSubProfile(profile.id);
+                            await loadData();
+                          } catch (e) {
+                            setError(e instanceof Error ? e.message : '删除整形方案失败');
+                          } finally {
+                            setDeletingProfileId(null);
+                          }
+                        }}
+                        disabled={deletingProfileId === profile.id}
+                        title="删除方案"
+                        className="p-1.5 rounded-md text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+                      >
+                        {deletingProfileId === profile.id ? (
+                          <Loader2 size={13} className="animate-spin" />
+                        ) : (
+                          <Trash2 size={13} />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
+
             {/* --- 输出订阅 --- */}
             {activeTab === 'outputs' && (
               <>
@@ -374,6 +505,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                   <SubOutputCard
                     key={output.id}
                     output={output}
+                    profiles={profiles}
                     onEdit={(o) => {
                       setEditingOutput(o);
                       setOutputFormOpen(true);
@@ -422,6 +554,18 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                   <span>新增规则</span>
                 </button>
               )}
+              {activeTab === 'profiles' && (
+                <button
+                  onClick={() => {
+                    setEditingProfile(null);
+                    setProfileFormOpen(true);
+                  }}
+                  className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer"
+                >
+                  <Plus size={12} />
+                  <span>新建方案</span>
+                </button>
+              )}
               {activeTab === 'outputs' && (
                 <button
                   onClick={() => {
@@ -467,9 +611,23 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
           output={editingOutput}
           sources={sources}
           rules={rules}
+          profiles={profiles}
           onClose={() => setOutputFormOpen(false)}
           onSaved={() => {
             setOutputFormOpen(false);
+            loadData();
+          }}
+        />
+      )}
+
+      {profileFormOpen && (
+        <SubProfileForm
+          profile={editingProfile}
+          onClose={() => setProfileFormOpen(false)}
+          onSaved={(closeModal = true) => {
+            if (closeModal) {
+              setProfileFormOpen(false);
+            }
             loadData();
           }}
         />
@@ -497,6 +655,7 @@ interface SubOutputFormProps {
   output: SubscriptionOutput | null;
   sources: SubscriptionSource[];
   rules: ConversionRule[];
+  profiles: SubProfile[];
   onClose: () => void;
   onSaved: () => void;
 }
@@ -505,6 +664,7 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
   output,
   sources,
   rules,
+  profiles,
   onClose,
   onSaved,
 }) => {
@@ -515,6 +675,7 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
   );
   const [sourceIds, setSourceIds] = useState<string[]>(output?.source_ids || []);
   const [ruleIds, setRuleIds] = useState<string[]>(output?.rule_ids || []);
+  const [profileId, setProfileId] = useState(output?.profile_id || '');
   const [stripPrefix, setStripPrefix] = useState(output?.strip_prefix || '');
   const [cacheTtl, setCacheTtl] = useState(output?.cache_ttl_sec ?? 300);
   const [saving, setSaving] = useState(false);
@@ -541,6 +702,7 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
         format,
         source_ids: sourceIds,
         rule_ids: ruleIds,
+        profile_id: profileId,
         strip_prefix: stripPrefix.trim(),
         cache_ttl_sec: cacheTtl,
       };
@@ -665,6 +827,56 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
             <p className="text-[10px] text-slate-500 mt-1">
               规则按各自「执行顺序」升序串联：过滤 → 去重 → 重命名 → 排序 → 截断
             </p>
+          </div>
+
+          <div>
+            <label className="block text-xs text-slate-400 mb-1.5">
+              整形方案
+              <span className="text-slate-500 ml-1">决定策略组与分流规则怎么生成</span>
+            </label>
+            <div className="space-y-1.5">
+              <label className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer hover:text-slate-100">
+                <input
+                  type="radio"
+                  name="profile"
+                  checked={profileId === ''}
+                  onChange={() => setProfileId('')}
+                  className="accent-sky-500 w-3.5 h-3.5 mt-0.5 cursor-pointer"
+                />
+                <span>
+                  内置默认方案
+                  <span className="block text-[10px] text-slate-500">
+                    一个手动主组 + 一个自动测速组 + 一条 MATCH 兜底
+                  </span>
+                </span>
+              </label>
+              {profiles.map((p) => (
+                <label
+                  key={p.id}
+                  className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer hover:text-slate-100"
+                >
+                  <input
+                    type="radio"
+                    name="profile"
+                    checked={profileId === p.id}
+                    onChange={() => setProfileId(p.id)}
+                    className="accent-sky-500 w-3.5 h-3.5 mt-0.5 cursor-pointer"
+                  />
+                  <span className="min-w-0">
+                    <span className="truncate block">{p.name}</span>
+                    <span className="block text-[10px] text-slate-500">
+                      {p.groups?.length || 0} 组 · {p.rules?.length || 0} 规则
+                      {p.rule_providers?.length ? ` · ${p.rule_providers.length} 规则集` : ''}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {profiles.length === 0 && (
+              <p className="text-[10px] text-slate-500 mt-1">
+                可在「整形方案」页签自定义策略组与分流规则
+              </p>
+            )}
           </div>
 
           <div>

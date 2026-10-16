@@ -162,16 +162,18 @@ func TestSubSourceValidation(t *testing.T) {
 	}, http.StatusBadRequest)
 }
 
-func TestSubSourceBuiltinTypeNeedsNoURL(t *testing.T) {
+// TestSubSourceBuiltinTypeRejected 验证 builtin_xray 伪源入口已被关闭。
+//
+// 该类型曾用于并入自建节点，但与转换规则上的 embed_local_nodes 开关读取
+// 同一份 xray_nodes.share_link，功能完全重叠。入口关闭后若仍能创建，
+// 用户会继续遇到「勾了自建源却没并入」的困惑。
+func TestSubSourceBuiltinTypeRejected(t *testing.T) {
 	srv, cleanup := setupTestServer(t)
 	defer cleanup()
 
-	created := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources", map[string]any{
+	doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources", map[string]any{
 		"name": "自建节点", "source_type": "builtin_xray",
-	}, http.StatusCreated)
-	if created["source_type"] != "builtin_xray" {
-		t.Fatalf("内置源类型错误: %v", created)
-	}
+	}, http.StatusBadRequest)
 }
 
 func TestSubSourcePreviewAPI(t *testing.T) {
@@ -328,6 +330,114 @@ func TestSubRuleCRUDAPI(t *testing.T) {
 	remaining, _ := afterDelete["rule_ids"].([]any)
 	if len(remaining) != 1 || remaining[0] != otherRule["id"] {
 		t.Fatalf("删除规则后输出应仅保留其他引用: %v（期望保留 %v）", afterDelete["rule_ids"], otherRule["id"])
+	}
+}
+
+// TestSubRuleRenameTemplateValidation 覆盖保存期的模板占位符校验。
+//
+// 分三层断言：坏模板创建被拒（400）、坏模板更新同样被拒、两者都不得落库。
+// 更新路径容易被漏掉——它是覆盖语义，坏模板一样能写进库。
+func TestSubRuleRenameTemplateValidation(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	// 拼错的占位符：渲染时会原样留在节点名里，用户只会以为是系统故障
+	doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/rules", map[string]any{
+		"name": "坏模板", "rename_template": "{protocl} | {name}",
+	}, http.StatusBadRequest)
+
+	// 空占位符与大小写错误同样拒绝
+	for _, tpl := range []string{"{} 前缀", "{Name}", "价格 {100} 元"} {
+		doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/rules", map[string]any{
+			"name": "坏模板", "rename_template": tpl,
+		}, http.StatusBadRequest)
+	}
+
+	// 合法模板正常创建
+	good := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/rules", map[string]any{
+		"name": "好模板", "rename_template": "{region} | {protocol} | {index}",
+	}, http.StatusCreated)
+	id := good["id"].(string)
+
+	// 更新路径同样拦截，且不破坏已存的数据。
+	// PUT 是全量替换语义，必须带上 name——否则会因名称为空被拒，
+	// 那是另一条校验，测不到模板这一层。
+	doJSON(t, srv, http.MethodPut, "/api/v1/subscriptions/rules/"+id, map[string]any{
+		"name": "好模板", "rename_template": "{typo}",
+	}, http.StatusBadRequest)
+	after := doJSON(t, srv, http.MethodGet, "/api/v1/subscriptions/rules/"+id, nil, http.StatusOK)
+	if after["rename_template"] != "{region} | {protocol} | {index}" {
+		t.Fatalf("被拒的更新不应改动已存模板: %v", after["rename_template"])
+	}
+
+	// 坏模板一条都不该落库
+	list := doJSONList(t, srv, http.MethodGet, "/api/v1/subscriptions/rules", nil, http.StatusOK)
+	if len(list) != 1 {
+		t.Fatalf("被拒的创建不应落库, 列表应有 1 条, got %d", len(list))
+	}
+
+	// 空模板合法：表示不重命名
+	doJSON(t, srv, http.MethodPut, "/api/v1/subscriptions/rules/"+id, map[string]any{
+		"name": "好模板", "rename_template": "",
+	}, http.StatusOK)
+}
+
+// TestSubRuleScriptValidation 覆盖自定义脚本的保存期校验与 CRUD 往返。
+//
+// 分两层：坏脚本（语法错误 / 缺入口函数）必须 400 且不落库；合法脚本要能
+// 原样存下来——script 是大段文本，往返过程中被截断或转义都会让用户的
+// 脚本在下次编辑时变成另一段代码。
+func TestSubRuleScriptValidation(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	bad := []struct {
+		name   string
+		script string
+		errIn  string
+	}{
+		{"语法错误", "function convert(nodes) { return ", "语法"},
+		{"缺入口函数", "function transform(nodes) { return nodes; }", "convert"},
+		{"顶层抛错", "throw new Error('x');\nfunction convert(nodes){return nodes;}", "顶层"},
+	}
+	for _, c := range bad {
+		doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/rules", map[string]any{
+			"name": "坏脚本", "script": c.script,
+		}, http.StatusBadRequest)
+	}
+
+	// 合法脚本：覆盖常见写法，含中文注释与模板字符串
+	good := `
+// 只保留香港节点，并按名称排序
+function convert(nodes) {
+  const kept = nodes.filter(n => n.regionCode === 'HK');
+  console.log('输入 ' + nodes.length + ' 个，保留 ' + kept.length + ' 个');
+  return kept.sort((a, b) => a.name.localeCompare(b.name));
+}`
+	created := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/rules", map[string]any{
+		"name": "脚本规则", "script": good,
+	}, http.StatusCreated)
+	id := created["id"].(string)
+
+	// 往返一致：大段文本不能在被存储与读取后变形
+	got := doJSON(t, srv, http.MethodGet, "/api/v1/subscriptions/rules/"+id, nil, http.StatusOK)
+	if got["script"] != good {
+		t.Fatalf("script 往返不一致:\n got: %q\nwant: %q", got["script"], good)
+	}
+
+	// 更新为坏脚本同样被拒，且不破坏已存数据
+	doJSON(t, srv, http.MethodPut, "/api/v1/subscriptions/rules/"+id, map[string]any{
+		"name": "脚本规则", "script": "function convert() { return",
+	}, http.StatusBadRequest)
+	after := doJSON(t, srv, http.MethodGet, "/api/v1/subscriptions/rules/"+id, nil, http.StatusOK)
+	if after["script"] != good {
+		t.Fatalf("被拒的更新不应改动已存脚本")
+	}
+
+	// 坏脚本一条都不该落库
+	list := doJSONList(t, srv, http.MethodGet, "/api/v1/subscriptions/rules", nil, http.StatusOK)
+	if len(list) != 1 {
+		t.Fatalf("被拒的创建不应落库, got %d", len(list))
 	}
 }
 

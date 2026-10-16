@@ -12,10 +12,12 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { deleteSubOutput, rotateSubOutputToken, updateSubOutput } from '../utils/api';
-import type { SubscriptionOutput } from '../types';
+import type { SubProfile, SubscriptionOutput } from '../types';
 
 interface SubOutputCardProps {
   output: SubscriptionOutput;
+  /** 用于把 profile_id 显示成方案名；列表为空时退化为「内置默认」 */
+  profiles?: SubProfile[];
   onEdit: (output: SubscriptionOutput) => void;
   onChanged: () => void;
   onPreview: (output: SubscriptionOutput) => void;
@@ -30,6 +32,7 @@ const FORMAT_LABELS: Record<string, string> = {
 
 export const SubOutputCard: React.FC<SubOutputCardProps> = ({
   output,
+  profiles,
   onEdit,
   onChanged,
   onPreview,
@@ -120,6 +123,14 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
             </span>
             <span className="tabular-nums">
               规则 <span className="text-slate-300">{output.rule_ids?.length ?? 0}</span> 条
+            </span>
+            <span className="tabular-nums">
+              方案{' '}
+              <span className="text-slate-300">
+                {output.profile_id
+                  ? profiles?.find((p) => p.id === output.profile_id)?.name || '已删除'
+                  : '内置默认'}
+              </span>
             </span>
             <span className="tabular-nums">
               命中 <span className="text-slate-300">{output.hit_count}</span> 次

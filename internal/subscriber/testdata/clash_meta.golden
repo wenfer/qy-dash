@@ -1,0 +1,85 @@
+proxies:
+  - name: 🇭🇰 香港 01
+    type: vless
+    server: hk01.example.com
+    port: 443
+    uuid: 11111111-2222-3333-4444-555555555555
+    udp: true
+    tls: true
+    servername: hk01.example.com
+    network: ws
+    ws-opts:
+      path: /ws
+      headers:
+        Host: hk01.example.com
+  - name: 🇭🇰 香港 02 | REALITY
+    type: vless
+    server: hk02.example.com
+    port: 443
+    uuid: 22222222-3333-4444-5555-666666666666
+    udp: true
+    tls: true
+    servername: itunes.apple.com
+    flow: xtls-rprx-vision
+    client-fingerprint: chrome
+    reality-opts:
+      public-key: xJ9kLmNoPqRsTuVwXyZ0123456789abcdefghijklmn
+      short-id: ab12
+  - name: 🇯🇵 日本 03
+    type: vmess
+    server: jp03.example.com
+    port: 443
+    uuid: 33333333-4444-5555-6666-777777777777
+    cipher: auto
+    udp: true
+    tls: true
+    servername: jp03.example.com
+    network: ws
+    ws-opts:
+      path: /vm
+  - name: 🇸🇬 新加坡 04
+    type: trojan
+    server: sg04.example.com
+    port: 443
+    password: trojan-pw-04
+    udp: true
+    servername: sg04.example.com
+  - name: 🇺🇸 美国 05
+    type: ss
+    server: us05.example.com
+    port: 8388
+    password: ss-pw-05
+    cipher: aes-256-gcm
+    udp: true
+  - name: 🇰🇷 韩国 06
+    type: hysteria2
+    server: kr06.example.com
+    port: 443
+    password: hy2-pw-06
+    udp: true
+    servername: kr06.example.com
+proxy-groups:
+  - name: 🚀 节点选择
+    type: select
+    proxies:
+      - ♻️ 自动选择
+      - 🇭🇰 香港 01
+      - 🇭🇰 香港 02 | REALITY
+      - 🇯🇵 日本 03
+      - 🇸🇬 新加坡 04
+      - 🇺🇸 美国 05
+      - 🇰🇷 韩国 06
+  - name: ♻️ 自动选择
+    type: url-test
+    proxies:
+      - 🇭🇰 香港 01
+      - 🇭🇰 香港 02 | REALITY
+      - 🇯🇵 日本 03
+      - 🇸🇬 新加坡 04
+      - 🇺🇸 美国 05
+      - 🇰🇷 韩国 06
+    url: http://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+rules:
+  - MATCH,🚀 节点选择

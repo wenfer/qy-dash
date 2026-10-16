@@ -387,6 +387,65 @@ export const deleteSubRule = async (id: string): Promise<void> => {
   }
 };
 
+// ---- 整形方案（策略组 + 分流规则） ----
+
+export const getSubProfiles = async (): Promise<import('../types').SubProfile[]> => {
+  const res = await apiFetch('/api/v1/subscriptions/profiles');
+  const data = await res.json().catch(() => []);
+  if (!res.ok) throw new Error(data.error || '获取整形方案失败');
+  // 与规则列表同一处理：后端空列表可能序列化为 null
+  return Array.isArray(data) ? data : [];
+};
+
+export const createSubProfile = async (
+  params: Partial<import('../types').SubProfile>
+): Promise<import('../types').SubProfile & { warnings?: string[] }> => {
+  const res = await apiFetch('/api/v1/subscriptions/profiles', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '创建整形方案失败');
+  return data;
+};
+
+export const updateSubProfile = async (
+  id: string,
+  params: Partial<import('../types').SubProfile>
+): Promise<import('../types').SubProfile & { warnings?: string[] }> => {
+  const res = await apiFetch(`/api/v1/subscriptions/profiles/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '更新整形方案失败');
+  return data;
+};
+
+export const deleteSubProfile = async (id: string): Promise<void> => {
+  const res = await apiFetch(`/api/v1/subscriptions/profiles/${id}`, { method: 'DELETE' });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '删除整形方案失败');
+  }
+};
+
+/** 试算校验：不入库，返回 ok/error/warnings 供表单实时展示 */
+export const validateSubProfile = async (
+  params: Partial<import('../types').SubProfile>
+): Promise<{ ok: boolean; error?: string; warnings: string[] }> => {
+  const res = await apiFetch('/api/v1/subscriptions/profiles/validate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '校验失败');
+  return { ok: !!data.ok, error: data.error, warnings: Array.isArray(data.warnings) ? data.warnings : [] };
+};
+
 export const getSubOutputs = async (): Promise<import('../types').SubscriptionOutput[]> => {
   const res = await apiFetch('/api/v1/subscriptions/outputs');
   if (!res.ok) {

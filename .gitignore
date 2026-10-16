@@ -18,6 +18,7 @@ docs/.archive/
 
 # 一次性本地验证工具（含大量伪造凭据样本，不进生产构建）
 cmd/subverify/
+/subverify
 
 # AI 助手的会话记忆与工作记录，不随仓库分发
 .workbuddy/

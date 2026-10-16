@@ -48,6 +48,7 @@ func newPreviewManager(t *testing.T) *Manager {
 		store.NewSubscriptionOutputRepo(db),
 		store.NewSubCacheRepo(db),
 		store.NewNodeRepository(db),
+		store.NewSubProfileRepo(db),
 	)
 	// 放行 loopback，让测试能指向本地 httptest 服务
 	m.SetFetcher(NewFetcherWithIPGuard(func(net.IP) error { return nil }))
@@ -117,7 +118,7 @@ func TestPreviewSourceNeverReturnsNullArrays(t *testing.T) {
 
 		m2 := NewManager(repo, store.NewConversionRuleRepo(db),
 			store.NewSubscriptionOutputRepo(db), store.NewSubCacheRepo(db),
-			store.NewNodeRepository(db))
+			store.NewNodeRepository(db), store.NewSubProfileRepo(db))
 		m2.SetFetcher(NewFetcherWithIPGuard(func(net.IP) error { return nil }))
 
 		p := m2.PreviewSource(ctx, src.ID)
@@ -152,7 +153,7 @@ func TestPreviewSourceNeverReturnsNullArrays(t *testing.T) {
 
 		m2 := NewManager(repo, store.NewConversionRuleRepo(db),
 			store.NewSubscriptionOutputRepo(db), store.NewSubCacheRepo(db),
-			store.NewNodeRepository(db))
+			store.NewNodeRepository(db), store.NewSubProfileRepo(db))
 		m2.SetFetcher(NewFetcherWithIPGuard(func(net.IP) error { return nil }))
 
 		p := m2.PreviewSource(ctx, src.ID)
@@ -206,7 +207,8 @@ func TestPreviewOutputNeverReturnsNullArrays(t *testing.T) {
 
 		m2 := NewManager(store.NewSubscriptionSourceRepo(db, cs),
 			store.NewConversionRuleRepo(db), outRepo,
-			store.NewSubCacheRepo(db), store.NewNodeRepository(db))
+			store.NewSubCacheRepo(db), store.NewNodeRepository(db),
+			store.NewSubProfileRepo(db))
 		m2.SetFetcher(NewFetcherWithIPGuard(func(net.IP) error { return nil }))
 
 		// 源列表为空 → 转换必然失败，提前返回
@@ -246,7 +248,7 @@ func TestPreviewSuccessPathStillWorks(t *testing.T) {
 
 	m := NewManager(repo, store.NewConversionRuleRepo(db),
 		store.NewSubscriptionOutputRepo(db), store.NewSubCacheRepo(db),
-		store.NewNodeRepository(db))
+		store.NewNodeRepository(db), store.NewSubProfileRepo(db))
 	m.SetFetcher(NewFetcherWithIPGuard(func(net.IP) error { return nil }))
 
 	p := m.PreviewSource(context.Background(), src.ID)

@@ -1,0 +1,114 @@
+{
+  "outbounds": [
+    {
+      "type": "vless",
+      "tag": "🇭🇰 香港 01",
+      "server": "hk01.example.com",
+      "server_port": 443,
+      "uuid": "11111111-2222-3333-4444-555555555555",
+      "tls": {
+        "enabled": true,
+        "server_name": "hk01.example.com"
+      },
+      "transport": {
+        "type": "ws",
+        "path": "/ws",
+        "headers": {
+          "Host": "hk01.example.com"
+        }
+      }
+    },
+    {
+      "type": "vless",
+      "tag": "🇭🇰 香港 02 | REALITY",
+      "server": "hk02.example.com",
+      "server_port": 443,
+      "uuid": "22222222-3333-4444-5555-666666666666",
+      "flow": "xtls-rprx-vision",
+      "tls": {
+        "enabled": true,
+        "server_name": "itunes.apple.com",
+        "utls": {
+          "enabled": true,
+          "fingerprint": "chrome"
+        },
+        "reality": {
+          "enabled": true,
+          "public_key": "xJ9kLmNoPqRsTuVwXyZ0123456789abcdefghijklmn",
+          "short_id": "ab12"
+        }
+      }
+    },
+    {
+      "type": "vmess",
+      "tag": "🇯🇵 日本 03",
+      "server": "jp03.example.com",
+      "server_port": 443,
+      "uuid": "33333333-4444-5555-6666-777777777777",
+      "tls": {
+        "enabled": true,
+        "server_name": "jp03.example.com"
+      },
+      "transport": {
+        "type": "ws",
+        "path": "/vm"
+      }
+    },
+    {
+      "type": "trojan",
+      "tag": "🇸🇬 新加坡 04",
+      "server": "sg04.example.com",
+      "server_port": 443,
+      "password": "trojan-pw-04"
+    },
+    {
+      "type": "shadowsocks",
+      "tag": "🇺🇸 美国 05",
+      "server": "us05.example.com",
+      "server_port": 8388,
+      "password": "ss-pw-05",
+      "method": "aes-256-gcm"
+    },
+    {
+      "type": "hysteria2",
+      "tag": "🇰🇷 韩国 06",
+      "server": "kr06.example.com",
+      "server_port": 443,
+      "password": "hy2-pw-06",
+      "tls": {
+        "enabled": true,
+        "server_name": "kr06.example.com"
+      }
+    },
+    {
+      "type": "selector",
+      "tag": "proxy",
+      "outbounds": [
+        "auto",
+        "🇭🇰 香港 01",
+        "🇭🇰 香港 02 | REALITY",
+        "🇯🇵 日本 03",
+        "🇸🇬 新加坡 04",
+        "🇺🇸 美国 05",
+        "🇰🇷 韩国 06"
+      ]
+    },
+    {
+      "type": "urltest",
+      "tag": "auto",
+      "outbounds": [
+        "🇭🇰 香港 01",
+        "🇭🇰 香港 02 | REALITY",
+        "🇯🇵 日本 03",
+        "🇸🇬 新加坡 04",
+        "🇺🇸 美国 05",
+        "🇰🇷 韩国 06"
+      ],
+      "url": "http://www.gstatic.com/generate_204",
+      "interval": "5m"
+    }
+  ],
+  "route": {
+    "final": "proxy"
+  }
+}

@@ -121,6 +121,18 @@ type ConversionRule struct {
 	MaxNodes  int       `json:"max_nodes"` // 0 = 不限
 	SortOrder int       `json:"sort_order"`
 
+	// Script 自定义转换脚本（JavaScript 子集，goja 解释执行）。
+	//
+	// 在规则内置阶段（过滤/去重/重命名/排序/截断）**之后**执行，对节点全集
+	// 做最终整形：过滤、改写、重排、限量都可以，拥有最终发言权。为空表示
+	// 不启用，行为与本字段引入前完全一致。
+	//
+	// 入参是 nodes 数组，每个元素含 name/protocol/host/port/sourceName/
+	// tags[]/regionCode/params{}；返回同构的 nodes 数组。可用 console.log
+	// 输出调试信息（会回显到预览）。执行限时 2 秒，超时、抛异常或返回结构
+	// 非法时本阶段被跳过并回显告警——一个脚本错误不该让整份订阅失效。
+	Script string `json:"script,omitempty"`
+
 	// EmbedLocalNodes 该规则生效时把本系统自建节点并入节点集合。
 	// 自建节点的纳入与否由规则统一控制（输出挂多条规则时，任一勾选即并入）。
 	EmbedLocalNodes bool `json:"embed_local_nodes"`
@@ -142,6 +154,11 @@ type SubscriptionOutput struct {
 	// RuleIDs 引用 conversion_rules.id 的 JSON 数组（多对多）。
 	// 多条规则按各自 sort_order 升序串行执行（过滤 → 去重 → 重命名 → 排序 → 截断）。
 	RuleIDs []string `json:"rule_ids"`
+	// ProfileID 引用 sub_profiles.id，决定策略组与分流规则怎么生成。
+	//
+	// 空串表示使用内置默认方案（一个 select 主组 + 一个 url-test 自动组 +
+	// 一条 MATCH），与引入本字段之前的行为完全一致——存量输出无需迁移。
+	ProfileID string `json:"profile_id"`
 	// StripPrefix 剔除名称前缀，用于消除机场广告
 	StripPrefix string `json:"strip_prefix"`
 	CacheTTLSec int    `json:"cache_ttl_sec"`
@@ -164,6 +181,96 @@ type SubCache struct {
 	NodeCount   int       `json:"node_count"`
 	ExpiresAt   time.Time `json:"expires_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// ---- 输出整形方案 ----
+
+// SubProxyGroupType 策略组类型
+type SubProxyGroupType string
+
+const (
+	GroupTypeSelect      SubProxyGroupType = "select"
+	GroupTypeURLTest     SubProxyGroupType = "url-test"
+	GroupTypeFallback    SubProxyGroupType = "fallback"
+	GroupTypeLoadBalance SubProxyGroupType = "load-balance"
+)
+
+// ProxyGroupDef 一个策略组的定义。
+//
+// 成员由「选择器」声明式地筛出，而不是让用户逐个勾选节点：节点集合每次
+// 拉取都可能变（机场扩容、改名、下线），手工勾选的名单会迅速腐烂。
+// 选择器一律用 Go 原生 regexp（RE2），没有回溯爆炸的风险。
+type ProxyGroupDef struct {
+	Name string            `json:"name"`
+	Type SubProxyGroupType `json:"type"`
+
+	// Filter 正则，匹配节点名；空=不按名称筛
+	Filter string `json:"filter,omitempty"`
+	// Exclude 正则，命中即排除，优先级高于 Filter
+	Exclude string `json:"exclude,omitempty"`
+	// Protocols 协议白名单（vless/vmess/trojan/ss/hysteria2…），空=不限
+	Protocols []string `json:"protocols,omitempty"`
+	// Regions 地区码白名单（HK/TW/JP…），空=不限
+	Regions []string `json:"regions,omitempty"`
+
+	// Includes 显式纳入的成员：别的组名，或内置策略 DIRECT / REJECT。
+	// 排在选择器筛出的节点之前——Clash 默认选中策略组首项，顺序即默认出口。
+	Includes []string `json:"includes,omitempty"`
+
+	// Icon 客户端侧展示用图标 URL（Clash Verge / mihomo 支持）
+	Icon string `json:"icon,omitempty"`
+
+	// 延迟测试参数，仅 url-test / fallback / load-balance 有意义
+	URL       string `json:"url,omitempty"`
+	Interval  int    `json:"interval,omitempty"`
+	Tolerance int    `json:"tolerance,omitempty"`
+}
+
+// RuleProviderDef 远端规则集（rule-provider）定义。
+//
+// 注意这个 URL 是**客户端去拉**的，不经过本系统，因此不涉及 SSRF 面；
+// 但也意味着一个不可达的 URL 会直接影响用户客户端的启动，见 Lazy 的说明。
+type RuleProviderDef struct {
+	Name string `json:"name"`
+	// Type http | file | inline
+	Type string `json:"type"`
+	// Behavior domain | ipcidr | classical —— 必须与规则集内容的形态一致，
+	// 填错时客户端解析规则集会失败
+	Behavior string `json:"behavior"`
+	// Format yaml | text | mrs
+	Format string `json:"format,omitempty"`
+	URL    string `json:"url,omitempty"`
+	// Path 客户端本地缓存路径，留空时由服务端按名字自动生成
+	Path     string `json:"path,omitempty"`
+	Interval int    `json:"interval,omitempty"`
+	// Lazy 指针类型以区分「显式设为 false」与「没填」。
+	//
+	// 默认必须是 true：非 lazy 的规则集在客户端启动时就会同步拉取，URL 不可达
+	// 且本地无缓存时**整个客户端起不来**。把这个默认值设错，用户的症状是
+	// 「导入订阅后客户端直接启动失败」，而原因在一个他可能根本没注意到的开关上。
+	Lazy *bool `json:"lazy,omitempty"`
+}
+
+// SubProfile 输出整形方案：策略组 + 分流规则，可被多个输出复用。
+//
+// 与 ConversionRule 的分工：规则管「节点集合长什么样」（过滤/去重/重命名），
+// profile 管「这些节点怎么组织成策略组、流量怎么分流」。两者正交，
+// 所以是两个实体而不是一个。
+type SubProfile struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+
+	// Groups 策略组定义，按声明顺序输出
+	Groups []ProxyGroupDef `json:"groups"`
+	// Rules 分流规则，形如 DOMAIN-SUFFIX,google.com,🚀 节点选择。
+	// 按声明顺序输出，Clash 自上而下首次命中即生效，顺序即优先级。
+	Rules []string `json:"rules"`
+	// RuleProviders 远端规则集，供 RULE-SET 规则引用
+	RuleProviders []RuleProviderDef `json:"rule_providers"`
+
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // ---- 管道中间表示 ----
@@ -210,6 +317,10 @@ type OutputPreview struct {
 	ProtocolBreakdown map[string]int `json:"protocol_breakdown"`
 	Nodes             []ProxyNode    `json:"nodes"`
 	// Skipped 因目标格式不支持而跳过的节点数（如非 Meta 的 Clash 遇 REALITY 节点）
-	Skipped int    `json:"skipped,omitempty"`
-	Error   string `json:"error,omitempty"`
+	Skipped int `json:"skipped,omitempty"`
+	// Warnings 转换期的告警：渲染期调和（空组兜底、规则降级）与
+	// 自定义脚本阶段（超时/抛错/返回非法/console 输出）。
+	// 预览是用户调试脚本的主要界面，没有它就只能靠猜。
+	Warnings []string `json:"warnings,omitempty"`
+	Error    string   `json:"error,omitempty"`
 }

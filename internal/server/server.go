@@ -116,6 +116,7 @@ type Server struct {
 	subRuleRepo        *store.ConversionRuleRepo
 	subOutputRepo      *store.SubscriptionOutputRepo
 	subCacheRepo       *store.SubCacheRepo
+	subProfileRepo     *store.SubProfileRepo
 	subRateLimiter     *subLimiter
 	trustedProxies     *proxyTrust
 	loginGuard         *loginGuard
@@ -190,12 +191,13 @@ func NewServer(
 	dnsMgr := ddns.NewManager(serverRepo, nodeRepo, settingsRepo, crypto)
 	geoResolver := geo.NewResolver(serverRepo, nil)
 
-	// 订阅转换：源 / 规则 / 输出 / 缓存 四张表的仓储与后台刷新管理器
+	// 订阅转换：源 / 规则 / 输出 / 缓存 / 整形方案 五张表的仓储与后台刷新管理器
 	subSourceRepo := store.NewSubscriptionSourceRepo(db, crypto)
 	subRuleRepo := store.NewConversionRuleRepo(db)
 	subOutputRepo := store.NewSubscriptionOutputRepo(db)
 	subCacheRepo := store.NewSubCacheRepo(db)
-	subMgr := subscriber.NewManager(subSourceRepo, subRuleRepo, subOutputRepo, subCacheRepo, nodeRepo)
+	subProfileRepo := store.NewSubProfileRepo(db)
+	subMgr := subscriber.NewManager(subSourceRepo, subRuleRepo, subOutputRepo, subCacheRepo, nodeRepo, subProfileRepo)
 
 	srv := &Server{
 		cfg:            cfg,
@@ -213,6 +215,7 @@ func NewServer(
 		subRuleRepo:    subRuleRepo,
 		subOutputRepo:  subOutputRepo,
 		subCacheRepo:   subCacheRepo,
+		subProfileRepo: subProfileRepo,
 		subRateLimiter: newSubLimiter(),
 		trustedProxies: newProxyTrust(cfg.TrustedProxies),
 		loginGuard:     newLoginGuard(),
@@ -273,6 +276,8 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/subscriptions/sources/", s.handleSubSourceByID)
 	mux.HandleFunc("/api/v1/subscriptions/rules", s.handleSubRules)
 	mux.HandleFunc("/api/v1/subscriptions/rules/", s.handleSubRuleByID)
+	mux.HandleFunc("/api/v1/subscriptions/profiles", s.handleSubProfiles)
+	mux.HandleFunc("/api/v1/subscriptions/profiles/", s.handleSubProfileByID)
 	mux.HandleFunc("/api/v1/subscriptions/outputs", s.handleSubOutputs)
 	mux.HandleFunc("/api/v1/subscriptions/outputs/", s.handleSubOutputByID)
 

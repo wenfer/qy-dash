@@ -20,7 +20,9 @@ const FORMAT_OPTIONS = [
 export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, onSaved }) => {
   const isEdit = !!source;
   const [name, setName] = useState(source?.name || '');
-  const [sourceType, setSourceType] = useState<'remote' | 'builtin_xray'>(
+  // 源类型创建后不可更改，且新建只允许 remote（见下方源类型区块的说明），
+  // 因此这里只读不写
+  const [sourceType] = useState<'remote' | 'builtin_xray'>(
     source?.source_type || 'remote'
   );
   const [url, setUrl] = useState('');
@@ -119,33 +121,23 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
             />
           </div>
 
+          {/* 源类型：仅支持远端订阅。
+              builtin_xray（本系统自建节点）曾是一个等价入口——它与转换规则上的
+              「并入本系统自建节点」读取的是同一份 xray_nodes.share_link，功能完全
+              重叠，且容易让用户误以为「勾了自建源就一定会并入」。自建节点的纳入
+              统一由规则级开关控制，故此处不再暴露创建入口。
+              后端仍保留读取历史 builtin_xray 源的能力（迁移未覆盖到的情况由
+              mergeNodes兜底），此处只是不再新增。 */}
           <div>
             <label className="block text-xs text-slate-400 mb-1.5">源类型</label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => setSourceType('remote')}
-                disabled={isEdit}
-                className={`px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                  sourceType === 'remote'
-                    ? 'border-sky-500 bg-sky-500/10 text-sky-400'
-                    : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700'
-                }`}
-              >
-                远端订阅
-              </button>
-              <button
-                onClick={() => setSourceType('builtin_xray')}
-                disabled={isEdit}
-                className={`px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                  sourceType === 'builtin_xray'
-                    ? 'border-sky-500 bg-sky-500/10 text-sky-400'
-                    : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700'
-                }`}
-              >
-                本系统自建节点
-              </button>
+            <div className="px-3 py-2 rounded-lg border border-slate-800 bg-slate-950 text-xs text-slate-400">
+              {sourceType === 'builtin_xray' ? '本系统自建节点（历史源）' : '远端订阅'}
             </div>
-            {isEdit && <p className="text-[10px] text-amber-400/80 mt-1.5">源类型创建后不可更改</p>}
+            <p className="text-[10px] text-slate-500 mt-1.5">
+              {sourceType === 'builtin_xray'
+                ? '该源为旧版冗余入口，已不建议使用。建议改由「转换规则」的「并入本系统自建节点」控制'
+                : '自建节点请在「转换规则」中勾选「并入本系统自建节点」，无需单独建源'}
+            </p>
           </div>
 
           {sourceType === 'remote' && (

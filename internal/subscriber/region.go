@@ -87,6 +87,44 @@ var regionKeywords = []struct {
 	{"id", "🇮🇩印尼"},
 }
 
+// regionCodes 展示标记 → 地区码。
+//
+// 刻意做成「展示串 → 码」的二级映射，而不是给上面 60 多条关键词逐个加字段：
+// 多个关键词（香港/hk、东京/大阪/日本/jp）本就归到同一个展示串，码也该跟着
+// 展示串走，否则同一地区要重复写好几遍码，改一处漏一处。
+//
+// 地区码给「按地区分组」的选择器和脚本用：detectRegion 返回的是带旗帜的展示串
+// （如 🇭🇰香港），拿它做相等比较对用户很不友好。
+var regionCodes = map[string]string{
+	"🇭🇰香港":   "HK",
+	"🇲🇴澳门":   "MO",
+	"台湾":     "TW", // 与 regionKeywords 一致，不附旗帜
+	"🇯🇵日本":   "JP",
+	"🇸🇬新加坡":  "SG",
+	"🇰🇷韩国":   "KR",
+	"🇺🇸美国":   "US",
+	"🇬🇧英国":   "GB",
+	"🇩🇪德国":   "DE",
+	"🇫🇷法国":   "FR",
+	"🇨🇦加拿大":  "CA",
+	"🇦🇺澳大利亚": "AU",
+	"🇮🇩印尼":   "ID",
+	"🇮🇳印度":   "IN",
+	"🇳🇱荷兰":   "NL",
+	"🇷🇺俄罗斯":  "RU",
+	"🇹🇷土耳其":  "TR",
+	"🇦🇷阿根廷":  "AR",
+	"🇲🇾马来西亚": "MY",
+	"🇹🇭泰国":   "TH",
+	"🇻🇳越南":   "VN",
+	"🇵🇭菲律宾":  "PH",
+}
+
+// detectRegionCode 从名称推断地区码（HK/JP/US…）；未命中返回空串。
+func detectRegionCode(name string) string {
+	return regionCodes[detectRegion(name)]
+}
+
 // detectRegion 从名称推断地区标记；未命中返回空串。
 func detectRegion(name string) string {
 	if name == "" {
@@ -102,18 +140,38 @@ func detectRegion(name string) string {
 			return r.display
 		}
 	}
-	// 再匹配 ASCII 缩写：按词边界切分后整词匹配，避免 "us" 命中 "must"
+	// 再匹配 ASCII 缩写：整词匹配，或「缩写 + 纯数字」的编号形式。
+	//
+	// 为什么不能只做整词匹配：机场命名里 HK01 / JP02 / US03 这类不带分隔符的
+	// 编号极其常见，整词匹配一个都认不出。用户配了「按地区分组」却一个节点都
+	// 选不中，而且没有任何报错——正是最难排查的那类静默失效。
+	//
+	// 为什么不能直接放宽成前缀匹配：那会让 "us" 命中 "user"、"in" 命中 "info"。
+	// 限定「缩写之后全是数字」既覆盖了编号形式，又不会误伤英文单词。
 	for _, r := range regionKeywords {
 		if !isASCII(r.keyword) {
 			continue
 		}
 		for _, tok := range tokenize(lower) {
-			if tok == r.keyword {
+			if tok == r.keyword || isCodeWithNumber(tok, r.keyword) {
 				return r.display
 			}
 		}
 	}
 	return ""
+}
+
+// isCodeWithNumber 判断 token 是否形如「地区缩写 + 纯数字」（hk01 / jp2 / us003）。
+func isCodeWithNumber(tok, code string) bool {
+	if len(tok) <= len(code) || !strings.HasPrefix(tok, code) {
+		return false
+	}
+	for _, c := range tok[len(code):] {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // regionRank 地区排序权重：常用地区靠前，未识别排最后。

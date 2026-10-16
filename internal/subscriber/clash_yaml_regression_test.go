@@ -37,6 +37,10 @@ func TestClashYAMLSurvivesHostileNodeNames(t *testing.T) {
 		"[方括号]",
 		"普通节点名",
 		"🇭🇰 香港 01 | VLESS",
+		"节点\x00零",
+		"节点\x01控制符",
+		"节点\x1b转义",
+		"节点\x7fDEL",
 	}
 
 	var proxies []clashProxy
@@ -51,7 +55,7 @@ func TestClashYAMLSurvivesHostileNodeNames(t *testing.T) {
 	}
 	groups := []clashGroup{{Name: "PROXY", Type: "select", Proxies: names}}
 
-	out := writeClashYAML(proxies, groups)
+	out := writeClashYAML(proxies, groups, nil, []string{"MATCH,PROXY"})
 
 	// 整份配置必须可解析
 	var doc struct {

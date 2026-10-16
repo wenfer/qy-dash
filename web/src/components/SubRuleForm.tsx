@@ -35,6 +35,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
   const [filterExpired, setFilterExpired] = useState(rule?.filter_expired ?? true);
   const [dedupBy, setDedupBy] = useState<ConversionRule['dedup_by']>(rule?.dedup_by || 'host_port');
   const [renameTemplate, setRenameTemplate] = useState(rule?.rename_template || '');
+  const [script, setScript] = useState(rule?.script || '');
   const [keepOriginalName, setKeepOriginalName] = useState(rule?.keep_original_name ?? false);
   const [sortBy, setSortBy] = useState<ConversionRule['sort_by']>(rule?.sort_by || 'source');
   const [maxNodes, setMaxNodes] = useState(rule?.max_nodes ?? 0);
@@ -67,6 +68,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
         filter_expired: filterExpired,
         dedup_by: dedupBy,
         rename_template: renameTemplate.trim(),
+        script: script.trim(),
         keep_original_name: keepOriginalName,
         sort_by: sortBy,
         max_nodes: maxNodes,
@@ -227,9 +229,31 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 disabled={keepOriginalName}
                 className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm font-mono text-slate-200 outline-none focus:border-sky-500 transition disabled:opacity-50"
               />
+              {/* 占位符名单需与后端 internal/subscriber/pipeline.go 的
+                  templatePlaceholders 保持一致：后端是唯一事实来源，
+                  保存期会按它拒绝无法识别的占位符 */}
               <p className="text-[10px] text-slate-500 mt-1">
                 占位符：
                 <span className="font-mono text-slate-400">{'{name} {protocol} {host} {port} {source} {index} {region}'}</span>
+              </p>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs text-slate-400">自定义脚本（可选）</label>
+                <span className="text-[10px] text-slate-600">在内置阶段之后执行，拥有最终发言权</span>
+              </div>
+              <textarea
+                value={script}
+                onChange={(e) => setScript(e.target.value)}
+                rows={8}
+                spellCheck={false}
+                placeholder={"// 入参 nodes 数组，每项含 name / protocol / host / port /\n// sourceName / tags[] / regionCode / params{}\n// 可用 console.log 输出调试信息（回显到预览）\nfunction convert(nodes) {\n  return nodes.filter(n => n.regionCode === 'HK');\n}"}
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 outline-none focus:border-sky-500 transition resize-y leading-relaxed"
+              />
+              <p className="text-[10px] text-slate-500 mt-1">
+                必须定义 <span className="font-mono text-slate-400">convert(nodes)</span> 并返回节点数组。
+                执行限时 2 秒，超时 / 抛错 / 返回非法时本阶段被跳过并在预览中告警——不会让订阅失效。
               </p>
             </div>
 

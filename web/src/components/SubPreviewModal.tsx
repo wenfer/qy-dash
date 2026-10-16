@@ -155,9 +155,24 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
                   )}
 
                   {outputPreview && outputPreview.skipped ? (
-                    <div className="text-[11px] text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded px-2.5 py-1.5">
+                    <div className="text-[11px] text-amber-300 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5">
                       已跳过 {outputPreview.skipped} 个节点：当前格式（{outputPreview.format}）
                       不支持 REALITY / Hysteria2 / TUIC 等特性
+                    </div>
+                  ) : null}
+
+                  {outputPreview && outputPreview.warnings && outputPreview.warnings.length > 0 ? (
+                    <div className="space-y-1">
+                      <div className="text-[11px] text-slate-400">
+                        转换告警（{outputPreview.warnings.length}）
+                      </div>
+                      <div className="max-h-40 overflow-y-auto space-y-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5">
+                        {outputPreview.warnings.map((w, i) => (
+                          <div key={i} className="text-[11px] text-amber-300/90 break-all">
+                            • {w}
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   ) : null}
 

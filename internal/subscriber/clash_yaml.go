@@ -47,8 +47,17 @@ func (w *yamlWriter) key(indent int, key string) {
 	w.line(indent, key+":")
 }
 
-// writeClashYAML 输出完整的 Clash 订阅内容（proxies + proxy-groups + rules）。
-func writeClashYAML(proxies []clashProxy, groups []clashGroup) string {
+// writeClashYAML 输出完整的 Clash 订阅内容
+// （proxies + proxy-groups + rule-providers + rules）。
+//
+// rules 由调用方传入而非在此构造：MATCH 目标必须与 proxy-groups 中的某个组
+// 同名，Clash 遇到指向不存在策略组的规则会整份配置加载失败（症状是节点全空
+// 且不报错）。让调用方同时把同一份 rules 交给 validateClashConfig 断言，
+// 就不会出现「断言的」与「发射的」各自漂移。
+//
+// providers 为空时整段省略——空的 rule-providers: 映射在部分内核版本上会被
+// 当成语法错误，而「没有规则集」本来就不需要这个键。
+func writeClashYAML(proxies []clashProxy, groups []clashGroup, providers []RuleProviderSpec, rules []string) string {
 	w := &yamlWriter{}
 
 	w.key(0, "proxies")
@@ -56,30 +65,52 @@ func writeClashYAML(proxies []clashProxy, groups []clashGroup) string {
 		writeClashProxy(w, p)
 	}
 
-	w.key(0, "proxy-groups")
-	for _, g := range groups {
-		w.line(2, "- name: "+yamlScalar(g.Name))
-		w.kvString(4, "type", g.Type)
-		w.key(4, "proxies")
-		for _, name := range g.Proxies {
-			w.line(6, "- "+yamlScalar(name))
-		}
-		if g.URL != "" {
-			w.kvString(4, "url", g.URL)
-		}
-		if g.Interval > 0 {
-			w.kvInt(4, "interval", g.Interval)
-		}
-		if g.Tolerance > 0 {
-			w.kvInt(4, "tolerance", g.Tolerance)
+	if len(groups) > 0 {
+		w.key(0, "proxy-groups")
+		for _, g := range groups {
+			w.line(2, "- name: "+yamlScalar(g.Name))
+			w.kvString(4, "type", g.Type)
+			w.key(4, "proxies")
+			for _, name := range g.Proxies {
+				w.line(6, "- "+yamlScalar(name))
+			}
+			if g.URL != "" {
+				w.kvString(4, "url", g.URL)
+			}
+			if g.Interval > 0 {
+				w.kvInt(4, "interval", g.Interval)
+			}
+			if g.Tolerance > 0 {
+				w.kvInt(4, "tolerance", g.Tolerance)
+			}
 		}
 	}
 
-	w.key(0, "rules")
-	// MATCH 目标必须与 proxy-groups 中的主组同名，Clash 遇到指向
-	// 不存在策略组的规则会整份配置加载失败（症状是节点全空且不报错）。
-	for _, rule := range []string{"MATCH," + clashGroupMain} {
-		w.line(2, "- "+yamlScalar(rule))
+	if len(providers) > 0 {
+		w.key(0, "rule-providers")
+		for _, p := range providers {
+			// 规则集名是 YAML 映射的**键**，必须走标量转义：用户可能起个
+			// 带冒号或引号的名字，裸写会破坏整份文件的结构
+			w.line(2, yamlScalar(p.Name)+":")
+			w.kvString(4, "type", p.Type)
+			w.kvString(4, "behavior", p.Behavior)
+			w.kvString(4, "format", p.Format)
+			if p.URL != "" {
+				w.kvString(4, "url", p.URL)
+			}
+			w.kvString(4, "path", p.Path)
+			if p.Interval > 0 {
+				w.kvInt(4, "interval", p.Interval)
+			}
+			w.kvBool(4, "lazy", p.Lazy)
+		}
+	}
+
+	if len(rules) > 0 {
+		w.key(0, "rules")
+		for _, rule := range rules {
+			w.line(2, "- "+yamlScalar(rule))
+		}
 	}
 
 	return w.sb.String()
@@ -212,6 +243,12 @@ func yamlPlainSafe(s string) bool {
 	if strings.TrimSpace(s) != s {
 		return false
 	}
+	// C0 控制字符（0x00-0x1f）以及 0x7f (DEL) 必须引号化
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x20 || s[i] == 0x7f {
+			return false
+		}
+	}
 	// 首字符为 YAML 指示符时需引号化
 	switch s[0] {
 	case '-', '?', ':', ',', '[', ']', '{', '}', '#', '&', '*', '!', '|', '>', '\'', '"', '%', '@', '`':
@@ -247,7 +284,7 @@ var yamlImplicitNonString = regexp.MustCompile(`^(?:` +
 	`\d{4}-\d{1,2}-\d{1,2}(?:[Tt ].*)?` +
 	`)$`)
 
-// yamlQuoted 双引号包裹并转义（emoji 等 4 字节 UTF-8 原样保留）。
+// yamlQuoted 双引号包裹并转义（emoji 等 4 字节 UTF-8 原样保留，C0 控制字符十六进制转义）。
 func yamlQuoted(s string) string {
 	var b strings.Builder
 	b.WriteByte('"')
@@ -264,7 +301,11 @@ func yamlQuoted(s string) string {
 		case '\t':
 			b.WriteString(`\t`)
 		default:
-			b.WriteRune(r)
+			if r < 0x20 || r == 0x7f {
+				fmt.Fprintf(&b, `\x%02x`, r)
+			} else {
+				b.WriteRune(r)
+			}
 		}
 	}
 	b.WriteByte('"')

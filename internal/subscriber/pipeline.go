@@ -2,6 +2,7 @@ package subscriber
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,9 +17,10 @@ import (
 
 // ApplyRules 按规则集串行执行转换：多对多场景下每条规则依次作用于上一条的产出。
 //
-// 顺序即 pipeline 顺序（过滤 → 去重 → 重命名 → 排序 → 截断），因此：
+// 顺序即 pipeline 顺序（过滤 → 去重 → 重命名 → 排序 → 截断 → 脚本），因此：
 //   - 后一条规则的关键词过滤看到的是前一条重命名后的名称
 //   - 多条规则的 max_nodes 逐级收窄，最终以最后一条为上限
+//   - 脚本在每条规则的末尾执行，对前面所有阶段的产出做最终整形
 //
 // stripPrefix（机场广告位前缀）在规则链**之前**统一剥离一次，理由：
 // 若放在链后，规则的重命名模板已把名称改写成 "[VLESS] 【精品】香港 01"，
@@ -26,12 +28,26 @@ import (
 // 前置剥离同时让关键词过滤与模板都作用在干净名称上，行为才可预期。
 //
 // rules 为空时仅执行 stripPrefix。
+//
+// 本函数丢弃脚本阶段的告警。需要回显（管理端预览、订阅响应头）的调用方
+// 应使用 ApplyRulesWithWarnings。
 func ApplyRules(nodes []model.ProxyNode, rules []*model.ConversionRule, stripPrefix string) []model.ProxyNode {
+	out, _ := ApplyRulesWithWarnings(nodes, rules, stripPrefix)
+	return out
+}
+
+// ApplyRulesWithWarnings 是 ApplyRules 的完整版本，额外收集脚本阶段的告警。
+//
+// 告警必须回显：脚本超时、抛错、返回垃圾都会让**用户的配置没有按预期生效**，
+// 不说出来他就只能靠猜。而 reconcile / 渲染期降级走的都是同一条原则——
+// 悄悄改变效果是比报错更糟的处理方式。
+func ApplyRulesWithWarnings(nodes []model.ProxyNode, rules []*model.ConversionRule, stripPrefix string) ([]model.ProxyNode, []string) {
+	var warnings []string
 	if stripPrefix != "" {
 		nodes = renameNodes(nodes, nil, stripPrefix)
 	}
 	if len(rules) == 0 {
-		return nodes
+		return nodes, nil
 	}
 	out := nodes
 	for _, rule := range rules {
@@ -43,8 +59,22 @@ func ApplyRules(nodes []model.ProxyNode, rules []*model.ConversionRule, stripPre
 		out = renameNodes(out, rule, "")
 		out = sortNodes(out, rule.SortBy)
 		out = limitNodes(out, rule.MaxNodes)
+		if strings.TrimSpace(rule.Script) != "" {
+			// 注意管线顺序与执行约束：
+			// 1. 脚本位于 limitNodes 之后：若规则配置了 max_nodes，节点集合在此已被截断，
+			//    脚本只能处理截断后的剩余节点，无法恢复被丢弃的节点（脚本与 max_nodes 几乎无法合用）。
+			// 2. 脚本按规则 (per-rule) 独立执行：多条规则带有脚本时，各自拥有独立的 2 秒执行
+			//    看门狗与 console 日志缓冲；单条脚本执行失败时原样回滚该规则的输入。
+			res := RunConversionScript(rule.Script, out)
+			out = res.Nodes
+			warnings = append(warnings, res.Warnings...)
+			// console 输出并入告警一并回显：它是用户调试脚本的唯一窗口（仅供前端预览响应，不写入应用日志）
+			for _, line := range res.Logs {
+				warnings = append(warnings, "脚本输出："+line)
+			}
+		}
 	}
-	return out
+	return out, warnings
 }
 
 // ---- Filter ----
@@ -181,6 +211,59 @@ func fullLinkKey(n model.ProxyNode) string {
 
 // ---- Rename ----
 
+// templatePlaceholders 是重命名模板支持的占位符**全量名单**。
+//
+// 它是渲染（renderTemplate）与校验（ValidateRenameTemplate）的唯一事实来源：
+// 两边各写一份名单迟早漂移，而漂移的后果是「校验放行的模板渲染出不认识的值」
+// ——正是这个函数要防的事。TestTemplatePlaceholdersMatchRenderer 会守住这条
+// 不变式，新增占位符时两边都会被迫同步。
+var templatePlaceholders = []string{
+	"{name}", "{protocol}", "{host}", "{port}",
+	"{source}", "{index}", "{region}",
+}
+
+// placeholderPattern 匹配一层花括号占位符。
+//
+// 用 [^{}]* 而不是 .*：遇到 {{name}} 这类嵌套写法时，.* 会把整串吞成一个
+// 匹配导致误判，而字符类只认最内层，内层的 {name} 仍能被正确识别。
+var placeholderPattern = regexp.MustCompile(`\{[^{}]*\}`)
+
+// ValidateRenameTemplate 校验重命名模板，拒绝无法识别的占位符。
+//
+// 为什么是拒绝而不是告警：未知占位符会被 strings.Replacer 原样留在节点名里
+// （不匹配就跳过），用户看到 "{protocl} 香港 01" 只会以为是系统故障，而
+// 拼写错误在他自己身上。保存期拦下来并列出可用占位符，修改没有猜测成本。
+//
+// 模板为空是合法的（表示不重命名），放行。已有的历史脏模板不受影响——
+// 校验只拦新的写入，渲染期对它们仍按「原样保留」处理，不会让存量配置失效。
+func ValidateRenameTemplate(template string) error {
+	if strings.TrimSpace(template) == "" {
+		return nil
+	}
+	known := make(map[string]struct{}, len(templatePlaceholders))
+	for _, p := range templatePlaceholders {
+		known[p] = struct{}{}
+	}
+
+	var unknown []string
+	seen := make(map[string]struct{})
+	for _, m := range placeholderPattern.FindAllString(template, -1) {
+		if _, ok := known[m]; ok {
+			continue
+		}
+		if _, dup := seen[m]; dup {
+			continue // 同一个错占位符只报一次，别把错误信息刷成一片
+		}
+		seen[m] = struct{}{}
+		unknown = append(unknown, m)
+	}
+	if len(unknown) == 0 {
+		return nil
+	}
+	return fmt.Errorf("重命名模板含无法识别的占位符 %s；可用占位符：%s",
+		strings.Join(unknown, "、"), strings.Join(templatePlaceholders, " "))
+}
+
 // renameNodes 执行前缀剔除与模板重命名。
 // rule 为 nil 时仅做 stripPrefix。
 func renameNodes(nodes []model.ProxyNode, rule *model.ConversionRule, stripPrefix string) []model.ProxyNode {
@@ -210,6 +293,10 @@ func renameNodes(nodes []model.ProxyNode, rule *model.ConversionRule, stripPrefi
 }
 
 // renderTemplate 渲染重命名模板占位符。
+//
+// 替换表必须与 templatePlaceholders 保持一致——新增占位符时两处都要改，
+// 漏改会被 TestTemplatePlaceholdersMatchRenderer 抓到（它断言名单里每一项
+// 都能被真正替换掉）。
 func renderTemplate(template string, n model.ProxyNode, name string, index int) string {
 	replacer := strings.NewReplacer(
 		"{name}", name,

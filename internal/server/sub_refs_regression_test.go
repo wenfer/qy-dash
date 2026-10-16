@@ -151,23 +151,30 @@ func TestValidateOutputReferencesHelper(t *testing.T) {
 		"name": "规则",
 	}, http.StatusCreated)
 
-	if err := srv.validateOutputReferences(nil, nil); err != nil {
+	if err := srv.validateOutputReferences(nil, nil, ""); err != nil {
 		t.Fatalf("空引用应合法: %v", err)
 	}
 	if err := srv.validateOutputReferences(
-		[]string{src["id"].(string)}, []string{rule["id"].(string)}); err != nil {
+		[]string{src["id"].(string)}, []string{rule["id"].(string)}, ""); err != nil {
 		t.Fatalf("合法引用应通过: %v", err)
 	}
-	if err := srv.validateOutputReferences([]string{"nope"}, nil); err == nil {
+	if err := srv.validateOutputReferences([]string{"nope"}, nil, ""); err == nil {
 		t.Fatalf("不存在的源应被拒绝")
 	}
-	if err := srv.validateOutputReferences(nil, []string{"nope"}); err == nil {
+	if err := srv.validateOutputReferences(nil, []string{"nope"}, ""); err == nil {
 		t.Fatalf("不存在的规则应被拒绝")
 	}
-	if err := srv.validateOutputReferences([]string{""}, nil); err == nil {
+	if err := srv.validateOutputReferences([]string{""}, nil, ""); err == nil {
 		t.Fatalf("空字符串 ID 应被拒绝")
 	}
-	if err := srv.validateOutputReferences([]string{"   "}, nil); err == nil {
+	if err := srv.validateOutputReferences([]string{"   "}, nil, ""); err == nil {
 		t.Fatalf("空白 ID 应被拒绝")
+	}
+	// 整形方案：空串合法（用内置默认方案），不存在的 ID 必须被拒
+	if err := srv.validateOutputReferences(nil, nil, "   "); err != nil {
+		t.Fatalf("空白方案 ID 应被当作未绑定: %v", err)
+	}
+	if err := srv.validateOutputReferences(nil, nil, "nope"); err == nil {
+		t.Fatalf("不存在的整形方案应被拒绝")
 	}
 }

@@ -148,6 +148,7 @@ func migrateSchema(db *sql.DB) error {
 		sort_by           TEXT DEFAULT 'source',
 		max_nodes         INTEGER DEFAULT 0,
 		sort_order        INTEGER DEFAULT 0,
+		script            TEXT,
 		embed_local_nodes INTEGER DEFAULT 0,
 		created_at        DATETIME DEFAULT CURRENT_TIMESTAMP,
 		updated_at        DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -182,6 +183,22 @@ func migrateSchema(db *sql.DB) error {
 		node_count   INTEGER DEFAULT 0,
 		expires_at   DATETIME NOT NULL,
 		updated_at   DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
+
+	-- 输出整形方案：策略组 + 分流规则。
+	--
+	-- groups / rules 是 JSON，但**只在 Go 侧 json.Unmarshal**，不经 json_each。
+	-- 因此不需要 rule_ids / source_ids 那套 safeXxx() SQL 片段与启动自愈：
+	-- 脏数据在扫描时归一为空切片即可，不会阻塞启动迁移。
+	CREATE TABLE IF NOT EXISTS sub_profiles (
+		id             TEXT PRIMARY KEY,
+		name           TEXT NOT NULL,
+		description    TEXT,
+		groups         TEXT NOT NULL DEFAULT '[]',
+		rules          TEXT NOT NULL DEFAULT '[]',
+		rule_providers TEXT NOT NULL DEFAULT '[]',
+		created_at     DATETIME DEFAULT CURRENT_TIMESTAMP,
+		updated_at     DATETIME DEFAULT CURRENT_TIMESTAMP
 	);
 	`
 	_, err := db.Exec(schema)
@@ -281,6 +298,10 @@ func migrateSubSchema(db *sql.DB) error {
 }
 
 func migrateSubSchemaTx(q querier) error {
+	// mutated 记录本次迁移是否真的改动了「会影响渲染产物」的数据。
+	// 只有改动过才清缓存——见步骤 7。
+	mutated := false
+
 	// 0. 自愈 source_ids 脏数据：与 rule_ids 同理，非法 JSON 会让后续
 	//    删除源时的 json_each 清理整条语句失败。
 	if err := RepairSourceIDsColumn(q); err != nil {
@@ -288,6 +309,17 @@ func migrateSubSchemaTx(q querier) error {
 	}
 
 	// 1. 规则新增 embed_local_nodes 列
+	//
+	//    只加列不改语义（默认 0），节点集合不变，因此不计入 mutated；
+	//    真正的语义转移在步骤 3。
+	//
+	// 1b. 规则新增 script 列（自定义转换脚本）。
+	//     同样只加列不改语义：NULL/空串表示不启用，与加列前行为一致。
+	if !hasColumn(q, "conversion_rules", "script") {
+		if _, err := q.Exec("ALTER TABLE conversion_rules ADD COLUMN script TEXT"); err != nil {
+			return fmt.Errorf("迁移 conversion_rules.script 失败: %w", err)
+		}
+	}
 	if !hasColumn(q, "conversion_rules", "embed_local_nodes") {
 		if _, err := q.Exec("ALTER TABLE conversion_rules ADD COLUMN embed_local_nodes INTEGER DEFAULT 0"); err != nil {
 			return fmt.Errorf("迁移 conversion_rules.embed_local_nodes 失败: %w", err)
@@ -300,9 +332,13 @@ func migrateSubSchemaTx(q querier) error {
 			return fmt.Errorf("迁移 sub_outputs.rule_ids 失败: %w", err)
 		}
 		// 单规则值包成单元素数组
-		if _, err := q.Exec(
-			`UPDATE sub_outputs SET rule_ids = json_array(rule_id) WHERE rule_id IS NOT NULL AND TRIM(rule_id) != ''`); err != nil {
+		res, err := q.Exec(
+			`UPDATE sub_outputs SET rule_ids = json_array(rule_id) WHERE rule_id IS NOT NULL AND TRIM(rule_id) != ''`)
+		if err != nil {
 			return fmt.Errorf("迁移 sub_outputs.rule_ids 数据失败: %w", err)
+		}
+		if n, err := res.RowsAffected(); err == nil && n > 0 {
+			mutated = true
 		}
 	}
 
@@ -316,22 +352,258 @@ func migrateSubSchemaTx(q querier) error {
 		if err := repairRuleIDsColumn(q); err != nil {
 			return fmt.Errorf("修复 sub_outputs.rule_ids 失败: %w", err)
 		}
-		if _, err := q.Exec(`
+		res, err := q.Exec(`
 			UPDATE conversion_rules SET embed_local_nodes = 1
 			WHERE embed_local_nodes = 0 AND id IN (
 				SELECT value FROM sub_outputs,
 				  json_each(` + safeRuleIDs("sub_outputs.rule_ids") + `)
 				WHERE sub_outputs.embed_local_nodes = 1
-			)`); err != nil {
+			)`)
+		if err != nil {
 			return fmt.Errorf("迁移 embed_local_nodes 语义失败: %w", err)
+		}
+		if n, err := res.RowsAffected(); err == nil && n > 0 {
+			mutated = true
 		}
 	}
 
-	// 4. 清理已废弃的列（尽力而为：SQLite 版本不支持 DROP COLUMN 时保留无害残留）
+	// 4. 收敛 builtin_xray 伪源：自建节点的纳入权统一由规则级 embed_local_nodes
+	//    承担（与 3 同源的收敛方向）。删除这类源前必须先把语义转移到规则上，
+	//    否则「仅靠 builtin_xray 源提供自建节点」的输出会静默变空。
+	//
+	//    顺序很重要：先判定语义有无落点，再置位规则，最后删源并清悬空引用。
+	absorbed, err := absorbBuiltinXraySources(q)
+	if err != nil {
+		return fmt.Errorf("迁移 builtin_xray 源失败: %w", err)
+	}
+	if absorbed {
+		mutated = true
+	}
+
+	// 5. 清理已废弃的列（尽力而为：SQLite 版本不支持 DROP COLUMN 时保留无害残留）
 	_, _ = q.Exec("ALTER TABLE sub_outputs DROP COLUMN embed_local_nodes")
 	_, _ = q.Exec("ALTER TABLE sub_outputs DROP COLUMN rule_id")
 	_, _ = q.Exec("ALTER TABLE sub_sources DROP COLUMN include_local_nodes")
+
+	// 6. 输出新增 profile_id：空串表示沿用内置默认整形方案。
+	//    默认方案与历史输出逐字节一致，所以加列本身不改变任何产物，不计入 mutated。
+	if !hasColumn(q, "sub_outputs", "profile_id") {
+		if _, err := q.Exec(`ALTER TABLE sub_outputs ADD COLUMN profile_id TEXT DEFAULT ''`); err != nil {
+			return fmt.Errorf("迁移 sub_outputs.profile_id 失败: %w", err)
+		}
+	}
+
+	// 6.1 整形方案新增 rule_providers。
+	//     空数组表示没有远端规则集，不改变任何已有方案的产物。
+	//
+	//     DEFAULT '[]' 而非 NULL：扫描端虽然对空串与 NULL 都做了归一，但让
+	//     列本身永远是合法 JSON，省掉一类「以后有人直接写 SQL 查它」的坑。
+	//     注意：migrateSchema 的 CREATE TABLE 已包含此列，这里作为补丁保证幂等，
+	//     且必须先确认 sub_profiles 表存在，避免在未建表时误调 ALTER TABLE 导致启动失败。
+	if hasTable(q, "sub_profiles") && !hasColumn(q, "sub_profiles", "rule_providers") {
+		if _, err := q.Exec(
+			`ALTER TABLE sub_profiles ADD COLUMN rule_providers TEXT NOT NULL DEFAULT '[]'`); err != nil {
+			return fmt.Errorf("迁移 sub_profiles.rule_providers 失败: %w", err)
+		}
+	}
+
+	// 7. 改动过数据才清渲染缓存。
+	//
+	//    为什么必须清：步骤 2/3/4 会改 rule_ids 与 embed_local_nodes，它们直接
+	//    改变节点集合，但按本仓纪律迁移不碰 updated_at（见步骤 4 内注释）——
+	//    而缓存键正是由 updated_at 等配置维度派生的。于是迁移前写入的缓存行
+	//    键不变、继续被服务到 TTL 到期（最长 24h），用户看到的是「升级了但
+	//    订阅没变」。清缓存比撞 updated_at 更合适：后者会让用户以为自己的
+	//    配置被系统改过。
+	//
+	//    为什么要带条件：迁移每次启动都跑，而这些步骤在已迁移过的库上全是
+	//    空操作。无条件清缓存等于每次重启都让所有输出回源重拉一遍全部上游，
+	//    既慢又容易触发机场风控——缓存落库本就是为了避免这件事。
+	if mutated {
+		if _, err := q.Exec("DELETE FROM sub_cache"); err != nil {
+			return fmt.Errorf("清理渲染缓存失败: %w", err)
+		}
+	}
 	return nil
+}
+
+// absorbBuiltinXraySources 把 builtin_xray 类型订阅源的语义并入规则级开关后删除该源。
+//
+// 背景：早期版本用「建一条 builtin_xray 伪源 + 在输出里勾选它」来并入自建节点，
+// 后来改为规则级 embed_local_nodes 开关（唯一入口）。两条路径最终都读
+// xray_nodes.share_link，功能完全等价，因此伪源属于冗余入口。
+//
+// 但不能直接删源：若某输出的 source_ids 里含 builtin_xray 源而其规则未开启
+// embed_local_nodes，删源后该订阅会**静默丢失全部自建节点**——用户看到的是
+// 订阅突然变空，而不是任何报错。故先把「引用了伪源的输出所挂的规则」统一置位，
+// 保证迁移前后该输出的节点集合一致，再删源。
+//
+// 判定必须以**输出**为单位：只要有一个引用该源的输出无处承载语义，就整源保留。
+// 曾按源为单位判定（「任一引用它的输出挂了规则」即删源），当两个输出共享同一
+// 伪源、而其中一个没挂规则时，后者会静默丢光自建节点。
+//
+// 注意：safeSourceIDs() 内部写死了 `sub_outputs.` 限定，因此下方查询一律不
+// 给 sub_outputs 起别名，否则 SQLite 无法解析该限定名。
+//
+// 返回值的 bool 表示「是否真的改动了数据」，供调用方决定要不要清渲染缓存。
+func absorbBuiltinXraySources(q querier) (bool, error) {
+	// 4.1 收集待收敛的 builtin_xray 源 ID 及其启用状态。
+	//
+	// 刻意不在此直接 DELETE：一条 SQL 里并列表两个 json_each 会撞 value 列名，
+	// 且「删源 + 清 source_ids」与 SubscriptionSourceRepo.Delete 的既有逻辑
+	// 完全重复。改为先取 ID 再逐个处理，避免两处实现漂移。
+	//
+	// 这里取的是**全部** builtin_xray 源，而非仅被引用的那些：无人引用的伪源
+	// 是纯粹的垃圾行，若只处理被引用的部分会永远残留。
+	rows, err := q.Query(`SELECT id, enabled FROM sub_sources WHERE source_type = 'builtin_xray'`)
+	if err != nil {
+		return false, err
+	}
+	type builtinSource struct {
+		id      string
+		enabled bool
+	}
+	var builtinSources []builtinSource
+	for rows.Next() {
+		var src builtinSource
+		if err := rows.Scan(&src.id, &src.enabled); err != nil {
+			rows.Close()
+			return false, err
+		}
+		builtinSources = append(builtinSources, src)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return false, err
+	}
+	rows.Close()
+	if len(builtinSources) == 0 {
+		return false, nil
+	}
+
+	mutated := false
+
+	// 4.2 逐个处理。每个源分四种情况处理：
+	//
+	//   a) 无人引用                 → 纯垃圾行，直接删
+	//   b) 被引用但有输出无处落点   → 语义无处转移，删源等于静默丢节点，保留
+	//   c) 被引用且每个输出都有落点 → 先把规则置位，再删源（行为等价迁移）
+	//   d) 禁用（enabled=0）        → 运行时本就不提供节点，无语义可转移，
+	//                                跳过置位直接删
+	for _, src := range builtinSources {
+		id := src.id
+
+		// 4.2.0 禁用的伪源：mergeNodes 对 !Enabled 的源直接跳过，它当前
+		//       不向任何输出提供节点，因此删除是行为等价的。反之若按启用
+		//       源的路径置位规则，用户「显式关掉」的自建节点会在升级后
+		//       凭空恢复——禁用是用户意图，必须尊重。无人引用时它同样
+		//       是垃圾行，一并走删除。
+		if !src.enabled {
+			if err := detachBuiltinSource(q, id); err != nil {
+				return mutated, err
+			}
+			mutated = true
+			continue
+		}
+
+		// 4.2.1 保留源的唯一理由：存在引用它的输出，却没有任何可落点规则。
+		//       无人引用的伪源天然没有这种输出，会走下面的删除分支被清掉，
+		//       因此情况 a 与 c 共用同一条路径。
+		orphaned, err := hasOutputWithoutRuleLanding(q, id)
+		if err != nil {
+			return mutated, err
+		}
+		if orphaned {
+			// 保留源本体，交由 mergeNodes 的 builtin_xray 分支继续服务
+			// （该分支本次保留，功能正确性优先于入口收敛）。
+			//
+			// 同时**不动任何规则**：源还在就没有需要补偿的节点缺口，置位只会
+			// 让共享该规则的其它输出凭空多出自建节点。
+			continue
+		}
+
+		// 4.2.2 语义转移：把引用该源的输出所挂的规则统一置位，与步骤 3 同构。
+		//
+		//       这里不区分「规则是否被其它输出共享」：规则是共享对象而原语义是
+		//       输出级的，无法无损下放，共享该规则的其它输出会因此多出自建节点。
+		//       这是步骤 3 既有的取舍——宁可多并入，也不静默丢。
+		if _, err := q.Exec(`
+			UPDATE conversion_rules SET embed_local_nodes = 1
+			WHERE embed_local_nodes = 0 AND id IN (
+				SELECT r.value
+				FROM sub_outputs,
+				     json_each(`+safeSourceIDs()+`) AS s,
+				     json_each(`+safeRuleIDs("sub_outputs.rule_ids")+`) AS r
+				WHERE s.value = ?
+			)`, id); err != nil {
+			return mutated, err
+		}
+
+		// 4.2.3 语义已转移（或本就无人引用），删除源并清理 sub_outputs 中的
+		//       悬空引用。
+		if err := detachBuiltinSource(q, id); err != nil {
+			return mutated, err
+		}
+		mutated = true
+	}
+
+	return mutated, nil
+}
+
+// detachBuiltinSource 删除 builtin_xray 源并清理 sub_outputs 中的悬空引用。
+//
+// 与 SubscriptionSourceRepo.Delete 同构，差别是不碰 updated_at：迁移是系统
+// 行为，不该让用户看到「我没改过的订阅被改动了」。
+func detachBuiltinSource(q querier, id string) error {
+	if _, err := q.Exec(`
+		UPDATE sub_outputs
+		 SET source_ids = (SELECT COALESCE(json_group_array(value), '[]')
+		                   FROM json_each(`+safeSourceIDs()+`) WHERE value != ?)
+		 WHERE EXISTS (SELECT 1 FROM json_each(`+safeSourceIDs()+`) WHERE value = ?)`,
+		id, id); err != nil {
+		return err
+	}
+	if _, err := q.Exec("DELETE FROM sub_sources WHERE id = ?", id); err != nil {
+		return err
+	}
+	return nil
+}
+
+// hasOutputWithoutRuleLanding 判断是否存在「引用了 sourceID、却没有任何可落点规则」
+// 的输出——即该源的语义无处转移，只能保留源本体。
+//
+// 「可落点」要求 rule_ids 里的 ID 在 conversion_rules 中真实存在。悬空引用承载不了
+// embed_local_nodes：置位 UPDATE 会一条都不命中，而源照样被删，结果同样是静默丢
+// 节点。运行时 loadRules 也会跳过悬空引用，此处判定与之保持一致。
+func hasOutputWithoutRuleLanding(q querier, sourceID string) (bool, error) {
+	// 用 Query 而非 QueryRow——querier 接口只暴露 Query/Exec，不为单一判定扩展
+	// 公共接口。代价是必须自己区分「无结果」与「迭代出错」：rows.Next() 对两者
+	// 都返回 false，若把出错当成「没有孤儿输出」，源会被误删。
+	// SELECT EXISTS 恒返回一行，故取不到行即可判定为异常。
+	rows, err := q.Query(`
+		SELECT EXISTS (
+		    SELECT 1 FROM sub_outputs
+		     WHERE EXISTS (SELECT 1 FROM json_each(`+safeSourceIDs()+`) WHERE value = ?)
+		       AND NOT EXISTS (
+		           SELECT 1
+		             FROM json_each(`+safeRuleIDs("sub_outputs.rule_ids")+`) AS r
+		             JOIN conversion_rules AS c ON c.id = r.value)
+		)`, sourceID)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return false, err
+		}
+		return false, fmt.Errorf("判定 builtin_xray 源 %s 的规则落点失败: 查询无结果行", sourceID)
+	}
+	var orphaned bool
+	if err := rows.Scan(&orphaned); err != nil {
+		return false, err
+	}
+	return orphaned, rows.Err()
 }
 
 // safeRuleIDs 是 SQL 片段表达式：把 rule_ids 规整为可安全交给 json_each 的数组文本。
@@ -388,4 +660,14 @@ func hasColumn(q querier, table, column string) bool {
 		}
 	}
 	return false
+}
+
+// hasTable 报告数据库中是否存在指定表。
+func hasTable(q querier, table string) bool {
+	rows, err := q.Query("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", table)
+	if err != nil {
+		return false
+	}
+	defer rows.Close()
+	return rows.Next()
 }

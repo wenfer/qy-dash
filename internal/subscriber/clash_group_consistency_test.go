@@ -22,7 +22,7 @@ func TestClashMatchRuleReferencesExistingGroup(t *testing.T) {
 	out, err := renderClash([]model.ProxyNode{
 		{Protocol: "vless", Name: "香港 01", Host: "hk.example.com", Port: 443,
 			Params: map[string]string{"uuid": "11111111-2222-3333-4444-555555555555"}},
-	}, true)
+	}, true, defaultRenderProfile())
 	if err != nil {
 		t.Fatalf("渲染失败: %v", err)
 	}
@@ -54,7 +54,7 @@ func TestClashGroupsUseSharedConstants(t *testing.T) {
 			Params: map[string]string{"uuid": "11111111-2222-3333-4444-555555555555"}},
 		{Protocol: "trojan", Name: "日本 02", Host: "jp.example.com", Port: 443,
 			Params: map[string]string{"password": "trojan-pw"}},
-	}, true)
+	}, true, defaultRenderProfile())
 	if err != nil {
 		t.Fatalf("渲染失败: %v", err)
 	}
@@ -76,7 +76,7 @@ func TestClashNoEmojiEscaping(t *testing.T) {
 	out, err := renderClash([]model.ProxyNode{
 		{Protocol: "vless", Name: "🇭🇰 香港 01", Host: "hk.example.com", Port: 443,
 			Params: map[string]string{"uuid": "11111111-2222-3333-4444-555555555555"}},
-	}, true)
+	}, true, defaultRenderProfile())
 	if err != nil {
 		t.Fatalf("渲染失败: %v", err)
 	}

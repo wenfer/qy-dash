@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"qy-xray/internal/model"
+	"qy-xray/internal/subscriber"
 )
 
 // ============================================================
@@ -65,7 +66,17 @@ func (s *Server) createSubSource(w http.ResponseWriter, r *http.Request) {
 	if sourceType == "" {
 		sourceType = model.SubSourceRemote
 	}
-	if sourceType != model.SubSourceRemote && sourceType != model.SubSourceBuiltinXray {
+	// builtin_xray 曾是并入自建节点的等价入口，但与转换规则上的
+	// embed_local_nodes 开关读取同一份 xray_nodes.share_link，功能完全重叠，
+	// 且易造成「勾了自建源就必然并入」的误解。自建节点的纳入统一由规则控制，
+	// 故不再允许新建该类型。历史 builtin_xray 源的读取能力仍保留在
+	// subscriber.mergeNodes 中，存量数据由启动迁移收敛。
+	if sourceType == model.SubSourceBuiltinXray {
+		s.writeError(w, http.StatusBadRequest,
+			"不再支持创建「本系统自建节点」源：请在转换规则中勾选「并入本系统自建节点」")
+		return
+	}
+	if sourceType != model.SubSourceRemote {
 		s.writeError(w, http.StatusBadRequest, "不支持的源类型")
 		return
 	}
@@ -213,11 +224,13 @@ func (s *Server) updateSubSource(w http.ResponseWriter, r *http.Request, id stri
 	s.writeJSON(w, http.StatusOK, existing)
 }
 
-// validateOutputReferences 校验输出引用的源与规则均真实存在。
+// validateOutputReferences 校验输出引用的源、规则与整形方案均真实存在。
 //
 // 缺了这一步，前端传错一个 UUID 会导致订阅「成功返回 200 但少了节点」，
 // 而运行期对查不到的引用是静默跳过的——用户完全无从排查。
-func (s *Server) validateOutputReferences(sourceIDs, ruleIDs []string) error {
+//
+// profileID 为空串是合法的，表示使用内置默认方案。
+func (s *Server) validateOutputReferences(sourceIDs, ruleIDs []string, profileID string) error {
 	for _, id := range sourceIDs {
 		id = strings.TrimSpace(id)
 		if id == "" {
@@ -242,6 +255,17 @@ func (s *Server) validateOutputReferences(sourceIDs, ruleIDs []string) error {
 		}
 		if rule == nil {
 			return fmt.Errorf("转换规则不存在: %s", id)
+		}
+	}
+	// 整形方案写错 ID 时运行期会静默退回默认方案：用户配了一套分组，
+	// 订阅里却只有默认的两个组，而界面显示着「已绑定方案」。
+	if profileID = strings.TrimSpace(profileID); profileID != "" {
+		p, err := s.subProfileRepo.GetByID(profileID)
+		if err != nil {
+			return fmt.Errorf("校验整形方案 %s 失败: %w", profileID, err)
+		}
+		if p == nil {
+			return fmt.Errorf("整形方案不存在: %s", profileID)
 		}
 	}
 	return nil
@@ -269,6 +293,18 @@ func (s *Server) handleSubRules(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		normalizeSubRule(&rule)
+		// 模板占位符在保存期校验：未知占位符渲染时会原样留在节点名里，
+		// 用户只会以为是系统故障，而拼写错误在他自己身上
+		if err := subscriber.ValidateRenameTemplate(rule.RenameTemplate); err != nil {
+			s.writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		// 脚本同样在保存期校验：语法错误与入口函数缺失此时就能发现，
+		// 不必等用户导出了订阅才发现毫无变化
+		if err := subscriber.CompileConversionScript(rule.Script); err != nil {
+			s.writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		if err := s.subRuleRepo.Create(&rule); err != nil {
 			s.writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -320,6 +356,15 @@ func (s *Server) handleSubRuleByID(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		normalizeSubRule(&req)
+		// 与创建同一套占位符校验：更新是覆盖语义，同样会把坏模板写进库
+		if err := subscriber.ValidateRenameTemplate(req.RenameTemplate); err != nil {
+			s.writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := subscriber.CompileConversionScript(req.Script); err != nil {
+			s.writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		if err := s.subRuleRepo.Update(&req); err != nil {
 			s.writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -365,6 +410,7 @@ func (s *Server) createSubOutput(w http.ResponseWriter, r *http.Request) {
 		Format      string   `json:"format"`
 		SourceIDs   []string `json:"source_ids"`
 		RuleIDs     []string `json:"rule_ids"`
+		ProfileID   string   `json:"profile_id"`
 		StripPrefix string   `json:"strip_prefix"`
 		CacheTTLSec int      `json:"cache_ttl_sec"`
 		Enabled     *bool    `json:"enabled"`
@@ -382,7 +428,7 @@ func (s *Server) createSubOutput(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := s.validateOutputReferences(req.SourceIDs, req.RuleIDs); err != nil {
+	if err := s.validateOutputReferences(req.SourceIDs, req.RuleIDs, req.ProfileID); err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -399,6 +445,7 @@ func (s *Server) createSubOutput(w http.ResponseWriter, r *http.Request) {
 		Format:      format,
 		SourceIDs:   req.SourceIDs,
 		RuleIDs:     req.RuleIDs,
+		ProfileID:   strings.TrimSpace(req.ProfileID),
 		StripPrefix: strings.TrimSpace(req.StripPrefix),
 		CacheTTLSec: normalizeSubCacheTTL(req.CacheTTLSec),
 		Enabled:     true,
@@ -510,6 +557,7 @@ func (s *Server) updateSubOutput(w http.ResponseWriter, r *http.Request, id stri
 		Format      *string   `json:"format"`
 		SourceIDs   *[]string `json:"source_ids"`
 		RuleIDs     *[]string `json:"rule_ids"`
+		ProfileID   *string   `json:"profile_id"`
 		StripPrefix *string   `json:"strip_prefix"`
 		CacheTTLSec *int      `json:"cache_ttl_sec"`
 		Enabled     *bool     `json:"enabled"`
@@ -536,6 +584,10 @@ func (s *Server) updateSubOutput(w http.ResponseWriter, r *http.Request, id stri
 	if req.RuleIDs != nil {
 		existing.RuleIDs = *req.RuleIDs
 	}
+	// 允许传空串来解绑方案（回到内置默认），所以不做「非空才赋值」的过滤
+	if req.ProfileID != nil {
+		existing.ProfileID = strings.TrimSpace(*req.ProfileID)
+	}
 	if req.StripPrefix != nil {
 		existing.StripPrefix = strings.TrimSpace(*req.StripPrefix)
 	}
@@ -547,7 +599,7 @@ func (s *Server) updateSubOutput(w http.ResponseWriter, r *http.Request, id stri
 	}
 
 	// 以最终生效的引用做校验（请求未携带的字段沿用原值）
-	if err := s.validateOutputReferences(existing.SourceIDs, existing.RuleIDs); err != nil {
+	if err := s.validateOutputReferences(existing.SourceIDs, existing.RuleIDs, existing.ProfileID); err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}

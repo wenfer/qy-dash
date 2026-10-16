@@ -34,6 +34,15 @@ const (
 	previewSampleLimit = 20
 	// outputPreviewNodeLimit 输出预览返回的节点上限。
 	outputPreviewNodeLimit = 100
+
+	// pipelineVersion 渲染管线版本，参与缓存键。
+	//
+	// 任何**改变渲染产物字节**的改动都必须递增它：名称唯一化规则、策略组
+	// 展开方式、调和策略、模板语法……否则升级后缓存里的旧字节会继续被服务
+	// 到 TTL 到期（最长 24h），用户看到「升级了但订阅没变」。
+	//
+	// 没有任何自动机制能发现你忘记递增，只能靠这条注释和 code review。
+	pipelineVersion = 1
 )
 
 // hitCounter 是命中数的内存累加器。
@@ -77,12 +86,13 @@ func (c *hitCounter) drain() map[string]int {
 
 // Manager 拥有上游刷新循环与转换结果缓存。
 type Manager struct {
-	sourceRepo *store.SubscriptionSourceRepo
-	ruleRepo   *store.ConversionRuleRepo
-	outputRepo *store.SubscriptionOutputRepo
-	cacheRepo  *store.SubCacheRepo
-	nodeRepo   *store.NodeRepository
-	fetcher    *Fetcher
+	sourceRepo  *store.SubscriptionSourceRepo
+	ruleRepo    *store.ConversionRuleRepo
+	outputRepo  *store.SubscriptionOutputRepo
+	cacheRepo   *store.SubCacheRepo
+	nodeRepo    *store.NodeRepository
+	profileRepo *store.SubProfileRepo
+	fetcher     *Fetcher
 
 	// interval 扫描周期
 	interval time.Duration
@@ -109,6 +119,7 @@ func NewManager(
 	outputRepo *store.SubscriptionOutputRepo,
 	cacheRepo *store.SubCacheRepo,
 	nodeRepo *store.NodeRepository,
+	profileRepo *store.SubProfileRepo,
 ) *Manager {
 	return &Manager{
 		sourceRepo:     sourceRepo,
@@ -116,6 +127,7 @@ func NewManager(
 		outputRepo:     outputRepo,
 		cacheRepo:      cacheRepo,
 		nodeRepo:       nodeRepo,
+		profileRepo:    profileRepo,
 		fetcher:        NewFetcher(),
 		interval:       scanInterval,
 		inflight:       make(map[string]struct{}),
@@ -123,6 +135,43 @@ func NewManager(
 		hits:           newHitCounter(),
 		stopChan:       make(chan struct{}),
 	}
+}
+
+// loadProfile 按输出绑定加载整形方案，并编译成渲染期形态。
+//
+// profile_id 为空 → 内置默认方案（与引入该字段前的行为一致）。
+// 查不到（方案被删而引用未清）→ 同样退回默认方案，但这是**可观测的降级**：
+// cacheKey 会写入 missing 标记，使键必然与「方案存在」时不同。
+// loadProfile 加载输出挂载的整形方案，编译为渲染期形态。
+//
+// 返回指针且**四种「无方案」状态都返回 nil**——没挂方案、仓储未注入、
+// 引用的方案已被删除、方案一个组都没定义。nil 会交给
+// RenderWithProfile 按格式分流到各自的默认方案（Clash 用中文组名、
+// sing-box 用 proxy / auto）。绝不能在这里替下游选定 defaultRenderProfile()：
+// 那会让 sing-box 拿到 Clash 的组名，存量订阅的组 tag 随升级静默突变
+// （由 TestServeOutputSingboxDefaultKeepsLegacyTags 锁定）。
+func (m *Manager) loadProfile(out *model.SubscriptionOutput) (*RenderProfile, error) {
+	if out.ProfileID == "" || m.profileRepo == nil {
+		return nil, nil
+	}
+	p, err := m.profileRepo.GetByID(out.ProfileID)
+	if err != nil {
+		return nil, err
+	}
+	if p == nil {
+		log.Printf("[订阅转换] 输出 %s 引用的整形方案 %s 不存在，退回默认方案", out.ID, out.ProfileID)
+		return nil, nil
+	}
+	if len(p.Groups) == 0 {
+		// 「有方案但一个组都没定义」与「没挂方案」对渲染端是同一件事，
+		// 同样按格式走默认，而不是统一替换成 Clash 默认。
+		return nil, nil
+	}
+	rp, err := buildRenderProfile(p)
+	if err != nil {
+		return nil, err
+	}
+	return &rp, nil
 }
 
 // SetChangeHook 注册状态变更回调。
@@ -430,10 +479,10 @@ func (m *Manager) loadBuiltinNodes() ([]model.ProxyNode, error) {
 // mergeNodes 按 sub_sources.sort_order 升序拼接各源节点。
 // builtin_xray 类型的源直接读自建节点；任一引用规则勾选 embed_local_nodes 时
 // 额外并入全部自建节点（多个来源/规则勾选也只并入一次）。
-func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput, rules []*model.ConversionRule) ([]model.ProxyNode, error) {
+func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput, rules []*model.ConversionRule) ([]model.ProxyNode, []string, error) {
 	all, err := m.sourceRepo.List()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	byID := make(map[string]*model.SubscriptionSource, len(all))
 	for _, s := range all {
@@ -463,7 +512,7 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 			if !builtinMerged {
 				builtin, err := m.loadBuiltinNodes()
 				if err != nil {
-					return nil, err
+					return nil, nil, err
 				}
 				nodes = append(nodes, annotate(builtin, s.ID, s.Name, s.SortOrder)...)
 				builtinMerged = true
@@ -484,19 +533,20 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 	// 全部远端源都失败：视为构建失败，让上层走降级（服务旧缓存），
 	// 而不是把一份空订阅发给客户端。
 	if remoteCount > 0 && remoteFailed == remoteCount {
-		return nil, fmt.Errorf("全部 %d 个远端订阅源均拉取失败", remoteCount)
+		return nil, nil, fmt.Errorf("全部 %d 个远端订阅源均拉取失败", remoteCount)
 	}
 
 	// 规则级开关：任一规则勾选即并入自建节点（已并入过则不重复追加）
 	if !builtinMerged && rulesIncludeLocalNodes(rules) {
 		builtin, err := m.loadBuiltinNodes()
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		nodes = append(nodes, builtin...)
 	}
 
-	return ApplyRules(nodes, rules, out.StripPrefix), nil
+	nodes, warnings := ApplyRulesWithWarnings(nodes, rules, out.StripPrefix)
+	return nodes, warnings, nil
 }
 
 // rulesIncludeLocalNodes 判断规则集中是否有规则要求并入自建节点。
@@ -670,14 +720,23 @@ func (m *Manager) PreviewOutput(ctx context.Context, outputID string, formatOver
 		return preview
 	}
 
-	nodes, err := m.mergeNodes(ctx, out, rules)
+	nodes, scriptWarnings, err := m.mergeNodes(ctx, out, rules)
 	preview.ElapsedMS = time.Since(start).Milliseconds()
 	if err != nil {
 		preview.Error = err.Error()
 		return preview
 	}
+	preview.Warnings = append(preview.Warnings, scriptWarnings...)
 
-	rendered, err := Render(nodes, format)
+	// 预览必须与服务路径用同一套整形方案，否则「预览看到的」与
+	// 「客户端实际拿到的」会静默分叉——而预览的全部价值就是让用户
+	// 在发布前看到真实结果。
+	profile, err := m.loadProfile(out)
+	if err != nil {
+		preview.Error = err.Error()
+		return preview
+	}
+	rendered, err := RenderWithProfile(nodes, format, profile)
 	if err != nil {
 		preview.Error = err.Error()
 		return preview
@@ -751,7 +810,7 @@ func (m *Manager) ServeOutput(ctx context.Context, outputID string, formatOverri
 	}
 
 	// 慢路径：重新构建
-	nodes, err := m.mergeNodes(ctx, out, rules)
+	nodes, scriptWarnings, err := m.mergeNodes(ctx, out, rules)
 	if err != nil {
 		// 构建失败：降级服务未过期的旧缓存（若有）
 		if cached, gerr := m.cacheRepo.Get(key); gerr == nil && cached != nil {
@@ -761,9 +820,23 @@ func (m *Manager) ServeOutput(ctx context.Context, outputID string, formatOverri
 		return nil, err
 	}
 
-	rendered, err := Render(nodes, format)
+	profile, err := m.loadProfile(out)
 	if err != nil {
 		return nil, err
+	}
+	rendered, err := RenderWithProfile(nodes, format, profile)
+	if err != nil {
+		return nil, err
+	}
+	// 脚本告警与渲染期告警同等对待：都意味着「用户的配置没有按预期生效」，
+	// 日志里必须留痕——否则用户只能靠猜。
+	// 但脚本的 console 输出（带「脚本输出：」前缀）仅供前端预览响应排查，
+	// 严禁写入应用日志（防止日志刷屏与凭据暴露风险）。
+	for _, w := range append(scriptWarnings, rendered.Warnings...) {
+		if strings.HasPrefix(w, "脚本输出：") {
+			continue
+		}
+		log.Printf("[订阅转换] 输出 %s: %s", out.Name, w)
 	}
 
 	// 构建期间可能发生了源刷新导致 key 变化，按最新状态重新计算并落库
@@ -893,6 +966,42 @@ func (m *Manager) cacheKey(out *model.SubscriptionOutput, rules []*model.Convers
 	}
 	// 输出级前缀剔除也会影响内容（自建节点并入与否已由规则 updated_at 体现）
 	h.Write([]byte(fmt.Sprintf("|prefix=%s", out.StripPrefix)))
+
+	// 整形方案维度。
+	//
+	// profile 没有任何运行期写入者（不像源那样每 5 分钟被刷新回写），
+	// 所以这里可以放心用 updated_at——用户改完分组立刻生效。
+	// 空串与「方案已被删除」都要写成显式标记，使三种状态互不撞键。
+	h.Write([]byte("|profile="))
+	switch {
+	case out.ProfileID == "":
+		h.Write([]byte("default"))
+	case m.profileRepo == nil:
+		h.Write([]byte("default"))
+	default:
+		p, perr := m.profileRepo.GetByID(out.ProfileID)
+		if perr != nil {
+			// 与源列表读取失败同理：不能静默降级成残缺键再写进缓存库
+			return "", fmt.Errorf("计算订阅缓存键失败: %w", perr)
+		}
+		if p == nil {
+			h.Write([]byte(out.ProfileID + ":missing"))
+		} else {
+			h.Write([]byte(p.ID))
+			h.Write([]byte("@"))
+			h.Write([]byte(p.UpdatedAt.UTC().Format(time.RFC3339Nano)))
+		}
+	}
+
+	// 渲染管线版本。
+	//
+	// 在引入整形方案与模板之前，输出是「配置 + 上游内容」的确定函数，所以
+	// 代码升级改了渲染逻辑也无妨。现在不是了：同样的配置在新旧代码下会渲染
+	// 出不同字节。不把代码版本纳入键，升级后最长 24h（TTL 上限）都在发旧内容。
+	//
+	// 任何改变渲染产物的改动都必须递增这个常量——它是手工维护的，没有自动
+	// 机制能替你发现忘记递增。
+	h.Write([]byte(fmt.Sprintf("|pipeline=%d", pipelineVersion)))
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 

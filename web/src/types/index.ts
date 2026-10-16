@@ -311,10 +311,66 @@ export interface ConversionRule {
   sort_by: 'source' | 'name' | 'region';
   max_nodes: number;
   sort_order: number;
+  /**
+   * 自定义转换脚本（JavaScript）。在规则内置阶段之后对节点全集做最终整形：
+   * 过滤、改写、重排、限量都可以。为空表示不启用。
+   * 入参 nodes 数组，每项含 name/protocol/host/port/sourceName/tags/regionCode/params；
+   * 需定义 convert(nodes) 函数并返回同构数组。可用 console.log 输出调试信息
+   * （会回显到预览）。执行限时 2 秒，超时/抛错/返回非法时本阶段被跳过并告警。
+   */
+  script?: string;
   /** 该规则生效时把本系统自建节点并入节点集合（多规则时任一勾选即并入） */
   embed_local_nodes: boolean;
   created_at: string;
   updated_at: string;
+}
+
+/** 整形方案：决定一份订阅的策略组与分流规则怎么生成 */
+export interface SubProfile {
+  id: string;
+  name: string;
+  description?: string;
+  /** 策略组定义，按声明顺序输出 */
+  groups: ProxyGroupDef[];
+  /** 分流规则，形如 DOMAIN-SUFFIX,google.com,节点选择；顺序即优先级 */
+  rules: string[];
+  /** 远端规则集，供 RULE-SET 规则引用 */
+  rule_providers: RuleProviderDef[];
+  created_at: string;
+  updated_at: string;
+}
+
+export type SubProxyGroupType = 'select' | 'url-test' | 'fallback' | 'load-balance';
+
+export interface ProxyGroupDef {
+  name: string;
+  type: SubProxyGroupType;
+  /** 显式成员：其它组名或内置策略（DIRECT / REJECT），排在筛选出的节点之前 */
+  includes: string[];
+  /** 名称筛选正则（对重命名后的节点名求值） */
+  filter?: string;
+  /** 名称排除正则，优先级高于 filter */
+  exclude?: string;
+  /** 协议白名单，如 ['vless','trojan'] */
+  protocols?: string[];
+  /** 地区码白名单，如 ['HK','JP'] */
+  regions?: string[];
+  /** 测速地址（url-test / fallback / load-balance 必填） */
+  url?: string;
+  interval?: number;
+  tolerance?: number;
+}
+
+export interface RuleProviderDef {
+  name: string;
+  type?: 'http' | 'file' | 'inline';
+  behavior?: 'domain' | 'ipcidr' | 'classical';
+  format?: 'yaml' | 'text' | 'mrs';
+  url?: string;
+  path?: string;
+  interval?: number;
+  /** 默认 true：关闭后客户端启动时会同步拉取，URL 不可达将导致客户端起不来 */
+  lazy?: boolean;
 }
 
 export interface SubscriptionOutput {
@@ -324,6 +380,8 @@ export interface SubscriptionOutput {
   source_ids: string[];
   /** 引用 conversion_rules.id 的数组（多对多），按各规则 sort_order 串行执行 */
   rule_ids: string[];
+  /** 引用 sub_profiles.id；空串表示用内置默认方案（主组 + 自动组 + MATCH） */
+  profile_id?: string;
   strip_prefix: string;
   cache_ttl_sec: number;
   enabled: boolean;
@@ -365,5 +423,7 @@ export interface SubOutputPreview {
   protocol_breakdown: Record<string, number>;
   nodes: SubPreviewNode[];
   skipped?: number;
+  /** 转换期告警：渲染期调和与自定义脚本阶段（超时/抛错/返回非法/console 输出） */
+  warnings?: string[];
   error?: string;
 }
