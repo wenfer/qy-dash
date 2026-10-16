@@ -100,15 +100,13 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
 
           {!loading && preview && (
             <>
-              <div
-                className={`flex items-center gap-2 rounded-lg px-3 py-2.5 border text-xs ${
-                  ok
-                    ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
-                    : 'bg-rose-500/10 border-rose-500/20 text-rose-400'
-                }`}
-              >
-                {ok ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
-                <span>
+              <div className="flex items-center gap-2 rounded-lg px-3 py-2.5 border border-slate-800 bg-slate-950/60 text-xs">
+                {ok ? (
+                  <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
+                ) : (
+                  <AlertCircle size={14} className="text-rose-400 shrink-0" />
+                )}
+                <span className={ok ? 'text-slate-200' : 'text-rose-300'}>
                   {ok ? '解析成功' : `解析失败：${preview.error || '未知错误'}`}
                 </span>
               </div>

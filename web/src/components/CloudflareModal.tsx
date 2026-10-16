@@ -344,7 +344,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
               </div>
 
               {!verifyResult.valid && (
-                <div className="text-[11px] text-slate-400 font-mono break-all mt-1">
+                <div className="text-[11px] text-slate-400 break-all mt-1">
                   {verifyResult.message}
                 </div>
               )}
@@ -483,7 +483,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
               <div className="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-2.5 text-[11px]">
                 <div className="flex items-center justify-between text-slate-400">
                   <span>纳入维护的节点</span>
-                  <span className="font-mono text-slate-200">
+                  <span className="tabular-nums text-slate-200">
                     {ddnsStatus.managed_nodes} 个
                   </span>
                 </div>
@@ -494,7 +494,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                     value={ddnsInterval}
                     onChange={(e) => setDdnsInterval(Number(e.target.value))}
                     disabled={!ddnsEnabled || ddnsLoading}
-                    className="bg-slate-900 border border-slate-800 rounded px-2 py-0.5 text-slate-200 font-mono text-[11px] focus:outline-none focus:border-sky-500 disabled:opacity-50 cursor-pointer"
+                    className="bg-slate-900 border border-slate-800 rounded px-2 py-0.5 text-slate-200 text-[11px] focus:outline-none focus:border-sky-500 disabled:opacity-50 cursor-pointer"
                   >
                     {INTERVAL_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -506,7 +506,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
 
                 <div className="flex items-center justify-between text-slate-400">
                   <span>上次巡检</span>
-                  <span className="font-mono text-slate-300">
+                  <span className="tabular-nums text-slate-300">
                     {ddnsStatus.last_sync_at
                       ? new Date(ddnsStatus.last_sync_at).toLocaleString('zh-CN')
                       : '尚未执行'}

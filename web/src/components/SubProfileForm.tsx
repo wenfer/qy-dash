@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Loader2, Plus, Save, Trash2, X } from 'lucide-react';
+import { AlertCircle, Loader2, Plus, Save, Trash2, X } from 'lucide-react';
 import {
   createSubProfile,
   updateSubProfile,
@@ -538,8 +538,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose
           )}
 
           {error && (
-            <div className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2">
-              {error}
+            <div className="text-xs text-rose-300 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 flex items-center gap-2">
+              <AlertCircle size={14} className="text-rose-400 shrink-0" />
+              <span>{error}</span>
             </div>
           )}
         </div>
@@ -571,7 +572,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose
             {savedWithWarnings && (
               <button
                 onClick={onClose}
-                className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 transition cursor-pointer"
+                className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 transition cursor-pointer"
               >
                 已保存，关闭
               </button>
