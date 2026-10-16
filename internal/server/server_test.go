@@ -937,3 +937,39 @@ func TestServerRefusesToStartWhenAuthKeyCannotBeDecrypted(t *testing.T) {
 		probeMgr,
 	)
 }
+
+// TestServerRefusesToStartWhenAuthKeyReadFails 读库失败不得被当成「没有 authKey」。
+//
+// 修复前读错误被丢弃，rawKey 为空即走「全新部署」分支：生成新随机 authKey 并
+// 写回库里——一次瞬时读失败就会覆盖掉真实的 authKey 密文，全部登录 Token 失效。
+// 这里用已关闭的连接制造读失败（写同样会失败，所以只能断言拒绝启动本身）。
+func TestServerRefusesToStartWhenAuthKeyReadFails(t *testing.T) {
+	tempDir := t.TempDir()
+	t.Setenv("HOME", tempDir)
+
+	db, err := store.InitDB(filepath.Join(tempDir, "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	crypto, err := config.NewCryptoService("secret", tempDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serverRepo := store.NewServerRepository(db)
+	nodeRepo := store.NewNodeRepository(db)
+	settingsRepo := store.NewSettingsRepository(db)
+	probeMgr := probe.NewManager(serverRepo, nodeRepo, crypto, 10*time.Second)
+	db.Close()
+
+	defer func() {
+		r := recover()
+		if r == nil {
+			t.Fatal("读取 authKey 失败时 NewServer 必须拒绝启动，而不是当成全新部署生成新密钥")
+		}
+		if msg := fmt.Sprint(r); !strings.Contains(msg, "读取 authKey 失败") {
+			t.Fatalf("应因读取 authKey 失败而拒绝启动，实际 panic: %s", msg)
+		}
+	}()
+
+	_ = NewServer(Config{ListenAddr: ":2026"}, db, serverRepo, nodeRepo, settingsRepo, crypto, probeMgr)
+}

@@ -150,8 +150,18 @@ func NewServer(
 	// 与同库中 Cloudflare Token 等敏感项一律加密的策略不一致。
 	// 此处优先按密文读取；对 v2.0.13 及更早版本遗留的明文做原地升级，
 	// 密钥材料保持不变（否则升级会把所有在线用户踢下线）。
-	storedEnc, _ := settingsRepo.GetString(crypto, model.SettingKeyAuthKey)
-	rawKey, _ := settingsRepo.Get(model.SettingKeyAuthKey)
+	//
+	// 读库失败必须与「没有 authKey」区分开：后者会走下面「生成并写入」的分支，
+	// 把一次读失败当成后者，就会用新随机值覆盖库里真实的 authKey 密文。
+	rawKey, err := settingsRepo.Get(model.SettingKeyAuthKey)
+	if err != nil {
+		panic(fmt.Sprintf("[Auth] 读取 authKey 失败，服务拒绝启动: %v", err))
+	}
+	var storedEnc string
+	if len(rawKey) > 0 {
+		// 解不开时留空，由下方 default 分支拒绝启动
+		storedEnc, _ = crypto.DecryptString(rawKey)
+	}
 	switch {
 	case len(storedEnc) == 32:
 		copy(authKey, storedEnc)

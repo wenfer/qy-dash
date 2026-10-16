@@ -48,7 +48,11 @@ func main() {
 	nodeRepo := store.NewNodeRepository(db)
 	settingsRepo := store.NewSettingsRepository(db)
 
-	rawAuthKey, _ := settingsRepo.Get(model.SettingKeyAuthKey)
+	rawAuthKey, err := settingsRepo.Get(model.SettingKeyAuthKey)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "读取 authKey 失败: %v\n", err)
+		os.Exit(1)
+	}
 	if err := crypto.ReconcileWithAuthKey(rawAuthKey); err != nil {
 		fmt.Fprintf(os.Stderr, "\n❌ %v\n\n", err)
 		os.Exit(1)

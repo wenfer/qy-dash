@@ -113,7 +113,12 @@ func main() {
 
 	// 密钥自检与调和：检验 master.key 与 SECRET 是否一致，
 	// 若存在冲突则以数据库中既有 authKey 的解密结果为准，自动纠正旧版本过期残留或阻止非法启动。
-	rawAuthKey, _ := settingsRepo.Get(model.SettingKeyAuthKey)
+	rawAuthKey, err := settingsRepo.Get(model.SettingKeyAuthKey)
+	if err != nil {
+		// 读失败不能当成「没有 authKey」放行：调和会因此跳过裁决
+		fmt.Fprintf(os.Stderr, "读取 authKey 失败: %v\n", err)
+		os.Exit(1)
+	}
 	if err := crypto.ReconcileWithAuthKey(rawAuthKey); err != nil {
 		fmt.Fprintf(os.Stderr, "\n❌ %v\n\n", err)
 		os.Exit(1)

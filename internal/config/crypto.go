@@ -17,8 +17,11 @@ import (
 
 // CryptoService provides AES-256-GCM encryption and decryption for sensitive data.
 type CryptoService struct {
-	key         [32]byte
-	keyPath     string // 实际读取或写入的 master.key 路径（内存模式为空）
+	key     [32]byte
+	keyPath string // 实际读取或写入的 master.key 路径（内存模式为空）
+	// primaryPath 本实例专属的 master.key 位置（候选列表首项）。纠正密钥时只写这里，
+	// 不写家目录兜底的那份——理由见 adoptKey。
+	primaryPath string
 	secret      string // 初始化时传入的原始 secret
 	hasConflict bool   // master.key 已存在且内容与 sha256(secret) 不一致
 }
@@ -61,6 +64,7 @@ func NewCryptoService(secret string, customDir ...string) (*CryptoService, error
 			return &CryptoService{
 				key:         key,
 				keyPath:     p,
+				primaryPath: candidatePaths[0],
 				secret:      secret,
 				hasConflict: hasConflict,
 			}, nil
@@ -129,32 +133,95 @@ func (c *CryptoService) HasConflict() bool {
 	return c.hasConflict
 }
 
-// KeyMatchesSecret 检查当前生效的密钥是否与传入的 secret 派生值一致。
-func (c *CryptoService) KeyMatchesSecret(secret string) bool {
-	if secret == "" {
-		return false
-	}
-	h := sha256.Sum256([]byte(secret))
-	return bytes.Equal(c.key[:], h[:])
-}
-
-// RawKey 返回当前密钥材料（32 字节）。
-func (c *CryptoService) RawKey() [32]byte {
-	return c.key
-}
-
-// UpdateKeyAndPersist 更新当前运行时的密钥并重新写入 master.key 文件。
-func (c *CryptoService) UpdateKeyAndPersist(newKey [32]byte) error {
+// adoptKey 切换到调和裁决出的正确密钥，并尽力固化到本实例专属的 master.key。
+//
+// 两条约束，都是为了「绝不销毁密钥材料」：
+//
+//   - 只写 primaryPath，不写读到的那份。过期密钥可能来自 ~/.qy-xray/master.key
+//     这个家目录兜底位置，而同机其它未设 SECRET 的实例（另一个数据目录的 qy-core、
+//     不带 -db 的 qy-tui）可能正靠它解密自己的数据。primaryPath 在候选里排第一，
+//     写在那里下次启动就会先被读到，家目录那份无需改动。
+//   - 覆盖前先备份。「SECRET 能解开 authKey」只证明 authKey 归 SECRET 所有：
+//     先无 SECRET 运行、后补 SECRET 的部署，旧逻辑下 authKey 解不开会被重新
+//     生成，而其它字段原样留在库里——旧 master.key 是解开它们的唯一钥匙。
+//     备份失败就不覆盖，只在内存中切换：下次启动会再走一遍同样的调和，结果不变。
+func (c *CryptoService) adoptKey(newKey [32]byte) {
 	c.key = newKey
 	c.hasConflict = false
-	if c.keyPath == "" {
-		return nil
+	if c.primaryPath == "" {
+		log.Printf("[加密] 未能确定 master.key 存放位置，正确密钥仅在内存中生效；每次启动都会重新调和")
+		return
 	}
-	dir := filepath.Dir(c.keyPath)
+	backup, err := replaceKeyFile(c.primaryPath, newKey)
+	if err != nil {
+		log.Printf("[加密] 警告: 未能固化正确密钥到 %s（%v），本次仅在内存中生效；"+
+			"每次启动都会重新调和，原文件未改动", c.primaryPath, err)
+		return
+	}
+	c.keyPath = c.primaryPath
+	if backup != "" {
+		log.Printf("[加密] 正确密钥已写入 %s，原 master.key 已备份至 %s", c.primaryPath, backup)
+	} else {
+		log.Printf("[加密] 正确密钥已写入 %s", c.primaryPath)
+	}
+}
+
+// replaceKeyFile 把 key 写入 path：已有内容先备份到同目录的 master.key.stale-*，
+// 再经临时文件 + rename 原子替换。返回备份路径（原本无文件时为空）。
+//
+// 原子替换是因为这里覆盖的是唯一一份密钥材料：WriteFile 先截断再写，中途崩溃
+// 会留下一个长度不对的 master.key，下次启动它会被当成不存在而跳过。
+func replaceKeyFile(path string, key [32]byte) (string, error) {
+	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0700); err != nil {
-		return fmt.Errorf("创建目录失败: %w", err)
+		return "", fmt.Errorf("创建目录失败: %w", err)
 	}
-	return os.WriteFile(c.keyPath, newKey[:], 0600)
+
+	backup := ""
+	old, err := os.ReadFile(path)
+	switch {
+	case err == nil && bytes.Equal(old, key[:]):
+		return "", nil
+	case err == nil:
+		if backup, err = writeTempFile(dir, "master.key.stale-*", old); err != nil {
+			return "", fmt.Errorf("备份原 master.key 失败: %w", err)
+		}
+	case !errors.Is(err, os.ErrNotExist):
+		return "", fmt.Errorf("读取原 master.key 失败: %w", err)
+	}
+
+	tmp, err := writeTempFile(dir, ".master.key.tmp-*", key[:])
+	if err != nil {
+		return backup, err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return backup, err
+	}
+	return backup, nil
+}
+
+// writeTempFile 在 dir 下按 pattern 新建一个 0600 文件并落盘 data，返回其路径。
+func writeTempFile(dir, pattern string, data []byte) (string, error) {
+	f, err := os.CreateTemp(dir, pattern)
+	if err != nil {
+		return "", err
+	}
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		os.Remove(f.Name())
+		return "", err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		os.Remove(f.Name())
+		return "", err
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
 }
 
 // ReconcileWithAuthKey 根据数据库中存储的 authKey 密文，在 master.key 与 SECRET 不一致时判定真正有效的密钥。
@@ -165,7 +232,7 @@ func (c *CryptoService) UpdateKeyAndPersist(newKey [32]byte) error {
 //  2. 若存在冲突（c.hasConflict）：
 //     - 若当前 master.key 无法解开 rawAuthKey，而 SECRET 派生密钥能成功解开：
 //     说明此部署为旧版本存量（曾以 SECRET 运行，磁盘上的 master.key 为过期残留）。
-//     自动切换为 SECRET 派生密钥，并将其重写固化到 master.key。
+//     自动切换为 SECRET 派生密钥，并固化到本实例的 master.key（原文件先备份，见 adoptKey）。
 //     - 若当前 master.key 能成功解开 rawAuthKey：
 //     说明数据库确实由 master.key 加密，忽略 SECRET 并输出告警。
 //     - 若两者均无法解开 rawAuthKey：
@@ -200,12 +267,10 @@ func (c *CryptoService) ReconcileWithAuthKey(rawAuthKey []byte) error {
 	case !masterValid && secretValid:
 		log.Printf("\n"+
 			"======================================================================\n"+
-			"[加密] 检测到数据库由 SECRET 加密，而磁盘上的 master.key (%s) 已过期且无法解密。\n"+
-			"[加密] 已自动修正为 SECRET 派生密钥，并重写更新 master.key；此后系统将平滑保持权威一致。\n"+
+			"[加密] 检测到数据库由 SECRET 加密，而 master.key (%s) 已过期且无法解密。\n"+
+			"[加密] 已改用 SECRET 派生密钥。\n"+
 			"======================================================================\n", c.keyPath)
-		if err := c.UpdateKeyAndPersist(secretKey); err != nil {
-			log.Printf("[加密] 警告: 重写 master.key 失败 (%v)，但已在内存中应用有效密钥", err)
-		}
+		c.adoptKey(secretKey)
 		return nil
 
 	case masterValid && !secretValid:
