@@ -1,5 +1,20 @@
-import React, { useState } from 'react';
-import { AlertCircle, Loader2, Plus, Save, Trash2, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  Filter,
+  Globe,
+  Layers,
+  Loader2,
+  Plus,
+  Save,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
 import {
   createSubProfile,
   updateSubProfile,
@@ -8,15 +23,15 @@ import {
 import type { ProxyGroupDef, RuleProviderDef, SubProfile, SubProxyGroupType } from '../types';
 
 /* ============================================================
- * 分流规则表单：策略组构建器 + 路由分流 + 规则集
- *
- * 设计取舍：
- *   - 策略组用**逐组编辑**而不是一个大 JSON 文本框：组有七八个字段，
- *     手写 JSON 既容易错又没法做字段级提示。
- *   - 校验按钮走 /validate 试算接口（不入库），让用户在保存前就看到
- *     「规则目标不存在」这类会让客户端拒绝整份配置的问题。
- *   - 保存成功后的 warnings 必须展示：那是「配置能存但效果可能不符预期」
- *     的提示（如定义了组但没有规则），用户此刻最需要看到。
+ * 分流规则表单：高聚合、紧凑型布局
+ * 
+ * 优化点：
+ * 1. 顶部基础信息（方案名 + 备注）行内化，大幅缩减头部版面。
+ * 2. 策略组、分流规则、规则集三模块标签页化，彻底消除单页数千像素的无尽滚动。
+ * 3. 策略组卡片可折叠/一键全部收起展开，自带快速搜索筛选。
+ * 4. 移除策略组中臃肿占地的 18 协议/地区按钮，收敛至按需展开的高级白名单中。
+ * 5. 规则集改为单行表格化极简布局，多条规则集一屏尽收眼底。
+ * 6. 分流规则编辑区提升为主编辑框，提供快速规则语法快捷插入。
  * ============================================================ */
 
 interface SubProfileFormProps {
@@ -25,12 +40,21 @@ interface SubProfileFormProps {
   onSaved: (closeModal?: boolean) => void;
 }
 
+type SectionTab = 'groups' | 'rules' | 'providers';
+
 const GROUP_TYPE_OPTIONS: { value: SubProxyGroupType; label: string }[] = [
-  { value: 'select', label: 'select — 手动选择' },
-  { value: 'url-test', label: 'url-test — 自动测速选最快' },
-  { value: 'fallback', label: 'fallback — 按序故障转移' },
-  { value: 'load-balance', label: 'load-balance — 负载均衡' },
+  { value: 'select', label: 'select (手动选择)' },
+  { value: 'url-test', label: 'url-test (自动测速)' },
+  { value: 'fallback', label: 'fallback (故障转移)' },
+  { value: 'load-balance', label: 'load-balance (负载均衡)' },
 ];
+
+const GROUP_TYPE_COLORS: Record<SubProxyGroupType, string> = {
+  select: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
+  'url-test': 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+  fallback: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+  'load-balance': 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
+};
 
 const LATENCY_TYPES: SubProxyGroupType[] = ['url-test', 'fallback', 'load-balance'];
 
@@ -56,12 +80,25 @@ const emptyProvider = (): RuleProviderDef => ({
 
 export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose, onSaved }) => {
   const isEdit = !!profile;
+  const [activeTab, setActiveTab] = useState<SectionTab>('groups');
+
   const [name, setName] = useState(profile?.name || '');
   const [description, setDescription] = useState(profile?.description || '');
   const [groups, setGroups] = useState<ProxyGroupDef[]>(
     profile?.groups?.length ? profile.groups : [emptyGroup()]
   );
   const [providers, setProviders] = useState<RuleProviderDef[]>(profile?.rule_providers || []);
+
+  // 策略组交互状态：展开项集合、搜索关键字
+  const [expandedGroupIndices, setExpandedGroupIndices] = useState<Set<number>>(() => {
+    // 默认如果组较少则全部展开，超过 3 个组默认折叠以保持整洁紧凑
+    if (!profile?.groups?.length || profile.groups.length <= 3) {
+      return new Set([0, 1, 2]);
+    }
+    return new Set([0]); // 只展开第一个
+  });
+  const [showAdvancedInGroup, setShowAdvancedInGroup] = useState<Set<number>>(new Set());
+  const [groupSearchQuery, setGroupSearchQuery] = useState('');
 
   const [saving, setSaving] = useState(false);
   const [validating, setValidating] = useState(false);
@@ -75,10 +112,24 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose
     setGroups((prev) => prev.map((g, i) => (i === index ? { ...g, ...patch } : g)));
   };
 
-  const addGroup = () => setGroups((prev) => [...prev, emptyGroup()]);
+  const addGroup = () => {
+    setGroups((prev) => {
+      const nextIndex = prev.length;
+      setExpandedGroupIndices((exp) => new Set([...exp, nextIndex]));
+      return [...prev, emptyGroup()];
+    });
+  };
 
   const removeGroup = (index: number) => {
     setGroups((prev) => prev.filter((_, i) => i !== index));
+    setExpandedGroupIndices((exp) => {
+      const next = new Set<number>();
+      exp.forEach((idx) => {
+        if (idx < index) next.add(idx);
+        else if (idx > index) next.add(idx - 1);
+      });
+      return next;
+    });
   };
 
   const moveGroup = (index: number, dir: -1 | 1) => {
@@ -89,15 +140,49 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose
       [next[index], next[target]] = [next[target], next[index]];
       return next;
     });
+    setExpandedGroupIndices((exp) => {
+      const target = index + dir;
+      const next = new Set(exp);
+      const curExp = next.has(index);
+      const tgtExp = next.has(target);
+      if (curExp) next.add(target);
+      else next.delete(target);
+      if (tgtExp) next.add(index);
+      else next.delete(index);
+      return next;
+    });
+  };
+
+  const toggleGroupExpand = (index: number) => {
+    setExpandedGroupIndices((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  };
+
+  const expandAllGroups = () => {
+    setExpandedGroupIndices(new Set(groups.map((_, i) => i)));
+  };
+
+  const collapseAllGroups = () => {
+    setExpandedGroupIndices(new Set());
   };
 
   // ---- 规则编辑 ----
 
   const [rulesText, setRulesText] = useState((profile?.rules || []).join('\n'));
-  const parsedRules = rulesText
-    .split('\n')
-    .map((r) => r.trim())
-    .filter(Boolean);
+  const parsedRules = useMemo(() => {
+    return rulesText
+      .split('\n')
+      .map((r) => r.trim())
+      .filter(Boolean);
+  }, [rulesText]);
+
+  const insertRuleSnippet = (snippet: string) => {
+    setRulesText((prev) => (prev ? `${prev}\n${snippet}` : snippet));
+  };
 
   // ---- 规则集编辑 ----
 
@@ -105,7 +190,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose
     setProviders((prev) => prev.map((p, i) => (i === index ? { ...p, ...patch } : p)));
   };
 
-  // ---- 提交 ----
+  // ---- 提交 Payload ----
 
   const buildPayload = () => ({
     name: name.trim(),
@@ -152,11 +237,10 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose
       const res = isEdit && profile
         ? await updateSubProfile(profile.id, buildPayload())
         : await createSubProfile(buildPayload());
-      // 保存成功也可能带告警（如「定义了组但没有规则」）——此时不该静默关闭，应展示告警供用户确认
       if (res.warnings && res.warnings.length > 0) {
         setWarnings(res.warnings);
         setSavedWithWarnings(true);
-        onSaved(false); // 刷新上层数据，但保持当前弹窗打开
+        onSaved(false);
         return;
       }
       onSaved(true);
@@ -168,17 +252,35 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose
     }
   };
 
+  // 过滤当前搜索匹配的策略组
+  const filteredGroups = useMemo(() => {
+    if (!groupSearchQuery.trim()) return groups.map((g, i) => ({ g, originalIndex: i }));
+    const q = groupSearchQuery.toLowerCase();
+    return groups
+      .map((g, i) => ({ g, originalIndex: i }))
+      .filter(
+        ({ g }) =>
+          g.name.toLowerCase().includes(q) ||
+          (g.filter && g.filter.toLowerCase().includes(q)) ||
+          (g.includes && g.includes.some((inc) => inc.toLowerCase().includes(q)))
+      );
+  }, [groups, groupSearchQuery]);
+
   return (
-    <div className="fixed inset-0 z-[60] bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150">
-      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
-          <div>
-            <h3 className="font-semibold text-slate-100 text-sm">
-              {isEdit ? '编辑分流规则' : '新建分流规则'}
-            </h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              定义策略组与路由规则，决定订阅在客户端中的节点分组与流量分流
-            </p>
+    <div className="fixed inset-0 z-[60] bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150">
+      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+        {/* 顶部标题栏 */}
+        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800 bg-slate-900/90">
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-400">
+              <Layers size={16} />
+            </div>
+            <div>
+              <h3 className="font-semibold text-slate-100 text-sm">
+                {isEdit ? '编辑分流规则' : '新建分流规则'}
+              </h3>
+              <p className="text-[11px] text-slate-400">定义客户端策略组、路由分流规则与外部规则集</p>
+            </div>
           </div>
           <button
             onClick={onClose}
@@ -188,346 +290,658 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose
           </button>
         </div>
 
-        <div className="p-6 space-y-5 overflow-y-auto flex-1">
-          <div>
-            <label className="block text-xs text-slate-400 mb-1.5">方案名称 *</label>
+        {/* 紧凑型基本信息栏（方案名称 + 备注行内聚合） */}
+        <div className="px-5 py-2.5 bg-slate-950/70 border-b border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div className="sm:col-span-2 flex items-center gap-2">
+            <span className="text-slate-400 shrink-0 font-medium">名称 *</span>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="例如：香港优先 + 广告拦截"
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 outline-none focus:border-sky-500 transition"
+              placeholder="例如：香港专线优先 + 广告拦截"
+              className="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500 transition"
             />
           </div>
-
-          <div>
-            <label className="block text-xs text-slate-400 mb-1.5">备注</label>
+          <div className="flex items-center gap-2">
+            <span className="text-slate-400 shrink-0 font-medium">备注</span>
             <input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="可选"
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 outline-none focus:border-sky-500 transition"
+              placeholder="可选描述"
+              className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500 transition"
             />
           </div>
+        </div>
 
-          {/* ---- 策略组构建器 ---- */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="text-xs font-medium text-slate-300">
-                策略组（{groups.length}）
-              </div>
+        {/* 模块聚合导航页签 */}
+        <div className="flex items-center justify-between px-5 border-b border-slate-800 bg-slate-950/40">
+          <div className="flex space-x-1 pt-1.5">
+            <button
+              onClick={() => setActiveTab('groups')}
+              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center gap-1.5 cursor-pointer ${
+                activeTab === 'groups'
+                  ? 'border-sky-500 text-sky-400'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Layers size={13} />
+              <span>策略组 ({groups.length})</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('rules')}
+              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center gap-1.5 cursor-pointer ${
+                activeTab === 'rules'
+                  ? 'border-sky-500 text-sky-400'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Filter size={13} />
+              <span>分流规则 ({parsedRules.length})</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('providers')}
+              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center gap-1.5 cursor-pointer ${
+                activeTab === 'providers'
+                  ? 'border-sky-500 text-sky-400'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Globe size={13} />
+              <span>规则集 ({providers.length})</span>
+            </button>
+          </div>
+
+          {activeTab === 'groups' && (
+            <div className="flex items-center gap-2 py-1.5">
+              <span className="text-[11px] text-slate-500 hidden sm:inline">
+                共 {groups.length} 个策略组
+              </span>
+              <button
+                onClick={
+                  expandedGroupIndices.size === groups.length
+                    ? collapseAllGroups
+                    : expandAllGroups
+                }
+                className="text-[11px] text-slate-400 hover:text-slate-200 px-2 py-1 rounded bg-slate-800/80 hover:bg-slate-800 transition cursor-pointer"
+              >
+                {expandedGroupIndices.size === groups.length ? '全部折叠' : '全部展开'}
+              </button>
               <button
                 onClick={addGroup}
-                className="text-[11px] px-2.5 py-1 rounded-md text-sky-400 hover:bg-sky-500/10 transition flex items-center gap-1 cursor-pointer"
+                className="text-[11px] px-2.5 py-1 rounded bg-sky-600/90 hover:bg-sky-500 text-white transition flex items-center gap-1 cursor-pointer"
               >
                 <Plus size={12} />
-                添加组
+                添加策略组
               </button>
             </div>
+          )}
 
-            {groups.length === 0 && (
-              <p className="text-[11px] text-amber-400/90">
-                没有定义任何策略组。空方案会退回内置默认方案（一个手动主组 + 一个自动测速组）。
-              </p>
-            )}
+          {activeTab === 'providers' && (
+            <button
+              onClick={() => setProviders((prev) => [...prev, emptyProvider()])}
+              className="text-[11px] px-2.5 py-1 rounded bg-sky-600/90 hover:bg-sky-500 text-white transition flex items-center gap-1 cursor-pointer my-1.5"
+            >
+              <Plus size={12} />
+              添加规则集
+            </button>
+          )}
+        </div>
 
-            {groups.map((g, i) => (
-              <div
-                key={i}
-                className="bg-slate-950/40 border border-slate-800 rounded-lg p-4 space-y-3"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] text-slate-500">组 {i + 1}</span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => moveGroup(i, -1)}
-                      disabled={i === 0}
-                      title="上移（顺序决定客户端里的默认选中项）"
-                      className="text-[10px] px-1.5 py-0.5 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
-                    >
-                      ↑
-                    </button>
-                    <button
-                      onClick={() => moveGroup(i, 1)}
-                      disabled={i === groups.length - 1}
-                      title="下移"
-                      className="text-[10px] px-1.5 py-0.5 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
-                    >
-                      ↓
-                    </button>
-                    <button
-                      onClick={() => removeGroup(i)}
-                      title="删除该组"
-                      className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition cursor-pointer"
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">组名 *</label>
-                    <input
-                      value={g.name}
-                      onChange={(e) => patchGroup(i, { name: e.target.value })}
-                      placeholder="节点选择"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-500 transition"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">类型</label>
-                    <select
-                      value={g.type}
-                      onChange={(e) => patchGroup(i, { type: e.target.value as SubProxyGroupType })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-500 transition"
-                    >
-                      {GROUP_TYPE_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] text-slate-400 mb-1">
-                    显式成员
-                    <span className="text-slate-500 ml-1">其它组名或 DIRECT / REJECT，排在筛选出的节点之前</span>
-                  </label>
-                  <input
-                    value={(g.includes || []).join(', ')}
-                    onChange={(e) =>
-                      patchGroup(i, {
-                        includes: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
-                      })
-                    }
-                    placeholder="自动选择, DIRECT"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-200 outline-none focus:border-sky-500 transition"
+        {/* 主体滚动区 */}
+        <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
+          {/* ==================== 1. 策略组视图 ==================== */}
+          {activeTab === 'groups' && (
+            <div className="space-y-2.5">
+              {/* 快速搜索栏（针对 10~30 个策略组时极度高效） */}
+              {groups.length > 3 && (
+                <div className="relative">
+                  <Search
+                    size={13}
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
                   />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">纳入正则</label>
-                    <input
-                      value={g.filter || ''}
-                      onChange={(e) => patchGroup(i, { filter: e.target.value })}
-                      placeholder="香港|HK"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-200 outline-none focus:border-sky-500 transition"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">排除正则</label>
-                    <input
-                      value={g.exclude || ''}
-                      onChange={(e) => patchGroup(i, { exclude: e.target.value })}
-                      placeholder="剩余|到期"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-200 outline-none focus:border-sky-500 transition"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] text-slate-400 mb-1">
-                    协议 / 地区白名单
-                    <span className="text-slate-500 ml-1">都不填表示选中全部节点</span>
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {PROTOCOL_OPTIONS.map((p) => {
-                      const on = (g.protocols || []).includes(p);
-                      return (
-                        <button
-                          key={p}
-                          onClick={() =>
-                            patchGroup(i, {
-                              protocols: on
-                                ? (g.protocols || []).filter((x) => x !== p)
-                                : [...(g.protocols || []), p],
-                            })
-                          }
-                          className={`text-[10px] px-2 py-0.5 rounded border transition cursor-pointer ${
-                            on
-                              ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
-                              : 'bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-300'
-                          }`}
-                        >
-                          {p}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 mt-1.5">
-                    {REGION_OPTIONS.map((r) => {
-                      const on = (g.regions || []).includes(r);
-                      return (
-                        <button
-                          key={r}
-                          onClick={() =>
-                            patchGroup(i, {
-                              regions: on
-                                ? (g.regions || []).filter((x) => x !== r)
-                                : [...(g.regions || []), r],
-                            })
-                          }
-                          className={`text-[10px] px-2 py-0.5 rounded border transition cursor-pointer ${
-                            on
-                              ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
-                              : 'bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-300'
-                          }`}
-                        >
-                          {r}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {LATENCY_TYPES.includes(g.type) && (
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="col-span-1">
-                      <label className="block text-[11px] text-slate-400 mb-1">测速地址</label>
-                      <input
-                        value={g.url || ''}
-                        onChange={(e) => patchGroup(i, { url: e.target.value })}
-                        placeholder="留空用默认"
-                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-200 outline-none focus:border-sky-500 transition"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">间隔(秒)</label>
-                      <input
-                        type="number"
-                        min={0}
-                        value={g.interval ?? 300}
-                        onChange={(e) => patchGroup(i, { interval: Math.max(0, Number(e.target.value) || 0) })}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-500 transition tabular-nums"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">容差(ms)</label>
-                      <input
-                        type="number"
-                        min={0}
-                        value={g.tolerance ?? 50}
-                        onChange={(e) => patchGroup(i, { tolerance: Math.max(0, Number(e.target.value) || 0) })}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-500 transition tabular-nums"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-
-          {/* ---- 分流规则 ---- */}
-          <div>
-            <label className="block text-xs text-slate-400 mb-1.5">
-              分流规则
-              <span className="text-slate-500 ml-1">每行一条，自上而下首次命中即生效</span>
-            </label>
-            <textarea
-              value={rulesText}
-              onChange={(e) => setRulesText(e.target.value)}
-              rows={6}
-              spellCheck={false}
-              placeholder={'DOMAIN-SUFFIX,google.com,节点选择\nGEOIP,CN,DIRECT\nMATCH,节点选择'}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 outline-none focus:border-sky-500 transition resize-y leading-relaxed"
-            />
-            <p className="text-[10px] text-slate-500 mt-1">
-              格式 <span className="font-mono">类型,载荷,目标组</span>；MATCH 是兜底规则，只能有载荷为空的
-              <span className="font-mono"> 类型,目标 </span>两段。目标必须是上面定义的组或 DIRECT / REJECT。
-            </p>
-          </div>
-
-          {/* ---- 规则集 ---- */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="text-xs font-medium text-slate-300">
-                规则集（{providers.length}）
-                <span className="text-slate-500 font-normal ml-1">供 RULE-SET 规则引用</span>
-              </div>
-              <button
-                onClick={() => setProviders((prev) => [...prev, emptyProvider()])}
-                className="text-[11px] px-2.5 py-1 rounded-md text-sky-400 hover:bg-sky-500/10 transition flex items-center gap-1 cursor-pointer"
-              >
-                <Plus size={12} />
-                添加规则集
-              </button>
-            </div>
-
-            {providers.map((p, i) => (
-              <div key={i} className="bg-slate-950/40 border border-slate-800 rounded-lg p-3 space-y-2">
-                <div className="flex items-center gap-2">
                   <input
-                    value={p.name}
-                    onChange={(e) => patchProvider(i, { name: e.target.value })}
-                    placeholder="规则集名（RULE-SET 引用它）"
-                    className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-500 transition"
+                    value={groupSearchQuery}
+                    onChange={(e) => setGroupSearchQuery(e.target.value)}
+                    placeholder="快速搜索策略组名称、正则或前置成员..."
+                    className="w-full bg-slate-950/60 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-500 transition"
                   />
+                  {groupSearchQuery && (
+                    <button
+                      onClick={() => setGroupSearchQuery('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {groups.length === 0 && (
+                <div className="text-center py-10 bg-slate-950/30 border border-dashed border-slate-800 rounded-xl">
+                  <p className="text-xs text-amber-400/90">
+                    未配置策略组。不配置时将默认采用系统内置方案（手动主组 + 自动测速组）。
+                  </p>
                   <button
-                    onClick={() => setProviders((prev) => prev.filter((_, j) => j !== i))}
-                    title="删除"
-                    className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition cursor-pointer"
+                    onClick={addGroup}
+                    className="mt-3 px-3 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-medium hover:bg-sky-500 transition inline-flex items-center gap-1"
                   >
-                    <Trash2 size={12} />
+                    <Plus size={12} /> 立即添加第一组
                   </button>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <select
-                    value={p.behavior || 'classical'}
-                    onChange={(e) => patchProvider(i, { behavior: e.target.value as RuleProviderDef['behavior'] })}
-                    className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-500 transition"
+              )}
+
+              {filteredGroups.map(({ g, originalIndex: i }) => {
+                const isExpanded = expandedGroupIndices.has(i);
+                const isAdvancedOpen = showAdvancedInGroup.has(i);
+                const hasAdvancedFilters =
+                  (g.protocols && g.protocols.length > 0) ||
+                  (g.regions && g.regions.length > 0);
+
+                return (
+                  <div
+                    key={i}
+                    className={`border rounded-lg transition-all ${
+                      isExpanded
+                        ? 'bg-slate-950/60 border-slate-700/80'
+                        : 'bg-slate-950/30 border-slate-800/80 hover:border-slate-700/60'
+                    }`}
                   >
-                    <option value="classical">classical</option>
-                    <option value="domain">domain</option>
-                    <option value="ipcidr">ipcidr</option>
-                  </select>
-                  <select
-                    value={p.format || 'yaml'}
-                    onChange={(e) => patchProvider(i, { format: e.target.value as RuleProviderDef['format'] })}
-                    className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-500 transition"
-                  >
-                    <option value="yaml">yaml</option>
-                    <option value="text">text</option>
-                    <option value="mrs">mrs</option>
-                  </select>
-                  <label className="flex items-center gap-1.5 text-[11px] text-slate-400 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={p.lazy ?? true}
-                      onChange={(e) => patchProvider(i, { lazy: e.target.checked })}
-                      className="accent-sky-500 w-3.5 h-3.5 cursor-pointer"
-                    />
-                    lazy
-                  </label>
+                    {/* 卡片头部（折叠状态极度紧凑，仅 ~36px 高） */}
+                    <div className="flex items-center justify-between px-3 py-2 gap-2 select-none">
+                      <div
+                        className="flex items-center gap-2 min-w-0 flex-1 cursor-pointer"
+                        onClick={() => toggleGroupExpand(i)}
+                      >
+                        <span className="text-slate-500 hover:text-slate-300">
+                          {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                        </span>
+
+                        <span className="text-[10px] font-mono text-slate-500 w-5">
+                          #{i + 1}
+                        </span>
+
+                        <span
+                          className={`text-[10px] px-1.5 py-0.5 rounded font-mono border shrink-0 ${
+                            GROUP_TYPE_COLORS[g.type]
+                          }`}
+                        >
+                          {g.type}
+                        </span>
+
+                        <span className="text-xs font-medium text-slate-200 truncate">
+                          {g.name || <span className="text-slate-500 italic">未命名组</span>}
+                        </span>
+
+                        {/* 摘要 Pills */}
+                        <div className="hidden sm:flex items-center gap-1.5 text-[10px] text-slate-400 overflow-hidden">
+                          {g.filter && (
+                            <span className="bg-slate-800/60 px-1.5 py-0.5 rounded border border-slate-700/50 truncate max-w-[160px]">
+                              正则: {g.filter}
+                            </span>
+                          )}
+                          {g.includes && g.includes.length > 0 && (
+                            <span className="bg-slate-800/60 px-1.5 py-0.5 rounded border border-slate-700/50 truncate max-w-[140px]">
+                              前置: {g.includes.join(',')}
+                            </span>
+                          )}
+                          {hasAdvancedFilters && (
+                            <span className="bg-sky-500/10 text-sky-400 px-1.5 py-0.5 rounded border border-sky-500/20">
+                              已设过滤
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 顺序与操作按钮 */}
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          onClick={() => moveGroup(i, -1)}
+                          disabled={i === 0}
+                          title="上移（决定客户端排序）"
+                          className="p-1 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800 disabled:opacity-20 cursor-pointer"
+                        >
+                          <ArrowUp size={12} />
+                        </button>
+                        <button
+                          onClick={() => moveGroup(i, 1)}
+                          disabled={i === groups.length - 1}
+                          title="下移"
+                          className="p-1 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800 disabled:opacity-20 cursor-pointer"
+                        >
+                          <ArrowDown size={12} />
+                        </button>
+                        <button
+                          onClick={() => removeGroup(i)}
+                          title="删除该策略组"
+                          className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition cursor-pointer"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* 卡片展开编辑区 */}
+                    {isExpanded && (
+                      <div className="px-3 pb-3 pt-1 border-t border-slate-800/60 space-y-2.5 text-xs">
+                        {/* 第一行：组名 + 类型 + 显式前置成员 */}
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                          <div className="sm:col-span-4">
+                            <label className="block text-[10px] text-slate-400 mb-1">
+                              组名 *
+                            </label>
+                            <input
+                              value={g.name}
+                              onChange={(e) => patchGroup(i, { name: e.target.value })}
+                              placeholder="例如：节点选择"
+                              className="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1 text-xs text-slate-100 outline-none focus:border-sky-500 transition"
+                            />
+                          </div>
+                          <div className="sm:col-span-3">
+                            <label className="block text-[10px] text-slate-400 mb-1">
+                              类型
+                            </label>
+                            <select
+                              value={g.type}
+                              onChange={(e) =>
+                                patchGroup(i, { type: e.target.value as SubProxyGroupType })
+                              }
+                              className="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-xs text-slate-100 outline-none focus:border-sky-500 transition"
+                            >
+                              {GROUP_TYPE_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="sm:col-span-5">
+                            <label className="block text-[10px] text-slate-400 mb-1">
+                              显式前置成员
+                              <span className="text-slate-500 ml-1">
+                                (排在筛选出的节点之前，如 DIRECT, 延迟优先)
+                              </span>
+                            </label>
+                            <input
+                              value={(g.includes || []).join(', ')}
+                              onChange={(e) =>
+                                patchGroup(i, {
+                                  includes: e.target.value
+                                    .split(',')
+                                    .map((s) => s.trim())
+                                    .filter(Boolean),
+                                })
+                              }
+                              placeholder="自动选择, DIRECT, 香港节点"
+                              className="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1 text-xs font-mono text-slate-100 outline-none focus:border-sky-500 transition"
+                            />
+                          </div>
+                        </div>
+
+                        {/* 第二行：纳入正则 + 排除正则 */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-[10px] text-slate-400 mb-1">
+                              纳入匹配正则
+                              <span className="text-slate-500 ml-1">(符合条件的节点并入此组)</span>
+                            </label>
+                            <input
+                              value={g.filter || ''}
+                              onChange={(e) => patchGroup(i, { filter: e.target.value })}
+                              placeholder="(?i)香港|HK|Hong Kong"
+                              className="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1 text-xs font-mono text-slate-100 outline-none focus:border-sky-500 transition"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-slate-400 mb-1">
+                              排除匹配正则
+                              <span className="text-slate-500 ml-1">(满足条件的节点被过滤)</span>
+                            </label>
+                            <input
+                              value={g.exclude || ''}
+                              onChange={(e) => patchGroup(i, { exclude: e.target.value })}
+                              placeholder="(?i)剩余|到期|官网"
+                              className="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1 text-xs font-mono text-slate-100 outline-none focus:border-sky-500 transition"
+                            />
+                          </div>
+                        </div>
+
+                        {/* 测速组专用参数（紧凑单行） */}
+                        {LATENCY_TYPES.includes(g.type) && (
+                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1 border-t border-slate-800/40">
+                            <div className="sm:col-span-6">
+                              <label className="block text-[10px] text-slate-400 mb-1">
+                                测速 URL
+                              </label>
+                              <input
+                                value={g.url || ''}
+                                onChange={(e) => patchGroup(i, { url: e.target.value })}
+                                placeholder="留空使用客户端默认 (https://cp.cloudflare.com/...)"
+                                className="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1 text-xs font-mono text-slate-200 outline-none focus:border-sky-500"
+                              />
+                            </div>
+                            <div className="sm:col-span-3">
+                              <label className="block text-[10px] text-slate-400 mb-1">
+                                间隔 (秒)
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={g.interval ?? 300}
+                                onChange={(e) =>
+                                  patchGroup(i, {
+                                    interval: Math.max(0, Number(e.target.value) || 0),
+                                  })
+                                }
+                                className="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-xs text-slate-200 outline-none focus:border-sky-500 tabular-nums"
+                              />
+                            </div>
+                            <div className="sm:col-span-3">
+                              <label className="block text-[10px] text-slate-400 mb-1">
+                                容差 (ms)
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={g.tolerance ?? 50}
+                                onChange={(e) =>
+                                  patchGroup(i, {
+                                    tolerance: Math.max(0, Number(e.target.value) || 0),
+                                  })
+                                }
+                                className="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-xs text-slate-200 outline-none focus:border-sky-500 tabular-nums"
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {/* 按需展开的高级白名单过滤（默认收敛，避免 18 个冗余按钮占据全屏） */}
+                        <div className="pt-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShowAdvancedInGroup((prev) => {
+                                const next = new Set(prev);
+                                if (next.has(i)) next.delete(i);
+                                else next.add(i);
+                                return next;
+                              })
+                            }
+                            className="text-[10px] text-slate-400 hover:text-slate-200 inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <span>高级过滤 (协议与国家地区白名单)</span>
+                            {isAdvancedOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+                          </button>
+
+                          {isAdvancedOpen && (
+                            <div className="mt-2 p-2.5 bg-slate-900/60 rounded border border-slate-800/80 space-y-2">
+                              <div>
+                                <span className="block text-[10px] text-slate-500 mb-1">
+                                  协议限定 (留空表示不限)
+                                </span>
+                                <div className="flex flex-wrap gap-1">
+                                  {PROTOCOL_OPTIONS.map((p) => {
+                                    const on = (g.protocols || []).includes(p);
+                                    return (
+                                      <button
+                                        key={p}
+                                        type="button"
+                                        onClick={() =>
+                                          patchGroup(i, {
+                                            protocols: on
+                                              ? (g.protocols || []).filter((x) => x !== p)
+                                              : [...(g.protocols || []), p],
+                                          })
+                                        }
+                                        className={`text-[10px] px-2 py-0.5 rounded border transition cursor-pointer ${
+                                          on
+                                            ? 'bg-sky-500/20 border-sky-500/40 text-sky-300 font-medium'
+                                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                                        }`}
+                                      >
+                                        {p}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <span className="block text-[10px] text-slate-500 mb-1">
+                                  地区限定 (留空表示不限)
+                                </span>
+                                <div className="flex flex-wrap gap-1">
+                                  {REGION_OPTIONS.map((r) => {
+                                    const on = (g.regions || []).includes(r);
+                                    return (
+                                      <button
+                                        key={r}
+                                        type="button"
+                                        onClick={() =>
+                                          patchGroup(i, {
+                                            regions: on
+                                              ? (g.regions || []).filter((x) => x !== r)
+                                              : [...(g.regions || []), r],
+                                          })
+                                        }
+                                        className={`text-[10px] px-1.5 py-0.5 rounded border transition cursor-pointer ${
+                                          on
+                                            ? 'bg-sky-500/20 border-sky-500/40 text-sky-300 font-medium'
+                                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                                        }`}
+                                      >
+                                        {r}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* ==================== 2. 分流规则视图 ==================== */}
+          {activeTab === 'rules' && (
+            <div className="space-y-2 flex flex-col h-full min-h-[460px]">
+              {/* 顶部语法辅助与快捷插入条 */}
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-950/70 p-2.5 rounded-lg border border-slate-800 text-xs">
+                <div className="flex items-center gap-1.5 text-slate-400">
+                  <span className="font-medium text-slate-200">
+                    规则清单 ({parsedRules.length} 行)
+                  </span>
+                  <span className="text-[10px] text-slate-500">自上而下首次命中即生效</span>
                 </div>
-                <input
-                  value={p.url || ''}
-                  onChange={(e) => patchProvider(i, { url: e.target.value })}
-                  placeholder="https://example.com/ruleset.yaml"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-200 outline-none focus:border-sky-500 transition"
+
+                <div className="flex flex-wrap items-center gap-1 text-[11px]">
+                  <span className="text-slate-500 mr-1 text-[10px]">快捷插入:</span>
+                  <button
+                    type="button"
+                    onClick={() => insertRuleSnippet('DOMAIN,dash.yijie.de,选择代理')}
+                    className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 transition"
+                  >
+                    + DOMAIN
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => insertRuleSnippet('DOMAIN-SUFFIX,google.com,选择代理')}
+                    className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 transition"
+                  >
+                    + DOMAIN-SUFFIX
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => insertRuleSnippet('GEOSITE,CN,DIRECT')}
+                    className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 transition"
+                  >
+                    + GEOSITE
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => insertRuleSnippet('GEOIP,CN,DIRECT,no-resolve')}
+                    className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 transition"
+                  >
+                    + GEOIP
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => insertRuleSnippet('RULE-SET,ADBlock,广告拦截')}
+                    className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 transition"
+                  >
+                    + RULE-SET
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => insertRuleSnippet('MATCH,Final')}
+                    className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 transition"
+                  >
+                    + MATCH
+                  </button>
+                </div>
+              </div>
+
+              {/* 沉浸式大规则编辑框 */}
+              <div className="flex-1 relative flex flex-col">
+                <textarea
+                  value={rulesText}
+                  onChange={(e) => setRulesText(e.target.value)}
+                  spellCheck={false}
+                  placeholder={`AND,((DST-PORT,443),(NETWORK,UDP)),REJECT\nDOMAIN,dash.yijie.de,选择代理\nDOMAIN-SUFFIX,google.com,Google\nGEOSITE,CN,DIRECT\nGEOIP,CN,DIRECT\nMATCH,Final`}
+                  className="w-full flex-1 min-h-[420px] bg-slate-950/90 border border-slate-800 rounded-lg p-3.5 text-xs font-mono text-slate-100 outline-none focus:border-sky-500 transition resize-y leading-relaxed"
                 />
               </div>
-            ))}
-            {providers.length > 0 && (
-              <p className="text-[10px] text-slate-500">
-                lazy 保持开启：关闭后客户端启动时会同步拉取，URL 不可达且本地无缓存时整个客户端起不来。
-              </p>
-            )}
-          </div>
 
-          {/* ---- 校验结果 / 保存提示 ---- */}
+              <div className="text-[10px] text-slate-500 flex items-center justify-between px-1">
+                <span>标准格式：类型,载荷,目标组（目标必须与策略组名称或 DIRECT / REJECT 一致）</span>
+                <span>MATCH 为兜底规则，格式为 MATCH,目标组</span>
+              </div>
+            </div>
+          )}
+
+          {/* ==================== 3. 规则集视图 ==================== */}
+          {activeTab === 'providers' && (
+            <div className="space-y-2.5">
+              {providers.length === 0 && (
+                <div className="text-center py-10 bg-slate-950/30 border border-dashed border-slate-800 rounded-xl">
+                  <p className="text-xs text-slate-500">
+                    暂未添加规则集。规则集用于在分流规则中使用 RULE-SET 引用远端订阅规则。
+                  </p>
+                  <button
+                    onClick={() => setProviders([emptyProvider()])}
+                    className="mt-3 px-3 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-medium hover:bg-sky-500 transition inline-flex items-center gap-1"
+                  >
+                    <Plus size={12} /> 添加规则集
+                  </button>
+                </div>
+              )}
+
+              {providers.length > 0 && (
+                <div className="space-y-2">
+                  {providers.map((p, i) => (
+                    <div
+                      key={i}
+                      className="bg-slate-950/50 border border-slate-800 rounded-lg p-2.5 space-y-2"
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                        <div className="sm:col-span-4">
+                          <input
+                            value={p.name}
+                            onChange={(e) => patchProvider(i, { name: e.target.value })}
+                            placeholder="规则集标识（RULE-SET 引用名）"
+                            className="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1 text-xs text-slate-100 outline-none focus:border-sky-500 font-medium"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <select
+                            value={p.behavior || 'classical'}
+                            onChange={(e) =>
+                              patchProvider(i, {
+                                behavior: e.target.value as RuleProviderDef['behavior'],
+                              })
+                            }
+                            className="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-xs text-slate-200 outline-none focus:border-sky-500"
+                          >
+                            <option value="classical">classical</option>
+                            <option value="domain">domain</option>
+                            <option value="ipcidr">ipcidr</option>
+                          </select>
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <select
+                            value={p.format || 'yaml'}
+                            onChange={(e) =>
+                              patchProvider(i, {
+                                format: e.target.value as RuleProviderDef['format'],
+                              })
+                            }
+                            className="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-xs text-slate-200 outline-none focus:border-sky-500"
+                          >
+                            <option value="yaml">yaml</option>
+                            <option value="text">text</option>
+                            <option value="mrs">mrs</option>
+                          </select>
+                        </div>
+
+                        <div className="sm:col-span-3 flex items-center gap-1.5 text-xs text-slate-400">
+                          <label className="flex items-center gap-1.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={p.lazy ?? true}
+                              onChange={(e) => patchProvider(i, { lazy: e.target.checked })}
+                              className="accent-sky-500 w-3.5 h-3.5"
+                            />
+                            <span>懒加载 (lazy)</span>
+                          </label>
+                        </div>
+
+                        <div className="sm:col-span-1 flex justify-end">
+                          <button
+                            onClick={() =>
+                              setProviders((prev) => prev.filter((_, j) => j !== i))
+                            }
+                            title="删除此规则集"
+                            className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition cursor-pointer"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* URL 行 */}
+                      <div>
+                        <input
+                          value={p.url || ''}
+                          onChange={(e) => patchProvider(i, { url: e.target.value })}
+                          placeholder="规则集远端 URL 地址 (如 https://example.com/rules.yaml)"
+                          className="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1 text-xs font-mono text-slate-200 outline-none focus:border-sky-500"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                  <p className="text-[10px] text-slate-500 px-1">
+                    提示：建议保持 lazy 勾选。未启用 lazy 时客户端启动会强制同步拉取远端 URL。
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 校验告警展示 */}
           {savedWithWarnings && (
-            <div className="text-xs text-amber-300 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2">
+            <div className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
               方案已保存，但检测到以下提示（请确认是否符合预期）：
             </div>
           )}
 
           {warnings.length > 0 && (
             <div className="space-y-1">
-              <div className="text-[11px] text-slate-400">提示（{warnings.length}）</div>
-              <div className="max-h-32 overflow-y-auto space-y-1 rounded-lg border border-slate-800 bg-slate-950 px-3 py-2">
+              <div className="text-[11px] text-slate-400">校验提示（{warnings.length}）</div>
+              <div className="max-h-28 overflow-y-auto space-y-1 rounded-lg border border-slate-800 bg-slate-950 px-3 py-2">
                 {warnings.map((w, i) => (
                   <div key={i} className="text-[11px] text-amber-300/90 break-all">
                     • {w}
@@ -538,14 +952,15 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose
           )}
 
           {error && (
-            <div className="text-xs text-rose-300 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 flex items-center gap-2">
+            <div className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2 flex items-center gap-2">
               <AlertCircle size={14} className="text-rose-400 shrink-0" />
               <span>{error}</span>
             </div>
           )}
         </div>
 
-        <div className="px-6 py-3.5 border-t border-slate-800 flex items-center justify-between">
+        {/* 底部按钮栏 */}
+        <div className="px-5 py-3 border-t border-slate-800 flex items-center justify-between bg-slate-900/90">
           <button
             onClick={onClose}
             className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
@@ -559,7 +974,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose
               className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 disabled:opacity-50 transition flex items-center gap-1.5 cursor-pointer"
             >
               {validating ? <Loader2 size={12} className="animate-spin" /> : null}
-              <span>校验</span>
+              <span>校验方案</span>
             </button>
             <button
               onClick={handleSubmit}
