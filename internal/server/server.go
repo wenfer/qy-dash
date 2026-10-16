@@ -151,26 +151,36 @@ func NewServer(
 	// 此处优先按密文读取；对 v2.0.13 及更早版本遗留的明文做原地升级，
 	// 密钥材料保持不变（否则升级会把所有在线用户踢下线）。
 	storedEnc, _ := settingsRepo.GetString(crypto, model.SettingKeyAuthKey)
+	rawKey, _ := settingsRepo.Get(model.SettingKeyAuthKey)
 	switch {
 	case len(storedEnc) == 32:
 		copy(authKey, storedEnc)
-	default:
-		if rawKey, err := settingsRepo.Get(model.SettingKeyAuthKey); err == nil && len(rawKey) == 32 {
-			// 老版本明文：沿用原值并改写为密文，保证既有 Token 继续有效
-			copy(authKey, rawKey)
-			log.Printf("[Auth] 检测到旧版本明文 authKey，已原地升级为加密存储")
-		} else {
-			if _, err := rand.Read(authKey); err != nil {
-				// 熵源不可用时 authKey 将是全零，签发的 Token 可被伪造。
-				// 这种情况必须让服务起不来，而不是带着可预测密钥继续运行。
-				panic(fmt.Sprintf("[Auth] 生成 authKey 失败，服务无法安全启动: %v", err))
-			}
+	case len(rawKey) == 0:
+		// 全新部署：尚无 authKey 记录，生成新随机密钥并加密持久化
+		if _, err := rand.Read(authKey); err != nil {
+			// 熵源不可用时 authKey 将是全零，签发的 Token 可被伪造。
+			// 这种情况必须让服务起不来，而不是带着可预测密钥继续运行。
+			panic(fmt.Sprintf("[Auth] 生成 authKey 失败，服务无法安全启动: %v", err))
 		}
 		if err := settingsRepo.SetString(crypto, model.SettingKeyAuthKey, string(authKey)); err != nil {
 			// 持久化失败会导致重启后 Token 全部失效，但本次运行内存中的 key 仍有效；
 			// 记录告警而不中断启动，避免因存储异常导致面板完全不可访问。
 			log.Printf("[Auth] 警告: authKey 加密持久化失败，重启后需重新登录: %v", err)
 		}
+	case len(rawKey) == 32:
+		// 老版本明文：沿用原值并改写为密文，保证既有 Token 继续有效
+		copy(authKey, rawKey)
+		log.Printf("[Auth] 检测到旧版本明文 authKey，已原地升级为加密存储")
+		if err := settingsRepo.SetString(crypto, model.SettingKeyAuthKey, string(authKey)); err != nil {
+			log.Printf("[Auth] 警告: authKey 加密持久化失败，重启后需重新登录: %v", err)
+		}
+	default:
+		// 纵深防御：数据库中存在已加密的 authKey（例如 60 字节），但当前主密钥解密失败。
+		// 严禁进入生成并覆盖分支，否则会破坏现有密文并造成不可逆的数据损失。
+		panic(fmt.Sprintf(
+			"[Auth] 致命错误：数据库中存在已加密的 authKey（%d 字节），但当前主密钥解密失败。"+
+				"为防止不可逆的数据丢失与密钥覆盖，服务拒绝启动。请检查 master.key 或 SECRET 是否正确。",
+			len(rawKey)))
 	}
 
 	ver := cfg.Version

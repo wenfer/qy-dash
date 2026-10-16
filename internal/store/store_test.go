@@ -16,6 +16,7 @@ func TestStoreFullFlow(t *testing.T) {
 		t.Fatalf("failed to create temp dir: %v", err)
 	}
 	defer os.RemoveAll(tempDir)
+	t.Setenv("HOME", tempDir)
 
 	dbPath := filepath.Join(tempDir, "test.db")
 	db, err := InitDB(dbPath)

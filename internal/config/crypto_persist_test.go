@@ -176,12 +176,49 @@ func TestMasterKeyAlwaysWins(t *testing.T) {
 	}
 }
 
-// TestExplicitSecretSkipsPersistence 是历史用例重写（原断言「指定 SECRET 时不应生成 master.key」）：
-// 在新的主密钥唯一权威模型下，语义变更为：
-// 1. 指定 SECRET 首次启动时，SECRET 作为种子派生密钥并必须持久化落盘到 master.key（不再是跳过持久化）；
-// 2. 写入的 master.key 内容必须严格等于 sha256(SECRET)；
-// 3. 后续即使更换不同的 SECRET，系统也以已落盘的 master.key 为准，旧数据依然可解密（master.key 是唯一权威来源）。
+// TestExplicitSecretSkipsPersistence 确认指定 SECRET 时若无任何可写目录（如只读文件系统），
+// 系统优雅降级为在内存中使用确定性密钥运行（跳过持久化而不硬失败），
+// 区别于无 SECRET（随机密钥）时的硬失败阻断。
 func TestExplicitSecretSkipsPersistence(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("需要非 root 环境才能验证目录写权限")
+	}
+
+	readOnly := filepath.Join(t.TempDir(), "readonly")
+	if err := os.Mkdir(readOnly, 0500); err != nil {
+		t.Fatalf("创建只读目录失败: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(readOnly, 0700) })
+	t.Setenv("HOME", readOnly)
+
+	// 关键断言：有 SECRET 时，写失败不阻断启动，跳过 master.key 持久化在内存中正常工作
+	svc, err := NewCryptoService("readonly-fallback-secret", readOnly)
+	if err != nil {
+		t.Fatalf("指定 SECRET 时即使目录只读也不应硬失败: %v", err)
+	}
+	if svc == nil {
+		t.Fatal("应返回内存中可用的 CryptoService")
+	}
+	if svc.KeyPath() != "" {
+		t.Fatalf("跳过落盘时 KeyPath 应为空，实际: %s", svc.KeyPath())
+	}
+
+	// 密文加解密功能完备
+	enc, err := svc.EncryptString("test-payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dec, err := svc.DecryptString(enc)
+	if err != nil || dec != "test-payload" {
+		t.Fatalf("内存密钥解密失败: %v, got %q", err, dec)
+	}
+}
+
+// TestSecretSeedsMasterKey 确认指定 SECRET 在可写目录下的持久化与权威一致性：
+// 1. 首次部署：由 SECRET 派生密钥并固化为 master.key；
+// 2. 写入的 master.key 内容严格等于 sha256(SECRET)；
+// 3. master.key 建立后成为唯一权威来源。
+func TestSecretSeedsMasterKey(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", t.TempDir())
 
@@ -204,7 +241,6 @@ func TestExplicitSecretSkipsPersistence(t *testing.T) {
 		t.Fatalf("master.key 内容应为 sha256(SECRET)，实际不匹配")
 	}
 
-	// 加密一段数据
 	enc, err := c.EncryptString("secret-payload")
 	if err != nil {
 		t.Fatal(err)
@@ -221,9 +257,29 @@ func TestExplicitSecretSkipsPersistence(t *testing.T) {
 	}
 }
 
-// TestSecretSeedsMasterKey 确认相同 SECRET 在多次初始化时的一致性
-func TestSecretSeedsMasterKey(t *testing.T) {
-	TestExplicitSecretSkipsPersistence(t)
+// TestSecretMatchingMasterKeyProducesNoConflict 验证推荐部署方式（docker-compose 稳态部署）：
+// 当 master.key 内容恰等于 sha256(SECRET) 时，二者一致，不得标记冲突（避免产生告警疲劳）。
+func TestSecretMatchingMasterKeyProducesNoConflict(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HOME", t.TempDir())
+
+	// 首次创建
+	c1, err := NewCryptoService("matching-secret", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c1.HasConflict() {
+		t.Fatal("初次创建不应有冲突")
+	}
+
+	// 二次启动，带相同 SECRET
+	c2, err := NewCryptoService("matching-secret", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c2.HasConflict() {
+		t.Fatal("SECRET 与 master.key 一致时不应标记冲突（避免每次启动都报警）")
+	}
 }
 
 // TestSecretDeterministicAcrossDirs 确认 SECRET 是确定性种子：

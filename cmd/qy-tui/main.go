@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"qy-xray/internal/config"
+	"qy-xray/internal/model"
 	"qy-xray/internal/store"
 	"qy-xray/internal/tui"
 
@@ -46,6 +47,12 @@ func main() {
 	serverRepo := store.NewServerRepository(db)
 	nodeRepo := store.NewNodeRepository(db)
 	settingsRepo := store.NewSettingsRepository(db)
+
+	rawAuthKey, _ := settingsRepo.Get(model.SettingKeyAuthKey)
+	if err := crypto.ReconcileWithAuthKey(rawAuthKey); err != nil {
+		fmt.Fprintf(os.Stderr, "\n❌ %v\n\n", err)
+		os.Exit(1)
+	}
 
 	// 3. Initialize TUI Model
 	app := tui.NewAppModel(serverRepo, nodeRepo, settingsRepo, crypto)

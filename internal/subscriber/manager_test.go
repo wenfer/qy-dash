@@ -41,6 +41,7 @@ func newMgrFixture(t *testing.T) *mgrFixture {
 		t.Fatalf("创建临时目录失败: %v", err)
 	}
 	t.Cleanup(func() { os.RemoveAll(tempDir) })
+	t.Setenv("HOME", tempDir)
 
 	db, err := store.InitDB(filepath.Join(tempDir, "test.db"))
 	if err != nil {

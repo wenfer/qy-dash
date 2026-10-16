@@ -16,6 +16,7 @@ import (
 )
 
 func setupAgentTestServer(t *testing.T) (*Server, *store.ServerRepository) {
+	t.Setenv("HOME", t.TempDir())
 	db, err := store.InitDB(":memory:")
 	if err != nil {
 		t.Fatalf("InitDB failed: %v", err)

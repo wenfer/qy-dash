@@ -21,6 +21,7 @@ func newTestManager(t *testing.T) (*Manager, *store.ServerRepository, *store.Nod
 		t.Fatalf("创建临时目录失败: %v", err)
 	}
 	t.Cleanup(func() { os.RemoveAll(tempDir) })
+	t.Setenv("HOME", tempDir)
 
 	db, err := store.InitDB(filepath.Join(tempDir, "test.db"))
 	if err != nil {

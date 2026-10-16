@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -34,6 +35,7 @@ func setupTestServer(t *testing.T) (*Server, func()) {
 	if err != nil {
 		t.Fatalf("failed to create temp dir: %v", err)
 	}
+	t.Setenv("HOME", tempDir)
 
 	dbPath := filepath.Join(tempDir, "test.db")
 	db, err := store.InitDB(dbPath)
@@ -863,4 +865,75 @@ func TestGzipMiddleware(t *testing.T) {
 	if !strings.Contains(wWeb.Header().Get("Cache-Control"), "no-cache") {
 		t.Fatalf("expected Cache-Control: no-cache, got %s", wWeb.Header().Get("Cache-Control"))
 	}
+}
+
+// TestServerRefusesToStartWhenAuthKeyCannotBeDecrypted 锁定 P1 的核心纵深防御：
+// 当数据库中已存在加密存储的 authKey，但传入的 crypto 密钥无法解密时，
+// 服务必须 panic 拒绝启动，绝对不得进入「重新生成并覆盖」分支，否则会导致数据被写掉。
+func TestServerRefusesToStartWhenAuthKeyCannotBeDecrypted(t *testing.T) {
+	tempDir := t.TempDir()
+	t.Setenv("HOME", tempDir)
+
+	dbPath := filepath.Join(tempDir, "test.db")
+	db, err := store.InitDB(dbPath)
+	if err != nil {
+		t.Fatalf("failed to init db: %v", err)
+	}
+	defer db.Close()
+
+	// 用合法密钥 A 初始化并存入一个 32 字节 authKey
+	cryptoA, err := config.NewCryptoService("secret-A", tempDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serverRepo := store.NewServerRepository(db)
+	nodeRepo := store.NewNodeRepository(db)
+	settingsRepo := store.NewSettingsRepository(db)
+
+	originalAuthKey := "12345678901234567890123456789012"
+	if err := settingsRepo.SetString(cryptoA, model.SettingKeyAuthKey, originalAuthKey); err != nil {
+		t.Fatal(err)
+	}
+
+	rawEncBefore, err := settingsRepo.Get(model.SettingKeyAuthKey)
+	if err != nil || len(rawEncBefore) != 60 { // 12 nonce + 32 ciphertext + 16 tag = 60
+		t.Fatalf("authKey 密文应为 60 字节，实际 len=%d, err=%v", len(rawEncBefore), err)
+	}
+
+	// 换用错误密钥 B 尝试启动 Server
+	cryptoB, err := config.NewCryptoService("secret-B", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	probeMgr := probe.NewManager(serverRepo, nodeRepo, cryptoB, 10*time.Second)
+
+	defer func() {
+		r := recover()
+		if r == nil {
+			t.Fatal("当 authKey 无法解密时，NewServer 必须 panic 阻断启动，却正常退出了！")
+		}
+		errMsg := fmt.Sprint(r)
+		if !strings.Contains(errMsg, "解密失败") && !strings.Contains(errMsg, "无法解密") {
+			t.Fatalf("panic 提示信息未包含解密失败说明: %s", errMsg)
+		}
+
+		// 最关键断言：数据库中的密文绝对没有被覆写！
+		rawEncAfter, err := settingsRepo.Get(model.SettingKeyAuthKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(rawEncBefore, rawEncAfter) {
+			t.Fatal("严重事故复现：authKey 密文已被新生成的随机 key 覆写，导致原凭据永久丢失！")
+		}
+	}()
+
+	_ = NewServer(
+		Config{ListenAddr: ":2026"},
+		db,
+		serverRepo,
+		nodeRepo,
+		settingsRepo,
+		cryptoB,
+		probeMgr,
+	)
 }

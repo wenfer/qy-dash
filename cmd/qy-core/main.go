@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"qy-xray/internal/config"
+	"qy-xray/internal/model"
 	"qy-xray/internal/probe"
 	"qy-xray/internal/server"
 	"qy-xray/internal/store"
@@ -98,18 +99,6 @@ func main() {
 		os.Exit(1)
 	}
 
-	// SECRET 被忽略这一事实必须进 stderr：NewCryptoService 内部只走 log，
-	// 而运维排查密钥问题时第一眼看的通常是 docker logs 首屏。
-	// master.key 已是唯一权威来源——这是防止密钥来源被静默切换的既定设计。
-	if *secret != "" {
-		mk := filepath.Join(filepath.Dir(*dbPath), "master.key")
-		if data, rerr := os.ReadFile(mk); rerr == nil && len(data) == 32 {
-			fmt.Fprintf(os.Stderr,
-				"\n⚠️  SECRET 已被忽略：master.key (%s) 已存在，为唯一权威密钥来源。\n"+
-					"   这是预期行为，可确保密钥不会被静默切换。\n\n", mk)
-		}
-	}
-
 	// 2. Initialize Database
 	db, err := store.InitDB(*dbPath)
 	if err != nil {
@@ -121,6 +110,14 @@ func main() {
 	serverRepo := store.NewServerRepository(db)
 	nodeRepo := store.NewNodeRepository(db)
 	settingsRepo := store.NewSettingsRepository(db)
+
+	// 密钥自检与调和：检验 master.key 与 SECRET 是否一致，
+	// 若存在冲突则以数据库中既有 authKey 的解密结果为准，自动纠正旧版本过期残留或阻止非法启动。
+	rawAuthKey, _ := settingsRepo.Get(model.SettingKeyAuthKey)
+	if err := crypto.ReconcileWithAuthKey(rawAuthKey); err != nil {
+		fmt.Fprintf(os.Stderr, "\n❌ %v\n\n", err)
+		os.Exit(1)
+	}
 
 	// 3. Initialize Probe Manager
 	ctx, cancel := context.WithCancel(context.Background())

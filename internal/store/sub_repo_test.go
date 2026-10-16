@@ -18,6 +18,7 @@ func newSubTestDB(t *testing.T) (*sql.DB, *config.CryptoService) {
 		t.Fatalf("failed to create temp dir: %v", err)
 	}
 	t.Cleanup(func() { os.RemoveAll(tempDir) })
+	t.Setenv("HOME", tempDir)
 
 	db, err := InitDB(filepath.Join(tempDir, "test.db"))
 	if err != nil {
@@ -393,6 +394,7 @@ func TestSubSchemaMigrationFromLegacy(t *testing.T) {
 		t.Fatalf("创建临时目录失败: %v", err)
 	}
 	defer os.RemoveAll(tempDir)
+	t.Setenv("HOME", tempDir)
 
 	dbPath := filepath.Join(tempDir, "legacy.db")
 	db, err := InitDB(dbPath)
