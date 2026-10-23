@@ -9,6 +9,8 @@ import {
   formatArch,
   shortNetworkType,
   getServerIPs,
+  isServerOnline,
+  getLastReportInfo,
 } from '../utils/format';
 import { flagWithFallback } from '../utils/geo';
 import {
@@ -22,6 +24,7 @@ import {
   Trash2,
   Copy,
   Check,
+  WifiOff,
 } from 'lucide-react';
 
 interface ServerTableProps {
@@ -90,7 +93,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
               <th className="py-2 px-3">节点</th>
               <th className="py-2 px-3">主机地址</th>
               <th className="py-2 px-3">系统</th>
-              <th className="py-2 px-3">延迟</th>
+              <th className="py-2 px-3">状态 / 延迟</th>
               <th className="py-2 px-3">CPU</th>
               <th className="py-2 px-3">内存</th>
               <th className="py-2 px-3">带宽 ↑/↓</th>
@@ -101,7 +104,8 @@ export const ServerTable: React.FC<ServerTableProps> = ({
           <tbody className="divide-y divide-slate-800/50">
             {items.map((item) => {
               const { server: s, stats, node } = item;
-              const isOnline = (stats?.ssh_reachable ?? false) || s.status === 'online';
+              const isOnline = isServerOnline(s, stats);
+              const lastReport = getLastReportInfo(s, stats);
               const latencyBadge = getLatencyBadge(stats?.ping_latency_ms ?? -1, isOnline);
               const netLabel = formatNetworkType(s.network_type, s.nat_port_range);
               const netShort = shortNetworkType(s.network_type);
@@ -111,12 +115,19 @@ export const ServerTable: React.FC<ServerTableProps> = ({
               const canUpgrade = isAgentUpgradable(APP_VERSION, stats?.agent_version);
 
               return (
-                <tr key={s.id} className="hover:bg-slate-800/35 transition-colors">
-                  <td className="py-2 px-3 font-bold text-white">
+                <tr
+                  key={s.id}
+                  className={`transition-colors ${
+                    isOnline
+                      ? 'hover:bg-slate-800/35'
+                      : 'bg-rose-950/15 hover:bg-rose-950/25 border-l-2 border-rose-500/70 text-slate-400'
+                  }`}
+                >
+                  <td className={`py-2 px-3 font-bold ${isOnline ? 'text-white' : 'text-slate-200'}`}>
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span
                         className={`w-2 h-2 rounded-full shrink-0 ${
-                          isOnline ? 'bg-emerald-400' : 'bg-rose-500'
+                          isOnline ? 'bg-emerald-400 shadow-sm shadow-emerald-500/50' : 'bg-rose-500'
                         }`}
                       />
                       <span className="truncate max-w-[110px]" title={s.name}>
@@ -131,6 +142,15 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                       >
                         {flagWithFallback(s.country_code)}
                       </span>
+                      {!isOnline && (
+                        <span
+                          className="shrink-0 px-1 py-0.2 rounded text-[9px] font-semibold bg-rose-500/20 text-rose-400 border border-rose-500/40 inline-flex items-center gap-0.5"
+                          title={`主机已离线，最后上报: ${lastReport.full}`}
+                        >
+                          <WifiOff size={9} />
+                          <span>离线</span>
+                        </span>
+                      )}
                       <span
                         className="shrink-0 px-1 py-0.5 rounded text-[9px] font-medium bg-slate-800/80 text-slate-400 border border-slate-700/60"
                         title={`网络栈：${netLabel}`}
@@ -222,32 +242,48 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   </td>
 
                   <td className="py-2 px-3">
-                    <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-mono border ${latencyBadge.className}`}
-                    >
-                      {latencyBadge.text}
-                    </span>
+                    {isOnline ? (
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-mono border ${latencyBadge.className}`}
+                        title={`心跳正常 (上报: ${lastReport.relative})`}
+                      >
+                        {latencyBadge.text}
+                      </span>
+                    ) : (
+                      <div className="space-y-0.5">
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-mono border bg-rose-950/50 text-rose-400 border-rose-800/60 inline-flex items-center gap-1 font-semibold">
+                          <WifiOff size={10} />
+                          <span>离线</span>
+                        </span>
+                        <div
+                          className="text-[10px] text-rose-400/90 font-mono whitespace-nowrap"
+                          title={`离线前最后上报时间: ${lastReport.full}`}
+                        >
+                          {lastReport.relative}
+                        </div>
+                      </div>
+                    )}
                   </td>
 
                   <td className="py-2 px-3">
-                    <span className="text-slate-200 font-mono tabular-nums">
+                    <span className={`font-mono tabular-nums ${isOnline ? 'text-slate-200' : 'text-slate-500'}`}>
                       {(stats?.cpu_percent ?? 0).toFixed(1)}%
                     </span>
                   </td>
 
                   <td className="py-2 px-3">
-                    <span className="text-slate-200 font-mono tabular-nums">
+                    <span className={`font-mono tabular-nums ${isOnline ? 'text-slate-200' : 'text-slate-500'}`}>
                       {(stats?.mem_percent ?? 0).toFixed(1)}%
                     </span>
                   </td>
 
                   <td className="py-2 px-3 font-mono tabular-nums text-slate-300">
-                    <span className="text-emerald-400">
-                      ↑{formatSpeed(stats?.net_upload_speed ?? 0)}
+                    <span className={isOnline ? "text-emerald-400" : "text-slate-500"}>
+                      ↑{formatSpeed(isOnline ? (stats?.net_upload_speed ?? 0) : 0)}
                     </span>
                     <span className="mx-1 text-slate-600">/</span>
-                    <span className="text-sky-400">
-                      ↓{formatSpeed(stats?.net_download_speed ?? 0)}
+                    <span className={isOnline ? "text-sky-400" : "text-slate-500"}>
+                      ↓{formatSpeed(isOnline ? (stats?.net_download_speed ?? 0) : 0)}
                     </span>
                   </td>
 
@@ -280,10 +316,11 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                       {/* 终端 */}
                       <button
                         onClick={() => onOpenTTY(item)}
-                        className="p-1.5 text-slate-300 hover:text-emerald-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
-                        title="打开终端"
+                        disabled={!isOnline}
+                        className="p-1.5 text-slate-300 hover:text-emerald-400 rounded-lg hover:bg-slate-800 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-slate-300 disabled:hover:bg-transparent"
+                        title={isOnline ? "打开终端" : "主机已离线，无法建立终端连接"}
                       >
-                        <SquareTerminal size={14} />
+                        <SquareTerminal size={14} className={isOnline ? "" : "text-slate-600"} />
                       </button>
 
                       {/* xray 启停：无节点时为部署 */}

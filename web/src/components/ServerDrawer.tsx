@@ -24,8 +24,10 @@ import {
   FileText,
   Zap,
   SlidersHorizontal,
+  WifiOff,
+  Clock,
 } from 'lucide-react';
-import { formatBytes, formatUptime } from '../utils/format';
+import { formatBytes, formatUptime, isServerOnline, getLastReportInfo } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
 
 interface ServerDrawerProps {
@@ -83,7 +85,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   if (!isOpen || !item) return null;
 
   const { server: s, node, stats } = item;
-  const isOnline = (stats?.ssh_reachable ?? false) || s.status === 'online';
+  const isOnline = isServerOnline(s, stats);
+  const lastReport = getLastReportInfo(s, stats);
   const canUpgrade = isAgentUpgradable(APP_VERSION, stats?.agent_version);
 
   const handleCopy = (key: string, text: string) => {
@@ -111,15 +114,29 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               <div className="flex items-center space-x-2.5">
                 <span
                   className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                    isOnline ? 'bg-emerald-400' : 'bg-rose-500'
+                    isOnline ? 'bg-emerald-400 shadow-sm shadow-emerald-500/50' : 'bg-rose-500'
                   }`}
                 />
                 <h2 className="text-xl font-semibold text-white tracking-tight truncate" title={s.name}>
                   {s.name}
                 </h2>
+                <span
+                  className={`text-[10px] font-semibold px-2 py-0.5 rounded border inline-flex items-center gap-1 ${
+                    isOnline
+                      ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                      : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                  }`}
+                >
+                  {!isOnline && <WifiOff size={10} />}
+                  <span>{isOnline ? '在线' : '离线'}</span>
+                </span>
               </div>
-              <p className="text-xs text-slate-400 mt-1 font-mono truncate">
-                {s.host} &bull; 架构: {stats?.arch || 'Linux'}
+              <p className="text-xs text-slate-400 mt-1 font-mono truncate flex items-center gap-1.5">
+                <span>{s.host}</span>
+                <span>&bull;</span>
+                <span>架构: {stats?.arch || 'Linux'}</span>
+                <span>&bull;</span>
+                <span title={`完整时间: ${lastReport.full}`}>最后上报: {lastReport.relative}</span>
               </p>
             </div>
             <button
@@ -489,8 +506,11 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       v{stats?.agent_version || '--'}
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">
-                    运行时间: {formatUptime(stats?.uptime_seconds ?? 0)}
+                  <div className="text-[11px] text-slate-400 mt-1 space-y-0.5">
+                    <div>运行时间: {formatUptime(stats?.uptime_seconds ?? 0)}</div>
+                    <div className="text-slate-500" title={`最后上报时间: ${lastReport.full}`}>
+                      最后上报: <span className="text-slate-300 font-mono">{lastReport.full}</span> ({lastReport.relative})
+                    </div>
                   </div>
                 </div>
                 <div className="flex items-center space-x-2 shrink-0">

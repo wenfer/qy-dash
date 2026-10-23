@@ -4,15 +4,16 @@
 
 @layer base {
   body {
-    @apply bg-slate-950 text-slate-100 font-sans antialiased;
+    background: #0d1322 radial-gradient(ellipse 90% 50% at 50% -10%, #1c2a47 0%, #11182a 60%, #0d1322 100%) fixed;
+    @apply text-slate-100 font-sans antialiased min-h-screen;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   ::selection {
-    background-color: rgba(56, 189, 248, 0.25);
-    color: #7dd3fc;
+    background-color: rgba(56, 189, 248, 0.3);
+    color: #bae6fd;
   }
 }
 
@@ -22,18 +23,18 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #090d16;
+  background: #0d1322;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: #22314e;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #394f79;
 }
 
 .terminal-scroll {
-  scrollbar-color: #334155 #000000;
+  scrollbar-color: #394f79 #0d1322;
   scrollbar-width: thin;
 }
 

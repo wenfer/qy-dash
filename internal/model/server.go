@@ -50,6 +50,7 @@ type Server struct {
 
 	Status        ServerStatus `json:"status"`          // online / offline / unknown
 	PingLatencyMs int64        `json:"ping_latency_ms"` // Latency in ms (-1 if unreachable)
+	LastReportedAt *time.Time  `json:"last_reported_at,omitempty"` // 最后上报/心跳时间
 	CreatedAt     time.Time    `json:"created_at"`
 	UpdatedAt     time.Time    `json:"updated_at"`
 }

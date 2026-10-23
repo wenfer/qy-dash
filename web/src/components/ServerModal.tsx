@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Server, NetworkType, AgentInstallInfo } from '../types';
 import { X, Copy, Check, Terminal, Radio, AlertCircle } from 'lucide-react';
 import { apiFetch } from '../utils/api';
+import { formatDateTime, formatRelativeTime } from '../utils/format';
 
 interface ServerModalProps {
   isOpen: boolean;
@@ -325,6 +326,20 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               </label>
               <div className="w-full bg-slate-950/70 border border-slate-800/80 rounded-lg px-3 py-2 text-slate-400 font-mono select-all">
                 {initialServer.host}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-slate-300 font-medium mb-1">
+                最后上报时间 <span className="text-slate-500 font-normal">(心跳监测)</span>
+              </label>
+              <div className="w-full bg-slate-950/70 border border-slate-800/80 rounded-lg px-3 py-2 text-slate-300 font-mono text-xs flex items-center justify-between">
+                <span>{initialServer.last_reported_at ? formatDateTime(initialServer.last_reported_at) : '从未上报'}</span>
+                {initialServer.last_reported_at && (
+                  <span className="text-slate-400 text-[11px]">
+                    ({formatRelativeTime(initialServer.last_reported_at)})
+                  </span>
+                )}
               </div>
             </div>
 

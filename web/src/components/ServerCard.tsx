@@ -8,6 +8,8 @@ import {
   getLatencyBadge,
   formatNetworkType,
   getServerIPs,
+  isServerOnline,
+  getLastReportInfo,
 } from '../utils/format';
 import { flagWithFallback } from '../utils/geo';
 import {
@@ -25,6 +27,8 @@ import {
   SlidersHorizontal,
   FileText,
   Zap,
+  WifiOff,
+  Clock,
 } from 'lucide-react';
 
 interface ServerCardProps {
@@ -66,7 +70,8 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   purgingId,
 }) => {
   const { server: s, stats, node } = item;
-  const isOnline = (stats?.ssh_reachable ?? false) || s.status === 'online';
+  const isOnline = isServerOnline(s, stats);
+  const lastReport = getLastReportInfo(s, stats);
   const latencyBadge = getLatencyBadge(stats?.ping_latency_ms ?? -1, isOnline);
   const ips = getServerIPs(s);
   const canUpgrade = isAgentUpgradable(APP_VERSION, stats?.agent_version);
@@ -96,17 +101,28 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   const netTypeLabel = formatNetworkType(s.network_type, s.nat_port_range);
 
   return (
-    <div className="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl p-3.5 flex flex-col justify-between transition-colors duration-150 group">
+    <div
+      className={`rounded-xl p-3.5 flex flex-col justify-between transition-all duration-150 group relative shadow-sm ${
+        isOnline
+          ? 'bg-slate-900/90 border border-slate-800 hover:border-slate-700/90 hover:shadow-md'
+          : 'bg-slate-900/80 border border-rose-900/60 hover:border-rose-800/80 shadow-rose-950/20'
+      }`}
+    >
       <div>
         {/* Top Header: Name, Status Indicator, Badges & Host Actions */}
         <div className="flex items-start justify-between mb-2">
-          <div className="flex items-center space-x-2.5 min-w-0">
+          <div className="flex items-center space-x-2 min-w-0">
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
-                isOnline ? 'bg-emerald-400' : 'bg-rose-500'
+                isOnline ? 'bg-emerald-400 shadow-sm shadow-emerald-500/50' : 'bg-rose-500'
               }`}
             />
-            <h3 className="font-bold text-white text-base tracking-tight truncate" title={s.name}>
+            <h3
+              className={`font-bold text-base tracking-tight truncate ${
+                isOnline ? 'text-white' : 'text-slate-200'
+              }`}
+              title={s.name}
+            >
               {s.name}
             </h3>
             {/* 国旗：纯装饰，故对读屏隐藏，把等价文本放进 title。
@@ -118,6 +134,15 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             >
               {flagWithFallback(s.country_code)}
             </span>
+            {!isOnline && (
+              <span
+                className="inline-flex items-center space-x-1 text-[10px] font-semibold px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-400 border border-rose-500/30 shrink-0"
+                title={`主机已离线，最后上报时间: ${lastReport.full}`}
+              >
+                <WifiOff size={10} />
+                <span>离线</span>
+              </span>
+            )}
           </div>
 
           <div className="flex items-center space-x-1.5 shrink-0">
@@ -127,7 +152,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               {latencyBadge.text}
             </span>
             <span
-              className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-800/90 text-slate-300 border border-slate-700/70"
+              className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-850 text-slate-300 border border-slate-750"
               title={`网络类型: ${s.network_type}`}
             >
               {netTypeLabel}
@@ -165,13 +190,30 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           </div>
         </div>
 
+        {/* 离线状态明显提示与最后上报时间横幅 */}
+        {!isOnline && (
+          <div className="bg-rose-950/35 border border-rose-900/50 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-xs text-rose-300 mb-2.5">
+            <div className="flex items-center space-x-1.5 min-w-0">
+              <WifiOff size={13} className="text-rose-400 shrink-0" />
+              <span className="font-semibold text-rose-300">主机已失联</span>
+            </div>
+            <div
+              className="text-[11px] text-rose-300/80 font-mono flex items-center space-x-1 shrink-0 ml-2"
+              title={`离线前最后上报时间: ${lastReport.full}`}
+            >
+              <Clock size={11} className="text-rose-400/80 shrink-0" />
+              <span>最后上报: {lastReport.relative}</span>
+            </div>
+          </div>
+        )}
+
         {/* Network Addresses Block (IPv4 & IPv6 with individual copy buttons) */}
-        <div className="bg-slate-950/70 rounded-lg p-2 border border-slate-800/70 mb-2.5 space-y-1">
+        <div className="bg-slate-950/40 rounded-lg p-2.5 border border-slate-800/70 mb-2.5 space-y-1.5">
           {/* IPv4 Display & Copy */}
           {ips.ipv4 && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-2 min-w-0">
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded font-semibold bg-slate-800 text-slate-300 border border-slate-700/80 shrink-0">
+                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded font-semibold bg-slate-800 text-sky-300 border border-slate-700/80 shrink-0">
                   IPv4
                 </span>
                 <span className="font-mono text-slate-200 truncate select-all" title={ips.ipv4}>
@@ -181,7 +223,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <button
                 type="button"
                 onClick={(e) => handleCopy(e, 'ipv4', ips.ipv4)}
-                className="ml-1.5 p-1 rounded text-slate-500 hover:text-white hover:bg-slate-800 transition shrink-0 cursor-pointer"
+                className="ml-1.5 p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0 cursor-pointer"
                 title="复制 IPv4 地址"
               >
                 {copiedField === 'ipv4' ? (
@@ -197,7 +239,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.ipv6 && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-2 min-w-0">
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded font-semibold bg-slate-800 text-slate-300 border border-slate-700/80 shrink-0">
+                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded font-semibold bg-slate-800 text-emerald-300 border border-slate-700/80 shrink-0">
                   IPv6
                 </span>
                 <span className="font-mono text-slate-200 truncate select-all text-[11px]" title={ips.ipv6}>
@@ -207,7 +249,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <button
                 type="button"
                 onClick={(e) => handleCopy(e, 'ipv6', ips.ipv6)}
-                className="ml-1.5 p-1 rounded text-slate-500 hover:text-white hover:bg-slate-800 transition shrink-0 cursor-pointer"
+                className="ml-1.5 p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0 cursor-pointer"
                 title="复制 IPv6 地址"
               >
                 {copiedField === 'ipv6' ? (
@@ -223,7 +265,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.domain && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-2 min-w-0">
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded font-semibold bg-slate-800 text-slate-400 border border-slate-700 shrink-0">
+                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded font-semibold bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
                   域名
                 </span>
                 <span className="font-mono text-slate-200 truncate select-all" title={ips.domain}>
@@ -233,7 +275,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <button
                 type="button"
                 onClick={(e) => handleCopy(e, 'domain', ips.domain)}
-                className="ml-1.5 p-1 rounded text-slate-500 hover:text-white hover:bg-slate-800 transition shrink-0 cursor-pointer"
+                className="ml-1.5 p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0 cursor-pointer"
                 title="复制域名"
               >
                 {copiedField === 'domain' ? (
@@ -246,8 +288,8 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           )}
 
           {/* Hardware Specs & Uptime Row */}
-          <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 mt-0.5 border-t border-slate-800/50">
-            <span className="truncate max-w-[200px]" title={stats?.cpu_model ? `${stats.cpu_model} (${stats.cpu_cores}C)` : stats?.os || 'Linux'}>
+          <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 mt-0.5 border-t border-slate-800/60">
+            <span className="truncate max-w-[180px]" title={stats?.cpu_model ? `${stats.cpu_model} (${stats.cpu_cores}C)` : stats?.os || 'Linux'}>
               {stats?.os ? `${stats.os} (${stats.arch})` : 'Linux'} • {stats?.cpu_cores ? `${stats.cpu_cores}核` : ''}
             </span>
             <div className="flex items-center space-x-2 shrink-0">
@@ -255,35 +297,42 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${
                   canUpgrade
                     ? 'bg-slate-800 text-amber-400 border border-slate-700'
-                    : 'bg-slate-800 text-slate-300'
+                    : 'bg-slate-800/90 text-slate-300 border border-slate-750'
                 }`}
                 title={`当前被控端 Agent 运行版本: v${stats?.agent_version || '未知'}${canUpgrade ? ` (可升级至 v${APP_VERSION})` : ''}`}
               >
                 v{stats?.agent_version || '--'}
               </span>
-              <span className="text-slate-500">
-                运行: {formatUptime(stats?.uptime_seconds ?? 0)}
-              </span>
+              {isOnline ? (
+                <span className="text-slate-400" title={`最近一次正常心跳上报: ${lastReport.full}`}>
+                  运行: {formatUptime(stats?.uptime_seconds ?? 0)}
+                </span>
+              ) : (
+                <span className="text-rose-400 font-mono text-[10px]" title={`离线前最后上报: ${lastReport.full}`}>
+                  离线: {lastReport.relative}
+                </span>
+              )}
             </div>
           </div>
         </div>
 
         {/* Resource Telemetry Gauges */}
-        <div className="bg-slate-950/40 rounded-lg p-2 border border-slate-800/50 space-y-1.5 mb-2.5">
+        <div className={`bg-slate-950/35 rounded-lg p-2.5 border border-slate-800/60 space-y-2 mb-2.5 ${isOnline ? '' : 'opacity-65'}`}>
           {/* CPU Gauge */}
           <div>
-            <div className="flex justify-between text-[11px] mb-0.5">
-              <span className="text-slate-400 flex items-center space-x-1">
-                <Cpu size={11} className="text-sky-400" />
+            <div className="flex justify-between text-[11px] mb-1">
+              <span className="text-slate-300 flex items-center space-x-1">
+                <Cpu size={11} className={isOnline ? "text-sky-400" : "text-slate-500"} />
                 <span>CPU 使用率</span>
+                {!isOnline && <span className="text-[10px] text-rose-400/80 font-mono">(已暂停采集)</span>}
               </span>
               <span className="font-mono text-slate-200 tabular-nums">
                 {cpuPercent.toFixed(1)}%
               </span>
             </div>
-            <div className="w-full bg-slate-800 rounded-sm h-1 overflow-hidden">
+            <div className="w-full bg-slate-800/90 rounded-sm h-1.5 overflow-hidden">
               <div
-                className={`h-1 rounded-sm transition-[width] duration-150 ease-out ${cpuBarColor}`}
+                className={`h-1.5 rounded-sm transition-[width] duration-150 ease-out ${isOnline ? cpuBarColor : 'bg-slate-600'}`}
                 style={{ width: `${Math.min(100, Math.max(0, cpuPercent))}%` }}
               />
             </div>
@@ -291,9 +340,9 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
           {/* Memory Gauge */}
           <div>
-            <div className="flex justify-between text-[11px] mb-0.5">
-              <span className="text-slate-400 flex items-center space-x-1">
-                <Layers size={11} className="text-emerald-400" />
+            <div className="flex justify-between text-[11px] mb-1">
+              <span className="text-slate-300 flex items-center space-x-1">
+                <Layers size={11} className={isOnline ? "text-emerald-400" : "text-slate-500"} />
                 <span>
                   内存 ({formatBytes(stats?.mem_used ?? 0)} / {formatBytes(stats?.mem_total ?? 0)})
                 </span>
@@ -302,9 +351,9 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 {(stats?.mem_percent ?? 0).toFixed(1)}%
               </span>
             </div>
-            <div className="w-full bg-slate-800 rounded-sm h-1 overflow-hidden">
+            <div className="w-full bg-slate-800/90 rounded-sm h-1.5 overflow-hidden">
               <div
-                className={`h-1 rounded-sm transition-[width] duration-150 ease-out ${memBarColor}`}
+                className={`h-1.5 rounded-sm transition-[width] duration-150 ease-out ${isOnline ? memBarColor : 'bg-slate-600'}`}
                 style={{ width: `${Math.min(100, Math.max(0, stats?.mem_percent ?? 0))}%` }}
               />
             </div>
@@ -312,8 +361,8 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
           {/* Disk Gauge */}
           <div>
-            <div className="flex justify-between text-[11px] mb-0.5">
-              <span className="text-slate-400 flex items-center space-x-1">
+            <div className="flex justify-between text-[11px] mb-1">
+              <span className="text-slate-300 flex items-center space-x-1">
                 <HardDrive size={11} className="text-slate-400" />
                 <span>
                   磁盘 ({formatBytes(stats?.disk_used ?? 0)} / {formatBytes(stats?.disk_total ?? 0)})
@@ -323,9 +372,9 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 {(stats?.disk_percent ?? 0).toFixed(1)}%
               </span>
             </div>
-            <div className="w-full bg-slate-800 rounded-sm h-1 overflow-hidden">
+            <div className="w-full bg-slate-800/90 rounded-sm h-1.5 overflow-hidden">
               <div
-                className={`h-1 rounded-sm transition-[width] duration-150 ease-out ${diskBarColor}`}
+                className={`h-1.5 rounded-sm transition-[width] duration-150 ease-out ${isOnline ? diskBarColor : 'bg-slate-600'}`}
                 style={{ width: `${Math.min(100, Math.max(0, stats?.disk_percent ?? 0))}%` }}
               />
             </div>
@@ -333,23 +382,23 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         </div>
 
         {/* Real-time Network Rates */}
-        <div className="grid grid-cols-2 gap-2 text-xs bg-slate-950/60 p-2 rounded-lg border border-slate-800/60 mb-2.5">
+        <div className={`grid grid-cols-2 gap-2 text-xs bg-slate-950/40 p-2.5 rounded-lg border border-slate-800/60 mb-2.5 ${isOnline ? '' : 'opacity-65'}`}>
           <div>
-            <div className="text-emerald-400 flex items-center text-[11px] font-semibold">
+            <div className={`${isOnline ? 'text-emerald-400' : 'text-slate-500'} flex items-center text-[11px] font-semibold`}>
               <span className="mr-1">↑</span>
-              <span className="font-mono tabular-nums">{formatSpeed(stats?.net_upload_speed ?? 0)}</span>
+              <span className="font-mono tabular-nums">{formatSpeed(isOnline ? (stats?.net_upload_speed ?? 0) : 0)}</span>
             </div>
             <div className="text-[10px] text-slate-400 mt-0.5">
-              总出: <span className="font-mono tabular-nums">{formatBytes(stats?.net_total_sent ?? 0)}</span>
+              总出: <span className="font-mono tabular-nums text-slate-300">{formatBytes(stats?.net_total_sent ?? 0)}</span>
             </div>
           </div>
           <div>
-            <div className="text-sky-400 flex items-center text-[11px] font-semibold">
+            <div className={`${isOnline ? 'text-sky-400' : 'text-slate-500'} flex items-center text-[11px] font-semibold`}>
               <span className="mr-1">↓</span>
-              <span className="font-mono tabular-nums">{formatSpeed(stats?.net_download_speed ?? 0)}</span>
+              <span className="font-mono tabular-nums">{formatSpeed(isOnline ? (stats?.net_download_speed ?? 0) : 0)}</span>
             </div>
             <div className="text-[10px] text-slate-400 mt-0.5">
-              总入: <span className="font-mono tabular-nums">{formatBytes(stats?.net_total_recv ?? 0)}</span>
+              总入: <span className="font-mono tabular-nums text-slate-300">{formatBytes(stats?.net_total_recv ?? 0)}</span>
             </div>
           </div>
         </div>
@@ -361,10 +410,11 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {/* TTY Terminal Trigger */}
           <button
             onClick={() => onOpenTTY(item)}
-            className="px-2.5 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center space-x-1.5 cursor-pointer hover:text-white"
-            title="打开 Web TTY 交互终端"
+            disabled={!isOnline}
+            className="px-2.5 py-1.5 text-xs rounded-lg bg-slate-850 hover:bg-slate-800 text-slate-200 border border-slate-750 hover:border-slate-700 transition flex items-center space-x-1.5 cursor-pointer hover:text-white disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-slate-850 disabled:hover:text-slate-200 shadow-sm"
+            title={isOnline ? "打开 Web TTY 交互终端" : "主机已离线，无法建立交互终端"}
           >
-            <SquareTerminal size={13} className="text-emerald-400" />
+            <SquareTerminal size={13} className={isOnline ? "text-emerald-400" : "text-slate-500"} />
             <span>终端</span>
           </button>
 
@@ -372,7 +422,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {onOpenLogs && (
             <button
               onClick={() => onOpenLogs(item, node ? 'xray' : 'deploy')}
-              className="px-2 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition flex items-center space-x-1 cursor-pointer hover:text-white"
+              className="px-2 py-1.5 text-xs rounded-lg bg-slate-850 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-750 hover:border-slate-700 transition flex items-center space-x-1 cursor-pointer shadow-sm"
               title="查看节点服务与部署日志"
             >
               <FileText size={12} className="text-sky-400" />
@@ -384,10 +434,10 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {node && (
             <button
               onClick={() => (onProbeXray ? onProbeXray(item) : onOpenDrawer(item))}
-              className={`inline-flex items-center space-x-1.5 px-2 py-1 rounded-md text-[11px] font-mono border transition cursor-pointer ${
+              className={`inline-flex items-center space-x-1.5 px-2 py-1 rounded-md text-[11px] font-mono border transition cursor-pointer shadow-sm ${
                 isOnline && node.is_running
-                  ? 'bg-emerald-950/40 text-emerald-300 border-emerald-800/40 hover:bg-emerald-900/60'
-                  : 'bg-slate-800 text-slate-400 border-slate-700 hover:bg-slate-700'
+                  ? 'bg-emerald-950/40 text-emerald-300 border-emerald-800/50 hover:bg-emerald-900/60'
+                  : 'bg-slate-850 text-slate-400 border-slate-750 hover:bg-slate-800'
               }`}
               title={
                 !isOnline
@@ -397,7 +447,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   : 'Xray 服务已停止 - 点击管理'
               }
             >
-              <span className={`w-1.5 h-1.5 rounded-full ${isOnline && node.is_running ? 'bg-emerald-400' : 'bg-slate-500'}`} />
+              <span className={`w-1.5 h-1.5 rounded-full ${isOnline && node.is_running ? 'bg-emerald-400 shadow-sm shadow-emerald-500/50' : 'bg-slate-500'}`} />
               <span>Xray :{node.listen_port}</span>
               <Zap size={11} className="text-sky-400 ml-0.5" />
             </button>
@@ -409,7 +459,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {!node && (
             <button
               onClick={() => onDeploy(item)}
-              className="px-2.5 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 hover:text-sky-300 border border-slate-700 transition flex items-center space-x-1 cursor-pointer font-medium"
+              className="px-2.5 py-1.5 text-xs rounded-lg bg-sky-500 hover:bg-sky-400 text-white shadow-sm shadow-sky-500/20 transition flex items-center space-x-1 cursor-pointer font-medium"
               title="部署 Xray 协议扩展"
             >
               <Plus size={12} />
@@ -419,7 +469,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
           <button
             onClick={() => onOpenDrawer(item)}
-            className="px-3 py-1.5 text-xs rounded-lg bg-sky-950/60 hover:bg-sky-900/80 text-sky-300 hover:text-sky-200 border border-sky-800/60 transition flex items-center space-x-1.5 cursor-pointer font-medium"
+            className="px-3 py-1.5 text-xs rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 hover:text-white border border-sky-500/30 transition flex items-center space-x-1.5 cursor-pointer font-medium shadow-sm"
             title="打开节点扩展与管理抽屉"
           >
             <SlidersHorizontal size={13} className="text-sky-400" />

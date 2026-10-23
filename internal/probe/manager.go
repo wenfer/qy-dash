@@ -19,9 +19,10 @@ type Manager struct {
 	serverRepo *store.ServerRepository
 	nodeRepo   *store.NodeRepository
 	crypto     *config.CryptoService
-	interval   time.Duration
-	statsMap   map[string]*model.ProbeStats // serverID -> ProbeStats
-	listeners  map[BroadcastListener]struct{}
+	interval        time.Duration
+	statsMap        map[string]*model.ProbeStats // serverID -> ProbeStats
+	lastReportedMap map[string]time.Time        // serverID -> LastReportedAt（纯内存维护，避免高频写入 SQLite）
+	listeners       map[BroadcastListener]struct{}
 	listenerMu sync.RWMutex
 	stopChan   chan struct{}
 }
@@ -41,9 +42,10 @@ func NewManager(
 		nodeRepo:   nodeRepo,
 		crypto:     crypto,
 		interval:   interval,
-		statsMap:   make(map[string]*model.ProbeStats),
-		listeners:  make(map[BroadcastListener]struct{}),
-		stopChan:   make(chan struct{}),
+		statsMap:        make(map[string]*model.ProbeStats),
+		lastReportedMap: make(map[string]time.Time),
+		listeners:       make(map[BroadcastListener]struct{}),
+		stopChan:        make(chan struct{}),
 	}
 }
 
@@ -110,8 +112,17 @@ func (m *Manager) pollServer(server *model.Server) {
 			if server.Status != model.ServerStatusOffline {
 				server.Status = model.ServerStatusOffline
 				server.PingLatencyMs = -1
+				if stats != nil {
+					stats.SSHReachable = false
+				}
 				_ = m.serverRepo.UpdateStatus(server.ID, model.ServerStatusOffline, -1)
 				node, _ := m.nodeRepo.GetByServerID(server.ID)
+				m.mu.RLock()
+				if t, ok := m.lastReportedMap[server.ID]; ok && !t.IsZero() {
+					ts := t.UTC()
+					server.LastReportedAt = &ts
+				}
+				m.mu.RUnlock()
 				m.broadcast(&model.ServerWithStats{
 					Server: *server,
 					Stats:  stats,
@@ -137,8 +148,14 @@ func (m *Manager) pollServer(server *model.Server) {
 
 	stats, err := m.collector.Collect(server, rawCred)
 	newStatus := model.ServerStatusOnline
+	now := time.Now().UTC()
 	if err != nil || !stats.SSHReachable {
 		newStatus = model.ServerStatusOffline
+	} else {
+		m.mu.Lock()
+		m.lastReportedMap[server.ID] = now
+		m.mu.Unlock()
+		server.LastReportedAt = &now
 	}
 
 	// Update in-memory cache
@@ -146,8 +163,12 @@ func (m *Manager) pollServer(server *model.Server) {
 	m.statsMap[server.ID] = stats
 	m.mu.Unlock()
 
-	// Update DB latency & status
-	_ = m.serverRepo.UpdateStatus(server.ID, newStatus, stats.PingLatencyMs)
+	// 仅当状态改变时才写入 SQLite，避免高频轮询引起频繁刷盘
+	if server.Status != newStatus {
+		_ = m.serverRepo.UpdateStatus(server.ID, newStatus, stats.PingLatencyMs)
+		server.Status = newStatus
+	}
+	server.PingLatencyMs = stats.PingLatencyMs
 
 	// Fetch node info
 	node, _ := m.nodeRepo.GetByServerID(server.ID)
@@ -170,14 +191,25 @@ func (m *Manager) pollServer(server *model.Server) {
 
 // UpdateAgentStats records metric reports directly from a C/S agent
 func (m *Manager) UpdateAgentStats(server *model.Server, stats *model.ProbeStats) {
+	now := time.Now().UTC()
+	if stats != nil && !stats.Timestamp.IsZero() {
+		now = stats.Timestamp.UTC()
+	}
+
 	m.mu.Lock()
 	m.statsMap[server.ID] = stats
+	m.lastReportedMap[server.ID] = now
 	m.mu.Unlock()
 
-	// Update DB latency & status
-	_ = m.serverRepo.UpdateStatus(server.ID, model.ServerStatusOnline, stats.PingLatencyMs)
-	server.Status = model.ServerStatusOnline
+	// 纯内存维护状态与最后上报时间，避免每次心跳都写入 SQLite 导致磁盘 I/O 暴增
 	server.PingLatencyMs = stats.PingLatencyMs
+	server.LastReportedAt = &now
+
+	// 仅当节点从非在线状态（如刚注册、离线恢复）变更为在线时，才向 SQLite 写一次状态，平稳心跳期间不写 DB
+	if server.Status != model.ServerStatusOnline {
+		_ = m.serverRepo.UpdateStatus(server.ID, model.ServerStatusOnline, stats.PingLatencyMs)
+		server.Status = model.ServerStatusOnline
+	}
 
 	// Update detected IPs if available
 	if stats.HostName != "" && server.Name == "" {
@@ -271,9 +303,21 @@ func (m *Manager) GetAllServersWithStats() ([]*model.ServerWithStats, error) {
 			if stats == nil || time.Since(stats.Timestamp) > 15*time.Second {
 				s.Status = model.ServerStatusOffline
 				s.PingLatencyMs = -1
+				if stats != nil {
+					stats.SSHReachable = false
+				}
 			} else {
 				s.Status = model.ServerStatusOnline
 				s.PingLatencyMs = stats.PingLatencyMs
+				if s.LastReportedAt == nil || stats.Timestamp.After(*s.LastReportedAt) {
+					t := stats.Timestamp.UTC()
+					s.LastReportedAt = &t
+				}
+			}
+		} else {
+			if stats != nil && !stats.SSHReachable {
+				s.Status = model.ServerStatusOffline
+				s.PingLatencyMs = -1
 			}
 		}
 		result = append(result, &model.ServerWithStats{

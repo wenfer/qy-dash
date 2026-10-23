@@ -19,6 +19,7 @@ import { XrayProbeModal } from './components/XrayProbeModal';
 import { ServerDrawer } from './components/ServerDrawer';
 import { ServerLogModal } from './components/ServerLogModal';
 import { APP_VERSION } from './utils/version';
+import { isServerOnline } from './utils/format';
 import { apiFetch, getWsUrl, checkAuth, logout, resolveServerGeo } from './utils/api';
 import {
   Plus,
@@ -243,7 +244,7 @@ export const App: React.FC = () => {
     let xray = 0;
 
     servers.forEach((item) => {
-      const isOnline = (item.stats?.ssh_reachable ?? false) || item.server.status === 'online';
+      const isOnline = isServerOnline(item.server, item.stats);
       if (isOnline) online++;
       if (item.node) xray++;
     });
@@ -251,7 +252,7 @@ export const App: React.FC = () => {
     const offline = servers.length - online;
 
     const filtered = servers.filter((item) => {
-      const isOnline = (item.stats?.ssh_reachable ?? false) || item.server.status === 'online';
+      const isOnline = isServerOnline(item.server, item.stats);
       if (statusFilter === 'online' && !isOnline) return false;
       if (statusFilter === 'offline' && isOnline) return false;
       if (statusFilter === 'xray' && !item.node) return false;

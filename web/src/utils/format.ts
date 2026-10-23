@@ -1,3 +1,5 @@
+import { Server, ProbeStats } from '../types';
+
 export function formatBytes(bytes: number): string {
   if (!bytes || bytes <= 0) return '0 B';
   const k = 1024;
@@ -178,6 +180,105 @@ export function getServerIPs(server?: {
     ipv4,
     ipv6,
     domain: isDomain ? host : '',
+  };
+}
+
+/**
+ * 判断服务器是否在线。
+ * 综合判定：
+ * 1. server.status 必须为 'online'（服务端下发的状态为准，若心跳超时后端会自动置为 offline）。
+ * 2. 如果存在 ProbeStats，需满足 ssh_reachable 为 true 且心跳时间戳在 25 秒内（防止前端停留在历史帧）。
+ */
+export function isServerOnline(server?: Server | null, stats?: ProbeStats | null): boolean {
+  if (!server) return false;
+  if (server.status === 'offline' || server.status === 'unreachable') return false;
+  if (stats) {
+    if (stats.ssh_reachable === false) return false;
+    if (stats.timestamp) {
+      const ts = new Date(stats.timestamp).getTime();
+      if (!isNaN(ts)) {
+        const elapsed = Date.now() - ts;
+        // 允许时钟误差以及心跳周期（探针默认每 1~3 秒一次上报，25 秒足够判定失联）
+        if (elapsed > 25000) return false;
+      }
+    }
+  }
+  return server.status === 'online';
+}
+
+/**
+ * 将时间戳格式化为友好的人类可读相对时间（如“刚刚”、“3 分钟前”、“2 小时前”）。
+ */
+export function formatRelativeTime(dateInput?: string | Date | null): string {
+  if (!dateInput) return '从未上报';
+  const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
+  if (!date || isNaN(date.getTime())) return '未知时间';
+
+  const now = Date.now();
+  const diffSec = Math.floor((now - date.getTime()) / 1000);
+
+  if (diffSec < 5 && diffSec >= -5) return '刚刚';
+  if (diffSec < 0) return '刚刚'; // 本地时钟略微超前
+  if (diffSec < 60) return `${diffSec} 秒前`;
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} 分钟前`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour} 小时前`;
+  const diffDay = Math.floor(diffHour / 24);
+  if (diffDay < 30) return `${diffDay} 天前`;
+  const diffMonth = Math.floor(diffDay / 30);
+  if (diffMonth < 12) return `${diffMonth} 个月前`;
+  return `${Math.floor(diffDay / 365)} 年前`;
+}
+
+/**
+ * 格式化为标准年月日时分秒（YYYY-MM-DD HH:mm:ss）。
+ */
+export function formatDateTime(dateInput?: string | Date | null): string {
+  if (!dateInput) return '-';
+  const d = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
+  if (!d || isNaN(d.getTime())) return '-';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const year = d.getFullYear();
+  const month = pad(d.getMonth() + 1);
+  const day = pad(d.getDate());
+  const hour = pad(d.getHours());
+  const min = pad(d.getMinutes());
+  const sec = pad(d.getSeconds());
+  return `${year}-${month}-${day} ${hour}:${min}:${sec}`;
+}
+
+/**
+ * 综合提取主机的最后上报时间信息，返回时间对象、相对时间描述与完整时间描述。
+ */
+export function getLastReportInfo(
+  server?: Server | null,
+  stats?: ProbeStats | null
+): {
+  time: Date | null;
+  relative: string;
+  full: string;
+} {
+  const raw = stats?.timestamp || server?.last_reported_at;
+  if (!raw) {
+    return {
+      time: null,
+      relative: '从未上报',
+      full: '尚未收到探针心跳上报',
+    };
+  }
+  const d = new Date(raw);
+  if (isNaN(d.getTime())) {
+    return {
+      time: null,
+      relative: '未知时间',
+      full: '上报时间格式无效',
+    };
+  }
+  return {
+    time: d,
+    relative: formatRelativeTime(d),
+    full: formatDateTime(d),
   };
 }
 
