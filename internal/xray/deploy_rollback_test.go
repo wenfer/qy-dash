@@ -125,3 +125,24 @@ func TestDeploySucceedsWithoutRollback(t *testing.T) {
 		t.Fatal("部署成功时不应执行回滚")
 	}
 }
+
+// TestDeployNodeNameWithCountryPrefix 验证部署 Xray 节点时会自动根据国家代码拼接前缀。
+func TestDeployNodeNameWithCountryPrefix(t *testing.T) {
+	runner := func(script string) (string, error) {
+		return "active\n", nil
+	}
+
+	opts := deployTestOptions(t, runner)
+	opts.Server.Name = "dedirock"
+	opts.Server.CountryCode = "US"
+
+	d := NewDeployOrchestrator()
+	res, err := d.Deploy(t.Context(), opts)
+	if err != nil {
+		t.Fatalf("部署失败: %v", err)
+	}
+
+	if !strings.HasSuffix(res.ShareLink, "#US-dedirock") {
+		t.Fatalf("生成的 ShareLink 未按国家拼接前缀: %s, 期望以 #US-dedirock 结尾", res.ShareLink)
+	}
+}

@@ -10,6 +10,7 @@ import {
   getServerIPs,
   isServerOnline,
   getLastReportInfo,
+  formatNodeName,
 } from '../utils/format';
 import { flagWithFallback } from '../utils/geo';
 import {
@@ -102,10 +103,10 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
   return (
     <div
-      className={`rounded-xl p-3.5 flex flex-col justify-between transition-all duration-150 group relative shadow-sm ${
+      className={`rounded-xl p-3.5 flex flex-col justify-between transition-colors duration-150 group relative ${
         isOnline
-          ? 'bg-slate-900/90 border border-slate-800 hover:border-slate-700/90 hover:shadow-md'
-          : 'bg-slate-900/80 border border-rose-900/60 hover:border-rose-800/80 shadow-rose-950/20'
+          ? 'bg-slate-900 border border-slate-800 hover:border-slate-700/90'
+          : 'bg-slate-900/90 border border-rose-900/60 hover:border-rose-800/80'
       }`}
     >
       <div>
@@ -114,7 +115,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           <div className="flex items-center space-x-2 min-w-0">
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
-                isOnline ? 'bg-emerald-400 shadow-sm shadow-emerald-500/50' : 'bg-rose-500'
+                isOnline ? 'bg-emerald-400' : 'bg-rose-500'
               }`}
             />
             <h3
@@ -136,7 +137,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </span>
             {!isOnline && (
               <span
-                className="inline-flex items-center space-x-1 text-[10px] font-semibold px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-400 border border-rose-500/30 shrink-0"
+                className="inline-flex items-center space-x-1 text-[10px] font-semibold px-1.5 py-0.2 rounded bg-slate-850 text-rose-400 border border-rose-800/80 shrink-0"
                 title={`主机已离线，最后上报时间: ${lastReport.full}`}
               >
                 <WifiOff size={10} />
@@ -443,11 +444,11 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 !isOnline
                   ? '宿主机离线 (Xray 服务不可达)'
                   : node.is_running
-                  ? `Xray 服务运行中 (端口 :${node.listen_port}) - 点击快速测活`
-                  : 'Xray 服务已停止 - 点击管理'
+                  ? `Xray [${formatNodeName(s.country_code, s.name)}] 运行中 (端口 :${node.listen_port}) - 点击快速测活`
+                  : `Xray [${formatNodeName(s.country_code, s.name)}] 已停止 - 点击管理`
               }
             >
-              <span className={`w-1.5 h-1.5 rounded-full ${isOnline && node.is_running ? 'bg-emerald-400 shadow-sm shadow-emerald-500/50' : 'bg-slate-500'}`} />
+              <span className={`w-1.5 h-1.5 rounded-full ${isOnline && node.is_running ? 'bg-emerald-400' : 'bg-slate-500'}`} />
               <span>Xray :{node.listen_port}</span>
               <Zap size={11} className="text-sky-400 ml-0.5" />
             </button>

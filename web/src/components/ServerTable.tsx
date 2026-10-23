@@ -11,6 +11,7 @@ import {
   getServerIPs,
   isServerOnline,
   getLastReportInfo,
+  formatNodeName,
 } from '../utils/format';
 import { flagWithFallback } from '../utils/geo';
 import {
@@ -127,7 +128,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span
                         className={`w-2 h-2 rounded-full shrink-0 ${
-                          isOnline ? 'bg-emerald-400 shadow-sm shadow-emerald-500/50' : 'bg-rose-500'
+                          isOnline ? 'bg-emerald-400' : 'bg-rose-500'
                         }`}
                       />
                       <span className="truncate max-w-[110px]" title={s.name}>
@@ -144,7 +145,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                       </span>
                       {!isOnline && (
                         <span
-                          className="shrink-0 px-1 py-0.2 rounded text-[9px] font-semibold bg-rose-500/20 text-rose-400 border border-rose-500/40 inline-flex items-center gap-0.5"
+                          className="shrink-0 px-1 py-0.2 rounded text-[9px] font-semibold bg-slate-800 text-rose-400 border border-rose-800/80 inline-flex items-center gap-0.5"
                           title={`主机已离线，最后上报: ${lastReport.full}`}
                         >
                           <WifiOff size={9} />
@@ -251,7 +252,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                       </span>
                     ) : (
                       <div className="space-y-0.5">
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-mono border bg-rose-950/50 text-rose-400 border-rose-800/60 inline-flex items-center gap-1 font-semibold">
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-mono border bg-slate-800 text-rose-400 border-rose-800/80 inline-flex items-center gap-1 font-semibold">
                           <WifiOff size={10} />
                           <span>离线</span>
                         </span>
@@ -289,7 +290,10 @@ export const ServerTable: React.FC<ServerTableProps> = ({
 
                   <td className="py-2 px-3">
                     {node ? (
-                      <div className="flex items-center gap-1.5 whitespace-nowrap">
+                      <div
+                        className="flex items-center gap-1.5 whitespace-nowrap"
+                        title={`Xray 节点: ${formatNodeName(s.country_code, s.name)} (端口 :${node.listen_port})`}
+                      >
                         <span
                           className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                             isOnline && node.is_running ? 'bg-emerald-400' : 'bg-slate-500'

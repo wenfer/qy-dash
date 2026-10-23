@@ -282,4 +282,31 @@ export function getLastReportInfo(
   };
 }
 
+/**
+ * 格式化 Xray 节点名称：按照国家代码拼接前缀，例如 "US" + "dedirock" -> "US-dedirock"。
+ * 若名称已有该国家前缀（如 "US-dedirock" 或 "US_dedirock"），则避免重复拼接并规范化。
+ */
+export function formatNodeName(countryCode?: string, serverName?: string): string {
+  const cc = (countryCode || '').trim().toUpperCase();
+  const name = (serverName || '').trim();
+
+  if (!cc) return name;
+  if (!name) return cc;
+
+  if (name.toUpperCase() === cc) return cc;
+
+  if (name.length > cc.length && name.slice(0, cc.length).toUpperCase() === cc) {
+    const nextChar = name[cc.length];
+    if (nextChar === '-' || nextChar === '_' || nextChar === '.' || nextChar === ' ') {
+      const rest = name.slice(cc.length + 1).replace(/^[-_. ]+/, '');
+      return rest ? `${cc}-${rest}` : cc;
+    }
+    if (nextChar >= '0' && nextChar <= '9') {
+      return `${cc}-${name.slice(cc.length)}`;
+    }
+  }
+
+  return `${cc}-${name}`;
+}
+
 

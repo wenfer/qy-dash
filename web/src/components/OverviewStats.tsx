@@ -18,10 +18,10 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 mb-6">
       {/* 1. Host Health Overview */}
-      <div className="bg-slate-900/90 border border-slate-800 hover:border-slate-700/90 rounded-xl p-4 shadow-sm shadow-slate-950/20 hover:shadow-md transition-all duration-150 flex flex-col justify-between group">
+      <div className="bg-slate-900 border border-slate-800 hover:border-slate-700/90 rounded-xl p-4 transition-colors flex flex-col justify-between group">
         <div className="flex items-center justify-between mb-2">
           <span className="text-[11px] font-medium text-slate-300 flex items-center space-x-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-sm shadow-emerald-500/50" />
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
             <span>主机集群状态</span>
           </span>
           <div className="w-7 h-7 rounded-lg bg-slate-850/90 border border-slate-750 flex items-center justify-center text-slate-300 group-hover:text-sky-400 transition-colors">
@@ -50,10 +50,10 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
       </div>
 
       {/* 2. Bandwidth Rates */}
-      <div className="bg-slate-900/90 border border-slate-800 hover:border-slate-700/90 rounded-xl p-4 shadow-sm shadow-slate-950/20 hover:shadow-md transition-all duration-150 flex flex-col justify-between group">
+      <div className="bg-slate-900 border border-slate-800 hover:border-slate-700/90 rounded-xl p-4 transition-colors flex flex-col justify-between group">
         <div className="flex items-center justify-between mb-2">
           <span className="text-[11px] font-medium text-slate-300 flex items-center space-x-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-sky-400 shadow-sm shadow-sky-500/50" />
+            <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
             <span>实时总带宽吞吐</span>
           </span>
           <div className="w-7 h-7 rounded-lg bg-slate-850/90 border border-slate-750 flex items-center justify-center text-slate-300 group-hover:text-sky-400 transition-colors">
@@ -83,10 +83,10 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
       </div>
 
       {/* 3. Cumulative Traffic */}
-      <div className="bg-slate-900/90 border border-slate-800 hover:border-slate-700/90 rounded-xl p-4 shadow-sm shadow-slate-950/20 hover:shadow-md transition-all duration-150 flex flex-col justify-between group">
+      <div className="bg-slate-900 border border-slate-800 hover:border-slate-700/90 rounded-xl p-4 transition-colors flex flex-col justify-between group">
         <div className="flex items-center justify-between mb-2">
           <span className="text-[11px] font-medium text-slate-300 flex items-center space-x-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-sky-400 shadow-sm shadow-sky-500/50" />
+            <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
             <span>历史累计流量</span>
           </span>
           <div className="w-7 h-7 rounded-lg bg-slate-850/90 border border-slate-750 flex items-center justify-center text-slate-300 group-hover:text-sky-400 transition-colors">
@@ -114,10 +114,10 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
       </div>
 
       {/* 4. Protocol Service Overview */}
-      <div className="bg-slate-900/90 border border-slate-800 hover:border-slate-700/90 rounded-xl p-4 shadow-sm shadow-slate-950/20 hover:shadow-md transition-all duration-150 flex flex-col justify-between group">
+      <div className="bg-slate-900 border border-slate-800 hover:border-slate-700/90 rounded-xl p-4 transition-colors flex flex-col justify-between group">
         <div className="flex items-center justify-between mb-2">
           <span className="text-[11px] font-medium text-slate-300 flex items-center space-x-1.5">
-            <span className={`w-1.5 h-1.5 rounded-full ${activeNodes > 0 ? 'bg-emerald-400 shadow-sm shadow-emerald-500/50' : 'bg-slate-500'}`} />
+            <span className={`w-1.5 h-1.5 rounded-full ${activeNodes > 0 ? 'bg-emerald-400' : 'bg-slate-500'}`} />
             <span>Xray 扩展服务</span>
           </span>
           <div className="w-7 h-7 rounded-lg bg-slate-850/90 border border-slate-750 flex items-center justify-center text-slate-300 group-hover:text-sky-400 transition-colors">

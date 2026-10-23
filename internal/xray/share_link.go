@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strings"
 
+	"qy-xray/internal/model"
+
 	"github.com/skip2/go-qrcode"
 )
 
@@ -62,4 +64,9 @@ func GenerateTerminalQRCode(content string) (string, error) {
 	}
 	// ToSmallString(false) renders compact block characters
 	return qr.ToSmallString(false), nil
+}
+
+// UpdateShareLinkNodeName updates or appends the node name (#fragment) in a proxy share link.
+func UpdateShareLinkNodeName(shareLink, newNodeName string) string {
+	return model.UpdateShareLinkNodeName(shareLink, newNodeName)
 }

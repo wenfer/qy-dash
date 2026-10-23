@@ -168,6 +168,21 @@ func (r *ServerRepository) Update(s *model.Server) error {
 	if err != nil {
 		return fmt.Errorf("更新服务器记录失败: %w", err)
 	}
+
+	// 若服务器改名，同步刷新该机器上 Xray 节点的 ShareLink 前缀
+	var nodeID, shareLink, cc string
+	if err := r.db.QueryRow(`
+		SELECT n.id, n.share_link, s.country_code
+		FROM xray_nodes n
+		JOIN servers s ON n.server_id = s.id
+		WHERE s.id = ?`, s.ID).Scan(&nodeID, &shareLink, &cc); err == nil && shareLink != "" {
+		expectedName := model.FormatNodeName(cc, s.Name)
+		updatedLink := model.UpdateShareLinkNodeName(shareLink, expectedName)
+		if updatedLink != shareLink {
+			_, _ = r.db.Exec(`UPDATE xray_nodes SET share_link = ?, updated_at = ? WHERE id = ?`, updatedLink, time.Now().UTC(), nodeID)
+		}
+	}
+
 	return nil
 }
 
@@ -190,6 +205,21 @@ func (r *ServerRepository) UpdateGeo(id, countryCode, countryName, resolvedIP st
 	); err != nil {
 		return fmt.Errorf("更新服务器地理归属失败: %w", err)
 	}
+
+	// 同步刷新该机器上 Xray 节点的 ShareLink 前缀
+	var nodeID, shareLink, serverName string
+	if err := r.db.QueryRow(`
+		SELECT n.id, n.share_link, s.name
+		FROM xray_nodes n
+		JOIN servers s ON n.server_id = s.id
+		WHERE s.id = ?`, id).Scan(&nodeID, &shareLink, &serverName); err == nil && shareLink != "" {
+		expectedName := model.FormatNodeName(countryCode, serverName)
+		updatedLink := model.UpdateShareLinkNodeName(shareLink, expectedName)
+		if updatedLink != shareLink {
+			_, _ = r.db.Exec(`UPDATE xray_nodes SET share_link = ?, updated_at = ? WHERE id = ?`, updatedLink, time.Now().UTC(), nodeID)
+		}
+	}
+
 	return nil
 }
 

@@ -4,7 +4,7 @@
 
 @layer base {
   body {
-    background: #0d1322 radial-gradient(ellipse 90% 50% at 50% -10%, #1c2a47 0%, #11182a 60%, #0d1322 100%) fixed;
+    background-color: #0d1322;
     @apply text-slate-100 font-sans antialiased min-h-screen;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;

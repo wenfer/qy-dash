@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"qy-xray/internal/model"
+
 	_ "modernc.org/sqlite"
 )
 
@@ -208,7 +210,49 @@ func migrateSchema(db *sql.DB) error {
 	if err := migrateSubSchema(db); err != nil {
 		return err
 	}
-	return migrateGeoSchema(db)
+	if err := migrateGeoSchema(db); err != nil {
+		return err
+	}
+	return migrateNodeCountryPrefix(db)
+}
+
+// migrateNodeCountryPrefix 自动扫描存量 xray_nodes 记录，
+// 为已有国家代码的服务器自动补全或规范化节点的国家前缀（如 US-dedirock）。
+func migrateNodeCountryPrefix(db *sql.DB) error {
+	rows, err := db.Query(`
+		SELECT n.id, n.share_link, s.country_code, s.name
+		FROM xray_nodes n
+		JOIN servers s ON n.server_id = s.id
+		WHERE s.country_code IS NOT NULL AND s.country_code != '' AND n.share_link IS NOT NULL AND n.share_link != ''
+	`)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+
+	type pendingUpdate struct {
+		id   string
+		link string
+	}
+	var updates []pendingUpdate
+
+	for rows.Next() {
+		var id, link, cc, name string
+		if err := rows.Scan(&id, &link, &cc, &name); err != nil {
+			continue
+		}
+		expectedName := model.FormatNodeName(cc, name)
+		updatedLink := model.UpdateShareLinkNodeName(link, expectedName)
+		if updatedLink != link {
+			updates = append(updates, pendingUpdate{id: id, link: updatedLink})
+		}
+	}
+
+	for _, u := range updates {
+		_, _ = db.Exec(`UPDATE xray_nodes SET share_link = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`, u.link, u.id)
+	}
+
+	return nil
 }
 
 // ============================================================

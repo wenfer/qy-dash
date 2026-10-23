@@ -424,7 +424,7 @@ fi
 		PublicKey: keyPair.PublicKey,
 		ShortID:   shortID,
 		SNI:       opts.DestSNI,
-		NodeName:  opts.Server.Name,
+		NodeName:  opts.Server.FormattedNodeName(),
 	})
 
 	privKeyEnc, _ := opts.CryptoService.EncryptString(keyPair.PrivateKey)

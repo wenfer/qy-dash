@@ -1484,7 +1484,7 @@ fi
 		PublicKey: node.PublicKey,
 		ShortID:   node.ShortID,
 		SNI:       node.ServerName,
-		NodeName:  srv.Name,
+		NodeName:  srv.FormattedNodeName(),
 	})
 
 	now := time.Now().UTC()

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ServerWithStats, XrayServerInfo } from '../types';
 import { apiFetch } from '../utils/api';
+import { formatNodeName } from '../utils/format';
 import {
   X,
   Radio,
@@ -392,7 +393,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                                   )}
                                 </button>
                                 <button
-                                  onClick={() => onShowQR(ib.share_link!, `${item.server.name} - ${ib.protocol.toUpperCase()}`)}
+                                  onClick={() => onShowQR(ib.share_link!, `${formatNodeName(item.server.country_code, item.server.name)} - ${ib.protocol.toUpperCase()}`)}
                                   className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] transition flex items-center space-x-1"
                                 >
                                   <QrCode size={12} />

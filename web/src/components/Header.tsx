@@ -30,11 +30,11 @@ export const Header: React.FC<HeaderProps> = ({
   onLogout,
 }) => {
   return (
-    <header className="border-b border-slate-800/80 bg-slate-900/85 backdrop-blur-md sticky top-0 z-40 shadow-sm shadow-slate-950/20">
+    <header className="border-b border-slate-800 bg-slate-900 sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Brand Title & Real-time Stream Status */}
         <div className="flex items-center space-x-3">
-          <div className="w-9 h-9 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 shadow-sm shadow-sky-500/10">
+          <div className="w-9 h-9 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-sky-400">
             <Activity size={18} />
           </div>
           <div>
@@ -47,7 +47,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="text-[11px] text-slate-400 flex items-center space-x-1.5">
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  wsConnected ? 'bg-emerald-400 shadow-sm shadow-emerald-500/50' : 'bg-amber-400'
+                  wsConnected ? 'bg-emerald-400' : 'bg-amber-400'
                 }`}
               />
               <span className="font-medium text-slate-300">{wsConnected ? '实时监控已连接' : '正在重新连接...'}</span>

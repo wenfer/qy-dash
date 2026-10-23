@@ -369,7 +369,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 <Code2 size={13} className="text-slate-500" />
                 <span>自定义 JavaScript 脚本 (进阶)</span>
                 {script.trim() && (
-                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-emerald-400 border border-slate-700">
                     已编写脚本
                   </span>
                 )}

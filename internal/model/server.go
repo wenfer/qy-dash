@@ -2,6 +2,7 @@ package model
 
 import (
 	"net"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -109,4 +110,74 @@ func (s *Server) ResolvedIPv6() string {
 		}
 	}
 	return ""
+}
+
+// FormattedNodeName returns the Xray node name formatted with uppercase country code, e.g. "US-dedirock".
+func (s *Server) FormattedNodeName() string {
+	if s == nil {
+		return ""
+	}
+	return FormatNodeName(s.CountryCode, s.Name)
+}
+
+// FormatNodeName joins the country code and server name into a standard node name,
+// e.g. "US" + "dedirock" -> "US-dedirock".
+//
+// Rules:
+// 1. If countryCode is empty/whitespace, it returns trimmed serverName.
+// 2. If serverName is empty/whitespace, it returns trimmed and uppercased countryCode.
+// 3. countryCode is always normalized to uppercase.
+// 4. If serverName already starts with countryCode (case-insensitive) followed by
+//    a separator ('-', '_', '.', ' ') or a digit, or is exactly equal to countryCode,
+//    it avoids duplicate prefixing and normalizes the separator to '-'.
+// 5. If serverName begins with countryCode letters but as part of a word (e.g. "user-01" with "US"),
+//    it does NOT treat it as a country prefix and properly prepends "US-" ("US-user-01").
+func FormatNodeName(countryCode, serverName string) string {
+	cc := strings.ToUpper(strings.TrimSpace(countryCode))
+	name := strings.TrimSpace(serverName)
+
+	if cc == "" {
+		return name
+	}
+	if name == "" {
+		return cc
+	}
+
+	// Check if name is already the country code
+	if strings.EqualFold(name, cc) {
+		return cc
+	}
+
+	// Check if name already starts with countryCode
+	if len(name) > len(cc) && strings.EqualFold(name[:len(cc)], cc) {
+		nextChar := name[len(cc)]
+		// If followed by a separator ('-', '_', '.', ' ')
+		if nextChar == '-' || nextChar == '_' || nextChar == '.' || nextChar == ' ' {
+			rest := strings.TrimLeft(name[len(cc)+1:], "-_. ")
+			if rest == "" {
+				return cc
+			}
+			return cc + "-" + rest
+		}
+		// If followed by a digit (e.g. "US01", "HK1")
+		if nextChar >= '0' && nextChar <= '9' {
+			return cc + "-" + name[len(cc):]
+		}
+	}
+
+	return cc + "-" + name
+}
+
+// UpdateShareLinkNodeName updates or appends the node name (#fragment) in a proxy share link.
+// For standard VLESS, Trojan, Shadowsocks, etc., the fragment after '#' represents the node name.
+func UpdateShareLinkNodeName(shareLink, newNodeName string) string {
+	if shareLink == "" || newNodeName == "" {
+		return shareLink
+	}
+	escapedName := url.QueryEscape(newNodeName)
+	idx := strings.Index(shareLink, "#")
+	if idx >= 0 {
+		return shareLink[:idx+1] + escapedName
+	}
+	return shareLink + "#" + escapedName
 }

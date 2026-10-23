@@ -378,7 +378,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
         </div>
 
         {/* 主体 */}
-        <div className="p-6 overflow-y-auto space-y-4 flex-1 text-xs">
+        <div className="p-6 overflow-y-auto space-y-5 flex-1 text-xs">
           {/* TAB 1: 导入 */}
           {activeTab === 'import' && (
             <div className="space-y-4">

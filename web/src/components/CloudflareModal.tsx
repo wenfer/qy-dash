@@ -467,7 +467,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                 disabled={ddnsLoading || saving}
                 onClick={handleToggleDDNS}
                 className={`relative w-11 h-6 rounded-full transition-colors shrink-0 cursor-pointer disabled:opacity-50 ${
-                  ddnsEnabled ? 'bg-emerald-500' : 'bg-slate-700'
+                  ddnsEnabled ? 'bg-sky-500' : 'bg-slate-700'
                 }`}
                 title={ddnsEnabled ? '点击关闭自动维护' : '点击开启自动维护'}
               >

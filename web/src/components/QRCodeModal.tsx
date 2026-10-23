@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ServerWithStats } from '../types';
 import { QRCodeSVG } from 'qrcode.react';
 import { X, Copy, Check } from 'lucide-react';
+import { formatNodeName } from '../utils/format';
 
 interface QRCodeModalProps {
   isOpen: boolean;
@@ -23,7 +24,8 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
   const link = customLink || item?.node?.share_link || '';
   if (!isOpen || !link) return null;
 
-  const title = customTitle || (item ? `${item.server.name}` : '节点二维码');
+  const nodeName = item ? formatNodeName(item.server.country_code, item.server.name) : '';
+  const title = customTitle || nodeName || (item ? `${item.server.name}` : '节点二维码');
 
   const handleCopy = () => {
     navigator.clipboard.writeText(link);
@@ -55,6 +57,11 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
         {/* Node Specs breakdown if item has node */}
         {item?.node && (
           <div className="text-left text-xs bg-slate-950 p-3 rounded-lg border border-slate-800/80 my-3 font-mono space-y-1 text-slate-300">
+            {nodeName && (
+              <div>
+                <span className="text-slate-500">节点名称:</span> {nodeName}
+              </div>
+            )}
             <div>
               <span className="text-slate-500">连接地址:</span> {item.node.domain || item.server.host}
             </div>

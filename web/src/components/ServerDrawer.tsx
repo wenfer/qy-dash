@@ -27,7 +27,7 @@ import {
   WifiOff,
   Clock,
 } from 'lucide-react';
-import { formatBytes, formatUptime, isServerOnline, getLastReportInfo } from '../utils/format';
+import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
 
 interface ServerDrawerProps {
@@ -114,7 +114,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               <div className="flex items-center space-x-2.5">
                 <span
                   className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                    isOnline ? 'bg-emerald-400 shadow-sm shadow-emerald-500/50' : 'bg-rose-500'
+                    isOnline ? 'bg-emerald-400' : 'bg-rose-500'
                   }`}
                 />
                 <h2 className="text-xl font-semibold text-white tracking-tight truncate" title={s.name}>
@@ -123,8 +123,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 <span
                   className={`text-[10px] font-semibold px-2 py-0.5 rounded border inline-flex items-center gap-1 ${
                     isOnline
-                      ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                      : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                      ? 'bg-slate-800 text-emerald-400 border-slate-700'
+                      : 'bg-slate-800 text-rose-400 border-rose-800/80'
                   }`}
                 >
                   {!isOnline && <WifiOff size={10} />}
@@ -295,17 +295,25 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               {node ? (
                 <div className="bg-slate-950/60 border border-slate-800 rounded-lg p-3.5 space-y-3">
                   {/* Service Meta Details */}
-                  <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="space-y-2 text-xs">
                     <div className="p-2 rounded bg-slate-900 border border-slate-800/70">
-                      <div className="text-[10px] text-slate-400">监听端口</div>
-                      <div className="font-mono text-slate-200 font-semibold mt-0.5">
-                        :{node.listen_port}
+                      <div className="text-[10px] text-slate-400">节点名称</div>
+                      <div className="font-mono text-emerald-400 font-semibold mt-0.5 truncate" title={formatNodeName(s.country_code, s.name)}>
+                        {formatNodeName(s.country_code, s.name)}
                       </div>
                     </div>
-                    <div className="p-2 rounded bg-slate-900 border border-slate-800/70">
-                      <div className="text-[10px] text-slate-400">协议与传输</div>
-                      <div className="font-mono text-slate-200 font-semibold mt-0.5 truncate">
-                        VLESS-Reality
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="p-2 rounded bg-slate-900 border border-slate-800/70">
+                        <div className="text-[10px] text-slate-400">监听端口</div>
+                        <div className="font-mono text-slate-200 font-semibold mt-0.5">
+                          :{node.listen_port}
+                        </div>
+                      </div>
+                      <div className="p-2 rounded bg-slate-900 border border-slate-800/70">
+                        <div className="text-[10px] text-slate-400">协议与传输</div>
+                        <div className="font-mono text-slate-200 font-semibold mt-0.5 truncate">
+                          VLESS-Reality
+                        </div>
                       </div>
                     </div>
                   </div>

@@ -125,7 +125,7 @@ fi
 
 	if configContent != "" {
 		connHost := server.Host
-		inbounds, parseErr := ParseInbounds(configContent, connHost, server.Name)
+		inbounds, parseErr := ParseInbounds(configContent, connHost, server.FormattedNodeName())
 		if parseErr == nil {
 			info.Inbounds = inbounds
 			if len(inbounds) > 0 {

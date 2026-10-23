@@ -50,10 +50,10 @@ const GROUP_TYPE_OPTIONS: { value: SubProxyGroupType; label: string }[] = [
 ];
 
 const GROUP_TYPE_COLORS: Record<SubProxyGroupType, string> = {
-  select: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
-  'url-test': 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-  fallback: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-  'load-balance': 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
+  select: 'bg-slate-800 text-sky-400 border-slate-700',
+  'url-test': 'bg-slate-800 text-emerald-400 border-slate-700',
+  fallback: 'bg-slate-800 text-amber-400 border-slate-700',
+  'load-balance': 'bg-slate-800 text-slate-300 border-slate-700',
 };
 
 const LATENCY_TYPES: SubProxyGroupType[] = ['url-test', 'fallback', 'load-balance'];
@@ -439,7 +439,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose
                 return (
                   <div
                     key={i}
-                    className={`border rounded-lg transition-all ${
+                    className={`border rounded-lg transition-colors ${
                       isExpanded
                         ? 'bg-slate-950/60 border-slate-700/80'
                         : 'bg-slate-950/30 border-slate-800/80 hover:border-slate-700/60'
@@ -933,7 +933,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose
 
           {/* 校验告警展示 */}
           {savedWithWarnings && (
-            <div className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
+            <div className="text-xs text-amber-300 bg-slate-900 border border-slate-800 rounded-lg px-3 py-2">
               方案已保存，但检测到以下提示（请确认是否符合预期）：
             </div>
           )}

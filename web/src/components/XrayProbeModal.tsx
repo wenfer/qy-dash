@@ -287,7 +287,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
         </div>
 
         {/* Modal Scroll Content */}
-        <div className="p-5 overflow-y-auto space-y-4 flex-1">
+        <div className="p-5 overflow-y-auto space-y-5 flex-1">
           {/* Dual Dimension Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Dimension 1: Server E2E Proxy Tunnel */}
