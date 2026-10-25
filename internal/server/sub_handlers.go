@@ -650,6 +650,8 @@ func normalizeOutputFormat(format string) (model.SubOutputFormat, error) {
 		return model.OutputFormatClashMeta, nil
 	case model.OutputFormatSingbox:
 		return model.OutputFormatSingbox, nil
+	case model.OutputFormatShoes:
+		return model.OutputFormatShoes, nil
 	default:
 		return "", fmt.Errorf("不支持的输出格式 %q", format)
 	}
@@ -700,6 +702,8 @@ func subOutputFormatForUA(ua string, fallback model.SubOutputFormat) model.SubOu
 		return model.OutputFormatClashMeta
 	case strings.Contains(lower, "sing-box"), strings.Contains(lower, "sfa"), strings.Contains(lower, "singbox"):
 		return model.OutputFormatSingbox
+	case strings.Contains(lower, "shoes"):
+		return model.OutputFormatShoes
 	case strings.Contains(lower, "v2rayn"), strings.Contains(lower, "shadowrocket"),
 		strings.Contains(lower, "nekoray"), strings.Contains(lower, "v2rayng"):
 		return model.OutputFormatV2ray

@@ -137,9 +137,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
         {/* Header */}
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-sky-400">
-              <Terminal size={17} />
-            </div>
+            <Terminal size={20} className="text-sky-400 shrink-0" />
             <div>
               <h3 className="text-base font-bold text-white">
                 {initialServer ? '编辑主机' : '添加主机'}

@@ -784,6 +784,7 @@ func TestSubHelpers(t *testing.T) {
 		{"/sub/abc123/mihomo", "abc123", model.OutputFormatClashMeta, false},
 		{"/sub/abc123/singbox", "abc123", model.OutputFormatSingbox, false},
 		{"/sub/abc123/sing-box", "abc123", model.OutputFormatSingbox, false},
+		{"/sub/abc123/shoes", "abc123", model.OutputFormatShoes, false},
 		{"/sub/abc123/v2ray", "abc123", model.OutputFormatV2ray, false},
 		{"/sub/abc123/bogus", "", "", true},
 	}
@@ -817,6 +818,7 @@ func TestSubHelpers(t *testing.T) {
 		"mihomo/1.18":      model.OutputFormatClashMeta,
 		"sing-box 1.9":     model.OutputFormatSingbox,
 		"SFA/1.0":          model.OutputFormatSingbox,
+		"shoes/0.1.0":      model.OutputFormatShoes,
 		"v2rayN/6.0":       model.OutputFormatV2ray,
 		"Shadowrocket/2.0": model.OutputFormatV2ray,
 		"NekoBox/1.0":      model.OutputFormatV2ray,

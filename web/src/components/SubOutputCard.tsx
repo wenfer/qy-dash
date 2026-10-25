@@ -28,6 +28,7 @@ const FORMAT_LABELS: Record<string, string> = {
   clash: 'Clash',
   clash_meta: 'Clash.Meta',
   singbox: 'sing-box',
+  shoes: 'Shoes',
 };
 
 export const SubOutputCard: React.FC<SubOutputCardProps> = ({
@@ -218,7 +219,8 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
         <span>
           链接即凭据，任何人拿到都可拉取。客户端按 User-Agent 自动适配格式，也可追加
           <code className="font-mono text-slate-400">/clash</code>、
-          <code className="font-mono text-slate-400">/singbox</code> 或
+          <code className="font-mono text-slate-400">/singbox</code>、
+          <code className="font-mono text-slate-400">/shoes</code> 或
           <code className="font-mono text-slate-400">?format=clash</code> 强制指定。
         </span>
       </p>

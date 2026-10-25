@@ -590,10 +590,8 @@ export const App: React.FC = () => {
           </div>
         ) : servers.length === 0 ? (
           /* Empty State: No servers registered yet */
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-10 sm:p-12 text-center max-w-xl mx-auto my-8">
-            <div className="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 flex items-center justify-center mx-auto mb-4">
-              <Server size={20} />
-            </div>
+          <div className="bg-slate-900 border border-slate-800 rounded-lg p-8 sm:p-10 text-center max-w-xl mx-auto my-8">
+            <Server size={32} className="text-slate-400 mx-auto mb-4" />
             <h3 className="text-base font-semibold text-white mb-2">暂无已接入的主机节点</h3>
             <p className="text-xs text-slate-400 max-w-md mx-auto mb-6 leading-relaxed">
               在目标 Linux VPS 上执行一行安装命令，轻量探针 Agent 将自动向控制台注册并开启实时数据采集与通信通道。
@@ -613,7 +611,7 @@ export const App: React.FC = () => {
           </div>
         ) : filteredServers.length === 0 ? (
           /* Empty State: Search or filter has no results */
-          <div className="bg-slate-900/40 border border-slate-800/70 rounded-xl p-12 text-center my-6">
+          <div className="bg-slate-900/40 border border-slate-800/70 rounded-lg p-10 text-center my-6">
             <div className="text-sm font-semibold text-slate-300 mb-1">未找到匹配的主机节点</div>
             <p className="text-xs text-slate-500 mb-4">
               未找到与当前搜索关键字或状态筛选相符的主机，您可以尝试重置筛选条件。

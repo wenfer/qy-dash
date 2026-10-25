@@ -90,13 +90,11 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/80">
           <div className="flex items-center space-x-3">
-            <div className="p-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-200">
-              <Globe size={18} />
-            </div>
+            <Globe size={20} className="text-slate-300 shrink-0" />
             <div>
               <h3 className="font-semibold text-slate-100 flex items-center space-x-2">
                 <span>IP 质量与送中检测</span>
-                <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                <span className="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
                   {serverItem.server.name}
                 </span>
               </h3>

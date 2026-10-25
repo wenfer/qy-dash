@@ -86,7 +86,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   };
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+    <div className="bg-slate-900 border border-slate-800 rounded-lg overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-950/80 border-b border-slate-800/80 text-slate-400 font-medium">

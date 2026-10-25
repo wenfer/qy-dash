@@ -21,6 +21,7 @@ import (
 //	GET /sub/:token?format=clash   强制指定格式
 //	GET /sub/:token/clash          格式后缀快捷方式
 //	GET /sub/:token/singbox
+//	GET /sub/:token/shoes
 //
 // 客户端无法携带自定义 Header，故采用路径内嵌高熵 Token 鉴权。
 // ============================================================
@@ -214,6 +215,8 @@ func parseSubPath(path string) (token string, format model.SubOutputFormat, err 
 			return token, model.OutputFormatClashMeta, nil
 		case "singbox", "sing-box", "sing_box":
 			return token, model.OutputFormatSingbox, nil
+		case "shoes":
+			return token, model.OutputFormatShoes, nil
 		default:
 			return "", "", fmt.Errorf("不支持的格式后缀 %q", parts[1])
 		}

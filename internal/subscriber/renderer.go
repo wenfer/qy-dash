@@ -70,6 +70,11 @@ func RenderWithProfile(nodes []model.ProxyNode, format model.SubOutputFormat, pr
 		// proxy-groups 不同构，翻译逻辑在 singbox.go；
 		// nil 时用它自己的默认方案（组名 proxy / auto）
 		return renderSingboxWithProfile(nodes, profile)
+	case model.OutputFormatShoes:
+		// shoes 基于 Rust 开发，配置由 client_group、rule_group 与 inbound rules 组成，
+		// 规则与 Clash 不兼容，翻译逻辑在 shoes.go；
+		// nil 时用它自己的默认方案（组名 proxy / auto）
+		return renderShoesWithProfile(nodes, profile)
 	default:
 		return nil, fmt.Errorf("不支持的输出格式 %q", format)
 	}
@@ -78,7 +83,7 @@ func RenderWithProfile(nodes []model.ProxyNode, format model.SubOutputFormat, pr
 // FormatContentType 返回格式对应的 MIME 类型。
 func FormatContentType(format model.SubOutputFormat) string {
 	switch format {
-	case model.OutputFormatClash, model.OutputFormatClashMeta:
+	case model.OutputFormatClash, model.OutputFormatClashMeta, model.OutputFormatShoes:
 		return "application/yaml"
 	case model.OutputFormatSingbox:
 		return "application/json"
@@ -90,7 +95,7 @@ func FormatContentType(format model.SubOutputFormat) string {
 // FormatExtension 返回格式对应的文件扩展名（Content-Disposition 用）。
 func FormatExtension(format model.SubOutputFormat) string {
 	switch format {
-	case model.OutputFormatClash, model.OutputFormatClashMeta:
+	case model.OutputFormatClash, model.OutputFormatClashMeta, model.OutputFormatShoes:
 		return "yaml"
 	case model.OutputFormatSingbox:
 		return "json"

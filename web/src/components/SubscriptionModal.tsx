@@ -55,6 +55,7 @@ const FORMAT_OPTIONS = [
   { value: 'clash_meta', label: 'Clash.Meta (Mihomo) — 支持 REALITY / Hysteria2' },
   { value: 'clash', label: 'Clash 经典版 — 不支持 REALITY 节点' },
   { value: 'singbox', label: 'sing-box' },
+  { value: 'shoes', label: 'Shoes (Rust 内核)' },
 ];
 
 export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, onClose }) => {
@@ -863,7 +864,7 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
               ))}
             </select>
             <p className="text-[10px] text-slate-500 mt-1">
-              这是默认格式；客户端仍可通过 /clash、/singbox 或 ?format= 覆盖
+              这是默认格式；客户端仍可通过 /clash、/singbox、/shoes 或 ?format= 覆盖
             </p>
           </div>
 

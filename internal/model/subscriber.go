@@ -44,6 +44,7 @@ const (
 	OutputFormatClash     SubOutputFormat = "clash"
 	OutputFormatClashMeta SubOutputFormat = "clash_meta"
 	OutputFormatSingbox   SubOutputFormat = "singbox"
+	OutputFormatShoes     SubOutputFormat = "shoes"
 )
 
 // SubDedupBy 去重策略

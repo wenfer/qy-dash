@@ -332,10 +332,8 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
       <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
-          <div className="flex items-center space-x-2">
-            <div className="p-1.5 rounded-lg bg-sky-500/10 text-sky-400 border border-sky-500/20">
-              <ArrowDownUp size={16} />
-            </div>
+          <div className="flex items-center space-x-2.5">
+            <ArrowDownUp size={18} className="text-sky-400 shrink-0" />
             <div>
               <h3 className="font-semibold text-slate-100 text-sm">订阅规则导入与导出</h3>
               <p className="text-[11px] text-slate-400 mt-0.5">

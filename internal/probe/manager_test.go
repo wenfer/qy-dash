@@ -43,7 +43,7 @@ func TestManagerLastReportedInMemory(t *testing.T) {
 	}
 
 	// 1. Initial agent heartbeat report
-	reportTime := time.Date(2026, 10, 23, 16, 0, 0, 0, time.UTC)
+	reportTime := time.Now().Truncate(time.Second)
 	stats := &model.ProbeStats{
 		ServerID:      srv.ID,
 		Timestamp:     reportTime,

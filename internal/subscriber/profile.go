@@ -103,6 +103,42 @@ func (s *NodeSelector) matchesSingbox(ob sbOutbound) bool {
 	return true
 }
 
+// matchesShoes 判断一个已渲染的 shoes 节点是否入选。
+func (s *NodeSelector) matchesShoes(n shoesNode) bool {
+	if s == nil {
+		return false
+	}
+	if s.Exclude != nil && s.Exclude.MatchString(n.Name) {
+		return false
+	}
+	if s.Filter != nil && !s.Filter.MatchString(n.Name) {
+		return false
+	}
+	if len(s.Protocols) > 0 {
+		proto := strings.ToLower(n.BaseProtocol)
+		_, ok := s.Protocols[proto]
+		if !ok && proto == "shadowsocks" {
+			_, ok = s.Protocols["ss"]
+		}
+		if !ok && proto == "ss" {
+			_, ok = s.Protocols["shadowsocks"]
+		}
+		if !ok {
+			return false
+		}
+	}
+	if len(s.Regions) > 0 {
+		code := detectRegionCode(n.Name)
+		if code == "" {
+			return false
+		}
+		if _, ok := s.Regions[code]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
 // ProxyGroupSpec 是与输出格式无关的策略组描述。
 //
 // 刻意不直接复用 clashGroup：后者带着 Clash 的字段名与语义，而 sing-box 的

@@ -268,13 +268,11 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose
 
   return (
     <div className="fixed inset-0 z-[60] bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150">
-      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
         {/* 顶部标题栏 */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800 bg-slate-900/90">
           <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-400">
-              <Layers size={16} />
-            </div>
+            <Layers size={18} className="text-sky-400 shrink-0" />
             <div>
               <h3 className="font-semibold text-slate-100 text-sm">
                 {isEdit ? '编辑分流规则' : '新建分流规则'}

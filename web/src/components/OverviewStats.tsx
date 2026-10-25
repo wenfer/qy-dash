@@ -24,9 +24,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
             <span>主机集群状态</span>
           </span>
-          <div className="w-7 h-7 rounded-lg bg-slate-850/90 border border-slate-750 flex items-center justify-center text-slate-300 group-hover:text-sky-400 transition-colors">
-            <Server size={14} />
-          </div>
+          <Server size={16} className="text-slate-400 group-hover:text-sky-400 transition-colors" />
         </div>
         <div className="mt-1">
           <div className="flex items-baseline space-x-2">
@@ -56,9 +54,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
             <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
             <span>实时总带宽吞吐</span>
           </span>
-          <div className="w-7 h-7 rounded-lg bg-slate-850/90 border border-slate-750 flex items-center justify-center text-slate-300 group-hover:text-sky-400 transition-colors">
-            <Activity size={14} />
-          </div>
+          <Activity size={16} className="text-slate-400 group-hover:text-sky-400 transition-colors" />
         </div>
         <div className="grid grid-cols-2 gap-2 mt-1">
           <div className="bg-slate-950/40 rounded-lg p-2.5 border border-slate-800/70">
@@ -89,9 +85,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
             <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
             <span>历史累计流量</span>
           </span>
-          <div className="w-7 h-7 rounded-lg bg-slate-850/90 border border-slate-750 flex items-center justify-center text-slate-300 group-hover:text-sky-400 transition-colors">
-            <Zap size={14} />
-          </div>
+          <Zap size={16} className="text-slate-400 group-hover:text-sky-400 transition-colors" />
         </div>
         <div className="mt-1 space-y-1.5">
           <div className="flex justify-between items-center text-xs">
@@ -120,9 +114,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
             <span className={`w-1.5 h-1.5 rounded-full ${activeNodes > 0 ? 'bg-emerald-400' : 'bg-slate-500'}`} />
             <span>Xray 扩展服务</span>
           </span>
-          <div className="w-7 h-7 rounded-lg bg-slate-850/90 border border-slate-750 flex items-center justify-center text-slate-300 group-hover:text-sky-400 transition-colors">
-            <ShieldCheck size={14} />
-          </div>
+          <ShieldCheck size={16} className="text-slate-400 group-hover:text-sky-400 transition-colors" />
         </div>
         <div className="mt-1">
           {totalNodes > 0 ? (

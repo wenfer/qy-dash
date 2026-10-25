@@ -377,7 +377,7 @@ export interface RuleProviderDef {
 export interface SubscriptionOutput {
   id: string;
   name: string;
-  format: 'v2ray' | 'clash' | 'clash_meta' | 'singbox';
+  format: 'v2ray' | 'clash' | 'clash_meta' | 'singbox' | 'shoes';
   source_ids: string[];
   /** 引用 conversion_rules.id 的数组（多对多），按各规则 sort_order 串行执行 */
   rule_ids: string[];

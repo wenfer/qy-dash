@@ -213,15 +213,13 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
         {/* Header */}
         <div className="px-5 py-3.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-slate-800 border border-slate-700/80 flex items-center justify-center text-sky-400 shrink-0">
-              <FileText size={18} />
-            </div>
+            <FileText size={20} className="text-sky-400 shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center space-x-2">
                 <h3 className="text-sm sm:text-base font-bold text-white tracking-tight truncate">
                   节点运行与部署日志
                 </h3>
-                <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700 truncate">
+                <span className="text-xs px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700 truncate">
                   {item.server.name}
                 </span>
                 <span className="hidden sm:inline-block text-[11px] font-mono text-slate-400">
