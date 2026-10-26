@@ -775,6 +775,7 @@ export const App: React.FC = () => {
       <SubscriptionModal
         isOpen={subscriptionModalOpen}
         onClose={() => setSubscriptionModalOpen(false)}
+        servers={servers}
       />
 
       <XrayProbeModal

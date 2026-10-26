@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import {
   AlertCircle,
   ArrowDownUp,
@@ -14,6 +14,7 @@ import {
   Trash2,
   Upload,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   createSubOutput,
@@ -34,6 +35,7 @@ import type {
   SubscriptionOutput,
   SubscriptionSource,
   SubSourcePreview,
+  ServerWithStats,
 } from '../types';
 import { SubSourceCard } from './SubSourceCard';
 import { SubSourceForm } from './SubSourceForm';
@@ -46,6 +48,7 @@ import { SubImportExportModal } from './SubImportExportModal';
 interface SubscriptionModalProps {
   isOpen: boolean;
   onClose: () => void;
+  servers?: ServerWithStats[];
 }
 
 type Tab = 'sources' | 'rules' | 'profiles' | 'outputs';
@@ -58,7 +61,7 @@ const FORMAT_OPTIONS = [
   { value: 'shoes', label: 'Shoes (Rust 内核)' },
 ];
 
-export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, onClose }) => {
+export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, onClose, servers }) => {
   const [activeTab, setActiveTab] = useState<Tab>('sources');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -705,6 +708,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
           sources={sources}
           rules={rules}
           profiles={profiles}
+          servers={servers}
           onClose={() => setOutputFormOpen(false)}
           onSaved={() => {
             setOutputFormOpen(false);
@@ -716,6 +720,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
       {profileFormOpen && (
         <SubProfileForm
           profile={editingProfile}
+          servers={servers}
           onClose={() => setProfileFormOpen(false)}
           onSaved={(closeModal = true) => {
             if (closeModal) {
@@ -761,6 +766,7 @@ interface SubOutputFormProps {
   sources: SubscriptionSource[];
   rules: ConversionRule[];
   profiles: SubProfile[];
+  servers?: ServerWithStats[];
   onClose: () => void;
   onSaved: () => void;
 }
@@ -770,6 +776,7 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
   sources,
   rules,
   profiles,
+  servers,
   onClose,
   onSaved,
 }) => {
@@ -785,6 +792,14 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
   const [cacheTtl, setCacheTtl] = useState(output?.cache_ttl_sec ?? 300);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const selfBuiltNodes = useMemo(() => {
+    return (servers || []).filter((s) => s.node && s.node.share_link);
+  }, [servers]);
+
+  const hasEmbedRule = useMemo(() => {
+    return rules.some((r) => ruleIds.includes(r.id) && r.embed_local_nodes);
+  }, [rules, ruleIds]);
 
   const toggleSource = (id: string) => {
     setSourceIds((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]));
@@ -870,10 +885,36 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
             </p>
           </div>
 
+          {/* 本系统自建节点并入状态卡片 */}
+          <div className="p-3 rounded-lg border border-sky-200 dark:border-sky-800/80 bg-sky-50/70 dark:bg-sky-950/40 space-y-1.5 text-xs">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-1.5 font-semibold text-sky-900 dark:text-sky-300">
+                <Zap size={14} className="text-sky-600 dark:text-sky-400" />
+                <span>本系统自建节点 ({selfBuiltNodes.length} 个运行就绪)</span>
+              </div>
+              <span
+                className={`text-[10px] font-medium px-2 py-0.5 rounded ${
+                  hasEmbedRule
+                    ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                }`}
+              >
+                {hasEmbedRule ? '✅ 已通过转换规则自动并入' : '⚠️ 需关联含「含自建」规则'}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+              {selfBuiltNodes.length > 0
+                ? '自建节点由 QY-Xray 统一纳管。只要下方勾选了带有「含自建」的转换规则，所有自建节点就会自动进入该订阅及对应策略组中。'
+                : '当前系统暂未部署或运行 Xray 节点。'}
+            </p>
+          </div>
+
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">引用订阅源</label>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">引用外部机场源</label>
             {sources.length === 0 ? (
-              <p className="text-[11px] text-amber-600 dark:text-amber-400">请先在「订阅源」页签添加至少一个源</p>
+              <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/30 text-[11px] text-slate-600 dark:text-slate-400">
+                未配置外部机场源（若勾选了含自建规则，此输出订阅将作为纯自建 VPS 节点专线使用）。
+              </div>
             ) : (
               <div className="space-y-1.5 max-h-40 overflow-y-auto bg-slate-50/60 dark:bg-slate-950/40 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800/80">
                 {sources.map((s) => (
