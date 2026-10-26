@@ -22,7 +22,6 @@ import (
 	"qy-xray/internal/cloudflare"
 	"qy-xray/internal/config"
 	"qy-xray/internal/ddns"
-	"qy-xray/internal/geo"
 	"qy-xray/internal/model"
 	"qy-xray/internal/probe"
 	"qy-xray/internal/ssh"
@@ -108,9 +107,6 @@ type Server struct {
 	probeManager *probe.Manager
 	deployer     *xray.DeployOrchestrator
 	ddnsManager  *ddns.Manager
-	// geoResolver 解析服务器出口 IP 的地理归属。
-	// 低频后台任务，不可接入心跳巡检——外部 API 配额有限。
-	geoResolver        *geo.Resolver
 	subManager         *subscriber.Manager
 	subSourceRepo      *store.SubscriptionSourceRepo
 	subRuleRepo        *store.ConversionRuleRepo
@@ -210,7 +206,6 @@ func NewServer(
 	}
 
 	dnsMgr := ddns.NewManager(serverRepo, nodeRepo, settingsRepo, crypto)
-	geoResolver := geo.NewResolver(serverRepo, nil)
 
 	// 订阅转换：源 / 规则 / 输出 / 缓存 / 整形方案 五张表的仓储与后台刷新管理器
 	subSourceRepo := store.NewSubscriptionSourceRepo(db, crypto)
@@ -230,7 +225,6 @@ func NewServer(
 		probeManager:   probeManager,
 		deployer:       xray.NewDeployOrchestrator(),
 		ddnsManager:    dnsMgr,
-		geoResolver:    geoResolver,
 		subManager:     subMgr,
 		subSourceRepo:  subSourceRepo,
 		subRuleRepo:    subRuleRepo,
@@ -261,7 +255,6 @@ func (s *Server) notifySubChange(sourceID string, status string) {
 func (s *Server) StartBackgroundJobs(ctx context.Context) {
 	s.ddnsManager.Start(ctx)
 	s.subManager.Start(ctx)
-	s.geoResolver.Start(ctx)
 }
 
 // Router configures and returns the HTTP mux handler
@@ -285,7 +278,6 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/overview", s.handleOverview)
 	mux.HandleFunc("/api/v1/servers", s.handleServers)
 	mux.HandleFunc("/api/v1/servers/", s.handleServerByID)
-	mux.HandleFunc("/api/v1/servers-geo/resolve", s.handleGeoResolveAll)
 	mux.HandleFunc("/api/v1/settings/cloudflare", s.handleCloudflareSettings)
 	mux.HandleFunc("/api/v1/settings/cloudflare/verify", s.handleVerifyCloudflareToken)
 	mux.HandleFunc("/api/v1/ddns", s.handleDDNSConfig)
