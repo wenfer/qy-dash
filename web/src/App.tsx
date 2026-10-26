@@ -492,7 +492,7 @@ export const App: React.FC = () => {
               }`}
             >
               <span>全部主机</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-200/70 dark:bg-slate-950/80 text-slate-700 dark:text-slate-400 font-mono">
+              <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-200/70 dark:bg-slate-950/80 text-slate-700 dark:text-slate-400 font-medium">
                 {servers.length}
               </span>
             </button>
@@ -507,7 +507,7 @@ export const App: React.FC = () => {
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               <span>在线</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-200/70 dark:bg-slate-950/80 text-emerald-700 dark:text-emerald-400 font-mono">
+              <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-200/70 dark:bg-slate-950/80 text-emerald-700 dark:text-emerald-400 font-medium">
                 {onlineCount}
               </span>
             </button>
@@ -523,7 +523,7 @@ export const App: React.FC = () => {
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                 <span>离线</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-200/70 dark:bg-slate-950/80 text-rose-700 dark:text-rose-400 font-mono">
+                <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-200/70 dark:bg-slate-950/80 text-rose-700 dark:text-rose-400 font-medium">
                   {offlineCount}
                 </span>
               </button>
@@ -539,7 +539,7 @@ export const App: React.FC = () => {
             >
               <ShieldCheck size={12} className="text-sky-600 dark:text-sky-400" />
               <span>Xray 节点</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-200/70 dark:bg-slate-950/80 text-sky-700 dark:text-slate-400 font-mono">
+              <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-200/70 dark:bg-slate-950/80 text-sky-700 dark:text-slate-400 font-medium">
                 {xrayCount}
               </span>
             </button>
@@ -669,11 +669,11 @@ export const App: React.FC = () => {
       </main>
 
       {/* Page Footer */}
-      <footer className="border-t border-slate-800/80 mt-16 py-6 text-center text-xs text-slate-500">
+      <footer className="border-t border-slate-200 dark:border-slate-800/80 mt-16 py-6 text-center text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 flex items-center justify-between">
           <div className="flex items-center space-x-2">
-            <span className="font-semibold text-slate-300">QY-XRAY</span>
-            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-md bg-slate-800 text-sky-400 border border-slate-700">
+            <span className="font-semibold text-slate-700 dark:text-slate-300">QY-XRAY</span>
+            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-400 border border-slate-200 dark:border-slate-700">
               v{APP_VERSION}
             </span>
           </div>

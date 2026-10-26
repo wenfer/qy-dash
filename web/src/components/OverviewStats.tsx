@@ -18,11 +18,10 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 mb-6">
       {/* 1. Host Health Overview */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-xl p-4 transition shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:shadow-none flex flex-col justify-between group">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-xl p-4 transition flex flex-col justify-between group">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 flex items-center space-x-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            <span>主机集群状态</span>
+          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+            主机集群状态
           </span>
           <Server size={16} className="text-slate-400 group-hover:text-sky-500 transition-colors" />
         </div>
@@ -48,16 +47,15 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
       </div>
 
       {/* 2. Bandwidth Rates */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-xl p-4 transition shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:shadow-none flex flex-col justify-between group">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-xl p-4 transition flex flex-col justify-between group">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 flex items-center space-x-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
-            <span>实时总带宽吞吐</span>
+          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+            实时总带宽吞吐
           </span>
           <Activity size={16} className="text-slate-400 group-hover:text-sky-500 transition-colors" />
         </div>
         <div className="grid grid-cols-2 gap-2 mt-1">
-          <div className="bg-slate-50 dark:bg-slate-950/40 rounded-lg p-2.5 border border-slate-200/80 dark:border-slate-800/70">
+          <div className="bg-slate-50 dark:bg-slate-950/40 rounded-md p-2.5 border border-slate-200/80 dark:border-slate-800/70">
             <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center space-x-1 mb-0.5">
               <ArrowUp size={11} className="text-emerald-600 dark:text-emerald-400" />
               <span>上传</span>
@@ -66,7 +64,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
               {formatSpeed(overview?.total_upload_speed ?? 0)}
             </div>
           </div>
-          <div className="bg-slate-50 dark:bg-slate-950/40 rounded-lg p-2.5 border border-slate-200/80 dark:border-slate-800/70">
+          <div className="bg-slate-50 dark:bg-slate-950/40 rounded-md p-2.5 border border-slate-200/80 dark:border-slate-800/70">
             <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center space-x-1 mb-0.5">
               <ArrowDown size={11} className="text-sky-600 dark:text-sky-400" />
               <span>下载</span>
@@ -79,11 +77,10 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
       </div>
 
       {/* 3. Cumulative Traffic */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-xl p-4 transition shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:shadow-none flex flex-col justify-between group">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-xl p-4 transition flex flex-col justify-between group">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 flex items-center space-x-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
-            <span>历史累计流量</span>
+          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+            历史累计流量
           </span>
           <Zap size={16} className="text-slate-400 group-hover:text-sky-500 transition-colors" />
         </div>
@@ -108,11 +105,10 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
       </div>
 
       {/* 4. Protocol Service Overview */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-xl p-4 transition shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:shadow-none flex flex-col justify-between group">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-xl p-4 transition flex flex-col justify-between group">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 flex items-center space-x-1.5">
-            <span className={`w-1.5 h-1.5 rounded-full ${activeNodes > 0 ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-            <span>Xray 扩展服务</span>
+          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+            Xray 扩展服务
           </span>
           <ShieldCheck size={16} className="text-slate-400 group-hover:text-sky-500 transition-colors" />
         </div>
