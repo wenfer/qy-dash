@@ -486,18 +486,35 @@ fi
 # 6. 下载 Agent 二进制至临时文件并原子替换
 INSTALL_DIR="/usr/local/bin"
 AGENT_BIN="${INSTALL_DIR}/qy-agent"
-AGENT_TMP="${INSTALL_DIR}/qy-agent.tmp"
-mkdir -p "${INSTALL_DIR}"
+AGENT_TMP="/tmp/qy-agent.tmp.$$"
+mkdir -p "${INSTALL_DIR}" /tmp
+rm -f "${AGENT_TMP}" "/usr/local/bin/qy-agent.tmp" 2>/dev/null || true
 
 DOWNLOAD_URL="${SERVER_URL}/api/v1/agent/bin/${BIN_ARCH}"
 printf "📥 正在从服务端下载最新 Agent: %s ...\n" "${DOWNLOAD_URL}"
 
+DOWNLOAD_SUCCESS=false
 if command -v curl >/dev/null 2>&1; then
-    curl -fsSL "${DOWNLOAD_URL}" -o "${AGENT_TMP}"
-elif command -v wget >/dev/null 2>&1; then
-    wget -qO "${AGENT_TMP}" "${DOWNLOAD_URL}"
-else
-    printf "${RED}❌ 未检测到 curl 或 wget，请先安装基础网络工具${PLAIN}\n"
+    if curl -fsSL "${DOWNLOAD_URL}" -o "${AGENT_TMP}"; then
+        DOWNLOAD_SUCCESS=true
+    else
+        printf "${YELLOW}⚠️ curl 写入临时文件失败，尝试使用 wget 备用通道...${PLAIN}\n"
+    fi
+fi
+
+if [ "$DOWNLOAD_SUCCESS" != "true" ] && command -v wget >/dev/null 2>&1; then
+    if wget -qO "${AGENT_TMP}" "${DOWNLOAD_URL}"; then
+        DOWNLOAD_SUCCESS=true
+    fi
+fi
+
+if [ "$DOWNLOAD_SUCCESS" != "true" ] || [ ! -s "${AGENT_TMP}" ]; then
+    printf "${RED}❌ 下载 Agent 客户端失败！${PLAIN}\n"
+    printf "常见排查建议:\n"
+    printf "1. 运行 'df -h /' 检查磁盘根目录是否已满 (需至少 15MB 可用空间)\n"
+    printf "2. 若系统使用 Snap 安装的 curl，可能受沙箱隔离限制，可执行 'apt install -y wget' 后重试\n"
+    printf "3. 检查 /tmp 与 /usr/local/bin 目录是否被挂载为只读或存在权限限制\n"
+    rm -f "${AGENT_TMP}" 2>/dev/null || true
     exit 1
 fi
 
