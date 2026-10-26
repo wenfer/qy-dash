@@ -129,7 +129,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
             <Globe size={20} className="text-slate-500 dark:text-slate-300 shrink-0" />
             <div>
               <h3 className="font-semibold text-slate-900 dark:text-slate-100 flex items-center space-x-2">
-                <span>IP 质量与地区重定向检测 (防送中)</span>
+                <span>IP 质量与送中检测</span>
                 <span className="text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                   {serverItem.server.name}
                 </span>
@@ -177,7 +177,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between mb-1">
                     <span className={`font-semibold text-sm ${result.is_songzhong ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                      {result.is_songzhong ? '该 IP 已被 Google 识别为中国大陆 (送中)' : '定位正常 (未被定向至大陆)'}
+                      {result.is_songzhong ? '该 IP 已被 Google 判定送中' : '未被送中 (正常)'}
                     </span>
                     <span className="text-[11px] font-mono px-2 py-0.5 rounded-md font-medium border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
                       Google 定位: {result.google_region || '未知'}
