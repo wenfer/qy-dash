@@ -94,7 +94,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
 
   return (
     <div className="fixed inset-0 z-[60] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-lg">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40">
           <div>
             <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">{isEdit ? '编辑订阅源' : '新增订阅源'}</h3>

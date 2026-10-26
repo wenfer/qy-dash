@@ -26,7 +26,7 @@ export const PurgeReportModal: React.FC<PurgeReportModalProps> = ({ report, onCl
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-5 shadow-xl animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-5 shadow-lg animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center space-x-2.5 mb-4">
           <div
             className={`w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center ${
@@ -75,11 +75,11 @@ export const PurgeReportModal: React.FC<PurgeReportModalProps> = ({ report, onCl
         </div>
 
         {hasWarnings && report.result.warnings ? (
-          <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-slate-950 border border-amber-200 dark:border-slate-800 mb-4 space-y-1">
+          <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 mb-4 space-y-1">
             {report.result.warnings.map((w, i) => (
               <p
                 key={i}
-                className="text-[11px] text-amber-800 dark:text-amber-300/90 leading-relaxed font-medium"
+                className="text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed font-medium"
               >
                 • {w}
               </p>

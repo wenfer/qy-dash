@@ -18,7 +18,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 mb-6">
       {/* 1. Host Health Overview */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-xl p-4 transition flex flex-col justify-between group">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-lg p-4 transition flex flex-col justify-between group">
         <div className="flex items-center justify-between mb-2">
           <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
             主机集群状态
@@ -47,7 +47,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
       </div>
 
       {/* 2. Bandwidth Rates */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-xl p-4 transition flex flex-col justify-between group">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-lg p-4 transition flex flex-col justify-between group">
         <div className="flex items-center justify-between mb-2">
           <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
             实时总带宽吞吐
@@ -77,7 +77,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
       </div>
 
       {/* 3. Cumulative Traffic */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-xl p-4 transition flex flex-col justify-between group">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-lg p-4 transition flex flex-col justify-between group">
         <div className="flex items-center justify-between mb-2">
           <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
             历史累计流量
@@ -105,7 +105,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
       </div>
 
       {/* 4. Protocol Service Overview */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-xl p-4 transition flex flex-col justify-between group">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-lg p-4 transition flex flex-col justify-between group">
         <div className="flex items-center justify-between mb-2">
           <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
             Xray 扩展服务

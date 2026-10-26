@@ -399,8 +399,8 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
 
       {/* 实时防呆检测告警条 */}
       {ruleLinterIssues.length > 0 && (
-        <div className="p-3 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/20 space-y-2">
-          <div className="flex items-center space-x-1.5 text-xs font-semibold text-amber-900 dark:text-amber-300">
+        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 space-y-2">
+          <div className="flex items-center space-x-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
             <AlertCircle size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
             <span>检测到 {ruleLinterIssues.length} 处分流规则目标在策略组中不存在：</span>
           </div>
