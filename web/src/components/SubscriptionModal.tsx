@@ -238,9 +238,6 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
               </div>
               <div>
                 <h3 className="font-semibold text-slate-100 text-sm">订阅转换</h3>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  合并多个来源的节点，转换为一条订阅链接供客户端导入
-                </p>
               </div>
             </div>
             <div className="flex items-center gap-1.5">
@@ -829,7 +826,6 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
             <h3 className="font-semibold text-slate-100 text-sm">
               {isEdit ? '编辑输出订阅' : '新建输出订阅'}
             </h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">保存后自动生成 256 位熵的订阅链接</p>
           </div>
           <button
             onClick={onClose}

@@ -125,9 +125,6 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
                 </span>
                 <span className="text-xs text-slate-400 tabular-nums">/ {totalNodes} 运行中</span>
               </div>
-              <p className="text-[10px] text-slate-400 mt-1 truncate">
-                VLESS + Reality 协议节点已就绪
-              </p>
             </div>
           ) : (
               <div>

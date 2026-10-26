@@ -117,9 +117,6 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
             <h3 className="font-semibold text-slate-100 text-sm">
               {isEdit ? '编辑转换规则' : '新增转换规则'}
             </h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              节点过滤、重命名与排序规则（可复用于多个输出订阅）
-            </p>
           </div>
           <button
             onClick={onClose}

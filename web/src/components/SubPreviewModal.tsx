@@ -76,7 +76,6 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
           <div>
             <h3 className="font-semibold text-slate-100 text-sm">{title}</h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">使用真实数据试跑转换管道</p>
           </div>
           <button
             onClick={onClose}

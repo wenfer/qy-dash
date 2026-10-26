@@ -221,7 +221,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                {serverItem.server.name} &bull; 服务端全链路代理抓取与客户端本地直连 RTT 探测
+                {serverItem.server.name}
               </p>
             </div>
           </div>

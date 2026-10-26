@@ -469,8 +469,7 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
           {loading && (
             <div className="py-14 text-center">
               <RotateCw size={26} className="animate-spin text-sky-400 mx-auto mb-2.5" />
-              <p className="text-xs font-medium text-slate-200">正在并发执行目标端口 TCP 握手测量...</p>
-              <p className="text-[11px] text-slate-400 mt-1">测量公网往返时延及分析端口过滤特征</p>
+              <p className="text-xs font-medium text-slate-200">正在测量端口连通性...</p>
             </div>
           )}
 

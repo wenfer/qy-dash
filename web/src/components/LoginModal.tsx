@@ -42,7 +42,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
         <div className="p-6 pb-4 border-b border-slate-800/80 text-center">
           <Activity size={28} className="mx-auto mb-3 text-sky-400" />
           <h2 className="text-xl font-bold text-white tracking-tight">QY-XRAY 控制台</h2>
-          <p className="text-xs text-slate-400 mt-1">请输入管理员账号与密码登录控制台</p>
         </div>
 
         {/* Form */}
@@ -56,7 +55,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
 
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1.5">
-              用户名 (WEB_USER)
+              用户名
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
@@ -76,7 +75,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
 
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1.5">
-              访问密码 (WEB_PASS)
+              访问密码
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
@@ -107,11 +106,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
               <span>登 录</span>
             )}
           </button>
-
-          <p className="text-[11px] text-slate-500 text-center pt-2">
-            可通过环境变量配置: <code className="text-slate-400 font-mono">WEB_USER</code> /{' '}
-            <code className="text-slate-400 font-mono">WEB_PASS</code>
-          </p>
         </form>
       </div>
     </div>

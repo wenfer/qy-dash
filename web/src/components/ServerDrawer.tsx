@@ -162,10 +162,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <div className="w-8 h-8 rounded-md bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-slate-300 shrink-0">
                       <SquareTerminal size={16} />
                     </div>
-                    <div>
-                      <div className="text-xs font-medium text-white">Web 交互终端</div>
-                      <div className="text-[11px] text-slate-400">直连 VPS 节点执行 Shell 指令</div>
-                    </div>
+                    <div className="text-xs font-medium text-white">Web 交互终端</div>
                   </div>
                   <button
                     onClick={() => {
@@ -185,10 +182,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       <div className="w-8 h-8 rounded-md bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-slate-300 shrink-0">
                         <Globe size={16} />
                       </div>
-                      <div>
-                        <div className="text-xs font-medium text-white">IP 质量与送中检测</div>
-                        <div className="text-[11px] text-slate-400">Google 定位、流媒体与 AI 服务解锁检测</div>
-                      </div>
+                      <div className="text-xs font-medium text-white">IP 质量与送中检测</div>
                     </div>
                     <button
                       onClick={() => {
@@ -209,10 +203,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       <div className="w-8 h-8 rounded-md bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-slate-300 shrink-0">
                         <Activity size={16} />
                       </div>
-                      <div>
-                        <div className="text-xs font-medium text-white">端口连通性检查 (TCPing)</div>
-                        <div className="text-[11px] text-slate-400">测量 TCP 握手时延与端口阻断排查</div>
-                      </div>
+                      <div className="text-xs font-medium text-white">端口连通性检查 (TCPing)</div>
                     </div>
                     <button
                       onClick={() => {
@@ -233,10 +224,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       <div className="w-8 h-8 rounded-md bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-sky-400 shrink-0">
                         <Zap size={16} />
                       </div>
-                      <div>
-                        <div className="text-xs font-medium text-white">Xray 节点连通性测活</div>
-                        <div className="text-[11px] text-slate-400">服务端代理隧道拨测与客户端直连 RTT 双维检测</div>
-                      </div>
+                      <div className="text-xs font-medium text-white">Xray 节点连通性测活</div>
                     </div>
                     <button
                       onClick={() => {
@@ -257,10 +245,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       <div className="w-8 h-8 rounded-md bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-sky-400 shrink-0">
                         <FileText size={16} />
                       </div>
-                      <div>
-                        <div className="text-xs font-medium text-white">节点日志</div>
-                        <div className="text-[11px] text-slate-400">查看 Xray、Agent 及部署执行日志</div>
-                      </div>
+                      <div className="text-xs font-medium text-white">节点日志</div>
                     </div>
                     <button
                       onClick={() => {
@@ -462,10 +447,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 <div className="bg-slate-950/60 border border-dashed border-slate-800 rounded-lg p-4 text-center space-y-2.5">
                   <ShieldCheck size={26} className="text-slate-600 mx-auto" />
                   <div className="text-xs text-slate-300 font-medium">尚未部署 Xray 协议扩展</div>
-                  <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
-                    支持一键自动化部署 VLESS-Reality 传输协议与域名解析。
-                  </p>
-                  <div className="flex items-center justify-center space-x-2">
+                  <div className="flex items-center justify-center space-x-2 pt-1">
                     <button
                       type="button"
                       onClick={() => {

@@ -277,7 +277,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose
               <h3 className="font-semibold text-slate-100 text-sm">
                 {isEdit ? '编辑分流规则' : '新建分流规则'}
               </h3>
-              <p className="text-[11px] text-slate-400">定义客户端策略组、路由分流规则与外部规则集</p>
             </div>
           </div>
           <button

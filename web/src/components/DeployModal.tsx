@@ -377,9 +377,6 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                     </optgroup>
                   </select>
                 </div>
-                <p className="text-[10px] text-slate-500 mt-1">
-                  入选域名均已逐 IP 实测：所有边缘节点都完整支持 TLS 1.3 + HTTP/2，且国内外均可正常解析。
-                </p>
               </div>
             </div>
 

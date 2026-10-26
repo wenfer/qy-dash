@@ -123,10 +123,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
           {loading && !result && (
             <div className="py-16 text-center">
               <RotateCw size={28} className="animate-spin text-sky-400 mx-auto mb-3" />
-              <p className="text-sm font-medium text-slate-200">正在执行 IP 属性与流媒体解锁探测...</p>
-              <p className="text-xs text-slate-400 mt-1">
-                包含 Google 送中检测、YouTube Premium、OpenAI 与 Netflix 解锁
-              </p>
+              <p className="text-xs font-medium text-slate-200">正在执行 IP 与流媒体解锁探测...</p>
             </div>
           )}
 

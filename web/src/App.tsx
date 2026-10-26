@@ -594,7 +594,7 @@ export const App: React.FC = () => {
             <Server size={32} className="text-slate-400 mx-auto mb-4" />
             <h3 className="text-base font-semibold text-white mb-2">暂无已接入的主机节点</h3>
             <p className="text-xs text-slate-400 max-w-md mx-auto mb-6 leading-relaxed">
-              在目标 Linux VPS 上执行一行安装命令，轻量探针 Agent 将自动向控制台注册并开启实时数据采集与通信通道。
+              在目标 VPS 执行安装命令即可接入。
             </p>
             <div className="flex items-center justify-center">
               <button
@@ -605,7 +605,7 @@ export const App: React.FC = () => {
                 className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold transition inline-flex items-center space-x-2 shadow-sm cursor-pointer"
               >
                 <Plus size={14} />
-                <span>获取一键安装接入命令</span>
+                <span>添加主机</span>
               </button>
             </div>
           </div>
@@ -674,19 +674,12 @@ export const App: React.FC = () => {
 
       {/* Page Footer */}
       <footer className="border-t border-slate-800/80 mt-16 py-6 text-center text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between space-y-2 sm:space-y-0">
+        <div className="max-w-7xl mx-auto px-4 flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <span className="font-semibold text-slate-300">QY-XRAY</span>
             <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-md bg-slate-800 text-sky-400 border border-slate-700">
               v{APP_VERSION}
             </span>
-            <span className="text-slate-600">&bull;</span>
-            <span className="text-slate-400">Linux 节点自动化管理与监控系统</span>
-          </div>
-          <div className="flex items-center space-x-3 text-slate-500 text-[11px]">
-            <span>长连接被动探针架构</span>
-            <span className="text-slate-700">&bull;</span>
-            <span>AES-256-GCM 安全凭据</span>
           </div>
         </div>
       </footer>
@@ -812,7 +805,6 @@ export const App: React.FC = () => {
                 <h3 className="text-base font-bold text-white">
                   探针 Agent 升级与维护 - [{upgradeInfo.serverName}]
                 </h3>
-                <p className="text-[11px] text-slate-400">客户端在线热更新与命令行维护</p>
               </div>
             </div>
 
@@ -891,7 +883,6 @@ export const App: React.FC = () => {
               </div>
               <div>
                 <h3 className="text-sm font-bold text-white">卸载报告 - [{purgeReport.name}]</h3>
-                <p className="text-[11px] text-slate-400">主机已从控制台移除，以下为各步骤执行结果</p>
               </div>
             </div>
 

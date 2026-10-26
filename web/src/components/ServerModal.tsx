@@ -142,11 +142,6 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               <h3 className="text-base font-bold text-white">
                 {initialServer ? '编辑主机' : '添加主机'}
               </h3>
-              <p className="text-[11px] text-slate-400">
-                {initialServer
-                  ? '修改主机网络属性与基础配置'
-                  : '在目标 Linux VPS 执行安装命令，探针将自动完成注册接入'}
-              </p>
             </div>
           </div>
           <button
@@ -249,10 +244,6 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               <div className="bg-slate-900/90 border border-slate-800 rounded-md p-2.5 font-mono text-[11px] text-slate-300 break-all select-all leading-relaxed">
                 {activeShellCommand}
               </div>
-              <div className="text-[11px] text-slate-400 flex items-center space-x-1.5 pt-0.5">
-                <span className="text-emerald-400 font-bold">✓</span>
-                <span>全自动识别 Systemd (Debian/Ubuntu/CentOS) 与 OpenRC (Alpine Linux) 守护与开机自启</span>
-              </div>
             </div>
 
             {/* Docker Command */}
@@ -289,7 +280,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
             <div className="p-3 bg-slate-950 border border-slate-800 rounded-lg flex items-center justify-between text-slate-300 text-xs">
               <div className="flex items-center space-x-2">
                 <Radio size={14} className="text-emerald-400 shrink-0" />
-                <span>等待探针上线... 运行上方命令后主机将自动注册接入。</span>
+                <span>等待探针上线...</span>
               </div>
               <button
                 type="button"

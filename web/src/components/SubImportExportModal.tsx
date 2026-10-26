@@ -336,9 +336,6 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
             <ArrowDownUp size={18} className="text-sky-400 shrink-0" />
             <div>
               <h3 className="font-semibold text-slate-100 text-sm">订阅规则导入与导出</h3>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                支持批量备份、导出配置，或配合转换提示词导入外部规则
-              </p>
             </div>
           </div>
           <button
