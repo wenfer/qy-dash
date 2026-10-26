@@ -306,7 +306,7 @@ export function getLastReportInfo(
     return {
       time: null,
       relative: '从未上报',
-      full: '尚未收到探针心跳上报',
+      full: '尚未收到探针状态上报',
     };
   }
   const d = new Date(raw);

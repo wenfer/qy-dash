@@ -224,7 +224,7 @@ export const probeXrayNode = async (serverId: string): Promise<import('../types'
   });
   const data = await res.json();
   if (!res.ok) {
-    throw new Error(data.error || '节点拨测执行失败');
+    throw new Error(data.error || '节点连通性测试失败');
   }
   return data;
 };

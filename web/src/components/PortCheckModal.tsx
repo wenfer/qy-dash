@@ -261,7 +261,7 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
                 )}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                公网 TCP 握手时延测量与远端监听交叉排障
+                公网 TCP 端口连通性与防火墙放行诊断
               </p>
             </div>
           </div>
@@ -307,7 +307,7 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
               }`}
             >
               <Layers size={13} />
-              <span>自定义目标 TCPing</span>
+              <span>自定义 IP / 端口测试</span>
             </button>
           </div>
         )}

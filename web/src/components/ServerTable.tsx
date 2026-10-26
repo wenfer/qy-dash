@@ -247,7 +247,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     {isOnline ? (
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-mono border ${latencyBadge.className}`}
-                        title={`心跳正常 (上报: ${lastReport.relative})`}
+                        title={`在线正常 (上报: ${lastReport.relative})`}
                       >
                         {latencyBadge.text}
                       </span>

@@ -320,7 +320,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
 
             <div>
               <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
-                最后上报时间 <span className="text-slate-400 dark:text-slate-500 font-normal">(心跳监测)</span>
+                最后上报时间 <span className="text-slate-400 dark:text-slate-500 font-normal">(实时在线状态)</span>
               </label>
               <div className="w-full bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 rounded-lg px-3 py-2 text-slate-700 dark:text-slate-300 font-mono text-xs flex items-center justify-between">
                 <span>{initialServer.last_reported_at ? formatDateTime(initialServer.last_reported_at) : '从未上报'}</span>

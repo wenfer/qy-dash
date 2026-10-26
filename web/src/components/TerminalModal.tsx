@@ -235,7 +235,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
 
             <div className="hidden sm:inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
               <Radio size={10} className="text-emerald-500 dark:text-emerald-400" />
-              <span>多路复用隧道 (0-RTT)</span>
+              <span>多路复用安全直连</span>
             </div>
 
             <span className="text-[10px] text-slate-500 shrink-0">
@@ -295,7 +295,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
               <span className="text-emerald-400 font-semibold">单连接多路复用 (Multiplexed Tunnel)</span>
             </span>
             <span>&bull;</span>
-            <span>0-RTT 极速直连 • 服务端零凭证</span>
+            <span>极速直连 • 服务端免密码凭证</span>
           </div>
           <div className="flex items-center space-x-3 text-slate-400 font-mono text-[10px]">
             <span>Ctrl+C 中断 / exit 退出</span>

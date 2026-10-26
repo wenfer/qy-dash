@@ -382,7 +382,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                   rows={6}
                   spellCheck={false}
                   placeholder={`// 入参 nodes 数组，每项含 name / protocol / host / port / regionCode\nfunction convert(nodes) {\n  return nodes.filter(n => n.regionCode === 'HK');\n}`}
-                  className="w-full bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 text-xs font-mono text-slate-100 outline-none focus:border-sky-500 resize-y leading-relaxed"
+                  className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 resize-y leading-relaxed shadow-xs"
                 />
                 <p className="text-[10px] text-slate-600 dark:text-slate-400">
                   必须声明 <span className="font-mono text-slate-800 dark:text-slate-300">convert(nodes)</span> 函数并返回节点数组（限时 2 秒）。

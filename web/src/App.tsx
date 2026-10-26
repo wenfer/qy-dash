@@ -400,7 +400,7 @@ export const App: React.FC = () => {
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || '下发升级指令失败');
+        throw new Error(data.error || '发送升级指令失败');
       }
       setUpgradeInfo({
         serverName: item.server.name,
@@ -413,7 +413,7 @@ export const App: React.FC = () => {
       // Refresh stats in background
       setTimeout(fetchAllData, 3000);
     } catch (err: any) {
-      alert(`下发升级指令失败: ${err.message}`);
+      alert(`发送升级指令失败: ${err.message}`);
     }
   };
 
@@ -446,9 +446,9 @@ export const App: React.FC = () => {
 
   if (isAuthenticated === null) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-500 text-xs">
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 text-xs">
         <div className="flex items-center space-x-2">
-          <RotateCw size={15} className="animate-spin text-sky-400" />
+          <RotateCw size={15} className="animate-spin text-sky-500 dark:text-sky-400" />
           <span>正在检验安全凭据...</span>
         </div>
       </div>

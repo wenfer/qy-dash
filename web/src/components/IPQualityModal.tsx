@@ -129,7 +129,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
             <Globe size={20} className="text-slate-500 dark:text-slate-300 shrink-0" />
             <div>
               <h3 className="font-semibold text-slate-900 dark:text-slate-100 flex items-center space-x-2">
-                <span>IP 质量与送中检测</span>
+                <span>IP 质量与地区重定向检测 (防送中)</span>
                 <span className="text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                   {serverItem.server.name}
                 </span>
@@ -177,7 +177,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between mb-1">
                     <span className={`font-semibold text-sm ${result.is_songzhong ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                      {result.is_songzhong ? '该 IP 已被 Google 判定送中' : '未被送中 (正常)'}
+                      {result.is_songzhong ? '该 IP 已被 Google 识别为中国大陆 (送中)' : '定位正常 (未被定向至大陆)'}
                     </span>
                     <span className="text-[11px] font-mono px-2 py-0.5 rounded-md font-medium border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
                       Google 定位: {result.google_region || '未知'}
@@ -195,7 +195,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                         className="px-2.5 py-1 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-emerald-700 dark:text-emerald-300 border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-sm"
                       >
                         <ShieldAlert size={12} className="text-emerald-500 dark:text-emerald-400" />
-                        <span>{shieldBusy ? '正在下发...' : '开启定位熔断保护'}</span>
+                        <span>{shieldBusy ? '正在开启...' : '开启定位熔断保护'}</span>
                       </button>
                       <button
                         onClick={handleRunInject}
@@ -203,7 +203,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                         className="px-2.5 py-1 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-sky-700 dark:text-sky-300 border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-sm"
                       >
                         <RefreshCw size={12} className={`text-sky-500 dark:text-sky-400 ${injectBusy ? 'animate-spin' : ''}`} />
-                        <span>{injectBusy ? '正在注入...' : '发起本土洗白注入'}</span>
+                        <span>{injectBusy ? '正在矫正...' : '发起本土定位矫正'}</span>
                       </button>
                       <a
                         href="https://support.google.com/websearch/workflow/9308722"

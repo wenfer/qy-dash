@@ -77,7 +77,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
       const res = await probeXrayNode(serverItem.server.id);
       setServerProbeResult(res);
     } catch (err: any) {
-      setServerProbeError(err.message || '服务端拨测失败');
+      setServerProbeError(err.message || '节点出网测试失败');
       setServerProbeResult(null);
     } finally {
       setServerProbeLoading(false);

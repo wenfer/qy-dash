@@ -825,17 +825,17 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150">
-      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+    <div className="fixed inset-0 z-[60] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80">
           <div>
-            <h3 className="font-semibold text-slate-100 text-sm">
+            <h3 className="font-semibold text-slate-900 dark:text-white text-sm">
               {isEdit ? '编辑输出订阅' : '新建输出订阅'}
             </h3>
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -843,21 +843,21 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
 
         <div className="p-6 space-y-4 overflow-y-auto flex-1">
           <div>
-            <label className="block text-xs text-slate-400 mb-1.5">名称 *</label>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">名称 *</label>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="例如：我的全量订阅"
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 outline-none focus:border-sky-500 transition"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs"
             />
           </div>
 
           <div>
-            <label className="block text-xs text-slate-400 mb-1.5">目标格式</label>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">目标格式</label>
             <select
               value={format}
               onChange={(e) => setFormat(e.target.value as SubscriptionOutput['format'])}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 outline-none focus:border-sky-500 transition"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs cursor-pointer"
             >
               {FORMAT_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -865,30 +865,30 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
                 </option>
               ))}
             </select>
-            <p className="text-[10px] text-slate-500 mt-1">
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
               这是默认格式；客户端仍可通过 /clash、/singbox、/shoes 或 ?format= 覆盖
             </p>
           </div>
 
           <div>
-            <label className="block text-xs text-slate-400 mb-1.5">引用订阅源</label>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">引用订阅源</label>
             {sources.length === 0 ? (
-              <p className="text-[11px] text-amber-400/90">请先在「订阅源」页签添加至少一个源</p>
+              <p className="text-[11px] text-amber-600 dark:text-amber-400">请先在「订阅源」页签添加至少一个源</p>
             ) : (
-              <div className="space-y-1.5 max-h-40 overflow-y-auto">
+              <div className="space-y-1.5 max-h-40 overflow-y-auto bg-slate-50/60 dark:bg-slate-950/40 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800/80">
                 {sources.map((s) => (
                   <label
                     key={s.id}
-                    className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer hover:text-slate-100"
+                    className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer hover:text-slate-900 dark:hover:text-slate-100"
                   >
                     <input
                       type="checkbox"
                       checked={sourceIds.includes(s.id)}
                       onChange={() => toggleSource(s.id)}
-                      className="accent-sky-500 w-3.5 h-3.5 cursor-pointer"
+                      className="accent-sky-500 w-3.5 h-3.5 cursor-pointer rounded"
                     />
                     <span className="truncate">{s.name}</span>
-                    <span className="text-[10px] text-slate-500 shrink-0">
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 shrink-0">
                       {s.node_count > 0 ? `${s.node_count} 节点` : '未拉取'}
                     </span>
                   </label>
@@ -898,48 +898,48 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs text-slate-400 mb-1.5">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               转换规则
-              <span className="text-slate-500 ml-1">可多选，按执行顺序串行生效</span>
+              <span className="text-slate-500 dark:text-slate-400 font-normal ml-1">可多选，按执行顺序串行生效</span>
             </label>
             {rules.length === 0 ? (
-              <p className="text-[11px] text-amber-400/90">
+              <p className="text-[11px] text-amber-600 dark:text-amber-400">
                 还没有转换规则。不挂规则时仅做合并与前缀剔除，也不会并入自建节点。
               </p>
             ) : (
-              <div className="space-y-1.5 max-h-40 overflow-y-auto">
+              <div className="space-y-1.5 max-h-40 overflow-y-auto bg-slate-50/60 dark:bg-slate-950/40 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800/80">
                 {rules.map((r) => (
                   <label
                     key={r.id}
-                    className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer hover:text-slate-100"
+                    className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer hover:text-slate-900 dark:hover:text-slate-100"
                   >
                     <input
                       type="checkbox"
                       checked={ruleIds.includes(r.id)}
                       onChange={() => toggleRule(r.id)}
-                      className="accent-sky-500 w-3.5 h-3.5 cursor-pointer"
+                      className="accent-sky-500 w-3.5 h-3.5 cursor-pointer rounded"
                     />
                     <span className="truncate">{r.name}</span>
-                    <span className="text-[10px] text-slate-500 shrink-0">顺序 {r.sort_order}</span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 shrink-0">顺序 {r.sort_order}</span>
                     {r.embed_local_nodes && (
-                      <span className="text-[10px] text-sky-400/80 shrink-0">含自建</span>
+                      <span className="text-[10px] text-sky-600 dark:text-sky-400 font-medium shrink-0">含自建</span>
                     )}
                   </label>
                 ))}
               </div>
             )}
-            <p className="text-[10px] text-slate-500 mt-1">
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
               规则按各自「执行顺序」升序串联：过滤 → 去重 → 重命名 → 排序 → 截断
             </p>
           </div>
 
           <div>
-            <label className="block text-xs text-slate-400 mb-1.5">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               分流规则
-              <span className="text-slate-500 ml-1">决定策略组与路由规则怎么生成</span>
+              <span className="text-slate-500 dark:text-slate-400 font-normal ml-1">决定策略组与路由规则怎么生成</span>
             </label>
-            <div className="space-y-1.5">
-              <label className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer hover:text-slate-100">
+            <div className="space-y-1.5 bg-slate-50/60 dark:bg-slate-950/40 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800/80">
+              <label className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer hover:text-slate-900 dark:hover:text-slate-100">
                 <input
                   type="radio"
                   name="profile"
@@ -949,7 +949,7 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
                 />
                 <span>
                   内置默认规则
-                  <span className="block text-[10px] text-slate-500">
+                  <span className="block text-[10px] text-slate-500 dark:text-slate-400">
                     一个手动主组 + 一个自动测速组 + 一条 MATCH 兜底
                   </span>
                 </span>
@@ -957,7 +957,7 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
               {profiles.map((p) => (
                 <label
                   key={p.id}
-                  className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer hover:text-slate-100"
+                  className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer hover:text-slate-900 dark:hover:text-slate-100"
                 >
                   <input
                     type="radio"
@@ -967,8 +967,8 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
                     className="accent-sky-500 w-3.5 h-3.5 mt-0.5 cursor-pointer"
                   />
                   <span className="min-w-0">
-                    <span className="truncate block">{p.name}</span>
-                    <span className="block text-[10px] text-slate-500">
+                    <span className="truncate block font-medium">{p.name}</span>
+                    <span className="block text-[10px] text-slate-500 dark:text-slate-400">
                       {p.groups?.length || 0} 组 · {p.rules?.length || 0} 规则
                       {p.rule_providers?.length ? ` · ${p.rule_providers.length} 规则集` : ''}
                     </span>
@@ -977,55 +977,55 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
               ))}
             </div>
             {profiles.length === 0 && (
-              <p className="text-[10px] text-slate-500 mt-1">
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
                 可在「分流规则」页签自定义策略组与路由分流
               </p>
             )}
           </div>
 
           <div>
-            <label className="block text-xs text-slate-400 mb-1.5">名称前缀剔除</label>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">名称前缀剔除</label>
             <input
               value={stripPrefix}
               onChange={(e) => setStripPrefix(e.target.value)}
               placeholder="【精品】"
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 outline-none focus:border-sky-500 transition"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs"
             />
-            <p className="text-[10px] text-slate-500 mt-1">用于消除机场在节点名前拼接的广告位</p>
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">用于消除机场在节点名前拼接的广告位</p>
           </div>
 
           <div>
-            <label className="block text-xs text-slate-400 mb-1.5">缓存时长（秒）</label>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">缓存时长（秒）</label>
             <input
               type="number"
               min={0}
               value={cacheTtl}
               onChange={(e) => setCacheTtl(Math.max(0, Number(e.target.value) || 0))}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 outline-none focus:border-sky-500 transition tabular-nums"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition tabular-nums shadow-xs"
             />
-            <p className="text-[10px] text-slate-500 mt-1">
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
               缓存用于承接客户端高频拉取，0 表示按服务端默认 300 秒
             </p>
           </div>
 
           {error && (
-            <div className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2">
+            <div className="text-xs text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-lg px-3 py-2">
               {error}
             </div>
           )}
         </div>
 
-        <div className="px-6 py-3.5 border-t border-slate-800 flex items-center justify-between">
+        <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-950/60">
           <button
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
           >
             取消
           </button>
           <button
             onClick={handleSubmit}
             disabled={saving}
-            className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer"
+            className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
           >
             {saving && <Loader2 size={12} className="animate-spin" />}
             <span>{saving ? '保存中...' : '保存'}</span>

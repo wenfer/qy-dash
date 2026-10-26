@@ -207,7 +207,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
           ...prev,
           `[3/6] 连接节点并检测 Linux 发行版与 CPU 架构...`,
           `[4/6] 正在下载并解压 Xray-core 二进制...`,
-          `[5/6] 自动生成 x25519 密钥对并下发 Reality 配置...`,
+          `[5/6] 自动生成 x25519 密钥对并写入 Reality 节点配置...`,
           `[6/6] 配置 systemd 服务并验证 active (running)...`,
           `[OK] 部署成功！客户端链接已生成。`,
         ]);

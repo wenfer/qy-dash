@@ -308,12 +308,12 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                     ? 'bg-amber-50 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-slate-700'
                     : 'bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-750'
                 }`}
-                title={`当前被控端 Agent 运行版本: v${stats?.agent_version || '未知'}${canUpgrade ? ` (可升级至 v${APP_VERSION})` : ''}`}
+                title={`当前探针 Agent 运行版本: v${stats?.agent_version || '未知'}${canUpgrade ? ` (可升级至 v${APP_VERSION})` : ''}`}
               >
                 v{stats?.agent_version || '--'}
               </span>
               {isOnline ? (
-                <span title={`最近一次正常心跳上报: ${lastReport.full}`}>
+                <span title={`最近一次正常状态上报: ${lastReport.full}`}>
                   {formatUptime(stats?.uptime_seconds ?? 0)}
                 </span>
               ) : (
@@ -458,7 +458,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               }`}
               title={
                 !isOnline
-                  ? '宿主机离线 (Xray 服务不可达)'
+                  ? '服务器离线 (Xray 服务不可达)'
                   : node.is_running
                   ? `Xray [${formatNodeName(s.country_code, s.name)}] 运行中 (端口 :${node.listen_port}) - 点击连通性测试`
                   : `Xray [${formatNodeName(s.country_code, s.name)}] 已停止 - 点击管理`
