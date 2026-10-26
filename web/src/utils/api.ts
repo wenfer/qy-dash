@@ -1,3 +1,16 @@
+import {
+  ServerWithStats,
+  XrayProbeResult,
+  BrowserProbeResult,
+  XrayNode,
+  SubscriptionSource,
+  SubSourcePreview,
+  ConversionRule,
+  SubProfile,
+  SubscriptionOutput,
+  SubOutputPreview,
+} from '../types';
+
 const TOKEN_KEY = 'qy_token';
 
 export const getAuthToken = (): string | null => {
@@ -33,6 +46,65 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit): Pr
 
   return response;
 };
+
+/**
+ * Standard typed JSON request wrapper with unified error propagation.
+ */
+export async function requestJson<T>(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+  defaultErrMsg = '请求失败'
+): Promise<T> {
+  const res = await apiFetch(input, init);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || defaultErrMsg);
+  }
+  return res.json();
+}
+
+export async function requestPostJson<T>(
+  url: string,
+  body?: any,
+  defaultErrMsg = '请求失败'
+): Promise<T> {
+  return requestJson<T>(
+    url,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: body !== undefined ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined,
+    },
+    defaultErrMsg
+  );
+}
+
+export async function requestPutJson<T>(
+  url: string,
+  body?: any,
+  defaultErrMsg = '请求失败'
+): Promise<T> {
+  return requestJson<T>(
+    url,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: body !== undefined ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined,
+    },
+    defaultErrMsg
+  );
+}
+
+export async function requestDelete(
+  url: string,
+  defaultErrMsg = '删除失败'
+): Promise<void> {
+  const res = await apiFetch(url, { method: 'DELETE' });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || defaultErrMsg);
+  }
+}
 
 export const getWsUrl = (path: string, params?: Record<string, string | number>): string => {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -106,24 +178,16 @@ export const logout = async (): Promise<void> => {
   }
 };
 
-export const getServerIPQuality = async (serverId: string): Promise<any> => {
-  const res = await apiFetch(`/api/v1/servers/${serverId}/quality-test`);
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || '获取 IP 质量检测结果失败');
-  }
-  return res.json();
+/* ============================================================
+ * IP 质量检测与防送中 API
+ * ============================================================ */
+
+export const getServerIPQuality = (serverId: string): Promise<any> => {
+  return requestJson(`/api/v1/servers/${serverId}/quality-test`, undefined, '获取 IP 质量检测结果失败');
 };
 
-export const runServerIPQualityTest = async (serverId: string): Promise<any> => {
-  const res = await apiFetch(`/api/v1/servers/${serverId}/quality-test`, {
-    method: 'POST',
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || '执行 IP 质量与送中检测失败');
-  }
-  return res.json();
+export const runServerIPQualityTest = (serverId: string): Promise<any> => {
+  return requestPostJson(`/api/v1/servers/${serverId}/quality-test`, undefined, '执行 IP 质量与送中检测失败');
 };
 
 export interface LocationShieldStatus {
@@ -133,29 +197,15 @@ export interface LocationShieldStatus {
   message: string;
 }
 
-export const getServerLocationShield = async (serverId: string): Promise<LocationShieldStatus> => {
-  const res = await apiFetch(`/api/v1/servers/${serverId}/location-shield`);
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || '获取防送中熔断规则状态失败');
-  }
-  return res.json();
+export const getServerLocationShield = (serverId: string): Promise<LocationShieldStatus> => {
+  return requestJson(`/api/v1/servers/${serverId}/location-shield`, undefined, '获取防送中熔断规则状态失败');
 };
 
-export const setServerLocationShield = async (
+export const setServerLocationShield = (
   serverId: string,
   action: 'enable' | 'disable'
 ): Promise<LocationShieldStatus> => {
-  const res = await apiFetch(`/api/v1/servers/${serverId}/location-shield`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || '配置防送中熔断规则失败');
-  }
-  return res.json();
+  return requestPostJson(`/api/v1/servers/${serverId}/location-shield`, { action }, '配置防送中熔断规则失败');
 };
 
 export interface SongzhongInjectResult {
@@ -169,71 +219,49 @@ export interface SongzhongInjectResult {
   message: string;
 }
 
-export const runSongzhongInject = async (
+export const runSongzhongInject = (
   serverId: string,
   targetCountry?: string
 ): Promise<SongzhongInjectResult> => {
-  const res = await apiFetch(`/api/v1/servers/${serverId}/songzhong-inject`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ target_country: targetCountry }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || '执行送中洗白注入任务失败');
-  }
-  return res.json();
+  return requestPostJson(
+    `/api/v1/servers/${serverId}/songzhong-inject`,
+    { target_country: targetCountry },
+    '执行送中洗白注入任务失败'
+  );
 };
 
-export const checkServerConnectivity = async (
+/* ============================================================
+ * 连通性测试 API
+ * ============================================================ */
+
+export const checkServerConnectivity = (
   serverId: string,
   params: { ports?: string; timeout_ms?: number; check_local?: boolean; target_host?: string }
 ): Promise<any> => {
-  const res = await apiFetch(`/api/v1/servers/${serverId}/connectivity-check`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || '端口连通性检查失败');
-  }
-  return res.json();
+  return requestPostJson(`/api/v1/servers/${serverId}/connectivity-check`, params, '端口连通性检查失败');
 };
 
-export const checkNetworkConnectivity = async (
+export const checkNetworkConnectivity = (
   targetHost: string,
   ports: string,
   timeoutMs?: number
 ): Promise<any> => {
-  const res = await apiFetch('/api/v1/network/connectivity-check', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ target_host: targetHost, ports, timeout_ms: timeoutMs }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || '端口连通性检查失败');
-  }
-  return res.json();
+  return requestPostJson(
+    '/api/v1/network/connectivity-check',
+    { target_host: targetHost, ports, timeout_ms: timeoutMs },
+    '端口连通性检查失败'
+  );
 };
 
-export const probeXrayNode = async (serverId: string): Promise<import('../types').XrayProbeResult> => {
-  const res = await apiFetch(`/api/v1/servers/${serverId}/xray/probe`, {
-    method: 'POST',
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.error || '节点连通性测试失败');
-  }
-  return data;
+export const probeXrayNode = (serverId: string): Promise<XrayProbeResult> => {
+  return requestPostJson(`/api/v1/servers/${serverId}/xray/probe`, undefined, '节点连通性测试失败');
 };
 
 export const probeBrowserToNode = async (
   host: string,
   port: number,
   timeoutMs = 3500
-): Promise<import('../types').BrowserProbeResult> => {
+): Promise<BrowserProbeResult> => {
   const testedAt = new Date().toISOString();
   const start = performance.now();
   const controller = new AbortController();
@@ -282,43 +310,27 @@ export const probeBrowserToNode = async (
   }
 };
 
-export const modifyXrayNode = async (
+export const modifyXrayNode = (
   serverId: string,
   params: {
     port?: number;
     dest_sni?: string;
     regenerate_keys?: boolean;
   }
-): Promise<{ message: string; node: import('../types').XrayNode; share_link: string }> => {
-  const res = await apiFetch(`/api/v1/servers/${serverId}/xray/modify`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.error || '修改节点配置失败');
-  }
-  return data;
+): Promise<{ message: string; node: XrayNode; share_link: string }> => {
+  return requestPostJson(`/api/v1/servers/${serverId}/xray/modify`, params, '修改节点配置失败');
 };
 
 /* ============================================================
  * 订阅转换 API
  * ============================================================ */
 
-export const getSubSources = async (): Promise<import('../types').SubscriptionSource[]> => {
-  const res = await apiFetch('/api/v1/subscriptions/sources');
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || '获取订阅源失败');
-  }
-  // 后端空列表若序列化为 null，这里直接透传出去会让调用方遍历崩溃。
-  // 统一收敛为空数组，让调用方无需判空。
-  const data = await res.json();
+export const getSubSources = async (): Promise<SubscriptionSource[]> => {
+  const data = await requestJson<SubscriptionSource[]>('/api/v1/subscriptions/sources', undefined, '获取订阅源失败');
   return Array.isArray(data) ? data : [];
 };
 
-export const createSubSource = async (params: {
+export const createSubSource = (params: {
   name: string;
   source_type: 'remote' | 'builtin_xray';
   url?: string;
@@ -327,18 +339,11 @@ export const createSubSource = async (params: {
   sort_order?: number;
   request_headers?: string;
   timeout_sec?: number;
-}): Promise<import('../types').SubscriptionSource> => {
-  const res = await apiFetch('/api/v1/subscriptions/sources', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '创建订阅源失败');
-  return data;
+}): Promise<SubscriptionSource> => {
+  return requestPostJson('/api/v1/subscriptions/sources', params, '创建订阅源失败');
 };
 
-export const updateSubSource = async (
+export const updateSubSource = (
   id: string,
   params: Partial<{
     name: string;
@@ -349,152 +354,83 @@ export const updateSubSource = async (
     request_headers: string;
     timeout_sec: number;
   }>
-): Promise<import('../types').SubscriptionSource> => {
-  const res = await apiFetch(`/api/v1/subscriptions/sources/${id}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '更新订阅源失败');
-  return data;
+): Promise<SubscriptionSource> => {
+  return requestPutJson(`/api/v1/subscriptions/sources/${id}`, params, '更新订阅源失败');
 };
 
-export const deleteSubSource = async (id: string): Promise<void> => {
-  const res = await apiFetch(`/api/v1/subscriptions/sources/${id}`, { method: 'DELETE' });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || '删除订阅源失败');
-  }
+export const deleteSubSource = (id: string): Promise<void> => {
+  return requestDelete(`/api/v1/subscriptions/sources/${id}`, '删除订阅源失败');
 };
 
 /** 试拉取 + 解析预览（不入库、不回写状态） */
-export const previewSubSource = async (id: string): Promise<import('../types').SubSourcePreview> => {
-  const res = await apiFetch(`/api/v1/subscriptions/sources/${id}/preview`, { method: 'POST' });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '预览订阅源失败');
-  return data;
+export const previewSubSource = (id: string): Promise<SubSourcePreview> => {
+  return requestPostJson(`/api/v1/subscriptions/sources/${id}/preview`, undefined, '预览订阅源失败');
 };
 
 /** 手动立即刷新 */
-export const refreshSubSource = async (id: string): Promise<import('../types').SubscriptionSource> => {
-  const res = await apiFetch(`/api/v1/subscriptions/sources/${id}/refresh`, { method: 'POST' });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '刷新订阅源失败');
-  return data;
+export const refreshSubSource = (id: string): Promise<SubscriptionSource> => {
+  return requestPostJson(`/api/v1/subscriptions/sources/${id}/refresh`, undefined, '刷新订阅源失败');
 };
 
-export const getSubRules = async (): Promise<import('../types').ConversionRule[]> => {
-  const res = await apiFetch('/api/v1/subscriptions/rules');
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || '获取转换规则失败');
-  }
-  // 后端空列表若序列化为 null，这里直接透传出去会让调用方遍历崩溃。
-  // 统一收敛为空数组，让调用方无需判空。
-  const data = await res.json();
+export const getSubRules = async (): Promise<ConversionRule[]> => {
+  const data = await requestJson<ConversionRule[]>('/api/v1/subscriptions/rules', undefined, '获取转换规则失败');
   return Array.isArray(data) ? data : [];
 };
 
-export const createSubRule = async (
-  params: Partial<import('../types').ConversionRule>
-): Promise<import('../types').ConversionRule> => {
-  const res = await apiFetch('/api/v1/subscriptions/rules', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '创建转换规则失败');
-  return data;
+export const createSubRule = (
+  params: Partial<ConversionRule>
+): Promise<ConversionRule> => {
+  return requestPostJson('/api/v1/subscriptions/rules', params, '创建转换规则失败');
 };
 
-export const updateSubRule = async (
+export const updateSubRule = (
   id: string,
-  params: Partial<import('../types').ConversionRule>
-): Promise<import('../types').ConversionRule> => {
-  const res = await apiFetch(`/api/v1/subscriptions/rules/${id}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '更新转换规则失败');
-  return data;
+  params: Partial<ConversionRule>
+): Promise<ConversionRule> => {
+  return requestPutJson(`/api/v1/subscriptions/rules/${id}`, params, '更新转换规则失败');
 };
 
-export const deleteSubRule = async (id: string): Promise<void> => {
-  const res = await apiFetch(`/api/v1/subscriptions/rules/${id}`, { method: 'DELETE' });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || '删除转换规则失败');
-  }
+export const deleteSubRule = (id: string): Promise<void> => {
+  return requestDelete(`/api/v1/subscriptions/rules/${id}`, '删除转换规则失败');
 };
 
 // ---- 分流规则（策略组 + 路由分流） ----
 
-export const getSubProfiles = async (): Promise<import('../types').SubProfile[]> => {
-  const res = await apiFetch('/api/v1/subscriptions/profiles');
-  const data = await res.json().catch(() => []);
-  if (!res.ok) throw new Error(data.error || '获取分流规则失败');
-  // 与规则列表同一处理：后端空列表可能序列化为 null
+export const getSubProfiles = async (): Promise<SubProfile[]> => {
+  const data = await requestJson<SubProfile[]>('/api/v1/subscriptions/profiles', undefined, '获取分流规则失败');
   return Array.isArray(data) ? data : [];
 };
 
-export const createSubProfile = async (
-  params: Partial<import('../types').SubProfile>
-): Promise<import('../types').SubProfile & { warnings?: string[] }> => {
-  const res = await apiFetch('/api/v1/subscriptions/profiles', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '创建分流规则失败');
-  return data;
+export const createSubProfile = (
+  params: Partial<SubProfile>
+): Promise<SubProfile & { warnings?: string[] }> => {
+  return requestPostJson('/api/v1/subscriptions/profiles', params, '创建分流规则失败');
 };
 
-export const updateSubProfile = async (
+export const updateSubProfile = (
   id: string,
-  params: Partial<import('../types').SubProfile>
-): Promise<import('../types').SubProfile & { warnings?: string[] }> => {
-  const res = await apiFetch(`/api/v1/subscriptions/profiles/${id}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '更新分流规则失败');
-  return data;
+  params: Partial<SubProfile>
+): Promise<SubProfile & { warnings?: string[] }> => {
+  return requestPutJson(`/api/v1/subscriptions/profiles/${id}`, params, '更新分流规则失败');
 };
 
-export const deleteSubProfile = async (id: string): Promise<void> => {
-  const res = await apiFetch(`/api/v1/subscriptions/profiles/${id}`, { method: 'DELETE' });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || '删除分流规则失败');
-  }
+export const deleteSubProfile = (id: string): Promise<void> => {
+  return requestDelete(`/api/v1/subscriptions/profiles/${id}`, '删除分流规则失败');
 };
 
 /** 试算校验：不入库，返回 ok/error/warnings 供表单实时展示 */
 export const validateSubProfile = async (
-  params: Partial<import('../types').SubProfile>
+  params: Partial<SubProfile>
 ): Promise<{ ok: boolean; error?: string; warnings: string[] }> => {
-  const res = await apiFetch('/api/v1/subscriptions/profiles/validate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '校验失败');
+  const data = await requestPostJson<any>('/api/v1/subscriptions/profiles/validate', params, '校验失败');
   return { ok: !!data.ok, error: data.error, warnings: Array.isArray(data.warnings) ? data.warnings : [] };
 };
 
 export interface SubExportBundle {
   version: string;
   exported_at: string;
-  rules?: import('../types').ConversionRule[];
-  profiles?: import('../types').SubProfile[];
+  rules?: ConversionRule[];
+  profiles?: SubProfile[];
 }
 
 export interface SubImportResult {
@@ -504,41 +440,22 @@ export interface SubImportResult {
   warnings?: string[];
 }
 
-export const exportSubscriptions = async (
+export const exportSubscriptions = (
   scope: 'all' | 'rules' | 'profiles' = 'all'
 ): Promise<SubExportBundle> => {
-  const res = await apiFetch(`/api/v1/subscriptions/export?scope=${scope}`);
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || '导出失败');
-  }
-  return res.json();
+  return requestJson(`/api/v1/subscriptions/export?scope=${scope}`, undefined, '导出失败');
 };
 
-export const importSubscriptions = async (data: any): Promise<SubImportResult> => {
-  const res = await apiFetch('/api/v1/subscriptions/import', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: typeof data === 'string' ? data : JSON.stringify(data),
-  });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.error || '导入失败');
-  return json;
+export const importSubscriptions = (data: any): Promise<SubImportResult> => {
+  return requestPostJson('/api/v1/subscriptions/import', data, '导入失败');
 };
 
-export const getSubOutputs = async (): Promise<import('../types').SubscriptionOutput[]> => {
-  const res = await apiFetch('/api/v1/subscriptions/outputs');
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || '获取输出订阅失败');
-  }
-  // 后端空列表若序列化为 null，这里直接透传出去会让调用方遍历崩溃。
-  // 统一收敛为空数组，让调用方无需判空。
-  const data = await res.json();
+export const getSubOutputs = async (): Promise<SubscriptionOutput[]> => {
+  const data = await requestJson<SubscriptionOutput[]>('/api/v1/subscriptions/outputs', undefined, '获取输出订阅失败');
   return Array.isArray(data) ? data : [];
 };
 
-export const createSubOutput = async (params: {
+export const createSubOutput = (params: {
   name: string;
   format: string;
   source_ids: string[];
@@ -546,18 +463,11 @@ export const createSubOutput = async (params: {
   strip_prefix?: string;
   cache_ttl_sec?: number;
   enabled?: boolean;
-}): Promise<import('../types').SubscriptionOutput> => {
-  const res = await apiFetch('/api/v1/subscriptions/outputs', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '创建输出订阅失败');
-  return data;
+}): Promise<SubscriptionOutput> => {
+  return requestPostJson('/api/v1/subscriptions/outputs', params, '创建输出订阅失败');
 };
 
-export const updateSubOutput = async (
+export const updateSubOutput = (
   id: string,
   params: Partial<{
     name: string;
@@ -568,43 +478,26 @@ export const updateSubOutput = async (
     cache_ttl_sec: number;
     enabled: boolean;
   }>
-): Promise<import('../types').SubscriptionOutput> => {
-  const res = await apiFetch(`/api/v1/subscriptions/outputs/${id}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '更新输出订阅失败');
-  return data;
+): Promise<SubscriptionOutput> => {
+  return requestPutJson(`/api/v1/subscriptions/outputs/${id}`, params, '更新输出订阅失败');
 };
 
-export const deleteSubOutput = async (id: string): Promise<void> => {
-  const res = await apiFetch(`/api/v1/subscriptions/outputs/${id}`, { method: 'DELETE' });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || '删除输出订阅失败');
-  }
+export const deleteSubOutput = (id: string): Promise<void> => {
+  return requestDelete(`/api/v1/subscriptions/outputs/${id}`, '删除输出订阅失败');
 };
 
 /** 重置公开 Token（旧链接立即失效） */
-export const rotateSubOutputToken = async (id: string): Promise<import('../types').SubscriptionOutput> => {
-  const res = await apiFetch(`/api/v1/subscriptions/outputs/${id}/rotate-token`, { method: 'POST' });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '重置 Token 失败');
-  return data;
+export const rotateSubOutputToken = (id: string): Promise<SubscriptionOutput> => {
+  return requestPostJson(`/api/v1/subscriptions/outputs/${id}/rotate-token`, undefined, '重置 Token 失败');
 };
 
 /** 用真实数据预览转换结果（不走缓存） */
-export const previewSubOutput = async (
+export const previewSubOutput = (
   id: string,
   format?: string
-): Promise<import('../types').SubOutputPreview> => {
+): Promise<SubOutputPreview> => {
   const query = format ? `?format=${encodeURIComponent(format)}` : '';
-  const res = await apiFetch(`/api/v1/subscriptions/outputs/${id}/preview${query}`, { method: 'POST' });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '预览输出订阅失败');
-  return data;
+  return requestPostJson(`/api/v1/subscriptions/outputs/${id}/preview${query}`, undefined, '预览输出订阅失败');
 };
 
 export interface CleanDiskResult {
@@ -621,11 +514,6 @@ export interface CleanDiskResult {
 }
 
 /** 执行远端 VPS 磁盘安全清理与自动瘦身 */
-export const cleanServerDisk = async (serverId: string): Promise<CleanDiskResult> => {
-  const res = await apiFetch(`/api/v1/servers/${serverId}/clean-disk`, {
-    method: 'POST',
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '执行磁盘清理失败');
-  return data;
+export const cleanServerDisk = (serverId: string): Promise<CleanDiskResult> => {
+  return requestPostJson(`/api/v1/servers/${serverId}/clean-disk`, undefined, '执行磁盘清理失败');
 };
