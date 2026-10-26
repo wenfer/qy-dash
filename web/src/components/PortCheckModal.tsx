@@ -245,31 +245,29 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
   const xrayPort = serverItem?.node?.listen_port;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 animate-in fade-in duration-150">
-      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80 animate-in fade-in duration-150">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-xl">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/80">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80">
           <div className="flex items-center space-x-3">
-            <div className="p-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-200">
-              <Activity size={18} />
-            </div>
+            <Activity size={20} className="text-sky-500 dark:text-sky-400 shrink-0" />
             <div>
-              <h3 className="font-semibold text-slate-100 flex items-center space-x-2">
+              <h3 className="font-semibold text-slate-900 dark:text-slate-100 flex items-center space-x-2">
                 <span>IP 端口连通性检查</span>
                 {serverItem && (
-                  <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                  <span className="text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                     {serverItem.server.name}
                   </span>
                 )}
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5 font-mono">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 公网 TCP 握手时延测量与远端监听交叉排障
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -624,8 +622,8 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-slate-800 bg-slate-900/90 flex items-center justify-between">
-          <div className="text-[11px] text-slate-400 font-mono">
+        <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 flex items-center justify-between">
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
             {result ? (
               <span>检测时间: {new Date(result.tested_at).toLocaleTimeString()}</span>
             ) : (
@@ -636,7 +634,7 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-sm"
             >
               关闭
             </button>
@@ -644,7 +642,7 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
               type="button"
               onClick={() => handleRunCheck()}
               disabled={loading}
-              className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer"
+              className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-500 hover:bg-sky-600 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
             >
               <RotateCw size={12} className={loading ? 'animate-spin' : ''} />
               <span>{loading ? '正在检测中...' : '开始检测'}</span>

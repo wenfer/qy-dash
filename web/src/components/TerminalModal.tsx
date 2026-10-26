@@ -197,44 +197,44 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-2 sm:p-4">
+    <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/90 flex items-center justify-center p-2 sm:p-4">
       <div
-        className={`bg-slate-900 border border-slate-800 rounded-xl flex flex-col overflow-hidden shadow-xl relative ${
+        className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl flex flex-col overflow-hidden shadow-2xl relative ${
           isMaximized ? 'w-full h-full' : 'max-w-5xl w-full h-[85vh]'
         }`}
       >
         {/* Terminal Header */}
-        <div className="bg-slate-950 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between select-none">
+        <div className="bg-slate-50 dark:bg-slate-950 px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between select-none">
           <div className="flex items-center space-x-3 min-w-0">
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
                 status === 'connected'
-                  ? 'bg-emerald-400'
+                  ? 'bg-emerald-500 dark:bg-emerald-400'
                   : status === 'connecting'
-                  ? 'bg-amber-400'
+                  ? 'bg-amber-500 dark:bg-amber-400'
                   : 'bg-rose-500'
               }`}
             />
             <div className="flex items-center space-x-2 text-xs truncate">
-              <span className="text-white font-bold">{item.server.name}</span>
-              <span className="text-slate-500">&bull;</span>
+              <span className="text-slate-900 dark:text-white font-bold">{item.server.name}</span>
+              <span className="text-slate-400 dark:text-slate-500">&bull;</span>
               <button
                 type="button"
                 onClick={handleCopyHost}
-                className="inline-flex items-center space-x-1 text-slate-300 hover:text-sky-400 font-mono transition cursor-pointer"
+                className="inline-flex items-center space-x-1 text-slate-600 dark:text-slate-300 hover:text-sky-500 dark:hover:text-sky-400 font-mono transition cursor-pointer"
                 title="点击复制主机地址"
               >
                 <span>{displayHost}</span>
                 {copiedIP ? (
-                  <Check size={11} className="text-emerald-400" />
+                  <Check size={11} className="text-emerald-500 dark:text-emerald-400" />
                 ) : (
-                  <Copy size={11} className="text-slate-500" />
+                  <Copy size={11} className="text-slate-400 dark:text-slate-500" />
                 )}
               </button>
             </div>
 
-            <div className="hidden sm:inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
-              <Radio size={10} className="text-emerald-400" />
+            <div className="hidden sm:inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+              <Radio size={10} className="text-emerald-500 dark:text-emerald-400" />
               <span>多路复用隧道 (0-RTT)</span>
             </div>
 
@@ -247,16 +247,16 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
             {/* Reconnect */}
             <button
               onClick={() => connectTerminal()}
-              className="p-1.5 text-slate-400 hover:text-white rounded-md hover:bg-slate-800 transition cursor-pointer"
+              className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-md hover:bg-slate-200 dark:hover:bg-slate-800 transition cursor-pointer"
               title="重新连接终端"
             >
-              <RefreshCw size={14} className={status === 'connecting' ? 'animate-spin text-sky-400' : ''} />
+              <RefreshCw size={14} className={status === 'connecting' ? 'animate-spin text-sky-500 dark:text-sky-400' : ''} />
             </button>
 
             {/* Clear Screen */}
             <button
               onClick={handleClear}
-              className="p-1.5 text-slate-400 hover:text-white rounded-md hover:bg-slate-800 transition cursor-pointer"
+              className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-md hover:bg-slate-200 dark:hover:bg-slate-800 transition cursor-pointer"
               title="清空当前屏幕内容"
             >
               <Trash2 size={14} />
@@ -265,7 +265,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
             {/* Maximize Toggle */}
             <button
               onClick={() => setIsMaximized(!isMaximized)}
-              className="p-1.5 text-slate-400 hover:text-white rounded-md hover:bg-slate-800 transition cursor-pointer"
+              className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-md hover:bg-slate-200 dark:hover:bg-slate-800 transition cursor-pointer"
               title={isMaximized ? '退出全屏' : '全屏展示'}
             >
               {isMaximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
@@ -274,7 +274,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
             {/* Close */}
             <button
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-rose-400 rounded-md hover:bg-slate-800 transition cursor-pointer"
+              className="p-1.5 text-slate-400 hover:text-rose-500 rounded-md hover:bg-slate-200 dark:hover:bg-slate-800 transition cursor-pointer"
               title="关闭终端窗口"
             >
               <X size={15} />

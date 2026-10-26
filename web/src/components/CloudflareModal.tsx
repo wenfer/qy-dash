@@ -231,15 +231,15 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-lg w-full p-6 relative shadow-xl animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full p-6 relative shadow-lg animate-in fade-in zoom-in-95 duration-150">
         <div className="flex justify-between items-center mb-4">
           <div>
-            <h3 className="text-base font-bold text-white">Cloudflare API 配置</h3>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">Cloudflare API 配置</h3>
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-white p-1 rounded hover:bg-slate-800 transition cursor-pointer"
+            className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -551,11 +551,11 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
           </div>
 
           {/* Modal Actions */}
-          <div className="flex items-center justify-end space-x-2.5 pt-3 border-t border-slate-800">
+          <div className="flex items-center justify-end space-x-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent font-medium transition cursor-pointer shadow-sm"
             >
               取消
             </button>

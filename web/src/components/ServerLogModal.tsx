@@ -204,33 +204,33 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/60 dark:bg-black/80 animate-in fade-in duration-200">
       <div
-        className={`bg-slate-900 border border-slate-800 rounded-xl flex flex-col overflow-hidden ${
+        className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl flex flex-col overflow-hidden shadow-xl ${
           isMaximized ? 'w-full h-full rounded-none' : 'w-full max-w-5xl h-[85vh] max-h-[850px]'
         }`}
       >
         {/* Header */}
-        <div className="px-5 py-3.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <div className="px-5 py-3.5 bg-slate-50/70 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3 min-w-0">
-            <FileText size={20} className="text-sky-400 shrink-0" />
+            <FileText size={20} className="text-sky-500 dark:text-sky-400 shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center space-x-2">
-                <h3 className="text-sm sm:text-base font-bold text-white tracking-tight truncate">
+                <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight truncate">
                   节点运行与部署日志
                 </h3>
-                <span className="text-xs px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700 truncate">
+                <span className="text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-300 border border-slate-200 dark:border-slate-700 truncate">
                   {item.server.name}
                 </span>
-                <span className="hidden sm:inline-block text-[11px] font-mono text-slate-400">
+                <span className="hidden sm:inline-block text-[11px] font-mono text-slate-500 dark:text-slate-400">
                   ({item.server.host})
                 </span>
               </div>
-              <div className="text-[11px] text-slate-400 flex items-center space-x-2 mt-0.5">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center space-x-2 mt-0.5">
                 <span>实时日志流与检索</span>
                 {autoRefresh && (
-                  <span className="flex items-center space-x-1.5 text-emerald-400 font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  <span className="flex items-center space-x-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
                     <span>自动刷新开启 (5s)</span>
                   </span>
                 )}
@@ -241,14 +241,14 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
           <div className="flex items-center space-x-2 shrink-0">
             <button
               onClick={() => setIsMaximized(!isMaximized)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
               title={isMaximized ? '还原窗口' : '最大化'}
             >
               {isMaximized ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
             </button>
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
               title="关闭"
             >
               <X size={18} />
