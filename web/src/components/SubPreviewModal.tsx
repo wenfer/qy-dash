@@ -23,7 +23,7 @@ function ProtocolBreakdown({ breakdown }: { breakdown: Record<string, number> })
       {entries.map(([proto, count]) => (
         <span
           key={proto}
-          className="text-[11px] px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 font-mono tabular-nums"
+          className="text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-mono tabular-nums font-semibold"
         >
           {proto} {count}
         </span>
@@ -41,16 +41,16 @@ function NodeList({ nodes, truncatedNote }: { nodes: SubPreviewNode[]; truncated
       {nodes.map((n, idx) => (
         <div
           key={`${n.protocol}-${n.host}-${n.port}-${idx}`}
-          className="flex items-center gap-2 text-[11px] bg-slate-950/60 border border-slate-800 rounded px-2.5 py-1.5"
+          className="flex items-center gap-2 text-[11px] bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1.5"
         >
-          <span className="font-mono text-sky-400/90 w-16 shrink-0 truncate">{n.protocol}</span>
-          <span className="text-slate-200 flex-1 min-w-0 truncate">{n.name || '(无名称)'}</span>
+          <span className="font-mono text-sky-700 dark:text-sky-400 font-semibold w-16 shrink-0 truncate">{n.protocol}</span>
+          <span className="text-slate-900 dark:text-slate-200 font-medium flex-1 min-w-0 truncate">{n.name || '(无名称)'}</span>
           <span className="font-mono text-slate-500 shrink-0 truncate max-w-[45%]">
             {n.host}:{n.port}
           </span>
         </div>
       ))}
-      {truncatedNote && <div className="text-[10px] text-amber-400/90 pt-1">{truncatedNote}</div>}
+      {truncatedNote && <div className="text-[10px] text-amber-600 dark:text-amber-400/90 pt-1 font-medium">{truncatedNote}</div>}
     </div>
   );
 }
@@ -71,15 +71,15 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
   const nodeCount = preview?.node_count ?? 0;
 
   return (
-    <div className="fixed inset-0 z-[70] bg-slate-950/85 flex items-center justify-center p-4 animate-in fade-in duration-150">
-      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+    <div className="fixed inset-0 z-[70] bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4 animate-in fade-in duration-150">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90">
           <div>
-            <h3 className="font-semibold text-slate-100 text-sm">{title}</h3>
+            <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">{title}</h3>
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -87,8 +87,8 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
 
         <div className="p-6 space-y-4 overflow-y-auto flex-1">
           {loading && (
-            <div className="flex items-center justify-center gap-2 py-10 text-slate-400 text-xs">
-              <Loader2 size={16} className="animate-spin" />
+            <div className="flex items-center justify-center gap-2 py-10 text-slate-500 dark:text-slate-400 text-xs">
+              <Loader2 size={16} className="animate-spin text-sky-500" />
               正在拉取并解析...
             </div>
           )}
@@ -99,13 +99,17 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
 
           {!loading && preview && (
             <>
-              <div className="flex items-center gap-2 rounded-lg px-3 py-2.5 border border-slate-800 bg-slate-950/60 text-xs">
+              <div className={`flex items-center gap-2 rounded-lg px-3 py-2.5 border text-xs ${
+                ok
+                  ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/40 text-emerald-800 dark:text-emerald-300'
+                  : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/40 text-rose-800 dark:text-rose-300'
+              }`}>
                 {ok ? (
-                  <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
+                  <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                 ) : (
-                  <AlertCircle size={14} className="text-rose-400 shrink-0" />
+                  <AlertCircle size={14} className="text-rose-600 dark:text-rose-400 shrink-0" />
                 )}
-                <span className={ok ? 'text-slate-200' : 'text-rose-300'}>
+                <span className="font-medium">
                   {ok ? '解析成功' : `解析失败：${preview.error || '未知错误'}`}
                 </span>
               </div>
@@ -113,46 +117,46 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
               {ok && (
                 <>
                   <div className="grid grid-cols-3 gap-3">
-                    <div className="bg-slate-950/60 border border-slate-800 rounded-lg px-3 py-2.5">
-                      <div className="text-[10px] text-slate-400">节点总数</div>
-                      <div className="text-lg font-semibold text-slate-100 tabular-nums">
+                    <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5">
+                      <div className="text-[10px] text-slate-600 dark:text-slate-400 font-semibold">节点总数</div>
+                      <div className="text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                         {nodeCount}
                       </div>
                     </div>
-                    <div className="bg-slate-950/60 border border-slate-800 rounded-lg px-3 py-2.5">
-                      <div className="text-[10px] text-slate-400">耗时</div>
-                      <div className="text-lg font-semibold text-slate-100 tabular-nums flex items-center gap-1">
-                        <Timer size={13} className="text-slate-400" />
+                    <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5">
+                      <div className="text-[10px] text-slate-600 dark:text-slate-400 font-semibold">耗时</div>
+                      <div className="text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums flex items-center gap-1">
+                        <Timer size={13} className="text-slate-500 dark:text-slate-400" />
                         {elapsed}
-                        <span className="text-[10px] text-slate-400 font-normal">ms</span>
+                        <span className="text-[10px] text-slate-500 font-normal">ms</span>
                       </div>
                     </div>
-                    <div className="bg-slate-950/60 border border-slate-800 rounded-lg px-3 py-2.5">
-                      <div className="text-[10px] text-slate-400">
+                    <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5">
+                      <div className="text-[10px] text-slate-600 dark:text-slate-400 font-semibold">
                         {sourcePreview ? '识别格式' : '输出格式'}
                       </div>
-                      <div className="text-sm font-semibold text-slate-100 font-mono mt-1 truncate">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-mono mt-1 truncate">
                         {sourcePreview ? sourcePreview.format_detected : outputPreview?.format}
                       </div>
                     </div>
                   </div>
 
                   <div className="space-y-2">
-                    <div className="text-[11px] text-slate-400">协议分布</div>
+                    <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-400">协议分布</div>
                     <ProtocolBreakdown breakdown={preview.protocol_breakdown || {}} />
                   </div>
 
                   {sourcePreview?.userinfo && (
                     <div className="space-y-1">
-                      <div className="text-[11px] text-slate-400">上游流量信息</div>
-                      <code className="text-[11px] font-mono text-slate-300 bg-slate-950/60 border border-slate-800 rounded px-2.5 py-1.5 block break-all">
+                      <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-400">上游流量信息</div>
+                      <code className="text-[11px] font-mono text-slate-800 dark:text-slate-300 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1.5 block break-all">
                         {sourcePreview.userinfo}
                       </code>
                     </div>
                   )}
 
                   {outputPreview && outputPreview.skipped ? (
-                    <div className="text-[11px] text-amber-300 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5">
+                    <div className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-slate-950 border border-amber-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 font-medium">
                       已跳过 {outputPreview.skipped} 个节点：当前格式（{outputPreview.format}）
                       不支持 REALITY / Hysteria2 / TUIC 等特性
                     </div>
@@ -160,12 +164,12 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
 
                   {outputPreview && outputPreview.warnings && outputPreview.warnings.length > 0 ? (
                     <div className="space-y-1">
-                      <div className="text-[11px] text-slate-400">
+                      <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-400">
                         转换告警（{outputPreview.warnings.length}）
                       </div>
-                      <div className="max-h-40 overflow-y-auto space-y-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5">
+                      <div className="max-h-40 overflow-y-auto space-y-1 rounded-lg border border-amber-200 dark:border-slate-800 bg-amber-50/50 dark:bg-slate-950 px-2.5 py-1.5">
                         {outputPreview.warnings.map((w, i) => (
-                          <div key={i} className="text-[11px] text-amber-300/90 break-all">
+                          <div key={i} className="text-[11px] text-amber-800 dark:text-amber-300/90 break-all">
                             • {w}
                           </div>
                         ))}
@@ -174,7 +178,7 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
                   ) : null}
 
                   <div className="space-y-2">
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-400">
                       节点样例{sourcePreview?.truncated ? '（仅显示前若干条）' : ''}
                     </div>
                     {/* 这里的 ?. 必须逐层写：sourcePreview?.samples?.length
@@ -196,10 +200,10 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
           )}
         </div>
 
-        <div className="px-6 py-3.5 border-t border-slate-800 flex items-center justify-end">
+        <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/90 flex items-center justify-end">
           <button
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+            className="px-4 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-sm"
           >
             关闭
           </button>

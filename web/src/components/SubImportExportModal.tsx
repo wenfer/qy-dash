@@ -328,32 +328,32 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[70] bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150">
-      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-[70] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center space-x-2.5">
-            <ArrowDownUp size={18} className="text-sky-400 shrink-0" />
+            <ArrowDownUp size={18} className="text-sky-500 shrink-0" />
             <div>
-              <h3 className="font-semibold text-slate-100 text-sm">订阅规则导入与导出</h3>
+              <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">订阅规则导入与导出</h3>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Tab 栏 */}
-        <div className="flex border-b border-slate-800 bg-slate-950/40 px-6 pt-2">
+        <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 px-6 pt-2">
           <button
             onClick={() => setActiveTab('import')}
             className={`px-4 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
               activeTab === 'import'
-                ? 'border-sky-500 text-sky-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
+                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
             <Upload size={13} />
@@ -363,8 +363,8 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
             onClick={() => setActiveTab('export')}
             className={`px-4 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
               activeTab === 'export'
-                ? 'border-sky-500 text-sky-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
+                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
             <Download size={13} />
@@ -373,42 +373,42 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
         </div>
 
         {/* 主体 */}
-        <div className="p-6 overflow-y-auto space-y-5 flex-1 text-xs">
+        <div className="p-6 overflow-y-auto space-y-5 flex-1 text-xs bg-slate-50/50 dark:bg-transparent">
           {/* TAB 1: 导入 */}
           {activeTab === 'import' && (
             <div className="space-y-4">
               {/* 指引折叠区 */}
-              <div className="bg-slate-950/60 border border-slate-800 rounded-lg overflow-hidden">
+              <div className="bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-xs">
                 <button
                   type="button"
                   onClick={() => setShowAIAssistant((prev) => !prev)}
-                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-slate-900/60 transition cursor-pointer"
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-900/60 transition cursor-pointer"
                 >
-                  <div className="flex items-center space-x-2 text-slate-300 font-medium">
-                    <HelpCircle size={14} className="text-sky-400" />
+                  <div className="flex items-center space-x-2 text-slate-800 dark:text-slate-300 font-medium">
+                    <HelpCircle size={14} className="text-sky-500" />
                     <span>Sub-Store 脚本转换指南与提示词</span>
                   </div>
                   {showAIAssistant ? (
-                    <ChevronUp size={14} className="text-slate-400" />
+                    <ChevronUp size={14} className="text-slate-500 dark:text-slate-400" />
                   ) : (
-                    <ChevronDown size={14} className="text-slate-400" />
+                    <ChevronDown size={14} className="text-slate-500 dark:text-slate-400" />
                   )}
                 </button>
 
                 {showAIAssistant && (
-                  <div className="px-3.5 pb-3.5 pt-1 border-t border-slate-800/80 space-y-2.5 text-slate-300">
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
+                  <div className="px-3.5 pb-3.5 pt-1 border-t border-slate-200 dark:border-slate-800/80 space-y-2.5 text-slate-600 dark:text-slate-300">
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
                       你可以将你现有的 Sub-Store JS 脚本或 Clash/Surge 分流配置与下方预设的 Prompt
                       一同发给 ChatGPT、Claude 或 Gemini，AI 会自动输出本系统可直接导入的 JSON 数据：
                     </p>
-                    <div className="flex items-center justify-between bg-slate-900 border border-slate-800 rounded px-3 py-2">
-                      <span className="text-[11px] text-slate-400">
+                    <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-3 py-2">
+                      <span className="text-[11px] text-slate-600 dark:text-slate-400">
                         包含 Schema 规范、转换规则与分流规则格式的完整提示词
                       </span>
                       <button
                         type="button"
                         onClick={handleCopyPrompt}
-                        className="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white font-medium text-[11px] transition flex items-center space-x-1 cursor-pointer"
+                        className="px-2.5 py-1 rounded bg-sky-500 hover:bg-sky-600 text-white font-medium text-[11px] transition flex items-center space-x-1 cursor-pointer shadow-xs"
                       >
                         {copiedPrompt ? <Check size={12} /> : <Copy size={12} />}
                         <span>{copiedPrompt ? '已复制' : '复制转换提示词'}</span>
@@ -421,7 +421,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
               {/* 工具条与操作 */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
-                  <label className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-[11px] transition flex items-center space-x-1 cursor-pointer">
+                  <label className="px-2.5 py-1 rounded bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent font-medium text-[11px] transition flex items-center space-x-1 cursor-pointer shadow-xs">
                     <Upload size={12} />
                     <span>上传 JSON 文件</span>
                     <input
@@ -437,7 +437,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                       setImportText(SAMPLE_RULE_JSON);
                       setImportError('');
                     }}
-                    className="px-2.5 py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-slate-200 text-[11px] transition cursor-pointer"
+                    className="px-2.5 py-1 rounded bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border border-slate-200 dark:border-transparent text-[11px] font-medium transition cursor-pointer shadow-xs"
                   >
                     载入转换规则示例
                   </button>
@@ -447,7 +447,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                       setImportText(SAMPLE_PROFILE_JSON);
                       setImportError('');
                     }}
-                    className="px-2.5 py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-slate-200 text-[11px] transition cursor-pointer"
+                    className="px-2.5 py-1 rounded bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border border-slate-200 dark:border-transparent text-[11px] font-medium transition cursor-pointer shadow-xs"
                   >
                     载入分流规则示例
                   </button>
@@ -460,7 +460,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                       setImportError('');
                       setImportSuccessMsg('');
                     }}
-                    className="text-[11px] text-slate-500 hover:text-slate-300 transition cursor-pointer"
+                    className="text-[11px] text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition cursor-pointer"
                   >
                     清空输入
                   </button>
@@ -478,37 +478,37 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                   }}
                   rows={8}
                   placeholder={`在此粘贴 JSON 文本，支持以下格式：\n1. 打包格式: { "rules": [...], "profiles": [...] }\n2. 规则数组: [ { "name": "...", ... } ]\n3. 单条规则对象: { "name": "...", "protocols": "...", ... }`}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-500 leading-relaxed resize-y"
+                  className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-900 dark:text-slate-200 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 leading-relaxed resize-y shadow-inner"
                 />
               </div>
 
               {/* 错误回显 */}
               {importError && (
-                <div className="flex items-center gap-2 p-3 bg-slate-950 border border-slate-800 rounded-lg text-rose-300">
-                  <AlertCircle size={14} className="text-rose-400 shrink-0" />
+                <div className="flex items-center gap-2 p-3 bg-rose-50 dark:bg-slate-950 border border-rose-200 dark:border-slate-800 rounded-lg text-rose-700 dark:text-rose-300 font-medium">
+                  <AlertCircle size={14} className="text-rose-600 dark:text-rose-400 shrink-0" />
                   <span>{importError}</span>
                 </div>
               )}
 
               {/* 成功回显 */}
               {importSuccessMsg && (
-                <div className="flex items-center gap-2 p-3 bg-slate-950 border border-slate-800 rounded-lg text-emerald-300">
-                  <Check size={14} className="text-emerald-400 shrink-0" />
+                <div className="flex items-center gap-2 p-3 bg-emerald-50 dark:bg-slate-950 border border-emerald-200 dark:border-slate-800 rounded-lg text-emerald-700 dark:text-emerald-300 font-medium">
+                  <Check size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>{importSuccessMsg}</span>
                 </div>
               )}
 
               {/* 实时解析结果预览 */}
               {parsedPreview && (
-                <div className="bg-slate-950/60 border border-slate-800 rounded-lg p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between text-slate-400">
-                    <span className="font-medium text-slate-200">待导入内容识别：</span>
+                <div className="bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-2.5 shadow-xs">
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                    <span className="font-semibold text-slate-900 dark:text-slate-200">待导入内容识别：</span>
                     {parsedPreview.valid ? (
-                      <span className="text-sky-400">
+                      <span className="text-sky-600 dark:text-sky-400 font-medium">
                         已解析到 {parsedPreview.total} 项内容
                       </span>
                     ) : (
-                      <span className="text-rose-400">语法解析失败</span>
+                      <span className="text-rose-600 dark:text-rose-400 font-medium">语法解析失败</span>
                     )}
                   </div>
 
@@ -516,15 +516,15 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                     <div className="space-y-2">
                       {parsedPreview.rules.length > 0 && (
                         <div>
-                          <div className="text-[11px] text-slate-400 flex items-center gap-1 mb-1">
-                            <Filter size={11} className="text-sky-400" />
+                          <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-1 mb-1 font-medium">
+                            <Filter size={11} className="text-sky-500" />
                             <span>转换规则 ({parsedPreview.rules.length} 条):</span>
                           </div>
                           <div className="flex flex-wrap gap-1.5">
                             {parsedPreview.rules.map((r, i) => (
                               <span
                                 key={i}
-                                className="px-2 py-0.5 rounded bg-slate-800 text-slate-200 text-[11px] border border-slate-700/80"
+                                className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-[11px] border border-slate-200 dark:border-slate-700/80 font-medium shadow-xs"
                               >
                                 {r.name || `未命名规则 ${i + 1}`}
                                 {r.script ? ' (带 JS 脚本)' : ''}
@@ -535,16 +535,16 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                       )}
 
                       {parsedPreview.profiles.length > 0 && (
-                        <div className="pt-2 border-t border-slate-800/80">
-                          <div className="text-[11px] text-slate-400 flex items-center gap-1 mb-1">
-                            <Layers size={11} className="text-sky-400" />
+                        <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80">
+                          <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-1 mb-1 font-medium">
+                            <Layers size={11} className="text-sky-500" />
                             <span>分流规则 ({parsedPreview.profiles.length} 条):</span>
                           </div>
                           <div className="flex flex-wrap gap-1.5">
                             {parsedPreview.profiles.map((p, i) => (
                               <span
                                 key={i}
-                                className="px-2 py-0.5 rounded bg-slate-800 text-slate-200 text-[11px] border border-slate-700/80"
+                                className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-[11px] border border-slate-200 dark:border-slate-700/80 font-medium shadow-xs"
                               >
                                 {p.name || `未命名分流 ${i + 1}`} (
                                 {p.groups?.length || 0} 组 · {p.rules?.length || 0} 规则)
@@ -563,10 +563,10 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
           {/* TAB 2: 导出 */}
           {activeTab === 'export' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between text-slate-300">
-                <span className="font-medium">选择导出范围：</span>
+              <div className="flex items-center justify-between text-slate-700 dark:text-slate-300">
+                <span className="font-semibold text-slate-900 dark:text-slate-200">选择导出范围：</span>
                 <div className="flex items-center gap-3 text-xs">
-                  <label className="flex items-center gap-1.5 cursor-pointer">
+                  <label className="flex items-center gap-1.5 cursor-pointer font-medium">
                     <input
                       type="radio"
                       name="scope"
@@ -577,7 +577,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                     />
                     <span>全量规则</span>
                   </label>
-                  <label className="flex items-center gap-1.5 cursor-pointer">
+                  <label className="flex items-center gap-1.5 cursor-pointer font-medium">
                     <input
                       type="radio"
                       name="scope"
@@ -588,7 +588,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                     />
                     <span>仅转换规则 ({rules.length})</span>
                   </label>
-                  <label className="flex items-center gap-1.5 cursor-pointer">
+                  <label className="flex items-center gap-1.5 cursor-pointer font-medium">
                     <input
                       type="radio"
                       name="scope"
@@ -605,7 +605,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
               {/* JSON 预览框 */}
               <div className="relative">
                 {exportLoading ? (
-                  <div className="h-64 flex items-center justify-center bg-slate-950 border border-slate-800 rounded-lg text-slate-500">
+                  <div className="h-64 flex items-center justify-center bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-500 shadow-inner">
                     <Loader2 size={16} className="animate-spin mr-2" />
                     正在生成导出数据...
                   </div>
@@ -614,7 +614,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                     readOnly
                     value={exportJSON}
                     rows={12}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-300 leading-relaxed outline-none select-all"
+                    className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-900 dark:text-slate-300 leading-relaxed outline-none select-all shadow-inner"
                   />
                 )}
               </div>
@@ -623,11 +623,11 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-slate-800 flex items-center justify-between">
+        <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900">
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
           >
             关闭
           </button>
@@ -637,7 +637,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
               type="button"
               disabled={importing || !parsedPreview?.valid || !parsedPreview?.total}
               onClick={handleExecuteImport}
-              className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer"
+              className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-500 hover:bg-sky-600 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
             >
               {importing && <Loader2 size={13} className="animate-spin" />}
               <span>
@@ -654,16 +654,16 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                 type="button"
                 onClick={handleCopyExport}
                 disabled={exportLoading || !exportJSON}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 disabled:opacity-50 transition flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent disabled:opacity-50 transition flex items-center gap-1.5 cursor-pointer shadow-xs"
               >
-                {copiedExport ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+                {copiedExport ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
                 <span>{copiedExport ? '已复制到剪贴板' : '复制 JSON'}</span>
               </button>
               <button
                 type="button"
                 onClick={handleDownloadExport}
                 disabled={exportLoading || !exportJSON}
-                className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer"
+                className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-500 hover:bg-sky-600 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
               >
                 <Download size={13} />
                 <span>下载 .json 文件</span>

@@ -229,9 +229,9 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
   return (
     <>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80 animate-in fade-in duration-150">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-xl">
+        <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
           {/* 头部 */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90">
             <div className="flex items-center space-x-3">
               <Share2 size={20} className="text-sky-500 dark:text-sky-400 shrink-0" />
               <div>
@@ -245,7 +245,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                   setImportExportOpen(true);
                 }}
                 title="导入与导出规则"
-                className="px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5 text-xs cursor-pointer"
+                className="px-2.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5 text-xs cursor-pointer"
               >
                 <ArrowDownUp size={14} />
                 <span className="hidden sm:inline font-medium">导入/导出</span>
@@ -253,7 +253,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
               <button
                 onClick={loadData}
                 title="刷新列表"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
               >
                 <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
               </button>
@@ -267,13 +267,13 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
           </div>
 
           {/* Tab 栏 */}
-          <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 px-6 pt-2">
+          <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-950/40 px-6 pt-2">
             <button
               onClick={() => setActiveTab('sources')}
               className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'sources'
                   ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
-                  : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                  : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
               <Server size={13} />
@@ -284,7 +284,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
               className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'rules'
                   ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
-                  : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                  : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
               <Filter size={13} />
@@ -295,7 +295,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
               className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'profiles'
                   ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
-                  : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                  : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
               <Layers size={13} />
@@ -306,7 +306,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
               className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'outputs'
                   ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
-                  : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                  : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
               <Share2 size={13} />
@@ -315,10 +315,10 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
           </div>
 
           {/* 主体 */}
-          <div className="p-6 overflow-y-auto space-y-3 flex-1">
+          <div className="p-6 overflow-y-auto space-y-3 flex-1 bg-slate-50 dark:bg-slate-950/30">
             {error && (
-              <div className="flex items-start gap-1.5 text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2">
-                <AlertCircle size={13} className="mt-0.5 shrink-0" />
+              <div className="flex items-start gap-1.5 text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-lg px-3 py-2">
+                <AlertCircle size={13} className="mt-0.5 shrink-0 text-rose-500 dark:text-rose-400" />
                 <span>{error}</span>
               </div>
             )}
@@ -328,8 +328,8 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
             outputs.length === 0 &&
             rules.length === 0 &&
             profiles.length === 0 && (
-              <div className="flex items-center justify-center gap-2 py-10 text-slate-400 text-xs">
-                <Loader2 size={16} className="animate-spin" />
+              <div className="flex items-center justify-center gap-2 py-10 text-slate-500 dark:text-slate-400 text-xs">
+                <Loader2 size={16} className="animate-spin text-sky-500" />
                 加载中...
               </div>
             )}
@@ -339,7 +339,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
               <>
                 {sources.length === 0 && !loading && (
                   <div className="text-center py-10 space-y-3">
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
                       还没有订阅源。添加机场订阅链接后，可在「转换规则」中勾选「并入本系统自建节点」，
                       让自建节点一起进入输出订阅。
                     </p>
@@ -365,7 +365,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
               <>
                 {rules.length === 0 && !loading && (
                   <div className="text-center py-10">
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
                       还没有转换规则。不配置规则时只做合并与前缀剔除。
                     </p>
                   </div>
@@ -373,41 +373,41 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                 {rules.map((rule) => (
                   <div
                     key={rule.id}
-                    className="bg-slate-50/70 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex items-start justify-between gap-3"
+                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex items-start justify-between gap-3 shadow-sm"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">
+                        <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                           {rule.name}
                         </span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 shrink-0">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
                           {rule.dedup_by}
                         </span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 shrink-0">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium shrink-0">
                           顺序 {rule.sort_order}
                         </span>
                         {rule.embed_local_nodes && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-500/10 border border-sky-300 dark:border-sky-500/30 text-sky-600 dark:text-sky-400 shrink-0">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/30 text-sky-700 dark:text-sky-300 font-medium shrink-0">
                             含自建
                           </span>
                         )}
                       </div>
                       {rule.description && (
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{rule.description}</p>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">{rule.description}</p>
                       )}
-                      <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] text-slate-500 dark:text-slate-400">
-                        {rule.protocols && <span>协议: <span className="font-mono text-slate-700 dark:text-slate-300">{rule.protocols}</span></span>}
+                      <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] text-slate-600 dark:text-slate-400">
+                        {rule.protocols && <span>协议: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.protocols}</span></span>}
                         {rule.include_keywords && (
-                          <span>包含: <span className="font-mono text-slate-700 dark:text-slate-300">{rule.include_keywords}</span></span>
+                          <span>包含: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.include_keywords}</span></span>
                         )}
                         {rule.exclude_keywords && (
-                          <span>排除: <span className="font-mono text-slate-700 dark:text-slate-300">{rule.exclude_keywords}</span></span>
+                          <span>排除: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.exclude_keywords}</span></span>
                         )}
                         {rule.rename_template && (
-                          <span>模板: <span className="font-mono text-slate-700 dark:text-slate-300">{rule.rename_template}</span></span>
+                          <span>模板: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.rename_template}</span></span>
                         )}
                         {rule.max_nodes > 0 && (
-                          <span>上限: <span className="font-mono text-slate-700 dark:text-slate-300">{rule.max_nodes}</span></span>
+                          <span>上限: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.max_nodes}</span></span>
                         )}
                       </div>
                     </div>
@@ -415,7 +415,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                       <button
                         onClick={() => handleExportSingleRule(rule)}
                         title="复制该规则 JSON"
-                        className="text-[11px] px-2 py-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer flex items-center gap-1"
+                        className="text-[11px] px-2 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer flex items-center gap-1 font-medium"
                       >
                         {exportedId === rule.id ? <Check size={11} className="text-emerald-500 dark:text-emerald-400" /> : <Download size={11} />}
                         <span>{exportedId === rule.id ? '已复制' : '导出'}</span>
@@ -425,7 +425,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                           setEditingRule(rule);
                           setRuleFormOpen(true);
                         }}
-                        className="text-[11px] px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                        className="text-[11px] px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer font-medium"
                       >
                         编辑
                       </button>
@@ -452,11 +452,11 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
               <>
                 {profiles.length === 0 && !loading && (
                   <div className="text-center py-10 space-y-2">
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
                       还没有分流规则。不配置时使用内置默认规则：一个手动主组 + 一个自动测速组 +
                       一条 MATCH 兜底规则。
                     </p>
-                    <p className="text-[11px] text-slate-600">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-500">
                       需要自定义策略组（如「香港专线」「广告拦截」）或路由分流时再新建。
                     </p>
                   </div>
@@ -464,37 +464,37 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                 {profiles.map((profile) => (
                   <div
                     key={profile.id}
-                    className="bg-slate-50/70 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex items-start justify-between gap-3"
+                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex items-start justify-between gap-3 shadow-sm"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">
+                        <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                           {profile.name}
                         </span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 shrink-0">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
                           {profile.groups?.length || 0} 组
                         </span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 shrink-0">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
                           {profile.rules?.length || 0} 规则
                         </span>
                         {profile.rule_providers?.length > 0 && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 shrink-0">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium shrink-0">
                             {profile.rule_providers.length} 规则集
                           </span>
                         )}
                       </div>
                       {profile.description && (
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{profile.description}</p>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">{profile.description}</p>
                       )}
                       {profile.groups && profile.groups.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] text-slate-500 dark:text-slate-400">
+                        <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] text-slate-600 dark:text-slate-400">
                           {profile.groups.slice(0, 6).map((g, i) => (
-                            <span key={i} className="font-mono text-slate-700 dark:text-slate-300">
+                            <span key={i} className="font-mono text-slate-800 dark:text-slate-200 font-medium">
                               {g.name}({g.type})
                             </span>
                           ))}
                           {profile.groups.length > 6 && (
-                            <span className="text-slate-400 dark:text-slate-600">+{profile.groups.length - 6}</span>
+                            <span className="text-slate-400 dark:text-slate-500">+{profile.groups.length - 6}</span>
                           )}
                         </div>
                       )}
@@ -503,7 +503,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                       <button
                         onClick={() => handleExportSingleProfile(profile)}
                         title="复制该分流规则 JSON"
-                        className="text-[11px] px-2 py-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer flex items-center gap-1"
+                        className="text-[11px] px-2 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer flex items-center gap-1 font-medium"
                       >
                         {exportedId === profile.id ? <Check size={11} className="text-emerald-500 dark:text-emerald-400" /> : <Download size={11} />}
                         <span>{exportedId === profile.id ? '已复制' : '导出'}</span>
@@ -513,7 +513,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                           setEditingProfile(profile);
                           setProfileFormOpen(true);
                         }}
-                        className="text-[11px] px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                        className="text-[11px] px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer font-medium"
                       >
                         编辑
                       </button>
@@ -557,7 +557,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
               <>
                 {outputs.length === 0 && !loading && (
                   <div className="text-center py-10">
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
                       还没有输出订阅。选择源与规则后即可生成一条订阅链接。
                     </p>
                   </div>
@@ -580,8 +580,8 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
           </div>
 
           {/* 底部操作栏 */}
-          <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/90 flex items-center justify-between">
-            <p className="text-[10px] text-slate-500">
+          <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 flex items-center justify-between">
+            <p className="text-[11px] text-slate-600 dark:text-slate-400">
               订阅链接含凭据，请勿公开分享；发现泄漏可重置 Token
             </p>
             <div className="flex items-center gap-2">

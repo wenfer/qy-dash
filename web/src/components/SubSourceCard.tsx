@@ -79,7 +79,7 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
   const isBuiltin = source.source_type === 'builtin_xray';
 
   return (
-    <div className="bg-slate-950/40 border border-slate-800 rounded-lg p-4 space-y-3">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2.5 min-w-0">
           {/* 状态由颜色 + 文字共同表达；刷新中另有明确文案，无需脉冲动效 */}
@@ -89,19 +89,19 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
           />
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-medium text-slate-200 truncate">{source.name}</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400 shrink-0">
+              <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{source.name}</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 font-medium">
                 {isBuiltin ? '内置' : source.format}
               </span>
               {!source.enabled && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-amber-400 shrink-0">
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 text-amber-700 dark:text-amber-300 shrink-0 font-medium">
                   已停用
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1.5 mt-1 text-[11px] text-slate-400">
+            <div className="flex items-center gap-1.5 mt-1 text-[11px] text-slate-600 dark:text-slate-400">
               {isBuiltin ? <Database size={11} /> : <Globe size={11} />}
-              <span className="font-mono truncate">
+              <span className="font-mono text-slate-800 dark:text-slate-300 truncate">
                 {isBuiltin ? 'xray_nodes.share_link' : source.url_masked || '未配置 URL'}
               </span>
             </div>
@@ -112,14 +112,14 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
           <button
             onClick={() => onPreview(source)}
             title="试拉取并预览解析结果"
-            className="p-1.5 rounded-md text-slate-400 hover:text-sky-400 hover:bg-slate-800 transition cursor-pointer"
+            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <RotateCw size={13} />
           </button>
           <button
             onClick={onEdit.bind(null, source)}
             title="编辑"
-            className="p-1.5 rounded-md text-slate-400 hover:text-sky-400 hover:bg-slate-800 transition cursor-pointer"
+            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <Edit3 size={13} />
           </button>
@@ -127,22 +127,22 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
             onClick={handleDelete}
             disabled={deleting}
             title="删除"
-            className="p-1.5 rounded-md text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
           >
             {deleting ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
           </button>
         </div>
       </div>
 
-      <div className="flex items-center gap-4 text-[11px] text-slate-400 pl-4">
+      <div className="flex items-center gap-4 text-[11px] text-slate-600 dark:text-slate-400 pl-4">
         <span className="tabular-nums">
-          节点 <span className="text-slate-200 font-medium">{source.node_count}</span>
+          节点 <span className="text-slate-900 dark:text-slate-100 font-bold">{source.node_count}</span>
         </span>
         <span title={formatTime(source.last_success_at)}>
           上次拉取 {relativeTime(source.last_success_at) || '—'}
         </span>
         {refreshing && (
-          <span className="text-amber-400 flex items-center gap-1">
+          <span className="text-amber-600 dark:text-amber-400 flex items-center gap-1 font-medium">
             <Loader2 size={10} className="animate-spin" />
             刷新中
           </span>
@@ -150,15 +150,15 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
       </div>
 
       {source.last_status === 'error' && source.last_error && (
-        <div className="flex items-start gap-1.5 text-[11px] text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded px-2.5 py-1.5">
-          <AlertCircle size={12} className="mt-0.5 shrink-0" />
+        <div className="flex items-start gap-1.5 text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 rounded px-2.5 py-1.5">
+          <AlertCircle size={12} className="mt-0.5 shrink-0 text-rose-500 dark:text-rose-400" />
           <span className="break-all">{source.last_error}</span>
         </div>
       )}
 
       {error && (
-        <div className="flex items-start gap-1.5 text-[11px] text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded px-2.5 py-1.5">
-          <AlertCircle size={12} className="mt-0.5 shrink-0" />
+        <div className="flex items-start gap-1.5 text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 rounded px-2.5 py-1.5">
+          <AlertCircle size={12} className="mt-0.5 shrink-0 text-rose-500 dark:text-rose-400" />
           <span className="break-all">{error}</span>
         </div>
       )}

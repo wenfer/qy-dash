@@ -109,18 +109,18 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
   };
 
   return (
-    <div className="fixed inset-0 z-[60] bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150">
-      <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-[60] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
         {/* 标题栏 */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800 bg-slate-900/90">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90">
           <div>
-            <h3 className="font-semibold text-slate-100 text-sm">
+            <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">
               {isEdit ? '编辑转换规则' : '新增转换规则'}
             </h3>
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -131,57 +131,57 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
           {/* 1. 基础信息：两列聚合 */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1 font-medium">名称 *</label>
+              <label className="block text-[11px] text-slate-700 dark:text-slate-300 mb-1 font-semibold">名称 *</label>
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="例如：优质节点精简"
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500 transition"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
               />
             </div>
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1 font-medium">备注</label>
+              <label className="block text-[11px] text-slate-700 dark:text-slate-300 mb-1 font-semibold">备注</label>
               <input
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="可选描述"
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500 transition"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
               />
             </div>
           </div>
 
           {/* 2. 节点过滤：关键词与协议筛选 */}
-          <div className="bg-slate-950/40 border border-slate-800/80 rounded-lg p-3 space-y-2.5">
+          <div className="bg-slate-50/80 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800/80 rounded-lg p-3 space-y-2.5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   包含关键词
-                  <span className="text-slate-500 ml-1">(逗号分隔，命中其一保留)</span>
+                  <span className="text-slate-500 font-normal ml-1">(逗号分隔，命中其一保留)</span>
                 </label>
                 <input
                   value={includeKeywords}
                   onChange={(e) => setIncludeKeywords(e.target.value)}
                   placeholder="香港,日本,美国"
-                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500 transition"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
                 />
               </div>
               <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   排除关键词
-                  <span className="text-slate-500 ml-1">(优先于包含，命中即剔除)</span>
+                  <span className="text-slate-500 font-normal ml-1">(优先于包含，命中即剔除)</span>
                 </label>
                 <input
                   value={excludeKeywords}
                   onChange={(e) => setExcludeKeywords(e.target.value)}
                   placeholder="过期,官网,剩余,流量"
-                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500 transition"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
                 />
               </div>
             </div>
 
             {/* 协议筛选：紧凑单行 */}
-            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-800/50">
-              <span className="text-[10px] text-slate-500 shrink-0">协议限定:</span>
+            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-200 dark:border-slate-800/50">
+              <span className="text-[10px] text-slate-600 dark:text-slate-400 font-medium shrink-0">协议限定:</span>
               <div className="flex flex-wrap gap-1">
                 {PROTOCOL_OPTIONS.map((proto) => {
                   const on = protocols.includes(proto);
@@ -192,8 +192,8 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                       onClick={() => toggleProtocol(proto)}
                       className={`px-2 py-0.5 rounded text-[10px] font-mono border transition cursor-pointer ${
                         on
-                          ? 'border-sky-500/40 bg-sky-500/20 text-sky-300 font-medium'
-                          : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+                          ? 'border-sky-300 dark:border-sky-500/40 bg-sky-50 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-semibold'
+                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                       }`}
                     >
                       {proto}
@@ -210,11 +210,11 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
           {/* 3. 去重与排序策略 */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1 font-medium">去重策略</label>
+              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">去重策略</label>
               <select
                 value={dedupBy}
                 onChange={(e) => setDedupBy(e.target.value as ConversionRule['dedup_by'])}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500 transition"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition cursor-pointer"
               >
                 {DEDUP_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -224,11 +224,11 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
               </select>
             </div>
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1 font-medium">排序策略</label>
+              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">排序策略</label>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as ConversionRule['sort_by'])}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500 transition"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition cursor-pointer"
               >
                 {SORT_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -240,13 +240,13 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
           </div>
 
           {/* 4. 重命名模板 */}
-          <div className="bg-slate-950/40 border border-slate-800/80 rounded-lg p-3 space-y-1.5">
+          <div className="bg-slate-50/80 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800/80 rounded-lg p-3 space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[11px] text-slate-400 font-medium">
+              <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                 重命名模板
               </label>
               {keepOriginalName && (
-                <span className="text-[10px] text-amber-400">已开启保留原名（模板已停用）</span>
+                <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">已开启保留原名（模板已停用）</span>
               )}
             </div>
             <input
@@ -254,7 +254,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
               onChange={(e) => setRenameTemplate(e.target.value)}
               placeholder="{region} {name} | {protocol}"
               disabled={keepOriginalName}
-              className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-100 outline-none focus:border-sky-500 transition disabled:opacity-40"
+              className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition disabled:opacity-40"
             />
             <div className="flex flex-wrap items-center gap-1 pt-0.5">
               <span className="text-[10px] text-slate-500 mr-1">点击插入占位符:</span>
@@ -264,7 +264,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                   type="button"
                   disabled={keepOriginalName}
                   onClick={() => insertPlaceholder(tag)}
-                  className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800/80 text-[10px] font-mono text-slate-400 hover:text-sky-300 hover:border-slate-700 disabled:opacity-30 transition cursor-pointer"
+                  className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 text-[10px] font-mono text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-300 hover:border-slate-300 dark:hover:border-slate-700 disabled:opacity-30 transition cursor-pointer shadow-xs"
                 >
                   {tag}
                 </button>
@@ -273,8 +273,8 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
           </div>
 
           {/* 5. 核心开关三联聚合栏 */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/80">
-            <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer select-none">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-slate-50/80 dark:bg-slate-950/60 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800/80">
+            <label className="flex items-center gap-2 text-[11px] font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={embedLocalNodes}
@@ -284,7 +284,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
               <span>并入本系统自建节点</span>
             </label>
 
-            <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer select-none">
+            <label className="flex items-center gap-2 text-[11px] font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={filterExpired}
@@ -294,7 +294,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
               <span>剔除过期/引流节点</span>
             </label>
 
-            <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer select-none">
+            <label className="flex items-center gap-2 text-[11px] font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={keepOriginalName}
@@ -306,17 +306,17 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
           </div>
 
           {/* 6. 按需展开：高级设置 (节点数上限与执行顺序) */}
-          <div className="border border-slate-800/60 rounded-lg overflow-hidden">
+          <div className="border border-slate-200 dark:border-slate-800/60 rounded-lg overflow-hidden">
             <button
               type="button"
               onClick={() => setShowAdvanced(!showAdvanced)}
-              className="w-full flex items-center justify-between px-3 py-2 bg-slate-950/40 hover:bg-slate-950/70 text-slate-400 hover:text-slate-200 text-xs transition cursor-pointer"
+              className="w-full flex items-center justify-between px-3 py-2 bg-slate-50 dark:bg-slate-950/40 hover:bg-slate-100 dark:hover:bg-slate-950/70 text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 text-xs transition cursor-pointer"
             >
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 font-medium">
                 <Sliders size={13} className="text-slate-500" />
                 <span>高级控制 (节点数上限与串联执行顺序)</span>
                 {(maxNodes > 0 || sortOrder > 0) && (
-                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20">
+                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400 border border-sky-200 dark:border-sky-500/20 font-semibold">
                     已设参数
                   </span>
                 )}
@@ -325,30 +325,30 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
             </button>
 
             {showAdvanced && (
-              <div className="p-3 bg-slate-950/60 border-t border-slate-800/60 grid grid-cols-2 gap-3 text-xs">
+              <div className="p-3 bg-slate-50/60 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800/60 grid grid-cols-2 gap-3 text-xs">
                 <div>
-                  <label className="block text-[10px] text-slate-400 mb-1">
+                  <label className="block text-[10px] font-semibold text-slate-700 dark:text-slate-400 mb-1">
                     节点数量上限
-                    <span className="text-slate-500 ml-1">(0 为不截断)</span>
+                    <span className="text-slate-500 font-normal ml-1">(0 为不截断)</span>
                   </label>
                   <input
                     type="number"
                     min={0}
                     value={maxNodes}
                     onChange={(e) => setMaxNodes(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-500 tabular-nums"
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] text-slate-400 mb-1">
+                  <label className="block text-[10px] font-semibold text-slate-700 dark:text-slate-400 mb-1">
                     执行顺序编号
-                    <span className="text-slate-500 ml-1">(多规则时按此升序串联)</span>
+                    <span className="text-slate-500 font-normal ml-1">(多规则时按此升序串联)</span>
                   </label>
                   <input
                     type="number"
                     value={sortOrder}
                     onChange={(e) => setSortOrder(Number(e.target.value) || 0)}
-                    className="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-500 tabular-nums"
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
                   />
                 </div>
               </div>
@@ -356,17 +356,17 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
           </div>
 
           {/* 7. 按需展开：自定义 JavaScript 脚本 */}
-          <div className="border border-slate-800/60 rounded-lg overflow-hidden">
+          <div className="border border-slate-200 dark:border-slate-800/60 rounded-lg overflow-hidden">
             <button
               type="button"
               onClick={() => setShowScript(!showScript)}
-              className="w-full flex items-center justify-between px-3 py-2 bg-slate-950/40 hover:bg-slate-950/70 text-slate-400 hover:text-slate-200 text-xs transition cursor-pointer"
+              className="w-full flex items-center justify-between px-3 py-2 bg-slate-50 dark:bg-slate-950/40 hover:bg-slate-100 dark:hover:bg-slate-950/70 text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 text-xs transition cursor-pointer"
             >
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 font-medium">
                 <Code2 size={13} className="text-slate-500" />
                 <span>自定义 JavaScript 脚本 (进阶)</span>
                 {script.trim() && (
-                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-emerald-400 border border-slate-700">
+                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-slate-700 font-semibold">
                     已编写脚本
                   </span>
                 )}
@@ -375,41 +375,41 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
             </button>
 
             {showScript && (
-              <div className="p-3 bg-slate-950/60 border-t border-slate-800/60 space-y-1.5">
+              <div className="p-3 bg-slate-50/60 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800/60 space-y-1.5">
                 <textarea
                   value={script}
                   onChange={(e) => setScript(e.target.value)}
                   rows={6}
                   spellCheck={false}
                   placeholder={`// 入参 nodes 数组，每项含 name / protocol / host / port / regionCode\nfunction convert(nodes) {\n  return nodes.filter(n => n.regionCode === 'HK');\n}`}
-                  className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs font-mono text-slate-100 outline-none focus:border-sky-500 resize-y leading-relaxed"
+                  className="w-full bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 text-xs font-mono text-slate-100 outline-none focus:border-sky-500 resize-y leading-relaxed"
                 />
-                <p className="text-[10px] text-slate-500">
-                  必须声明 <span className="font-mono text-slate-300">convert(nodes)</span> 函数并返回节点数组（限时 2 秒）。
+                <p className="text-[10px] text-slate-600 dark:text-slate-400">
+                  必须声明 <span className="font-mono text-slate-800 dark:text-slate-300">convert(nodes)</span> 函数并返回节点数组（限时 2 秒）。
                 </p>
               </div>
             )}
           </div>
 
           {error && (
-            <div className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2">
+            <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-lg px-3 py-2">
               {error}
             </div>
           )}
         </div>
 
         {/* 底部按钮栏 */}
-        <div className="px-5 py-3 border-t border-slate-800 flex items-center justify-between bg-slate-900/90">
+        <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/90">
           <button
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-sm"
           >
             取消
           </button>
           <button
             onClick={handleSubmit}
             disabled={saving}
-            className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer"
+            className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-500 hover:bg-sky-600 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
           >
             {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
             <span>{saving ? '保存中...' : '保存'}</span>
