@@ -254,7 +254,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                     value={opt.value}
                     className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
                   >
-                    {opt.label} — {opt.desc}
+                    {opt.label}
                   </option>
                 ))}
               </select>

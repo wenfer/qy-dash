@@ -147,6 +147,8 @@ export const ServerModal: React.FC<ServerModalProps> = ({
           <button
             onClick={onClose}
             className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            title="关闭"
+            aria-label="关闭"
           >
             <X size={18} />
           </button>

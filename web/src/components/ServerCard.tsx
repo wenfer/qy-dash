@@ -137,23 +137,25 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </span>
             {!isOnline && (
               <span
-                className="inline-flex items-center space-x-0.5 text-[9px] font-semibold px-1 py-0.2 rounded bg-rose-50 dark:bg-slate-850 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/80 shrink-0"
+                className="inline-flex items-center space-x-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-50 dark:bg-slate-850 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/80 shrink-0"
                 title={`主机已离线，最后上报时间: ${lastReport.full}`}
               >
-                <WifiOff size={9} />
+                <WifiOff size={10} />
                 <span>离线</span>
               </span>
             )}
           </div>
 
           <div className="flex items-center space-x-1 shrink-0">
+            {isOnline && (
+              <span
+                className={`text-[10px] font-mono font-medium px-1.5 py-0.5 rounded border ${latencyBadge.className}`}
+              >
+                {latencyBadge.text}
+              </span>
+            )}
             <span
-              className={`text-[9px] font-mono font-medium px-1.5 py-0.2 rounded border ${latencyBadge.className}`}
-            >
-              {latencyBadge.text}
-            </span>
-            <span
-              className="text-[9px] font-medium px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-850 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-750"
+              className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-850 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-750"
               title={`网络类型: ${s.network_type}`}
             >
               {netTypeLabel}
