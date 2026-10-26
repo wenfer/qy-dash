@@ -1,0 +1,673 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"qy-xray/internal/cloudflare"
+	"qy-xray/internal/model"
+	"qy-xray/internal/ssh"
+	"qy-xray/internal/xray"
+)
+
+// GET /api/v1/overview
+func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+	ov, err := s.probeManager.GetGlobalOverview()
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.writeJSON(w, http.StatusOK, ov)
+}
+
+// GET & POST /api/v1/servers
+func (s *Server) handleServers(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		sws, err := s.probeManager.GetAllServersWithStats()
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if sws == nil {
+			sws = []*model.ServerWithStats{}
+		}
+		s.writeJSON(w, http.StatusOK, sws)
+
+	case http.MethodPost:
+		s.writeError(w, http.StatusBadRequest, "已移除 SSH 账号密码连接方式，请在目标 VPS 执行命令行一键安装 Agent 自动注册节点")
+		return
+
+	default:
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+// /api/v1/servers/:id and /api/v1/servers/:id/deploy
+func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimPrefix(r.URL.Path, "/api/v1/servers/")
+	parts := strings.Split(path, "/")
+	serverID := parts[0]
+	if serverID == "" {
+		s.writeError(w, http.StatusBadRequest, "Missing server ID")
+		return
+	}
+
+	// Route: POST /api/v1/servers/:id/deploy
+	if len(parts) >= 2 && parts[1] == "deploy" {
+		s.handleDeploy(w, r, serverID)
+		return
+	}
+
+	// Route: POST /api/v1/servers/:id/upgrade-agent
+	if len(parts) >= 2 && parts[1] == "upgrade-agent" {
+		s.handleUpgradeAgent(w, r, serverID)
+		return
+	}
+
+	// Route: GET & POST /api/v1/servers/:id/quality-test
+	if len(parts) >= 2 && parts[1] == "quality-test" {
+		s.handleQualityTest(w, r, serverID)
+		return
+	}
+
+	// Route: POST /api/v1/servers/:id/connectivity-check
+	if len(parts) >= 2 && parts[1] == "connectivity-check" {
+		s.handleServerConnectivityCheck(w, r, serverID)
+		return
+	}
+
+	// Route: GET /api/v1/servers/:id/logs
+	if len(parts) >= 2 && parts[1] == "logs" {
+		s.handleServerLogs(w, r, serverID)
+		return
+	}
+
+	// Route: POST /api/v1/servers/:id/clean-disk
+	if len(parts) >= 2 && parts[1] == "clean-disk" {
+		s.handleServerCleanDisk(w, r, serverID)
+		return
+	}
+
+	// Route: GET & POST /api/v1/servers/:id/location-shield
+	if len(parts) >= 2 && parts[1] == "location-shield" {
+		s.handleLocationShield(w, r, serverID)
+		return
+	}
+
+	// Route: POST /api/v1/servers/:id/songzhong-inject
+	if len(parts) >= 2 && parts[1] == "songzhong-inject" {
+		s.handleSongzhongInject(w, r, serverID)
+		return
+	}
+
+	// Route: /api/v1/servers/:id/xray/*
+	if len(parts) >= 2 && parts[1] == "xray" {
+		if len(parts) >= 3 {
+			switch parts[2] {
+			case "deploy":
+				s.handleDeploy(w, r, serverID)
+				return
+			case "modify", "update":
+				s.handleXrayModifyNode(w, r, serverID)
+				return
+			case "action":
+				s.handleXrayAction(w, r, serverID)
+				return
+			case "probe":
+				s.handleXrayProbe(w, r, serverID)
+				return
+			case "config":
+				if r.Method == http.MethodGet {
+					s.handleXrayInspect(w, r, serverID)
+					return
+				} else if r.Method == http.MethodPut || r.Method == http.MethodPost {
+					s.handleXrayUpdateConfig(w, r, serverID)
+					return
+				}
+				s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+				return
+			case "inspect":
+				s.handleXrayInspect(w, r, serverID)
+				return
+			}
+		} else {
+			if r.Method == http.MethodDelete {
+				s.handleXrayUninstall(w, r, serverID)
+				return
+			}
+		}
+	}
+
+	switch r.Method {
+	case http.MethodGet:
+		srv, err := s.serverRepo.GetByID(serverID)
+		if err != nil || srv == nil {
+			s.writeError(w, http.StatusNotFound, "Server not found")
+			return
+		}
+		stats := s.probeManager.GetStats(serverID)
+		node, _ := s.nodeRepo.GetByServerID(serverID)
+		s.writeJSON(w, http.StatusOK, model.ServerWithStats{Server: *srv, Stats: stats, Node: node})
+
+	case http.MethodPut, http.MethodPost:
+		var req struct {
+			Name         string            `json:"name"`
+			NetworkType  model.NetworkType `json:"network_type"`
+			NATPortRange string            `json:"nat_port_range"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			s.writeError(w, http.StatusBadRequest, "解析请求参数失败: "+err.Error())
+			return
+		}
+
+		req.Name = strings.TrimSpace(req.Name)
+		if req.Name == "" {
+			s.writeError(w, http.StatusBadRequest, "服务器别名不能为空")
+			return
+		}
+
+		srv, err := s.serverRepo.GetByID(serverID)
+		if err != nil || srv == nil {
+			s.writeError(w, http.StatusNotFound, "服务器不存在")
+			return
+		}
+
+		srv.Name = req.Name
+		if req.NetworkType != "" {
+			srv.NetworkType = req.NetworkType
+			// 用户明确指定单栈网络类型时，清理不可用单栈并同步主机地址
+			if srv.NetworkType == model.NetworkTypeIPv6Only {
+				srv.DetectedIPv4 = ""
+				if srv.DetectedIPv6 != "" {
+					srv.Host = srv.DetectedIPv6
+				}
+			} else if srv.NetworkType == model.NetworkTypeIPv4Only || srv.NetworkType == model.NetworkTypeIPv4NAT {
+				srv.DetectedIPv6 = ""
+				if srv.DetectedIPv4 != "" {
+					srv.Host = srv.DetectedIPv4
+				}
+			}
+		}
+		srv.NATPortRange = strings.TrimSpace(req.NATPortRange)
+
+		if srv.NetworkType == model.NetworkTypeIPv4NAT && srv.NATPortRange != "" {
+			if _, err := model.ParseNATPortRange(srv.NATPortRange); err != nil {
+				s.writeError(w, http.StatusBadRequest, "NAT 端口范围格式无效: "+err.Error())
+				return
+			}
+		}
+
+		if err := s.serverRepo.Update(srv); err != nil {
+			s.writeError(w, http.StatusInternalServerError, "更新服务器记录失败: "+err.Error())
+			return
+		}
+
+		s.writeJSON(w, http.StatusOK, srv)
+
+	case http.MethodDelete:
+		result := s.purgeServer(r, serverID)
+		if result.Fatal != "" {
+			s.writeError(w, http.StatusInternalServerError, result.Fatal)
+			return
+		}
+		s.writeJSON(w, http.StatusOK, result)
+
+	default:
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+// PurgeStep records the outcome of a single teardown stage so the caller can
+// report precisely what was cleaned and what may still linger on the host.
+type PurgeStep struct {
+	Stage  string `json:"stage"`
+	Status string `json:"status"` // "done" | "skipped" | "failed"
+	Detail string `json:"detail,omitempty"`
+}
+
+// PurgeResult is the full teardown report returned to the client.
+type PurgeResult struct {
+	Message  string      `json:"message"`
+	Steps    []PurgeStep `json:"steps"`
+	Warnings []string    `json:"warnings,omitempty"`
+	Fatal    string      `json:"-"`
+}
+
+// purgeServer performs a full dual-sided teardown for a host: remote Xray
+// service, remote qy-agent probe, Cloudflare DNS records, then local records.
+//
+// Ordering matters. Xray must go first because removing the agent tears down
+// the very channel used to reach the host. A failing stage never aborts the
+// remaining ones — a host that cannot be reached must still lose its DNS
+// records and database entries, otherwise it lingers as a dead entry forever.
+func (s *Server) purgeServer(r *http.Request, serverID string) *PurgeResult {
+	result := &PurgeResult{}
+
+	// Honour the legacy opt-out, but default to a full cleanup.
+	cleanDNS := true
+	if raw := r.URL.Query().Get("clean_dns"); raw != "" {
+		cleanDNS = raw == "true"
+	}
+	uninstallAgent := r.URL.Query().Get("uninstall_agent") != "false"
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		result.Fatal = "服务器不存在"
+		return result
+	}
+	node, _ := s.nodeRepo.GetByServerID(serverID)
+
+	// --- Remote teardown -----------------------------------------------------
+	ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
+	defer cancel()
+
+	reachable := false
+	runner, rawCred, credErr := s.getRunnerAndCred(ctx, srv)
+	if credErr == nil && (runner != nil || rawCred != "") {
+		reachable = true
+	}
+
+	if node != nil {
+		if reachable {
+			if err := s.deployer.Uninstall(ctx, srv, rawCred, runner); err != nil {
+				result.Steps = append(result.Steps, PurgeStep{"xray", "failed", err.Error()})
+				result.Warnings = append(result.Warnings, "Xray 远端卸载失败: "+err.Error())
+			} else {
+				result.Steps = append(result.Steps, PurgeStep{"xray", "done", "服务、配置与二进制已清理"})
+			}
+		} else {
+			result.Steps = append(result.Steps, PurgeStep{"xray", "skipped", "主机失联，无法远程卸载"})
+			result.Warnings = append(result.Warnings,
+				"主机当前失联，Xray 服务与配置可能仍残留在远端，恢复连接后需手动清理")
+		}
+	} else {
+		result.Steps = append(result.Steps, PurgeStep{"xray", "skipped", "该主机未部署 Xray 扩展"})
+	}
+
+	if uninstallAgent {
+		// Only reachable through SSH at this point: an agent asked to delete
+		// itself loses the channel before confirming, so require SSH creds.
+		if rawCred != "" {
+			if err := s.deployer.UninstallAgent(ctx, srv, rawCred, nil); err != nil {
+				result.Steps = append(result.Steps, PurgeStep{"agent", "failed", err.Error()})
+				result.Warnings = append(result.Warnings, "Agent 远端卸载失败: "+err.Error())
+			} else {
+				result.Steps = append(result.Steps, PurgeStep{"agent", "done", "探针服务、二进制与配置目录已清理"})
+			}
+		} else if runner != nil {
+			// Fire-and-forget through the agent's own channel, detached so the
+			// teardown survives the connection dropping mid-command.
+			if err := s.deployer.UninstallAgent(ctx, srv, "", runner); err != nil {
+				result.Steps = append(result.Steps, PurgeStep{"agent", "failed", err.Error()})
+				result.Warnings = append(result.Warnings, "Agent 卸载指令下发失败: "+err.Error())
+			} else {
+				result.Steps = append(result.Steps, PurgeStep{"agent", "done", "探针自卸载指令已下发（主机将脱离纳管）"})
+			}
+		} else {
+			result.Steps = append(result.Steps, PurgeStep{"agent", "skipped", "主机失联且无 SSH 凭据，无法卸载探针"})
+			result.Warnings = append(result.Warnings,
+				"主机失联且未配置 SSH 凭据，qy-agent 探针仍可能运行，需登录主机手动卸载")
+		}
+	} else {
+		result.Steps = append(result.Steps, PurgeStep{"agent", "skipped", "调用方选择保留探针"})
+	}
+
+	// --- Cloudflare DNS ------------------------------------------------------
+	switch {
+	case !cleanDNS:
+		result.Steps = append(result.Steps, PurgeStep{"dns", "skipped", "调用方选择保留解析记录"})
+	case node == nil || node.Domain == "":
+		result.Steps = append(result.Steps, PurgeStep{"dns", "skipped", "该主机未绑定子域名"})
+	default:
+		detail, err := s.deleteNodeDNSRecords(node)
+		if err != nil {
+			result.Steps = append(result.Steps, PurgeStep{"dns", "failed", err.Error()})
+			result.Warnings = append(result.Warnings,
+				"Cloudflare 解析记录清理失败，请手动核对: "+node.Domain)
+		} else {
+			result.Steps = append(result.Steps, PurgeStep{"dns", "done", "已删除 " + detail})
+		}
+	}
+
+	// --- Local records & in-memory state -------------------------------------
+	// Delete the node explicitly rather than leaning on ON DELETE CASCADE: the
+	// cascade depends on a per-connection SQLite pragma, so an explicit delete
+	// guarantees no orphaned node (and its share link) survives.
+	if err := s.nodeRepo.DeleteByServerID(serverID); err != nil {
+		result.Fatal = "删除本地节点记录失败: " + err.Error()
+		return result
+	}
+	if err := s.serverRepo.Delete(serverID); err != nil {
+		result.Fatal = "删除本地主机记录失败: " + err.Error()
+		return result
+	}
+	result.Steps = append(result.Steps, PurgeStep{"database", "done", "主机与节点记录已删除"})
+
+	// Release runtime state so a deleted host leaves no residue behind.
+	s.probeManager.ForgetServer(serverID)
+	s.qualityCache.Delete(serverID)
+	s.lastDeployLogs.Delete(serverID)
+	s.lastUpgradeAttempt.Delete(serverID)
+	s.agentHub.CloseAllAgentSessions(serverID, "主机已被系统移除")
+
+	result.Message = "主机已删除，远端服务与关联解析已清理"
+	if len(result.Warnings) > 0 {
+		result.Message = "主机已从控制台移除，但存在未完全清理的残留，请查看警告"
+	}
+	return result
+}
+
+// deleteNodeDNSRecords removes the A/AAAA records bound to a node, falling back
+// to a lookup by record name when the stored IDs are missing.
+func (s *Server) deleteNodeDNSRecords(node *model.XrayNode) (string, error) {
+	cf, err := s.settingsRepo.GetCloudflare(s.crypto)
+	if err != nil {
+		return "", fmt.Errorf("读取 Cloudflare 配置失败: %w", err)
+	}
+	if cf == nil || cf.APIToken == "" || cf.ZoneID == "" {
+		return "", fmt.Errorf("系统未配置有效的 Cloudflare API Token 或 Zone ID")
+	}
+
+	cfClient, err := cloudflare.NewClient(cf.APIToken)
+	if err != nil {
+		return "", fmt.Errorf("初始化 Cloudflare API 客户端失败: %w", err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	deleted := 0
+	var lastErr error
+
+	remove := func(recordID string) {
+		if recordID == "" {
+			return
+		}
+		if err := cfClient.DeleteRecord(ctx, cf.ZoneID, recordID); err != nil {
+			lastErr = err
+			return
+		}
+		deleted++
+	}
+	remove(node.CFRecordIDV4)
+	remove(node.CFRecordIDV6)
+
+	// Stored IDs may be empty or stale (e.g. records created outside the panel),
+	// so sweep by name to guarantee no orphaned DNS entry survives.
+	if records, err := cfClient.ListDNSRecords(ctx, cf.ZoneID, node.Domain); err == nil {
+		for _, rec := range records {
+			if rec.Type != "A" && rec.Type != "AAAA" {
+				continue
+			}
+			if rec.ID == node.CFRecordIDV4 || rec.ID == node.CFRecordIDV6 {
+				continue // already removed above
+			}
+			if err := cfClient.DeleteRecord(ctx, cf.ZoneID, rec.ID); err != nil {
+				lastErr = err
+				continue
+			}
+			deleted++
+		}
+	}
+
+	if deleted == 0 && lastErr != nil {
+		return "", lastErr
+	}
+	if deleted == 0 {
+		return "未找到关联解析记录（可能已被手动清理）", nil
+	}
+	return fmt.Sprintf("%s 的 %d 条解析记录", node.Domain, deleted), nil
+}
+
+func (s *Server) syncCloudflareDNS(ctx context.Context, srv *model.Server, subdomain string, logFunc func(string)) (string, string, error) {
+	if logFunc == nil {
+		logFunc = func(string) {}
+	}
+	logFunc(fmt.Sprintf("[DNS] 准备为子域名 %s 同步 Cloudflare 解析记录...", subdomain))
+	cf, err := s.settingsRepo.GetCloudflare(s.crypto)
+	if err != nil || cf == nil || strings.TrimSpace(cf.APIToken) == "" {
+		return "", "", fmt.Errorf("系统尚未配置有效的 Cloudflare API Token，无法为该节点自动绑定域名。请前往系统右上角完成 Cloudflare 绑定，或取消勾选自动同步")
+	}
+
+	cfClient, err := cloudflare.NewClient(cf.APIToken)
+	if err != nil {
+		return "", "", fmt.Errorf("初始化 Cloudflare API 客户端失败: %w", err)
+	}
+
+	targetZoneID := cf.ZoneID
+	resolvedZoneID, zoneName, err := cfClient.ResolveZoneID(ctx, subdomain, targetZoneID)
+	if err != nil && cf.Domain != "" {
+		resolvedZoneID, zoneName, err = cfClient.ResolveZoneID(ctx, cf.Domain, targetZoneID)
+	}
+	if err != nil {
+		return "", "", fmt.Errorf("未能定位子域名 %s 对应的 Cloudflare Zone: %w", subdomain, err)
+	}
+	targetZoneID = resolvedZoneID
+	logFunc(fmt.Sprintf("  [DNS] 成功匹配 Cloudflare Zone: %s (Zone ID: %s)", zoneName, targetZoneID))
+
+	v4 := srv.ResolvedIPv4()
+	v6 := srv.ResolvedIPv6()
+	if v4 == "" && v6 == "" && srv.Host != "" {
+		if ips, err := net.LookupIP(srv.Host); err == nil && len(ips) > 0 {
+			for _, ip := range ips {
+				if ip.To4() != nil && v4 == "" {
+					v4 = ip.String()
+				} else if ip.To4() == nil && v6 == "" {
+					v6 = ip.String()
+				}
+			}
+		}
+	}
+
+	logFunc(fmt.Sprintf("  [DNS] 节点网络类型: %s (IPv4: %s, IPv6: %s)", srv.NetworkType, v4, v6))
+	res, err := cfClient.SyncDualStackRecord(ctx, targetZoneID, subdomain, v4, v6, srv.NetworkType)
+	if err != nil {
+		return "", "", fmt.Errorf("Cloudflare DNS 同步失败: %w", err)
+	}
+	if res.RecordIDV4 != "" {
+		logFunc(fmt.Sprintf("  [DNS] ✔ 成功同步 A 记录 (IPv4: %s, Record ID: %s)", v4, res.RecordIDV4))
+	}
+	if res.RecordIDV6 != "" {
+		logFunc(fmt.Sprintf("  [DNS] ✔ 成功同步 AAAA 记录 (IPv6: %s, Record ID: %s)", v6, res.RecordIDV6))
+	}
+	return res.RecordIDV4, res.RecordIDV6, nil
+}
+
+func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "Server not found")
+		return
+	}
+
+	var req struct {
+		Port       int    `json:"port"`
+		DestSNI    string `json:"dest_sni"`
+		Subdomain  string `json:"subdomain"`
+		AutoBindCF bool   `json:"auto_bind_cf"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "Invalid body: "+err.Error())
+		return
+	}
+	if req.Port <= 0 {
+		req.Port = 443
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
+	defer cancel()
+
+	agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	var deployLogs []string
+	var logMu sync.Mutex
+	logFunc := func(msg string) {
+		logMu.Lock()
+		deployLogs = append(deployLogs, msg)
+		logMu.Unlock()
+	}
+
+	deployRes, err := s.deployer.Deploy(ctx, xray.DeployOptions{
+		Server:        srv,
+		RawCredential: rawCred,
+		Port:          req.Port,
+		Subdomain:     req.Subdomain,
+		DestSNI:       req.DestSNI,
+		CryptoService: s.crypto,
+		AgentRunner:   agentRunner,
+		LogFunc:       logFunc,
+	})
+
+	// Cache last deployment logs
+	s.lastDeployLogs.Store(serverID, deployLogs)
+
+	if err != nil {
+		s.writeJSON(w, http.StatusInternalServerError, map[string]any{
+			"error": "部署失败: " + err.Error(),
+			"logs":  deployLogs,
+		})
+		return
+	}
+
+	var cfV4, cfV6 string
+	dnsOK := true
+	var dnsErr string
+	if req.AutoBindCF && req.Subdomain != "" {
+		v4, v6, err := s.syncCloudflareDNS(ctx, srv, req.Subdomain, logFunc)
+		if err != nil {
+			dnsOK = false
+			dnsErr = err.Error()
+			logFunc("[DNS] ✖ 部署已成功，但域名绑定失败: " + err.Error())
+		} else {
+			cfV4 = v4
+			cfV6 = v6
+		}
+	}
+
+	if deployRes.Node != nil {
+		deployRes.Node.CFRecordIDV4 = cfV4
+		deployRes.Node.CFRecordIDV6 = cfV6
+		_ = s.nodeRepo.DeleteByServerID(serverID)
+		_ = s.nodeRepo.Create(deployRes.Node)
+	}
+
+	resp := map[string]any{
+		"message":    "Xray 扩展服务部署成功！",
+		"node":       deployRes.Node,
+		"share_link": deployRes.ShareLink,
+		"logs":       deployLogs,
+	}
+	if !dnsOK {
+		resp["message"] = "Xray 扩展服务部署成功，但域名绑定失败，请检查 Cloudflare 配置后重试绑定"
+		resp["dns_error"] = dnsErr
+		resp["deployed"] = true
+	}
+	s.writeJSON(w, http.StatusOK, resp)
+}
+
+// GET /api/v1/servers/:id/logs
+func (s *Server) handleServerLogs(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodGet {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "Server not found")
+		return
+	}
+
+	serviceType := r.URL.Query().Get("service")
+	if serviceType == "" {
+		serviceType = "xray"
+	}
+
+	lines := 100
+	if lStr := r.URL.Query().Get("lines"); lStr != "" {
+		if n, err := strconv.Atoi(lStr); err == nil && n > 0 && n <= 1000 {
+			lines = n
+		}
+	}
+
+	// Deploy logs cached from last deployment run
+	if serviceType == "deploy" {
+		var logs []string
+		if val, ok := s.lastDeployLogs.Load(serverID); ok {
+			logs = val.([]string)
+		}
+		s.writeJSON(w, http.StatusOK, map[string]any{
+			"service":   "deploy",
+			"server_id": serverID,
+			"logs":      logs,
+		})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+
+	agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, "无法建立与目标主机的执行通道: "+err.Error())
+		return
+	}
+
+	var cmd string
+	switch serviceType {
+	case "xray":
+		cmd = fmt.Sprintf("(journalctl -u xray -n %d --no-pager 2>/dev/null || tail -n %d /var/log/xray.log 2>/dev/null || cat /var/log/xray/error.log 2>/dev/null || cat /var/log/xray/access.log 2>/dev/null) 2>&1", lines, lines)
+	case "agent":
+		cmd = fmt.Sprintf("(journalctl -u qy-agent -n %d --no-pager 2>/dev/null || tail -n %d /var/log/qy-agent.log 2>/dev/null) 2>&1", lines, lines)
+	case "system":
+		cmd = fmt.Sprintf("(journalctl -n %d --no-pager 2>/dev/null || tail -n %d /var/log/messages 2>/dev/null || dmesg | tail -n %d) 2>&1", lines, lines, lines)
+	default:
+		s.writeError(w, http.StatusBadRequest, "不支持的日志类型: "+serviceType)
+		return
+	}
+
+	var logContent string
+	if agentRunner != nil {
+		logContent, err = agentRunner(cmd)
+	} else if rawCred != "" {
+		client, dialErr := ssh.DialContext(ctx, srv, rawCred, 8*time.Second)
+		if dialErr != nil {
+			s.writeError(w, http.StatusBadGateway, "SSH 连接失败: "+dialErr.Error())
+			return
+		}
+		defer client.Close()
+		logContent, _, err = client.RunContext(ctx, cmd)
+	}
+
+	if err != nil && strings.TrimSpace(logContent) == "" {
+		s.writeError(w, http.StatusInternalServerError, "获取日志失败: "+err.Error())
+		return
+	}
+
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"service":   serviceType,
+		"server_id": serverID,
+		"content":   logContent,
+	})
+}

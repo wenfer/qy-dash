@@ -1,0 +1,321 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"time"
+
+	"qy-xray/internal/cloudflare"
+	"qy-xray/internal/model"
+)
+
+// GET & POST /api/v1/servers/:id/quality-test
+func (s *Server) handleQualityTest(w http.ResponseWriter, r *http.Request, serverID string) {
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "服务器不存在")
+		return
+	}
+
+	switch r.Method {
+	case http.MethodGet:
+		if cached, ok := s.qualityCache.Load(serverID); ok {
+			s.writeJSON(w, http.StatusOK, cached)
+			return
+		}
+		s.writeJSON(w, http.StatusOK, map[string]any{"tested": false})
+
+	case http.MethodPost:
+		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+		defer cancel()
+
+		runner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+		if err != nil {
+			s.writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+
+		res, err := s.qualityTester.RunTest(ctx, srv, rawCred, runner)
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, "执行 IP 质量与送中测试失败: "+err.Error())
+			return
+		}
+
+		s.qualityCache.Store(serverID, res)
+		s.writeJSON(w, http.StatusOK, res)
+
+	default:
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+// POST /api/v1/servers/:id/connectivity-check
+func (s *Server) handleServerConnectivityCheck(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "服务器不存在")
+		return
+	}
+
+	var req model.ConnectivityCheckRequest
+	_ = json.NewDecoder(r.Body).Decode(&req)
+
+	targetHost := strings.TrimSpace(req.TargetHost)
+	if targetHost == "" {
+		targetHost = srv.Host
+	}
+
+	var ports []int
+	if strings.TrimSpace(req.Ports) != "" {
+		parsedPorts, err := model.ParseNATPortRange(req.Ports)
+		if err != nil {
+			s.writeError(w, http.StatusBadRequest, "解析端口失败: "+err.Error())
+			return
+		}
+		ports = parsedPorts
+	} else {
+		portMap := make(map[int]bool)
+		sshPort := srv.SSHPort
+		if sshPort <= 0 {
+			sshPort = 22
+		}
+		portMap[sshPort] = true
+		portMap[80] = true
+		portMap[443] = true
+
+		if node, _ := s.nodeRepo.GetByServerID(serverID); node != nil && node.ListenPort > 0 {
+			portMap[node.ListenPort] = true
+		}
+
+		for p := range portMap {
+			ports = append(ports, p)
+		}
+	}
+
+	timeout := 2500 * time.Millisecond
+	if req.TimeoutMs > 0 {
+		timeout = time.Duration(req.TimeoutMs) * time.Millisecond
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+
+	var runner func(script string) (string, error)
+	if req.CheckLocal {
+		r, _, _ := s.getRunnerAndCred(ctx, srv)
+		runner = r
+	}
+
+	resp := s.portChecker.CheckHostPorts(ctx, targetHost, ports, timeout, runner)
+	s.writeJSON(w, http.StatusOK, resp)
+}
+
+// POST /api/v1/network/connectivity-check
+func (s *Server) handleNetworkConnectivityCheck(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	var req model.ConnectivityCheckRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "解析参数失败: "+err.Error())
+		return
+	}
+
+	targetHost := strings.TrimSpace(req.TargetHost)
+	if targetHost == "" {
+		s.writeError(w, http.StatusBadRequest, "目标主机/IP (target_host) 不能为空")
+		return
+	}
+
+	if strings.TrimSpace(req.Ports) == "" {
+		s.writeError(w, http.StatusBadRequest, "测试端口 (ports) 不能为空")
+		return
+	}
+
+	ports, err := model.ParseNATPortRange(req.Ports)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, "解析端口定义失败: "+err.Error())
+		return
+	}
+
+	timeout := 2500 * time.Millisecond
+	if req.TimeoutMs > 0 {
+		timeout = time.Duration(req.TimeoutMs) * time.Millisecond
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+
+	resp := s.portChecker.CheckHostPorts(ctx, targetHost, ports, timeout, nil)
+	s.writeJSON(w, http.StatusOK, resp)
+}
+
+// GET & POST /api/v1/settings/cloudflare
+func (s *Server) handleCloudflareSettings(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		cf, err := s.settingsRepo.GetCloudflare(s.crypto)
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		s.writeJSON(w, http.StatusOK, cf)
+
+	case http.MethodPost:
+		var req struct {
+			APIToken string `json:"api_token"`
+			Domain   string `json:"domain"`
+			ZoneID   string `json:"zone_id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			s.writeError(w, http.StatusBadRequest, "Invalid body: "+err.Error())
+			return
+		}
+
+		token := strings.TrimSpace(req.APIToken)
+		domain := strings.TrimSpace(strings.ToLower(req.Domain))
+		explicitZoneID := strings.TrimSpace(req.ZoneID)
+
+		if token == "" {
+			s.writeError(w, http.StatusBadRequest, "API Token 不能为空")
+			return
+		}
+
+		cfClient, err := cloudflare.NewClient(token)
+		if err != nil {
+			s.writeError(w, http.StatusBadRequest, "初始化 Cloudflare 失败: "+err.Error())
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+
+		if valid, err := cfClient.ValidateToken(ctx); err != nil || !valid {
+			errMsg := "Cloudflare Token 鉴权失败"
+			if err != nil {
+				errMsg = err.Error()
+			}
+			s.writeError(w, http.StatusBadRequest, errMsg)
+			return
+		}
+
+		zoneID, zoneName, err := cfClient.ResolveZoneID(ctx, domain, explicitZoneID)
+		if err != nil {
+			s.writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+
+		if domain == "" && zoneName != "" {
+			domain = zoneName
+		}
+
+		cfg := &model.CloudflareConfig{
+			APIToken: token,
+			ZoneID:   zoneID,
+			ZoneName: zoneName,
+			Domain:   domain,
+		}
+
+		if err := s.settingsRepo.SaveCloudflare(cfg, s.crypto); err != nil {
+			s.writeError(w, http.StatusInternalServerError, "保存 Cloudflare 配置失败: "+err.Error())
+			return
+		}
+
+		s.writeJSON(w, http.StatusOK, map[string]string{
+			"message":   "Cloudflare 配置保存成功",
+			"zone_id":   zoneID,
+			"zone_name": zoneName,
+			"domain":    domain,
+		})
+
+	default:
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+// POST & GET /api/v1/settings/cloudflare/verify
+func (s *Server) handleVerifyCloudflareToken(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost && r.Method != http.MethodGet {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	var req struct {
+		APIToken string `json:"api_token"`
+		Domain   string `json:"domain"`
+	}
+	if r.Method == http.MethodPost && r.Body != nil {
+		_ = json.NewDecoder(r.Body).Decode(&req)
+	}
+
+	token := strings.TrimSpace(req.APIToken)
+	domain := strings.TrimSpace(req.Domain)
+
+	if token == "" {
+		stored, err := s.settingsRepo.GetCloudflare(s.crypto)
+		if err == nil && stored != nil {
+			token = strings.TrimSpace(stored.APIToken)
+			if domain == "" {
+				domain = strings.TrimSpace(stored.Domain)
+			}
+		}
+	}
+
+	if token == "" {
+		s.writeJSON(w, http.StatusOK, map[string]any{
+			"valid":   false,
+			"message": "未提供且系统中未配置 Cloudflare API Token",
+		})
+		return
+	}
+
+	cfClient, err := cloudflare.NewClient(token)
+	if err != nil {
+		s.writeJSON(w, http.StatusOK, map[string]any{
+			"valid":   false,
+			"message": "初始化 Cloudflare 失败: " + err.Error(),
+		})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+
+	details, err := cfClient.VerifyToken(ctx, domain)
+	if err != nil {
+		s.writeJSON(w, http.StatusOK, map[string]any{
+			"valid":   false,
+			"message": err.Error(),
+		})
+		return
+	}
+
+	s.writeJSON(w, http.StatusOK, details)
+}
+
+// WebSocket /ws/metrics
+func (s *Server) handleWSMetrics(w http.ResponseWriter, r *http.Request) {
+	conn, err := upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer conn.Close()
+
+	ch := s.probeManager.Subscribe()
+	defer s.probeManager.Unsubscribe(ch)
+
+	for sws := range ch {
+		if err := conn.WriteJSON(sws); err != nil {
+			break
+		}
+	}
+}
