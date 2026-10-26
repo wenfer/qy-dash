@@ -341,16 +341,15 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                           }`}
                           title={node.is_running ? '停止服务' : '启动服务'}
                         >
-                          {node.is_running ? <Pause size={13} /> : <Play size={13} />}
+                          {node.is_running ? <Pause size={14} /> : <Play size={14} />}
                         </button>
                       ) : (
                         <button
                           onClick={() => onDeploy(item)}
-                          className="px-2 py-1 rounded-lg bg-sky-50 dark:bg-slate-800 hover:bg-sky-100 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-slate-700/80 text-[11px] font-medium transition flex items-center gap-1 cursor-pointer"
-                          title="部署扩展服务"
+                          className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                          title="部署 Xray 协议扩展"
                         >
-                          <Plus size={12} />
-                          <span>部署</span>
+                          <Plus size={14} />
                         </button>
                       )}
 
