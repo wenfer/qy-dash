@@ -487,14 +487,22 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                         <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">{profile.description}</p>
                       )}
                       {profile.groups && profile.groups.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] text-slate-600 dark:text-slate-400">
+                        <div className="flex flex-wrap gap-1.5 mt-2 text-[10px]">
                           {profile.groups.slice(0, 6).map((g, i) => (
-                            <span key={i} className="font-mono text-slate-800 dark:text-slate-200 font-medium">
-                              {g.name}({g.type})
+                            <span
+                              key={i}
+                              className="inline-flex items-center gap-1 font-mono text-slate-800 dark:text-slate-200 font-medium bg-slate-100 dark:bg-slate-800/70 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 text-[10px] shadow-xs"
+                            >
+                              <span>{g.name}</span>
+                              <span className="text-sky-600 dark:text-sky-400 font-semibold text-[9px]">
+                                ({g.type})
+                              </span>
                             </span>
                           ))}
                           {profile.groups.length > 6 && (
-                            <span className="text-slate-400 dark:text-slate-500">+{profile.groups.length - 6}</span>
+                            <span className="text-slate-500 dark:text-slate-400 font-medium text-[10px] self-center">
+                              +{profile.groups.length - 6}
+                            </span>
                           )}
                         </div>
                       )}

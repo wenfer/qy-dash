@@ -50,10 +50,10 @@ const GROUP_TYPE_OPTIONS: { value: SubProxyGroupType; label: string }[] = [
 ];
 
 const GROUP_TYPE_COLORS: Record<SubProxyGroupType, string> = {
-  select: 'bg-slate-800 text-sky-400 border-slate-700',
-  'url-test': 'bg-slate-800 text-emerald-400 border-slate-700',
-  fallback: 'bg-slate-800 text-amber-400 border-slate-700',
-  'load-balance': 'bg-slate-800 text-slate-300 border-slate-700',
+  select: 'bg-sky-50 dark:bg-slate-800 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-slate-700 font-semibold',
+  'url-test': 'bg-emerald-50 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-slate-700 font-semibold',
+  fallback: 'bg-amber-50 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-slate-700 font-semibold',
+  'load-balance': 'bg-indigo-50 dark:bg-slate-800 text-indigo-700 dark:text-slate-300 border-indigo-200 dark:border-slate-700 font-semibold',
 };
 
 const LATENCY_TYPES: SubProxyGroupType[] = ['url-test', 'fallback', 'load-balance'];
@@ -544,7 +544,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose
                               className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2 py-1 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition shadow-xs"
                             >
                               {GROUP_TYPE_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
+                                <option key={opt.value} value={opt.value} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
                                   {opt.label}
                                 </option>
                               ))}
