@@ -43,19 +43,20 @@ func TestManagerLastReportedInMemory(t *testing.T) {
 	}
 
 	// 1. Initial agent heartbeat report
-	reportTime := time.Now().Truncate(time.Second)
+	before := time.Now().UTC().Add(-time.Second)
 	stats := &model.ProbeStats{
 		ServerID:      srv.ID,
-		Timestamp:     reportTime,
+		Timestamp:     before,
 		SSHReachable:  true,
 		PingLatencyMs: 25,
 	}
 	mgr.UpdateAgentStats(srv, stats)
 
-	// Check in-memory LastReportedAt
-	if srv.LastReportedAt == nil || !srv.LastReportedAt.Equal(reportTime) {
-		t.Fatalf("expected LastReportedAt = %v, got %v", reportTime, srv.LastReportedAt)
+	// Check in-memory LastReportedAt is set to server receipt time
+	if srv.LastReportedAt == nil || srv.LastReportedAt.Before(before) {
+		t.Fatalf("expected LastReportedAt >= %v, got %v", before, srv.LastReportedAt)
 	}
+	initialReportedAt := *srv.LastReportedAt
 
 	// 2. GetAllServersWithStats should reflect the in-memory timestamp
 	list, err := mgr.GetAllServersWithStats()
@@ -65,22 +66,21 @@ func TestManagerLastReportedInMemory(t *testing.T) {
 	if len(list) != 1 {
 		t.Fatalf("expected 1 server, got %d", len(list))
 	}
-	if list[0].Server.LastReportedAt == nil || !list[0].Server.LastReportedAt.Equal(reportTime) {
-		t.Fatalf("expected LastReportedAt in GetAllServersWithStats = %v, got %v", reportTime, list[0].Server.LastReportedAt)
+	if list[0].Server.LastReportedAt == nil || !list[0].Server.LastReportedAt.Equal(initialReportedAt) {
+		t.Fatalf("expected LastReportedAt in GetAllServersWithStats = %v, got %v", initialReportedAt, list[0].Server.LastReportedAt)
 	}
 
 	// 3. Heartbeat update with newer timestamp (node already online)
-	newReportTime := reportTime.Add(2 * time.Second)
+	time.Sleep(10 * time.Millisecond)
 	stats2 := &model.ProbeStats{
 		ServerID:      srv.ID,
-		Timestamp:     newReportTime,
 		SSHReachable:  true,
 		PingLatencyMs: 30,
 	}
 	mgr.UpdateAgentStats(srv, stats2)
 
-	if srv.LastReportedAt == nil || !srv.LastReportedAt.Equal(newReportTime) {
-		t.Fatalf("expected updated LastReportedAt = %v, got %v", newReportTime, srv.LastReportedAt)
+	if srv.LastReportedAt == nil || !srv.LastReportedAt.After(initialReportedAt) {
+		t.Fatalf("expected updated LastReportedAt > %v, got %v", initialReportedAt, srv.LastReportedAt)
 	}
 
 	// 4. Verify SQLite was NOT bombarded with schema columns for last_reported_at
@@ -89,5 +89,86 @@ func TestManagerLastReportedInMemory(t *testing.T) {
 	if err == nil {
 		// Even if column happened to exist from earlier migrations, verify our Go queries in server_repo
 		// do not depend on it and it's kept in memory.
+	}
+}
+
+func TestAgentClockSkewDoesNotCauseOffline(t *testing.T) {
+	tmpDir := t.TempDir()
+	db, err := store.InitDB(filepath.Join(tmpDir, "test.db"))
+	if err != nil {
+		t.Fatalf("InitDB failed: %v", err)
+	}
+	defer db.Close()
+
+	crypto, err := config.NewCryptoService("test-secret-32-chars-long-123456", tmpDir)
+	if err != nil {
+		t.Fatalf("NewCryptoService failed: %v", err)
+	}
+
+	serverRepo := store.NewServerRepository(db)
+	nodeRepo := store.NewNodeRepository(db)
+	mgr := NewManager(serverRepo, nodeRepo, crypto, 10*time.Second)
+
+	srv := &model.Server{
+		ID:          "srv-skew-1",
+		Name:        "Skew-Test-Node",
+		Host:        "2001:db8::1",
+		SSHPort:     22,
+		AuthType:    model.AuthTypeAgent,
+		NetworkType: model.NetworkTypeIPv6Only,
+		Status:      model.ServerStatusOnline,
+	}
+	if err := serverRepo.Create(srv); err != nil {
+		t.Fatalf("failed to create server: %v", err)
+	}
+
+	// Simulate an Agent VPS with heavy clock skew (e.g., local clock is 10 minutes behind server)
+	skewedTime := time.Now().UTC().Add(-10 * time.Minute)
+	stats := &model.ProbeStats{
+		ServerID:      srv.ID,
+		Timestamp:     skewedTime,
+		SSHReachable:  true,
+		PingLatencyMs: 40,
+	}
+
+	mgr.UpdateAgentStats(srv, stats)
+
+	// 1. Check that status is online and timestamp was normalized to authoritative server time
+	if srv.Status != model.ServerStatusOnline {
+		t.Fatalf("expected srv.Status = %s, got %s", model.ServerStatusOnline, srv.Status)
+	}
+	if srv.LastReportedAt == nil || time.Since(*srv.LastReportedAt) > 2*time.Second {
+		t.Fatalf("expected LastReportedAt to be normalized to current server time, got %v", srv.LastReportedAt)
+	}
+	if stats.Timestamp.Equal(skewedTime) {
+		t.Fatalf("expected stats.Timestamp to be normalized away from skewedTime, got %v", stats.Timestamp)
+	}
+
+	// 2. Poll server should NOT mark it offline despite the client having sent skewed time
+	mgr.pollServer(srv)
+	if srv.Status != model.ServerStatusOnline {
+		t.Fatalf("pollServer incorrectly marked skewed node offline! status = %s", srv.Status)
+	}
+
+	// 3. GetAllServersWithStats should return it as online
+	list, err := mgr.GetAllServersWithStats()
+	if err != nil {
+		t.Fatalf("GetAllServersWithStats failed: %v", err)
+	}
+	if len(list) != 1 || list[0].Server.Status != model.ServerStatusOnline {
+		t.Fatalf("expected server in list to be online, got status = %s", list[0].Server.Status)
+	}
+	if list[0].Stats == nil || !list[0].Stats.SSHReachable {
+		t.Fatalf("expected stats.SSHReachable = true")
+	}
+
+	// 4. Genuine timeout: if 16 seconds pass without a report, it should transition to offline
+	mgr.mu.Lock()
+	mgr.lastReportedMap[srv.ID] = time.Now().UTC().Add(-20 * time.Second)
+	mgr.mu.Unlock()
+
+	mgr.pollServer(srv)
+	if srv.Status != model.ServerStatusOffline {
+		t.Fatalf("expected server to be offline after genuine 20s timeout, got %s", srv.Status)
 	}
 }

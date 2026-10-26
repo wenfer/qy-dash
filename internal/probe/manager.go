@@ -96,15 +96,16 @@ func (m *Manager) pollServer(server *model.Server) {
 	if server.AuthType == model.AuthTypeAgent || len(server.SSHCredentialEncrypted) == 0 {
 		m.mu.RLock()
 		stats := m.statsMap[server.ID]
+		lastReport, hasReport := m.lastReportedMap[server.ID]
 		m.mu.RUnlock()
 
-		// Heartbeat timeout check (15 seconds)
+		// Heartbeat timeout check (15 seconds) using authoritative server receipt time
 		isDead := false
-		if stats == nil {
+		if !hasReport || stats == nil {
 			if server.Status == model.ServerStatusOnline {
 				isDead = true
 			}
-		} else if time.Since(stats.Timestamp) > 15*time.Second {
+		} else if time.Since(lastReport) > 15*time.Second {
 			isDead = true
 		}
 
@@ -136,8 +137,9 @@ func (m *Manager) pollServer(server *model.Server) {
 	// If server recently reported via Agent (within 15s), skip SSH poll
 	m.mu.RLock()
 	cachedStats := m.statsMap[server.ID]
+	lastReport, hasReport := m.lastReportedMap[server.ID]
 	m.mu.RUnlock()
-	if cachedStats != nil && time.Since(cachedStats.Timestamp) < 15*time.Second {
+	if cachedStats != nil && hasReport && time.Since(lastReport) < 15*time.Second {
 		return
 	}
 
@@ -192,8 +194,12 @@ func (m *Manager) pollServer(server *model.Server) {
 // UpdateAgentStats records metric reports directly from a C/S agent
 func (m *Manager) UpdateAgentStats(server *model.Server, stats *model.ProbeStats) {
 	now := time.Now().UTC()
-	if stats != nil && !stats.Timestamp.IsZero() {
-		now = stats.Timestamp.UTC()
+	// Always normalize stats.Timestamp to server authoritative receipt time.
+	// This prevents client VPS clock skew/drift (e.g. unsynced NTP or timezone errors)
+	// from causing false offline detections.
+	if stats != nil {
+		stats.Timestamp = now
+		stats.SSHReachable = true
 	}
 
 	m.mu.Lock()
@@ -202,23 +208,29 @@ func (m *Manager) UpdateAgentStats(server *model.Server, stats *model.ProbeStats
 	m.mu.Unlock()
 
 	// 纯内存维护状态与最后上报时间，避免每次心跳都写入 SQLite 导致磁盘 I/O 暴增
-	server.PingLatencyMs = stats.PingLatencyMs
+	if stats != nil {
+		server.PingLatencyMs = stats.PingLatencyMs
+	}
 	server.LastReportedAt = &now
 
 	// 仅当节点从非在线状态（如刚注册、离线恢复）变更为在线时，才向 SQLite 写一次状态，平稳心跳期间不写 DB
 	if server.Status != model.ServerStatusOnline {
-		_ = m.serverRepo.UpdateStatus(server.ID, model.ServerStatusOnline, stats.PingLatencyMs)
+		var pingMs int64
+		if stats != nil {
+			pingMs = stats.PingLatencyMs
+		}
+		_ = m.serverRepo.UpdateStatus(server.ID, model.ServerStatusOnline, pingMs)
 		server.Status = model.ServerStatusOnline
 	}
 
 	// Update detected IPs if available
-	if stats.HostName != "" && server.Name == "" {
+	if stats != nil && stats.HostName != "" && server.Name == "" {
 		server.Name = stats.HostName
 	}
 
 	// Fetch node info
 	node, _ := m.nodeRepo.GetByServerID(server.ID)
-	if node != nil {
+	if node != nil && stats != nil {
 		if node.IsRunning != stats.XrayActive {
 			node.IsRunning = stats.XrayActive
 			_ = m.nodeRepo.Update(node)
@@ -276,6 +288,7 @@ func (m *Manager) ForgetServer(serverID string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.statsMap, serverID)
+	delete(m.lastReportedMap, serverID)
 }
 
 // GetAllServersWithStats returns all servers along with their latest stats and nodes
@@ -298,9 +311,10 @@ func (m *Manager) GetAllServersWithStats() ([]*model.ServerWithStats, error) {
 
 	for _, s := range servers {
 		stats := m.statsMap[s.ID]
-		// Synchronize runtime status for agent-managed servers
+		lastReport, hasReport := m.lastReportedMap[s.ID]
+		// Synchronize runtime status for agent-managed servers using authoritative server receipt time
 		if s.AuthType == model.AuthTypeAgent || len(s.SSHCredentialEncrypted) == 0 {
-			if stats == nil || time.Since(stats.Timestamp) > 15*time.Second {
+			if !hasReport || stats == nil || time.Since(lastReport) > 15*time.Second {
 				s.Status = model.ServerStatusOffline
 				s.PingLatencyMs = -1
 				if stats != nil {
@@ -309,10 +323,8 @@ func (m *Manager) GetAllServersWithStats() ([]*model.ServerWithStats, error) {
 			} else {
 				s.Status = model.ServerStatusOnline
 				s.PingLatencyMs = stats.PingLatencyMs
-				if s.LastReportedAt == nil || stats.Timestamp.After(*s.LastReportedAt) {
-					t := stats.Timestamp.UTC()
-					s.LastReportedAt = &t
-				}
+				t := lastReport.UTC()
+				s.LastReportedAt = &t
 			}
 		} else {
 			if stats != nil && !stats.SSHReachable {
@@ -344,9 +356,7 @@ func (m *Manager) GetGlobalOverview() (*model.GlobalOverview, error) {
 	for _, item := range swsList {
 		isOnline := false
 		if item.Server.AuthType == model.AuthTypeAgent || len(item.Server.SSHCredentialEncrypted) == 0 {
-			if item.Stats != nil && time.Since(item.Stats.Timestamp) <= 15*time.Second {
-				isOnline = true
-			}
+			isOnline = item.Server.Status == model.ServerStatusOnline
 		} else {
 			if (item.Stats != nil && item.Stats.SSHReachable) || item.Server.Status == model.ServerStatusOnline {
 				isOnline = true
