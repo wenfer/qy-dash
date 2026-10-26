@@ -4,6 +4,7 @@ import {
   RotateCw,
   Globe,
   ShieldCheck,
+  ShieldAlert,
   AlertTriangle,
   CheckCircle2,
   XCircle,
@@ -12,9 +13,11 @@ import {
   Bot,
   Zap,
   Server as ServerIcon,
+  ExternalLink,
+  RefreshCw,
 } from 'lucide-react';
 import { ServerWithStats, IPQualityResult } from '../types';
-import { getServerIPQuality, runServerIPQualityTest } from '../utils/api';
+import { getServerIPQuality, runServerIPQualityTest, setServerLocationShield, runSongzhongInject } from '../utils/api';
 import { flagOf } from '../utils/geo';
 
 interface IPQualityModalProps {
@@ -31,12 +34,16 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<IPQualityResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [shieldBusy, setShieldBusy] = useState(false);
+  const [injectBusy, setInjectBusy] = useState(false);
+  const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const activeServerIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isOpen || !serverItem) {
       setResult(null);
       setError(null);
+      setActionFeedback(null);
       activeServerIdRef.current = null;
       return;
     }
@@ -45,6 +52,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
     if (activeServerIdRef.current !== serverItem.server.id) {
       activeServerIdRef.current = serverItem.server.id;
       setError(null);
+      setActionFeedback(null);
       loadExistingOrRun(serverItem.server.id);
     }
   }, [isOpen, serverItem]);
@@ -79,6 +87,34 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
       setError(err.message || '执行 IP 质量检测失败');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleTriggerShield = async () => {
+    if (!serverItem || shieldBusy) return;
+    setShieldBusy(true);
+    setActionFeedback(null);
+    try {
+      const res = await setServerLocationShield(serverItem.server.id, 'enable');
+      setActionFeedback(`已开启防送中定位熔断：${res.message}`);
+    } catch (err: any) {
+      setActionFeedback(`开启定位熔断失败: ${err.message}`);
+    } finally {
+      setShieldBusy(false);
+    }
+  };
+
+  const handleRunInject = async () => {
+    if (!serverItem || injectBusy) return;
+    setInjectBusy(true);
+    setActionFeedback(null);
+    try {
+      const res = await runSongzhongInject(serverItem.server.id, result?.country_code);
+      setActionFeedback(`洗白注入执行完成：${res.message} (当前探测 Google: ${res.current_g_loc || '未重定向'}, YouTube: ${res.current_yt_gl || '未知'})`);
+    } catch (err: any) {
+      setActionFeedback(`执行洗白注入失败: ${err.message}`);
+    } finally {
+      setInjectBusy(false);
     }
   };
 
@@ -162,6 +198,43 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   <p className="text-xs text-slate-300 leading-relaxed">
                     {result.songzhong_reason}
                   </p>
+
+                  {result.is_songzhong && (
+                    <div className="mt-3 pt-2.5 border-t border-rose-900/40 flex flex-wrap items-center gap-2">
+                      <button
+                        onClick={handleTriggerShield}
+                        disabled={shieldBusy}
+                        className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-emerald-300 border border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <ShieldAlert size={12} className="text-emerald-400" />
+                        <span>{shieldBusy ? '正在下发...' : '开启定位熔断保护'}</span>
+                      </button>
+                      <button
+                        onClick={handleRunInject}
+                        disabled={injectBusy}
+                        className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-sky-300 border border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw size={12} className={`text-sky-400 ${injectBusy ? 'animate-spin' : ''}`} />
+                        <span>{injectBusy ? '正在注入...' : '发起本土洗白注入'}</span>
+                      </button>
+                      <a
+                        href="https://support.google.com/websearch/workflow/9308722"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-2.5 py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-xs font-medium text-slate-300 border border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer"
+                        title="打开 Google 官方 IP 纠错表单"
+                      >
+                        <ExternalLink size={12} className="text-slate-400" />
+                        <span>Google 官方申诉</span>
+                      </a>
+                    </div>
+                  )}
+
+                  {actionFeedback && (
+                    <div className="mt-2.5 text-[11px] text-slate-200 bg-slate-900/90 border border-slate-800 rounded px-2.5 py-1.5 leading-relaxed">
+                      {actionFeedback}
+                    </div>
+                  )}
                 </div>
               </div>
 

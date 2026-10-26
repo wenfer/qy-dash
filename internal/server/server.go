@@ -533,6 +533,18 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Route: GET & POST /api/v1/servers/:id/location-shield
+	if len(parts) >= 2 && parts[1] == "location-shield" {
+		s.handleLocationShield(w, r, serverID)
+		return
+	}
+
+	// Route: POST /api/v1/servers/:id/songzhong-inject
+	if len(parts) >= 2 && parts[1] == "songzhong-inject" {
+		s.handleSongzhongInject(w, r, serverID)
+		return
+	}
+
 	// Route: /api/v1/servers/:id/xray/*
 	if len(parts) >= 2 && parts[1] == "xray" {
 		if len(parts) >= 3 {

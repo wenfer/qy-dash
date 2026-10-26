@@ -6,6 +6,7 @@ import {
   Globe,
   Activity,
   ShieldCheck,
+  ShieldAlert,
   Play,
   Pause,
   RotateCw,
@@ -30,7 +31,7 @@ import {
 } from 'lucide-react';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
-import { cleanServerDisk } from '../utils/api';
+import { cleanServerDisk, getServerLocationShield, setServerLocationShield, LocationShieldStatus } from '../utils/api';
 
 interface ServerDrawerProps {
   isOpen: boolean;
@@ -76,6 +77,20 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
   const [cleaningDisk, setCleaningDisk] = React.useState(false);
   const [cleanFeedback, setCleanFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
+  const [shieldStatus, setShieldStatus] = React.useState<LocationShieldStatus | null>(null);
+  const [shieldLoading, setShieldLoading] = React.useState(false);
+  const [shieldFeedback, setShieldFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
+
+  useEffect(() => {
+    if (isOpen && item?.server.id) {
+      getServerLocationShield(item.server.id)
+        .then(setShieldStatus)
+        .catch(() => setShieldStatus(null));
+    } else {
+      setShieldStatus(null);
+      setShieldFeedback(null);
+    }
+  }, [isOpen, item?.server.id]);
 
   // Close drawer on Escape
   useEffect(() => {
@@ -121,6 +136,24 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
       setTimeout(() => setCleanFeedback(null), 6000);
     } finally {
       setCleaningDisk(false);
+    }
+  };
+
+  const handleToggleShield = async () => {
+    if (!item?.server.id || shieldLoading) return;
+    const targetAction = shieldStatus?.enabled ? 'disable' : 'enable';
+    setShieldLoading(true);
+    setShieldFeedback(null);
+    try {
+      const res = await setServerLocationShield(item.server.id, targetAction);
+      setShieldStatus(res);
+      setShieldFeedback({ text: res.message });
+      setTimeout(() => setShieldFeedback(null), 5000);
+    } catch (err: any) {
+      setShieldFeedback({ text: err.message || '配置防送中定位熔断失败', isError: true });
+      setTimeout(() => setShieldFeedback(null), 6000);
+    } finally {
+      setShieldLoading(false);
     }
   };
 
@@ -309,6 +342,59 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         : 'bg-emerald-950/40 text-emerald-300 border-emerald-800/60'
                     }`}>
                       {cleanFeedback.text}
+                    </div>
+                  )}
+                </div>
+
+                {/* Anti-Songzhong Location Shield (iptables SNI mitigation) */}
+                <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex flex-col space-y-2 hover:border-slate-700 transition">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2.5 min-w-0 pr-2">
+                      <ShieldAlert size={16} className={shieldStatus?.enabled ? 'text-emerald-400 shrink-0' : 'text-slate-400 shrink-0'} />
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-white flex items-center space-x-1.5">
+                          <span>防送中定位熔断</span>
+                          {shieldStatus && (
+                            <span className={`text-[10px] px-1.5 py-0.2 rounded border ${
+                              shieldStatus.enabled 
+                                ? 'bg-emerald-950/50 text-emerald-300 border-emerald-800/60' 
+                                : 'bg-slate-800 text-slate-400 border-slate-700'
+                            }`}>
+                              {shieldStatus.enabled ? '保护中' : '未开启'}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                          阻断客户端向 Google 定位接口回传 Wi-Fi/基站，防止 IP 送中
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      disabled={shieldLoading || !isOnline}
+                      onClick={handleToggleShield}
+                      className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer shrink-0 disabled:opacity-50 flex items-center gap-1.5 ${
+                        shieldStatus?.enabled
+                          ? 'bg-slate-800 hover:bg-slate-700 text-rose-300 hover:text-rose-200 border border-slate-700'
+                          : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                      }`}
+                    >
+                      {shieldLoading ? (
+                        <>
+                          <Loader2 size={13} className="animate-spin text-white" />
+                          <span>处理中...</span>
+                        </>
+                      ) : (
+                        <span>{shieldStatus?.enabled ? '关闭熔断' : '开启熔断'}</span>
+                      )}
+                    </button>
+                  </div>
+                  {shieldFeedback && (
+                    <div className={`text-[11px] px-2.5 py-1.5 rounded border ${
+                      shieldFeedback.isError
+                        ? 'bg-rose-950/40 text-rose-300 border-rose-800/60'
+                        : 'bg-emerald-950/40 text-emerald-300 border-emerald-800/60'
+                    }`}>
+                      {shieldFeedback.text}
                     </div>
                   )}
                 </div>

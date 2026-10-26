@@ -126,6 +126,65 @@ export const runServerIPQualityTest = async (serverId: string): Promise<any> => 
   return res.json();
 };
 
+export interface LocationShieldStatus {
+  server_id: string;
+  enabled: boolean;
+  supported: boolean;
+  message: string;
+}
+
+export const getServerLocationShield = async (serverId: string): Promise<LocationShieldStatus> => {
+  const res = await apiFetch(`/api/v1/servers/${serverId}/location-shield`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '获取防送中熔断规则状态失败');
+  }
+  return res.json();
+};
+
+export const setServerLocationShield = async (
+  serverId: string,
+  action: 'enable' | 'disable'
+): Promise<LocationShieldStatus> => {
+  const res = await apiFetch(`/api/v1/servers/${serverId}/location-shield`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '配置防送中熔断规则失败');
+  }
+  return res.json();
+};
+
+export interface SongzhongInjectResult {
+  success: boolean;
+  server_id: string;
+  target_country: string;
+  search_code: string;
+  ncr_code: string;
+  current_g_loc?: string;
+  current_yt_gl?: string;
+  message: string;
+}
+
+export const runSongzhongInject = async (
+  serverId: string,
+  targetCountry?: string
+): Promise<SongzhongInjectResult> => {
+  const res = await apiFetch(`/api/v1/servers/${serverId}/songzhong-inject`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ target_country: targetCountry }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '执行送中洗白注入任务失败');
+  }
+  return res.json();
+};
+
 export const checkServerConnectivity = async (
   serverId: string,
   params: { ports?: string; timeout_ms?: number; check_local?: boolean; target_host?: string }
