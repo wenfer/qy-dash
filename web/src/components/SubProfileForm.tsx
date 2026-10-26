@@ -1,31 +1,15 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
-  ArrowDown,
-  ArrowUp,
-  ChevronDown,
-  ChevronRight,
   Filter,
   Globe,
   Layers,
   Loader2,
   Plus,
   Save,
-  Search,
-  Trash2,
-  X,
-  Server as ServerIcon,
-  HelpCircle,
   ShieldCheck,
-  Compass,
-  SlidersHorizontal,
-  Code2,
-  Gauge,
-  Radio,
-  Tv,
-  Bot,
-  Send,
   Sparkles,
+  X,
 } from 'lucide-react';
 import {
   createSubProfile,
@@ -33,28 +17,22 @@ import {
   validateSubProfile,
   apiFetch,
 } from '../utils/api';
+import { flagWithFallback } from '../utils/geo';
 import type {
   ProxyGroupDef,
   RuleProviderDef,
   SubProfile,
-  SubProxyGroupType,
   ServerWithStats,
 } from '../types';
-import { flagWithFallback } from '../utils/geo';
-
-/* ============================================================
- * 分流规则表单：极简工程质感、去 Slop 净化、网站专属 URL-TEST 架构
- * 
- * 核心升级点：
- * 1. 网站规则优先 URL-TEST：支持为不同网站服务配置专属测速 URL（OpenAI、YouTube、Netflix、Telegram、Google 等），
- *    自动竞争挑选最低延迟可用节点。
- * 2. 去 Slop 视觉净化：
- *    - 剔除无意义的装饰 Emoji，回归干净专业的文本标签与 Lucide 矢量图标；
- *    - 移除彩虹糖式花哨色块，采用克制沉稳的 Slate 中性灰阶与单一 Sky 强调色；
- *    - 消除 transition-all 与超大漫射阴影，构建清晰物理层级；
- *    - 遵循同心圆角差值规范（外层 xl → 卡片 lg → 控件 md）。
- * 3. 自建 VPS 节点雷达与命中反馈：全自动识别展示，策略组内即时回显命中数量。
- * ============================================================ */
+import {
+  TEST_URL_PRESETS,
+  type TestUrlPreset,
+  type GroupTemplate,
+} from '../constants/subPresets';
+import { SubProfileGroupsTab } from './sub/SubProfileGroupsTab';
+import { SubProfileRulesTab } from './sub/SubProfileRulesTab';
+import { SubProfileProvidersTab } from './sub/SubProfileProvidersTab';
+import { SubProfileUrlTestPickerModal } from './sub/SubProfileUrlTestPickerModal';
 
 interface SubProfileFormProps {
   profile: SubProfile | null;
@@ -64,361 +42,6 @@ interface SubProfileFormProps {
 }
 
 type SectionTab = 'groups' | 'rules' | 'providers';
-
-// ---- 测速探针预设库 ----
-export interface TestUrlPreset {
-  id: string;
-  label: string;
-  url: string;
-  category: 'ai' | 'media' | 'im' | 'common' | 'dev';
-  categoryLabel: string;
-  desc: string;
-  suggestedGroupName?: string;
-}
-
-export const TEST_URL_PRESETS: TestUrlPreset[] = [
-  // 1. AI 智能服务专测
-  {
-    id: 'openai-trace',
-    label: 'OpenAI / ChatGPT 连通性测活',
-    url: 'https://chatgpt.com/cdn-cgi/trace',
-    category: 'ai',
-    categoryLabel: 'AI 智能服务专测',
-    desc: '直接探测 ChatGPT CDN 节点连通性，防止节点被风控或送中',
-    suggestedGroupName: 'OpenAI/AI',
-  },
-  {
-    id: 'openai-api',
-    label: 'OpenAI 官方 API 接口',
-    url: 'https://api.openai.com/dashboard/onboarding',
-    category: 'ai',
-    categoryLabel: 'AI 智能服务专测',
-    desc: '探测 api.openai.com 连通性，适合代码助手与 API 代理',
-    suggestedGroupName: 'OpenAI/AI',
-  },
-  {
-    id: 'claude-ai',
-    label: 'Claude AI / Anthropic 探针',
-    url: 'https://claude.ai/login',
-    category: 'ai',
-    categoryLabel: 'AI 智能服务专测',
-    desc: '探测 Claude Web 登录网关入口',
-    suggestedGroupName: 'OpenAI/AI',
-  },
-
-  // 2. 海外流媒体专测
-  {
-    id: 'youtube-generate',
-    label: 'YouTube 视频缓冲与调度',
-    url: 'https://www.youtube.com/generate_204',
-    category: 'media',
-    categoryLabel: '海外流媒体专测',
-    desc: '测试 YouTube 官方视频调度生成延迟，确保 4K 播放无卡顿',
-    suggestedGroupName: '海外流媒体',
-  },
-  {
-    id: 'netflix-title',
-    label: 'Netflix 官方影片页测活',
-    url: 'https://www.netflix.com/title/80018499',
-    category: 'media',
-    categoryLabel: '海外流媒体专测',
-    desc: '探测 Netflix 影片页连通性与解锁状态',
-    suggestedGroupName: '海外流媒体',
-  },
-  {
-    id: 'spotify-public',
-    label: 'Spotify 音乐接口',
-    url: 'https://spclient.wg.spotify.com/signup/public/v1/account',
-    category: 'media',
-    categoryLabel: '海外流媒体专测',
-    desc: '探测 Spotify 客户端接口响应与流媒体传输',
-    suggestedGroupName: '海外流媒体',
-  },
-
-  // 3. 社交与即时通信专测
-  {
-    id: 'telegram-web',
-    label: 'Telegram Web 消息网关',
-    url: 'https://web.telegram.org',
-    category: 'im',
-    categoryLabel: '社交与即时通信专测',
-    desc: '探测 Telegram 网页与 API 网关延迟，防止收发消息卡顿',
-    suggestedGroupName: 'Telegram',
-  },
-
-  // 4. 通用全局基准探针
-  {
-    id: 'gstatic-generate',
-    label: '通用基准 (Google Gstatic - 默认)',
-    url: 'http://www.gstatic.com/generate_204',
-    category: 'common',
-    categoryLabel: '通用全局基准探针',
-    desc: '经典 204 低延迟探针，适合全节点通用延迟排序',
-    suggestedGroupName: '自动测速',
-  },
-  {
-    id: 'cloudflare-generate',
-    label: '通用基准 (Cloudflare CDN 全球网络)',
-    url: 'https://cp.cloudflare.com/generate_204',
-    category: 'common',
-    categoryLabel: '通用全局基准探针',
-    desc: '测试全球 Anycast CDN 网络延迟',
-    suggestedGroupName: '自动测速',
-  },
-  {
-    id: 'google-generate',
-    label: 'Google 国际搜索',
-    url: 'https://www.google.com/generate_204',
-    category: 'common',
-    categoryLabel: '通用全局基准探针',
-    desc: '测试 Google 国际服务主干网延迟',
-    suggestedGroupName: 'Google',
-  },
-  {
-    id: 'github-web',
-    label: 'GitHub 国际代码仓库',
-    url: 'https://github.com',
-    category: 'dev',
-    categoryLabel: '开发者服务专测',
-    desc: '测试 GitHub 网页与 git clone 连通性',
-    suggestedGroupName: 'GitHub',
-  },
-  {
-    id: 'msft-connect',
-    label: 'Microsoft / 必应网络探针',
-    url: 'http://www.msftconnecttest.com/connecttest.txt',
-    category: 'common',
-    categoryLabel: '通用全局基准探针',
-    desc: '测试微软云服务连通性',
-    suggestedGroupName: 'Microsoft',
-  },
-  {
-    id: 'apple-captive',
-    label: 'Apple 国际服务 (Captive)',
-    url: 'http://captive.apple.com/hotspot-detect.html',
-    category: 'common',
-    categoryLabel: '通用全局基准探针',
-    desc: '测试 Apple CDN 服务与 iCloud 延迟',
-    suggestedGroupName: 'Apple',
-  },
-];
-
-// ---- 常用策略组模板 ----
-export interface GroupTemplate {
-  name: string;
-  type: SubProxyGroupType;
-  url?: string;
-  filter?: string;
-  includes?: string[];
-  interval?: number;
-  tolerance?: number;
-  desc: string;
-  category: 'website' | 'system' | 'region';
-}
-
-export const GROUP_TEMPLATES: GroupTemplate[] = [
-  {
-    name: 'OpenAI/AI',
-    type: 'url-test',
-    url: 'https://chatgpt.com/cdn-cgi/trace',
-    filter: '(?i)美|US|United States|日本|JP|Singapore|SG|狮城',
-    interval: 300,
-    tolerance: 50,
-    desc: '网站专测：针对 ChatGPT 测活，自动优选美/日/新等支持 AI 的节点',
-    category: 'website',
-  },
-  {
-    name: '海外流媒体',
-    type: 'url-test',
-    url: 'https://www.youtube.com/generate_204',
-    filter: '(?i)香港|HK|日本|JP|美|US|新加坡|SG|台湾|TW',
-    interval: 300,
-    tolerance: 50,
-    desc: '网站专测：针对 YouTube 测速，自动优选最高速流媒体节点',
-    category: 'website',
-  },
-  {
-    name: 'Netflix 专线',
-    type: 'url-test',
-    url: 'https://www.netflix.com/title/80018499',
-    filter: '(?i)香港|HK|日本|JP|美|US|新加坡|SG|台湾|TW',
-    interval: 300,
-    tolerance: 50,
-    desc: '网站专测：针对 Netflix 影片页测活，优选海外解锁节点',
-    category: 'website',
-  },
-  {
-    name: 'Telegram',
-    type: 'url-test',
-    url: 'https://web.telegram.org',
-    filter: '(?i)新加坡|SG|香港|HK|日本|JP|美|US',
-    interval: 300,
-    tolerance: 50,
-    desc: '网站专测：针对 Telegram 网页网关测速，优选低延迟节点',
-    category: 'website',
-  },
-  {
-    name: 'Google 国际',
-    type: 'url-test',
-    url: 'https://www.google.com/generate_204',
-    filter: '',
-    interval: 300,
-    tolerance: 50,
-    desc: '全节点针对 Google 搜索测速',
-    category: 'website',
-  },
-  {
-    name: 'GitHub 专线',
-    type: 'url-test',
-    url: 'https://github.com',
-    filter: '(?i)美|US|香港|HK|日本|JP',
-    interval: 300,
-    tolerance: 50,
-    desc: '专门针对 GitHub 测速，加速代码克隆',
-    category: 'website',
-  },
-  {
-    name: '自建专属组',
-    type: 'select',
-    filter: '__SELF_BUILT__',
-    desc: '纯自建 VPS 节点专线',
-    category: 'system',
-  },
-  {
-    name: '自建优先(故障转移)',
-    type: 'fallback',
-    url: 'http://www.gstatic.com/generate_204',
-    includes: ['自建专属组', '自动测速', 'DIRECT'],
-    interval: 180,
-    tolerance: 100,
-    desc: '首选自建节点，故障自动切换至机场自动测速',
-    category: 'system',
-  },
-  {
-    name: '全节点测速',
-    type: 'url-test',
-    url: 'http://www.gstatic.com/generate_204',
-    filter: '',
-    interval: 300,
-    tolerance: 50,
-    desc: '所有节点按通用延迟自动竞争优选',
-    category: 'system',
-  },
-  {
-    name: '香港自动测速',
-    type: 'url-test',
-    url: 'http://www.gstatic.com/generate_204',
-    filter: '(?i)香港|HK|Hong Kong|🇭🇰',
-    interval: 300,
-    tolerance: 50,
-    desc: '仅香港节点按延迟自动优选',
-    category: 'region',
-  },
-  {
-    name: '日本自动测速',
-    type: 'url-test',
-    url: 'http://www.gstatic.com/generate_204',
-    filter: '(?i)日本|JP|Japan|🇯🇵',
-    interval: 300,
-    tolerance: 50,
-    desc: '仅日本节点按延迟自动优选',
-    category: 'region',
-  },
-  {
-    name: '美国自动测速',
-    type: 'url-test',
-    url: 'http://www.gstatic.com/generate_204',
-    filter: '(?i)美国|US|United States|美|🇺🇸',
-    interval: 300,
-    tolerance: 50,
-    desc: '仅美国节点按延迟自动优选',
-    category: 'region',
-  },
-  {
-    name: '狮城自动测速',
-    type: 'url-test',
-    url: 'http://www.gstatic.com/generate_204',
-    filter: '(?i)新加坡|SG|Singapore|狮城|🇸🇬',
-    interval: 300,
-    tolerance: 50,
-    desc: '仅新加坡节点按延迟自动优选',
-    category: 'region',
-  },
-];
-
-// ---- 远端规则集模板 ----
-export const PRESET_PROVIDERS = [
-  {
-    label: 'LoyalSoldier - 大陆域名直连 (geosite:cn)',
-    name: 'china_domains',
-    type: 'http' as const,
-    behavior: 'domain' as const,
-    format: 'text' as const,
-    url: 'https://raw.githubusercontent.com/Loyalsoldier/clash-rules/release/direct.txt',
-    desc: '精准收录大陆常见域名，用于直连',
-  },
-  {
-    label: 'LoyalSoldier - 常用广告拦截 (geosite:category-ads-all)',
-    name: 'advertising',
-    type: 'http' as const,
-    behavior: 'domain' as const,
-    format: 'text' as const,
-    url: 'https://raw.githubusercontent.com/Loyalsoldier/clash-rules/release/reject.txt',
-    desc: '高效拦截常见广告与隐私追踪域名',
-  },
-  {
-    label: 'LoyalSoldier - GFWList 代理列表',
-    name: 'gfw_list',
-    type: 'http' as const,
-    behavior: 'domain' as const,
-    format: 'text' as const,
-    url: 'https://raw.githubusercontent.com/Loyalsoldier/clash-rules/release/gfw.txt',
-    desc: 'GFW 封锁域名精选集',
-  },
-  {
-    label: 'ACL4SSR - 国内直连规则 (精简版)',
-    name: 'acl_china',
-    type: 'http' as const,
-    behavior: 'classical' as const,
-    format: 'yaml' as const,
-    url: 'https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/ChinaDomain.list',
-    desc: 'ACL4SSR 整理的国内直连域名列表',
-  },
-  {
-    label: 'Anti-AD - 广告域名综合黑名单',
-    name: 'anti_ad',
-    type: 'http' as const,
-    behavior: 'domain' as const,
-    format: 'yaml' as const,
-    url: 'https://raw.githubusercontent.com/privacy-protection-tools/anti-AD/master/anti-ad-clash.yaml',
-    desc: '全面过滤中文互联网广告',
-  },
-];
-
-const GROUP_TYPE_OPTIONS: { value: SubProxyGroupType; label: string; desc: string }[] = [
-  { value: 'url-test', label: 'url-test (自动测速 - 推荐网站专线)', desc: '定时发起针对性测速，自动选择延迟最低的可用节点' },
-  { value: 'select', label: 'select (手动选择)', desc: '客户端手动点选切换节点' },
-  { value: 'fallback', label: 'fallback (故障转移)', desc: '按顺序首选第 1 个，故障时自动切备用' },
-  { value: 'load-balance', label: 'load-balance (负载均衡)', desc: '多节点轮询分担流量' },
-];
-
-const GROUP_TYPE_COLORS: Record<SubProxyGroupType, string> = {
-  'url-test': 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-medium',
-  select: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-medium',
-  fallback: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-medium',
-  'load-balance': 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-medium',
-};
-
-const LATENCY_TYPES: SubProxyGroupType[] = ['url-test', 'fallback', 'load-balance'];
-
-const QUICK_REGION_PRESETS = [
-  { code: 'HK', flag: '🇭🇰', label: '香港', regex: '(?i)香港|HK|Hong Kong|🇭🇰' },
-  { code: 'JP', flag: '🇯🇵', label: '日本', regex: '(?i)日本|JP|Japan|🇯🇵' },
-  { code: 'US', flag: '🇺🇸', label: '美国', regex: '(?i)美国|US|United States|美|🇺🇸' },
-  { code: 'SG', flag: '🇸🇬', label: '新加坡', regex: '(?i)新加坡|SG|Singapore|狮城|🇸🇬' },
-  { code: 'TW', flag: '🇹🇼', label: '台湾', regex: '(?i)台湾|TW|Taiwan|台|🇹🇼' },
-  { code: 'KR', flag: '🇰🇷', label: '韩国', regex: '(?i)韩国|KR|Korea|韩|🇰🇷' },
-];
 
 const emptyGroup = (): ProxyGroupDef => ({
   name: '',
@@ -458,6 +81,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     profile?.groups?.length ? profile.groups : [emptyGroup()]
   );
   const [providers, setProviders] = useState<RuleProviderDef[]>(profile?.rule_providers || []);
+  const [rulesText, setRulesText] = useState((profile?.rules || []).join('\n'));
 
   // 自建节点探测与列表
   const [loadedServers, setLoadedServers] = useState<ServerWithStats[]>(servers || []);
@@ -506,7 +130,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     return `(?i)(${escapedNames.join('|')}|自建|VLESS)`;
   }, [selfBuiltNodes]);
 
-  // 策略组展开项与搜索状态
+  // 策略组展开与高级设置状态
   const [expandedGroupIndices, setExpandedGroupIndices] = useState<Set<number>>(() => {
     if (!profile?.groups?.length || profile.groups.length <= 3) {
       return new Set([0, 1, 2]);
@@ -514,7 +138,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     return new Set([0]);
   });
   const [showAdvancedInGroup, setShowAdvancedInGroup] = useState<Set<number>>(new Set());
-  const [groupSearchQuery, setGroupSearchQuery] = useState('');
+
+  // URL-TEST 探针库选择弹窗状态
+  const [pickerGroupIndex, setPickerGroupIndex] = useState<number | null>(null);
 
   const [saving, setSaving] = useState(false);
   const [validating, setValidating] = useState(false);
@@ -544,63 +170,40 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     return errMap;
   }, [groups]);
 
-  // ---- 策略组管理 ----
-
+  // ---- 策略组管理动作 ----
   const patchGroup = (index: number, patch: Partial<ProxyGroupDef>) => {
     setGroups((prev) => prev.map((g, i) => (i === index ? { ...g, ...patch } : g)));
   };
 
-  const addGroup = (groupData?: Partial<ProxyGroupDef>) => {
-    setGroups((prev) => {
-      const nextIndex = prev.length;
-      setExpandedGroupIndices((exp) => new Set([...exp, nextIndex]));
-      return [...prev, { ...emptyGroup(), ...groupData }];
-    });
+  const addGroup = (initial?: Partial<ProxyGroupDef>) => {
+    setGroups((prev) => [...prev, { ...emptyGroup(), ...initial }]);
+    setExpandedGroupIndices((prev) => new Set([...prev, groups.length]));
   };
 
   const removeGroup = (index: number) => {
     setGroups((prev) => prev.filter((_, i) => i !== index));
-    setExpandedGroupIndices((exp) => {
+    setExpandedGroupIndices((prev) => {
       const next = new Set<number>();
-      exp.forEach((idx) => {
-        if (idx < index) next.add(idx);
-        else if (idx > index) next.add(idx - 1);
+      prev.forEach((i) => {
+        if (i < index) next.add(i);
+        else if (i > index) next.add(i - 1);
       });
       return next;
     });
   };
 
-  const moveGroup = (index: number, dir: -1 | 1) => {
+  const moveGroup = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= groups.length) return;
     setGroups((prev) => {
       const next = [...prev];
-      const target = index + dir;
-      if (target < 0 || target >= next.length) return prev;
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
-    setExpandedGroupIndices((exp) => {
-      const target = index + dir;
-      const next = new Set(exp);
-      const curExp = next.has(index);
-      const tgtExp = next.has(target);
-      if (curExp) next.add(target);
-      else next.delete(target);
-      if (tgtExp) next.add(index);
-      else next.delete(index);
+      const tmp = next[index];
+      next[index] = next[target];
+      next[target] = tmp;
       return next;
     });
   };
 
-  const toggleGroupExpand = (index: number) => {
-    setExpandedGroupIndices((prev) => {
-      const next = new Set(prev);
-      if (next.has(index)) next.delete(index);
-      else next.add(index);
-      return next;
-    });
-  };
-
-  // 应用策略组模板
   const applyTemplateToGroup = (index: number, tmpl: GroupTemplate) => {
     patchGroup(index, {
       name: tmpl.name,
@@ -608,58 +211,17 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       url: tmpl.url || 'http://www.gstatic.com/generate_204',
       filter: tmpl.filter === '__SELF_BUILT__' ? selfBuiltRegex : tmpl.filter || '',
       includes: tmpl.includes || [],
-      interval: tmpl.interval ?? 300,
-      tolerance: tmpl.tolerance ?? 50,
+      interval: tmpl.interval || 300,
+      tolerance: tmpl.tolerance || 50,
     });
   };
 
-  // 检测某策略组命中了哪些当前自建节点
-  const getMatchingSelfNodes = (group: ProxyGroupDef) => {
-    return selfBuiltNodes.filter((sn) => {
-      if (
-        group.includes &&
-        group.includes.some(
-          (inc) =>
-            sn.formattedNames.includes(inc) ||
-            inc.toLowerCase() === sn.name.toLowerCase() ||
-            inc.toLowerCase() === sn.host.toLowerCase()
-        )
-      ) {
-        return true;
-      }
-      if (group.exclude) {
-        try {
-          const rawRe = group.exclude.replace(/^\(\?i\)/i, '');
-          const re = new RegExp(rawRe, 'i');
-          if (sn.formattedNames.some((n) => re.test(n)) || re.test(sn.name)) {
-            return false;
-          }
-        } catch {}
-      }
-      if (group.filter) {
-        try {
-          const rawRe = group.filter.replace(/^\(\?i\)/i, '');
-          const re = new RegExp(rawRe, 'i');
-          const matched =
-            sn.formattedNames.some((n) => re.test(n)) ||
-            re.test(sn.countryCode) ||
-            re.test(sn.name);
-          if (!matched) return false;
-        } catch {
-          return false;
-        }
-      }
-      if (group.regions && group.regions.length > 0) {
-        if (!sn.countryCode || !group.regions.includes(sn.countryCode.toUpperCase())) {
-          return false;
-        }
-      }
-      return true;
-    });
+  // ---- 远端规则集管理 ----
+  const patchProvider = (index: number, patch: Partial<RuleProviderDef>) => {
+    setProviders((prev) => prev.map((p, i) => (i === index ? { ...p, ...patch } : p)));
   };
 
-  // ---- 智能架构预设一键生成 ----
-
+  // ---- 一键智能方案 ----
   const loadStandardPreset = () => {
     if (
       groups.length > 1 &&
@@ -820,130 +382,11 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     if (!name) setName('自建 VPS 故障转移专线');
   };
 
-  // ---- 规则编辑与防呆 Linter ----
-
-  const [rulesText, setRulesText] = useState((profile?.rules || []).join('\n'));
-  const parsedRules = useMemo(() => {
-    return rulesText
-      .split('\n')
-      .map((r) => r.trim())
-      .filter(Boolean);
-  }, [rulesText]);
-
-  const insertRuleSnippet = (snippet: string) => {
-    setRulesText((prev) => (prev ? `${prev}\n${snippet}` : snippet));
-  };
-
-  // 规则防呆实时检测器（Linter）：检查每行规则的目标策略组是否存在
-  const ruleLinterIssues = useMemo(() => {
-    const validTargets = new Set(groups.map((g) => g.name.trim()).filter(Boolean));
-    validTargets.add('DIRECT');
-    validTargets.add('REJECT');
-
-    const issues: {
-      lineNumber: number;
-      lineText: string;
-      target: string;
-      isMissing: boolean;
-    }[] = [];
-
-    const lines = rulesText.split('\n');
-    lines.forEach((rawLine, idx) => {
-      const line = rawLine.trim();
-      if (!line || line.startsWith('#') || line.startsWith('//')) return;
-
-      const parts = line.split(',').map((p) => p.trim());
-      if (parts.length >= 2) {
-        let target = '';
-        if (parts[0].toUpperCase() === 'MATCH') {
-          target = parts[1];
-        } else if (parts.length >= 3) {
-          target = parts[2];
-        } else {
-          target = parts[1];
-        }
-
-        if (target && !validTargets.has(target)) {
-          issues.push({
-            lineNumber: idx + 1,
-            lineText: line,
-            target,
-            isMissing: true,
-          });
-        }
-      }
-    });
-
-    return issues;
-  }, [rulesText, groups]);
-
-  // 快捷创建规则中缺失的目标策略组
-  const handleAutoCreateMissingGroup = (targetName: string) => {
-    let matchedPreset: TestUrlPreset | undefined;
-    const lower = targetName.toLowerCase();
-    if (lower.includes('openai') || lower.includes('chatgpt') || lower.includes('ai')) {
-      matchedPreset = TEST_URL_PRESETS.find((p) => p.id === 'openai-trace');
-    } else if (lower.includes('youtube') || lower.includes('netflix') || lower.includes('流媒体')) {
-      matchedPreset = TEST_URL_PRESETS.find((p) => p.id === 'youtube-generate');
-    } else if (lower.includes('telegram') || lower.includes('tg')) {
-      matchedPreset = TEST_URL_PRESETS.find((p) => p.id === 'telegram-web');
-    } else if (lower.includes('google')) {
-      matchedPreset = TEST_URL_PRESETS.find((p) => p.id === 'google-generate');
-    } else if (lower.includes('github')) {
-      matchedPreset = TEST_URL_PRESETS.find((p) => p.id === 'github-web');
-    }
-
-    addGroup({
-      name: targetName,
-      type: 'url-test',
-      url: matchedPreset ? matchedPreset.url : 'http://www.gstatic.com/generate_204',
-      includes: [],
-      filter: '',
-      interval: 300,
-      tolerance: 50,
-    });
-  };
-
-  // 单条防呆规则添加器状态
-  const [newRuleType, setNewRuleType] = useState('DOMAIN-SUFFIX');
-  const [newRulePayload, setNewRulePayload] = useState('');
-  const [newRuleTarget, setNewRuleTarget] = useState('DIRECT');
-
-  useEffect(() => {
-    if (groups.length > 0 && !groups.some((g) => g.name === newRuleTarget) && newRuleTarget !== 'DIRECT' && newRuleTarget !== 'REJECT') {
-      setNewRuleTarget(groups[0].name || 'DIRECT');
-    }
-  }, [groups]);
-
-  const handleAddSingleRule = () => {
-    if (newRuleType !== 'MATCH' && !newRulePayload.trim()) {
-      return;
-    }
-    const ruleLine = newRuleType === 'MATCH'
-      ? `MATCH,${newRuleTarget}`
-      : `${newRuleType},${newRulePayload.trim()},${newRuleTarget}`;
-    insertRuleSnippet(ruleLine);
-    setNewRulePayload('');
-  };
-
-  // 快捷添加场景规则
-  const [selectedQuickTarget, setSelectedQuickTarget] = useState<string>('节点选择');
-  useEffect(() => {
-    if (groups.length > 0 && !groups.some((g) => g.name === selectedQuickTarget)) {
-      setSelectedQuickTarget(groups[0].name || '节点选择');
-    }
-  }, [groups]);
-
-  const handleAddSceneRules = (sceneRules: string[]) => {
-    insertRuleSnippet(sceneRules.join('\n'));
-  };
-
-  // 一键配齐各网站专属 URL-TEST 策略组与对应分流规则
+  // 一键配齐网站专属 URL-TEST 架构
   const handleAutoSetupWebsiteUrlTest = () => {
     const existingGroupNames = new Set(groups.map((g) => g.name.trim()));
     const groupsToAdd: ProxyGroupDef[] = [];
 
-    // 1. OpenAI 专属测速组
     if (!existingGroupNames.has('OpenAI/AI') && !existingGroupNames.has('OpenAI')) {
       groupsToAdd.push({
         name: 'OpenAI/AI',
@@ -956,7 +399,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       });
     }
 
-    // 2. 海外流媒体专属测速组
     if (!existingGroupNames.has('海外流媒体') && !existingGroupNames.has('流媒体')) {
       groupsToAdd.push({
         name: '海外流媒体',
@@ -969,7 +411,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       });
     }
 
-    // 3. Telegram 专属测速组
     if (!existingGroupNames.has('Telegram')) {
       groupsToAdd.push({
         name: 'Telegram',
@@ -1006,16 +447,43 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       `IP-CIDR,149.154.160.0/20,${tgTarget},no-resolve`,
     ];
 
-    insertRuleSnippet(rulesToAppend.join('\n'));
+    setRulesText((prev) => (prev ? `${prev}\n${rulesToAppend.join('\n')}` : rulesToAppend.join('\n')));
   };
 
-  // ---- 远端规则集编辑 ----
+  // 快捷创建规则中缺失的目标策略组
+  const handleAutoCreateMissingGroup = (targetName: string) => {
+    let matchedPreset: TestUrlPreset | undefined;
+    const lower = targetName.toLowerCase();
+    if (lower.includes('openai') || lower.includes('chatgpt') || lower.includes('ai')) {
+      matchedPreset = TEST_URL_PRESETS.find((p) => p.id === 'openai-trace');
+    } else if (lower.includes('youtube') || lower.includes('netflix') || lower.includes('流媒体')) {
+      matchedPreset = TEST_URL_PRESETS.find((p) => p.id === 'youtube-generate');
+    } else if (lower.includes('telegram') || lower.includes('tg')) {
+      matchedPreset = TEST_URL_PRESETS.find((p) => p.id === 'telegram-web');
+    } else if (lower.includes('google')) {
+      matchedPreset = TEST_URL_PRESETS.find((p) => p.id === 'google-generate');
+    } else if (lower.includes('github')) {
+      matchedPreset = TEST_URL_PRESETS.find((p) => p.id === 'github-web');
+    }
 
-  const patchProvider = (index: number, patch: Partial<RuleProviderDef>) => {
-    setProviders((prev) => prev.map((p, i) => (i === index ? { ...p, ...patch } : p)));
+    addGroup({
+      name: targetName,
+      type: 'url-test',
+      url: matchedPreset ? matchedPreset.url : 'http://www.gstatic.com/generate_204',
+      includes: [],
+      filter: '',
+      interval: 300,
+      tolerance: 50,
+    });
   };
 
-  // ---- 提交 Payload ----
+  // ---- 提交与校验 Payload ----
+  const parsedRules = useMemo(() => {
+    return rulesText
+      .split('\n')
+      .map((r) => r.trim())
+      .filter(Boolean);
+  }, [rulesText]);
 
   const buildPayload = () => ({
     name: name.trim(),
@@ -1082,24 +550,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     }
   };
 
-  // 过滤后的策略组列表（用于搜索）
-  const filteredGroups = useMemo(() => {
-    if (!groupSearchQuery.trim()) {
-      return groups.map((g, i) => ({ g, originalIndex: i }));
-    }
-    const q = groupSearchQuery.toLowerCase().trim();
-    return groups
-      .map((g, i) => ({ g, originalIndex: i }))
-      .filter(
-        ({ g }) =>
-          g.name.toLowerCase().includes(q) ||
-          g.type.toLowerCase().includes(q) ||
-          (g.filter || '').toLowerCase().includes(q) ||
-          (g.url || '').toLowerCase().includes(q) ||
-          (g.includes || []).some((inc) => inc.toLowerCase().includes(q))
-      );
-  }, [groups, groupSearchQuery]);
-
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150">
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-4xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-xl">
@@ -1118,35 +568,34 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="方案备注（可选）"
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-md px-2.5 py-1.5 text-xs text-slate-600 dark:text-slate-300 outline-none focus:border-sky-500 flex-1 min-w-[140px]"
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-sky-500 flex-1 min-w-[140px]"
               />
             </div>
           </div>
 
-          <div className="flex items-center space-x-2 shrink-0">
+          <div className="flex items-center space-x-2">
             <button
-              onClick={onClose}
-              className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              onClick={() => onClose()}
+              className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
             >
               <X size={18} />
             </button>
           </div>
         </div>
 
-        {/* 智能预设与自建节点雷达导航条 */}
-        <div className="px-5 py-2.5 border-b border-slate-200 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-          <div className="flex items-center space-x-2 min-w-0">
-            <ServerIcon size={14} className="text-sky-600 dark:text-sky-400 shrink-0" />
-            <span className="font-semibold text-slate-800 dark:text-slate-200 shrink-0">
-              系统自建节点 ({selfBuiltNodes.length}):
+        {/* 自建节点雷达横幅与一键助手 */}
+        <div className="px-5 py-2.5 bg-slate-50/90 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center space-x-2 min-w-0 flex-1">
+            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 shrink-0 flex items-center space-x-1">
+              <span>系统自建 VPS 节点:</span>
             </span>
             {selfBuiltNodes.length > 0 ? (
-              <div className="flex items-center space-x-1.5 overflow-x-auto py-0.5">
+              <div className="flex flex-wrap items-center gap-1.5 overflow-x-auto py-0.5">
                 {selfBuiltNodes.map((n) => (
                   <span
                     key={n.id}
-                    className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200"
-                    title={`${n.name} (${n.host}:${n.port}) - VLESS-Reality`}
+                    className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[11px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200"
+                    title={`主机: ${n.host} · 端口: ${n.port || '-'} · 状态: ${n.isRunning ? '运行中' : '未运行'}`}
                   >
                     <span>{n.flag}</span>
                     <span className="font-medium">{n.name}</span>
@@ -1213,11 +662,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             >
               <Filter size={13} />
               <span>分流规则表 ({parsedRules.length})</span>
-              {ruleLinterIssues.length > 0 && (
-                <span className="px-1.5 py-0.2 rounded text-[10px] bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 font-medium">
-                  {ruleLinterIssues.length}
-                </span>
-              )}
             </button>
             <button
               onClick={() => setActiveTab('providers')}
@@ -1267,1308 +711,56 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
         {/* 主体滚动区 */}
         <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3.5">
-          {/* ==================== 1. 策略组视图 ==================== */}
           {activeTab === 'groups' && (
-            <div className="space-y-3">
-              {/* 快速快捷生成栏 */}
-              <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center space-x-1.5 text-slate-600 dark:text-slate-400">
-                  <Compass size={13} className="text-slate-500" />
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    快捷追加策略组 (优先 URL-TEST 测速):
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      addGroup({
-                        name: 'OpenAI/AI',
-                        type: 'url-test',
-                        url: 'https://chatgpt.com/cdn-cgi/trace',
-                        includes: ['自建专属组'],
-                        filter: '(?i)美|US|United States|日本|JP|Singapore|SG|狮城',
-                        interval: 300,
-                        tolerance: 50,
-                      })
-                    }
-                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
-                  >
-                    + OpenAI 测速组
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      addGroup({
-                        name: '海外流媒体',
-                        type: 'url-test',
-                        url: 'https://www.youtube.com/generate_204',
-                        includes: [],
-                        filter: '(?i)香港|HK|日本|JP|美|US|新加坡|SG|台湾|TW',
-                        interval: 300,
-                        tolerance: 50,
-                      })
-                    }
-                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
-                  >
-                    + 流媒体测速组
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      addGroup({
-                        name: 'Telegram',
-                        type: 'url-test',
-                        url: 'https://web.telegram.org',
-                        includes: [],
-                        filter: '(?i)新加坡|SG|香港|HK|日本|JP|美|US',
-                        interval: 300,
-                        tolerance: 50,
-                      })
-                    }
-                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
-                  >
-                    + Telegram 测速组
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      addGroup({
-                        name: '自建专属组',
-                        type: 'select',
-                        includes: [],
-                        filter: selfBuiltRegex,
-                      })
-                    }
-                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
-                  >
-                    + 自建专属组
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      addGroup({
-                        name: '自建优先(故障转移)',
-                        type: 'fallback',
-                        url: 'http://www.gstatic.com/generate_204',
-                        includes: ['自建专属组', '自动测速', 'DIRECT'],
-                        filter: '',
-                        interval: 180,
-                        tolerance: 100,
-                      })
-                    }
-                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
-                  >
-                    + 故障转移组
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      addGroup({
-                        name: '全节点测速',
-                        type: 'url-test',
-                        url: 'http://www.gstatic.com/generate_204',
-                        includes: [],
-                        filter: '',
-                        interval: 300,
-                        tolerance: 50,
-                      })
-                    }
-                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
-                  >
-                    + 全节点测速
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      addGroup({
-                        name: '香港节点',
-                        type: 'url-test',
-                        url: 'http://www.gstatic.com/generate_204',
-                        includes: [],
-                        filter: '(?i)香港|HK|Hong Kong|🇭🇰',
-                        interval: 300,
-                        tolerance: 50,
-                      })
-                    }
-                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
-                  >
-                    + 香港组
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      addGroup({
-                        name: '日本节点',
-                        type: 'url-test',
-                        url: 'http://www.gstatic.com/generate_204',
-                        includes: [],
-                        filter: '(?i)日本|JP|Japan|🇯🇵',
-                        interval: 300,
-                        tolerance: 50,
-                      })
-                    }
-                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
-                  >
-                    + 日本组
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      addGroup({
-                        name: '美国节点',
-                        type: 'url-test',
-                        url: 'http://www.gstatic.com/generate_204',
-                        includes: [],
-                        filter: '(?i)美国|US|United States|美|🇺🇸',
-                        interval: 300,
-                        tolerance: 50,
-                      })
-                    }
-                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
-                  >
-                    + 美国组
-                  </button>
-                </div>
-              </div>
-
-              {/* 快速搜索栏 */}
-              {groups.length > 3 && (
-                <div className="relative">
-                  <Search
-                    size={13}
-                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
-                  />
-                  <input
-                    value={groupSearchQuery}
-                    onChange={(e) => setGroupSearchQuery(e.target.value)}
-                    placeholder="快速搜索策略组名称、测速 URL 或成员地区..."
-                    className="w-full bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-md pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition"
-                  />
-                  {groupSearchQuery && (
-                    <button
-                      onClick={() => setGroupSearchQuery('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-                    >
-                      <X size={12} />
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {groups.length === 0 && (
-                <div className="text-center py-10 bg-slate-50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 rounded-lg">
-                  <p className="text-xs text-slate-600 dark:text-slate-400 font-medium">
-                    未配置策略组。不配置时将默认采用系统内置方案（手动主组 + 自动测速组）。
-                  </p>
-                  <button
-                    onClick={() => addGroup()}
-                    className="mt-3 px-3.5 py-1.5 rounded-md bg-sky-600 text-white text-xs font-medium hover:bg-sky-500 transition inline-flex items-center space-x-1"
-                  >
-                    <Plus size={12} />
-                    <span>添加第一组</span>
-                  </button>
-                </div>
-              )}
-
-              {/* 策略组卡片列表 */}
-              {filteredGroups.map(({ g, originalIndex: i }) => {
-                const isExpanded = expandedGroupIndices.has(i);
-                const isAdvancedOpen = showAdvancedInGroup.has(i);
-                const matchedSelfNodes = getMatchingSelfNodes(g);
-                const hasSelfNodes = matchedSelfNodes.length > 0;
-                const nameError = groupNameErrors.get(i);
-
-                // 判断当前 scope 属于哪种预设标签
-                const isAllScope = !g.filter && !g.exclude;
-                const isSelfOnlyScope = g.filter === selfBuiltRegex;
-                const matchedRegion = QUICK_REGION_PRESETS.find((r) => r.regex === g.filter);
-
-                // 查找测速 URL 是否匹配某预设
-                const matchedTestPreset = TEST_URL_PRESETS.find(
-                  (p) => p.url.trim() === (g.url || '').trim()
-                );
-
-                return (
-                  <div
-                    key={i}
-                    className={`border rounded-lg transition-colors duration-150 ${
-                      nameError
-                        ? 'border-rose-300 dark:border-rose-800 bg-rose-50/20 dark:bg-rose-950/10'
-                        : isExpanded
-                        ? 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700'
-                        : 'bg-slate-50/70 dark:bg-slate-950/30 border-slate-200 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700'
-                    }`}
-                  >
-                    {/* 卡片头部（折叠摘要） */}
-                    <div className="flex items-center justify-between px-3.5 py-2.5 gap-2 select-none">
-                      <div
-                        className="flex items-center space-x-2.5 min-w-0 flex-1 cursor-pointer"
-                        onClick={() => toggleGroupExpand(i)}
-                      >
-                        <span className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition">
-                          {isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-                        </span>
-                        <div className="font-semibold text-xs text-slate-900 dark:text-white truncate">
-                          {g.name || <span className="text-rose-500 italic font-normal">未命名的策略组 (必填)</span>}
-                        </div>
-                        <span
-                          className={`text-[10px] px-2 py-0.5 rounded border ${
-                            GROUP_TYPE_COLORS[g.type]
-                          }`}
-                        >
-                          {g.type}
-                        </span>
-
-                        {/* 自建节点命中徽标 */}
-                        {hasSelfNodes && (
-                          <span
-                            className="inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium"
-                            title={`已包含 ${matchedSelfNodes.length} 个自建节点`}
-                          >
-                            <ServerIcon size={10} className="text-slate-500" />
-                            <span>含 {matchedSelfNodes.length} 自建节点</span>
-                          </span>
-                        )}
-
-                        {/* 测速目标徽标（折叠时展示） */}
-                        {!isExpanded && LATENCY_TYPES.includes(g.type) && (
-                          <span className="hidden md:inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                            <Gauge size={10} className="text-slate-500" />
-                            <span>{matchedTestPreset ? matchedTestPreset.label.split(' ')[0] : '专属测速'}</span>
-                          </span>
-                        )}
-
-                        {/* 摘要指示器 */}
-                        {!isExpanded && (
-                          <div className="hidden sm:flex items-center space-x-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                            <span>•</span>
-                            <span>
-                              {isAllScope
-                                ? '全部节点'
-                                : isSelfOnlyScope
-                                ? '仅自建节点'
-                                : matchedRegion
-                                ? `${matchedRegion.flag} ${matchedRegion.label}`
-                                : g.filter
-                                ? `筛选: ${g.filter}`
-                                : '无节点'}
-                            </span>
-                            {g.includes && g.includes.length > 0 && (
-                              <>
-                                <span>•</span>
-                                <span>首选: {g.includes.join(', ')}</span>
-                              </>
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex items-center space-x-1 shrink-0">
-                        <button
-                          type="button"
-                          disabled={i === 0}
-                          onClick={() => moveGroup(i, -1)}
-                          title="上移此策略组"
-                          className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 transition cursor-pointer"
-                        >
-                          <ArrowUp size={12} />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={i === groups.length - 1}
-                          onClick={() => moveGroup(i, 1)}
-                          title="下移此策略组"
-                          className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 transition cursor-pointer"
-                        >
-                          <ArrowDown size={12} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeGroup(i)}
-                          title="删除该策略组"
-                          className="p-1 rounded text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                        >
-                          <Trash2 size={12} />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* 卡片展开编辑区 */}
-                    {isExpanded && (
-                      <div className="px-4 pb-4 pt-2 border-t border-slate-200 dark:border-slate-800/80 space-y-3 text-xs bg-slate-50/40 dark:bg-transparent">
-                        {/* 第一行：策略组名称、防呆模板选择与类型 */}
-                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                          <div className="sm:col-span-6 space-y-1">
-                            <div className="flex items-center justify-between">
-                              <label className="block text-[11px] font-semibold text-slate-800 dark:text-slate-300">
-                                策略组名称 *
-                              </label>
-                              {/* 模板快捷选择器 */}
-                              <select
-                                value=""
-                                onChange={(e) => {
-                                  const tmpl = GROUP_TEMPLATES.find((t) => t.name === e.target.value);
-                                  if (tmpl) applyTemplateToGroup(i, tmpl);
-                                }}
-                                className="text-[10px] px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer"
-                              >
-                                <option value="">载入预设模板...</option>
-                                <optgroup label="网站专属 URL-TEST 测速组">
-                                  {GROUP_TEMPLATES.filter((t) => t.category === 'website').map((t) => (
-                                    <option key={t.name} value={t.name}>
-                                      {t.name} ({t.type})
-                                    </option>
-                                  ))}
-                                </optgroup>
-                                <optgroup label="核心与故障转移组">
-                                  {GROUP_TEMPLATES.filter((t) => t.category === 'system').map((t) => (
-                                    <option key={t.name} value={t.name}>
-                                      {t.name} ({t.type})
-                                    </option>
-                                  ))}
-                                </optgroup>
-                                <optgroup label="地区测速组">
-                                  {GROUP_TEMPLATES.filter((t) => t.category === 'region').map((t) => (
-                                    <option key={t.name} value={t.name}>
-                                      {t.name} ({t.type})
-                                    </option>
-                                  ))}
-                                </optgroup>
-                              </select>
-                            </div>
-
-                            <input
-                              value={g.name}
-                              onChange={(e) => patchGroup(i, { name: e.target.value })}
-                              placeholder="例如：OpenAI/AI / 海外流媒体 / 香港节点"
-                              className={`w-full bg-white dark:bg-slate-900 border rounded-md px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition font-medium ${
-                                nameError
-                                  ? 'border-rose-400 dark:border-rose-600 focus:border-rose-500'
-                                  : 'border-slate-200 dark:border-slate-800'
-                              }`}
-                            />
-                            {nameError && (
-                              <p className="text-[10px] text-rose-600 dark:text-rose-400 flex items-center space-x-1 font-medium">
-                                <AlertCircle size={11} />
-                                <span>{nameError}</span>
-                              </p>
-                            )}
-                          </div>
-
-                          <div className="sm:col-span-6 space-y-1">
-                            <label className="block text-[11px] font-semibold text-slate-800 dark:text-slate-300">
-                              策略组模式 (Type)
-                            </label>
-                            <select
-                              value={g.type}
-                              onChange={(e) =>
-                                patchGroup(i, { type: e.target.value as SubProxyGroupType })
-                              }
-                              className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition cursor-pointer font-medium"
-                            >
-                              {GROUP_TYPE_OPTIONS.map((opt) => (
-                                <option
-                                  key={opt.value}
-                                  value={opt.value}
-                                  className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                                >
-                                  {opt.label} — {opt.desc}
-                                </option>
-                              ))}
-                            </select>
-                            <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                              {g.type === 'url-test' && '后台定时对所有节点发起测速，客户端自动选择延迟最低的节点'}
-                              {g.type === 'select' && '客户端手动在节点列表中选择使用哪个节点'}
-                              {g.type === 'fallback' && '首选第 1 个节点，超时或断开时顺延使用下一个可用节点'}
-                              {g.type === 'load-balance' && '多个节点随机轮询分流，均摊网络带宽'}
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* 第二部分：首选固定成员与联动组 */}
-                        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2">
-                          <div className="flex flex-wrap items-center justify-between gap-1.5">
-                            <label className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                              <span>首选固定选项与联动组 (排在普通筛选节点之前)</span>
-                              <span className="text-[10px] text-slate-500 font-normal">
-                                （例如将 DIRECT、其它策略组、或特定自建节点置顶）
-                              </span>
-                            </label>
-
-                            {/* 防呆下拉选择器 */}
-                            <select
-                              value=""
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                if (val && !(g.includes || []).includes(val)) {
-                                  patchGroup(i, { includes: [...(g.includes || []), val] });
-                                }
-                              }}
-                              className="text-[11px] px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer font-medium"
-                            >
-                              <option value="">+ 从列表添加置顶项...</option>
-                              <optgroup label="核心动作">
-                                <option value="DIRECT" disabled={(g.includes || []).includes('DIRECT')}>
-                                  DIRECT (直连出网)
-                                </option>
-                                <option value="REJECT" disabled={(g.includes || []).includes('REJECT')}>
-                                  REJECT (拒绝/广告拦截)
-                                </option>
-                              </optgroup>
-                              <optgroup label="其它可用策略组">
-                                {groups
-                                  .filter((otherG, idx) => idx !== i && otherG.name.trim())
-                                  .map((otherG) => (
-                                    <option
-                                      key={otherG.name}
-                                      value={otherG.name}
-                                      disabled={(g.includes || []).includes(otherG.name)}
-                                    >
-                                      策略组: {otherG.name} ({otherG.type})
-                                    </option>
-                                  ))}
-                              </optgroup>
-                              {selfBuiltNodes.length > 0 && (
-                                <optgroup label="系统自建节点">
-                                  {selfBuiltNodes.map((sn) => {
-                                    const sName = sn.formattedNames[0];
-                                    return (
-                                      <option
-                                        key={sn.id}
-                                        value={sName}
-                                        disabled={(g.includes || []).includes(sName)}
-                                      >
-                                        {sn.flag} 自建: {sn.name} ({sn.host})
-                                      </option>
-                                    );
-                                  })}
-                                </optgroup>
-                              )}
-                            </select>
-                          </div>
-
-                          {/* 已选成员标签列表 */}
-                          <div className="flex flex-wrap items-center gap-1.5 min-h-[30px] p-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                            {(g.includes || []).length === 0 ? (
-                              <span className="text-[11px] text-slate-400 dark:text-slate-500 italic pl-1">
-                                无固定置顶成员（全部节点按下方范围自动筛选）
-                              </span>
-                            ) : (
-                              g.includes.map((inc, incIdx) => (
-                                <span
-                                  key={incIdx}
-                                  className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
-                                >
-                                  <span>{inc}</span>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const nextInc = [...(g.includes || [])];
-                                      nextInc.splice(incIdx, 1);
-                                      patchGroup(i, { includes: nextInc });
-                                    }}
-                                    className="text-slate-400 hover:text-rose-500 p-0.5 cursor-pointer"
-                                  >
-                                    <X size={11} />
-                                  </button>
-                                </span>
-                              ))
-                            )}
-                            {(g.includes || []).length > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => patchGroup(i, { includes: [] })}
-                                className="text-[10px] text-slate-400 hover:text-rose-500 ml-auto px-1 cursor-pointer"
-                              >
-                                清空
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* 第三部分：节点筛选与包含范围 */}
-                        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5">
-                          <div className="flex flex-wrap items-center justify-between gap-1.5">
-                            <label className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
-                              节点包含范围 (筛选进入此组的节点)
-                            </label>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setShowAdvancedInGroup((prev) => {
-                                  const next = new Set(prev);
-                                  if (next.has(i)) next.delete(i);
-                                  else next.add(i);
-                                  return next;
-                                });
-                              }}
-                              className="text-[10px] text-sky-600 dark:text-sky-400 hover:underline flex items-center space-x-1 cursor-pointer font-medium"
-                            >
-                              <SlidersHorizontal size={11} />
-                              <span>{isAdvancedOpen ? '收起高级正则' : '高级正则 / 排除规则'}</span>
-                            </button>
-                          </div>
-
-                          {/* 范围单选标签组 */}
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => patchGroup(i, { filter: '', exclude: '' })}
-                              className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1 ${
-                                isAllScope
-                                  ? 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-800 dark:border-slate-100'
-                                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
-                              }`}
-                            >
-                              <span>全部节点 (自建 + 机场)</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => patchGroup(i, { filter: selfBuiltRegex, exclude: '' })}
-                              className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1 ${
-                                isSelfOnlyScope
-                                  ? 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-800 dark:border-slate-100'
-                                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
-                              }`}
-                            >
-                              <span>仅自建节点</span>
-                            </button>
-
-                            {QUICK_REGION_PRESETS.map((rp) => {
-                              const isSelected = g.filter === rp.regex;
-                              return (
-                                <button
-                                  key={rp.code}
-                                  type="button"
-                                  onClick={() =>
-                                    patchGroup(i, {
-                                      filter: rp.regex,
-                                      exclude: g.exclude || '',
-                                    })
-                                  }
-                                  className={`px-2 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1 ${
-                                    isSelected
-                                      ? 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-800 dark:border-slate-100'
-                                      : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
-                                  }`}
-                                >
-                                  <span>{rp.flag}</span>
-                                  <span>{rp.label}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-
-                          {/* 当前节点命中实时反馈条 */}
-                          <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px]">
-                            <div className="flex items-center space-x-2">
-                              <span className="font-semibold text-slate-700 dark:text-slate-300">
-                                实时自建节点匹配状态:
-                              </span>
-                              {hasSelfNodes ? (
-                                <div className="flex items-center space-x-1.5">
-                                  {matchedSelfNodes.map((sn) => (
-                                    <span
-                                      key={sn.id}
-                                      className="inline-flex items-center space-x-1 px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px]"
-                                    >
-                                      <span>{sn.flag}</span>
-                                      <span>{sn.name}</span>
-                                    </span>
-                                  ))}
-                                  <span className="text-slate-600 dark:text-slate-400 font-semibold text-[10px]">
-                                    (已命中 {matchedSelfNodes.length} 个)
-                                  </span>
-                                </div>
-                              ) : (
-                                <span className="text-slate-400 dark:text-slate-500 italic">
-                                  （当前条件未圈选自建节点，将仅匹配外部订阅节点）
-                                </span>
-                              )}
-                            </div>
-
-                            <span className="text-[10px] text-slate-400">
-                              提示：外部机场节点将在订阅拉取时自动按相同规则筛选
-                            </span>
-                          </div>
-
-                          {/* 高级自定义正则 */}
-                          {isAdvancedOpen && (
-                            <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80 space-y-2">
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <div>
-                                  <label className="block text-[10px] font-semibold text-slate-700 dark:text-slate-400 mb-1">
-                                    底层纳入正则 (Filter Regex)
-                                  </label>
-                                  <input
-                                    value={g.filter || ''}
-                                    onChange={(e) => patchGroup(i, { filter: e.target.value })}
-                                    placeholder="留空匹配全量；或输入正则如 (?i)HK|香港|Premium"
-                                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="block text-[10px] font-semibold text-slate-700 dark:text-slate-400 mb-1">
-                                    底层排除正则 (Exclude Regex)
-                                  </label>
-                                  <input
-                                    value={g.exclude || ''}
-                                    onChange={(e) => patchGroup(i, { exclude: e.target.value })}
-                                    placeholder="满足此正则的节点将被过滤，如 (?i)到期|官网|流量"
-                                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500"
-                                  />
-                                </div>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* 第四部分：测速组专用参数 */}
-                        {LATENCY_TYPES.includes(g.type) && (
-                          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5">
-                            <div className="flex flex-wrap items-center justify-between gap-1.5">
-                              <label className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                                <Gauge size={13} className="text-slate-500" />
-                                <span>针对性测速探针配置 (按目标配置专属探针，优选可用节点)</span>
-                              </label>
-
-                              {/* 专属测速 URL 预设下拉选择框 */}
-                              <select
-                                value={matchedTestPreset ? matchedTestPreset.url : 'custom'}
-                                onChange={(e) => {
-                                  if (e.target.value !== 'custom') {
-                                    patchGroup(i, { url: e.target.value });
-                                  }
-                                }}
-                                className="text-[11px] px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium outline-none cursor-pointer"
-                              >
-                                <option value="custom">选择针对性测速目标...</option>
-                                <optgroup label="AI 智能服务专测 (测活/防风控)">
-                                  {TEST_URL_PRESETS.filter((p) => p.category === 'ai').map((p) => (
-                                    <option key={p.id} value={p.url}>
-                                      {p.label}
-                                    </option>
-                                  ))}
-                                </optgroup>
-                                <optgroup label="海外流媒体专测 (测速/解锁)">
-                                  {TEST_URL_PRESETS.filter((p) => p.category === 'media').map((p) => (
-                                    <option key={p.id} value={p.url}>
-                                      {p.label}
-                                    </option>
-                                  ))}
-                                </optgroup>
-                                <optgroup label="社交与即时通信专测">
-                                  {TEST_URL_PRESETS.filter((p) => p.category === 'im').map((p) => (
-                                    <option key={p.id} value={p.url}>
-                                      {p.label}
-                                    </option>
-                                  ))}
-                                </optgroup>
-                                <optgroup label="通用全局基准探针">
-                                  {TEST_URL_PRESETS.filter((p) => p.category === 'common' || p.category === 'dev').map((p) => (
-                                    <option key={p.id} value={p.url}>
-                                      {p.label}
-                                    </option>
-                                  ))}
-                                </optgroup>
-                              </select>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                              <div className="sm:col-span-7 space-y-1">
-                                <label className="block text-[10px] font-semibold text-slate-700 dark:text-slate-300">
-                                  测速 URL 探针地址
-                                </label>
-                                <input
-                                  value={g.url || ''}
-                                  onChange={(e) => patchGroup(i, { url: e.target.value })}
-                                  placeholder="http://www.gstatic.com/generate_204"
-                                  className={`w-full bg-white dark:bg-slate-900 border rounded-md px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 ${
-                                    g.url && !g.url.startsWith('http://') && !g.url.startsWith('https://')
-                                      ? 'border-rose-400 focus:border-rose-500'
-                                      : 'border-slate-200 dark:border-slate-800'
-                                  }`}
-                                />
-                                {g.url && !g.url.startsWith('http://') && !g.url.startsWith('https://') && (
-                                  <p className="text-[10px] text-rose-500 font-medium">
-                                    测速 URL 必须以 http:// 或 https:// 开头
-                                  </p>
-                                )}
-                              </div>
-
-                              <div className="sm:col-span-2 space-y-1">
-                                <label className="block text-[10px] font-semibold text-slate-700 dark:text-slate-300">
-                                  测速间隔 (秒)
-                                </label>
-                                <input
-                                  type="number"
-                                  min={10}
-                                  value={g.interval ?? 300}
-                                  onChange={(e) =>
-                                    patchGroup(i, {
-                                      interval: Math.max(10, Number(e.target.value) || 10),
-                                    })
-                                  }
-                                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
-                                />
-                              </div>
-
-                              <div className="sm:col-span-3 space-y-1">
-                                <label className="block text-[10px] font-semibold text-slate-700 dark:text-slate-300">
-                                  延迟容差 (ms)
-                                </label>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  value={g.tolerance ?? 50}
-                                  onChange={(e) =>
-                                    patchGroup(i, {
-                                      tolerance: Math.max(0, Number(e.target.value) || 0),
-                                    })
-                                  }
-                                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
-                                />
-                              </div>
-                            </div>
-
-                            {/* 探针说明提示 */}
-                            {matchedTestPreset && (
-                              <div className="p-2 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 flex items-center space-x-1.5">
-                                <span className="font-medium text-slate-700 dark:text-slate-300">探针目标:</span>
-                                <span>{matchedTestPreset.desc}</span>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            <SubProfileGroupsTab
+              groups={groups}
+              selfBuiltRegex={selfBuiltRegex}
+              selfBuiltNodes={selfBuiltNodes}
+              groupNameErrors={groupNameErrors}
+              expandedGroupIndices={expandedGroupIndices}
+              showAdvancedInGroup={showAdvancedInGroup}
+              onToggleExpand={(idx) => {
+                setExpandedGroupIndices((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(idx)) next.delete(idx);
+                  else next.add(idx);
+                  return next;
+                });
+              }}
+              onToggleAdvanced={(idx) => {
+                setShowAdvancedInGroup((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(idx)) next.delete(idx);
+                  else next.add(idx);
+                  return next;
+                });
+              }}
+              onAddGroup={addGroup}
+              onPatchGroup={patchGroup}
+              onMoveGroup={moveGroup}
+              onRemoveGroup={removeGroup}
+              onApplyTemplate={applyTemplateToGroup}
+              onOpenUrlTestPicker={(idx) => setPickerGroupIndex(idx)}
+            />
           )}
 
-          {/* ==================== 2. 分流规则视图 ==================== */}
           {activeTab === 'rules' && (
-            <div className="space-y-3.5">
-              {/* 常用分流场景快捷追加工具栏 */}
-              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center space-x-1.5 text-xs text-slate-800 dark:text-slate-200">
-                    <span className="font-bold">分流规则快捷配置</span>
-                  </div>
-
-                  <div className="flex items-center space-x-2 text-xs">
-                    <button
-                      type="button"
-                      onClick={handleAutoSetupWebsiteUrlTest}
-                      className="px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white font-medium text-[11px] transition cursor-pointer flex items-center space-x-1"
-                      title="自动创建 OpenAI/流媒体/TG 的 URL-TEST 策略组并配置好对应的分流规则"
-                    >
-                      <Sparkles size={12} />
-                      <span>一键配齐网站专属 URL-TEST 架构</span>
-                    </button>
-
-                    <div className="flex items-center space-x-1 text-xs">
-                      <span className="text-slate-500 dark:text-slate-400 text-[11px]">目标策略组:</span>
-                      <select
-                        value={selectedQuickTarget}
-                        onChange={(e) => setSelectedQuickTarget(e.target.value)}
-                        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-0.5 text-xs font-semibold text-slate-800 dark:text-slate-200 outline-none focus:border-sky-500 cursor-pointer"
-                      >
-                        {groups
-                          .filter((g) => g.name.trim())
-                          .map((g) => (
-                            <option key={g.name} value={g.name}>
-                              {g.name} ({g.type})
-                            </option>
-                          ))}
-                        <option value="DIRECT">DIRECT (直连)</option>
-                        <option value="REJECT">REJECT (拦截)</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 场景按钮栅格 */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleAddSceneRules([
-                        `DOMAIN-SUFFIX,openai.com,${selectedQuickTarget}`,
-                        `DOMAIN-SUFFIX,chatgpt.com,${selectedQuickTarget}`,
-                        `DOMAIN-SUFFIX,anthropic.com,${selectedQuickTarget}`,
-                        `DOMAIN-SUFFIX,claude.ai,${selectedQuickTarget}`,
-                        `DOMAIN-KEYWORD,openai,${selectedQuickTarget}`,
-                      ])
-                    }
-                    className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
-                  >
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                      <Bot size={13} className="text-slate-500" />
-                      <span>AI (ChatGPT / Claude)</span>
-                    </span>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                      → 流向: {selectedQuickTarget}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleAddSceneRules([
-                        `DOMAIN-SUFFIX,youtube.com,${selectedQuickTarget}`,
-                        `DOMAIN-SUFFIX,googlevideo.com,${selectedQuickTarget}`,
-                        `DOMAIN-SUFFIX,netflix.com,${selectedQuickTarget}`,
-                        `DOMAIN-SUFFIX,nflxvideo.net,${selectedQuickTarget}`,
-                        `DOMAIN-SUFFIX,spotify.com,${selectedQuickTarget}`,
-                      ])
-                    }
-                    className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
-                  >
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                      <Tv size={13} className="text-slate-500" />
-                      <span>海外流媒体 (YouTube/NF)</span>
-                    </span>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                      → 流向: {selectedQuickTarget}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleAddSceneRules([
-                        `DOMAIN-SUFFIX,t.me,${selectedQuickTarget}`,
-                        `DOMAIN-SUFFIX,telegram.org,${selectedQuickTarget}`,
-                        `IP-CIDR,91.108.4.0/22,${selectedQuickTarget},no-resolve`,
-                        `IP-CIDR,149.154.160.0/20,${selectedQuickTarget},no-resolve`,
-                      ])
-                    }
-                    className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
-                  >
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                      <Send size={13} className="text-slate-500" />
-                      <span>Telegram 消息</span>
-                    </span>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                      → 流向: {selectedQuickTarget}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleAddSceneRules([
-                        `DOMAIN-SUFFIX,cn,DIRECT`,
-                        `GEOIP,CN,DIRECT`,
-                      ])
-                    }
-                    className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
-                  >
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                      <Radio size={13} className="text-slate-500" />
-                      <span>大陆流量直连 (DIRECT)</span>
-                    </span>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                      → 流向: DIRECT 直连
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleAddSceneRules([
-                        `DOMAIN-KEYWORD,adservice,REJECT`,
-                        `DOMAIN-SUFFIX,doubleclick.net,REJECT`,
-                        `DOMAIN-SUFFIX,google-analytics.com,REJECT`,
-                      ])
-                    }
-                    className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
-                  >
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                      <ShieldCheck size={13} className="text-slate-500" />
-                      <span>广告过滤拦截 (REJECT)</span>
-                    </span>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                      → 流向: REJECT 拒绝
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleAddSceneRules([
-                        `DOMAIN-SUFFIX,apple.com,${selectedQuickTarget}`,
-                        `DOMAIN-SUFFIX,icloud.com,${selectedQuickTarget}`,
-                        `DOMAIN-SUFFIX,cdn-apple.com,DIRECT`,
-                      ])
-                    }
-                    className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
-                  >
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                      <span>Apple 国际服务</span>
-                    </span>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                      → 流向: {selectedQuickTarget}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleAddSceneRules([`MATCH,${selectedQuickTarget}`])}
-                    className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
-                  >
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                      <span>兜底规则 (MATCH)</span>
-                    </span>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                      → 流向: {selectedQuickTarget}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setRulesText('')}
-                    className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between text-slate-400 hover:text-rose-500"
-                  >
-                    <span className="font-medium flex items-center space-x-1">
-                      <Trash2 size={12} />
-                      <span>清空所有规则</span>
-                    </span>
-                    <span className="text-[10px] text-slate-400 mt-1">重新编写</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* 单条规则可视化防呆添加器 */}
-              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/50 space-y-2">
-                <div className="flex items-center space-x-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                  <Plus size={13} className="text-sky-500" />
-                  <span>单条规则添加</span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                  <div className="sm:col-span-3">
-                    <select
-                      value={newRuleType}
-                      onChange={(e) => setNewRuleType(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 font-medium cursor-pointer"
-                    >
-                      <option value="DOMAIN-SUFFIX">DOMAIN-SUFFIX (域名后缀)</option>
-                      <option value="DOMAIN-KEYWORD">DOMAIN-KEYWORD (域名关键词)</option>
-                      <option value="DOMAIN">DOMAIN (完全匹配)</option>
-                      <option value="IP-CIDR">IP-CIDR (IP网段)</option>
-                      <option value="GEOIP">GEOIP (地理IP)</option>
-                      <option value="GEOSITE">GEOSITE (预设域名集合)</option>
-                      <option value="RULE-SET">RULE-SET (远端规则集)</option>
-                      <option value="MATCH">MATCH (最终兜底)</option>
-                    </select>
-                  </div>
-
-                  <div className="sm:col-span-4">
-                    <input
-                      value={newRulePayload}
-                      onChange={(e) => setNewRulePayload(e.target.value)}
-                      disabled={newRuleType === 'MATCH'}
-                      placeholder={
-                        newRuleType === 'MATCH'
-                          ? 'MATCH 无需填写载荷'
-                          : newRuleType === 'GEOIP'
-                          ? '例如: CN / US'
-                          : newRuleType === 'IP-CIDR'
-                          ? '例如: 149.154.160.0/20'
-                          : '例如: openai.com'
-                      }
-                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 disabled:opacity-40 font-mono"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-3">
-                    <select
-                      value={newRuleTarget}
-                      onChange={(e) => setNewRuleTarget(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 font-medium cursor-pointer"
-                    >
-                      <optgroup label="内置核心动作">
-                        <option value="DIRECT">DIRECT (直连)</option>
-                        <option value="REJECT">REJECT (拦截)</option>
-                      </optgroup>
-                      <optgroup label="现有策略组">
-                        {groups
-                          .filter((g) => g.name.trim())
-                          .map((g) => (
-                            <option key={g.name} value={g.name}>
-                              {g.name}
-                            </option>
-                          ))}
-                      </optgroup>
-                    </select>
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <button
-                      type="button"
-                      onClick={handleAddSingleRule}
-                      className="w-full px-3 py-1.5 rounded-md bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs transition cursor-pointer flex items-center justify-center space-x-1"
-                    >
-                      <Plus size={12} />
-                      <span>添加到表</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* 实时防呆检测告警条 */}
-              {ruleLinterIssues.length > 0 && (
-                <div className="p-3 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/20 space-y-2">
-                  <div className="flex items-center space-x-1.5 text-xs font-semibold text-amber-900 dark:text-amber-300">
-                    <AlertCircle size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
-                    <span>检测到 {ruleLinterIssues.length} 处分流规则目标在策略组中不存在：</span>
-                  </div>
-                  <div className="space-y-1.5 max-h-36 overflow-y-auto">
-                    {ruleLinterIssues.map((issue, idx) => (
-                      <div
-                        key={idx}
-                        className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs"
-                      >
-                        <span className="font-mono text-slate-700 dark:text-slate-300">
-                          第 {issue.lineNumber} 行: <span className="font-semibold text-rose-600 dark:text-rose-400">{issue.lineText}</span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleAutoCreateMissingGroup(issue.target)}
-                          className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-[11px] font-medium transition cursor-pointer flex items-center space-x-1"
-                        >
-                          <Plus size={11} />
-                          <span>一键创建「{issue.target}」策略组</span>
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* 规则代码编辑器 */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs px-1">
-                  <div className="flex items-center space-x-2">
-                    <Code2 size={13} className="text-slate-500" />
-                    <span className="font-bold text-slate-800 dark:text-slate-200">
-                      分流规则代码区 (按顺序匹配)
-                    </span>
-                    <span className="text-[11px] text-slate-500">
-                      ({parsedRules.length} 行)
-                    </span>
-                  </div>
-
-                  {/* 语法快捷插入按钮 */}
-                  <div className="flex flex-wrap items-center gap-1 text-[10px] font-mono">
-                    <span className="text-slate-400 font-sans">插入语法:</span>
-                    {[
-                      'DOMAIN-SUFFIX',
-                      'DOMAIN-KEYWORD',
-                      'IP-CIDR',
-                      'GEOIP',
-                      'GEOSITE',
-                      'RULE-SET',
-                      'MATCH',
-                    ].map((syntax) => (
-                      <button
-                        key={syntax}
-                        type="button"
-                        onClick={() =>
-                          insertRuleSnippet(
-                            syntax === 'MATCH'
-                              ? `MATCH,${selectedQuickTarget}`
-                              : `${syntax},example.com,${selectedQuickTarget}`
-                          )
-                        }
-                        className="px-1.5 py-0.2 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition cursor-pointer"
-                      >
-                        {syntax}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <textarea
-                  value={rulesText}
-                  onChange={(e) => setRulesText(e.target.value)}
-                  spellCheck={false}
-                  placeholder={`DOMAIN-SUFFIX,openai.com,OpenAI/AI\nDOMAIN-SUFFIX,youtube.com,海外流媒体\nDOMAIN-SUFFIX,cn,DIRECT\nGEOIP,CN,DIRECT\nMATCH,节点选择`}
-                  className="w-full min-h-[360px] bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md p-3 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition resize-y leading-relaxed"
-                />
-
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center justify-between px-1">
-                  <span>
-                    标准格式：类型,载荷,目标策略组（目标必须与上面策略组名称或 DIRECT / REJECT 一致）
-                  </span>
-                  <span>MATCH 为最后兜底规则</span>
-                </div>
-              </div>
-            </div>
+            <SubProfileRulesTab
+              rulesText={rulesText}
+              onChangeRulesText={setRulesText}
+              groups={groups}
+              onAutoSetupWebsiteUrlTest={handleAutoSetupWebsiteUrlTest}
+              onAutoCreateMissingGroup={handleAutoCreateMissingGroup}
+            />
           )}
 
-          {/* ==================== 3. 远端规则集视图 ==================== */}
           {activeTab === 'providers' && (
-            <div className="space-y-3">
-              {/* 规则集防呆模板载入工具栏 */}
-              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center space-x-1.5 text-slate-700 dark:text-slate-300 font-semibold">
-                  <Globe size={14} className="text-slate-500" />
-                  <span>常用远端规则集载入:</span>
-                </div>
-
-                <select
-                  value=""
-                  onChange={(e) => {
-                    const preset = PRESET_PROVIDERS.find((p) => p.name === e.target.value);
-                    if (preset) {
-                      setProviders((prev) => [
-                        ...prev,
-                        {
-                          name: preset.name,
-                          type: preset.type,
-                          behavior: preset.behavior,
-                          format: preset.format,
-                          url: preset.url,
-                          lazy: true,
-                          interval: 86400,
-                        },
-                      ]);
-                    }
-                  }}
-                  className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium outline-none cursor-pointer"
-                >
-                  <option value="">载入规则集模板...</option>
-                  {PRESET_PROVIDERS.map((p) => (
-                    <option key={p.name} value={p.name}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {providers.length === 0 && (
-                <div className="text-center py-10 bg-slate-50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 rounded-lg">
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
-                    暂未添加规则集。规则集用于在分流规则中使用 RULE-SET 引用外部去广告或代理规则集。
-                  </p>
-                  <button
-                    onClick={() => setProviders([emptyProvider()])}
-                    className="mt-3 px-3 py-1.5 rounded-md bg-sky-600 text-white text-xs font-medium hover:bg-sky-500 transition inline-flex items-center space-x-1"
-                  >
-                    <Plus size={12} />
-                    <span>添加空白规则集</span>
-                  </button>
-                </div>
-              )}
-
-              {providers.length > 0 && (
-                <div className="space-y-2">
-                  {providers.map((p, i) => (
-                    <div
-                      key={i}
-                      className="bg-white dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2.5"
-                    >
-                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                        <div className="sm:col-span-4">
-                          <input
-                            value={p.name}
-                            onChange={(e) => patchProvider(i, { name: e.target.value })}
-                            placeholder="规则集名称（RULE-SET 引用名）"
-                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 font-medium"
-                          />
-                        </div>
-
-                        <div className="sm:col-span-2">
-                          <select
-                            value={p.behavior || 'classical'}
-                            onChange={(e) =>
-                              patchProvider(i, {
-                                behavior: e.target.value as RuleProviderDef['behavior'],
-                              })
-                            }
-                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500"
-                          >
-                            <option value="classical">classical</option>
-                            <option value="domain">domain</option>
-                            <option value="ipcidr">ipcidr</option>
-                          </select>
-                        </div>
-
-                        <div className="sm:col-span-2">
-                          <select
-                            value={p.format || 'yaml'}
-                            onChange={(e) =>
-                              patchProvider(i, {
-                                format: e.target.value as RuleProviderDef['format'],
-                              })
-                            }
-                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500"
-                          >
-                            <option value="yaml">yaml</option>
-                            <option value="text">text</option>
-                            <option value="mrs">mrs</option>
-                          </select>
-                        </div>
-
-                        <div className="sm:col-span-2 flex items-center">
-                          <label className="flex items-center space-x-1.5 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={p.lazy ?? true}
-                              onChange={(e) => patchProvider(i, { lazy: e.target.checked })}
-                              className="accent-sky-500 rounded"
-                            />
-                            <span>懒加载 (lazy)</span>
-                          </label>
-                        </div>
-
-                        <div className="sm:col-span-2 flex justify-end">
-                          <button
-                            type="button"
-                            onClick={() => setProviders((prev) => prev.filter((_, idx) => idx !== i))}
-                            className="p-1 rounded text-slate-400 hover:text-rose-500 transition cursor-pointer"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                        <div className="sm:col-span-9">
-                          <input
-                            value={p.url || ''}
-                            onChange={(e) => patchProvider(i, { url: e.target.value })}
-                            placeholder="规则集远端下载地址 (https://...)"
-                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500"
-                          />
-                        </div>
-                        <div className="sm:col-span-3">
-                          <input
-                            type="number"
-                            min={0}
-                            value={p.interval ?? 86400}
-                            onChange={(e) =>
-                              patchProvider(i, {
-                                interval: Math.max(0, Number(e.target.value) || 0),
-                              })
-                            }
-                            placeholder="更新间隔（秒）"
-                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            <SubProfileProvidersTab
+              providers={providers}
+              onAddProvider={(p) => setProviders((prev) => [...prev, p || emptyProvider()])}
+              onPatchProvider={patchProvider}
+              onRemoveProvider={(idx) => setProviders((prev) => prev.filter((_, i) => i !== idx))}
+            />
           )}
 
           {/* 校验告警展示 */}
@@ -2639,6 +831,18 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             )}
           </div>
         </div>
+
+        {/* URL-TEST 探针库选择弹窗 */}
+        <SubProfileUrlTestPickerModal
+          isOpen={pickerGroupIndex !== null}
+          onClose={() => setPickerGroupIndex(null)}
+          currentUrl={pickerGroupIndex !== null ? groups[pickerGroupIndex]?.url : ''}
+          onSelect={(preset) => {
+            if (pickerGroupIndex !== null) {
+              patchGroup(pickerGroupIndex, { url: preset.url });
+            }
+          }}
+        />
       </div>
     </div>
   );
