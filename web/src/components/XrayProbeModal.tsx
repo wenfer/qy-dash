@@ -133,8 +133,8 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
     if (serverProbeLoading || browserProbeLoading) {
       return {
         type: 'loading',
-        title: '双维测活进行中...',
-        desc: '正在同时执行服务端端到端代理隧道抓取与浏览器本地直连 RTT 测量，请稍候...',
+        title: '正在检测节点连通性...',
+        desc: '正在测试服务器翻墙出网能力与本地网络直连延迟，请稍候...',
       };
     }
 
@@ -144,31 +144,31 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
     if (serverOk && browserOk) {
       return {
         type: 'healthy',
-        title: '双向通信状态优良 (双维度验证通过)',
-        desc: '目标 VPS 的 Xray 代理内核成功抓取外网测试页 (HTTP 204)，且您当前的本地网络直连节点端口往返通畅无阻断。该节点已具备高可靠可用性。',
+        title: '节点状态极佳（出网与直连均正常）',
+        desc: '节点服务器已成功抓取外网测试页，且你当前的本地网络能够直接连通节点端口。该节点完全可用，可放心连接。',
       };
     }
 
     if (serverOk && !browserOk) {
       return {
         type: 'local_blocked',
-        title: '本地网络直连受阻 (服务端内核正常)',
-        desc: `服务端拨测成功证明 Xray 核心运行正常且可正常代理；但您当前本地网络直连端口超时（RTT > 3500ms），表明您当前网络或运营商对 IP/端口进行了拦截。建议：更换监听端口、更换公网 IP，或开启 CDN 域名回源。`,
+        title: '本地连接受阻（节点出网正常，但当前网络连不上）',
+        desc: `服务端测试证明 Xray 核心运行正常且可正常翻墙代理；但你当前所用的网络或宽带连接该端口超时。建议：检查云厂商安全组/防火墙是否放行了该端口，或尝试更换监听端口、更换公网 IP。`,
       };
     }
 
     if (!serverOk && browserOk) {
       return {
         type: 'core_error',
-        title: '代理内核服务异常 (本地端口已通达)',
-        desc: '本地网络能够与端口建立握手连接，但服务端拨测无法抓取外网数据。表明 Xray 客户端协议参数（如 UUID/ShortID/Key）未匹配，或 VPS 本身无法访问外网。建议查看 Xray 运行日志与配置。',
+        title: '节点无法出网（本地能连上，但代理功能失效）',
+        desc: '本地网络能够与端口建立连接，但服务端无法抓取外网数据。表明 Xray 客户端协议参数（如 UUID/ShortID/Key）未匹配，或 VPS 本身无法访问外网。建议查看 Xray 运行日志与配置。',
       };
     }
 
     return {
       type: 'all_failed',
-      title: '节点服务异常或端口阻断',
-      desc: '服务端拨测与本地直连测试均失败。请检查 Xray 服务是否处于运行状态、云厂商安全组/防火墙是否放行了该端口，或尝试重启 Xray 服务。',
+      title: '节点完全不可用（服务未运行或端口被阻断）',
+      desc: '出网测试与本地连接测试均失败。请检查 Xray 服务是否处于运行状态、云厂商安全组/防火墙是否放行了该端口，或尝试重启 Xray 服务。',
     };
   };
 
@@ -176,25 +176,25 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
 
   const handleCopyReport = () => {
     const lines = [
-      `【QY-Xray 节点连通性测活报告】`,
+      `【QY-Xray 节点连通性诊断报告】`,
       `服务器: ${serverItem.server.name} (${serverItem.server.host})`,
       `端口: :${listenPort} (VLESS-Reality)`,
       `测试时间: ${new Date().toLocaleString()}`,
       `---------------------------------`,
-      `[维度 1] 服务端端到端代理隧道拨测:`,
-      `  - 状态: ${serverProbeResult?.success ? 'PASS (可用)' : 'FAIL (失败)'}`,
-      `  - Reality 握手时延: ${serverProbeResult?.handshake_ms ? `${serverProbeResult.handshake_ms.toFixed(1)} ms` : '--'}`,
-      `  - 代理全链路时延: ${serverProbeResult?.latency_ms ? `${serverProbeResult.latency_ms.toFixed(1)} ms` : '--'}`,
-      `  - 目标状态码: ${serverProbeResult?.http_status ? `HTTP ${serverProbeResult.http_status}` : '--'}`,
-      `  - 诊断: ${serverProbeResult?.diagnosis || serverProbeError || '无'}`,
+      `[测试 1] 节点代理出网能力:`,
+      `  - 状态: ${serverProbeResult?.success ? '正常 (可用)' : '失败 (不可用)'}`,
+      `  - TLS 握手耗时: ${serverProbeResult?.handshake_ms ? `${serverProbeResult.handshake_ms.toFixed(1)} ms` : '--'}`,
+      `  - 代理出网延迟: ${serverProbeResult?.latency_ms ? `${serverProbeResult.latency_ms.toFixed(1)} ms` : '--'}`,
+      `  - 响应状态码: ${serverProbeResult?.http_status ? `HTTP ${serverProbeResult.http_status}` : '--'}`,
+      `  - 诊断信息: ${serverProbeResult?.diagnosis || serverProbeError || '无'}`,
       `---------------------------------`,
-      `[维度 2] 浏览器本地直连 RTT 探测:`,
+      `[测试 2] 本地网络直连延时:`,
       `  - 测试目标: ${selectedTargetHost}:${listenPort}`,
-      `  - 状态: ${browserProbeResult?.status === 'reachable' ? '直连畅通' : '超时阻断'}`,
-      `  - 本地往返延时: ${browserProbeResult?.latency_ms ? `${browserProbeResult.latency_ms} ms` : '--'}`,
-      `  - 诊断: ${browserProbeResult?.diagnosis || '无'}`,
+      `  - 状态: ${browserProbeResult?.status === 'reachable' ? '连接通畅' : '超时阻断'}`,
+      `  - 本地直连延迟: ${browserProbeResult?.latency_ms ? `${browserProbeResult.latency_ms} ms` : '--'}`,
+      `  - 诊断信息: ${browserProbeResult?.diagnosis || '无'}`,
       `---------------------------------`,
-      `[综合研判] ${synthesis.title}`,
+      `[综合结论] ${synthesis.title}`,
       `  ${synthesis.desc}`,
     ];
     navigator.clipboard.writeText(lines.join('\n'));
@@ -204,7 +204,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full flex flex-col shadow-lg relative overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[92vh]">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full flex flex-col shadow-xl relative overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[92vh]">
         {/* Header */}
         <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-950/40">
           <div className="flex items-center space-x-3">
@@ -212,14 +212,14 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
             <div>
               <div className="flex items-center space-x-2">
                 <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
-                  Xray 节点双维连通性测活
+                  Xray 节点连通性诊断
                 </h3>
                 <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-400 border border-slate-200 dark:border-slate-700">
                   :{listenPort}
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {serverItem.server.name}
+                服务器出网能力与本地网络直连双向检测 · {serverItem.server.name}
               </p>
             </div>
           </div>
@@ -229,13 +229,13 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
               onClick={runAllProbes}
               disabled={serverProbeLoading || browserProbeLoading}
               className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-sm"
-              title="重新发起双维测活"
+              title="重新测试节点"
             >
               <RotateCw
                 size={13}
                 className={serverProbeLoading || browserProbeLoading ? 'animate-spin text-sky-500 dark:text-sky-400' : ''}
               />
-              <span>重新测活</span>
+              <span>重新测试</span>
             </button>
             <button
               onClick={onClose}
@@ -249,7 +249,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
         {/* Target Selector & Info Strip */}
         <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/20 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center space-x-2 min-w-0">
-            <span className="text-slate-600 dark:text-slate-400 font-semibold shrink-0">本地探测目标:</span>
+            <span className="text-slate-600 dark:text-slate-400 font-semibold shrink-0">本地测试目标:</span>
             {targets.length > 1 ? (
               <div className="flex items-center space-x-1 overflow-x-auto py-0.5">
                 {targets.map((t) => (
@@ -295,35 +295,35 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                   <div className="flex items-center space-x-2">
                     <ServerIcon size={15} className="text-sky-500" />
                     <span className="text-xs font-bold text-slate-900 dark:text-slate-200">
-                      服务端端到端代理拨测
+                      节点代理出网测试 (翻墙能力)
                     </span>
                   </div>
                   {serverProbeLoading ? (
                     <span className="inline-flex items-center space-x-1 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                       <Loader2 size={12} className="animate-spin text-sky-500" />
-                      <span>抓取测试中...</span>
+                      <span>正在测试出网...</span>
                     </span>
                   ) : serverProbeResult?.success ? (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-slate-700 shadow-xs">
                       <CheckCircle2 size={12} className="text-emerald-500" />
-                      <span>代理完全可用</span>
+                      <span>出网正常 (代理可用)</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-rose-50 dark:bg-slate-800 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-slate-700 shadow-xs">
                       <XCircle size={12} className="text-rose-500" />
-                      <span>代理拨测失败</span>
+                      <span>出网失败 (代理异常)</span>
                     </span>
                   )}
                 </div>
 
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 mb-3">
-                  模拟客户端向 Xray 建立 Reality TLS 握手及 VLESS 隧道，抓取 Cloudflare 204 测试页。
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 mb-3 leading-relaxed">
+                  由 VPS 模拟客户端建立 VLESS 代理连接并抓取外网测试页，验证节点是否具备真正的翻墙出网能力。
                 </p>
 
                 {/* Metrics */}
                 <div className="grid grid-cols-2 gap-2 mb-3">
                   <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 rounded-lg p-2.5 shadow-xs">
-                    <div className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">Reality TLS 握手</div>
+                    <div className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">TLS 握手耗时</div>
                     <div className="text-sm font-bold font-mono text-slate-900 dark:text-slate-200 mt-0.5">
                       {serverProbeLoading ? (
                         '--'
@@ -338,7 +338,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                   </div>
 
                   <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 rounded-lg p-2.5 shadow-xs">
-                    <div className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">全链路代理往返</div>
+                    <div className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">代理出网延迟</div>
                     <div className="text-sm font-bold font-mono text-slate-900 dark:text-slate-200 mt-0.5">
                       {serverProbeLoading ? (
                         '--'
@@ -363,7 +363,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
 
                 {serverProbeResult?.http_status && (
                   <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center justify-between px-2.5 py-1.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 mb-3 shadow-xs">
-                    <span>目标 HTTP 响应码:</span>
+                    <span>外网 HTTP 状态码:</span>
                     <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">
                       HTTP {serverProbeResult.http_status} No Content
                     </span>
@@ -373,10 +373,10 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
 
               {/* Server Diagnosis Detail */}
               <div className="p-3 rounded-lg text-xs leading-relaxed border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 shadow-xs">
-                <div className="font-semibold text-slate-900 dark:text-slate-200 text-[11px] mb-1">服务端拨测分析:</div>
+                <div className="font-semibold text-slate-900 dark:text-slate-200 text-[11px] mb-1">出网分析：</div>
                 <div className="text-[11px] text-slate-600 dark:text-slate-400">
                   {serverProbeLoading
-                    ? '正在发起 Reality TLS 握手与外网 HTTP 204 数据包...'
+                    ? '正在向目标端口发起连接并测试访问外网...'
                     : serverProbeResult?.diagnosis || serverProbeError || '暂无诊断数据'}
                 </div>
               </div>
@@ -389,40 +389,40 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                   <div className="flex items-center space-x-2">
                     <Laptop size={15} className="text-sky-500" />
                     <span className="text-xs font-bold text-slate-900 dark:text-slate-200">
-                      浏览器本地直连 RTT
+                      本地网络直连测试 (你的网络到节点)
                     </span>
                   </div>
                   {browserProbeLoading ? (
                     <span className="inline-flex items-center space-x-1 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                       <Loader2 size={12} className="animate-spin text-sky-500" />
-                      <span>本地探测中...</span>
+                      <span>正在测试直连...</span>
                     </span>
                   ) : browserProbeResult?.status === 'reachable' ? (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-slate-700 shadow-xs">
                       <CheckCircle2 size={12} className="text-emerald-500" />
-                      <span>本地直连通达</span>
+                      <span>直连通畅 (未被阻断)</span>
                     </span>
                   ) : browserProbeResult?.status === 'timeout' ? (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-rose-50 dark:bg-slate-800 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-slate-700 shadow-xs">
                       <XCircle size={12} className="text-rose-500" />
-                      <span>连接超时</span>
+                      <span>连接超时 (可能被阻断)</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shadow-xs">
                       <AlertTriangle size={12} className="text-slate-500" />
-                      <span>未就绪</span>
+                      <span>未测试</span>
                     </span>
                   )}
                 </div>
 
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 mb-3">
-                  通过您当前浏览器所在网络直接发起 TLS 握手探测，测量客户端到该 VPS 的实际 RTT。
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 mb-3 leading-relaxed">
+                  从你当前所在的设备直接向节点端口发起连接，测试你当下的网络或宽带是否阻断了该端口。
                 </p>
 
                 {/* Metrics */}
                 <div className="grid grid-cols-2 gap-2 mb-3">
                   <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 rounded-lg p-2.5 shadow-xs">
-                    <div className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">本地到 VPS RTT</div>
+                    <div className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">本地直连延迟</div>
                     <div className="text-sm font-bold font-mono text-slate-900 dark:text-slate-200 mt-0.5">
                       {browserProbeLoading ? (
                         '--'
@@ -447,21 +447,21 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                   </div>
 
                   <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 rounded-lg p-2.5 shadow-xs">
-                    <div className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">网络连通状态</div>
+                    <div className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">本地连接状态</div>
                     <div className="text-sm font-bold font-mono mt-0.5 truncate">
                       {browserProbeLoading ? (
                         '--'
                       ) : browserProbeResult?.status === 'reachable' ? (
-                        <span className="text-emerald-600 dark:text-emerald-400 font-bold">握手正常</span>
+                        <span className="text-emerald-600 dark:text-emerald-400 font-bold">连接通畅</span>
                       ) : (
-                        <span className="text-rose-600 dark:text-rose-400 font-bold">无响应 / 阻断</span>
+                        <span className="text-rose-600 dark:text-rose-400 font-bold">无响应 / 超时</span>
                       )}
                     </div>
                   </div>
                 </div>
 
                 <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center justify-between px-2.5 py-1.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 mb-3 truncate shadow-xs">
-                  <span>探测端点:</span>
+                  <span>测试地址:</span>
                   <span className="font-mono text-slate-800 dark:text-slate-300 font-semibold truncate" title={`${selectedTargetHost}:${listenPort}`}>
                     {selectedTargetHost}:{listenPort}
                   </span>
@@ -470,10 +470,10 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
 
               {/* Browser Diagnosis Detail */}
               <div className="p-3 rounded-lg text-xs leading-relaxed border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 shadow-xs">
-                <div className="font-semibold text-slate-900 dark:text-slate-200 text-[11px] mb-1">本地直连分析:</div>
+                <div className="font-semibold text-slate-900 dark:text-slate-200 text-[11px] mb-1">直连分析：</div>
                 <div className="text-[11px] text-slate-600 dark:text-slate-400">
                   {browserProbeLoading
-                    ? '正在从本地网络向目标端口建立 TLS 探针...'
+                    ? '正在从本地网络向目标端口建立连接测试...'
                     : browserProbeResult?.diagnosis || '暂无诊断数据'}
                 </div>
               </div>
@@ -481,23 +481,43 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
           </div>
 
           {/* Comprehensive Synthesis Assessment Card */}
-          <div className="p-4 rounded-lg border border-slate-800 bg-slate-950/70 flex items-start space-x-3">
+          <div
+            className={`p-4 rounded-lg border flex items-start space-x-3 shadow-sm ${
+              synthesis.type === 'healthy'
+                ? 'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/90 dark:bg-slate-950/80'
+                : synthesis.type === 'local_blocked'
+                ? 'border-amber-200 dark:border-amber-900/60 bg-amber-50/90 dark:bg-slate-950/80'
+                : synthesis.type === 'loading'
+                ? 'border-sky-200 dark:border-sky-900/60 bg-sky-50/90 dark:bg-slate-950/80'
+                : 'border-rose-200 dark:border-rose-900/60 bg-rose-50/90 dark:bg-slate-950/80'
+            }`}
+          >
             <div className="mt-0.5 shrink-0">
               {synthesis.type === 'healthy' ? (
-                <ShieldCheck size={18} className="text-emerald-400" />
+                <ShieldCheck size={20} className="text-emerald-600 dark:text-emerald-400" />
               ) : synthesis.type === 'local_blocked' ? (
-                <AlertTriangle size={18} className="text-amber-400" />
+                <AlertTriangle size={20} className="text-amber-600 dark:text-amber-400" />
               ) : synthesis.type === 'loading' ? (
-                <Loader2 size={18} className="animate-spin text-sky-400" />
+                <Loader2 size={20} className="animate-spin text-sky-500" />
               ) : (
-                <XCircle size={18} className="text-rose-400" />
+                <XCircle size={20} className="text-rose-600 dark:text-rose-400" />
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <h4 className="text-sm font-semibold text-white">
+              <h4
+                className={`text-sm font-bold ${
+                  synthesis.type === 'healthy'
+                    ? 'text-emerald-900 dark:text-emerald-400'
+                    : synthesis.type === 'local_blocked'
+                    ? 'text-amber-900 dark:text-amber-400'
+                    : synthesis.type === 'loading'
+                    ? 'text-sky-900 dark:text-sky-400'
+                    : 'text-rose-900 dark:text-rose-400'
+                }`}
+              >
                 {synthesis.title}
               </h4>
-              <p className="text-xs text-slate-400 leading-relaxed mt-1">
+              <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed mt-1">
                 {synthesis.desc}
               </p>
             </div>
@@ -505,21 +525,21 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 border-t border-slate-800/80 bg-slate-950/50 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="p-4 border-t border-slate-200 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/50 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center space-x-2">
             <button
               onClick={handleCopyReport}
-              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition flex items-center space-x-1.5 cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
             >
               {copiedReport ? (
                 <>
-                  <Check size={13} className="text-emerald-400" />
-                  <span className="text-emerald-400">报告已复制</span>
+                  <Check size={13} className="text-emerald-600 dark:text-emerald-400" />
+                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">报告已复制</span>
                 </>
               ) : (
                 <>
                   <Copy size={13} />
-                  <span>复制测试报告</span>
+                  <span>复制诊断报告</span>
                 </>
               )}
             </button>
@@ -530,9 +550,9 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                   onClose();
                   onOpenLogs(serverItem, 'xray');
                 }}
-                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 transition flex items-center space-x-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
               >
-                <FileText size={13} className="text-sky-400" />
+                <FileText size={13} className="text-sky-500" />
                 <span>服务日志</span>
               </button>
             )}

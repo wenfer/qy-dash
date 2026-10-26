@@ -460,7 +460,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 !isOnline
                   ? '宿主机离线 (Xray 服务不可达)'
                   : node.is_running
-                  ? `Xray [${formatNodeName(s.country_code, s.name)}] 运行中 (端口 :${node.listen_port}) - 点击快速测活`
+                  ? `Xray [${formatNodeName(s.country_code, s.name)}] 运行中 (端口 :${node.listen_port}) - 点击连通性测试`
                   : `Xray [${formatNodeName(s.country_code, s.name)}] 已停止 - 点击管理`
               }
             >

@@ -53,7 +53,7 @@ interface ServerTableProps {
   onCheckIPQuality?: (item: ServerWithStats) => void;
   /** @deprecated 见 ServerDrawer 的「端口连通性检测」 */
   onCheckPortConnectivity?: (item: ServerWithStats) => void;
-  /** @deprecated 见 ServerDrawer 的「节点测活」 */
+  /** @deprecated 见 ServerDrawer 的「连通性测试」 */
   onProbeXray?: (item: ServerWithStats) => void;
   /** @deprecated 见 ServerDrawer 的「日志」 */
   onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'deploy' | 'agent' | 'system') => void;
@@ -353,11 +353,11 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         </button>
                       )}
 
-                      {/* 扩展管理抽屉：日志 / 配置 / 分享 / 测活 / IP 质量 / 端口检测 */}
+                      {/* 扩展管理抽屉：日志 / 配置 / 分享 / 连通性测试 / IP 质量 / 端口检测 */}
                       <button
                         onClick={() => onOpenDrawer(item)}
                         className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                        title="更多操作（日志、配置、测活、IP 质量、升级 Agent）"
+                        title="更多操作（日志、配置、连通性测试、IP 质量、升级 Agent）"
                       >
                         <SlidersHorizontal size={14} />
                       </button>

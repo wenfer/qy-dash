@@ -275,7 +275,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between hover:border-slate-300 dark:hover:border-slate-700 transition">
                     <div className="flex items-center space-x-2.5">
                       <Zap size={16} className="text-sky-500 dark:text-sky-400 shrink-0" />
-                      <div className="text-xs font-medium text-slate-800 dark:text-white">Xray 节点连通性测活</div>
+                      <div className="text-xs font-medium text-slate-800 dark:text-white">Xray 节点连通性测试</div>
                     </div>
                     <button
                       onClick={() => {
@@ -284,7 +284,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       }}
                       className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-sm"
                     >
-                      开始测活
+                      开始测试
                     </button>
                   </div>
                 )}
@@ -506,10 +506,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                           onProbeXray(item);
                         }}
                         className="px-3 py-1.5 rounded-md bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60 border border-sky-200 dark:border-sky-800/50 text-xs font-medium text-sky-700 dark:text-sky-300 transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
-                        title="测试 VLESS-Reality 代理全链路与本地直连延迟"
+                        title="测试 VLESS-Reality 节点代理出网与本地直连延迟"
                       >
                         <Zap size={12} className="text-sky-500 dark:text-sky-400" />
-                        <span>节点测活</span>
+                        <span>连通性测试</span>
                       </button>
                     )}
 

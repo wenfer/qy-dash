@@ -288,7 +288,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                           title="测试当前节点代理连通性与本地直连延迟"
                         >
                           <Zap size={12} className="text-sky-500 dark:text-sky-400" />
-                          <span>节点测活</span>
+                          <span>连通性测试</span>
                         </button>
                       )}
                       {onModifyXray && (
