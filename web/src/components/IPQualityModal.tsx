@@ -134,8 +134,8 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   {serverItem.server.name}
                 </span>
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5 font-mono">
-                目标主机: {serverItem.server.host}
+              <p className="text-xs text-slate-400 mt-0.5">
+                目标主机: <span className="font-mono">{serverItem.server.host}</span>
               </p>
             </div>
           </div>
@@ -166,13 +166,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
           {result && (
             <>
               {/* Songzhong Hero Banner */}
-              <div
-                className={`p-4 rounded-lg border flex items-start space-x-3.5 ${
-                  result.is_songzhong
-                    ? 'bg-rose-950/20 border-rose-800/40 text-rose-200'
-                    : 'bg-emerald-950/20 border-emerald-800/40 text-emerald-200'
-                }`}
-              >
+              <div className="p-4 rounded-lg border border-slate-800 bg-slate-950/60 flex items-start space-x-3.5">
                 <div className="mt-0.5 shrink-0">
                   {result.is_songzhong ? (
                     <AlertTriangle size={20} className="text-rose-400" />
@@ -182,16 +176,10 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-semibold text-sm">
+                    <span className={`font-semibold text-sm ${result.is_songzhong ? 'text-rose-400' : 'text-emerald-400'}`}>
                       {result.is_songzhong ? '该 IP 已被 Google 判定送中' : '未被送中 (正常)'}
                     </span>
-                    <span
-                      className={`text-[11px] font-mono px-2 py-0.5 rounded-md font-medium border ${
-                        result.is_songzhong
-                          ? 'bg-rose-900/40 border-rose-700/60 text-rose-300'
-                          : 'bg-emerald-900/40 border-emerald-700/60 text-emerald-300'
-                      }`}
-                    >
+                    <span className="text-[11px] font-mono px-2 py-0.5 rounded-md font-medium border bg-slate-900 border-slate-800 text-slate-300">
                       Google 定位: {result.google_region || '未知'}
                     </span>
                   </div>
@@ -200,7 +188,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   </p>
 
                   {result.is_songzhong && (
-                    <div className="mt-3 pt-2.5 border-t border-rose-900/40 flex flex-wrap items-center gap-2">
+                    <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex flex-wrap items-center gap-2">
                       <button
                         onClick={handleTriggerShield}
                         disabled={shieldBusy}

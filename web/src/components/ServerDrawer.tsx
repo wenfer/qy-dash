@@ -375,7 +375,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer shrink-0 disabled:opacity-50 flex items-center gap-1.5 ${
                         shieldStatus?.enabled
                           ? 'bg-slate-800 hover:bg-slate-700 text-rose-300 hover:text-rose-200 border border-slate-700'
-                          : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                          : 'bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700'
                       }`}
                     >
                       {shieldLoading ? (

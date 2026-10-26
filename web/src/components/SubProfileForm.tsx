@@ -413,7 +413,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose
               )}
 
               {groups.length === 0 && (
-                <div className="text-center py-10 bg-slate-950/30 border border-dashed border-slate-800 rounded-xl">
+                <div className="text-center py-10 bg-slate-950/30 border border-dashed border-slate-800 rounded-lg">
                   <p className="text-xs text-amber-400/90">
                     未配置策略组。不配置时将默认采用系统内置方案（手动主组 + 自动测速组）。
                   </p>
@@ -822,7 +822,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({ profile, onClose
           {activeTab === 'providers' && (
             <div className="space-y-2.5">
               {providers.length === 0 && (
-                <div className="text-center py-10 bg-slate-950/30 border border-dashed border-slate-800 rounded-xl">
+                <div className="text-center py-10 bg-slate-950/30 border border-dashed border-slate-800 rounded-lg">
                   <p className="text-xs text-slate-500">
                     暂未添加规则集。规则集用于在分流规则中使用 RULE-SET 引用远端订阅规则。
                   </p>
