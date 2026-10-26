@@ -109,15 +109,6 @@ func (c *Client) ValidateToken(ctx context.Context) (bool, error) {
 	return true, nil
 }
 
-// ListZones returns the list of zones accessible with this token
-func (c *Client) ListZones(ctx context.Context) ([]cf.Zone, error) {
-	zones, err := c.api.ListZones(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("查询 Zone 列表失败: %w", err)
-	}
-	return zones, nil
-}
-
 // ResolveZoneID attempts multiple strategies to resolve the Zone ID and Zone Name for a given domain:
 // 1. If explicitZoneID is provided, verify it directly via DNS access / Zone details.
 // 2. Direct lookup: ZoneIDByName(domain).
@@ -404,16 +395,6 @@ func IsRateLimited(err error) bool {
 	if err != nil {
 		msg := strings.ToLower(err.Error())
 		return strings.Contains(msg, "429") || strings.Contains(msg, "rate limit")
-	}
-	return false
-}
-
-// IsAuthError 判断错误是否为鉴权/权限问题（401/403）。
-// 这类错误重试无意义，应尽早暴露给用户而不是反复消耗巡检次数。
-func IsAuthError(err error) bool {
-	var apiErr *cf.Error
-	if errors.As(err, &apiErr) {
-		return apiErr.StatusCode == http.StatusUnauthorized || apiErr.StatusCode == http.StatusForbidden
 	}
 	return false
 }

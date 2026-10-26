@@ -1,5 +1,4 @@
 import {
-  ServerWithStats,
   XrayProbeResult,
   BrowserProbeResult,
   XrayNode,

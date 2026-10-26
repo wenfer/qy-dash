@@ -16,17 +16,11 @@ import {
   Trash2,
   ArrowUpCircle,
   Edit2,
-  Server as ServerIcon,
-  Cpu,
-  Layers,
   HardDrive,
-  Copy,
-  Check,
   FileText,
   Zap,
   SlidersHorizontal,
   WifiOff,
-  Clock,
   Loader2,
   Power,
   AlertTriangle,
@@ -76,7 +70,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   onEdit,
   onDelete,
 }) => {
-  const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
   const [cleaningDisk, setCleaningDisk] = React.useState(false);
   const [cleanFeedback, setCleanFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
   const [shieldStatus, setShieldStatus] = React.useState<LocationShieldStatus | null>(null);
@@ -116,12 +109,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   const isOnline = isServerOnline(s, stats);
   const lastReport = getLastReportInfo(s, stats);
   const canUpgrade = isAgentUpgradable(APP_VERSION, stats?.agent_version);
-
-  const handleCopy = (key: string, text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey(null), 2000);
-  };
 
   const handleCleanDisk = async () => {
     if (!item || cleaningDisk) return;

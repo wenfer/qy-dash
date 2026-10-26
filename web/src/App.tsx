@@ -515,16 +515,10 @@ export const App: React.FC = () => {
                 key={item.server.id}
                 item={item}
                 onDeploy={modals.openDeployModal}
-                onShowQR={modals.openQrModal}
                 onEdit={modals.openServerModal}
                 onDelete={handleDelete}
                 onOpenTTY={modals.openTerminalModal}
-                onToggleXray={handleToggleXray}
-                onUninstallXray={handleUninstallXray}
-                onManageXrayConfig={modals.openXrayConfigModal}
                 onUpgradeAgent={handleUpgradeAgent}
-                onCheckIPQuality={modals.openIpQualityModal}
-                onCheckPortConnectivity={modals.openPortCheckModal}
                 onProbeXray={modals.openProbeModal}
                 onOpenLogs={modals.openLogModal}
                 onOpenDrawer={modals.openDrawer}
@@ -536,18 +530,10 @@ export const App: React.FC = () => {
           <ServerTable
             items={filteredServers}
             onDeploy={modals.openDeployModal}
-            onShowQR={modals.openQrModal}
-            onEdit={modals.openServerModal}
             onDelete={handleDelete}
             onOpenTTY={modals.openTerminalModal}
             onToggleXray={handleToggleXray}
-            onUninstallXray={handleUninstallXray}
-            onManageXrayConfig={modals.openXrayConfigModal}
             onUpgradeAgent={handleUpgradeAgent}
-            onCheckIPQuality={modals.openIpQualityModal}
-            onCheckPortConnectivity={modals.openPortCheckModal}
-            onProbeXray={modals.openProbeModal}
-            onOpenLogs={modals.openLogModal}
             onOpenDrawer={modals.openDrawer}
             purgingId={purgingId}
           />

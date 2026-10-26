@@ -7,8 +7,6 @@ import {
   ChevronUp,
   Copy,
   Download,
-  FileCode,
-  FileText,
   Filter,
   HelpCircle,
   Layers,

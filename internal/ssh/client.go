@@ -1,11 +1,9 @@
 package ssh
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"fmt"
-	"io"
 	"net"
 	"strconv"
 	"sync"
@@ -137,41 +135,4 @@ func (c *Client) RunContext(ctx context.Context, cmd string) (string, string, er
 		}
 		return stdoutBuf.String(), stderrBuf.String(), fmt.Errorf("远程命令被取消: %w", ctx.Err())
 	}
-}
-
-// RunStream executes a command and streams output line by line through callbacks
-func (c *Client) RunStream(cmd string, onStdout func(line string), onStderr func(line string)) error {
-	session, err := c.client.NewSession()
-	if err != nil {
-		return fmt.Errorf("创建 SSH Session 失败: %w", err)
-	}
-	defer session.Close()
-
-	stdoutPipe, err := session.StdoutPipe()
-	if err != nil {
-		return fmt.Errorf("绑定 StdoutPipe 失败: %w", err)
-	}
-
-	stderrPipe, err := session.StderrPipe()
-	if err != nil {
-		return fmt.Errorf("绑定 StderrPipe 失败: %w", err)
-	}
-
-	if err := session.Start(cmd); err != nil {
-		return fmt.Errorf("执行远程命令启动失败: %w", err)
-	}
-
-	streamReader := func(r io.Reader, handler func(string)) {
-		scanner := bufio.NewScanner(r)
-		for scanner.Scan() {
-			if handler != nil {
-				handler(scanner.Text())
-			}
-		}
-	}
-
-	go streamReader(stderrPipe, onStderr)
-	streamReader(stdoutPipe, onStdout)
-
-	return session.Wait()
 }

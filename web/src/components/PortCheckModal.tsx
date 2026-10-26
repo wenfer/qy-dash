@@ -8,10 +8,7 @@ import {
   XCircle,
   Clock,
   Layers,
-  ArrowRight,
   Server as ServerIcon,
-  Globe,
-  Tag,
 } from 'lucide-react';
 import { ServerWithStats, ConnectivityCheckResponse, PortCheckResult } from '../types';
 import { checkServerConnectivity, checkNetworkConnectivity } from '../utils/api';

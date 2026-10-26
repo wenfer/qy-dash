@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowDownUp,
@@ -14,10 +14,8 @@ import {
   Trash2,
   Upload,
   X,
-  Zap,
 } from 'lucide-react';
 import {
-  createSubOutput,
   deleteSubProfile,
   deleteSubRule,
   getSubOutputs,
@@ -26,7 +24,6 @@ import {
   getSubSources,
   previewSubOutput,
   previewSubSource,
-  updateSubOutput,
 } from '../utils/api';
 import type {
   ConversionRule,
@@ -87,7 +84,6 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
 
   const [importExportOpen, setImportExportOpen] = useState(false);
   const [importExportTab, setImportExportTab] = useState<'import' | 'export'>('import');
-  const [exportScope, setExportScope] = useState<'all' | 'rules' | 'profiles'>('all');
   const [exportedId, setExportedId] = useState<string | null>(null);
 
   const handleExportSingleRule = async (rule: ConversionRule) => {
@@ -743,7 +739,6 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
           rules={rules}
           profiles={profiles}
           initialTab={importExportTab}
-          initialExportScope={exportScope}
         />
       )}
     </>

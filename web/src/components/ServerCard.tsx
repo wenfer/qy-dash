@@ -37,16 +37,10 @@ import {
 interface ServerCardProps {
   item: ServerWithStats;
   onDeploy: (item: ServerWithStats) => void;
-  onShowQR: (item: ServerWithStats) => void;
   onEdit: (item: ServerWithStats) => void;
   onDelete: (item: ServerWithStats) => void;
   onOpenTTY: (item: ServerWithStats) => void;
-  onToggleXray: (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => void;
-  onUninstallXray: (item: ServerWithStats) => void;
-  onManageXrayConfig: (item: ServerWithStats) => void;
   onUpgradeAgent: (item: ServerWithStats) => void;
-  onCheckIPQuality?: (item: ServerWithStats) => void;
-  onCheckPortConnectivity?: (item: ServerWithStats) => void;
   onProbeXray?: (item: ServerWithStats) => void;
   onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'deploy' | 'agent' | 'system') => void;
   onOpenDrawer: (item: ServerWithStats) => void;
@@ -57,16 +51,10 @@ interface ServerCardProps {
 export const ServerCard: React.FC<ServerCardProps> = ({
   item,
   onDeploy,
-  onShowQR,
   onEdit,
   onDelete,
   onOpenTTY,
-  onToggleXray,
-  onUninstallXray,
-  onManageXrayConfig,
   onUpgradeAgent,
-  onCheckIPQuality,
-  onCheckPortConnectivity,
   onProbeXray,
   onOpenLogs,
   onOpenDrawer,

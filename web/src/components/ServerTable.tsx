@@ -38,42 +38,15 @@ interface ServerTableProps {
   onOpenDrawer: (item: ServerWithStats) => void;
   /** serverID currently being torn down; its delete button shows a spinner. */
   purgingId?: string | null;
-
-  // 以下操作已收敛进「扩展管理抽屉」(ServerDrawer)，表格行不再重复入口。
-  // prop 保留是为了不改动 App.tsx 的传参；实现迁移完成前不要删除。
-  /** @deprecated 见 ServerDrawer 的「分享扫码」 */
-  onShowQR: (item: ServerWithStats) => void;
-  /** @deprecated 见 ServerDrawer 的「编辑主机」 */
-  onEdit: (item: ServerWithStats) => void;
-  /** @deprecated 见 ServerDrawer 的「卸载 Xray」 */
-  onUninstallXray: (item: ServerWithStats) => void;
-  /** @deprecated 见 ServerDrawer 的「查看配置」 */
-  onManageXrayConfig: (item: ServerWithStats) => void;
-  /** @deprecated 见 ServerDrawer 的「IP 质量检测」 */
-  onCheckIPQuality?: (item: ServerWithStats) => void;
-  /** @deprecated 见 ServerDrawer 的「端口连通性检测」 */
-  onCheckPortConnectivity?: (item: ServerWithStats) => void;
-  /** @deprecated 见 ServerDrawer 的「连通性测试」 */
-  onProbeXray?: (item: ServerWithStats) => void;
-  /** @deprecated 见 ServerDrawer 的「日志」 */
-  onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'deploy' | 'agent' | 'system') => void;
 }
 
 export const ServerTable: React.FC<ServerTableProps> = ({
   items,
   onDeploy,
-  onShowQR,
-  onEdit,
   onDelete,
   onOpenTTY,
   onToggleXray,
-  onUninstallXray,
-  onManageXrayConfig,
   onUpgradeAgent,
-  onCheckIPQuality,
-  onCheckPortConnectivity,
-  onProbeXray,
-  onOpenLogs,
   onOpenDrawer,
   purgingId,
 }) => {

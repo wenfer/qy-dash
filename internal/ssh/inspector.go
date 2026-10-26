@@ -5,8 +5,6 @@ import (
 	"net"
 	"strings"
 	"time"
-
-	"qy-xray/internal/model"
 )
 
 // SystemInfo represents inspected hardware & OS specs
@@ -172,15 +170,4 @@ func PingLatency(host string, port int, timeout time.Duration) (int64, error) {
 	}
 	defer conn.Close()
 	return time.Since(start).Milliseconds(), nil
-}
-
-// InferNetworkType automatically recommends a NetworkType based on system inspection
-func InferNetworkType(info *SystemInfo) model.NetworkType {
-	if info.HasIPv4 && info.HasIPv6 {
-		return model.NetworkTypeDualStack
-	}
-	if info.HasIPv6 && !info.HasIPv4 {
-		return model.NetworkTypeIPv6Only
-	}
-	return model.NetworkTypeIPv4Only
 }

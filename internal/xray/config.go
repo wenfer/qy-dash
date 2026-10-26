@@ -98,16 +98,6 @@ var RecommendedSNIList = []string{
 	"www.lenovo.com",
 }
 
-// IsRecommendedSNI reports whether the given domain is in the curated list.
-func IsRecommendedSNI(domain string) bool {
-	for _, d := range RecommendedSNIList {
-		if d == domain {
-			return true
-		}
-	}
-	return false
-}
-
 // GenerateRealityConfig creates an Xray server JSON configuration for VLESS-Reality
 func GenerateRealityConfig(port int, uuid string, destSNI string, privateKey string, shortID string) (string, error) {
 	if destSNI == "" {
