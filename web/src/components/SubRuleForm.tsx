@@ -164,6 +164,24 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                   placeholder="香港,日本,美国"
                   className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
                 />
+                <div className="flex flex-wrap items-center gap-1 pt-1 text-[10px]">
+                  <span className="text-slate-400">快速填入:</span>
+                  {['香港', '日本', '美国', '新加坡', '台湾', '韩国', '专线'].map((kw) => (
+                    <button
+                      key={kw}
+                      type="button"
+                      onClick={() => {
+                        const cur = includeKeywords.split(',').map((s) => s.trim()).filter(Boolean);
+                        if (!cur.includes(kw)) {
+                          setIncludeKeywords([...cur, kw].join(','));
+                        }
+                      }}
+                      className="px-1.5 py-0.2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-300 transition cursor-pointer"
+                    >
+                      + {kw}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -176,6 +194,24 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                   placeholder="过期,官网,剩余,流量"
                   className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
                 />
+                <div className="flex flex-wrap items-center gap-1 pt-1 text-[10px]">
+                  <span className="text-slate-400">快速填入:</span>
+                  {['过期', '官网', '剩余', '流量', '游戏', '体验', '重置'].map((kw) => (
+                    <button
+                      key={kw}
+                      type="button"
+                      onClick={() => {
+                        const cur = excludeKeywords.split(',').map((s) => s.trim()).filter(Boolean);
+                        if (!cur.includes(kw)) {
+                          setExcludeKeywords([...cur, kw].join(','));
+                        }
+                      }}
+                      className="px-1.5 py-0.2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
+                    >
+                      + {kw}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
