@@ -27,7 +27,7 @@ import {
   WifiOff,
   Clock,
 } from 'lucide-react';
-import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName } from '../utils/format';
+import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
 
 interface ServerDrawerProps {
@@ -134,7 +134,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               <p className="text-xs text-slate-400 mt-1 font-mono truncate flex items-center gap-1.5">
                 <span>{s.host}</span>
                 <span>&bull;</span>
-                <span>架构: {stats?.arch || 'Linux'}</span>
+                <span title={stats?.os || 'Linux'}>{formatOS(stats?.os)}{stats?.arch ? ` (${formatArch(stats.arch)})` : ''}</span>
                 <span>&bull;</span>
                 <span title={`完整时间: ${lastReport.full}`}>最后上报: {lastReport.relative}</span>
               </p>

@@ -102,25 +102,38 @@ export function formatOS(os?: string): string {
 
   // 去掉括号代号与发行版后缀噪声，如 "(bookworm)" "(Blue Onyx)" "(Workstation Edition)"
   s = s.replace(/\s*\(.*\)\s*$/g, '').trim();
-  // Debian 系名字里冗长的 GNU/Linux 后缀
-  s = s.replace(/\s*GNU\/Linux\s*$/i, '').trim();
-  // "Linux" 结尾的发行版名（CentOS Linux / Rocky Linux）在提取版本号后再剥掉，
-  // 否则 "CentOS Linux 7" 会因词尾多一个词而匹配不到版本号
+  // 去除行内冗余的 GNU/Linux 与 release 噪声
+  s = s.replace(/\s*GNU\/Linux\b/gi, '').trim();
+  s = s.replace(/\s*release\b/gi, '').trim();
   if (!s) return 'Linux';
 
-  // 抽取版本号：允许行尾残留 LTS/ED/等后缀标识，
-  // 如 "Ubuntu 22.04.3 LTS" 必须能取到 22.04.3，否则版本号会整个丢失。
+  // 常见特殊多词发行版优先收敛
+  if (/^Red\s*Hat/i.test(s)) {
+    const ver = s.match(/[vV]?([0-9][0-9.]*)/)?.[1] || '';
+    return ver ? `RHEL ${ver.split('.')[0]}` : 'RHEL';
+  }
+  if (/^Amazon\s*Linux/i.test(s)) {
+    const ver = s.match(/[vV]?([0-9][0-9.]*)/)?.[1] || '';
+    return ver ? `Amazon ${ver.split('.')[0]}` : 'Amazon';
+  }
+  if (/^Oracle\s*Linux/i.test(s)) {
+    const ver = s.match(/[vV]?([0-9][0-9.]*)/)?.[1] || '';
+    return ver ? `Oracle ${ver.split('.')[0]}` : 'Oracle';
+  }
+  if (/^CentOS\s*Stream/i.test(s)) {
+    const ver = s.match(/[vV]?([0-9][0-9.]*)/)?.[1] || '';
+    return ver ? `CentOS ${ver.split('.')[0]}` : 'CentOS';
+  }
+
+  // 抽取版本号：允许行尾残留 LTS/ED 等后缀
   const m = s.match(/^(.*?)[\s]+[vV]?([0-9][0-9.]*)\b/);
   let name = m ? m[1].trim() : s;
-  const ver = m ? m[2] : '';
+  let ver = m ? m[2] : '';
 
-  // 从名字里取短标识。
-  // "CentOS Linux" → "CentOS"、"Rocky Linux" → "Rocky"；
-  // "Linux Mint" → "Mint"（Linux 在前时反而是被修饰的噪声词，要取后一个词）。
+  // 从名字里取短标识，剥离结尾的 Linux 冗余词
   name = name.replace(/\s+Linux$/i, '').trim();
   let short: string;
   if (/^Linux\b/i.test(name)) {
-    // "Linux Mint" 这种前缀式，去掉开头的 Linux 再取词
     const rest = name.replace(/^Linux\s+/i, '').trim();
     short = rest.match(/^([A-Za-z][A-Za-z0-9]*)/)?.[1] ?? 'Linux';
   } else {
@@ -128,22 +141,43 @@ export function formatOS(os?: string): string {
   }
   if (!short) short = 'Linux';
 
+  // 常见主流系统版本号规格收敛：
+  // Ubuntu: 22.04.4 -> 22.04
+  if (/^Ubuntu$/i.test(short) && ver) {
+    const parts = ver.split('.');
+    if (parts.length >= 2) ver = `${parts[0]}.${parts[1]}`;
+  }
+  // Debian: 12.5 -> 12
+  if (/^Debian$/i.test(short) && ver) {
+    ver = ver.split('.')[0];
+  }
+  // Alpine: 3.19.1 -> 3.19
+  if (/^Alpine$/i.test(short) && ver) {
+    const parts = ver.split('.');
+    if (parts.length >= 2) ver = `${parts[0]}.${parts[1]}`;
+  }
+
   return ver ? `${short} ${ver}` : short;
 }
 
-/** 架构收敛为短标签：amd64 → x64，arm64 → arm。 */
+/** 架构收敛为短标签：amd64/x86_64 → x64，arm64/aarch64 → arm64。 */
 export function formatArch(arch?: string): string {
-  switch (arch) {
+  switch (arch?.toLowerCase()) {
     case 'amd64':
+    case 'x86_64':
       return 'x64';
     case 'arm64':
-      return 'arm';
+    case 'aarch64':
+      return 'arm64';
     case '386':
+    case 'i386':
+    case 'x86':
       return 'x86';
     case 'arm':
+    case 'armv7l':
       return 'armv7';
     default:
-      return arch || '-';
+      return arch || '';
   }
 }
 

@@ -11,6 +11,8 @@ import {
   isServerOnline,
   getLastReportInfo,
   formatNodeName,
+  formatOS,
+  formatArch,
 } from '../utils/format';
 import { flagWithFallback } from '../utils/geo';
 import {
@@ -290,8 +292,16 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
           {/* Hardware Specs & Uptime Row */}
           <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 mt-0.5 border-t border-slate-800/60">
-            <span className="truncate max-w-[180px]" title={stats?.cpu_model ? `${stats.cpu_model} (${stats.cpu_cores}C)` : stats?.os || 'Linux'}>
-              {stats?.os ? `${stats.os} (${stats.arch})` : 'Linux'} • {stats?.cpu_cores ? `${stats.cpu_cores}核` : ''}
+            <span
+              className="truncate min-w-0 flex-1 mr-2"
+              title={`${stats?.os || 'Linux'}${stats?.arch ? ` (${stats.arch})` : ''}${stats?.cpu_model ? ` | ${stats.cpu_model}` : ''}${stats?.cpu_cores ? ` (${stats.cpu_cores}C)` : ''}`}
+            >
+              {[
+                stats?.arch ? `${formatOS(stats?.os)} ${formatArch(stats?.arch)}` : formatOS(stats?.os),
+                stats?.cpu_cores ? `${stats.cpu_cores}核` : '',
+              ]
+                .filter(Boolean)
+                .join(' • ')}
             </span>
             <div className="flex items-center space-x-2 shrink-0">
               <span
