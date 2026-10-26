@@ -517,3 +517,22 @@ export interface CleanDiskResult {
 export const cleanServerDisk = (serverId: string): Promise<CleanDiskResult> => {
   return requestPostJson(`/api/v1/servers/${serverId}/clean-disk`, undefined, '执行磁盘清理失败');
 };
+
+export interface ServerPowerResult {
+  success: boolean;
+  action: 'reboot' | 'shutdown';
+  server_id: string;
+  message: string;
+}
+
+/** 控制远端 VPS 主机电源状态（重启 / 关机） */
+export const controlServerPower = (
+  serverId: string,
+  action: 'reboot' | 'shutdown'
+): Promise<ServerPowerResult> => {
+  return requestPostJson(
+    `/api/v1/servers/${serverId}/power`,
+    { action },
+    action === 'reboot' ? '发送重启指令失败' : '发送关机指令失败'
+  );
+};

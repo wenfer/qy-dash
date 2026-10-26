@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"strconv"
@@ -97,6 +98,12 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 	// Route: POST /api/v1/servers/:id/clean-disk
 	if len(parts) >= 2 && parts[1] == "clean-disk" {
 		s.handleServerCleanDisk(w, r, serverID)
+		return
+	}
+
+	// Route: POST /api/v1/servers/:id/power
+	if len(parts) >= 2 && parts[1] == "power" {
+		s.handleServerPower(w, r, serverID)
 		return
 	}
 
@@ -669,5 +676,85 @@ func (s *Server) handleServerLogs(w http.ResponseWriter, r *http.Request, server
 		"service":   serviceType,
 		"server_id": serverID,
 		"content":   logContent,
+	})
+}
+
+// handleServerPower handles POST /api/v1/servers/:id/power
+func (s *Server) handleServerPower(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	var req struct {
+		Action string `json:"action"` // "reboot" or "shutdown"
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "解析参数失败: "+err.Error())
+		return
+	}
+
+	action := strings.ToLower(strings.TrimSpace(req.Action))
+	if action == "poweroff" {
+		action = "shutdown"
+	}
+	if action != "reboot" && action != "shutdown" {
+		s.writeError(w, http.StatusBadRequest, "不支持的电源操作指令，仅支持: reboot, shutdown")
+		return
+	}
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "目标服务器不存在")
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+
+	agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, "无法建立与目标主机的执行通道: "+err.Error())
+		return
+	}
+
+	actionName := "重启"
+	var cmd string
+	if action == "reboot" {
+		actionName = "重启"
+		cmd = "sync; sh -c '(sleep 1 && ((command -v systemctl >/dev/null 2>&1 && systemctl reboot) || shutdown -r now || reboot)) >/dev/null 2>&1 &' 2>&1"
+	} else {
+		actionName = "关机"
+		cmd = "sync; sh -c '(sleep 1 && ((command -v systemctl >/dev/null 2>&1 && systemctl poweroff) || shutdown -h now || poweroff)) >/dev/null 2>&1 &' 2>&1"
+	}
+
+	var execErr error
+	if agentRunner != nil {
+		_, execErr = agentRunner(cmd)
+	} else if rawCred != "" {
+		client, dialErr := ssh.DialContext(ctx, srv, rawCred, 8*time.Second)
+		if dialErr != nil {
+			s.writeError(w, http.StatusBadGateway, "SSH 连接失败: "+dialErr.Error())
+			return
+		}
+		defer client.Close()
+		_, _, execErr = client.RunContext(ctx, cmd)
+	}
+
+	if execErr != nil {
+		errStr := strings.ToLower(execErr.Error())
+		if strings.Contains(errStr, "eof") || strings.Contains(errStr, "connection reset") || strings.Contains(errStr, "closed") {
+			log.Printf("[Power] Server %s (%s) connection disconnected during %s (expected): %v", srv.Name, srv.Host, action, execErr)
+		} else {
+			s.writeError(w, http.StatusInternalServerError, fmt.Sprintf("执行服务器%s失败: %v", actionName, execErr))
+			return
+		}
+	}
+
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"success":   true,
+		"action":    action,
+		"server_id": serverID,
+		"message":   fmt.Sprintf("服务器%s指令已成功发送，主机正在%s...", actionName, actionName),
 	})
 }

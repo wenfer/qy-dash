@@ -28,10 +28,12 @@ import {
   WifiOff,
   Clock,
   Loader2,
+  Power,
+  AlertTriangle,
 } from 'lucide-react';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
-import { cleanServerDisk, getServerLocationShield, setServerLocationShield, LocationShieldStatus } from '../utils/api';
+import { cleanServerDisk, getServerLocationShield, setServerLocationShield, LocationShieldStatus, controlServerPower } from '../utils/api';
 
 interface ServerDrawerProps {
   isOpen: boolean;
@@ -80,6 +82,9 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   const [shieldStatus, setShieldStatus] = React.useState<LocationShieldStatus | null>(null);
   const [shieldLoading, setShieldLoading] = React.useState(false);
   const [shieldFeedback, setShieldFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
+  const [powerLoading, setPowerLoading] = React.useState<'reboot' | 'shutdown' | null>(null);
+  const [powerFeedback, setPowerFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
+  const [powerConfirmAction, setPowerConfirmAction] = React.useState<'reboot' | 'shutdown' | null>(null);
 
   useEffect(() => {
     if (isOpen && item?.server.id) {
@@ -89,6 +94,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     } else {
       setShieldStatus(null);
       setShieldFeedback(null);
+      setPowerFeedback(null);
+      setPowerConfirmAction(null);
     }
   }, [isOpen, item?.server.id]);
 
@@ -154,6 +161,30 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
       setTimeout(() => setShieldFeedback(null), 6000);
     } finally {
       setShieldLoading(false);
+    }
+  };
+
+  const handleExecutePower = async (action: 'reboot' | 'shutdown') => {
+    if (!item?.server.id || powerLoading) return;
+    setPowerLoading(action);
+    setPowerFeedback(null);
+    setPowerConfirmAction(null);
+    try {
+      const res = await controlServerPower(item.server.id, action);
+      setPowerFeedback({
+        text: res.message || (action === 'reboot' ? '重启指令已发送，主机正在重启...' : '关机指令已发送，主机正在关闭...'),
+        isError: false,
+      });
+      onRefresh?.();
+      setTimeout(() => setPowerFeedback(null), 8000);
+    } catch (err: any) {
+      setPowerFeedback({
+        text: err.message || (action === 'reboot' ? '重启指令发送失败' : '关机指令发送失败'),
+        isError: true,
+      });
+      setTimeout(() => setPowerFeedback(null), 8000);
+    } finally {
+      setPowerLoading(null);
     }
   };
 
@@ -617,8 +648,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
             </div>
 
             {/* 3. Agent Maintenance & Host Controls */}
-            <div>
-              <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
+            <div className="space-y-2.5">
+              <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 探针维护与系统管理
               </div>
               <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
@@ -673,6 +704,117 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </button>
                   )}
                 </div>
+              </div>
+
+              {/* Host Power Management (Reboot & Shutdown) */}
+              <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-col space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-xs font-medium text-slate-900 dark:text-white flex items-center space-x-1.5">
+                      <Power size={13} className="text-slate-500 dark:text-slate-400" />
+                      <span>主机电源管理</span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      向操作系统下发内核级安全重启或关机指令
+                    </div>
+                  </div>
+                  <div className="flex items-center space-x-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={powerLoading !== null || !isOnline}
+                      onClick={() => setPowerConfirmAction('reboot')}
+                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/30 text-xs font-medium text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer disabled:opacity-50 shadow-sm"
+                      title={!isOnline ? '主机已离线，无法下发电源指令' : '向系统下发重启指令 (reboot)'}
+                    >
+                      <RotateCw size={12} className={powerLoading === 'reboot' ? 'animate-spin' : ''} />
+                      <span>重启主机</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={powerLoading !== null || !isOnline}
+                      onClick={() => setPowerConfirmAction('shutdown')}
+                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-medium text-rose-700 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer disabled:opacity-50 shadow-sm"
+                      title={!isOnline ? '主机已离线，无法下发电源指令' : '向系统下发关机指令 (poweroff)'}
+                    >
+                      <Power size={12} className={powerLoading === 'shutdown' ? 'animate-spin' : ''} />
+                      <span>安全关机</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Inline Confirmation Card */}
+                {powerConfirmAction && (
+                  <div className="p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs space-y-2">
+                    <div className="flex items-start space-x-2">
+                      <AlertTriangle
+                        size={14}
+                        className={
+                          powerConfirmAction === 'reboot'
+                            ? 'text-amber-600 dark:text-amber-400 mt-0.5 shrink-0'
+                            : 'text-rose-600 dark:text-rose-400 mt-0.5 shrink-0'
+                        }
+                      />
+                      <div className="flex-1 text-slate-700 dark:text-slate-300 leading-snug">
+                        {powerConfirmAction === 'reboot' ? (
+                          <>
+                            确定要<span className="font-semibold text-amber-700 dark:text-amber-400">重启</span>主机「{s.name}」吗？
+                            <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                              重启过程中网络通信、SSH 以及 Xray 节点服务将短暂中断。
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            确定要<span className="font-semibold text-rose-700 dark:text-rose-400">关闭</span>主机「{s.name}」吗？
+                            <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                              关机后系统将完全下电停止运行，可能需要前往云服务商控制台手动开机。
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex justify-end space-x-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setPowerConfirmAction(null)}
+                        className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-medium transition cursor-pointer"
+                      >
+                        取消
+                      </button>
+                      <button
+                        type="button"
+                        disabled={powerLoading !== null}
+                        onClick={() => handleExecutePower(powerConfirmAction)}
+                        className={`px-3 py-1 rounded-md text-[11px] font-medium text-white transition cursor-pointer flex items-center space-x-1 shadow-sm ${
+                          powerConfirmAction === 'reboot'
+                            ? 'bg-amber-600 hover:bg-amber-500'
+                            : 'bg-rose-600 hover:bg-rose-500'
+                        }`}
+                      >
+                        {powerLoading ? (
+                          <>
+                            <Loader2 size={11} className="animate-spin" />
+                            <span>下发中...</span>
+                          </>
+                        ) : (
+                          <span>确认{powerConfirmAction === 'reboot' ? '重启' : '关机'}</span>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Feedback Notification */}
+                {powerFeedback && (
+                  <div
+                    className={`text-[11px] px-2.5 py-1.5 rounded border ${
+                      powerFeedback.isError
+                        ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60'
+                        : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                    }`}
+                  >
+                    {powerFeedback.text}
+                  </div>
+                )}
               </div>
             </div>
           </div>
