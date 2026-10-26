@@ -82,19 +82,22 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
       }`}
     >
       {/* 卡片头部（折叠摘要） */}
-      <div className="flex items-center justify-between px-3.5 py-2.5 gap-2 select-none">
+      <div className="flex items-center justify-between px-3.5 py-2.5 gap-2 select-none min-h-[42px]">
         <div
-          className="flex items-center space-x-2.5 min-w-0 flex-1 cursor-pointer"
+          className="flex items-center space-x-2 min-w-0 flex-1 cursor-pointer overflow-hidden"
           onClick={() => onToggleExpand(i)}
         >
-          <span className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition">
+          <span className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition shrink-0">
             {isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
           </span>
-          <div className="font-semibold text-xs text-slate-900 dark:text-white truncate">
+          <div
+            className="font-semibold text-xs text-slate-900 dark:text-white shrink-0 max-w-[140px] sm:max-w-[200px] truncate"
+            title={g.name || undefined}
+          >
             {g.name || <span className="text-rose-500 italic font-normal">未命名的策略组 (必填)</span>}
           </div>
           <span
-            className={`text-[10px] px-2 py-0.5 rounded border ${
+            className={`text-[10px] px-1.5 py-0.5 rounded border shrink-0 whitespace-nowrap font-mono ${
               GROUP_TYPE_COLORS[g.type]
             }`}
           >
@@ -104,27 +107,30 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           {/* 自建节点命中徽标 */}
           {hasSelfNodes && (
             <span
-              className="inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium"
+              className="inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
               title={`已包含 ${matchedSelfNodes.length} 个自建节点`}
             >
-              <ServerIcon size={10} className="text-slate-500" />
-              <span>含 {matchedSelfNodes.length} 自建节点</span>
+              <ServerIcon size={10} className="text-slate-500 shrink-0" />
+              <span className="whitespace-nowrap">含 {matchedSelfNodes.length} 自建节点</span>
             </span>
           )}
 
           {/* 测速目标徽标（折叠时展示） */}
           {!isExpanded && LATENCY_TYPES.includes(g.type) && (
-            <span className="hidden md:inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-              <Gauge size={10} className="text-slate-500" />
-              <span>{matchedTestPreset ? matchedTestPreset.label.split(' ')[0] : '专属测速'}</span>
+            <span
+              className="hidden md:inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0 whitespace-nowrap"
+              title={`测速预设: ${matchedTestPreset?.label || '专属测速'}`}
+            >
+              <Gauge size={10} className="text-slate-500 shrink-0" />
+              <span className="whitespace-nowrap">{matchedTestPreset ? matchedTestPreset.label.split(' ')[0] : '专属测速'}</span>
             </span>
           )}
 
           {/* 摘要指示器 */}
           {!isExpanded && (
-            <div className="hidden sm:flex items-center space-x-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
-              <span>•</span>
-              <span>
+            <div className="hidden sm:flex items-center space-x-1.5 text-[11px] text-slate-500 dark:text-slate-400 min-w-0 flex-1 overflow-hidden">
+              <span className="shrink-0">•</span>
+              <span className="shrink-0 whitespace-nowrap">
                 {isAllScope
                   ? '全部节点'
                   : isSelfOnlyScope
@@ -137,8 +143,10 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
               </span>
               {g.includes && g.includes.length > 0 && (
                 <>
-                  <span>•</span>
-                  <span>首选: {g.includes.join(', ')}</span>
+                  <span className="shrink-0">•</span>
+                  <span className="truncate whitespace-nowrap min-w-0" title={`首选: ${g.includes.join(', ')}`}>
+                    首选: {g.includes.join(', ')}
+                  </span>
                 </>
               )}
             </div>
@@ -438,22 +446,22 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
 
             {/* 当前节点命中实时反馈条 */}
             <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px]">
-              <div className="flex items-center space-x-2">
-                <span className="font-semibold text-slate-700 dark:text-slate-300">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">
                   实时自建节点匹配状态:
                 </span>
                 {hasSelfNodes ? (
-                  <div className="flex items-center space-x-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {matchedSelfNodes.map((sn) => (
                       <span
                         key={sn.id}
-                        className="inline-flex items-center space-x-1 px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px]"
+                        className="inline-flex items-center space-x-1 px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] shrink-0 whitespace-nowrap"
                       >
                         <span>{sn.flag}</span>
                         <span>{sn.name}</span>
                       </span>
                     ))}
-                    <span className="text-slate-600 dark:text-slate-400 font-semibold text-[10px]">
+                    <span className="text-slate-600 dark:text-slate-400 font-semibold text-[10px] shrink-0">
                       (已命中 {matchedSelfNodes.length} 个)
                     </span>
                   </div>
