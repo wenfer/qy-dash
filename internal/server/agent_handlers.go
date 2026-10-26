@@ -149,53 +149,98 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 			srv.Name = report.Name
 			changed = true
 		}
-		if remoteIP != "" && srv.Host != remoteIP {
-			srv.Host = remoteIP
-			changed = true
-		}
-		if report.IPv4 != "" && srv.DetectedIPv4 != report.IPv4 {
-			srv.DetectedIPv4 = report.IPv4
-			changed = true
-		}
-		if report.IPv6 != "" && srv.DetectedIPv6 != report.IPv6 {
-			srv.DetectedIPv6 = report.IPv6
-			changed = true
-		}
-		if srv.DetectedIPv4 == "" {
-			if parsed := net.ParseIP(remoteIP); parsed != nil && parsed.To4() != nil {
-				srv.DetectedIPv4 = remoteIP
-				changed = true
-			} else if parsed := net.ParseIP(srv.Host); parsed != nil && parsed.To4() != nil {
-				srv.DetectedIPv4 = srv.Host
+
+		if srv.NetworkType == model.NetworkTypeIPv6Only {
+			// IPv6-only 节点：锁定只认 IPv6，清空不可用的 IPv4 并保持 Host 指向可用 IPv6
+			if srv.DetectedIPv4 != "" {
+				srv.DetectedIPv4 = ""
 				changed = true
 			}
-		}
-		if srv.DetectedIPv6 == "" {
-			if parsed := net.ParseIP(remoteIP); parsed != nil && parsed.To4() == nil {
-				srv.DetectedIPv6 = remoteIP
-				changed = true
-			} else if parsed := net.ParseIP(srv.Host); parsed != nil && parsed.To4() == nil {
-				srv.DetectedIPv6 = srv.Host
+			if report.IPv6 != "" && srv.DetectedIPv6 != report.IPv6 {
+				srv.DetectedIPv6 = report.IPv6
 				changed = true
 			}
+			if srv.DetectedIPv6 == "" {
+				if parsed := net.ParseIP(remoteIP); parsed != nil && parsed.To4() == nil {
+					srv.DetectedIPv6 = remoteIP
+					changed = true
+				}
+			}
+			if srv.DetectedIPv6 != "" && srv.Host != srv.DetectedIPv6 {
+				srv.Host = srv.DetectedIPv6
+				changed = true
+			}
+		} else if srv.NetworkType == model.NetworkTypeIPv4Only || srv.NetworkType == model.NetworkTypeIPv4NAT {
+			// IPv4-only / NAT 节点：锁定只认 IPv4，清空不可用的 IPv6 并保持 Host 指向可用 IPv4
+			if srv.DetectedIPv6 != "" {
+				srv.DetectedIPv6 = ""
+				changed = true
+			}
+			if report.IPv4 != "" && srv.DetectedIPv4 != report.IPv4 {
+				srv.DetectedIPv4 = report.IPv4
+				changed = true
+			}
+			if srv.DetectedIPv4 == "" {
+				if parsed := net.ParseIP(remoteIP); parsed != nil && parsed.To4() != nil {
+					srv.DetectedIPv4 = remoteIP
+					changed = true
+				}
+			}
+			if srv.DetectedIPv4 != "" && srv.Host != srv.DetectedIPv4 {
+				srv.Host = srv.DetectedIPv4
+				changed = true
+			}
+		} else {
+			// Dual-stack 或未定类型：允许上报双栈
+			if remoteIP != "" && srv.Host != remoteIP {
+				srv.Host = remoteIP
+				changed = true
+			}
+			if report.IPv4 != "" && srv.DetectedIPv4 != report.IPv4 {
+				srv.DetectedIPv4 = report.IPv4
+				changed = true
+			}
+			if report.IPv6 != "" && srv.DetectedIPv6 != report.IPv6 {
+				srv.DetectedIPv6 = report.IPv6
+				changed = true
+			}
+			if srv.DetectedIPv4 == "" {
+				if parsed := net.ParseIP(remoteIP); parsed != nil && parsed.To4() != nil {
+					srv.DetectedIPv4 = remoteIP
+					changed = true
+				} else if parsed := net.ParseIP(srv.Host); parsed != nil && parsed.To4() != nil {
+					srv.DetectedIPv4 = srv.Host
+					changed = true
+				}
+			}
+			if srv.DetectedIPv6 == "" {
+				if parsed := net.ParseIP(remoteIP); parsed != nil && parsed.To4() == nil {
+					srv.DetectedIPv6 = remoteIP
+					changed = true
+				} else if parsed := net.ParseIP(srv.Host); parsed != nil && parsed.To4() == nil {
+					srv.DetectedIPv6 = srv.Host
+					changed = true
+				}
+			}
 		}
+
 		if srv.AuthType != model.AuthTypeAgent {
 			srv.AuthType = model.AuthTypeAgent
 			changed = true
 		}
-		if srv.NetworkType != model.NetworkTypeIPv4NAT {
+
+		// 仅在未配置网络类型时进行初次自动推断；若用户已显式指定 (ipv6_only / ipv4_only / ipv4_nat / dual_stack)，绝不覆盖
+		if srv.NetworkType == "" {
 			hasV4 := srv.ResolvedIPv4() != ""
 			hasV6 := srv.ResolvedIPv6() != ""
-			var expectedNet model.NetworkType
 			if hasV4 && hasV6 {
-				expectedNet = model.NetworkTypeDualStack
+				srv.NetworkType = model.NetworkTypeDualStack
+				changed = true
 			} else if hasV6 {
-				expectedNet = model.NetworkTypeIPv6Only
+				srv.NetworkType = model.NetworkTypeIPv6Only
+				changed = true
 			} else if hasV4 {
-				expectedNet = model.NetworkTypeIPv4Only
-			}
-			if expectedNet != "" && srv.NetworkType != expectedNet {
-				srv.NetworkType = expectedNet
+				srv.NetworkType = model.NetworkTypeIPv4Only
 				changed = true
 			}
 		}
@@ -212,7 +257,11 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		//  2. 走独立的 UpdateGeo 而不并入上面的 Update：那里拿到的是部分字段
 		//     快照，混写会用陈旧值覆盖刚解析出的结果。
 		if cc := strings.ToUpper(strings.TrimSpace(report.CountryCode)); geo.IsValidCountryCode(cc) {
-			if srv.CountryCode != cc || srv.GeoResolvedIP != srv.ResolvedIPv4() {
+			targetIP := srv.ResolvedIPv4()
+			if targetIP == "" {
+				targetIP = srv.ResolvedIPv6()
+			}
+			if srv.CountryCode != cc || srv.GeoResolvedIP != targetIP {
 				_, nameCN := geo.FlagOf(cc)
 				if err := s.serverRepo.UpdateGeo(srv.ID, cc, nameCN, srv.ResolvedIPv4(), time.Now()); err != nil {
 					log.Printf("[GeoIP] 更新节点 %s 归属地失败: %v", srv.Name, err)

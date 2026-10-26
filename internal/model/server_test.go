@@ -55,6 +55,28 @@ func TestServer_ResolvedIPs(t *testing.T) {
 			wantIPv4: "",
 			wantIPv6: "2a03:4000:38:925:2815:bdff:fe89:1ebe",
 		},
+		{
+			name: "Explicit IPv6 Only overrides detected dummy IPv4",
+			server: &Server{
+				Host:         "2001:db8::1",
+				NetworkType:  NetworkTypeIPv6Only,
+				DetectedIPv4: "198.51.100.99", // Unusable / dummy IPv4
+				DetectedIPv6: "2001:db8::1",
+			},
+			wantIPv4: "",
+			wantIPv6: "2001:db8::1",
+		},
+		{
+			name: "Explicit IPv4 Only overrides detected IPv6",
+			server: &Server{
+				Host:         "198.51.100.1",
+				NetworkType:  NetworkTypeIPv4Only,
+				DetectedIPv4: "198.51.100.1",
+				DetectedIPv6: "2001:db8::99",
+			},
+			wantIPv4: "198.51.100.1",
+			wantIPv6: "",
+		},
 	}
 
 	for _, tt := range tests {

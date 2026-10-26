@@ -78,7 +78,7 @@ type AgentReport struct {
 
 // ResolvedIPv4 returns the validated IPv4 address for the server, or empty string if none.
 func (s *Server) ResolvedIPv4() string {
-	if s == nil {
+	if s == nil || s.NetworkType == NetworkTypeIPv6Only {
 		return ""
 	}
 	if s.DetectedIPv4 != "" {
@@ -96,7 +96,7 @@ func (s *Server) ResolvedIPv4() string {
 
 // ResolvedIPv6 returns the validated IPv6 address for the server, or empty string if none.
 func (s *Server) ResolvedIPv6() string {
-	if s == nil {
+	if s == nil || s.NetworkType == NetworkTypeIPv4Only || s.NetworkType == NetworkTypeIPv4NAT {
 		return ""
 	}
 	if s.DetectedIPv6 != "" {

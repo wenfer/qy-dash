@@ -609,6 +609,18 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		srv.Name = req.Name
 		if req.NetworkType != "" {
 			srv.NetworkType = req.NetworkType
+			// 用户明确指定单栈网络类型时，清理不可用单栈并同步主机地址
+			if srv.NetworkType == model.NetworkTypeIPv6Only {
+				srv.DetectedIPv4 = ""
+				if srv.DetectedIPv6 != "" {
+					srv.Host = srv.DetectedIPv6
+				}
+			} else if srv.NetworkType == model.NetworkTypeIPv4Only || srv.NetworkType == model.NetworkTypeIPv4NAT {
+				srv.DetectedIPv6 = ""
+				if srv.DetectedIPv4 != "" {
+					srv.Host = srv.DetectedIPv4
+				}
+			}
 		}
 		srv.NATPortRange = strings.TrimSpace(req.NATPortRange)
 

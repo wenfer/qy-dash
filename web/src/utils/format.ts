@@ -191,6 +191,7 @@ export function getServerIPs(server?: {
   host?: string;
   detected_ipv4?: string;
   detected_ipv6?: string;
+  network_type?: string;
 }): ServerIPs {
   if (!server) return { ipv4: '', ipv6: '', domain: '' };
 
@@ -206,6 +207,13 @@ export function getServerIPs(server?: {
   // If host is an IPv6 address
   if (!ipv6 && host.includes(':')) {
     ipv6 = host;
+  }
+
+  // 严格依据网络类型过滤不可用单栈
+  if (server.network_type === 'ipv6_only') {
+    ipv4 = '';
+  } else if (server.network_type === 'ipv4_only' || server.network_type === 'ipv4_nat') {
+    ipv6 = '';
   }
 
   const isDomain = !ipv4 && !ipv6 && host.length > 0;

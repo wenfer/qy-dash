@@ -95,9 +95,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const ipv4 = s.detected_ipv4 || s.host;
-  const ipv6 = s.detected_ipv6;
-
   return (
     <div className="fixed inset-0 z-50 overflow-hidden">
       {/* Backdrop */}
