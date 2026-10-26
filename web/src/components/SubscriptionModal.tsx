@@ -232,7 +232,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
   return (
     <>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80 animate-in fade-in duration-150">
-        <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+        <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-xl">
           {/* 头部 */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90">
             <div className="flex items-center space-x-3">
@@ -893,13 +893,23 @@ const SubOutputForm: React.FC<SubOutputFormProps> = ({
                 <span>本系统自建节点 ({selfBuiltNodes.length} 个运行就绪)</span>
               </div>
               <span
-                className={`text-[10px] font-medium px-2 py-0.5 rounded ${
+                className={`inline-flex items-center space-x-1 text-[10px] font-medium px-2 py-0.5 rounded ${
                   hasEmbedRule
                     ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
                     : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
                 }`}
               >
-                {hasEmbedRule ? '✅ 已通过转换规则自动并入' : '⚠️ 需关联含「含自建」规则'}
+                {hasEmbedRule ? (
+                  <>
+                    <Check size={11} className="shrink-0" />
+                    <span>已通过转换规则自动并入</span>
+                  </>
+                ) : (
+                  <>
+                    <AlertCircle size={11} className="shrink-0" />
+                    <span>需关联含「含自建」规则</span>
+                  </>
+                )}
               </span>
             </div>
             <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">

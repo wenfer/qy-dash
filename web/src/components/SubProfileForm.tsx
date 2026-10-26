@@ -14,25 +14,18 @@ import {
   Search,
   Trash2,
   X,
-  Zap,
-  Sparkles,
-  Check,
-  CheckCircle2,
   Server as ServerIcon,
   HelpCircle,
-  Radio,
-  Shuffle,
   ShieldCheck,
   Compass,
   SlidersHorizontal,
-  RefreshCw,
-  Copy,
   Code2,
-  Wrench,
-  ExternalLink,
   Gauge,
-  CheckSquare,
-  Info,
+  Radio,
+  Tv,
+  Bot,
+  Send,
+  Sparkles,
 } from 'lucide-react';
 import {
   createSubProfile,
@@ -50,16 +43,16 @@ import type {
 import { flagWithFallback } from '../utils/geo';
 
 /* ============================================================
- * 分流规则表单：全选框化、防呆设计、网站专属 URL-TEST 测速
+ * 分流规则表单：极简工程质感、去 Slop 净化、网站专属 URL-TEST 架构
  * 
  * 核心升级点：
  * 1. 网站规则优先 URL-TEST：支持为不同网站服务配置专属测速 URL（OpenAI、YouTube、Netflix、Telegram、Google 等），
  *    自动竞争挑选最低延迟可用节点。
- * 2. 全面选框化与防呆设计：
- *    - 策略组名称与常用模板下拉选择，防重名实时检测提醒；
- *    - 首选固定选项与联动组（Includes）纯下拉选择，彻底杜绝拼写错误与自环引用；
- *    - 测速 URL 提供常用网站探针分类下拉选择，自动补全并防格式错误；
- *    - 分流规则表支持单条可视化防呆添加器与实时 Linter 校验，目标策略组不存在时支持一键自动创建。
+ * 2. 去 Slop 视觉净化：
+ *    - 剔除无意义的装饰 Emoji，回归干净专业的文本标签与 Lucide 矢量图标；
+ *    - 移除彩虹糖式花哨色块，采用克制沉稳的 Slate 中性灰阶与单一 Sky 强调色；
+ *    - 消除 transition-all 与超大漫射阴影，构建清晰物理层级；
+ *    - 遵循同心圆角差值规范（外层 xl → 卡片 lg → 控件 md）。
  * 3. 自建 VPS 节点雷达与命中反馈：全自动识别展示，策略组内即时回显命中数量。
  * ============================================================ */
 
@@ -87,76 +80,76 @@ export const TEST_URL_PRESETS: TestUrlPreset[] = [
   // 1. AI 智能服务专测
   {
     id: 'openai-trace',
-    label: '🤖 OpenAI / ChatGPT 连通性测活',
+    label: 'OpenAI / ChatGPT 连通性测活',
     url: 'https://chatgpt.com/cdn-cgi/trace',
     category: 'ai',
     categoryLabel: 'AI 智能服务专测',
     desc: '直接探测 ChatGPT CDN 节点连通性，防止节点被风控或送中',
-    suggestedGroupName: '🤖 OpenAI/AI',
+    suggestedGroupName: 'OpenAI/AI',
   },
   {
     id: 'openai-api',
-    label: '🤖 OpenAI 官方 API 接口',
+    label: 'OpenAI 官方 API 接口',
     url: 'https://api.openai.com/dashboard/onboarding',
     category: 'ai',
     categoryLabel: 'AI 智能服务专测',
     desc: '探测 api.openai.com 连通性，适合代码助手与 API 代理',
-    suggestedGroupName: '🤖 OpenAI/AI',
+    suggestedGroupName: 'OpenAI/AI',
   },
   {
     id: 'claude-ai',
-    label: '🧠 Claude AI / Anthropic 探针',
+    label: 'Claude AI / Anthropic 探针',
     url: 'https://claude.ai/login',
     category: 'ai',
     categoryLabel: 'AI 智能服务专测',
     desc: '探测 Claude Web 登录网关入口',
-    suggestedGroupName: '🤖 OpenAI/AI',
+    suggestedGroupName: 'OpenAI/AI',
   },
 
   // 2. 海外流媒体专测
   {
     id: 'youtube-generate',
-    label: '📺 YouTube 视频缓冲与调度',
+    label: 'YouTube 视频缓冲与调度',
     url: 'https://www.youtube.com/generate_204',
     category: 'media',
     categoryLabel: '海外流媒体专测',
     desc: '测试 YouTube 官方视频调度生成延迟，确保 4K 播放无卡顿',
-    suggestedGroupName: '📺 海外流媒体',
+    suggestedGroupName: '海外流媒体',
   },
   {
     id: 'netflix-title',
-    label: '🎬 Netflix 官方影片页测活',
+    label: 'Netflix 官方影片页测活',
     url: 'https://www.netflix.com/title/80018499',
     category: 'media',
     categoryLabel: '海外流媒体专测',
     desc: '探测 Netflix 影片页连通性与解锁状态',
-    suggestedGroupName: '📺 海外流媒体',
+    suggestedGroupName: '海外流媒体',
   },
   {
     id: 'spotify-public',
-    label: '🎵 Spotify 音乐接口',
+    label: 'Spotify 音乐接口',
     url: 'https://spclient.wg.spotify.com/signup/public/v1/account',
     category: 'media',
     categoryLabel: '海外流媒体专测',
     desc: '探测 Spotify 客户端接口响应与流媒体传输',
-    suggestedGroupName: '📺 海外流媒体',
+    suggestedGroupName: '海外流媒体',
   },
 
   // 3. 社交与即时通信专测
   {
     id: 'telegram-web',
-    label: '✈️ Telegram Web 消息网关',
+    label: 'Telegram Web 消息网关',
     url: 'https://web.telegram.org',
     category: 'im',
     categoryLabel: '社交与即时通信专测',
-    desc: '探测 Telegram 网页与 API 网关延迟，防止收发消息与图片转圈',
-    suggestedGroupName: '✈️ Telegram',
+    desc: '探测 Telegram 网页与 API 网关延迟，防止收发消息卡顿',
+    suggestedGroupName: 'Telegram',
   },
 
   // 4. 通用全局基准探针
   {
     id: 'gstatic-generate',
-    label: '🌐 通用基准 (Google Gstatic - 默认)',
+    label: '通用基准 (Google Gstatic - 默认)',
     url: 'http://www.gstatic.com/generate_204',
     category: 'common',
     categoryLabel: '通用全局基准探针',
@@ -165,7 +158,7 @@ export const TEST_URL_PRESETS: TestUrlPreset[] = [
   },
   {
     id: 'cloudflare-generate',
-    label: '☁️ 通用基准 (Cloudflare CDN 全球网络)',
+    label: '通用基准 (Cloudflare CDN 全球网络)',
     url: 'https://cp.cloudflare.com/generate_204',
     category: 'common',
     categoryLabel: '通用全局基准探针',
@@ -174,7 +167,7 @@ export const TEST_URL_PRESETS: TestUrlPreset[] = [
   },
   {
     id: 'google-generate',
-    label: '🔍 Google 国际搜索',
+    label: 'Google 国际搜索',
     url: 'https://www.google.com/generate_204',
     category: 'common',
     categoryLabel: '通用全局基准探针',
@@ -183,7 +176,7 @@ export const TEST_URL_PRESETS: TestUrlPreset[] = [
   },
   {
     id: 'github-web',
-    label: '🐙 GitHub 国际代码仓库',
+    label: 'GitHub 国际代码仓库',
     url: 'https://github.com',
     category: 'dev',
     categoryLabel: '开发者服务专测',
@@ -192,7 +185,7 @@ export const TEST_URL_PRESETS: TestUrlPreset[] = [
   },
   {
     id: 'msft-connect',
-    label: '🪟 Microsoft / 必应网络探针',
+    label: 'Microsoft / 必应网络探针',
     url: 'http://www.msftconnecttest.com/connecttest.txt',
     category: 'common',
     categoryLabel: '通用全局基准探针',
@@ -201,7 +194,7 @@ export const TEST_URL_PRESETS: TestUrlPreset[] = [
   },
   {
     id: 'apple-captive',
-    label: '🍎 Apple 国际服务 (Captive)',
+    label: 'Apple 国际服务 (Captive)',
     url: 'http://captive.apple.com/hotspot-detect.html',
     category: 'common',
     categoryLabel: '通用全局基准探针',
@@ -210,7 +203,7 @@ export const TEST_URL_PRESETS: TestUrlPreset[] = [
   },
 ];
 
-// ---- 常用策略组模板（防呆一键装配） ----
+// ---- 常用策略组模板 ----
 export interface GroupTemplate {
   name: string;
   type: SubProxyGroupType;
@@ -225,47 +218,47 @@ export interface GroupTemplate {
 
 export const GROUP_TEMPLATES: GroupTemplate[] = [
   {
-    name: '🤖 OpenAI/AI',
+    name: 'OpenAI/AI',
     type: 'url-test',
     url: 'https://chatgpt.com/cdn-cgi/trace',
     filter: '(?i)美|US|United States|日本|JP|Singapore|SG|狮城',
     interval: 300,
     tolerance: 50,
-    desc: '【网站专测】针对 ChatGPT 测活，自动优选美/日/新等支持 AI 的节点',
+    desc: '网站专测：针对 ChatGPT 测活，自动优选美/日/新等支持 AI 的节点',
     category: 'website',
   },
   {
-    name: '📺 海外流媒体',
+    name: '海外流媒体',
     type: 'url-test',
     url: 'https://www.youtube.com/generate_204',
     filter: '(?i)香港|HK|日本|JP|美|US|新加坡|SG|台湾|TW',
     interval: 300,
     tolerance: 50,
-    desc: '【网站专测】针对 YouTube 测速，自动优选最高速流媒体节点',
+    desc: '网站专测：针对 YouTube 测速，自动优选最高速流媒体节点',
     category: 'website',
   },
   {
-    name: '🎬 Netflix 专线',
+    name: 'Netflix 专线',
     type: 'url-test',
     url: 'https://www.netflix.com/title/80018499',
     filter: '(?i)香港|HK|日本|JP|美|US|新加坡|SG|台湾|TW',
     interval: 300,
     tolerance: 50,
-    desc: '【网站专测】针对 Netflix 影片页测活，优选海外解锁节点',
+    desc: '网站专测：针对 Netflix 影片页测活，优选海外解锁节点',
     category: 'website',
   },
   {
-    name: '✈️ Telegram',
+    name: 'Telegram',
     type: 'url-test',
     url: 'https://web.telegram.org',
     filter: '(?i)新加坡|SG|香港|HK|日本|JP|美|US',
     interval: 300,
     tolerance: 50,
-    desc: '【网站专测】针对 Telegram 网页网关测速，优选低延迟节点',
+    desc: '网站专测：针对 Telegram 网页网关测速，优选低延迟节点',
     category: 'website',
   },
   {
-    name: '🔍 Google 国际',
+    name: 'Google 国际',
     type: 'url-test',
     url: 'https://www.google.com/generate_204',
     filter: '',
@@ -275,7 +268,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     category: 'website',
   },
   {
-    name: '🐙 GitHub 专线',
+    name: 'GitHub 专线',
     type: 'url-test',
     url: 'https://github.com',
     filter: '(?i)美|US|香港|HK|日本|JP',
@@ -285,14 +278,14 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     category: 'website',
   },
   {
-    name: '🚀 自建专属组',
+    name: '自建专属组',
     type: 'select',
     filter: '__SELF_BUILT__',
     desc: '纯自建 VPS 节点专线',
     category: 'system',
   },
   {
-    name: '⚡ 自建优先(切备用)',
+    name: '自建优先(故障转移)',
     type: 'fallback',
     url: 'http://www.gstatic.com/generate_204',
     includes: ['自建专属组', '自动测速', 'DIRECT'],
@@ -302,7 +295,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     category: 'system',
   },
   {
-    name: '📶 全节点测速',
+    name: '全节点测速',
     type: 'url-test',
     url: 'http://www.gstatic.com/generate_204',
     filter: '',
@@ -312,7 +305,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     category: 'system',
   },
   {
-    name: '🇭🇰 香港自动测速',
+    name: '香港自动测速',
     type: 'url-test',
     url: 'http://www.gstatic.com/generate_204',
     filter: '(?i)香港|HK|Hong Kong|🇭🇰',
@@ -322,7 +315,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     category: 'region',
   },
   {
-    name: '🇯🇵 日本自动测速',
+    name: '日本自动测速',
     type: 'url-test',
     url: 'http://www.gstatic.com/generate_204',
     filter: '(?i)日本|JP|Japan|🇯🇵',
@@ -332,7 +325,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     category: 'region',
   },
   {
-    name: '🇺🇸 美国自动测速',
+    name: '美国自动测速',
     type: 'url-test',
     url: 'http://www.gstatic.com/generate_204',
     filter: '(?i)美国|US|United States|美|🇺🇸',
@@ -342,7 +335,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     category: 'region',
   },
   {
-    name: '🇸🇬 狮城自动测速',
+    name: '狮城自动测速',
     type: 'url-test',
     url: 'http://www.gstatic.com/generate_204',
     filter: '(?i)新加坡|SG|Singapore|狮城|🇸🇬',
@@ -353,7 +346,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
   },
 ];
 
-// ---- 远端规则集模板（防呆一键导入） ----
+// ---- 远端规则集模板 ----
 export const PRESET_PROVIDERS = [
   {
     label: 'LoyalSoldier - 大陆域名直连 (geosite:cn)',
@@ -410,10 +403,10 @@ const GROUP_TYPE_OPTIONS: { value: SubProxyGroupType; label: string; desc: strin
 ];
 
 const GROUP_TYPE_COLORS: Record<SubProxyGroupType, string> = {
-  'url-test': 'bg-emerald-50 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-slate-700 font-semibold',
-  select: 'bg-sky-50 dark:bg-slate-800 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-slate-700 font-semibold',
-  fallback: 'bg-amber-50 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-slate-700 font-semibold',
-  'load-balance': 'bg-indigo-50 dark:bg-slate-800 text-indigo-700 dark:text-slate-300 border-indigo-200 dark:border-slate-700 font-semibold',
+  'url-test': 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-medium',
+  select: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-medium',
+  fallback: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-medium',
+  'load-balance': 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-medium',
 };
 
 const LATENCY_TYPES: SubProxyGroupType[] = ['url-test', 'fallback', 'load-balance'];
@@ -665,7 +658,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     });
   };
 
-  // ---- 智能架构预设一键生成（重点：网站专线默认 url-test 并单独配置 URL） ----
+  // ---- 智能架构预设一键生成 ----
 
   const loadStandardPreset = () => {
     if (
@@ -679,7 +672,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       {
         name: '节点选择',
         type: 'select',
-        includes: ['自动测速', '自建节点', '🤖 OpenAI/AI', '📺 海外流媒体', '✈️ Telegram', 'DIRECT'],
+        includes: ['自动测速', '自建节点', 'OpenAI/AI', '海外流媒体', 'Telegram', 'DIRECT'],
         filter: '',
       },
       {
@@ -689,7 +682,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         filter: selfBuiltRegex,
       },
       {
-        name: '🤖 OpenAI/AI',
+        name: 'OpenAI/AI',
         type: 'url-test',
         url: 'https://chatgpt.com/cdn-cgi/trace',
         includes: ['自建节点'],
@@ -698,7 +691,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         tolerance: 50,
       },
       {
-        name: '📺 海外流媒体',
+        name: '海外流媒体',
         type: 'url-test',
         url: 'https://www.youtube.com/generate_204',
         includes: [],
@@ -707,7 +700,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         tolerance: 50,
       },
       {
-        name: '✈️ Telegram',
+        name: 'Telegram',
         type: 'url-test',
         url: 'https://web.telegram.org',
         includes: [],
@@ -755,20 +748,20 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
     const standardRules = [
       'RULE-SET,applications,DIRECT',
-      'DOMAIN-SUFFIX,openai.com,🤖 OpenAI/AI',
-      'DOMAIN-SUFFIX,chatgpt.com,🤖 OpenAI/AI',
-      'DOMAIN-SUFFIX,anthropic.com,🤖 OpenAI/AI',
-      'DOMAIN-SUFFIX,claude.ai,🤖 OpenAI/AI',
-      'DOMAIN-KEYWORD,openai,🤖 OpenAI/AI',
-      'DOMAIN-SUFFIX,youtube.com,📺 海外流媒体',
-      'DOMAIN-SUFFIX,googlevideo.com,📺 海外流媒体',
-      'DOMAIN-SUFFIX,netflix.com,📺 海外流媒体',
-      'DOMAIN-SUFFIX,nflxvideo.net,📺 海外流媒体',
-      'DOMAIN-SUFFIX,spotify.com,📺 海外流媒体',
-      'DOMAIN-SUFFIX,t.me,✈️ Telegram',
-      'DOMAIN-SUFFIX,telegram.org,✈️ Telegram',
-      'IP-CIDR,91.108.4.0/22,✈️ Telegram,no-resolve',
-      'IP-CIDR,149.154.160.0/20,✈️ Telegram,no-resolve',
+      'DOMAIN-SUFFIX,openai.com,OpenAI/AI',
+      'DOMAIN-SUFFIX,chatgpt.com,OpenAI/AI',
+      'DOMAIN-SUFFIX,anthropic.com,OpenAI/AI',
+      'DOMAIN-SUFFIX,claude.ai,OpenAI/AI',
+      'DOMAIN-KEYWORD,openai,OpenAI/AI',
+      'DOMAIN-SUFFIX,youtube.com,海外流媒体',
+      'DOMAIN-SUFFIX,googlevideo.com,海外流媒体',
+      'DOMAIN-SUFFIX,netflix.com,海外流媒体',
+      'DOMAIN-SUFFIX,nflxvideo.net,海外流媒体',
+      'DOMAIN-SUFFIX,spotify.com,海外流媒体',
+      'DOMAIN-SUFFIX,t.me,Telegram',
+      'DOMAIN-SUFFIX,telegram.org,Telegram',
+      'IP-CIDR,91.108.4.0/22,Telegram,no-resolve',
+      'IP-CIDR,149.154.160.0/20,Telegram,no-resolve',
       'DOMAIN-SUFFIX,cn,DIRECT',
       'GEOIP,CN,DIRECT',
       'MATCH,节点选择',
@@ -884,7 +877,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     return issues;
   }, [rulesText, groups]);
 
-  // 快捷创建规则中缺失的目标策略组（自动配置 url-test 与专属 URL）
+  // 快捷创建规则中缺失的目标策略组
   const handleAutoCreateMissingGroup = (targetName: string) => {
     let matchedPreset: TestUrlPreset | undefined;
     const lower = targetName.toLowerCase();
@@ -904,6 +897,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       name: targetName,
       type: 'url-test',
       url: matchedPreset ? matchedPreset.url : 'http://www.gstatic.com/generate_204',
+      includes: [],
       filter: '',
       interval: 300,
       tolerance: 50,
@@ -950,9 +944,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     const groupsToAdd: ProxyGroupDef[] = [];
 
     // 1. OpenAI 专属测速组
-    if (!existingGroupNames.has('🤖 OpenAI/AI') && !existingGroupNames.has('OpenAI')) {
+    if (!existingGroupNames.has('OpenAI/AI') && !existingGroupNames.has('OpenAI')) {
       groupsToAdd.push({
-        name: '🤖 OpenAI/AI',
+        name: 'OpenAI/AI',
         type: 'url-test',
         url: 'https://chatgpt.com/cdn-cgi/trace',
         includes: ['自建专属组'],
@@ -963,9 +957,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     }
 
     // 2. 海外流媒体专属测速组
-    if (!existingGroupNames.has('📺 海外流媒体') && !existingGroupNames.has('流媒体')) {
+    if (!existingGroupNames.has('海外流媒体') && !existingGroupNames.has('流媒体')) {
       groupsToAdd.push({
-        name: '📺 海外流媒体',
+        name: '海外流媒体',
         type: 'url-test',
         url: 'https://www.youtube.com/generate_204',
         includes: [],
@@ -976,9 +970,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     }
 
     // 3. Telegram 专属测速组
-    if (!existingGroupNames.has('✈️ Telegram') && !existingGroupNames.has('Telegram')) {
+    if (!existingGroupNames.has('Telegram')) {
       groupsToAdd.push({
-        name: '✈️ Telegram',
+        name: 'Telegram',
         type: 'url-test',
         url: 'https://web.telegram.org',
         includes: [],
@@ -992,9 +986,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       setGroups((prev) => [...prev, ...groupsToAdd]);
     }
 
-    const aiTarget = existingGroupNames.has('OpenAI') ? 'OpenAI' : '🤖 OpenAI/AI';
-    const mediaTarget = existingGroupNames.has('流媒体') ? '流媒体' : '📺 海外流媒体';
-    const tgTarget = existingGroupNames.has('Telegram') ? 'Telegram' : '✈️ Telegram';
+    const aiTarget = existingGroupNames.has('OpenAI') ? 'OpenAI' : 'OpenAI/AI';
+    const mediaTarget = existingGroupNames.has('流媒体') ? '流媒体' : '海外流媒体';
+    const tgTarget = 'Telegram';
 
     const rulesToAppend = [
       `DOMAIN-SUFFIX,openai.com,${aiTarget}`,
@@ -1108,7 +1102,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-4xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-4xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-xl">
         {/* 顶部标题与基础信息 */}
         <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center space-x-3 min-w-0 flex-1">
@@ -1117,14 +1111,14 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="方案名称（例如：我的全功能智能分流）*"
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-sky-500 w-56 sm:w-64 shadow-xs"
+                placeholder="方案名称（例如：全功能分流方案）*"
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-sky-500 w-56 sm:w-64"
               />
               <input
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="方案备注（可选）"
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs text-slate-600 dark:text-slate-300 outline-none focus:border-sky-500 flex-1 min-w-[140px] shadow-xs"
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-md px-2.5 py-1.5 text-xs text-slate-600 dark:text-slate-300 outline-none focus:border-sky-500 flex-1 min-w-[140px]"
               />
             </div>
           </div>
@@ -1140,23 +1134,23 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         </div>
 
         {/* 智能预设与自建节点雷达导航条 */}
-        <div className="px-5 py-2.5 border-b border-slate-200 dark:border-slate-800/80 bg-sky-50/60 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <div className="px-5 py-2.5 border-b border-slate-200 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2.5 text-xs">
           <div className="flex items-center space-x-2 min-w-0">
             <ServerIcon size={14} className="text-sky-600 dark:text-sky-400 shrink-0" />
             <span className="font-semibold text-slate-800 dark:text-slate-200 shrink-0">
-              当前系统自建节点 ({selfBuiltNodes.length}):
+              系统自建节点 ({selfBuiltNodes.length}):
             </span>
             {selfBuiltNodes.length > 0 ? (
               <div className="flex items-center space-x-1.5 overflow-x-auto py-0.5">
                 {selfBuiltNodes.map((n) => (
                   <span
                     key={n.id}
-                    className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 shadow-xs"
+                    className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200"
                     title={`${n.name} (${n.host}:${n.port}) - VLESS-Reality`}
                   >
                     <span>{n.flag}</span>
                     <span className="font-medium">{n.name}</span>
-                    <span className="text-[9px] px-1 py-0.1 rounded bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 font-sans">
+                    <span className="text-[9px] px-1 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
                       自建
                     </span>
                   </span>
@@ -1164,7 +1158,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               </div>
             ) : (
               <span className="text-slate-500 dark:text-slate-400 text-[11px]">
-                暂无运行中的 Xray 节点（部署节点后将全自动识别展示）
+                暂无运行中的 Xray 节点（部署节点后将自动识别展示）
               </span>
             )}
           </div>
@@ -1177,19 +1171,19 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             <button
               type="button"
               onClick={loadStandardPreset}
-              className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-sky-700 dark:text-sky-300 font-medium text-[11px] transition cursor-pointer shadow-xs flex items-center space-x-1"
+              className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-[11px] transition cursor-pointer flex items-center space-x-1.5"
               title="一键装载全套标准分流：OpenAI/流媒体/TG 专属测速组 + 各地区组 + 完整分流规则"
             >
-              <Sparkles size={11} className="text-sky-500" />
-              <span>网站专属 URL-TEST 双分流架构</span>
+              <Sparkles size={12} className="text-sky-500" />
+              <span>网站专属 URL-TEST 双分流</span>
             </button>
             <button
               type="button"
               onClick={loadFallbackPreset}
-              className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-[11px] transition cursor-pointer shadow-xs flex items-center space-x-1"
+              className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-[11px] transition cursor-pointer flex items-center space-x-1.5"
               title="一键生成自建 VPS 为主力、机场备用的故障转移方案"
             >
-              <ShieldCheck size={11} className="text-emerald-500" />
+              <ShieldCheck size={12} className="text-slate-500" />
               <span>自建优先专线</span>
             </button>
           </div>
@@ -1220,7 +1214,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               <Filter size={13} />
               <span>分流规则表 ({parsedRules.length})</span>
               {ruleLinterIssues.length > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 font-bold">
+                <span className="px-1.5 py-0.2 rounded text-[10px] bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 font-medium">
                   {ruleLinterIssues.length}
                 </span>
               )}
@@ -1246,13 +1240,13 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                     ? () => setExpandedGroupIndices(new Set())
                     : () => setExpandedGroupIndices(new Set(groups.map((_, i) => i)))
                 }
-                className="text-[11px] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-2 py-1 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 transition cursor-pointer shadow-xs"
+                className="text-[11px] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-2 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
               >
                 {expandedGroupIndices.size === groups.length ? '全部折叠' : '全部展开'}
               </button>
               <button
                 onClick={() => addGroup()}
-                className="text-[11px] px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white transition flex items-center space-x-1 cursor-pointer shadow-sm font-medium"
+                className="text-[11px] px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white transition flex items-center space-x-1 cursor-pointer font-medium"
               >
                 <Plus size={12} />
                 <span>添加策略组</span>
@@ -1263,7 +1257,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           {activeTab === 'providers' && (
             <button
               onClick={() => setProviders((prev) => [...prev, emptyProvider()])}
-              className="text-[11px] px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white transition flex items-center space-x-1 cursor-pointer my-1.5 shadow-sm font-medium"
+              className="text-[11px] px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white transition flex items-center space-x-1 cursor-pointer my-1.5 font-medium"
             >
               <Plus size={12} />
               <span>添加规则集</span>
@@ -1279,9 +1273,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               {/* 快速快捷生成栏 */}
               <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center space-x-1.5 text-slate-600 dark:text-slate-400">
-                  <Compass size={13} className="text-sky-500" />
+                  <Compass size={13} className="text-slate-500" />
                   <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    一键追加常用策略组 (默认优先 URL-TEST 测速):
+                    快捷追加策略组 (优先 URL-TEST 测速):
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1289,7 +1283,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                     type="button"
                     onClick={() =>
                       addGroup({
-                        name: '🤖 OpenAI/AI',
+                        name: 'OpenAI/AI',
                         type: 'url-test',
                         url: 'https://chatgpt.com/cdn-cgi/trace',
                         includes: ['自建专属组'],
@@ -1298,15 +1292,15 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                         tolerance: 50,
                       })
                     }
-                    className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-sky-700 dark:text-sky-300 text-[11px] font-medium transition cursor-pointer shadow-xs flex items-center space-x-1"
+                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
                   >
-                    <span>+ 🤖 OpenAI 测速组</span>
+                    + OpenAI 测速组
                   </button>
                   <button
                     type="button"
                     onClick={() =>
                       addGroup({
-                        name: '📺 海外流媒体',
+                        name: '海外流媒体',
                         type: 'url-test',
                         url: 'https://www.youtube.com/generate_204',
                         includes: [],
@@ -1315,15 +1309,15 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                         tolerance: 50,
                       })
                     }
-                    className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer shadow-xs flex items-center space-x-1"
+                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
                   >
-                    <span>+ 📺 流媒体测速组</span>
+                    + 流媒体测速组
                   </button>
                   <button
                     type="button"
                     onClick={() =>
                       addGroup({
-                        name: '✈️ Telegram',
+                        name: 'Telegram',
                         type: 'url-test',
                         url: 'https://web.telegram.org',
                         includes: [],
@@ -1332,9 +1326,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                         tolerance: 50,
                       })
                     }
-                    className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer shadow-xs flex items-center space-x-1"
+                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
                   >
-                    <span>+ ✈️ Telegram 测速组</span>
+                    + Telegram 测速组
                   </button>
                   <button
                     type="button"
@@ -1346,15 +1340,15 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                         filter: selfBuiltRegex,
                       })
                     }
-                    className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer shadow-xs"
+                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
                   >
-                    + 🚀 自建专属组
+                    + 自建专属组
                   </button>
                   <button
                     type="button"
                     onClick={() =>
                       addGroup({
-                        name: '故障转移',
+                        name: '自建优先(故障转移)',
                         type: 'fallback',
                         url: 'http://www.gstatic.com/generate_204',
                         includes: ['自建专属组', '自动测速', 'DIRECT'],
@@ -1363,15 +1357,15 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                         tolerance: 100,
                       })
                     }
-                    className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer shadow-xs"
+                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
                   >
-                    + ⚡ 自建优先(切备用)
+                    + 故障转移组
                   </button>
                   <button
                     type="button"
                     onClick={() =>
                       addGroup({
-                        name: '自动测速',
+                        name: '全节点测速',
                         type: 'url-test',
                         url: 'http://www.gstatic.com/generate_204',
                         includes: [],
@@ -1380,9 +1374,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                         tolerance: 50,
                       })
                     }
-                    className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer shadow-xs"
+                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
                   >
-                    + 📶 全节点测速
+                    + 全节点测速
                   </button>
                   <button
                     type="button"
@@ -1397,9 +1391,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                         tolerance: 50,
                       })
                     }
-                    className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer shadow-xs"
+                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
                   >
-                    + 🇭🇰 香港组
+                    + 香港组
                   </button>
                   <button
                     type="button"
@@ -1414,9 +1408,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                         tolerance: 50,
                       })
                     }
-                    className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer shadow-xs"
+                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
                   >
-                    + 🇯🇵 日本组
+                    + 日本组
                   </button>
                   <button
                     type="button"
@@ -1431,9 +1425,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                         tolerance: 50,
                       })
                     }
-                    className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer shadow-xs"
+                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
                   >
-                    + 🇺🇸 美国组
+                    + 美国组
                   </button>
                 </div>
               </div>
@@ -1449,7 +1443,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                     value={groupSearchQuery}
                     onChange={(e) => setGroupSearchQuery(e.target.value)}
                     placeholder="快速搜索策略组名称、测速 URL 或成员地区..."
-                    className="w-full bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs"
+                    className="w-full bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-md pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition"
                   />
                   {groupSearchQuery && (
                     <button
@@ -1464,15 +1458,15 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
               {groups.length === 0 && (
                 <div className="text-center py-10 bg-slate-50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 rounded-lg">
-                  <p className="text-xs text-amber-700 dark:text-amber-400 font-medium">
+                  <p className="text-xs text-slate-600 dark:text-slate-400 font-medium">
                     未配置策略组。不配置时将默认采用系统内置方案（手动主组 + 自动测速组）。
                   </p>
                   <button
                     onClick={() => addGroup()}
-                    className="mt-3 px-3.5 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-medium hover:bg-sky-500 transition inline-flex items-center space-x-1 shadow-sm"
+                    className="mt-3 px-3.5 py-1.5 rounded-md bg-sky-600 text-white text-xs font-medium hover:bg-sky-500 transition inline-flex items-center space-x-1"
                   >
                     <Plus size={12} />
-                    <span>立即添加第一组</span>
+                    <span>添加第一组</span>
                   </button>
                 </div>
               )}
@@ -1498,12 +1492,12 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                 return (
                   <div
                     key={i}
-                    className={`border rounded-xl transition-all ${
+                    className={`border rounded-lg transition-colors duration-150 ${
                       nameError
-                        ? 'border-rose-400 dark:border-rose-700/80 bg-rose-50/20 dark:bg-rose-950/10'
+                        ? 'border-rose-300 dark:border-rose-800 bg-rose-50/20 dark:bg-rose-950/10'
                         : isExpanded
-                        ? 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 shadow-sm'
-                        : 'bg-slate-50/70 dark:bg-slate-950/30 border-slate-200 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700/60'
+                        ? 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700'
+                        : 'bg-slate-50/70 dark:bg-slate-950/30 border-slate-200 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700'
                     }`}
                   >
                     {/* 卡片头部（折叠摘要） */}
@@ -1529,19 +1523,19 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                         {/* 自建节点命中徽标 */}
                         {hasSelfNodes && (
                           <span
-                            className="inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 font-medium"
+                            className="inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium"
                             title={`已包含 ${matchedSelfNodes.length} 个自建节点`}
                           >
-                            <ServerIcon size={10} />
+                            <ServerIcon size={10} className="text-slate-500" />
                             <span>含 {matchedSelfNodes.length} 自建节点</span>
                           </span>
                         )}
 
                         {/* 测速目标徽标（折叠时展示） */}
                         {!isExpanded && LATENCY_TYPES.includes(g.type) && (
-                          <span className="hidden md:inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
-                            <Gauge size={10} />
-                            <span>{matchedTestPreset ? matchedTestPreset.label.split(' ')[1] : '专属测速'}</span>
+                          <span className="hidden md:inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            <Gauge size={10} className="text-slate-500" />
+                            <span>{matchedTestPreset ? matchedTestPreset.label.split(' ')[0] : '专属测速'}</span>
                           </span>
                         )}
 
@@ -1602,7 +1596,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
                     {/* 卡片展开编辑区 */}
                     {isExpanded && (
-                      <div className="px-4 pb-4 pt-2 border-t border-slate-200 dark:border-slate-800/80 space-y-3.5 text-xs bg-slate-50/40 dark:bg-transparent">
+                      <div className="px-4 pb-4 pt-2 border-t border-slate-200 dark:border-slate-800/80 space-y-3 text-xs bg-slate-50/40 dark:bg-transparent">
                         {/* 第一行：策略组名称、防呆模板选择与类型 */}
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                           <div className="sm:col-span-6 space-y-1">
@@ -1610,17 +1604,17 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                               <label className="block text-[11px] font-semibold text-slate-800 dark:text-slate-300">
                                 策略组名称 *
                               </label>
-                              {/* 模板快捷选择器（防呆） */}
+                              {/* 模板快捷选择器 */}
                               <select
                                 value=""
                                 onChange={(e) => {
                                   const tmpl = GROUP_TEMPLATES.find((t) => t.name === e.target.value);
                                   if (tmpl) applyTemplateToGroup(i, tmpl);
                                 }}
-                                className="text-[10px] px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sky-700 dark:text-sky-300 outline-none cursor-pointer"
+                                className="text-[10px] px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer"
                               >
-                                <option value="">➕ 从常用模板一键配置此组...</option>
-                                <optgroup label="网站专属 URL-TEST 测速组 (推荐)">
+                                <option value="">载入预设模板...</option>
+                                <optgroup label="网站专属 URL-TEST 测速组">
                                   {GROUP_TEMPLATES.filter((t) => t.category === 'website').map((t) => (
                                     <option key={t.name} value={t.name}>
                                       {t.name} ({t.type})
@@ -1647,8 +1641,8 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                             <input
                               value={g.name}
                               onChange={(e) => patchGroup(i, { name: e.target.value })}
-                              placeholder="例如：🤖 OpenAI/AI / 📺 海外流媒体 / 香港节点"
-                              className={`w-full bg-white dark:bg-slate-900 border rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition shadow-xs font-medium ${
+                              placeholder="例如：OpenAI/AI / 海外流媒体 / 香港节点"
+                              className={`w-full bg-white dark:bg-slate-900 border rounded-md px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition font-medium ${
                                 nameError
                                   ? 'border-rose-400 dark:border-rose-600 focus:border-rose-500'
                                   : 'border-slate-200 dark:border-slate-800'
@@ -1671,7 +1665,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                               onChange={(e) =>
                                 patchGroup(i, { type: e.target.value as SubProxyGroupType })
                               }
-                              className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition shadow-xs cursor-pointer font-medium"
+                              className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition cursor-pointer font-medium"
                             >
                               {GROUP_TYPE_OPTIONS.map((opt) => (
                                 <option
@@ -1692,8 +1686,8 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                           </div>
                         </div>
 
-                        {/* 第二部分：首选固定成员与联动组（全选框防呆化） */}
-                        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/40 space-y-2">
+                        {/* 第二部分：首选固定成员与联动组 */}
+                        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2">
                           <div className="flex flex-wrap items-center justify-between gap-1.5">
                             <label className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
                               <span>首选固定选项与联动组 (排在普通筛选节点之前)</span>
@@ -1711,9 +1705,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                                   patchGroup(i, { includes: [...(g.includes || []), val] });
                                 }
                               }}
-                              className="text-[11px] px-2.5 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sky-700 dark:text-sky-300 outline-none cursor-pointer font-medium shadow-xs"
+                              className="text-[11px] px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer font-medium"
                             >
-                              <option value="">➕ 从可选列表添加项 (防呆选择)...</option>
+                              <option value="">+ 从列表添加置顶项...</option>
                               <optgroup label="核心动作">
                                 <option value="DIRECT" disabled={(g.includes || []).includes('DIRECT')}>
                                   DIRECT (直连出网)
@@ -1722,7 +1716,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                                   REJECT (拒绝/广告拦截)
                                 </option>
                               </optgroup>
-                              <optgroup label="其它可用策略组 (防止自环)">
+                              <optgroup label="其它可用策略组">
                                 {groups
                                   .filter((otherG, idx) => idx !== i && otherG.name.trim())
                                   .map((otherG) => (
@@ -1736,7 +1730,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                                   ))}
                               </optgroup>
                               {selfBuiltNodes.length > 0 && (
-                                <optgroup label="系统 VPS 自建节点">
+                                <optgroup label="系统自建节点">
                                   {selfBuiltNodes.map((sn) => {
                                     const sName = sn.formattedNames[0];
                                     return (
@@ -1764,7 +1758,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                               g.includes.map((inc, incIdx) => (
                                 <span
                                   key={incIdx}
-                                  className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs font-mono font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-xs"
+                                  className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
                                 >
                                   <span>{inc}</span>
                                   <button
@@ -1794,10 +1788,10 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                         </div>
 
                         {/* 第三部分：节点筛选与包含范围 */}
-                        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5">
+                        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5">
                           <div className="flex flex-wrap items-center justify-between gap-1.5">
                             <label className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
-                              节点包含范围 (筛选哪些节点进入此组)
+                              节点包含范围 (筛选进入此组的节点)
                             </label>
 
                             <button
@@ -1813,34 +1807,34 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                               className="text-[10px] text-sky-600 dark:text-sky-400 hover:underline flex items-center space-x-1 cursor-pointer font-medium"
                             >
                               <SlidersHorizontal size={11} />
-                              <span>{isAdvancedOpen ? '收起高级正则' : '展开高级正则 / 排除规则'}</span>
+                              <span>{isAdvancedOpen ? '收起高级正则' : '高级正则 / 排除规则'}</span>
                             </button>
                           </div>
 
-                          {/* 傻瓜化范围单选标签组 */}
+                          {/* 范围单选标签组 */}
                           <div className="flex flex-wrap items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => patchGroup(i, { filter: '', exclude: '' })}
-                              className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer shadow-xs flex items-center space-x-1 ${
+                              className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1 ${
                                 isAllScope
-                                  ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
+                                  ? 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-800 dark:border-slate-100'
                                   : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
                               }`}
                             >
-                              <span>🌐 全部节点 (自建 + 机场)</span>
+                              <span>全部节点 (自建 + 机场)</span>
                             </button>
 
                             <button
                               type="button"
                               onClick={() => patchGroup(i, { filter: selfBuiltRegex, exclude: '' })}
-                              className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer shadow-xs flex items-center space-x-1 ${
+                              className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1 ${
                                 isSelfOnlyScope
-                                  ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
+                                  ? 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-800 dark:border-slate-100'
                                   : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
                               }`}
                             >
-                              <span>🚀 仅我的自建节点</span>
+                              <span>仅自建节点</span>
                             </button>
 
                             {QUICK_REGION_PRESETS.map((rp) => {
@@ -1855,9 +1849,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                                       exclude: g.exclude || '',
                                     })
                                   }
-                                  className={`px-2 py-1 rounded-md text-xs font-medium border transition cursor-pointer shadow-xs flex items-center space-x-1 ${
+                                  className={`px-2 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1 ${
                                     isSelected
-                                      ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
+                                      ? 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-800 dark:border-slate-100'
                                       : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
                                   }`}
                                 >
@@ -1869,7 +1863,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                           </div>
 
                           {/* 当前节点命中实时反馈条 */}
-                          <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 text-[11px]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px]">
                             <div className="flex items-center space-x-2">
                               <span className="font-semibold text-slate-700 dark:text-slate-300">
                                 实时自建节点匹配状态:
@@ -1879,14 +1873,14 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                                   {matchedSelfNodes.map((sn) => (
                                     <span
                                       key={sn.id}
-                                      className="inline-flex items-center space-x-1 px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 font-mono text-[10px]"
+                                      className="inline-flex items-center space-x-1 px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px]"
                                     >
                                       <span>{sn.flag}</span>
                                       <span>{sn.name}</span>
                                     </span>
                                   ))}
-                                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold text-[10px]">
-                                    (已成功命中 {matchedSelfNodes.length} 个)
+                                  <span className="text-slate-600 dark:text-slate-400 font-semibold text-[10px]">
+                                    (已命中 {matchedSelfNodes.length} 个)
                                   </span>
                                 </div>
                               ) : (
@@ -1901,7 +1895,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                             </span>
                           </div>
 
-                          {/* 高级自定义正则（按需展开） */}
+                          {/* 高级自定义正则 */}
                           {isAdvancedOpen && (
                             <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80 space-y-2">
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1912,8 +1906,8 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                                   <input
                                     value={g.filter || ''}
                                     onChange={(e) => patchGroup(i, { filter: e.target.value })}
-                                    placeholder="留空即匹配全量；或手写复杂正则如 (?i)HK|香港|Premium"
-                                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 shadow-xs"
+                                    placeholder="留空匹配全量；或输入正则如 (?i)HK|香港|Premium"
+                                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500"
                                   />
                                 </div>
                                 <div>
@@ -1923,8 +1917,8 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                                   <input
                                     value={g.exclude || ''}
                                     onChange={(e) => patchGroup(i, { exclude: e.target.value })}
-                                    placeholder="满足此正则的节点将被无条件过滤，如 (?i)到期|官网|流量"
-                                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 shadow-xs"
+                                    placeholder="满足此正则的节点将被过滤，如 (?i)到期|官网|流量"
+                                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500"
                                   />
                                 </div>
                               </div>
@@ -1932,16 +1926,16 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                           )}
                         </div>
 
-                        {/* 第四部分：测速组专用参数（重点：网站规则专属测速 URL 配置与选择框） */}
+                        {/* 第四部分：测速组专用参数 */}
                         {LATENCY_TYPES.includes(g.type) && (
-                          <div className="p-3 rounded-lg border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/30 dark:bg-emerald-950/20 space-y-2.5">
+                          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5">
                             <div className="flex flex-wrap items-center justify-between gap-1.5">
-                              <label className="text-[11px] font-semibold text-emerald-950 dark:text-emerald-300 flex items-center space-x-1.5">
-                                <Gauge size={13} className="text-emerald-600 dark:text-emerald-400" />
-                                <span>网站专属测速配置 (按目标配置专属探针，挑选解锁/最优节点)</span>
+                              <label className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
+                                <Gauge size={13} className="text-slate-500" />
+                                <span>针对性测速探针配置 (按目标配置专属探针，优选可用节点)</span>
                               </label>
 
-                              {/* 专属测速 URL 预设下拉选择框（防呆核心） */}
+                              {/* 专属测速 URL 预设下拉选择框 */}
                               <select
                                 value={matchedTestPreset ? matchedTestPreset.url : 'custom'}
                                 onChange={(e) => {
@@ -1949,9 +1943,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                                     patchGroup(i, { url: e.target.value });
                                   }
                                 }}
-                                className="text-[11px] px-2.5 py-1 rounded bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 font-medium outline-none cursor-pointer shadow-xs"
+                                className="text-[11px] px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium outline-none cursor-pointer"
                               >
-                                <option value="custom">✏️ 选择针对性测速目标 (快速填充专属 URL)...</option>
+                                <option value="custom">选择针对性测速目标...</option>
                                 <optgroup label="AI 智能服务专测 (测活/防风控)">
                                   {TEST_URL_PRESETS.filter((p) => p.category === 'ai').map((p) => (
                                     <option key={p.id} value={p.url}>
@@ -1986,13 +1980,13 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                             <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                               <div className="sm:col-span-7 space-y-1">
                                 <label className="block text-[10px] font-semibold text-slate-700 dark:text-slate-300">
-                                  测速 URL 探针地址 (独立测速 URL)
+                                  测速 URL 探针地址
                                 </label>
                                 <input
                                   value={g.url || ''}
                                   onChange={(e) => patchGroup(i, { url: e.target.value })}
                                   placeholder="http://www.gstatic.com/generate_204"
-                                  className={`w-full bg-white dark:bg-slate-900 border rounded px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-200 outline-none focus:border-emerald-500 shadow-xs ${
+                                  className={`w-full bg-white dark:bg-slate-900 border rounded-md px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 ${
                                     g.url && !g.url.startsWith('http://') && !g.url.startsWith('https://')
                                       ? 'border-rose-400 focus:border-rose-500'
                                       : 'border-slate-200 dark:border-slate-800'
@@ -2000,7 +1994,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                                 />
                                 {g.url && !g.url.startsWith('http://') && !g.url.startsWith('https://') && (
                                   <p className="text-[10px] text-rose-500 font-medium">
-                                    ⚠️ 测速 URL 必须以 http:// 或 https:// 开头
+                                    测速 URL 必须以 http:// 或 https:// 开头
                                   </p>
                                 )}
                               </div>
@@ -2018,7 +2012,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                                       interval: Math.max(10, Number(e.target.value) || 10),
                                     })
                                   }
-                                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-emerald-500 tabular-nums shadow-xs"
+                                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
                                 />
                               </div>
 
@@ -2035,15 +2029,15 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                                       tolerance: Math.max(0, Number(e.target.value) || 0),
                                     })
                                   }
-                                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-emerald-500 tabular-nums shadow-xs"
+                                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
                                 />
                               </div>
                             </div>
 
                             {/* 探针说明提示 */}
                             {matchedTestPreset && (
-                              <div className="p-2 rounded bg-white dark:bg-slate-900 border border-emerald-200/60 dark:border-emerald-900/40 text-[11px] text-emerald-800 dark:text-emerald-300 flex items-center space-x-1.5">
-                                <Sparkles size={12} className="text-emerald-500 shrink-0" />
+                              <div className="p-2 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 flex items-center space-x-1.5">
+                                <span className="font-medium text-slate-700 dark:text-slate-300">探针目标:</span>
                                 <span>{matchedTestPreset.desc}</span>
                               </div>
                             )}
@@ -2061,22 +2055,21 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           {activeTab === 'rules' && (
             <div className="space-y-3.5">
               {/* 常用分流场景快捷追加工具栏 */}
-              <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-3">
+              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center space-x-1.5 text-xs text-slate-800 dark:text-slate-200">
-                    <Sparkles size={14} className="text-sky-500" />
-                    <span className="font-bold">网站专属规则快捷配置 (防呆选择)</span>
+                    <span className="font-bold">分流规则快捷配置</span>
                   </div>
 
                   <div className="flex items-center space-x-2 text-xs">
                     <button
                       type="button"
                       onClick={handleAutoSetupWebsiteUrlTest}
-                      className="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white font-medium text-[11px] transition cursor-pointer shadow-xs flex items-center space-x-1"
+                      className="px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white font-medium text-[11px] transition cursor-pointer flex items-center space-x-1"
                       title="自动创建 OpenAI/流媒体/TG 的 URL-TEST 策略组并配置好对应的分流规则"
                     >
                       <Sparkles size={12} />
-                      <span>✨ 一键配齐各网站专属 URL-TEST 测速组与规则</span>
+                      <span>一键配齐网站专属 URL-TEST 架构</span>
                     </button>
 
                     <div className="flex items-center space-x-1 text-xs">
@@ -2084,7 +2077,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                       <select
                         value={selectedQuickTarget}
                         onChange={(e) => setSelectedQuickTarget(e.target.value)}
-                        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-0.5 text-xs font-semibold text-sky-700 dark:text-sky-400 outline-none focus:border-sky-500 cursor-pointer shadow-xs"
+                        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-0.5 text-xs font-semibold text-slate-800 dark:text-slate-200 outline-none focus:border-sky-500 cursor-pointer"
                       >
                         {groups
                           .filter((g) => g.name.trim())
@@ -2094,7 +2087,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                             </option>
                           ))}
                         <option value="DIRECT">DIRECT (直连)</option>
-                        <option value="REJECT">REJECT (拒绝/拦截)</option>
+                        <option value="REJECT">REJECT (拦截)</option>
                       </select>
                     </div>
                   </div>
@@ -2113,10 +2106,10 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                         `DOMAIN-KEYWORD,openai,${selectedQuickTarget}`,
                       ])
                     }
-                    className="p-2 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer shadow-xs flex flex-col justify-between"
+                    className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
                   >
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1">
-                      <span>🤖</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
+                      <Bot size={13} className="text-slate-500" />
                       <span>AI (ChatGPT / Claude)</span>
                     </span>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
@@ -2135,10 +2128,10 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                         `DOMAIN-SUFFIX,spotify.com,${selectedQuickTarget}`,
                       ])
                     }
-                    className="p-2 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer shadow-xs flex flex-col justify-between"
+                    className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
                   >
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1">
-                      <span>📺</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
+                      <Tv size={13} className="text-slate-500" />
                       <span>海外流媒体 (YouTube/NF)</span>
                     </span>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
@@ -2156,10 +2149,10 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                         `IP-CIDR,149.154.160.0/20,${selectedQuickTarget},no-resolve`,
                       ])
                     }
-                    className="p-2 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer shadow-xs flex flex-col justify-between"
+                    className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
                   >
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1">
-                      <span>✈️</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
+                      <Send size={13} className="text-slate-500" />
                       <span>Telegram 消息</span>
                     </span>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
@@ -2175,11 +2168,11 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                         `GEOIP,CN,DIRECT`,
                       ])
                     }
-                    className="p-2 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer shadow-xs flex flex-col justify-between"
+                    className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
                   >
-                    <span className="font-semibold text-emerald-700 dark:text-emerald-400 flex items-center space-x-1">
-                      <span>🇨🇳</span>
-                      <span>大陆流量直连 (必选)</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
+                      <Radio size={13} className="text-slate-500" />
+                      <span>大陆流量直连 (DIRECT)</span>
                     </span>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
                       → 流向: DIRECT 直连
@@ -2195,11 +2188,11 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                         `DOMAIN-SUFFIX,google-analytics.com,REJECT`,
                       ])
                     }
-                    className="p-2 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer shadow-xs flex flex-col justify-between"
+                    className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
                   >
-                    <span className="font-semibold text-rose-700 dark:text-rose-400 flex items-center space-x-1">
-                      <span>🛡️</span>
-                      <span>广告过滤拦截</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
+                      <ShieldCheck size={13} className="text-slate-500" />
+                      <span>广告过滤拦截 (REJECT)</span>
                     </span>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
                       → 流向: REJECT 拒绝
@@ -2215,10 +2208,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                         `DOMAIN-SUFFIX,cdn-apple.com,DIRECT`,
                       ])
                     }
-                    className="p-2 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer shadow-xs flex flex-col justify-between"
+                    className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
                   >
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1">
-                      <span>🍎</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
                       <span>Apple 国际服务</span>
                     </span>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
@@ -2229,11 +2221,10 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                   <button
                     type="button"
                     onClick={() => handleAddSceneRules([`MATCH,${selectedQuickTarget}`])}
-                    className="p-2 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer shadow-xs flex flex-col justify-between"
+                    className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
                   >
-                    <span className="font-semibold text-sky-700 dark:text-sky-400 flex items-center space-x-1">
-                      <span>🎯</span>
-                      <span>最终兜底规则 (MATCH)</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
+                      <span>兜底规则 (MATCH)</span>
                     </span>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
                       → 流向: {selectedQuickTarget}
@@ -2243,10 +2234,10 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                   <button
                     type="button"
                     onClick={() => setRulesText('')}
-                    className="p-2 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer shadow-xs flex flex-col justify-between text-slate-400 hover:text-rose-500"
+                    className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between text-slate-400 hover:text-rose-500"
                   >
                     <span className="font-medium flex items-center space-x-1">
-                      <span>🧹</span>
+                      <Trash2 size={12} />
                       <span>清空所有规则</span>
                     </span>
                     <span className="text-[10px] text-slate-400 mt-1">重新编写</span>
@@ -2258,14 +2249,14 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/50 space-y-2">
                 <div className="flex items-center space-x-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                   <Plus size={13} className="text-sky-500" />
-                  <span>单条规则可视化添加 (防呆选择器，避免拼写错误)</span>
+                  <span>单条规则添加</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                   <div className="sm:col-span-3">
                     <select
                       value={newRuleType}
                       onChange={(e) => setNewRuleType(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 font-medium cursor-pointer"
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 font-medium cursor-pointer"
                     >
                       <option value="DOMAIN-SUFFIX">DOMAIN-SUFFIX (域名后缀)</option>
                       <option value="DOMAIN-KEYWORD">DOMAIN-KEYWORD (域名关键词)</option>
@@ -2292,7 +2283,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                           ? '例如: 149.154.160.0/20'
                           : '例如: openai.com'
                       }
-                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 disabled:opacity-40 font-mono"
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 disabled:opacity-40 font-mono"
                     />
                   </div>
 
@@ -2300,7 +2291,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                     <select
                       value={newRuleTarget}
                       onChange={(e) => setNewRuleTarget(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 font-medium cursor-pointer"
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 font-medium cursor-pointer"
                     >
                       <optgroup label="内置核心动作">
                         <option value="DIRECT">DIRECT (直连)</option>
@@ -2322,7 +2313,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                     <button
                       type="button"
                       onClick={handleAddSingleRule}
-                      className="w-full px-3 py-1.5 rounded bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs transition cursor-pointer shadow-xs flex items-center justify-center space-x-1"
+                      className="w-full px-3 py-1.5 rounded-md bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs transition cursor-pointer flex items-center justify-center space-x-1"
                     >
                       <Plus size={12} />
                       <span>添加到表</span>
@@ -2331,18 +2322,18 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                 </div>
               </div>
 
-              {/* 实时防呆检测告警条（Linter） */}
+              {/* 实时防呆检测告警条 */}
               {ruleLinterIssues.length > 0 && (
-                <div className="p-3 rounded-lg border border-amber-300 dark:border-amber-700/80 bg-amber-50 dark:bg-amber-950/30 space-y-2">
-                  <div className="flex items-center space-x-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
+                <div className="p-3 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/20 space-y-2">
+                  <div className="flex items-center space-x-1.5 text-xs font-semibold text-amber-900 dark:text-amber-300">
                     <AlertCircle size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
-                    <span>检测到 {ruleLinterIssues.length} 处分流规则目标在策略组中不存在（客户端订阅解析将报错）：</span>
+                    <span>检测到 {ruleLinterIssues.length} 处分流规则目标在策略组中不存在：</span>
                   </div>
                   <div className="space-y-1.5 max-h-36 overflow-y-auto">
                     {ruleLinterIssues.map((issue, idx) => (
                       <div
                         key={idx}
-                        className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1 rounded bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/80 text-xs"
+                        className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs"
                       >
                         <span className="font-mono text-slate-700 dark:text-slate-300">
                           第 {issue.lineNumber} 行: <span className="font-semibold text-rose-600 dark:text-rose-400">{issue.lineText}</span>
@@ -2350,10 +2341,10 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                         <button
                           type="button"
                           onClick={() => handleAutoCreateMissingGroup(issue.target)}
-                          className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 hover:bg-amber-200 dark:hover:bg-amber-800/80 text-amber-900 dark:text-amber-200 text-[11px] font-medium transition cursor-pointer flex items-center space-x-1"
+                          className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-[11px] font-medium transition cursor-pointer flex items-center space-x-1"
                         >
                           <Plus size={11} />
-                          <span>一键创建「{issue.target}」专属测速组</span>
+                          <span>一键创建「{issue.target}」策略组</span>
                         </button>
                       </div>
                     ))}
@@ -2361,16 +2352,16 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                 </div>
               )}
 
-              {/* 沉浸式自由规则代码编辑器 */}
+              {/* 规则代码编辑器 */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs px-1">
                   <div className="flex items-center space-x-2">
-                    <Code2 size={13} className="text-sky-500" />
+                    <Code2 size={13} className="text-slate-500" />
                     <span className="font-bold text-slate-800 dark:text-slate-200">
-                      分流规则代码区 (按顺序自上而下匹配生效)
+                      分流规则代码区 (按顺序匹配)
                     </span>
-                    <span className="text-[11px] text-slate-500 font-mono">
-                      (共 {parsedRules.length} 行)
+                    <span className="text-[11px] text-slate-500">
+                      ({parsedRules.length} 行)
                     </span>
                   </div>
 
@@ -2396,7 +2387,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                               : `${syntax},example.com,${selectedQuickTarget}`
                           )
                         }
-                        className="px-1.5 py-0.2 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-300 transition cursor-pointer"
+                        className="px-1.5 py-0.2 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition cursor-pointer"
                       >
                         {syntax}
                       </button>
@@ -2408,15 +2399,15 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                   value={rulesText}
                   onChange={(e) => setRulesText(e.target.value)}
                   spellCheck={false}
-                  placeholder={`DOMAIN-SUFFIX,openai.com,🤖 OpenAI/AI\nDOMAIN-SUFFIX,youtube.com,📺 海外流媒体\nDOMAIN-SUFFIX,cn,DIRECT\nGEOIP,CN,DIRECT\nMATCH,节点选择`}
-                  className="w-full min-h-[360px] bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition resize-y leading-relaxed shadow-xs"
+                  placeholder={`DOMAIN-SUFFIX,openai.com,OpenAI/AI\nDOMAIN-SUFFIX,youtube.com,海外流媒体\nDOMAIN-SUFFIX,cn,DIRECT\nGEOIP,CN,DIRECT\nMATCH,节点选择`}
+                  className="w-full min-h-[360px] bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md p-3 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition resize-y leading-relaxed"
                 />
 
                 <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center justify-between px-1">
                   <span>
                     标准格式：类型,载荷,目标策略组（目标必须与上面策略组名称或 DIRECT / REJECT 一致）
                   </span>
-                  <span>MATCH 为最后兜底规则，格式为 MATCH,目标策略组</span>
+                  <span>MATCH 为最后兜底规则</span>
                 </div>
               </div>
             </div>
@@ -2428,8 +2419,8 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               {/* 规则集防呆模板载入工具栏 */}
               <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center space-x-1.5 text-slate-700 dark:text-slate-300 font-semibold">
-                  <Globe size={14} className="text-sky-500" />
-                  <span>常用远端规则集一键载入 (防手输链接错误):</span>
+                  <Globe size={14} className="text-slate-500" />
+                  <span>常用远端规则集载入:</span>
                 </div>
 
                 <select
@@ -2451,9 +2442,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                       ]);
                     }
                   }}
-                  className="px-2.5 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sky-700 dark:text-sky-300 font-medium outline-none cursor-pointer shadow-xs"
+                  className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium outline-none cursor-pointer"
                 >
-                  <option value="">➕ 从常用规则集模板一键载入...</option>
+                  <option value="">载入规则集模板...</option>
                   {PRESET_PROVIDERS.map((p) => (
                     <option key={p.name} value={p.name}>
                       {p.label}
@@ -2465,11 +2456,11 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               {providers.length === 0 && (
                 <div className="text-center py-10 bg-slate-50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 rounded-lg">
                   <p className="text-xs text-slate-600 dark:text-slate-400">
-                    暂未添加规则集。规则集用于在分流规则中使用 RULE-SET 引用外部庞大的去广告或代理规则集。
+                    暂未添加规则集。规则集用于在分流规则中使用 RULE-SET 引用外部去广告或代理规则集。
                   </p>
                   <button
                     onClick={() => setProviders([emptyProvider()])}
-                    className="mt-3 px-3 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-medium hover:bg-sky-500 transition inline-flex items-center space-x-1 shadow-sm"
+                    className="mt-3 px-3 py-1.5 rounded-md bg-sky-600 text-white text-xs font-medium hover:bg-sky-500 transition inline-flex items-center space-x-1"
                   >
                     <Plus size={12} />
                     <span>添加空白规则集</span>
@@ -2482,7 +2473,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                   {providers.map((p, i) => (
                     <div
                       key={i}
-                      className="bg-white dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2.5 shadow-sm"
+                      className="bg-white dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2.5"
                     >
                       <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                         <div className="sm:col-span-4">
@@ -2490,7 +2481,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                             value={p.name}
                             onChange={(e) => patchProvider(i, { name: e.target.value })}
                             placeholder="规则集名称（RULE-SET 引用名）"
-                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 font-medium"
+                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 font-medium"
                           />
                         </div>
 
@@ -2502,7 +2493,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                                 behavior: e.target.value as RuleProviderDef['behavior'],
                               })
                             }
-                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500"
+                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500"
                           >
                             <option value="classical">classical</option>
                             <option value="domain">domain</option>
@@ -2518,7 +2509,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                                 format: e.target.value as RuleProviderDef['format'],
                               })
                             }
-                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500"
+                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500"
                           >
                             <option value="yaml">yaml</option>
                             <option value="text">text</option>
@@ -2555,7 +2546,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                             value={p.url || ''}
                             onChange={(e) => patchProvider(i, { url: e.target.value })}
                             placeholder="规则集远端下载地址 (https://...)"
-                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500"
+                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500"
                           />
                         </div>
                         <div className="sm:col-span-3">
@@ -2569,7 +2560,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                               })
                             }
                             placeholder="更新间隔（秒）"
-                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
+                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
                           />
                         </div>
                       </div>
@@ -2582,7 +2573,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
           {/* 校验告警展示 */}
           {savedWithWarnings && (
-            <div className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-slate-900 border border-amber-200 dark:border-slate-800 rounded-lg px-3 py-2 font-medium">
+            <div className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-slate-900 border border-amber-200 dark:border-slate-800 rounded-md px-3 py-2 font-medium">
               方案已保存，但检测到以下提示（请确认是否符合预期）：
             </div>
           )}
@@ -2592,7 +2583,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-400">
                 校验提示（{warnings.length}）
               </div>
-              <div className="max-h-28 overflow-y-auto space-y-1 rounded-lg border border-amber-200 dark:border-slate-800 bg-amber-50/50 dark:bg-slate-950 px-3 py-2">
+              <div className="max-h-28 overflow-y-auto space-y-1 rounded-md border border-amber-200 dark:border-slate-800 bg-amber-50/50 dark:bg-slate-950 px-3 py-2">
                 {warnings.map((w, idx) => (
                   <div
                     key={idx}
@@ -2606,7 +2597,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           )}
 
           {error && (
-            <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-lg px-3 py-2 flex items-center space-x-2 font-medium">
+            <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-md px-3 py-2 flex items-center space-x-2 font-medium">
               <AlertCircle size={14} className="text-rose-600 dark:text-rose-400 shrink-0" />
               <span>{error}</span>
             </div>
@@ -2617,7 +2608,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/90">
           <button
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
+            className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer"
           >
             {savedWithWarnings ? '关闭' : '取消'}
           </button>
@@ -2625,7 +2616,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             <button
               onClick={handleValidate}
               disabled={validating || saving}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+              className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer"
             >
               {validating ? <Loader2 size={12} className="animate-spin text-sky-500" /> : null}
               <span>校验方案</span>
@@ -2633,7 +2624,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             <button
               onClick={handleSubmit}
               disabled={saving || validating}
-              className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+              className="px-4 py-1.5 rounded-md text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer"
             >
               {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
               <span>{saving ? '保存中...' : '保存方案'}</span>
@@ -2641,7 +2632,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             {savedWithWarnings && (
               <button
                 onClick={onClose}
-                className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 transition cursor-pointer shadow-sm"
+                className="px-4 py-1.5 rounded-md text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 transition cursor-pointer"
               >
                 已保存，关闭
               </button>
