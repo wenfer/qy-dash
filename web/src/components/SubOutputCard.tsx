@@ -111,7 +111,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
               {FORMAT_LABELS[output.format] || output.format}
             </span>
             {!output.enabled && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 text-amber-700 dark:text-amber-300 font-medium shrink-0">
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-medium shrink-0">
                 已停用
               </span>
             )}

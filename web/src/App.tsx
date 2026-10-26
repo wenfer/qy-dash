@@ -792,13 +792,13 @@ export const App: React.FC = () => {
       {/* Agent Upgrade / Overwrite Install Modal */}
       {upgradeModalOpen && upgradeInfo && (
         <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-lg w-full p-6 shadow-xl relative animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full p-6 shadow-xl relative animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center space-x-2.5 mb-4">
-              <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-sky-400">
+              <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-sky-600 dark:text-sky-400">
                 <ArrowUpCircle size={18} />
               </div>
               <div>
-                <h3 className="text-base font-bold text-white">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
                   探针 Agent 升级与维护 - [{upgradeInfo.serverName}]
                 </h3>
               </div>
@@ -807,8 +807,8 @@ export const App: React.FC = () => {
             <div
               className={`p-3 rounded-lg mb-4 text-xs leading-relaxed border ${
                 upgradeInfo.mode === 'online'
-                  ? 'bg-slate-800 border-slate-700 text-emerald-400'
-                  : 'bg-slate-800 border-slate-700 text-slate-300'
+                  ? 'bg-emerald-50 dark:bg-slate-800/80 border-emerald-200 dark:border-slate-700 text-emerald-800 dark:text-emerald-400 font-medium'
+                  : 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
               }`}
             >
               {upgradeInfo.message}
@@ -816,10 +816,10 @@ export const App: React.FC = () => {
 
             {upgradeInfo.command && (
               <div className="space-y-2 mb-5">
-                <label className="text-xs text-slate-400 font-medium block">
+                <label className="text-xs text-slate-700 dark:text-slate-400 font-semibold block">
                   一键安装与升级命令:
                 </label>
-                <div className="bg-slate-950 border border-slate-800 rounded-lg p-3 font-mono text-[11px] text-slate-200 break-all select-all relative group">
+                <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 font-mono text-[11px] text-slate-900 dark:text-slate-200 break-all select-all relative group shadow-inner">
                   {upgradeInfo.command}
                 </div>
                 <p className="text-[11px] text-slate-500 leading-relaxed">
@@ -828,7 +828,7 @@ export const App: React.FC = () => {
               </div>
             )}
 
-            <div className="flex items-center justify-end space-x-2 pt-2 border-t border-slate-800/80">
+            <div className="flex items-center justify-end space-x-2 pt-3 border-t border-slate-200 dark:border-slate-800/80">
               {upgradeInfo.command && (
                 <button
                   onClick={() => {
@@ -855,7 +855,7 @@ export const App: React.FC = () => {
               )}
               <button
                 onClick={() => setUpgradeModalOpen(false)}
-                className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 transition cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-sm"
               >
                 关闭
               </button>
@@ -865,20 +865,20 @@ export const App: React.FC = () => {
       )}
       {/* Dual-Sided Purge Report */}
       {purgeReport && (
-        <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-md w-full p-5 animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-5 shadow-xl animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center space-x-2.5 mb-4">
               <div
-                className={`w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center ${
+                className={`w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center ${
                   purgeReport.result.warnings?.length
-                    ? 'text-amber-400'
-                    : 'text-emerald-400'
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : 'text-emerald-600 dark:text-emerald-400'
                 }`}
               >
                 {purgeReport.result.warnings?.length ? <AlertTriangle size={18} /> : <Check size={18} />}
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">卸载报告 - [{purgeReport.name}]</h3>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">卸载报告 - [{purgeReport.name}]</h3>
               </div>
             </div>
 
@@ -886,10 +886,10 @@ export const App: React.FC = () => {
               {purgeReport.result.steps?.map((step, i) => {
                 const tone =
                   step.status === 'done'
-                    ? 'text-emerald-400'
+                    ? 'text-emerald-600 dark:text-emerald-400'
                     : step.status === 'failed'
-                    ? 'text-rose-400'
-                    : 'text-slate-500';
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-slate-400 dark:text-slate-500';
                 const stageLabel: Record<string, string> = {
                   xray: 'Xray 服务',
                   agent: 'Agent 探针',
@@ -908,7 +908,7 @@ export const App: React.FC = () => {
                       )}
                     </span>
                     <div className="min-w-0">
-                      <span className="text-slate-300 font-medium">
+                      <span className="text-slate-800 dark:text-slate-300 font-medium">
                         {stageLabel[step.stage] || step.stage}
                       </span>
                       {step.detail && <span className="text-slate-500"> · {step.detail}</span>}
@@ -919,19 +919,19 @@ export const App: React.FC = () => {
             </div>
 
             {purgeReport.result.warnings?.length ? (
-              <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 mb-4 space-y-1">
+              <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-slate-950 border border-amber-200 dark:border-slate-800 mb-4 space-y-1">
                 {purgeReport.result.warnings.map((w, i) => (
-                  <p key={i} className="text-[11px] text-amber-300/90 leading-relaxed">
+                  <p key={i} className="text-[11px] text-amber-800 dark:text-amber-300/90 leading-relaxed font-medium">
                     • {w}
                   </p>
                 ))}
               </div>
             ) : null}
 
-            <div className="flex justify-end">
+            <div className="flex justify-end pt-2 border-t border-slate-200 dark:border-slate-800">
               <button
                 onClick={() => setPurgeReport(null)}
-                className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 transition cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-sm"
               >
                 知道了
               </button>

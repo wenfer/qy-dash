@@ -94,7 +94,7 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
                 {isBuiltin ? '内置' : source.format}
               </span>
               {!source.enabled && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 text-amber-700 dark:text-amber-300 shrink-0 font-medium">
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 shrink-0 font-medium">
                   已停用
                 </span>
               )}

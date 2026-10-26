@@ -403,7 +403,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                                 </button>
                               </div>
                             </div>
-                            <div className="p-2 rounded bg-slate-950 border border-slate-800 font-mono text-[11px] text-sky-400 break-all select-all">
+                            <div className="p-2 rounded bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-[11px] text-sky-700 dark:text-sky-400 break-all select-all shadow-inner">
                               {ib.share_link}
                             </div>
                           </div>
@@ -448,7 +448,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                       onChange={(e) => setRawConfigInput(e.target.value)}
                       rows={16}
                       spellCheck={false}
-                      className="w-full bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 leading-relaxed transition"
+                      className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-900 dark:text-slate-200 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 leading-relaxed transition shadow-inner"
                       placeholder="{\n  &quot;inbounds&quot;: [...],\n  &quot;outbounds&quot;: [...]\n}"
                     />
                   </div>

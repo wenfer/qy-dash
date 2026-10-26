@@ -231,7 +231,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
                   <span className="text-[10px] text-emerald-600 dark:text-emerald-400">已保留原有 UUID 与私钥</span>
                 )}
               </label>
-              <div className="p-3 bg-slate-950 border border-slate-800 rounded-lg font-mono text-[11px] text-slate-300 break-all select-all max-h-24 overflow-y-auto">
+              <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg font-mono text-[11px] text-sky-700 dark:text-sky-400 break-all select-all max-h-24 overflow-y-auto shadow-inner">
                 {successResult.shareLink}
               </div>
             </div>
