@@ -161,36 +161,36 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     <div className="fixed inset-0 z-50 overflow-hidden">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-950/75 transition-opacity"
+        className="fixed inset-0 bg-slate-950/60 dark:bg-slate-950/75 transition-opacity"
         onClick={onClose}
       />
 
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-md bg-slate-900 border-l border-slate-800 flex flex-col justify-between animate-in slide-in-from-right duration-200">
+        <div className="w-screen max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-2xl animate-in slide-in-from-right duration-200">
           {/* Drawer Header */}
-          <div className="p-5 border-b border-slate-800 bg-slate-950/40 flex items-start justify-between">
+          <div className="p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex items-start justify-between">
             <div className="min-w-0 pr-3">
               <div className="flex items-center space-x-2.5">
                 <span
                   className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                    isOnline ? 'bg-emerald-400' : 'bg-rose-500'
+                    isOnline ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-rose-500'
                   }`}
                 />
-                <h2 className="text-xl font-semibold text-white tracking-tight truncate" title={s.name}>
+                <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight truncate" title={s.name}>
                   {s.name}
                 </h2>
                 <span
                   className={`text-[10px] font-semibold px-2 py-0.5 rounded border inline-flex items-center gap-1 ${
                     isOnline
-                      ? 'bg-slate-800 text-emerald-400 border-slate-700'
-                      : 'bg-slate-800 text-rose-400 border-rose-800/80'
+                      ? 'bg-emerald-50 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-slate-700'
+                      : 'bg-rose-50 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800/80'
                   }`}
                 >
                   {!isOnline && <WifiOff size={10} />}
                   <span>{isOnline ? '在线' : '离线'}</span>
                 </span>
               </div>
-              <p className="text-xs text-slate-400 mt-1 font-mono truncate flex items-center gap-1.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono truncate flex items-center gap-1.5">
                 <span>{s.host}</span>
                 <span>&bull;</span>
                 <span title={stats?.os || 'Linux'}>{formatOS(stats?.os)}{stats?.arch ? ` (${formatArch(stats.arch)})` : ''}</span>
@@ -200,7 +200,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
             </div>
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer shrink-0"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
               title="关闭抽屉 (Esc)"
             >
               <X size={18} />
@@ -211,22 +211,22 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
           <div className="flex-1 overflow-y-auto p-5 space-y-5">
             {/* 1. Network & System Diagnostic Tools */}
             <div>
-              <div className="text-xs font-semibold text-slate-300 mb-2">
+              <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
                 网络与运维诊断
               </div>
               <div className="grid grid-cols-1 gap-2.5">
                 {/* Web TTY Terminal */}
-                <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between hover:border-slate-700 transition">
+                <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between hover:border-slate-300 dark:hover:border-slate-700 transition">
                   <div className="flex items-center space-x-2.5">
-                    <SquareTerminal size={16} className="text-slate-400 shrink-0" />
-                    <div className="text-xs font-medium text-white">Web 交互终端</div>
+                    <SquareTerminal size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
+                    <div className="text-xs font-medium text-slate-800 dark:text-white">Web 交互终端</div>
                   </div>
                   <button
                     onClick={() => {
                       onClose();
                       onOpenTTY(item);
                     }}
-                    className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 hover:text-white transition cursor-pointer shrink-0"
+                    className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-sm"
                   >
                     打开终端
                   </button>
@@ -234,17 +234,17 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
                 {/* IP Quality & Songzhong Probe */}
                 {onCheckIPQuality && (
-                  <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between hover:border-slate-700 transition">
+                  <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between hover:border-slate-300 dark:hover:border-slate-700 transition">
                     <div className="flex items-center space-x-2.5">
-                      <Globe size={16} className="text-slate-400 shrink-0" />
-                      <div className="text-xs font-medium text-white">IP 质量与送中检测</div>
+                      <Globe size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
+                      <div className="text-xs font-medium text-slate-800 dark:text-white">IP 质量与送中检测</div>
                     </div>
                     <button
                       onClick={() => {
                         onClose();
                         onCheckIPQuality(item);
                       }}
-                      className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 hover:text-white transition cursor-pointer shrink-0"
+                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-sm"
                     >
                       开始检测
                     </button>
@@ -253,17 +253,17 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
                 {/* Port Connectivity TCPing */}
                 {onCheckPortConnectivity && (
-                  <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between hover:border-slate-700 transition">
+                  <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between hover:border-slate-300 dark:hover:border-slate-700 transition">
                     <div className="flex items-center space-x-2.5">
-                      <Activity size={16} className="text-slate-400 shrink-0" />
-                      <div className="text-xs font-medium text-white">端口连通性检查 (TCPing)</div>
+                      <Activity size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
+                      <div className="text-xs font-medium text-slate-800 dark:text-white">端口连通性检查 (TCPing)</div>
                     </div>
                     <button
                       onClick={() => {
                         onClose();
                         onCheckPortConnectivity(item);
                       }}
-                      className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 hover:text-white transition cursor-pointer shrink-0"
+                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-sm"
                     >
                       开始检测
                     </button>
@@ -272,17 +272,17 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
                 {/* Xray Dual-Dimension Connectivity Probe */}
                 {onProbeXray && node && (
-                  <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between hover:border-slate-700 transition">
+                  <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between hover:border-slate-300 dark:hover:border-slate-700 transition">
                     <div className="flex items-center space-x-2.5">
-                      <Zap size={16} className="text-sky-400 shrink-0" />
-                      <div className="text-xs font-medium text-white">Xray 节点连通性测活</div>
+                      <Zap size={16} className="text-sky-500 dark:text-sky-400 shrink-0" />
+                      <div className="text-xs font-medium text-slate-800 dark:text-white">Xray 节点连通性测活</div>
                     </div>
                     <button
                       onClick={() => {
                         onClose();
                         onProbeXray(item);
                       }}
-                      className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 hover:text-white transition cursor-pointer shrink-0"
+                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-sm"
                     >
                       开始测活
                     </button>
@@ -291,17 +291,17 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
                 {/* Server Logs Center */}
                 {onOpenLogs && (
-                  <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between hover:border-slate-700 transition">
+                  <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between hover:border-slate-300 dark:hover:border-slate-700 transition">
                     <div className="flex items-center space-x-2.5">
-                      <FileText size={16} className="text-sky-400 shrink-0" />
-                      <div className="text-xs font-medium text-white">节点日志</div>
+                      <FileText size={16} className="text-sky-500 dark:text-sky-400 shrink-0" />
+                      <div className="text-xs font-medium text-slate-800 dark:text-white">节点日志</div>
                     </div>
                     <button
                       onClick={() => {
                         onClose();
                         onOpenLogs(item, node ? 'xray' : 'deploy');
                       }}
-                      className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 hover:text-white transition cursor-pointer shrink-0"
+                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-sm"
                     >
                       查看日志
                     </button>
@@ -309,13 +309,13 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 )}
 
                 {/* Disk Space Reclamation & Hygiene */}
-                <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex flex-col space-y-2 hover:border-slate-700 transition">
+                <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-col space-y-2 hover:border-slate-300 dark:hover:border-slate-700 transition">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2.5 min-w-0 pr-2">
-                      <HardDrive size={16} className="text-slate-400 shrink-0" />
+                      <HardDrive size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
                       <div className="min-w-0">
-                        <div className="text-xs font-medium text-white">磁盘空间清理</div>
-                        <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                        <div className="text-xs font-medium text-slate-800 dark:text-white">磁盘空间清理</div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                           已用 {formatBytes(stats?.disk_used ?? 0)} / {formatBytes(stats?.disk_total ?? 0)} ({(stats?.disk_percent ?? 0).toFixed(1)}%) &bull; 自动守护已就绪
                         </div>
                       </div>
@@ -323,11 +323,11 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <button
                       disabled={cleaningDisk || !isOnline}
                       onClick={handleCleanDisk}
-                      className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 hover:text-white transition cursor-pointer shrink-0 disabled:opacity-50 flex items-center gap-1.5"
+                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 disabled:opacity-50 flex items-center gap-1.5 shadow-sm"
                     >
                       {cleaningDisk ? (
                         <>
-                          <Loader2 size={13} className="animate-spin text-sky-400" />
+                          <Loader2 size={13} className="animate-spin text-sky-500 dark:text-sky-400" />
                           <span>清理中...</span>
                         </>
                       ) : (
@@ -338,8 +338,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   {cleanFeedback && (
                     <div className={`text-[11px] px-2.5 py-1.5 rounded border ${
                       cleanFeedback.isError
-                        ? 'bg-rose-950/40 text-rose-300 border-rose-800/60'
-                        : 'bg-emerald-950/40 text-emerald-300 border-emerald-800/60'
+                        ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60'
+                        : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
                     }`}>
                       {cleanFeedback.text}
                     </div>
@@ -347,24 +347,24 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 </div>
 
                 {/* Anti-Songzhong Location Shield (iptables SNI mitigation) */}
-                <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex flex-col space-y-2 hover:border-slate-700 transition">
+                <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-col space-y-2 hover:border-slate-300 dark:hover:border-slate-700 transition">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2.5 min-w-0 pr-2">
-                      <ShieldAlert size={16} className={shieldStatus?.enabled ? 'text-emerald-400 shrink-0' : 'text-slate-400 shrink-0'} />
+                      <ShieldAlert size={16} className={shieldStatus?.enabled ? 'text-emerald-500 dark:text-emerald-400 shrink-0' : 'text-slate-400 shrink-0'} />
                       <div className="min-w-0">
-                        <div className="text-xs font-medium text-white flex items-center space-x-1.5">
+                        <div className="text-xs font-medium text-slate-800 dark:text-white flex items-center space-x-1.5">
                           <span>防送中定位熔断</span>
                           {shieldStatus && (
                             <span className={`text-[10px] px-1.5 py-0.2 rounded border ${
                               shieldStatus.enabled 
-                                ? 'bg-emerald-950/50 text-emerald-300 border-emerald-800/60' 
-                                : 'bg-slate-800 text-slate-400 border-slate-700'
+                                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60' 
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
                             }`}>
                               {shieldStatus.enabled ? '保护中' : '未开启'}
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                           阻断客户端向 Google 定位接口回传 Wi-Fi/基站，防止 IP 送中
                         </div>
                       </div>
@@ -372,15 +372,15 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <button
                       disabled={shieldLoading || !isOnline}
                       onClick={handleToggleShield}
-                      className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer shrink-0 disabled:opacity-50 flex items-center gap-1.5 ${
+                      className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer shrink-0 disabled:opacity-50 flex items-center gap-1.5 shadow-sm ${
                         shieldStatus?.enabled
-                          ? 'bg-slate-800 hover:bg-slate-700 text-rose-300 hover:text-rose-200 border border-slate-700'
-                          : 'bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700'
+                          ? 'bg-rose-50 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-slate-700 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-slate-700'
+                          : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'
                       }`}
                     >
                       {shieldLoading ? (
                         <>
-                          <Loader2 size={13} className="animate-spin text-white" />
+                          <Loader2 size={13} className="animate-spin text-slate-700 dark:text-white" />
                           <span>处理中...</span>
                         </>
                       ) : (
@@ -391,8 +391,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   {shieldFeedback && (
                     <div className={`text-[11px] px-2.5 py-1.5 rounded border ${
                       shieldFeedback.isError
-                        ? 'bg-rose-950/40 text-rose-300 border-rose-800/60'
-                        : 'bg-emerald-950/40 text-emerald-300 border-emerald-800/60'
+                        ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60'
+                        : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
                     }`}>
                       {shieldFeedback.text}
                     </div>
@@ -403,13 +403,13 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
             {/* 2. Xray Service Section */}
             <div>
-              <div className="text-xs font-semibold text-slate-300 mb-2 flex items-center justify-between">
+              <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2 flex items-center justify-between">
                 <span>Xray 节点服务</span>
                 {node && (
-                  <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
+                  <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
-                        node.is_running ? 'bg-emerald-400' : 'bg-slate-500'
+                        node.is_running ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-slate-400 dark:bg-slate-500'
                       }`}
                     />
                     <span>{node.is_running ? '服务运行中' : '服务已停止'}</span>
@@ -418,25 +418,25 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               </div>
 
               {node ? (
-                <div className="bg-slate-950/60 border border-slate-800 rounded-lg p-3.5 space-y-3">
+                <div className="bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-3">
                   {/* Service Meta Details */}
                   <div className="space-y-2 text-xs">
-                    <div className="p-2 rounded bg-slate-900 border border-slate-800/70">
-                      <div className="text-[10px] text-slate-400">节点名称</div>
-                      <div className="font-mono text-emerald-400 font-semibold mt-0.5 truncate" title={formatNodeName(s.country_code, s.name)}>
+                    <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/70">
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">节点名称</div>
+                      <div className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5 truncate" title={formatNodeName(s.country_code, s.name)}>
                         {formatNodeName(s.country_code, s.name)}
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      <div className="p-2 rounded bg-slate-900 border border-slate-800/70">
-                        <div className="text-[10px] text-slate-400">监听端口</div>
-                        <div className="font-mono text-slate-200 font-semibold mt-0.5">
+                      <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/70">
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">监听端口</div>
+                        <div className="font-mono text-slate-800 dark:text-slate-200 font-semibold mt-0.5">
                           :{node.listen_port}
                         </div>
                       </div>
-                      <div className="p-2 rounded bg-slate-900 border border-slate-800/70">
-                        <div className="text-[10px] text-slate-400">协议与传输</div>
-                        <div className="font-mono text-slate-200 font-semibold mt-0.5 truncate">
+                      <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/70">
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">协议与传输</div>
+                        <div className="font-mono text-slate-800 dark:text-slate-200 font-semibold mt-0.5 truncate">
                           VLESS-Reality
                         </div>
                       </div>
@@ -444,23 +444,23 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   </div>
 
                   {node.server_name && (
-                    <div className="text-xs p-2 rounded bg-slate-900 border border-slate-800/70">
-                      <div className="text-[10px] text-slate-400">伪装域名 (Reality SNI)</div>
-                      <div className="font-mono text-sky-400 truncate mt-0.5">
+                    <div className="text-xs p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/70">
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">伪装域名 (Reality SNI)</div>
+                      <div className="font-mono text-sky-600 dark:text-sky-400 truncate mt-0.5">
                         {node.server_name}
                       </div>
                     </div>
                   )}
 
                   {/* Actions Deck */}
-                  <div className="pt-2 border-t border-slate-800/60 flex flex-wrap gap-2">
+                  <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800/60 flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => onToggleXray(item, node.is_running ? 'stop' : 'start')}
-                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer bg-slate-800 hover:bg-slate-700 border border-slate-700 ${
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-sm ${
                         node.is_running
-                          ? 'text-slate-200 hover:text-rose-400'
-                          : 'text-slate-200 hover:text-emerald-400'
+                          ? 'text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-400'
+                          : 'text-slate-700 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-400'
                       }`}
                     >
                       {node.is_running ? (
@@ -479,7 +479,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => onToggleXray(item, 'restart')}
-                      className="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition flex items-center space-x-1.5 cursor-pointer"
+                      className="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
                       title="重启 Xray 服务"
                     >
                       <RotateCw size={12} />
@@ -492,7 +492,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         onClose();
                         onManageXrayConfig(item);
                       }}
-                      className="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition flex items-center space-x-1.5 cursor-pointer"
+                      className="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
                     >
                       <FileCode size={12} />
                       <span>查看配置</span>
@@ -505,10 +505,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                           onClose();
                           onProbeXray(item);
                         }}
-                        className="px-3 py-1.5 rounded-md bg-sky-950/50 hover:bg-sky-900/60 border border-sky-800/50 text-xs font-medium text-sky-300 transition flex items-center space-x-1.5 cursor-pointer"
+                        className="px-3 py-1.5 rounded-md bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60 border border-sky-200 dark:border-sky-800/50 text-xs font-medium text-sky-700 dark:text-sky-300 transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
                         title="测试 VLESS-Reality 代理全链路与本地直连延迟"
                       >
-                        <Zap size={12} className="text-sky-400" />
+                        <Zap size={12} className="text-sky-500 dark:text-sky-400" />
                         <span>节点测活</span>
                       </button>
                     )}
@@ -520,7 +520,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                           onClose();
                           onShowQR(item);
                         }}
-                        className="px-3 py-1.5 rounded-md bg-sky-950/50 hover:bg-sky-900/60 border border-sky-800/50 text-xs font-medium text-sky-300 transition flex items-center space-x-1.5 cursor-pointer"
+                        className="px-3 py-1.5 rounded-md bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60 border border-sky-200 dark:border-sky-800/50 text-xs font-medium text-sky-700 dark:text-sky-300 transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
                       >
                         <QrCode size={12} />
                         <span>扫码连接</span>
@@ -534,10 +534,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                           onClose();
                           onModifyXray(item);
                         }}
-                        className="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-sky-300 hover:text-sky-200 border border-slate-700 transition flex items-center space-x-1.5 cursor-pointer"
+                        className="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-sky-700 dark:text-sky-300 hover:text-sky-800 dark:hover:text-sky-200 border border-slate-200 dark:border-slate-700 transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
                         title="热修改端口、SNI 或域名，免重新下载安装包"
                       >
-                        <SlidersHorizontal size={12} className="text-sky-400" />
+                        <SlidersHorizontal size={12} className="text-sky-500 dark:text-sky-400" />
                         <span>修改参数</span>
                       </button>
                     )}
@@ -548,7 +548,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         onClose();
                         onDeploy(item);
                       }}
-                      className="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 transition flex items-center space-x-1.5 cursor-pointer"
+                      className="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
                       title="完全重新下载并覆盖安装 Xray 核心"
                     >
                       <Settings size={12} />
@@ -562,10 +562,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                           onClose();
                           onOpenLogs(item, 'xray');
                         }}
-                        className="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition flex items-center space-x-1.5 cursor-pointer"
+                        className="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
                         title="查看 Xray 服务运行日志"
                       >
-                        <FileText size={12} className="text-sky-400" />
+                        <FileText size={12} className="text-sky-500 dark:text-sky-400" />
                         <span>运行日志</span>
                       </button>
                     )}
@@ -576,7 +576,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         onClose();
                         onUninstallXray(item);
                       }}
-                      className="px-3 py-1.5 rounded-md bg-rose-950/30 hover:bg-rose-900/40 text-rose-300 border border-rose-800/40 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer ml-auto"
+                      className="px-3 py-1.5 rounded-md bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/40 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer ml-auto shadow-sm"
                     >
                       <Trash2 size={12} />
                       <span>卸载扩展</span>
@@ -584,9 +584,9 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   </div>
                 </div>
               ) : (
-                <div className="bg-slate-950/60 border border-dashed border-slate-800 rounded-lg p-4 text-center space-y-2.5">
-                  <ShieldCheck size={26} className="text-slate-600 mx-auto" />
-                  <div className="text-xs text-slate-300 font-medium">尚未部署 Xray 协议扩展</div>
+                <div className="bg-slate-50/70 dark:bg-slate-950/60 border border-dashed border-slate-300 dark:border-slate-800 rounded-lg p-4 text-center space-y-2.5">
+                  <ShieldCheck size={26} className="text-slate-400 dark:text-slate-600 mx-auto" />
+                  <div className="text-xs text-slate-600 dark:text-slate-300 font-medium">尚未部署 Xray 协议扩展</div>
                   <div className="flex items-center justify-center space-x-2 pt-1">
                     <button
                       type="button"
@@ -594,7 +594,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         onClose();
                         onDeploy(item);
                       }}
-                      className="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium transition cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium transition cursor-pointer shadow-sm"
                     >
                       一键部署 Xray
                     </button>
@@ -605,7 +605,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                           onClose();
                           onOpenLogs(item, 'deploy');
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-medium transition cursor-pointer flex items-center space-x-1"
+                        className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition cursor-pointer flex items-center space-x-1 shadow-sm"
                       >
                         <FileText size={12} />
                         <span>查看部署记录</span>
@@ -618,28 +618,28 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
             {/* 3. Agent Maintenance & Host Controls */}
             <div>
-              <div className="text-xs font-semibold text-slate-300 mb-2">
+              <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
                 探针维护与系统管理
               </div>
-              <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between">
+              <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
                 <div>
-                  <div className="text-xs font-medium text-white flex items-center space-x-1.5">
+                  <div className="text-xs font-medium text-slate-900 dark:text-white flex items-center space-x-1.5">
                     <span>QY-Agent 客户端</span>
                     <span
                       className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${
                         canUpgrade
-                          ? 'bg-slate-800 text-amber-400 border border-slate-700'
-                          : 'bg-slate-800 text-sky-400'
+                          ? 'bg-amber-50 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-slate-700'
+                          : 'bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-400 border border-slate-200 dark:border-transparent'
                       }`}
                       title={`当前被控端 Agent 运行版本: v${stats?.agent_version || '未知'}${canUpgrade ? ` (可升级至 v${APP_VERSION})` : ''}`}
                     >
                       v{stats?.agent_version || '--'}
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-400 mt-1 space-y-0.5">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 space-y-0.5">
                     <div>运行时间: {formatUptime(stats?.uptime_seconds ?? 0)}</div>
                     <div className="text-slate-500" title={`最后上报时间: ${lastReport.full}`}>
-                      最后上报: <span className="text-slate-300 font-mono">{lastReport.full}</span> ({lastReport.relative})
+                      最后上报: <span className="text-slate-700 dark:text-slate-300 font-mono">{lastReport.full}</span> ({lastReport.relative})
                     </div>
                   </div>
                 </div>
@@ -651,10 +651,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         onClose();
                         onOpenLogs(item, 'agent');
                       }}
-                      className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 hover:text-white transition flex items-center space-x-1 cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer shadow-sm"
                       title="查看 Agent 探针运行日志"
                     >
-                      <FileText size={12} className="text-sky-400" />
+                      <FileText size={12} className="text-sky-500 dark:text-sky-400" />
                       <span>探针日志</span>
                     </button>
                   )}
@@ -665,10 +665,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         onClose();
                         onUpgradeAgent(item);
                       }}
-                      className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-amber-400 hover:text-white border border-slate-700 transition flex items-center space-x-1 cursor-pointer shrink-0"
+                      className="px-2.5 py-1.5 rounded-md bg-amber-50 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-slate-700 text-xs font-medium text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-white border border-amber-200 dark:border-slate-700 transition flex items-center space-x-1 cursor-pointer shrink-0 shadow-sm"
                       title={`更新探针至最新 v${APP_VERSION}`}
                     >
-                      <ArrowUpCircle size={13} className="text-amber-400" />
+                      <ArrowUpCircle size={13} className="text-amber-500 dark:text-amber-400" />
                       <span>更新探针</span>
                     </button>
                   )}
@@ -678,7 +678,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
           </div>
 
           {/* Drawer Footer */}
-          <div className="p-4 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between">
+          <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex items-center justify-between">
             <div className="flex items-center space-x-2">
               <button
                 type="button"
@@ -686,7 +686,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   onClose();
                   onEdit(item);
                 }}
-                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
               >
                 <Edit2 size={12} />
                 <span>编辑主机</span>
@@ -697,7 +697,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   onClose();
                   onDelete(item);
                 }}
-                className="px-3 py-1.5 rounded-lg bg-rose-950/30 hover:bg-rose-900/40 text-rose-300 border border-rose-800/40 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/40 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
               >
                 <Trash2 size={12} />
                 <span>删除主机</span>
@@ -706,7 +706,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-medium transition cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent text-xs font-medium transition cursor-pointer shadow-sm"
             >
               关闭
             </button>

@@ -132,29 +132,29 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-xl w-full p-6 relative overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-xl w-full p-6 relative overflow-hidden shadow-xl">
         {/* Header */}
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center space-x-2.5">
-            <Terminal size={20} className="text-sky-400 shrink-0" />
+            <Terminal size={20} className="text-sky-500 dark:text-sky-400 shrink-0" />
             <div>
-              <h3 className="text-base font-bold text-white">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 {initialServer ? '编辑主机' : '添加主机'}
               </h3>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition"
+            className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
         {errorMsg && (
-          <div className="mb-4 text-xs p-3 rounded-lg bg-slate-950 text-slate-200 border border-slate-800 flex items-center space-x-2">
-            <AlertCircle size={15} className="text-rose-400 shrink-0" />
+          <div className="mb-4 text-xs p-3 rounded-lg bg-rose-50 dark:bg-slate-950 text-rose-700 dark:text-slate-200 border border-rose-200 dark:border-slate-800 flex items-center space-x-2">
+            <AlertCircle size={15} className="text-rose-500 dark:text-rose-400 shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
@@ -165,7 +165,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
             {/* Custom Inputs */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-slate-300 font-medium mb-1">
+                <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
                   节点别名 (可选)
                 </label>
                 <input
@@ -173,11 +173,11 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   placeholder="留空自动使用机器主机名"
                   value={customNodeName}
                   onChange={(e) => setCustomNodeName(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 text-xs"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500 text-xs"
                 />
               </div>
               <div>
-                <label className="block text-slate-300 font-medium mb-1">
+                <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
                   服务端地址 (供 VPS 通信)
                 </label>
                 <input
@@ -185,27 +185,27 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   placeholder="http://ip:port"
                   value={customServerUrl}
                   onChange={(e) => setCustomServerUrl(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 text-xs"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500 text-xs"
                 />
               </div>
             </div>
 
             {/* Shell Command */}
             <div className="space-y-1.5">
-              <div className="flex justify-between items-center text-slate-300">
+              <div className="flex justify-between items-center text-slate-700 dark:text-slate-300">
                 <div className="flex items-center space-x-2">
                   <span className="font-medium flex items-center space-x-1.5 text-xs">
-                    <Terminal size={13} className="text-sky-400" />
+                    <Terminal size={13} className="text-sky-500 dark:text-sky-400" />
                     <span>Linux 一键安装</span>
                   </span>
-                  <div className="flex items-center bg-slate-900 border border-slate-800 rounded p-0.5 text-[10px]">
+                  <div className="flex items-center bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded p-0.5 text-[10px]">
                     <button
                       type="button"
                       onClick={() => setShTool('curl')}
                       className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
                         shTool === 'curl'
-                          ? 'bg-sky-500/20 text-sky-400 font-medium'
-                          : 'text-slate-400 hover:text-slate-200'
+                          ? 'bg-sky-500/10 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400 font-medium'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                       }`}
                     >
                       curl (通用)
@@ -215,8 +215,8 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                       onClick={() => setShTool('wget')}
                       className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
                         shTool === 'wget'
-                          ? 'bg-sky-500/20 text-sky-400 font-medium'
-                          : 'text-slate-400 hover:text-slate-200'
+                          ? 'bg-sky-500/10 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400 font-medium'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                       }`}
                     >
                       wget (Alpine / 精简版)
@@ -226,12 +226,12 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 <button
                   type="button"
                   onClick={() => copyToClipboard(activeShellCommand, 'sh')}
-                  className="text-sky-400 hover:text-sky-300 flex items-center space-x-1 text-[11px] cursor-pointer"
+                  className="text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 flex items-center space-x-1 text-[11px] cursor-pointer"
                 >
                   {copiedType === 'sh' ? (
                     <>
-                      <Check size={12} className="text-emerald-400" />
-                      <span className="text-emerald-400">已复制命令</span>
+                      <Check size={12} className="text-emerald-500 dark:text-emerald-400" />
+                      <span className="text-emerald-600 dark:text-emerald-400 font-medium">已复制命令</span>
                     </>
                   ) : (
                     <>
@@ -241,27 +241,27 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   )}
                 </button>
               </div>
-              <div className="bg-slate-900/90 border border-slate-800 rounded-md p-2.5 font-mono text-[11px] text-slate-300 break-all select-all leading-relaxed">
+              <div className="bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-md p-2.5 font-mono text-[11px] text-slate-800 dark:text-slate-300 break-all select-all leading-relaxed">
                 {activeShellCommand}
               </div>
             </div>
 
             {/* Docker Command */}
             <div className="space-y-1.5">
-              <div className="flex justify-between items-center text-slate-300">
+              <div className="flex justify-between items-center text-slate-700 dark:text-slate-300">
                 <span className="font-medium flex items-center space-x-1.5">
-                  <Terminal size={13} className="text-emerald-400" />
+                  <Terminal size={13} className="text-emerald-500 dark:text-emerald-400" />
                   <span>Docker 运行命令 (可选)</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => copyToClipboard(dockerCommand, 'docker')}
-                  className="text-sky-400 hover:text-sky-300 flex items-center space-x-1 text-[11px] cursor-pointer"
+                  className="text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 flex items-center space-x-1 text-[11px] cursor-pointer"
                 >
                   {copiedType === 'docker' ? (
                     <>
-                      <Check size={12} className="text-emerald-400" />
-                      <span className="text-emerald-400">已复制命令</span>
+                      <Check size={12} className="text-emerald-500 dark:text-emerald-400" />
+                      <span className="text-emerald-600 dark:text-emerald-400 font-medium">已复制命令</span>
                     </>
                   ) : (
                     <>
@@ -271,15 +271,15 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   )}
                 </button>
               </div>
-              <div className="bg-slate-900/90 border border-slate-800 rounded-md p-2.5 font-mono text-[11px] text-slate-400 break-all select-all leading-relaxed">
+              <div className="bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-md p-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-400 break-all select-all leading-relaxed">
                 {dockerCommand}
               </div>
             </div>
 
             {/* Live Listener Prompt */}
-            <div className="p-3 bg-slate-950 border border-slate-800 rounded-lg flex items-center justify-between text-slate-300 text-xs">
+            <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg flex items-center justify-between text-slate-700 dark:text-slate-300 text-xs">
               <div className="flex items-center space-x-2">
-                <Radio size={14} className="text-emerald-400 shrink-0" />
+                <Radio size={14} className="text-emerald-500 dark:text-emerald-400 shrink-0" />
                 <span>等待探针上线...</span>
               </div>
               <button
@@ -288,7 +288,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   onSuccess();
                   onClose();
                 }}
-                className="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer"
+                className="px-3 py-1 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-xs font-medium transition cursor-pointer shadow-sm"
               >
                 完成
               </button>
@@ -298,34 +298,34 @@ export const ServerModal: React.FC<ServerModalProps> = ({
           /* 2. 编辑模式：仅修改名称与网络配置 */
           <form onSubmit={handleEditSubmit} className="space-y-3.5 text-xs">
             <div>
-              <label className="block text-slate-300 font-medium mb-1">服务器别名</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">服务器别名</label>
               <input
                 type="text"
                 required
                 placeholder="例如: HK-BGP-01"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-sky-500"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
               />
             </div>
 
             <div>
-              <label className="block text-slate-300 font-medium mb-1">
-                主机通信地址 <span className="text-slate-500 font-normal">(由探针自动上报)</span>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                主机通信地址 <span className="text-slate-400 dark:text-slate-500 font-normal">(由探针自动上报)</span>
               </label>
-              <div className="w-full bg-slate-950/70 border border-slate-800/80 rounded-lg px-3 py-2 text-slate-400 font-mono select-all">
+              <div className="w-full bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 rounded-lg px-3 py-2 text-slate-600 dark:text-slate-400 font-mono select-all">
                 {initialServer.host}
               </div>
             </div>
 
             <div>
-              <label className="block text-slate-300 font-medium mb-1">
-                最后上报时间 <span className="text-slate-500 font-normal">(心跳监测)</span>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                最后上报时间 <span className="text-slate-400 dark:text-slate-500 font-normal">(心跳监测)</span>
               </label>
-              <div className="w-full bg-slate-950/70 border border-slate-800/80 rounded-lg px-3 py-2 text-slate-300 font-mono text-xs flex items-center justify-between">
+              <div className="w-full bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 rounded-lg px-3 py-2 text-slate-700 dark:text-slate-300 font-mono text-xs flex items-center justify-between">
                 <span>{initialServer.last_reported_at ? formatDateTime(initialServer.last_reported_at) : '从未上报'}</span>
                 {initialServer.last_reported_at && (
-                  <span className="text-slate-400 text-[11px]">
+                  <span className="text-slate-500 dark:text-slate-400 text-[11px]">
                     ({formatRelativeTime(initialServer.last_reported_at)})
                   </span>
                 )}
@@ -333,11 +333,11 @@ export const ServerModal: React.FC<ServerModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-slate-300 font-medium mb-1">网络类型</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">网络类型</label>
               <select
                 value={networkType}
                 onChange={(e) => setNetworkType(e.target.value as NetworkType)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-sky-500"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
               >
                 <option value="ipv4_only">仅 IPv4 (IPv4 Only)</option>
                 <option value="dual_stack">IPv4 & IPv6 双栈 (Dual-Stack)</option>
@@ -347,9 +347,9 @@ export const ServerModal: React.FC<ServerModalProps> = ({
             </div>
 
             {networkType === 'ipv4_nat' && (
-              <div className="bg-slate-950/60 border border-slate-800 rounded-lg p-3 space-y-1.5">
-                <label className="block text-slate-300 font-medium">
-                  NAT 可用端口范围 <span className="text-rose-400">*</span>
+              <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-1.5">
+                <label className="block text-slate-700 dark:text-slate-300 font-medium">
+                  NAT 可用端口范围 <span className="text-rose-500 dark:text-rose-400">*</span>
                 </label>
                 <input
                   type="text"
@@ -357,26 +357,26 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   placeholder="例如: 10000-10020, 10050"
                   value={natPortRange}
                   onChange={(e) => setNatPortRange(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-sky-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500"
                 />
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   部署 Xray 节点时将强制限制端口必须在上述端口段内。
                 </p>
               </div>
             )}
 
-            <div className="flex justify-end space-x-2.5 pt-3 border-t border-slate-800">
+            <div className="flex justify-end space-x-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent font-medium transition cursor-pointer shadow-sm"
               >
                 取消
               </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="px-5 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-medium transition cursor-pointer"
+                className="px-5 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-medium transition cursor-pointer shadow-sm"
               >
                 {loading ? '正在保存...' : '确认保存'}
               </button>

@@ -34,29 +34,29 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-md w-full p-6 relative text-center">
+    <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-6 relative text-center shadow-xl">
         <div className="flex justify-between items-center mb-4 text-left">
           <div>
-            <h3 className="text-base font-bold text-white">客户端连接与二维码</h3>
-            <p className="text-[11px] text-slate-400">{title}</p>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">客户端连接与二维码</h3>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">{title}</p>
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-white p-1 rounded hover:bg-slate-800 transition"
+            className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* QR Code Container */}
-        <div className="bg-white p-3.5 rounded-md inline-block mx-auto my-1">
+        <div className="bg-white p-3.5 rounded-md inline-block mx-auto my-1 border border-slate-200 dark:border-transparent shadow-sm">
           <QRCodeSVG value={link} size={200} level="M" />
         </div>
 
         {/* Node Specs breakdown if item has node */}
         {item?.node && (
-          <div className="text-left text-xs bg-slate-950 p-3 rounded-lg border border-slate-800/80 my-3 font-mono space-y-1 text-slate-300">
+          <div className="text-left text-xs bg-slate-50 dark:bg-slate-950 p-3 rounded-lg border border-slate-200 dark:border-slate-800/80 my-3 font-mono space-y-1 text-slate-700 dark:text-slate-300">
             {nodeName && (
               <div>
                 <span className="text-slate-500">节点名称:</span> {nodeName}
@@ -81,23 +81,23 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
 
         {/* Link Textarea */}
         <div className="text-left mb-3">
-          <label className="block text-[11px] font-medium text-slate-400 mb-1">
+          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
             分享导入链接 (URI)
           </label>
           <textarea
             readOnly
             rows={2}
             value={link}
-            className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-[11px] text-slate-300 font-mono select-all focus:outline-none"
+            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-2 text-[11px] text-slate-800 dark:text-slate-300 font-mono select-all focus:outline-none"
           />
         </div>
 
         <button
           onClick={handleCopy}
-          className={`w-full py-2.5 rounded-lg text-xs font-medium transition flex items-center justify-center space-x-1.5 cursor-pointer ${
+          className={`w-full py-2.5 rounded-lg text-xs font-medium transition flex items-center justify-center space-x-1.5 cursor-pointer shadow-sm ${
             copied
-              ? 'bg-emerald-600 text-white'
-              : 'bg-sky-600 hover:bg-sky-500 text-white'
+              ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+              : 'bg-sky-500 hover:bg-sky-600 text-white'
           }`}
         >
           {copied ? (

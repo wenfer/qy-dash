@@ -21,6 +21,7 @@ import { ServerLogModal } from './components/ServerLogModal';
 import { APP_VERSION } from './utils/version';
 import { isServerOnline } from './utils/format';
 import { apiFetch, getWsUrl, checkAuth, logout } from './utils/api';
+import { Theme, getStoredTheme, applyThemeToDocument } from './utils/theme';
 import {
   Plus,
   Search,
@@ -117,6 +118,18 @@ export const App: React.FC = () => {
   const [purgeReport, setPurgeReport] = useState<{ name: string; result: PurgeResult } | null>(
     null
   );
+
+  const [theme, setTheme] = useState<Theme>(getStoredTheme);
+
+  const handleToggleTheme = () => {
+    const nextTheme: Theme = theme === 'light' ? 'dark' : 'light';
+    setTheme(nextTheme);
+    applyThemeToDocument(nextTheme);
+  };
+
+  useEffect(() => {
+    applyThemeToDocument(theme);
+  }, [theme]);
 
   const handleOpenLogs = (item: ServerWithStats, tab: 'xray' | 'deploy' | 'agent' | 'system' = 'xray') => {
     setLogItem(item);
@@ -443,7 +456,7 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-sky-500/20 selection:text-sky-300">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-150 selection:bg-sky-500/20 selection:text-sky-700 dark:selection:text-sky-300">
       <Header
         onAddServer={() => {
           setEditingServer(null);
@@ -458,6 +471,8 @@ export const App: React.FC = () => {
         wsConnected={wsConnected}
         username={username}
         onLogout={handleLogout}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
       />
 
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-5 w-full flex-1">
@@ -472,12 +487,12 @@ export const App: React.FC = () => {
               onClick={() => setStatusFilter('all')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 ${
                 statusFilter === 'all'
-                  ? 'bg-slate-800 text-white border border-slate-700 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 shadow-sm font-semibold'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-900'
               }`}
             >
               <span>全部主机</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-950/80 text-slate-400">
+              <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-200/70 dark:bg-slate-950/80 text-slate-700 dark:text-slate-400 font-mono">
                 {servers.length}
               </span>
             </button>
@@ -486,13 +501,13 @@ export const App: React.FC = () => {
               onClick={() => setStatusFilter('online')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 ${
                 statusFilter === 'online'
-                  ? 'bg-slate-800 text-emerald-400 border border-slate-700 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                  ? 'bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-300 dark:border-slate-700 shadow-sm font-semibold'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-900'
               }`}
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               <span>在线</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-950/80 text-slate-400">
+              <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-200/70 dark:bg-slate-950/80 text-emerald-700 dark:text-emerald-400 font-mono">
                 {onlineCount}
               </span>
             </button>
@@ -502,13 +517,13 @@ export const App: React.FC = () => {
                 onClick={() => setStatusFilter('offline')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 ${
                   statusFilter === 'offline'
-                    ? 'bg-slate-800 text-rose-400 border border-slate-700 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                    ? 'bg-white dark:bg-slate-800 text-rose-700 dark:text-rose-400 border border-slate-300 dark:border-slate-700 shadow-sm font-semibold'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-900'
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                 <span>离线</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-950/80 text-rose-400">
+                <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-200/70 dark:bg-slate-950/80 text-rose-700 dark:text-rose-400 font-mono">
                   {offlineCount}
                 </span>
               </button>
@@ -518,13 +533,13 @@ export const App: React.FC = () => {
               onClick={() => setStatusFilter('xray')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 ${
                 statusFilter === 'xray'
-                  ? 'bg-slate-800 text-sky-400 border border-slate-700 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                  ? 'bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-400 border border-slate-300 dark:border-slate-700 shadow-sm font-semibold'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-900'
               }`}
             >
-              <ShieldCheck size={12} className="text-sky-400" />
+              <ShieldCheck size={12} className="text-sky-600 dark:text-sky-400" />
               <span>Xray 节点</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-950/80 text-slate-400">
+              <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-200/70 dark:bg-slate-950/80 text-sky-700 dark:text-slate-400 font-mono">
                 {xrayCount}
               </span>
             </button>
@@ -533,7 +548,7 @@ export const App: React.FC = () => {
           {/* Search Box & Sync Indicator */}
           <div className="flex items-center space-x-3">
             <div className="relative w-full sm:w-64">
-              <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-500">
+              <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 dark:text-slate-500">
                 <Search size={13} />
               </div>
               <input
@@ -541,19 +556,19 @@ export const App: React.FC = () => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="搜索别名、IP 或系统..."
-                className="w-full pl-8 pr-7 py-1.5 bg-slate-900 border border-slate-800/90 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 transition"
+                className="w-full pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/90 rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500 shadow-sm transition"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-500 hover:text-slate-300"
+                  className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
                 >
                   <X size={12} />
                 </button>
               )}
             </div>
 
-            <div className="hidden lg:block text-[11px] text-slate-400 tabular-nums shrink-0">
+            <div className="hidden lg:block text-[11px] text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
               {overview?.timestamp ? (
                 <>同步: {new Date(overview.timestamp * 1000).toLocaleTimeString()}</>
               ) : (
@@ -571,10 +586,10 @@ export const App: React.FC = () => {
           </div>
         ) : servers.length === 0 ? (
           /* Empty State: No servers registered yet */
-          <div className="bg-slate-900 border border-slate-800 rounded-lg p-8 sm:p-10 text-center max-w-xl mx-auto my-8">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-8 sm:p-10 text-center max-w-xl mx-auto my-8 shadow-sm dark:shadow-none">
             <Server size={32} className="text-slate-400 mx-auto mb-4" />
-            <h3 className="text-base font-semibold text-white mb-2">暂无已接入的主机节点</h3>
-            <p className="text-xs text-slate-400 max-w-md mx-auto mb-6 leading-relaxed">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-2">暂无已接入的主机节点</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto mb-6 leading-relaxed">
               在目标 VPS 执行安装命令即可接入。
             </p>
             <div className="flex items-center justify-center">
@@ -583,7 +598,7 @@ export const App: React.FC = () => {
                   setEditingServer(null);
                   setServerModalOpen(true);
                 }}
-                className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold transition inline-flex items-center space-x-2 shadow-sm cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition inline-flex items-center space-x-2 shadow-sm cursor-pointer"
               >
                 <Plus size={14} />
                 <span>添加主机</span>
@@ -592,8 +607,8 @@ export const App: React.FC = () => {
           </div>
         ) : filteredServers.length === 0 ? (
           /* Empty State: Search or filter has no results */
-          <div className="bg-slate-900/40 border border-slate-800/70 rounded-lg p-10 text-center my-6">
-            <div className="text-sm font-semibold text-slate-300 mb-1">未找到匹配的主机节点</div>
+          <div className="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800/70 rounded-lg p-10 text-center my-6 shadow-sm dark:shadow-none">
+            <div className="text-sm font-semibold text-slate-800 dark:text-slate-300 mb-1">未找到匹配的主机节点</div>
             <p className="text-xs text-slate-500 mb-4">
               未找到与当前搜索关键字或状态筛选相符的主机，您可以尝试重置筛选条件。
             </p>
@@ -602,7 +617,7 @@ export const App: React.FC = () => {
                 setSearchQuery('');
                 setStatusFilter('all');
               }}
-              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 transition cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
             >
               清空搜索与筛选
             </button>

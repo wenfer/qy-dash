@@ -1,6 +1,7 @@
 import React from 'react';
-import { Settings, Plus, RefreshCw, LayoutGrid, List, Activity, User, LogOut, Network, Share2 } from 'lucide-react';
+import { Settings, Plus, RefreshCw, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Sun, Moon } from 'lucide-react';
 import { APP_VERSION } from '../utils/version';
+import { Theme } from '../utils/theme';
 
 interface HeaderProps {
   onAddServer: () => void;
@@ -13,6 +14,8 @@ interface HeaderProps {
   wsConnected: boolean;
   username?: string;
   onLogout: () => void;
+  theme: Theme;
+  onToggleTheme: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -26,43 +29,59 @@ export const Header: React.FC<HeaderProps> = ({
   wsConnected,
   username,
   onLogout,
+  theme,
+  onToggleTheme,
 }) => {
   return (
-    <header className="border-b border-slate-800 bg-slate-900 sticky top-0 z-40">
+    <header className="border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 sticky top-0 z-40 transition-colors backdrop-blur-md">
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Brand Title & Real-time Stream Status */}
         <div className="flex items-center space-x-3">
-          <div className="w-9 h-9 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-sky-400">
+          <div className="w-9 h-9 rounded-lg bg-sky-50 dark:bg-slate-800 border border-sky-100 dark:border-slate-700 flex items-center justify-center text-sky-600 dark:text-sky-400 shadow-sm">
             <Activity size={18} />
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <h1 className="text-xl font-bold text-white tracking-tight font-sans">QY-XRAY</h1>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded font-medium bg-slate-800/90 text-sky-400 border border-slate-700/80" title={`控制台版本: v${APP_VERSION}`}>
+              <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight font-sans">QY-XRAY</h1>
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded font-medium bg-slate-100 dark:bg-slate-800/90 text-sky-600 dark:text-sky-400 border border-slate-200 dark:border-slate-700/80" title={`控制台版本: v${APP_VERSION}`}>
                 v{APP_VERSION}
               </span>
             </div>
-            <div className="text-[11px] text-slate-400 flex items-center space-x-1.5">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center space-x-1.5">
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  wsConnected ? 'bg-emerald-400' : 'bg-amber-400'
+                  wsConnected ? 'bg-emerald-500' : 'bg-amber-400'
                 }`}
               />
-              <span className="font-medium text-slate-300">{wsConnected ? '实时监控已连接' : '正在重新连接...'}</span>
+              <span className="font-medium text-slate-600 dark:text-slate-300">{wsConnected ? '实时监控已连接' : '正在重新连接...'}</span>
             </div>
           </div>
         </div>
 
         {/* Global Action Controls */}
         <div className="flex items-center space-x-2 sm:space-x-3">
+          {/* Theme Switcher (Light / Dark) */}
+          <button
+            onClick={onToggleTheme}
+            className="p-2 rounded-lg border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-slate-850/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer shadow-sm"
+            title={theme === 'light' ? '切换至深色模式' : '切换至浅色模式'}
+            aria-label="切换明亮/深色主题"
+          >
+            {theme === 'light' ? (
+              <Moon size={15} className="text-slate-600 hover:text-slate-900" />
+            ) : (
+              <Sun size={15} className="text-amber-400 hover:text-amber-300" />
+            )}
+          </button>
+
           {/* Grid / Table View Switcher */}
-          <div className="flex items-center bg-slate-950/60 p-0.5 rounded-lg border border-slate-800">
+          <div className="flex items-center bg-slate-100 dark:bg-slate-950/60 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800">
             <button
               onClick={() => onToggleViewMode('grid')}
               className={`p-1.5 rounded-md text-xs transition cursor-pointer ${
                 viewMode === 'grid'
-                  ? 'bg-slate-800 text-sky-400 shadow-sm font-medium'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-400 shadow-sm font-medium'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
               title="卡片网格视图"
               aria-pressed={viewMode === 'grid'}
@@ -73,8 +92,8 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onToggleViewMode('table')}
               className={`p-1.5 rounded-md text-xs transition cursor-pointer ${
                 viewMode === 'table'
-                  ? 'bg-slate-800 text-sky-400 shadow-sm font-medium'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-400 shadow-sm font-medium'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
               title="紧凑表格视图"
               aria-pressed={viewMode === 'table'}
@@ -86,7 +105,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Refresh Action */}
           <button
             onClick={onRefresh}
-            className="p-2 rounded-lg border border-slate-800/90 bg-slate-850/80 hover:bg-slate-800 text-slate-300 hover:text-white transition cursor-pointer shadow-sm"
+            className="p-2 rounded-lg border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-slate-850/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer shadow-sm"
             title="刷新数据"
           >
             <RefreshCw size={15} />
@@ -96,10 +115,10 @@ export const Header: React.FC<HeaderProps> = ({
           {onOpenPortCheck && (
             <button
               onClick={onOpenPortCheck}
-              className="px-3 py-1.5 rounded-lg border border-slate-800/90 bg-slate-850/80 hover:bg-slate-800 text-xs font-medium text-slate-300 hover:text-white transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-slate-850/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
               title="端口连通性检查 (TCPing)"
             >
-              <Network size={14} className="text-sky-400" />
+              <Network size={14} className="text-sky-500 dark:text-sky-400" />
               <span className="hidden sm:inline">端口检测</span>
             </button>
           )}
@@ -108,10 +127,10 @@ export const Header: React.FC<HeaderProps> = ({
           {onOpenSubscription && (
             <button
               onClick={onOpenSubscription}
-              className="px-3 py-1.5 rounded-lg border border-slate-800/90 bg-slate-850/80 hover:bg-slate-800 text-xs font-medium text-slate-300 hover:text-white transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-slate-850/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
               title="订阅转换：合并多来源节点生成订阅链接"
             >
-              <Share2 size={14} className="text-sky-400" />
+              <Share2 size={14} className="text-sky-500 dark:text-sky-400" />
               <span className="hidden sm:inline">订阅转换</span>
             </button>
           )}
@@ -119,31 +138,31 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Cloudflare Integration */}
           <button
             onClick={onOpenCloudflare}
-            className="px-3 py-1.5 rounded-lg border border-slate-800/90 bg-slate-850/80 hover:bg-slate-800 text-xs font-medium text-slate-300 hover:text-white transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-slate-850/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
             title="Cloudflare DNS 自动化配置"
           >
-            <Settings size={14} className="text-slate-400" />
+            <Settings size={14} className="text-slate-500 dark:text-slate-400" />
             <span className="hidden sm:inline">Cloudflare DNS</span>
           </button>
 
           {/* Add VPS Node */}
           <button
             onClick={onAddServer}
-            className="px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-xs font-semibold text-white transition flex items-center space-x-1.5 shadow-md shadow-sky-500/20 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 text-xs font-semibold text-white transition flex items-center space-x-1.5 shadow-sm shadow-sky-600/20 cursor-pointer"
           >
             <Plus size={14} />
             <span>添加主机</span>
           </button>
 
           {/* User Profile & Logout */}
-          <div className="h-5 w-[1px] bg-slate-800 mx-1 hidden sm:block" />
-          <div className="hidden md:flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg border border-slate-800 bg-slate-950/60 text-slate-300 text-xs font-medium">
-            <User size={13} className="text-slate-400" />
+          <div className="h-5 w-[1px] bg-slate-200 dark:bg-slate-800 mx-1 hidden sm:block" />
+          <div className="hidden md:flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 text-xs font-medium">
+            <User size={13} className="text-slate-500 dark:text-slate-400" />
             <span>{username || 'admin'}</span>
           </div>
           <button
             onClick={onLogout}
-            className="p-2 rounded-lg border border-slate-800/90 bg-slate-850/80 hover:bg-rose-500/10 hover:border-rose-500/40 text-slate-400 hover:text-rose-400 transition cursor-pointer shadow-sm"
+            className="p-2 rounded-lg border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-slate-850/80 hover:bg-rose-50 dark:hover:bg-rose-500/10 hover:border-rose-300 dark:hover:border-rose-500/40 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer shadow-sm"
             title="退出登录"
           >
             <LogOut size={15} />
