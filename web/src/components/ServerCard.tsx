@@ -105,7 +105,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
   return (
     <div
-      className={`rounded-xl p-3 flex flex-col justify-between transition-colors duration-150 group relative ${
+      className={`rounded-lg p-3 flex flex-col justify-between transition-colors duration-150 group relative ${
         isOnline
           ? 'bg-slate-900 border border-slate-800 hover:border-slate-700/90'
           : 'bg-slate-900/90 border border-rose-900/60 hover:border-rose-800/80'
@@ -191,25 +191,25 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           </div>
         </div>
 
-        {/* 离线状态明显提示与最后上报时间横幅 */}
+        {/* 离线状态提示与最后上报时间横幅 */}
         {!isOnline && (
-          <div className="bg-rose-950/35 border border-rose-900/50 rounded-lg px-2 py-1 flex items-center justify-between text-xs text-rose-300 mb-2">
+          <div className="bg-slate-950/70 border border-slate-800 rounded-md px-2 py-1 flex items-center justify-between text-xs mb-2">
             <div className="flex items-center space-x-1 min-w-0">
               <WifiOff size={11} className="text-rose-400 shrink-0" />
-              <span className="font-semibold text-rose-300 text-[11px]">主机已失联</span>
+              <span className="font-semibold text-rose-400 text-[11px]">主机已失联</span>
             </div>
             <div
-              className="text-[10px] text-rose-300/80 font-mono flex items-center space-x-1 shrink-0 ml-1"
+              className="text-[10px] text-slate-400 font-mono flex items-center space-x-1 shrink-0 ml-1"
               title={`离线前最后上报时间: ${lastReport.full}`}
             >
-              <Clock size={10} className="text-rose-400/80 shrink-0" />
+              <Clock size={10} className="text-slate-500 shrink-0" />
               <span>{lastReport.relative}</span>
             </div>
           </div>
         )}
 
         {/* Network Addresses Block (IPv4 & IPv6 with individual copy buttons) */}
-        <div className="bg-slate-950/40 rounded-lg p-2 border border-slate-800/70 mb-2 space-y-1">
+        <div className="bg-slate-950/40 rounded-md p-2 border border-slate-800/70 mb-2 space-y-1">
           {/* IPv4 Display & Copy */}
           {ips.ipv4 && (
             <div className="flex items-center justify-between text-xs">
@@ -301,9 +301,9 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 .filter(Boolean)
                 .join(' • ')}
             </span>
-            <div className="flex items-center space-x-1.5 shrink-0 font-mono">
+            <div className="flex items-center space-x-1.5 shrink-0 text-slate-400">
               <span
-                className={`text-[9px] px-1 py-0.2 rounded ${
+                className={`text-[9px] font-mono px-1 py-0.2 rounded ${
                   canUpgrade
                     ? 'bg-slate-800 text-amber-400 border border-slate-700'
                     : 'bg-slate-800/90 text-slate-300 border border-slate-750'
@@ -313,7 +313,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 v{stats?.agent_version || '--'}
               </span>
               {isOnline ? (
-                <span className="text-slate-400" title={`最近一次正常心跳上报: ${lastReport.full}`}>
+                <span title={`最近一次正常心跳上报: ${lastReport.full}`}>
                   {formatUptime(stats?.uptime_seconds ?? 0)}
                 </span>
               ) : (
@@ -326,7 +326,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         </div>
 
         {/* High-Density 3-Column Resource Telemetry (CPU / 内存 / 磁盘) */}
-        <div className={`bg-slate-950/35 rounded-lg p-2 border border-slate-800/60 mb-2 ${isOnline ? '' : 'opacity-65'}`}>
+        <div className={`bg-slate-950/35 rounded-md p-2 border border-slate-800/60 mb-2 ${isOnline ? '' : 'opacity-65'}`}>
           <div className="grid grid-cols-3 gap-2">
             {/* CPU */}
             <div className="text-left">
@@ -399,7 +399,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         </div>
 
         {/* Real-time Network Rates */}
-        <div className={`grid grid-cols-2 gap-1.5 text-xs bg-slate-950/40 p-2 rounded-lg border border-slate-800/60 mb-2 ${isOnline ? '' : 'opacity-65'}`}>
+        <div className={`grid grid-cols-2 gap-1.5 text-xs bg-slate-950/40 p-2 rounded-md border border-slate-800/60 mb-2 ${isOnline ? '' : 'opacity-65'}`}>
           <div>
             <div className={`${isOnline ? 'text-emerald-400' : 'text-slate-500'} flex items-center text-[11px] font-semibold`}>
               <span className="mr-0.5">↑</span>

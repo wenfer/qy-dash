@@ -122,7 +122,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   className={`transition-colors ${
                     isOnline
                       ? 'hover:bg-slate-800/35'
-                      : 'bg-rose-950/15 hover:bg-rose-950/25 border-l-2 border-rose-500/70 text-slate-400'
+                      : 'bg-rose-950/15 hover:bg-rose-950/25 text-slate-400'
                   }`}
                 >
                   <td className={`py-2 px-3 font-bold ${isOnline ? 'text-white' : 'text-slate-200'}`}>

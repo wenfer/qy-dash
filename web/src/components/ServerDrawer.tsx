@@ -26,7 +26,6 @@ import {
   SlidersHorizontal,
   WifiOff,
   Clock,
-  Sparkles,
   Loader2,
 } from 'lucide-react';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch } from '../utils/format';
@@ -186,9 +185,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 {/* Web TTY Terminal */}
                 <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between hover:border-slate-700 transition">
                   <div className="flex items-center space-x-2.5">
-                    <div className="w-8 h-8 rounded-md bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-slate-300 shrink-0">
-                      <SquareTerminal size={16} />
-                    </div>
+                    <SquareTerminal size={16} className="text-slate-400 shrink-0" />
                     <div className="text-xs font-medium text-white">Web 交互终端</div>
                   </div>
                   <button
@@ -206,9 +203,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 {onCheckIPQuality && (
                   <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between hover:border-slate-700 transition">
                     <div className="flex items-center space-x-2.5">
-                      <div className="w-8 h-8 rounded-md bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-slate-300 shrink-0">
-                        <Globe size={16} />
-                      </div>
+                      <Globe size={16} className="text-slate-400 shrink-0" />
                       <div className="text-xs font-medium text-white">IP 质量与送中检测</div>
                     </div>
                     <button
@@ -227,9 +222,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 {onCheckPortConnectivity && (
                   <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between hover:border-slate-700 transition">
                     <div className="flex items-center space-x-2.5">
-                      <div className="w-8 h-8 rounded-md bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-slate-300 shrink-0">
-                        <Activity size={16} />
-                      </div>
+                      <Activity size={16} className="text-slate-400 shrink-0" />
                       <div className="text-xs font-medium text-white">端口连通性检查 (TCPing)</div>
                     </div>
                     <button
@@ -248,9 +241,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 {onProbeXray && node && (
                   <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between hover:border-slate-700 transition">
                     <div className="flex items-center space-x-2.5">
-                      <div className="w-8 h-8 rounded-md bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-sky-400 shrink-0">
-                        <Zap size={16} />
-                      </div>
+                      <Zap size={16} className="text-sky-400 shrink-0" />
                       <div className="text-xs font-medium text-white">Xray 节点连通性测活</div>
                     </div>
                     <button
@@ -269,9 +260,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 {onOpenLogs && (
                   <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between hover:border-slate-700 transition">
                     <div className="flex items-center space-x-2.5">
-                      <div className="w-8 h-8 rounded-md bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-sky-400 shrink-0">
-                        <FileText size={16} />
-                      </div>
+                      <FileText size={16} className="text-sky-400 shrink-0" />
                       <div className="text-xs font-medium text-white">节点日志</div>
                     </div>
                     <button
@@ -290,20 +279,11 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex flex-col space-y-2 hover:border-slate-700 transition">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2.5 min-w-0 pr-2">
-                      <div className={`w-8 h-8 rounded-md bg-slate-800/80 border border-slate-700/60 flex items-center justify-center shrink-0 ${
-                        (stats?.disk_percent ?? 0) >= 80 ? 'text-amber-400' : 'text-slate-300'
-                      }`}>
-                        <Sparkles size={16} />
-                      </div>
+                      <HardDrive size={16} className="text-slate-400 shrink-0" />
                       <div className="min-w-0">
-                        <div className="text-xs font-medium text-white flex items-center gap-1.5">
-                          <span>磁盘空间清理</span>
-                          <span className="text-[10px] font-normal px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 border border-slate-700/60">
-                            自动守护
-                          </span>
-                        </div>
+                        <div className="text-xs font-medium text-white">磁盘空间清理</div>
                         <div className="text-[11px] text-slate-400 truncate mt-0.5">
-                          已用 {formatBytes(stats?.disk_used ?? 0)} / {formatBytes(stats?.disk_total ?? 0)} ({(stats?.disk_percent ?? 0).toFixed(1)}%)
+                          已用 {formatBytes(stats?.disk_used ?? 0)} / {formatBytes(stats?.disk_total ?? 0)} ({(stats?.disk_percent ?? 0).toFixed(1)}%) &bull; 自动守护已就绪
                         </div>
                       </div>
                     </div>
