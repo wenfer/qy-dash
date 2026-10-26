@@ -562,3 +562,26 @@ export const previewSubOutput = async (
   if (!res.ok) throw new Error(data.error || '预览输出订阅失败');
   return data;
 };
+
+export interface CleanDiskResult {
+  success: boolean;
+  server_id: string;
+  before_used_bytes: number;
+  before_total_bytes: number;
+  after_used_bytes: number;
+  after_total_bytes: number;
+  freed_bytes: number;
+  freed_human: string;
+  disk_percent: number;
+  message: string;
+}
+
+/** 执行远端 VPS 磁盘安全清理与自动瘦身 */
+export const cleanServerDisk = async (serverId: string): Promise<CleanDiskResult> => {
+  const res = await apiFetch(`/api/v1/servers/${serverId}/clean-disk`, {
+    method: 'POST',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '执行磁盘清理失败');
+  return data;
+};

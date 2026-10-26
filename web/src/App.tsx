@@ -949,6 +949,7 @@ export const App: React.FC = () => {
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         item={drawerItem ? servers.find((s) => s.server.id === drawerItem.server.id) || drawerItem : null}
+        onRefresh={fetchAllData}
         onOpenTTY={handleOpenTTY}
         onCheckIPQuality={handleCheckIPQuality}
         onCheckPortConnectivity={handleCheckPortConnectivity}

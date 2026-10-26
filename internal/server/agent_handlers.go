@@ -280,6 +280,11 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 	// Update ProbeStats in manager and broadcast to WebSocket
 	s.probeManager.UpdateAgentStats(srv, report.Stats)
 
+	// Automated disk auto-cleanup check (especially protects NAT VPS with small disk space)
+	if report.Stats != nil {
+		s.checkAutoCleanDisk(srv, report.Stats)
+	}
+
 	// Automated Agent Hot-Upgrade: Only when the server version is strictly greater than the client Agent version,
 	// automatically dispatch an upgrade command so all VPS agents keep in sync without manual intervention.
 	if s.version != "" && s.version != "dev" && report.Stats != nil && report.Stats.AgentVersion != "" && compareVersions(s.version, report.Stats.AgentVersion) > 0 {

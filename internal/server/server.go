@@ -127,6 +127,7 @@ type Server struct {
 	portChecker        *probe.PortChecker
 	lastUpgradeAttempt sync.Map // serverID -> time.Time
 	lastDeployLogs     sync.Map // serverID -> []string
+	lastAutoDiskClean  sync.Map // serverID -> time.Time
 }
 
 func NewServer(
@@ -531,6 +532,12 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 	// Route: GET /api/v1/servers/:id/logs
 	if len(parts) >= 2 && parts[1] == "logs" {
 		s.handleServerLogs(w, r, serverID)
+		return
+	}
+
+	// Route: POST /api/v1/servers/:id/clean-disk
+	if len(parts) >= 2 && parts[1] == "clean-disk" {
+		s.handleServerCleanDisk(w, r, serverID)
 		return
 	}
 

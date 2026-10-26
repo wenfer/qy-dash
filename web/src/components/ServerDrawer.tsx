@@ -26,14 +26,18 @@ import {
   SlidersHorizontal,
   WifiOff,
   Clock,
+  Sparkles,
+  Loader2,
 } from 'lucide-react';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
+import { cleanServerDisk } from '../utils/api';
 
 interface ServerDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   item: ServerWithStats | null;
+  onRefresh?: () => void;
   onOpenTTY: (item: ServerWithStats) => void;
   onCheckIPQuality?: (item: ServerWithStats) => void;
   onCheckPortConnectivity?: (item: ServerWithStats) => void;
@@ -54,6 +58,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   isOpen,
   onClose,
   item,
+  onRefresh,
   onOpenTTY,
   onCheckIPQuality,
   onCheckPortConnectivity,
@@ -70,6 +75,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   onDelete,
 }) => {
   const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
+  const [cleaningDisk, setCleaningDisk] = React.useState(false);
+  const [cleanFeedback, setCleanFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
 
   // Close drawer on Escape
   useEffect(() => {
@@ -93,6 +100,29 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     navigator.clipboard.writeText(text);
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 2000);
+  };
+
+  const handleCleanDisk = async () => {
+    if (!item || cleaningDisk) return;
+    setCleaningDisk(true);
+    setCleanFeedback(null);
+    try {
+      const res = await cleanServerDisk(item.server.id);
+      setCleanFeedback({
+        text: `清理成功！释放 ${res.freed_human} 空间，当前磁盘占用 ${res.disk_percent.toFixed(1)}%`,
+        isError: false,
+      });
+      onRefresh?.();
+      setTimeout(() => setCleanFeedback(null), 6000);
+    } catch (err: any) {
+      setCleanFeedback({
+        text: err.message || '清理失败',
+        isError: true,
+      });
+      setTimeout(() => setCleanFeedback(null), 6000);
+    } finally {
+      setCleaningDisk(false);
+    }
   };
 
   return (
@@ -255,6 +285,53 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </button>
                   </div>
                 )}
+
+                {/* Disk Space Reclamation & Hygiene */}
+                <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex flex-col space-y-2 hover:border-slate-700 transition">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2.5 min-w-0 pr-2">
+                      <div className={`w-8 h-8 rounded-md bg-slate-800/80 border border-slate-700/60 flex items-center justify-center shrink-0 ${
+                        (stats?.disk_percent ?? 0) >= 80 ? 'text-amber-400' : 'text-slate-300'
+                      }`}>
+                        <Sparkles size={16} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-white flex items-center gap-1.5">
+                          <span>磁盘空间清理</span>
+                          <span className="text-[10px] font-normal px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 border border-slate-700/60">
+                            自动守护
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                          已用 {formatBytes(stats?.disk_used ?? 0)} / {formatBytes(stats?.disk_total ?? 0)} ({(stats?.disk_percent ?? 0).toFixed(1)}%)
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      disabled={cleaningDisk || !isOnline}
+                      onClick={handleCleanDisk}
+                      className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 hover:text-white transition cursor-pointer shrink-0 disabled:opacity-50 flex items-center gap-1.5"
+                    >
+                      {cleaningDisk ? (
+                        <>
+                          <Loader2 size={13} className="animate-spin text-sky-400" />
+                          <span>清理中...</span>
+                        </>
+                      ) : (
+                        <span>一键清理</span>
+                      )}
+                    </button>
+                  </div>
+                  {cleanFeedback && (
+                    <div className={`text-[11px] px-2.5 py-1.5 rounded border ${
+                      cleanFeedback.isError
+                        ? 'bg-rose-950/40 text-rose-300 border-rose-800/60'
+                        : 'bg-emerald-950/40 text-emerald-300 border-emerald-800/60'
+                    }`}>
+                      {cleanFeedback.text}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 

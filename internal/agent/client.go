@@ -47,6 +47,7 @@ type Client struct {
 	collector *Collector
 	// geo 探测本机出口归属地（带24 小时缓存）
 	geo        *geoFetcher
+	cleaner    *DiskCleaner
 	httpClient *http.Client
 	targetAddr string
 	// ipMu 保护下面三个字段：探测在独立 goroutine 中进行，
@@ -97,6 +98,7 @@ func NewClient(cfg Config) (*Client, error) {
 		clientID:   clientID,
 		collector:  NewCollector(),
 		geo:        newGeoFetcher(),
+		cleaner:    NewDiskCleaner(),
 		httpClient: &http.Client{Timeout: 8 * time.Second},
 		targetAddr: targetAddr,
 		sessions:   make(map[uint32]*agentTerminalSession),
@@ -280,6 +282,11 @@ func isPrivateIPv6(ip net.IP) bool {
 func (c *Client) reportOnce(ctx context.Context) {
 	c.updatePublicIPs(ctx)
 	stats := c.collector.Collect(c.clientID)
+
+	// Autonomous disk auto-cleaning guard for small disks & NAT VPS
+	if stats != nil && stats.DiskTotal > 0 {
+		c.cleaner.CheckAndClean(ctx, stats.DiskTotal, stats.DiskUsed, stats.DiskPercent)
+	}
 
 	// Measure round-trip ping latency to Master
 	latency := MeasurePingLatency(c.targetAddr, 2*time.Second)

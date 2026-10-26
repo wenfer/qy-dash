@@ -378,6 +378,11 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 <span>
                   磁盘 ({formatBytes(stats?.disk_used ?? 0)} / {formatBytes(stats?.disk_total ?? 0)})
                 </span>
+                {s.network_type === 'ipv4_nat' && (
+                  <span className="text-[9px] px-1 py-0.2 rounded bg-slate-800 text-slate-400 border border-slate-700 font-mono" title="NAT 小盘机已启用自动空间清理守护">
+                    自动瘦身
+                  </span>
+                )}
               </span>
               <span className="font-mono text-slate-200 tabular-nums">
                 {(stats?.disk_percent ?? 0).toFixed(1)}%
