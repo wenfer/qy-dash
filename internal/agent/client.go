@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -461,8 +462,12 @@ func (c *Client) runControlLoop(ctx context.Context) {
 		c.wsConn = conn
 		c.wsSendMu.Unlock()
 
+		connectedAt := time.Now()
 		backoff = 1 * time.Second
 		fmt.Printf("[%s] 🔗 单一多路复用隧道已就绪 (0-RTT 终端支持)\n", time.Now().Format("15:04:05"))
+
+		// 发送立即探测帧，预热双向全双工通道并防止反代空闲断连
+		_ = c.sendTunnelFrame(model.FramePing, 0, nil)
 
 		// Heartbeat ping in background
 		pingDone := make(chan struct{})
@@ -482,7 +487,7 @@ func (c *Client) runControlLoop(ctx context.Context) {
 		}()
 
 		// Read multiplexed frames from server
-		c.handleTunnelFrames(ctx, conn)
+		readErr := c.handleTunnelFrames(ctx, conn)
 
 		close(pingDone)
 		_ = conn.Close()
@@ -492,21 +497,33 @@ func (c *Client) runControlLoop(ctx context.Context) {
 		c.wsSendMu.Unlock()
 
 		c.closeAllSessions()
-		fmt.Printf("[%s] ⚠️ 隧道断开，准备重连...\n", time.Now().Format("15:04:05"))
+
+		// 若连接寿命极短（如两秒内被服务端顶掉或重置），说明存在进程互踢或网络抖动，应用退避防止高频死循环
+		if time.Since(connectedAt) < 2*time.Second {
+			if backoff < 15*time.Second {
+				backoff *= 2
+			}
+		}
+
+		if readErr != nil && !errors.Is(readErr, context.Canceled) {
+			fmt.Printf("[%s] ⚠️ 隧道断开 (原因: %v)，准备重连...\n", time.Now().Format("15:04:05"), readErr)
+		} else {
+			fmt.Printf("[%s] ⚠️ 隧道断开，准备重连...\n", time.Now().Format("15:04:05"))
+		}
 	}
 }
 
-func (c *Client) handleTunnelFrames(ctx context.Context, conn *websocket.Conn) {
+func (c *Client) handleTunnelFrames(ctx context.Context, conn *websocket.Conn) error {
 	for {
 		select {
 		case <-ctx.Done():
-			return
+			return ctx.Err()
 		default:
 		}
 
 		msgType, data, err := conn.ReadMessage()
 		if err != nil {
-			return
+			return err
 		}
 
 		if msgType != websocket.BinaryMessage {
@@ -696,13 +713,15 @@ func (c *Client) performSelfUpgrade(downloadURL string) {
 	// 优先使用 systemctl 重启自身服务 (Systemd 环境)
 	cmd := exec.Command("systemctl", "restart", "qy-agent")
 	if err := cmd.Start(); err == nil {
-		return
+		time.Sleep(500 * time.Millisecond)
+		os.Exit(0)
 	}
 
 	// 支持 OpenRC 重启自身服务 (Alpine Linux 等环境)
 	cmd = exec.Command("rc-service", "qy-agent", "restart")
 	if err := cmd.Start(); err == nil {
-		return
+		time.Sleep(500 * time.Millisecond)
+		os.Exit(0)
 	}
 
 	// 非 systemd / OpenRC 环境退出，让外层守护进程自动拉起

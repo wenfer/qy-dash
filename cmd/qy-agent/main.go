@@ -48,6 +48,13 @@ func main() {
 		os.Exit(1)
 	}
 
+	unlock, err := agent.AcquireProcessLock()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "❌ 启动失败: %v\n", err)
+		os.Exit(1)
+	}
+	defer unlock()
+
 	cfg := agent.Config{
 		ServerURL: *serverFlag,
 		Secret:    *secretFlag,

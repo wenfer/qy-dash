@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"qy-xray/internal/model"
 
@@ -92,6 +93,7 @@ func (h *AgentHub) RegisterAgent(clientID string, conn *websocket.Conn) *AgentCo
 
 	// If there's an existing connection for this clientID, close old one and clean its sessions
 	if old, ok := h.agents[clientID]; ok {
+		fmt.Printf("[%s] ⚠️ [AgentHub] 客户端 %s 已存在活跃长连接，旧连接被新连接取代 (请检查被控端是否有多进程冲突)\n", time.Now().Format("15:04:05"), clientID)
 		_ = old.Conn.Close()
 		go h.CloseAllAgentSessions(clientID, "Agent 连接被新连接取代")
 	}

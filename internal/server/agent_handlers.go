@@ -581,7 +581,7 @@ printf "${GREEN}✓ 客户端二进制已就绪: %s${PLAIN}\n" "${AGENT_BIN}"
 mkdir -p /etc/qy-agent
 if [ "$CLEAN_INSTALL" = "true" ]; then
     printf "🧹 正在清除旧节点 ID 以作为全新节点注册...\n"
-    rm -f /etc/qy-agent/client_id
+    rm -f /etc/qy-agent/client_id /etc/qy-agent/client.id
 fi
 
 # 8. 组装启动参数
@@ -810,6 +810,9 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 	for {
 		msgType, data, err := conn.ReadMessage()
 		if err != nil {
+			if !websocket.IsCloseError(err, websocket.CloseNormalClosure, websocket.CloseGoingAway) {
+				fmt.Printf("[%s] ℹ️ [AgentWS] 客户端 %s (IP: %s) 断开: %v\n", time.Now().Format("15:04:05"), clientID, remoteIP, err)
+			}
 			break
 		}
 
