@@ -35,6 +35,8 @@ type NodeSelector struct {
 	Regions   map[string]struct{}
 	// ExcludeSongzhong 是否排除送中节点
 	ExcludeSongzhong bool
+	// ExcludeInvalid 是否排除未存活或无效节点
+	ExcludeInvalid bool
 }
 
 // matches 判断一个已渲染的代理项是否入选。
@@ -47,6 +49,9 @@ func (s *NodeSelector) matches(p clashProxy) bool {
 		return false
 	}
 	if s.ExcludeSongzhong && p.IsSongzhong {
+		return false
+	}
+	if s.ExcludeInvalid && (!p.IsAlive || p.Server == "" || p.Port <= 0) {
 		return false
 	}
 	if s.Exclude != nil && s.Exclude.MatchString(p.Name) {
@@ -78,6 +83,9 @@ func (s *NodeSelector) matchesSingbox(ob sbOutbound) bool {
 	if s.ExcludeSongzhong && ob.IsSongzhong {
 		return false
 	}
+	if s.ExcludeInvalid && (!ob.IsAlive || ob.Server == "" || ob.ServerPort <= 0) {
+		return false
+	}
 	if s.Exclude != nil && s.Exclude.MatchString(ob.Tag) {
 		return false
 	}
@@ -105,6 +113,9 @@ func (s *NodeSelector) matchesShoes(n shoesNode) bool {
 		return false
 	}
 	if s.ExcludeSongzhong && n.IsSongzhong {
+		return false
+	}
+	if s.ExcludeInvalid && (!n.IsAlive || n.Address == "") {
 		return false
 	}
 	if s.Exclude != nil && s.Exclude.MatchString(n.Name) {
@@ -319,7 +330,7 @@ func sanitizeProviderFileName(name string) string {
 // 这是合法配置：典型如一个只含 DIRECT / REJECT / 其它组的「总开关」组。
 func compileSelector(g model.ProxyGroupDef) (*NodeSelector, error) {
 	hasCriteria := g.Filter != "" || g.Exclude != "" ||
-		len(g.Protocols) > 0 || len(g.Regions) > 0 || g.ExcludeSongzhong
+		len(g.Protocols) > 0 || len(g.Regions) > 0 || g.ExcludeSongzhong || g.ExcludeInvalid
 
 	// 既没有筛选条件、又有显式成员 → 视为「纯组合组」，不纳入节点。
 	// 两者都没有的话，它就是「全选」——否则这个组必然为空，毫无意义。
@@ -332,6 +343,7 @@ func compileSelector(g model.ProxyGroupDef) (*NodeSelector, error) {
 
 	sel := &NodeSelector{
 		ExcludeSongzhong: g.ExcludeSongzhong,
+		ExcludeInvalid:   g.ExcludeInvalid,
 	}
 	if g.Filter != "" {
 		re, err := regexp.Compile(g.Filter)

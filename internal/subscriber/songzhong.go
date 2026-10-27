@@ -7,7 +7,9 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"qy-xray/internal/model"
@@ -47,22 +49,32 @@ func IsSongzhongByName(name string) bool {
 	return false
 }
 
+var ipCountryCache sync.Map // ip -> countryCode
+
 // CheckIPCountryCN 检查节点 IP 是否物理归属于中国大陆 (CN)
 func CheckIPCountryCN(ctx context.Context, host string) (bool, string) {
-	ipStr := strings.TrimSpace(host)
+	ipStr := strings.Trim(strings.TrimSpace(host), "[]")
 	ip := net.ParseIP(ipStr)
 	if ip == nil {
 		// 尝试解析域名
 		r := &net.Resolver{}
 		lookupCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
-		addrs, err := r.LookupHost(lookupCtx, host)
+		addrs, err := r.LookupHost(lookupCtx, ipStr)
 		if err == nil && len(addrs) > 0 {
 			ipStr = addrs[0]
 			ip = net.ParseIP(ipStr)
 		}
 	}
 	if ip == nil || ip.IsLoopback() || ip.IsPrivate() {
+		return false, ""
+	}
+
+	// 优先命中本地 IP 归属缓存，避免大批量节点重复请求公开 API
+	if val, ok := ipCountryCache.Load(ipStr); ok {
+		if cc, ok := val.(string); ok && strings.ToUpper(cc) == "CN" {
+			return true, fmt.Sprintf("节点物理 IP (%s) 归属于中国大陆", ipStr)
+		}
 		return false, ""
 	}
 
@@ -95,8 +107,11 @@ func CheckIPCountryCN(ctx context.Context, host string) (bool, string) {
 	if err := json.Unmarshal(body, &data); err != nil {
 		return false, ""
 	}
-	if data.Status == "success" && strings.ToUpper(data.CountryCode) == "CN" {
-		return true, fmt.Sprintf("节点物理 IP (%s) 归属于中国大陆 (%s)", ipStr, data.Country)
+	if data.Status == "success" {
+		ipCountryCache.Store(ipStr, data.CountryCode)
+		if strings.ToUpper(data.CountryCode) == "CN" {
+			return true, fmt.Sprintf("节点物理 IP (%s) 归属于中国大陆 (%s)", ipStr, data.Country)
+		}
 	}
 	return false, ""
 }
@@ -141,4 +156,79 @@ func ProbeVLESSRealitySongzhong(ctx context.Context, node model.ProxyNode) (bool
 	}
 
 	return false, "通过 VLESS-Reality 访问 Google 判定地区正常", nil
+}
+
+// CheckNodeLiveness 探测单个节点的存活状态、延迟与异常原因
+func CheckNodeLiveness(ctx context.Context, node model.ProxyNode) (bool, float64, string) {
+	host := strings.Trim(strings.TrimSpace(node.Host), "[]")
+	port := node.Port
+	if host == "" || port <= 0 || port > 65535 {
+		return false, 0, "节点缺少有效的主机地址或端口"
+	}
+
+	proto := CanonicalProtocol(node.Protocol)
+
+	timeout := 2500 * time.Millisecond
+	dialCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	// 特殊处理 VLESS-Reality: 如果配置了完整 Reality 参数，可调用真实握手探测
+	if proto == "vless" && strings.ToLower(node.Params["security"]) == "reality" {
+		params := xray.VLESSRealityProbeParams{
+			Host:       host,
+			Port:       port,
+			UUID:       node.Params["uuid"],
+			PublicKey:  node.Params["pbk"],
+			ShortID:    node.Params["sid"],
+			ServerName: node.Params["sni"],
+			TargetHost: "www.google.com",
+			TargetPort: 80,
+			Timeout:    timeout,
+		}
+		res := xray.ProbeVLESSReality(dialCtx, params)
+		if res.Success {
+			return true, res.LatencyMs, ""
+		}
+		// 若因目标网站超时但 TCP 端口可达，仍兜底做 TCP 连通性测试
+	}
+
+	// UDP 协议分支（Hysteria, Hysteria2, TUIC, WireGuard）
+	if proto == "hysteria2" || proto == "hysteria" || proto == "tuic" || proto == "wireguard" {
+		ip := net.ParseIP(host)
+		if ip == nil {
+			r := &net.Resolver{}
+			addrs, err := r.LookupHost(dialCtx, host)
+			if err != nil || len(addrs) == 0 {
+				return false, 0, fmt.Sprintf("域名解析失败: %v", err)
+			}
+		}
+		start := time.Now()
+		var d net.Dialer
+		d.Timeout = timeout
+		conn, err := d.DialContext(dialCtx, "udp", net.JoinHostPort(host, strconv.Itoa(port)))
+		lat := float64(time.Since(start).Microseconds()) / 1000.0
+		if err != nil {
+			return false, lat, fmt.Sprintf("UDP 寻址失败: %v", err)
+		}
+		conn.Close()
+		return true, lat, ""
+	}
+
+	// TCP 协议分支（TCP, HTTP, SOCKS5, VMess, VLESS, Trojan, Shadowsocks, AnyTLS）
+	start := time.Now()
+	var d net.Dialer
+	d.Timeout = timeout
+	conn, err := d.DialContext(dialCtx, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+	lat := float64(time.Since(start).Microseconds()) / 1000.0
+	if err != nil {
+		errStr := strings.ToLower(err.Error())
+		if strings.Contains(errStr, "refused") || strings.Contains(errStr, "reset") {
+			return false, lat, "对端主机拒绝连接 (Connection Refused)"
+		} else if strings.Contains(errStr, "timeout") || strings.Contains(errStr, "deadline") {
+			return false, lat, "TCP 连接握手超时 (Timed Out)"
+		}
+		return false, lat, fmt.Sprintf("网络连接失败: %v", err)
+	}
+	conn.Close()
+	return true, lat, ""
 }

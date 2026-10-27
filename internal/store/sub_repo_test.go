@@ -525,3 +525,68 @@ func TestSubSchemaMigrationFromLegacy(t *testing.T) {
 		t.Fatalf("迁移后更新输出失败: %v", err)
 	}
 }
+
+func TestSubRepoNodeLivenessAndRuleFilterInvalid(t *testing.T) {
+	db, crypto := newSubTestDB(t)
+
+	sourceRepo := NewSubscriptionSourceRepo(db, crypto)
+	ruleRepo := NewConversionRuleRepo(db)
+
+	// 1. 测试节点存活检测状态保存与读取
+	status := &model.SubSongzhongStatus{
+		NodeKey:     "hk01.test.com:443",
+		IsSongzhong: true,
+		Reason:      "标记为送中",
+		IsAlive:     false,
+		LatencyMs:   125.8,
+		CheckError:  "TCP 连接握手超时 (Timed Out)",
+		CheckedAt:   time.Now().UTC(),
+	}
+	if err := sourceRepo.SaveSongzhongStatus(status); err != nil {
+		t.Fatalf("保存节点检测状态失败: %v", err)
+	}
+
+	got, err := sourceRepo.GetSongzhongStatus("hk01.test.com:443")
+	if err != nil || got == nil {
+		t.Fatalf("查询节点检测状态失败: %v", err)
+	}
+	if got.IsAlive != false || !got.IsSongzhong || got.LatencyMs != 125.8 || got.CheckError != "TCP 连接握手超时 (Timed Out)" {
+		t.Fatalf("读取到的节点状态不符合预期: %+v", got)
+	}
+
+	all, err := sourceRepo.GetAllSongzhongStatus()
+	if err != nil || len(all) == 0 {
+		t.Fatalf("GetAllSongzhongStatus 失败: %v, len=%d", err, len(all))
+	}
+	if all["hk01.test.com:443"].CheckError != "TCP 连接握手超时 (Timed Out)" {
+		t.Fatalf("GetAllSongzhongStatus 映射结果不符合预期: %+v", all["hk01.test.com:443"])
+	}
+
+	// 2. 测试转换规则 filter_invalid 保存与读取
+	rule := &model.ConversionRule{
+		ID:            "rule-filter-invalid",
+		Name:          "过滤死节点规则",
+		FilterExpired: true,
+		FilterInvalid: true,
+	}
+	if err := ruleRepo.Create(rule); err != nil {
+		t.Fatalf("创建带 FilterInvalid 的规则失败: %v", err)
+	}
+
+	fetchedRule, err := ruleRepo.GetByID("rule-filter-invalid")
+	if err != nil || fetchedRule == nil {
+		t.Fatalf("读取规则失败: %v", err)
+	}
+	if !fetchedRule.FilterInvalid {
+		t.Fatalf("FilterInvalid 应为 true")
+	}
+
+	fetchedRule.FilterInvalid = false
+	if err := ruleRepo.Update(fetchedRule); err != nil {
+		t.Fatalf("更新规则失败: %v", err)
+	}
+	fetchedRule2, _ := ruleRepo.GetByID("rule-filter-invalid")
+	if fetchedRule2.FilterInvalid {
+		t.Fatalf("更新后 FilterInvalid 应为 false")
+	}
+}

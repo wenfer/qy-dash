@@ -652,9 +652,14 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 		nodes = append(nodes, builtin...)
 	}
 
-	// 注入节点送中状态标记
+	// 注入节点送中与存活状态标记
 	for i := range nodes {
 		nodes[i].IsSongzhong = m.IsNodeSongzhong(nodes[i])
+		nodes[i].IsAlive = m.IsNodeAlive(nodes[i])
+		if st := m.GetNodeStatus(nodes[i]); st != nil {
+			nodes[i].LatencyMs = st.LatencyMs
+			nodes[i].CheckError = st.CheckError
+		}
 	}
 
 	beforeRulesCount := len(nodes)
@@ -837,6 +842,14 @@ func (m *Manager) PreviewSource(ctx context.Context, sourceID string) *model.Sou
 	preview.OK = true
 	preview.NodeCount = len(nodes)
 	preview.UserInfo = userInfo
+	for i := range nodes {
+		nodes[i].IsSongzhong = m.IsNodeSongzhong(nodes[i])
+		nodes[i].IsAlive = m.IsNodeAlive(nodes[i])
+		if st := m.GetNodeStatus(nodes[i]); st != nil {
+			nodes[i].LatencyMs = st.LatencyMs
+			nodes[i].CheckError = st.CheckError
+		}
+	}
 	if len(nodes) > previewSampleLimit {
 		preview.Samples = nodes[:previewSampleLimit]
 		preview.Truncated = true
@@ -1240,19 +1253,60 @@ func (m *Manager) notify(sourceID, status string) {
 
 // ---- 送中检测与标记 ----
 
-// initSongzhongCache 从数据库预热送中状态到内存
+// ---- 节点存活与送中检测 ----
+
+// initSongzhongCache 从数据库预热节点检测状态到内存
 func (m *Manager) initSongzhongCache() {
 	if m.sourceRepo == nil {
 		return
 	}
 	all, err := m.sourceRepo.GetAllSongzhongStatus()
 	if err != nil {
-		log.Printf("[订阅转换] 预热节点送中状态缓存失败: %v", err)
+		log.Printf("[订阅转换] 预热节点检测状态缓存失败: %v", err)
 		return
 	}
 	for k, v := range all {
 		m.songzhongMap.Store(k, v)
 	}
+}
+
+// IsNodeAlive 快速判断节点是否存活（未检测的节点默认保留视为存活，避免异步检测前误杀）
+func (m *Manager) IsNodeAlive(node model.ProxyNode) bool {
+	if strings.TrimSpace(node.Host) == "" || node.Port <= 0 || node.Port > 65535 {
+		return false
+	}
+	key := NodeKey(node)
+	if val, ok := m.songzhongMap.Load(key); ok {
+		if st, ok := val.(*model.SubSongzhongStatus); ok {
+			return st.IsAlive
+		}
+	}
+	if node.Host != "" {
+		if val, ok := m.songzhongMap.Load(strings.ToLower(strings.TrimSpace(node.Host))); ok {
+			if st, ok := val.(*model.SubSongzhongStatus); ok {
+				return st.IsAlive
+			}
+		}
+	}
+	return true
+}
+
+// GetNodeStatus 获取节点详细检测结果（包含存活、延迟与送中状态）
+func (m *Manager) GetNodeStatus(node model.ProxyNode) *model.SubSongzhongStatus {
+	key := NodeKey(node)
+	if val, ok := m.songzhongMap.Load(key); ok {
+		if st, ok := val.(*model.SubSongzhongStatus); ok {
+			return st
+		}
+	}
+	if node.Host != "" {
+		if val, ok := m.songzhongMap.Load(strings.ToLower(strings.TrimSpace(node.Host))); ok {
+			if st, ok := val.(*model.SubSongzhongStatus); ok {
+				return st
+			}
+		}
+	}
+	return nil
 }
 
 // IsNodeSongzhong 快速判断节点是否送中（优先读取内存缓存，耗时为微秒级）
@@ -1276,55 +1330,105 @@ func (m *Manager) IsNodeSongzhong(node model.ProxyNode) bool {
 	return false
 }
 
-// DetectSongzhongForNodes 异步对一组节点执行送中情况检测并标记
+// DetectSongzhongForNodes 异步对一组节点执行存活检测与送中情况检测并标记
 func (m *Manager) DetectSongzhongForNodes(nodes []model.ProxyNode) {
 	if len(nodes) == 0 {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
+	// 过滤近期已检测且未过期的节点（1小时内已测过且非空状态跳过，同批内去重）
+	seenKey := make(map[string]struct{})
+	var toCheck []model.ProxyNode
 	for _, node := range nodes {
-		select {
-		case <-ctx.Done():
-			return
-		default:
-		}
-
 		key := NodeKey(node)
 		if key == "" {
 			continue
 		}
-		// 24 小时内已测过且非空状态跳过
+		if _, seen := seenKey[key]; seen {
+			continue
+		}
+		seenKey[key] = struct{}{}
+
 		if val, ok := m.songzhongMap.Load(key); ok {
 			if st, ok := val.(*model.SubSongzhongStatus); ok {
-				if time.Since(st.CheckedAt) < 24*time.Hour {
+				if time.Since(st.CheckedAt) < 1*time.Hour {
 					continue
 				}
 			}
 		}
+		toCheck = append(toCheck, node)
+	}
 
-		st := m.checkSongzhong(ctx, node)
-		m.songzhongMap.Store(key, st)
-		if node.Host != "" {
-			m.songzhongMap.Store(strings.ToLower(strings.TrimSpace(node.Host)), st)
-		}
-		_ = m.sourceRepo.SaveSongzhongStatus(st)
+	if len(toCheck) == 0 {
+		return
+	}
+
+	concurrency := 8
+	if len(toCheck) < concurrency {
+		concurrency = len(toCheck)
+	}
+	ch := make(chan model.ProxyNode, len(toCheck))
+	for _, n := range toCheck {
+		ch <- n
+	}
+	close(ch)
+
+	resultsCh := make(chan *model.SubSongzhongStatus, len(toCheck))
+
+	var wg sync.WaitGroup
+	for i := 0; i < concurrency; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for node := range ch {
+				select {
+				case <-ctx.Done():
+					return
+				default:
+				}
+
+				key := NodeKey(node)
+				st := m.checkNodeStatus(ctx, node)
+				m.songzhongMap.Store(key, st)
+				if node.Host != "" {
+					m.songzhongMap.Store(strings.ToLower(strings.TrimSpace(node.Host)), st)
+				}
+				resultsCh <- st
+			}
+		}()
+	}
+	wg.Wait()
+	close(resultsCh)
+
+	// 批量写入持久化层，避免逐条写入频繁触发事务与磁盘 fsync
+	var toSave []*model.SubSongzhongStatus
+	for st := range resultsCh {
+		toSave = append(toSave, st)
+	}
+	if len(toSave) > 0 {
+		_ = m.sourceRepo.SaveSongzhongStatusBatch(toSave)
 	}
 }
 
-// checkSongzhong 对单个节点进行综合送中检测判定
+// checkSongzhong 对单个节点进行综合送中与存活检测判定（兼容既有接口）
 func (m *Manager) checkSongzhong(ctx context.Context, node model.ProxyNode) *model.SubSongzhongStatus {
+	return m.checkNodeStatus(ctx, node)
+}
+
+// checkNodeStatus 对单个节点进行综合存活与送中检测判定
+func (m *Manager) checkNodeStatus(ctx context.Context, node model.ProxyNode) *model.SubSongzhongStatus {
 	key := NodeKey(node)
+	st := &model.SubSongzhongStatus{
+		NodeKey:   key,
+		CheckedAt: time.Now().UTC(),
+	}
 
 	// 1. 节点名特征匹配
 	if IsSongzhongByName(node.Name) {
-		return &model.SubSongzhongStatus{
-			NodeKey:     key,
-			IsSongzhong: true,
-			Reason:      "节点名称包含送中/中国大陆标识",
-			CheckedAt:   time.Now().UTC(),
-		}
+		st.IsSongzhong = true
+		st.Reason = "节点名称包含送中/中国大陆标识"
 	}
 
 	// 2. 自建节点与关联服务器质量检测结果联动
@@ -1338,12 +1442,8 @@ func (m *Manager) checkSongzhong(ctx context.Context, node model.ProxyNode) *mod
 				if reason == "" {
 					reason = "关联服务器 IP 质量检测已判定为送中"
 				}
-				return &model.SubSongzhongStatus{
-					NodeKey:     key,
-					IsSongzhong: true,
-					Reason:      reason,
-					CheckedAt:   time.Now().UTC(),
-				}
+				st.IsSongzhong = true
+				st.Reason = reason
 			}
 		}
 	}
@@ -1352,31 +1452,28 @@ func (m *Manager) checkSongzhong(ctx context.Context, node model.ProxyNode) *mod
 	if strings.ToLower(node.Protocol) == "vless" && strings.ToLower(node.Params["security"]) == "reality" {
 		isSZ, reason, err := ProbeVLESSRealitySongzhong(ctx, node)
 		if err == nil && isSZ {
-			return &model.SubSongzhongStatus{
-				NodeKey:     key,
-				IsSongzhong: true,
-				Reason:      reason,
-				CheckedAt:   time.Now().UTC(),
-			}
+			st.IsSongzhong = true
+			st.Reason = reason
 		}
 	}
 
 	// 4. IP 物理归属 CN 检测
 	if isCN, reason := CheckIPCountryCN(ctx, node.Host); isCN {
-		return &model.SubSongzhongStatus{
-			NodeKey:     key,
-			IsSongzhong: true,
-			Reason:      reason,
-			CheckedAt:   time.Now().UTC(),
-		}
+		st.IsSongzhong = true
+		st.Reason = reason
 	}
 
-	return &model.SubSongzhongStatus{
-		NodeKey:     key,
-		IsSongzhong: false,
-		Reason:      "Google/YouTube 判定正常，未标记为送中",
-		CheckedAt:   time.Now().UTC(),
+	if st.Reason == "" {
+		st.Reason = "Google/YouTube 判定正常，未标记为送中"
 	}
+
+	// 5. 存活与连通性检测
+	isAlive, latency, liveErr := CheckNodeLiveness(ctx, node)
+	st.IsAlive = isAlive
+	st.LatencyMs = latency
+	st.CheckError = liveErr
+
+	return st
 }
 
 // sweepSongzhongCheck 周期巡检所有源中未打标或打标过期的节点

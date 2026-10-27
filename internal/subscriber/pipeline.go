@@ -197,6 +197,10 @@ func filterNodes(nodes []model.ProxyNode, rule *model.ConversionRule) []model.Pr
 		if rule.FilterExpired && containsAny(nameLower, expiredKeywords) {
 			continue
 		}
+		// 5. 存活与有效性过滤（排除离线或关键连接字段缺失的节点）
+		if rule.FilterInvalid && (!n.IsAlive || strings.TrimSpace(n.Host) == "" || n.Port <= 0 || n.Port > 65535) {
+			continue
+		}
 		out = append(out, n)
 	}
 	return out

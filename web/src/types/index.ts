@@ -306,6 +306,7 @@ export interface ConversionRule {
   exclude_keywords: string;
   protocols: string;
   filter_expired: boolean;
+  filter_invalid?: boolean;
   dedup_by: 'host_port' | 'full_link' | 'name';
   rename_template?: string;
   keep_original_name: boolean;
@@ -358,6 +359,8 @@ export interface ProxyGroupDef {
   regions?: string[];
   /** 排除送中节点（被 Google / YouTube 识别为中国大陆的受限节点） */
   exclude_songzhong?: boolean;
+  /** 排除未存活或无法连通的节点 */
+  exclude_invalid?: boolean;
   /** 测速地址（url-test / fallback / load-balance 必填） */
   url?: string;
   interval?: number;
@@ -402,6 +405,11 @@ export interface SubPreviewNode {
   name: string;
   host: string;
   port: number;
+  is_alive?: boolean;
+  latency_ms?: number;
+  check_error?: string;
+  is_songzhong?: boolean;
+  songzhong_reason?: string;
 }
 
 /** POST /api/v1/subscriptions/sources/:id/preview 响应 */

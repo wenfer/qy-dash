@@ -152,6 +152,7 @@ export interface GroupTemplate {
   filter?: string;
   includes?: string[];
   exclude_songzhong?: boolean;
+  exclude_invalid?: boolean;
   interval?: number;
   tolerance?: number;
   desc: string;
@@ -165,9 +166,10 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     url: 'https://chatgpt.com/cdn-cgi/trace',
     filter: '(?i)美|US|United States|日本|JP|Singapore|SG|狮城',
     exclude_songzhong: true,
+    exclude_invalid: true,
     interval: 300,
     tolerance: 50,
-    desc: '网站专测：针对 ChatGPT 测活，自动过滤送中并优选美/日/新等支持 AI 的节点',
+    desc: '网站专测：针对 ChatGPT 测活，自动过滤送中与离线，优选美/日/新等支持 AI 的存活节点',
     category: 'website',
   },
   {
@@ -176,9 +178,10 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     url: 'https://www.youtube.com/generate_204',
     filter: '(?i)香港|HK|日本|JP|美|US|新加坡|SG|台湾|TW',
     exclude_songzhong: true,
+    exclude_invalid: true,
     interval: 300,
     tolerance: 50,
-    desc: '网站专测：针对 YouTube 测速，自动过滤送中并优选最高速流媒体节点',
+    desc: '网站专测：针对 YouTube 测速，自动过滤送中与离线，优选最高速流媒体节点',
     category: 'website',
   },
   {
@@ -186,9 +189,10 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     type: 'url-test',
     url: 'https://www.netflix.com/title/80018499',
     filter: '(?i)香港|HK|日本|JP|美|US|新加坡|SG|台湾|TW',
+    exclude_invalid: true,
     interval: 300,
     tolerance: 50,
-    desc: '网站专测：针对 Netflix 影片页测活，优选海外解锁节点',
+    desc: '网站专测：针对 Netflix 影片页测活，自动过滤离线故障节点',
     category: 'website',
   },
   {
@@ -196,9 +200,10 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     type: 'url-test',
     url: 'https://web.telegram.org',
     filter: '(?i)新加坡|SG|香港|HK|日本|JP|美|US',
+    exclude_invalid: true,
     interval: 300,
     tolerance: 50,
-    desc: '网站专测：针对 Telegram 网页网关测速，优选低延迟节点',
+    desc: '网站专测：针对 Telegram 网页网关测速，优选低延迟存活节点',
     category: 'website',
   },
   {
@@ -207,9 +212,10 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     url: 'https://www.google.com/generate_204',
     filter: '',
     exclude_songzhong: true,
+    exclude_invalid: true,
     interval: 300,
     tolerance: 50,
-    desc: '全节点针对 Google 搜索测速，自动过滤被标记为中国大陆的送中节点',
+    desc: '全节点针对 Google 搜索测速，自动过滤送中与离线节点',
     category: 'website',
   },
   {
@@ -217,9 +223,10 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     type: 'url-test',
     url: 'https://github.com',
     filter: '(?i)美|US|香港|HK|日本|JP',
+    exclude_invalid: true,
     interval: 300,
     tolerance: 50,
-    desc: '专门针对 GitHub 测速，加速代码克隆',
+    desc: '专门针对 GitHub 测速，自动过滤离线故障节点',
     category: 'website',
   },
   {

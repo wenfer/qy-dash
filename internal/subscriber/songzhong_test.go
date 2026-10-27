@@ -2,6 +2,7 @@ package subscriber
 
 import (
 	"context"
+	"net"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -288,5 +289,112 @@ func TestManagerSongzhongWorkflow(t *testing.T) {
 	st := mgr.checkSongzhong(context.Background(), node4)
 	if !st.IsSongzhong {
 		t.Fatalf("node4 应联动 serverQualityGetter 判定为送中")
+	}
+}
+
+func TestCheckNodeLiveness(t *testing.T) {
+	ctx := context.Background()
+
+	// 1. 无效主机或端口
+	bad1 := model.ProxyNode{Host: "", Port: 443, Protocol: "vless"}
+	if alive, _, errStr := CheckNodeLiveness(ctx, bad1); alive || errStr == "" {
+		t.Fatalf("空主机应判定为不存活: alive=%v, err=%s", alive, errStr)
+	}
+
+	bad2 := model.ProxyNode{Host: "127.0.0.1", Port: 0, Protocol: "vmess"}
+	if alive, _, errStr := CheckNodeLiveness(ctx, bad2); alive || errStr == "" {
+		t.Fatalf("0 端口应判定为不存活: alive=%v, err=%s", alive, errStr)
+	}
+
+	bad3 := model.ProxyNode{Host: "127.0.0.1", Port: 70000, Protocol: "trojan"}
+	if alive, _, errStr := CheckNodeLiveness(ctx, bad3); alive || errStr == "" {
+		t.Fatalf("超出端口范围应判定为不存活: alive=%v, err=%s", alive, errStr)
+	}
+
+	// 2. 本地真实监听端口探测存活
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("创建本地监听失败: %v", err)
+	}
+	defer ln.Close()
+
+	tcpPort := ln.Addr().(*net.TCPAddr).Port
+	goodNode := model.ProxyNode{
+		Host:     "127.0.0.1",
+		Port:     tcpPort,
+		Protocol: "http",
+		Name:     "本地存活测试",
+	}
+
+	alive, lat, errStr := CheckNodeLiveness(ctx, goodNode)
+	if !alive || errStr != "" || lat < 0 {
+		t.Fatalf("监听端口应判定为存活: alive=%v, lat=%f, err=%s", alive, lat, errStr)
+	}
+
+	// 3. 关闭监听后探测死节点
+	_ = ln.Close()
+	deadNode := model.ProxyNode{
+		Host:     "127.0.0.1",
+		Port:     tcpPort,
+		Protocol: "http",
+		Name:     "已关闭端口",
+	}
+	deadAlive, _, deadErr := CheckNodeLiveness(ctx, deadNode)
+	if deadAlive || deadErr == "" {
+		t.Fatalf("已关闭端口应判定为不存活: alive=%v, err=%s", deadAlive, deadErr)
+	}
+}
+
+func TestFilterInvalidInPipelineAndProfile(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{Host: "live1.com", Port: 443, Name: "香港 01", Protocol: "vless", IsAlive: true},
+		{Host: "dead1.com", Port: 443, Name: "香港 02", Protocol: "vless", IsAlive: false},
+		{Host: "", Port: 443, Name: "坏节点 01", Protocol: "vless", IsAlive: true},
+		{Host: "badport.com", Port: -1, Name: "坏节点 02", Protocol: "vless", IsAlive: true},
+		{Host: "live2.com", Port: 8443, Name: "日本 01", Protocol: "trojan", IsAlive: true},
+	}
+
+	// 1. Pipeline filterNodes 测试
+	ruleNoFilter := &model.ConversionRule{FilterInvalid: false}
+	outAll := filterNodes(nodes, ruleNoFilter)
+	if len(outAll) != 5 {
+		t.Fatalf("未开启 filter_invalid 时应保留全量节点, got %d", len(outAll))
+	}
+
+	ruleFilter := &model.ConversionRule{FilterInvalid: true}
+	outFiltered := filterNodes(nodes, ruleFilter)
+	if len(outFiltered) != 2 {
+		t.Fatalf("开启 filter_invalid 时应过滤死节点与坏节点, got %d", len(outFiltered))
+	}
+	if outFiltered[0].Name != "香港 01" || outFiltered[1].Name != "日本 01" {
+		t.Fatalf("过滤后保留的节点不符合预期: %+v", outFiltered)
+	}
+
+	// 2. Profile NodeSelector ExcludeInvalid 测试
+	selExclude := &NodeSelector{ExcludeInvalid: true}
+	selInclude := &NodeSelector{ExcludeInvalid: false}
+
+	// Clash
+	clashLive := clashProxy{Name: "HK 01", Server: "live.com", Port: 443, IsAlive: true}
+	clashDead := clashProxy{Name: "HK 02", Server: "dead.com", Port: 443, IsAlive: false}
+	if !selExclude.matches(clashLive) || selExclude.matches(clashDead) {
+		t.Fatalf("Clash ExcludeInvalid 匹配行为异常")
+	}
+	if !selInclude.matches(clashDead) {
+		t.Fatalf("未开启 ExcludeInvalid 时 Clash 应当匹配")
+	}
+
+	// Sing-box
+	sbLive := sbOutbound{Tag: "HK 01", Server: "live.com", ServerPort: 443, IsAlive: true}
+	sbDead := sbOutbound{Tag: "HK 02", Server: "dead.com", ServerPort: 443, IsAlive: false}
+	if !selExclude.matchesSingbox(sbLive) || selExclude.matchesSingbox(sbDead) {
+		t.Fatalf("Singbox ExcludeInvalid 匹配行为异常")
+	}
+
+	// Shoes
+	shoesLive := shoesNode{Name: "HK 01", Address: "live.com:443", IsAlive: true}
+	shoesDead := shoesNode{Name: "HK 02", Address: "dead.com:443", IsAlive: false}
+	if !selExclude.matchesShoes(shoesLive) || selExclude.matchesShoes(shoesDead) {
+		t.Fatalf("Shoes ExcludeInvalid 匹配行为异常")
 	}
 }

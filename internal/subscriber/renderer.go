@@ -365,6 +365,7 @@ type clashProxy struct {
 	Plugin               string
 	PluginOpts           map[string]any
 	IsSongzhong          bool
+	IsAlive              bool
 }
 
 type clashReality struct {
@@ -527,6 +528,7 @@ func nodeToClashProxy(n model.ProxyNode) (clashProxy, bool) {
 		Port:        n.Port,
 		UDP:         true,
 		IsSongzhong: n.IsSongzhong,
+		IsAlive:     n.IsAlive,
 	}
 
 	proto := CanonicalProtocol(n.Protocol)
@@ -702,6 +704,8 @@ type sbOutbound struct {
 	Tolerance int `json:"tolerance,omitempty"`
 	// 送中标记（仅内部筛选使用，不序列化）
 	IsSongzhong bool `json:"-"`
+	// 存活标记（仅内部筛选使用，不序列化）
+	IsAlive bool `json:"-"`
 }
 
 type sbTLS struct {
@@ -761,6 +765,7 @@ func nodeToSingboxOutbound(n model.ProxyNode) (sbOutbound, bool) {
 		Server:      n.Host,
 		ServerPort:  n.Port,
 		IsSongzhong: n.IsSongzhong,
+		IsAlive:     n.IsAlive,
 	}
 
 	proto := CanonicalProtocol(n.Protocol)

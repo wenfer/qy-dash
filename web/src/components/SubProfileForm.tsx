@@ -212,6 +212,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       filter: tmpl.filter === '__SELF_BUILT__' ? selfBuiltRegex : tmpl.filter || '',
       includes: tmpl.includes || [],
       exclude_songzhong: tmpl.exclude_songzhong ?? false,
+      exclude_invalid: tmpl.exclude_invalid ?? false,
       interval: tmpl.interval || 300,
       tolerance: tmpl.tolerance || 50,
     });
@@ -396,6 +397,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         includes: ['自建专属组'],
         filter: '(?i)美|US|United States|日本|JP|Singapore|SG|狮城',
         exclude_songzhong: true,
+        exclude_invalid: true,
         interval: 300,
         tolerance: 50,
       });
@@ -409,6 +411,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         includes: [],
         filter: '(?i)香港|HK|日本|JP|美|US|新加坡|SG|台湾|TW',
         exclude_songzhong: true,
+        exclude_invalid: true,
         interval: 300,
         tolerance: 50,
       });

@@ -109,6 +109,7 @@ type ConversionRule struct {
 	ExcludeKeywords string `json:"exclude_keywords"` // 逗号分隔，命中任一则剔除，优先级高于 include
 	Protocols       string `json:"protocols"`        // 协议白名单 vless,vmess,trojan,ss,shadowsocks,socks5,http,hysteria2,tuic,anytls；空=不限
 	FilterExpired   bool   `json:"filter_expired"`   // 剔除引流/过期特征节点
+	FilterInvalid   bool   `json:"filter_invalid"`   // 剔除无法连通或无效的节点
 
 	// 去重
 	DedupBy SubDedupBy `json:"dedup_by"`
@@ -216,6 +217,8 @@ type ProxyGroupDef struct {
 
 	// ExcludeSongzhong 是否排除送中节点（被 Google / YouTube 识别为中国大陆的节点）
 	ExcludeSongzhong bool `json:"exclude_songzhong,omitempty"`
+	// ExcludeInvalid 是否排除无法连通或无效的节点
+	ExcludeInvalid bool `json:"exclude_invalid,omitempty"`
 
 	// Includes 显式纳入的成员：别的组名，或内置策略 DIRECT / REJECT。
 	// 排在选择器筛出的节点之前——Clash 默认选中策略组首项，顺序即默认出口。
@@ -295,16 +298,22 @@ type ProxyNode struct {
 	SourceName  string `json:"source_name,omitempty"`
 	SourceOrder int    `json:"source_order,omitempty"`
 
-	// 送中判定状态（由后台任务异步检测打标）
-	IsSongzhong     bool   `json:"is_songzhong,omitempty"`
-	SongzhongReason string `json:"songzhong_reason,omitempty"`
+	// 存活与送中判定状态（由后台任务异步检测打标）
+	IsAlive         bool    `json:"is_alive"`
+	LatencyMs       float64 `json:"latency_ms,omitempty"`
+	CheckError      string  `json:"check_error,omitempty"`
+	IsSongzhong     bool    `json:"is_songzhong,omitempty"`
+	SongzhongReason string  `json:"songzhong_reason,omitempty"`
 }
 
-// SubSongzhongStatus 记录单节点的送中检测结果缓存
+// SubSongzhongStatus 记录单节点的检测结果缓存（包含存活与送中判定）
 type SubSongzhongStatus struct {
 	NodeKey     string    `json:"node_key"`     // 节点唯一键 (host:port 或 host)
 	IsSongzhong bool      `json:"is_songzhong"` // 是否送中
 	Reason      string    `json:"reason"`       // 送中或正常原因
+	IsAlive     bool      `json:"is_alive"`     // 是否存活
+	LatencyMs   float64   `json:"latency_ms"`   // 检测延迟(毫秒)
+	CheckError  string    `json:"check_error"`  // 异常原因
 	CheckedAt   time.Time `json:"checked_at"`   // 上次检测时间
 }
 

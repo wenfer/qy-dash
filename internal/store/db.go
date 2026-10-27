@@ -144,6 +144,7 @@ func migrateSchema(db *sql.DB) error {
 		exclude_keywords  TEXT DEFAULT '',
 		protocols         TEXT DEFAULT '',
 		filter_expired    INTEGER DEFAULT 1,
+		filter_invalid    INTEGER DEFAULT 1,
 		dedup_by          TEXT DEFAULT 'host_port',
 		rename_template   TEXT,
 		keep_original_name INTEGER DEFAULT 0,
@@ -210,11 +211,14 @@ func migrateSchema(db *sql.DB) error {
 		updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP
 	);
 
-	-- 节点送中检测结果缓存（后台异步探测打标，订阅构建 O(1) 过滤）
+	-- 节点送中与存活检测结果缓存（后台异步探测打标，订阅构建 O(1) 过滤）
 	CREATE TABLE IF NOT EXISTS sub_songzhong_status (
 		node_key     TEXT PRIMARY KEY,
 		is_songzhong INTEGER NOT NULL DEFAULT 0,
 		reason       TEXT DEFAULT '',
+		is_alive     INTEGER NOT NULL DEFAULT 1,
+		latency_ms   REAL NOT NULL DEFAULT 0,
+		check_error  TEXT DEFAULT '',
 		checked_at   DATETIME DEFAULT CURRENT_TIMESTAMP
 	);
 	`
@@ -463,6 +467,32 @@ func migrateSubSchemaTx(q querier) error {
 		if _, err := q.Exec(
 			`ALTER TABLE sub_profiles ADD COLUMN rule_providers TEXT NOT NULL DEFAULT '[]'`); err != nil {
 			return fmt.Errorf("迁移 sub_profiles.rule_providers 失败: %w", err)
+		}
+	}
+
+	// 6.2 转换规则补充 filter_invalid
+	if hasTable(q, "conversion_rules") && !hasColumn(q, "conversion_rules", "filter_invalid") {
+		if _, err := q.Exec(`ALTER TABLE conversion_rules ADD COLUMN filter_invalid INTEGER NOT NULL DEFAULT 1`); err != nil {
+			return fmt.Errorf("迁移 conversion_rules.filter_invalid 失败: %w", err)
+		}
+	}
+
+	// 6.3 节点状态补充存活与延迟字段
+	if hasTable(q, "sub_songzhong_status") {
+		if !hasColumn(q, "sub_songzhong_status", "is_alive") {
+			if _, err := q.Exec(`ALTER TABLE sub_songzhong_status ADD COLUMN is_alive INTEGER NOT NULL DEFAULT 1`); err != nil {
+				return fmt.Errorf("迁移 sub_songzhong_status.is_alive 失败: %w", err)
+			}
+		}
+		if !hasColumn(q, "sub_songzhong_status", "latency_ms") {
+			if _, err := q.Exec(`ALTER TABLE sub_songzhong_status ADD COLUMN latency_ms REAL NOT NULL DEFAULT 0`); err != nil {
+				return fmt.Errorf("迁移 sub_songzhong_status.latency_ms 失败: %w", err)
+			}
+		}
+		if !hasColumn(q, "sub_songzhong_status", "check_error") {
+			if _, err := q.Exec(`ALTER TABLE sub_songzhong_status ADD COLUMN check_error TEXT NOT NULL DEFAULT ''`); err != nil {
+				return fmt.Errorf("迁移 sub_songzhong_status.check_error 失败: %w", err)
+			}
 		}
 	}
 

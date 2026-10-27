@@ -56,6 +56,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
     (rule?.protocols || '').split(',').map((p) => p.trim()).filter(Boolean)
   );
   const [filterExpired, setFilterExpired] = useState(rule?.filter_expired ?? true);
+  const [filterInvalid, setFilterInvalid] = useState(rule?.filter_invalid ?? true);
   const [dedupBy, setDedupBy] = useState<ConversionRule['dedup_by']>(rule?.dedup_by || 'host_port');
   const [renameTemplate, setRenameTemplate] = useState(rule?.rename_template || '');
   const [script, setScript] = useState(rule?.script || '');
@@ -97,6 +98,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
         exclude_keywords: excludeKeywords,
         protocols: protocols.join(','),
         filter_expired: filterExpired,
+        filter_invalid: filterInvalid,
         dedup_by: dedupBy,
         rename_template: renameTemplate.trim(),
         script: script.trim(),
@@ -319,8 +321,8 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
             </div>
           </div>
 
-          {/* 5. 核心开关三联聚合栏 */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-slate-50/80 dark:bg-slate-950/60 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800/80">
+          {/* 5. 核心开关聚合栏 */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50/80 dark:bg-slate-950/60 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800/80">
             <label className="flex items-center gap-2 text-[11px] font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -328,7 +330,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 onChange={(e) => setEmbedLocalNodes(e.target.checked)}
                 className="accent-sky-500 w-3.5 h-3.5 rounded"
               />
-              <span>并入本系统自建节点</span>
+              <span>并入自建节点</span>
             </label>
 
             <label className="flex items-center gap-2 text-[11px] font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none">
@@ -338,7 +340,17 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 onChange={(e) => setFilterExpired(e.target.checked)}
                 className="accent-sky-500 w-3.5 h-3.5 rounded"
               />
-              <span>剔除过期/引流节点</span>
+              <span>剔除过期引流</span>
+            </label>
+
+            <label className="flex items-center gap-2 text-[11px] font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={filterInvalid}
+                onChange={(e) => setFilterInvalid(e.target.checked)}
+                className="accent-sky-500 w-3.5 h-3.5 rounded"
+              />
+              <span>剔除离线无效</span>
             </label>
 
             <label className="flex items-center gap-2 text-[11px] font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none">
@@ -348,7 +360,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 onChange={(e) => setKeepOriginalName(e.target.checked)}
                 className="accent-sky-500 w-3.5 h-3.5 rounded"
               />
-              <span>保留节点原始名称</span>
+              <span>保留节点原名</span>
             </label>
           </div>
 

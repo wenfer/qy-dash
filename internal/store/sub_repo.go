@@ -312,43 +312,75 @@ func (r *SubscriptionSourceRepo) DeleteSourceNodes(sourceID string) error {
 	return err
 }
 
-// SaveSongzhongStatus 保存节点的送中检测结果
-func (r *SubscriptionSourceRepo) SaveSongzhongStatus(status *model.SubSongzhongStatus) error {
-	if r == nil || r.db == nil || status == nil || status.NodeKey == "" {
+// SaveSongzhongStatusBatch 批量在单个事务中保存节点的检测结果
+func (r *SubscriptionSourceRepo) SaveSongzhongStatusBatch(statuses []*model.SubSongzhongStatus) error {
+	if r == nil || r.db == nil || len(statuses) == 0 {
 		return nil
 	}
+	tx, err := r.db.Begin()
+	if err != nil {
+		return fmt.Errorf("开启批量写入事务失败: %w", err)
+	}
+	defer tx.Rollback()
+
 	query := `
-	INSERT INTO sub_songzhong_status (node_key, is_songzhong, reason, checked_at)
-	VALUES (?, ?, ?, ?)
+	INSERT INTO sub_songzhong_status (node_key, is_songzhong, reason, is_alive, latency_ms, check_error, checked_at)
+	VALUES (?, ?, ?, ?, ?, ?, ?)
 	ON CONFLICT(node_key) DO UPDATE SET
 		is_songzhong = excluded.is_songzhong,
 		reason = excluded.reason,
+		is_alive = excluded.is_alive,
+		latency_ms = excluded.latency_ms,
+		check_error = excluded.check_error,
 		checked_at = excluded.checked_at
 	`
-	isSongzhongInt := 0
-	if status.IsSongzhong {
-		isSongzhongInt = 1
-	}
-	checkedAt := status.CheckedAt
-	if checkedAt.IsZero() {
-		checkedAt = time.Now().UTC()
-	}
-	_, err := r.db.Exec(query, status.NodeKey, isSongzhongInt, status.Reason, checkedAt)
+	stmt, err := tx.Prepare(query)
 	if err != nil {
-		return fmt.Errorf("写入节点送中状态缓存失败: %w", err)
+		return fmt.Errorf("准备批量插入语句失败: %w", err)
 	}
-	return nil
+	defer stmt.Close()
+
+	now := time.Now().UTC()
+	for _, status := range statuses {
+		if status == nil || status.NodeKey == "" {
+			continue
+		}
+		isSongzhongInt := 0
+		if status.IsSongzhong {
+			isSongzhongInt = 1
+		}
+		isAliveInt := 1
+		if !status.IsAlive {
+			isAliveInt = 0
+		}
+		checkedAt := status.CheckedAt
+		if checkedAt.IsZero() {
+			checkedAt = now
+		}
+		if _, err := stmt.Exec(status.NodeKey, isSongzhongInt, status.Reason, isAliveInt, status.LatencyMs, status.CheckError, checkedAt); err != nil {
+			return fmt.Errorf("执行批量写入失败 (node_key=%s): %w", status.NodeKey, err)
+		}
+	}
+	return tx.Commit()
 }
 
-// GetSongzhongStatus 获取单节点的送中状态
+// SaveSongzhongStatus 保存单节点的检测结果（送中与存活状态）
+func (r *SubscriptionSourceRepo) SaveSongzhongStatus(status *model.SubSongzhongStatus) error {
+	if status == nil || status.NodeKey == "" {
+		return nil
+	}
+	return r.SaveSongzhongStatusBatch([]*model.SubSongzhongStatus{status})
+}
+
+// GetSongzhongStatus 获取单节点的检测状态
 func (r *SubscriptionSourceRepo) GetSongzhongStatus(nodeKey string) (*model.SubSongzhongStatus, error) {
 	if r == nil || r.db == nil {
 		return nil, nil
 	}
 	var s model.SubSongzhongStatus
-	var isSongzhongInt int
-	err := r.db.QueryRow("SELECT node_key, is_songzhong, reason, checked_at FROM sub_songzhong_status WHERE node_key = ?", nodeKey).
-		Scan(&s.NodeKey, &isSongzhongInt, &s.Reason, &s.CheckedAt)
+	var isSongzhongInt, isAliveInt int
+	err := r.db.QueryRow("SELECT node_key, is_songzhong, reason, is_alive, latency_ms, check_error, checked_at FROM sub_songzhong_status WHERE node_key = ?", nodeKey).
+		Scan(&s.NodeKey, &isSongzhongInt, &s.Reason, &isAliveInt, &s.LatencyMs, &s.CheckError, &s.CheckedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -356,28 +388,30 @@ func (r *SubscriptionSourceRepo) GetSongzhongStatus(nodeKey string) (*model.SubS
 		return nil, err
 	}
 	s.IsSongzhong = (isSongzhongInt == 1)
+	s.IsAlive = (isAliveInt == 1)
 	return &s, nil
 }
 
-// GetAllSongzhongStatus 读取所有已缓存的送中检测结果
+// GetAllSongzhongStatus 读取所有已缓存的检测结果
 func (r *SubscriptionSourceRepo) GetAllSongzhongStatus() (map[string]*model.SubSongzhongStatus, error) {
 	if r == nil || r.db == nil {
 		return make(map[string]*model.SubSongzhongStatus), nil
 	}
-	rows, err := r.db.Query("SELECT node_key, is_songzhong, reason, checked_at FROM sub_songzhong_status")
+	rows, err := r.db.Query("SELECT node_key, is_songzhong, reason, is_alive, latency_ms, check_error, checked_at FROM sub_songzhong_status")
 	if err != nil {
-		return nil, fmt.Errorf("查询所有节点送中状态失败: %w", err)
+		return nil, fmt.Errorf("查询所有节点检测状态失败: %w", err)
 	}
 	defer rows.Close()
 
 	res := make(map[string]*model.SubSongzhongStatus)
 	for rows.Next() {
 		var s model.SubSongzhongStatus
-		var isSongzhongInt int
-		if err := rows.Scan(&s.NodeKey, &isSongzhongInt, &s.Reason, &s.CheckedAt); err != nil {
+		var isSongzhongInt, isAliveInt int
+		if err := rows.Scan(&s.NodeKey, &isSongzhongInt, &s.Reason, &isAliveInt, &s.LatencyMs, &s.CheckError, &s.CheckedAt); err != nil {
 			return nil, err
 		}
 		s.IsSongzhong = (isSongzhongInt == 1)
+		s.IsAlive = (isAliveInt == 1)
 		res[s.NodeKey] = &s
 	}
 	return res, rows.Err()
@@ -423,14 +457,14 @@ func (r *ConversionRuleRepo) Create(rule *model.ConversionRule) error {
 
 	query := `
 	INSERT INTO conversion_rules (
-		id, name, description, include_keywords, exclude_keywords, protocols, filter_expired,
+		id, name, description, include_keywords, exclude_keywords, protocols, filter_expired, filter_invalid,
 		dedup_by, rename_template, keep_original_name, sort_by, max_nodes, sort_order,
 		script, embed_local_nodes, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err := r.db.Exec(query,
 		rule.ID, rule.Name, nullStr(rule.Description), rule.IncludeKeywords, rule.ExcludeKeywords,
-		rule.Protocols, boolInt(rule.FilterExpired),
+		rule.Protocols, boolInt(rule.FilterExpired), boolInt(rule.FilterInvalid),
 		string(rule.DedupBy), nullStr(rule.RenameTemplate), boolInt(rule.KeepOriginalName),
 		string(rule.SortBy), rule.MaxNodes, rule.SortOrder, nullStr(rule.Script),
 		boolInt(rule.EmbedLocalNodes),
@@ -447,12 +481,12 @@ func (r *ConversionRuleRepo) Update(rule *model.ConversionRule) error {
 	query := `
 	UPDATE conversion_rules SET
 		name = ?, description = ?, include_keywords = ?, exclude_keywords = ?, protocols = ?,
-		filter_expired = ?, dedup_by = ?, rename_template = ?, keep_original_name = ?,
+		filter_expired = ?, filter_invalid = ?, dedup_by = ?, rename_template = ?, keep_original_name = ?,
 		sort_by = ?, max_nodes = ?, sort_order = ?, script = ?, embed_local_nodes = ?, updated_at = ?
 	WHERE id = ?`
 	_, err := r.db.Exec(query,
 		rule.Name, nullStr(rule.Description), rule.IncludeKeywords, rule.ExcludeKeywords, rule.Protocols,
-		boolInt(rule.FilterExpired), string(rule.DedupBy), nullStr(rule.RenameTemplate), boolInt(rule.KeepOriginalName),
+		boolInt(rule.FilterExpired), boolInt(rule.FilterInvalid), string(rule.DedupBy), nullStr(rule.RenameTemplate), boolInt(rule.KeepOriginalName),
 		string(rule.SortBy), rule.MaxNodes, rule.SortOrder, nullStr(rule.Script),
 		boolInt(rule.EmbedLocalNodes), rule.UpdatedAt,
 		rule.ID,
@@ -792,23 +826,24 @@ func scanSubSource(scan func(dest ...any) error) (*model.SubscriptionSource, err
 	return &s, nil
 }
 
-const ruleColumns = `id, name, description, include_keywords, exclude_keywords, protocols, filter_expired,
+const ruleColumns = `id, name, description, include_keywords, exclude_keywords, protocols, filter_expired, filter_invalid,
 	       dedup_by, rename_template, keep_original_name, sort_by, max_nodes, sort_order,
 	       script, embed_local_nodes, created_at, updated_at`
 
 func scanRule(scan func(dest ...any) error) (*model.ConversionRule, error) {
 	var r model.ConversionRule
 	var description, renameTemplate, script sql.NullString
-	var filterExpired, keepOriginal, embedLocal int
+	var filterExpired, filterInvalid, keepOriginal, embedLocal int
 	var dedupBy, sortBy string
 
 	if err := scan(&r.ID, &r.Name, &description, &r.IncludeKeywords, &r.ExcludeKeywords, &r.Protocols,
-		&filterExpired, &dedupBy, &renameTemplate, &keepOriginal, &sortBy, &r.MaxNodes, &r.SortOrder,
+		&filterExpired, &filterInvalid, &dedupBy, &renameTemplate, &keepOriginal, &sortBy, &r.MaxNodes, &r.SortOrder,
 		&script, &embedLocal, &r.CreatedAt, &r.UpdatedAt); err != nil {
 		return nil, err
 	}
 
 	r.FilterExpired = filterExpired == 1
+	r.FilterInvalid = filterInvalid == 1
 	r.KeepOriginalName = keepOriginal == 1
 	r.EmbedLocalNodes = embedLocal == 1
 	r.DedupBy = model.SubDedupBy(dedupBy)

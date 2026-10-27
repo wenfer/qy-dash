@@ -139,6 +139,19 @@ func (s *Server) handleSubSourceByID(w http.ResponseWriter, r *http.Request) {
 			src, _ := s.subSourceRepo.GetByID(id)
 			s.writeJSON(w, http.StatusOK, src)
 			return
+		case "detect":
+			if r.Method != http.MethodPost {
+				s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+				return
+			}
+			nodes, err := s.subSourceRepo.GetSourceNodes(id)
+			if err != nil {
+				s.writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			go s.subManager.DetectSongzhongForNodes(nodes)
+			s.writeJSON(w, http.StatusOK, map[string]any{"ok": true, "node_count": len(nodes), "message": "已在后台启动节点存活与健康检测"})
+			return
 		}
 		s.writeError(w, http.StatusNotFound, "未知的子路径")
 		return
