@@ -576,6 +576,12 @@ func TestPublicSubEndpointServesV2ray(t *testing.T) {
 	if cd := w.Header().Get("Content-Disposition"); !strings.Contains(cd, ".txt") {
 		t.Fatalf("Content-Disposition 扩展名错误: %q", cd)
 	}
+	if !strings.HasPrefix(w.Header().Get("Content-Disposition"), "inline") {
+		t.Fatalf("Content-Disposition 应该是 inline 避免强制下载: %q", w.Header().Get("Content-Disposition"))
+	}
+	if w.Header().Get("profile-update-interval") == "" {
+		t.Fatalf("应包含 profile-update-interval 头")
+	}
 	if w.Header().Get("subscription-userinfo") == "" {
 		t.Fatalf("subscription-userinfo 应透传")
 	}
@@ -636,8 +642,8 @@ func TestPublicSubEndpointFormatNegotiation(t *testing.T) {
 	req.Header.Set("User-Agent", "clash-verge/v1.5.0")
 	w := httptest.NewRecorder()
 	srv.Router().ServeHTTP(w, req)
-	if ct := w.Header().Get("Content-Type"); ct != "application/yaml" {
-		t.Fatalf("clash UA 应返回 YAML, got %q", ct)
+	if ct := w.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/plain") {
+		t.Fatalf("clash UA 应返回 text/plain, got %q", ct)
 	}
 	if !strings.Contains(w.Body.String(), "proxies:") {
 		t.Fatalf("应返回 Clash 配置")
@@ -668,8 +674,8 @@ func TestPublicSubEndpointFormatNegotiation(t *testing.T) {
 	req4.RemoteAddr = clientIP(4)
 	w4 := httptest.NewRecorder()
 	srv.Router().ServeHTTP(w4, req4)
-	if ct := w4.Header().Get("Content-Type"); ct != "application/yaml" {
-		t.Fatalf("?format=clash 应返回 YAML, got %q", ct)
+	if ct := w4.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/plain") {
+		t.Fatalf("?format=clash 应返回 text/plain, got %q", ct)
 	}
 
 	// 5. 路径后缀

@@ -360,7 +360,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
                       type="button"
                       disabled={saving}
                       onClick={() => setSni(p.domain)}
-                      className={`px-2 py-0.5 rounded text-[10px] font-mono border transition cursor-pointer ${
+                      className={`px-2 py-0.5 rounded text-[10px] font-medium border transition cursor-pointer ${
                         sni === p.domain
                           ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-400 dark:border-sky-700 font-medium'
                           : 'bg-slate-100 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:text-slate-900 dark:hover:text-slate-300'

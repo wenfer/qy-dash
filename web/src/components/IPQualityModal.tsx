@@ -293,13 +293,13 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                     </div>
                     <div>
                       {result.youtube_premium ? (
-                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50">
-                          <CheckCircle2 size={12} />
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                          <CheckCircle2 size={12} className="text-emerald-500 dark:text-emerald-400" />
                           <span>解锁支持</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/50">
-                          <XCircle size={12} />
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                          <XCircle size={12} className="text-slate-400 dark:text-slate-500" />
                           <span>不支持</span>
                         </span>
                       )}

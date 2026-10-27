@@ -112,7 +112,7 @@ func TestRenderClashMeta(t *testing.T) {
 	if out.Skipped != 0 {
 		t.Fatalf("clash_meta 不应跳过节点: %d", out.Skipped)
 	}
-	if out.ContentType != "application/yaml" {
+	if out.ContentType != "text/plain; charset=utf-8" {
 		t.Fatalf("Content-Type 错误: %q", out.ContentType)
 	}
 
@@ -255,8 +255,9 @@ func TestFormatHelpers(t *testing.T) {
 		wantExt  string
 	}{
 		{model.OutputFormatV2ray, "text/plain; charset=utf-8", "txt"},
-		{model.OutputFormatClash, "application/yaml", "yaml"},
-		{model.OutputFormatClashMeta, "application/yaml", "yaml"},
+		{model.OutputFormatClash, "text/plain; charset=utf-8", "yaml"},
+		{model.OutputFormatClashMeta, "text/plain; charset=utf-8", "yaml"},
+		{model.OutputFormatShoes, "text/plain; charset=utf-8", "yaml"},
 		{model.OutputFormatSingbox, "application/json", "json"},
 	}
 	for _, c := range cases {
@@ -457,5 +458,41 @@ func TestRenderAnyTLSAndSocksAndShadowsocks(t *testing.T) {
 	}
 	if !strings.Contains(decStr, "socks5://skuser:skpw@socks.example.com:1080") {
 		t.Errorf("v2ray socks5 链接缺失: %s", decStr)
+	}
+}
+
+func TestClashVmessAlterIdAlwaysPresent(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{
+			Protocol: "vmess", Name: "vmess-zero", Host: "vm0.example.com", Port: 443,
+			Params: map[string]string{
+				"uuid": "00000000-0000-0000-0000-000000000000",
+			},
+		},
+		{
+			Protocol: "vmess", Name: "vmess-custom-aid", Host: "vm1.example.com", Port: 443,
+			Params: map[string]string{
+				"uuid":    "11111111-1111-1111-1111-111111111111",
+				"alterId": "64",
+			},
+		},
+	}
+
+	out, err := Render(nodes, model.OutputFormatClash)
+	if err != nil {
+		t.Fatalf("Render failed: %v", err)
+	}
+
+	// 1. alterId: 0 必须显式输出，防止 Mihomo/Clash 报 "has unset fields: alterId"
+	if !strings.Contains(out.Content, "alterId: 0") {
+		t.Errorf("Clash 输出应包含 'alterId: 0'，实际内容:\n%s", out.Content)
+	}
+	// 2. 自定义 alterId 必须正确保留
+	if !strings.Contains(out.Content, "alterId: 64") {
+		t.Errorf("Clash 输出应包含 'alterId: 64'，实际内容:\n%s", out.Content)
+	}
+	// 3. cipher: auto 必须存在
+	if !strings.Contains(out.Content, "cipher: auto") {
+		t.Errorf("Clash 输出应包含 'cipher: auto'，实际内容:\n%s", out.Content)
 	}
 }

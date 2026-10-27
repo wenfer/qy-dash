@@ -36,10 +36,8 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-40 transition-colors shadow-[0_1px_3px_0_rgba(15,23,42,0.05)]">
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Brand Title & Real-time Stream Status */}
-        <div className="flex items-center space-x-3">
-          <div className="w-9 h-9 rounded-lg bg-sky-50 dark:bg-slate-800 border border-sky-200/90 dark:border-slate-700 flex items-center justify-center text-sky-700 dark:text-sky-400 shadow-2xs">
-            <Activity size={18} />
-          </div>
+        <div className="flex items-center space-x-2.5">
+          <Activity size={20} className="text-sky-600 dark:text-sky-400 shrink-0" />
           <div>
             <div className="flex items-center space-x-2">
               <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight font-sans">QY-XRAY</h1>
@@ -63,7 +61,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Theme Switcher (Light / Dark) */}
           <button
             onClick={onToggleTheme}
-            className="p-2 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition cursor-pointer shadow-2xs"
+            className="p-2 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition cursor-pointer"
             title={theme === 'light' ? '切换至深色模式' : '切换至浅色模式'}
             aria-label="切换明亮/深色主题"
           >
@@ -105,7 +103,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Refresh Action */}
           <button
             onClick={onRefresh}
-            className="p-2 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition cursor-pointer shadow-2xs"
+            className="p-2 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition cursor-pointer"
             title="刷新数据"
           >
             <RefreshCw size={15} />
@@ -115,7 +113,7 @@ export const Header: React.FC<HeaderProps> = ({
           {onOpenPortCheck && (
             <button
               onClick={onOpenPortCheck}
-              className="px-3 py-1.5 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-750 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition flex items-center space-x-1.5 cursor-pointer shadow-2xs"
+              className="px-3 py-1.5 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-750 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition flex items-center space-x-1.5 cursor-pointer"
               title="端口连通性检查 (TCPing)"
             >
               <Network size={14} className="text-sky-600 dark:text-sky-400" />
@@ -127,7 +125,7 @@ export const Header: React.FC<HeaderProps> = ({
           {onOpenSubscription && (
             <button
               onClick={onOpenSubscription}
-              className="px-3 py-1.5 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-750 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition flex items-center space-x-1.5 cursor-pointer shadow-2xs"
+              className="px-3 py-1.5 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-750 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition flex items-center space-x-1.5 cursor-pointer"
               title="订阅转换：合并多来源节点生成订阅链接"
             >
               <Share2 size={14} className="text-sky-600 dark:text-sky-400" />
@@ -138,7 +136,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Cloudflare Integration */}
           <button
             onClick={onOpenCloudflare}
-            className="px-3 py-1.5 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-750 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition flex items-center space-x-1.5 cursor-pointer shadow-2xs"
+            className="px-3 py-1.5 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-750 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition flex items-center space-x-1.5 cursor-pointer"
             title="Cloudflare DNS 自动化配置"
           >
             <Settings size={14} className="text-slate-600 dark:text-slate-400" />
@@ -164,7 +162,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
           <button
             onClick={onLogout}
-            className="p-2 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-rose-50 dark:hover:bg-rose-500/10 hover:border-rose-300 dark:hover:border-rose-500/40 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer shadow-2xs"
+            className="p-2 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-rose-50 dark:hover:bg-rose-500/10 hover:border-rose-300 dark:hover:border-rose-500/40 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
             title="退出登录"
           >
             <LogOut size={15} />

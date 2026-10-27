@@ -146,8 +146,8 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
                   title={sourceIssues.text}
                   className={`inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[10px] font-medium border ${
                     sourceIssues.type === 'error'
-                      ? 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/50'
-                      : 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/50'
+                      ? 'text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border-rose-200 dark:border-rose-900/40'
+                      : 'text-amber-600 dark:text-amber-400 bg-slate-50 dark:bg-slate-900 border-amber-200 dark:border-amber-800/40'
                   }`}
                 >
                   <TriangleAlert size={10} />

@@ -361,7 +361,7 @@ func TestManagerServesBuiltinNodes(t *testing.T) {
 	if served.NodeCount != 1 {
 		t.Fatalf("自建节点应被并入, got %d", served.NodeCount)
 	}
-	if served.ContentType != "application/yaml" {
+	if served.ContentType != "text/plain; charset=utf-8" {
 		t.Fatalf("Content-Type 错误: %q", served.ContentType)
 	}
 	if !contains(served.Content, "hk.example.com") {
@@ -453,7 +453,7 @@ func TestManagerFormatOverride(t *testing.T) {
 	if err != nil {
 		t.Fatalf("服务失败: %v", err)
 	}
-	if served.ContentType != "application/yaml" {
+	if served.ContentType != "text/plain; charset=utf-8" {
 		t.Fatalf("格式覆盖未生效: %q", served.ContentType)
 	}
 	if !contains(served.Content, "proxies:") {

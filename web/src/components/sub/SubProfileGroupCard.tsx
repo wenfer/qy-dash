@@ -80,7 +80,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           ? 'border-rose-300 dark:border-rose-800 bg-rose-50/20 dark:bg-rose-950/10'
           : isExpanded
           ? 'bg-white dark:bg-slate-900 border-sky-400/80 dark:border-sky-500/60 shadow-xs ring-1 ring-sky-400/20'
-          : 'bg-white dark:bg-slate-950/30 border-slate-200/90 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 shadow-2xs'
+          : 'bg-white dark:bg-slate-950/30 border-slate-200/90 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700'
       }`}
     >
       {/* 卡片头部（折叠摘要） */}

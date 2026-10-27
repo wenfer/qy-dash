@@ -59,6 +59,18 @@ func TestParseVlessURI(t *testing.T) {
 	}
 }
 
+func TestParseURIRawFragmentWithPercent(t *testing.T) {
+	// 节点名含百分号等无法 QueryUnescape 的非标准转义字符，不得丢失名称回退为空
+	raw := "vless://a8098c1a-f86e-11da-bd1a-00112444be1e@hk01.example.com:443?type=tcp#🇭🇰 香港 01 - 50% 流量 [BGP集群]"
+	node, err := ParseURI(raw)
+	if err != nil {
+		t.Fatalf("解析失败: %v", err)
+	}
+	if node.Name != "🇭🇰 香港 01 - 50% 流量 [BGP集群]" {
+		t.Fatalf("含百分号的中文节点名称解析丢失: %q", node.Name)
+	}
+}
+
 func TestParseVmessURI(t *testing.T) {
 	// vmess://base64({"v":"2","ps":"日本节点","add":"jp.example.com","port":"80","id":"uuid-1","scy":"auto","net":"ws","host":"cdn.example.com","path":"/ray","tls":"tls","sni":"jp.example.com"})
 	b64 := "eyJ2IjoiMiIsInBzIjoi5pel5pys6IqC54K5IiwiYWRkIjoianAuZXhhbXBsZS5jb20iLCJwb3J0IjoiODAiLCJpZCI6InV1aWQtMSIsInNjeSI6ImF1dG8iLCJuZXQiOiJ3cyIsImhvc3QiOiJjZG4uZXhhbXBsZS5jb20iLCJwYXRoIjoiL3JheSIsInRscyI6InRscyIsInNuaSI6ImpwLmV4YW1wbGUuY29tIn0="

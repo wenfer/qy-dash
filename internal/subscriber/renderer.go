@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"qy-xray/internal/model"
@@ -81,10 +82,11 @@ func RenderWithProfile(nodes []model.ProxyNode, format model.SubOutputFormat, pr
 }
 
 // FormatContentType 返回格式对应的 MIME 类型。
+// 对齐主流机场与订阅转换服务（Sub-Store / Subconverter / V2Board 等）：
+// 统一返回 text/plain; charset=utf-8，防止浏览器将其误识别为下载文件强制弹出保存提示，
+// 同时各代理客户端（Clash Verge、Mihomo、Shadowrocket、Shoes 等）均完美兼容解析。
 func FormatContentType(format model.SubOutputFormat) string {
 	switch format {
-	case model.OutputFormatClash, model.OutputFormatClashMeta, model.OutputFormatShoes:
-		return "application/yaml"
 	case model.OutputFormatSingbox:
 		return "application/json"
 	default:
@@ -546,6 +548,11 @@ func nodeToClashProxy(n model.ProxyNode) (clashProxy, bool) {
 			return clashProxy{}, false
 		}
 		p.Cipher = defaultStr(n.Params["scy"], "auto")
+		if aidStr := defaultStr(n.Params["alterId"], n.Params["aid"]); aidStr != "" {
+			if aid, err := strconv.Atoi(aidStr); err == nil {
+				p.AlterId = aid
+			}
+		}
 	case "trojan":
 		p.Type = "trojan"
 		p.Password = n.Params["password"]

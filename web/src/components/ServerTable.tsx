@@ -152,7 +152,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     <div className="space-y-1">
                       {ips.ipv4 && (
                         <div className="flex items-center space-x-1.5">
-                          <span className="text-[9px] font-mono px-1 py-0.2 rounded font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700/80 shrink-0 shadow-2xs">
+                          <span className="text-[9px] font-mono px-1 py-0.2 rounded font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700/80 shrink-0">
                             v4
                           </span>
                           <button
@@ -173,7 +173,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
 
                       {ips.ipv6 && (
                         <div className="flex items-center space-x-1.5">
-                          <span className="text-[9px] font-mono px-1 py-0.2 rounded font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700/80 shrink-0 shadow-2xs">
+                          <span className="text-[9px] font-mono px-1 py-0.2 rounded font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700/80 shrink-0">
                             v6
                           </span>
                           <button

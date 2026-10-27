@@ -30,6 +30,7 @@ proxies:
     server: jp03.example.com
     port: 443
     uuid: 33333333-4444-5555-6666-777777777777
+    alterId: 0
     cipher: auto
     udp: true
     tls: true

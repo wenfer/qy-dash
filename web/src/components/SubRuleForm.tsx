@@ -33,9 +33,9 @@ const PROTOCOL_OPTIONS = [
 ];
 
 const DEDUP_OPTIONS = [
-  { value: 'host_port', label: '主机:端口（推荐，消除重复分发）' },
-  { value: 'full_link', label: '完整链接（最严格）' },
-  { value: 'name', label: '节点名称（可能误杀同名）' },
+  { value: 'full_link', label: '完整链接（推荐，仅剔除完全重复项，保留同主机多节点）' },
+  { value: 'host_port', label: '主机:端口（剔除同机节点，多节点共享域名/CDN时慎用）' },
+  { value: 'name', label: '节点名称（剔除同名节点）' },
 ];
 
 const SORT_OPTIONS = [
@@ -57,7 +57,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
   );
   const [filterExpired, setFilterExpired] = useState(rule?.filter_expired ?? true);
   const [filterInvalid, setFilterInvalid] = useState(rule?.filter_invalid ?? true);
-  const [dedupBy, setDedupBy] = useState<ConversionRule['dedup_by']>(rule?.dedup_by || 'host_port');
+  const [dedupBy, setDedupBy] = useState<ConversionRule['dedup_by']>(rule?.dedup_by || 'full_link');
   const [renameTemplate, setRenameTemplate] = useState(rule?.rename_template || '');
   const [script, setScript] = useState(rule?.script || '');
   const [keepOriginalName, setKeepOriginalName] = useState(rule?.keep_original_name ?? false);
@@ -169,12 +169,12 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
               <div>
                 <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   包含关键词
-                  <span className="text-slate-500 font-normal ml-1">(逗号分隔，命中其一保留)</span>
+                  <span className="text-slate-500 font-normal ml-1">(可选，留空保留全部节点)</span>
                 </label>
                 <input
                   value={includeKeywords}
                   onChange={(e) => setIncludeKeywords(e.target.value)}
-                  placeholder="香港,日本,美国"
+                  placeholder="留空保留全部节点（若需定向筛选可填：香港,日本）"
                   className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
                 />
                 <div className="flex flex-wrap items-center gap-1 pt-1 text-[10px]">
@@ -184,7 +184,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                       key={kw}
                       type="button"
                       onClick={() => {
-                        const cur = includeKeywords.split(',').map((s) => s.trim()).filter(Boolean);
+                        const cur = includeKeywords.split(/[,，]/).map((s) => s.trim()).filter(Boolean);
                         if (!cur.includes(kw)) {
                           setIncludeKeywords([...cur, kw].join(','));
                         }
@@ -199,12 +199,12 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
               <div>
                 <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   排除关键词
-                  <span className="text-slate-500 font-normal ml-1">(优先于包含，命中即剔除)</span>
+                  <span className="text-slate-500 font-normal ml-1">(可选，命中即剔除)</span>
                 </label>
                 <input
                   value={excludeKeywords}
                   onChange={(e) => setExcludeKeywords(e.target.value)}
-                  placeholder="过期,官网,剩余,流量"
+                  placeholder="留空不排除（如：官网,体验,游戏）"
                   className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
                 />
                 <div className="flex flex-wrap items-center gap-1 pt-1 text-[10px]">
@@ -214,7 +214,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                       key={kw}
                       type="button"
                       onClick={() => {
-                        const cur = excludeKeywords.split(',').map((s) => s.trim()).filter(Boolean);
+                        const cur = excludeKeywords.split(/[,，]/).map((s) => s.trim()).filter(Boolean);
                         if (!cur.includes(kw)) {
                           setExcludeKeywords([...cur, kw].join(','));
                         }
@@ -239,7 +239,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                       key={proto}
                       type="button"
                       onClick={() => toggleProtocol(proto)}
-                      className={`px-2 py-0.5 rounded text-[10px] font-mono border transition cursor-pointer ${
+                      className={`px-2 py-0.5 rounded text-[10px] font-medium border transition cursor-pointer ${
                         on
                           ? 'border-sky-300 dark:border-sky-500/40 bg-sky-50 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-semibold'
                           : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -333,7 +333,10 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
               <span>并入自建节点</span>
             </label>
 
-            <label className="flex items-center gap-2 text-[11px] font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+            <label
+              title="自动过滤官网、到期、公告群等占位节点（保护集群等正常节点）"
+              className="flex items-center gap-2 text-[11px] font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none"
+            >
               <input
                 type="checkbox"
                 checked={filterExpired}

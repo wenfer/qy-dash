@@ -169,13 +169,22 @@ func (s *Server) handleSubPublic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 响应头
+	// 响应头：对齐主流机场与订阅转换服务标准
+	// 1. Content-Disposition 使用 inline 并带 filename*，便于客户端（如 Clash Verge）解析订阅名称，
+	//    同时避免浏览器直接触发文件下载对话框。
+	// 2. 补充 profile-update-interval 与 profile-title 等客户端专属订阅配置头。
 	w.Header().Set("Content-Type", served.ContentType)
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("ETag", served.ETag)
 	w.Header().Set("Content-Disposition",
-		fmt.Sprintf("attachment; filename*=UTF-8''%s.%s",
+		fmt.Sprintf("inline; filename*=UTF-8''%s.%s",
 			url.PathEscape(out.Name), subscriber.FormatExtension(served.Format)))
+	updateInterval := 24
+	if out.CacheTTLSec >= 3600 {
+		updateInterval = out.CacheTTLSec / 3600
+	}
+	w.Header().Set("profile-update-interval", strconv.Itoa(updateInterval))
+	w.Header().Set("profile-title", url.PathEscape(out.Name))
 	if served.UserInfo != "" {
 		w.Header().Set("subscription-userinfo", served.UserInfo)
 	}

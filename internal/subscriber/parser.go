@@ -206,7 +206,12 @@ func ParseURI(raw string) (model.ProxyNode, error) {
 func rawNode(raw string) model.ProxyNode {
 	name := ""
 	if i := strings.Index(raw, "#"); i >= 0 && i+1 < len(raw) {
-		name, _ = url.QueryUnescape(raw[i+1:])
+		rawFrag := raw[i+1:]
+		if unescaped, err := url.QueryUnescape(rawFrag); err == nil && strings.TrimSpace(unescaped) != "" {
+			name = unescaped
+		} else {
+			name = rawFrag
+		}
 	}
 	scheme := raw
 	if idx := strings.Index(raw, "://"); idx > 0 {
@@ -223,7 +228,12 @@ func rawNode(raw string) model.ProxyNode {
 func splitFragment(rest string) (main, name string) {
 	if i := strings.Index(rest, "#"); i >= 0 {
 		main = rest[:i]
-		name, _ = url.QueryUnescape(rest[i+1:])
+		rawFrag := rest[i+1:]
+		if unescaped, err := url.QueryUnescape(rawFrag); err == nil && strings.TrimSpace(unescaped) != "" {
+			name = unescaped
+		} else {
+			name = rawFrag
+		}
 		return main, name
 	}
 	return rest, ""

@@ -131,11 +131,22 @@ func writeClashProxy(w *yamlWriter, p clashProxy) {
 	if p.UUID != "" {
 		w.kvString(4, "uuid", p.UUID)
 	}
-	if p.AlterId > 0 {
+	if p.Type == "vmess" {
+		// Clash / Mihomo 严格校验：VMess 节点的 alterId 字段必须显式声明（即使为 0），
+		// 缺失会导致 "proxy X: '' has unset fields: alterId" 致命错误并拒绝加载。
 		w.kvInt(4, "alterId", p.AlterId)
-	}
-	if p.Cipher != "" {
-		w.kvString(4, "cipher", p.Cipher)
+		cipher := p.Cipher
+		if cipher == "" {
+			cipher = "auto"
+		}
+		w.kvString(4, "cipher", cipher)
+	} else {
+		if p.AlterId > 0 {
+			w.kvInt(4, "alterId", p.AlterId)
+		}
+		if p.Cipher != "" {
+			w.kvString(4, "cipher", p.Cipher)
+		}
 	}
 	if p.UDP {
 		w.kvBool(4, "udp", true)

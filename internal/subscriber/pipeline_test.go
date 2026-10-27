@@ -93,6 +93,45 @@ func TestFilterExpiredKeywords(t *testing.T) {
 	}
 }
 
+// TestFilterExpiredProtectsClustersAndDiscounts 保护集群与折扣倍率节点不被误杀
+func TestFilterExpiredProtectsClustersAndDiscounts(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{Protocol: "vless", Name: "🇭🇰 香港 01 | 专线集群", Host: "hk1.com", Port: 443},
+		{Protocol: "vless", Name: "🇯🇵 日本 01 - BGP集群", Host: "jp1.com", Port: 443},
+		{Protocol: "vless", Name: "深港专线集群", Host: "sz1.com", Port: 443},
+		{Protocol: "vless", Name: "🇺🇸 美国 01 [0.5x 优惠]", Host: "us1.com", Port: 443},
+		{Protocol: "vless", Name: "🇸🇬 新加坡 01 [0.2x 折扣]", Host: "sg1.com", Port: 443},
+		{Protocol: "vless", Name: "加入交流群获取节点", Host: "ad1.com", Port: 443},
+		{Protocol: "vless", Name: "剩余流量：100GB", Host: "ad2.com", Port: 443},
+		{Protocol: "vless", Name: "套餐已过期请续费", Host: "ad3.com", Port: 443},
+	}
+	rule := &model.ConversionRule{FilterExpired: true, DedupBy: model.DedupByFullLink}
+	out := ApplyRules(nodes, []*model.ConversionRule{rule}, "")
+
+	// 5 个正常节点（含「集群」和倍率优惠）必须全部保留，3 个引流节点必须剔除
+	if len(out) != 5 {
+		t.Fatalf("正常节点被误杀或引流节点泄漏，want 5, got %d: %+v", len(out), out)
+	}
+	for _, n := range out {
+		if strings.Contains(n.Name, "交流群") || strings.Contains(n.Name, "剩余流量") || strings.Contains(n.Name, "已过期") {
+			t.Errorf("引流节点未被剔除: %s", n.Name)
+		}
+	}
+}
+
+func TestSplitKeywordsChineseComma(t *testing.T) {
+	kws := splitKeywords("香港，日本；美国, 新加坡\n台湾")
+	expected := []string{"香港", "日本", "美国", "新加坡", "台湾"}
+	if len(kws) != len(expected) {
+		t.Fatalf("splitKeywords 解析数量不匹配, want %d, got %d: %v", len(expected), len(kws), kws)
+	}
+	for i, exp := range expected {
+		if kws[i] != exp {
+			t.Errorf("kw[%d] = %q, want %q", i, kws[i], exp)
+		}
+	}
+}
+
 func TestDedupHostPortKeepsFirst(t *testing.T) {
 	rule := &model.ConversionRule{DedupBy: model.DedupByHostPort}
 	out := ApplyRules(testNodes(), []*model.ConversionRule{rule}, "")

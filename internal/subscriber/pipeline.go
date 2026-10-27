@@ -80,9 +80,29 @@ func ApplyRulesWithWarnings(nodes []model.ProxyNode, rules []*model.ConversionRu
 // ---- Filter ----
 
 // expiredKeywords 引流/过期特征词：机场订阅里的占位节点通常占 5%~15%。
+// 匹配时采用复合词以防误伤正常节点（例如「集群」是常见的服务器集群，严禁单字匹配「群」）。
 var expiredKeywords = []string{
 	"过期", "失效", "到期", "官网", "网址", "网站", "续费", "充值",
-	"群", "TG", "Telegram", "客服", "工单", "优惠", "折扣", "剩余", "重置",
+	"交流群", "官方群", "电报群", "tg群", "qq群", "加群", "通知群", "客服群", "技术支持群",
+	"t.me/", "telegram.me/",
+	"客服", "工单",
+	"剩余流量", "剩余天数", "流量重置", "重置日", "重置时间",
+	"优惠券", "优惠码", "最新优惠", "限时特惠", "活动折扣",
+}
+
+// isExpiredOrAd 判断节点名称是否命中引流、占位或过期特征。
+func isExpiredOrAd(name string) bool {
+	// 关键保护：包含「集群」的节点（如「香港01 | 专线集群」）是真实的服务器集群，绝非引流广告，严禁误杀
+	if strings.Contains(name, "集群") {
+		return false
+	}
+	lower := strings.ToLower(name)
+	for _, kw := range expiredKeywords {
+		if strings.Contains(lower, strings.ToLower(kw)) {
+			return true
+		}
+	}
+	return false
 }
 
 // CanonicalProtocol 将协议名称或别名规约到标准内部标识：
@@ -194,7 +214,7 @@ func filterNodes(nodes []model.ProxyNode, rule *model.ConversionRule) []model.Pr
 			continue
 		}
 		// 4. 引流/过期特征
-		if rule.FilterExpired && containsAny(nameLower, expiredKeywords) {
+		if rule.FilterExpired && isExpiredOrAd(n.Name) {
 			continue
 		}
 		// 5. 存活与有效性过滤（排除离线或关键连接字段缺失的节点）
@@ -208,7 +228,9 @@ func filterNodes(nodes []model.ProxyNode, rule *model.ConversionRule) []model.Pr
 
 func splitKeywords(s string) []string {
 	var out []string
-	for _, k := range strings.Split(s, ",") {
+	for _, k := range strings.FieldsFunc(s, func(r rune) bool {
+		return r == ',' || r == '，' || r == ';' || r == '；' || r == '\n' || r == '\r'
+	}) {
 		if k = strings.ToLower(strings.TrimSpace(k)); k != "" {
 			out = append(out, k)
 		}

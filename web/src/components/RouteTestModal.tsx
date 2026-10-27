@@ -167,7 +167,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
 
           {/* Loading Skeleton / Progress */}
           {loading && !result && (
-            <div className="py-12 px-4 flex flex-col items-center justify-center text-center space-y-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-2xs">
+            <div className="py-12 px-4 flex flex-col items-center justify-center text-center space-y-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
               <div className="p-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                 <Loader2 size={24} className="animate-spin" />
               </div>
@@ -184,7 +184,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
           {result && (
             <>
               {/* Overall Summary Banner */}
-              <div className="p-3.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="p-3.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div className="flex items-center space-x-2.5 min-w-0">
                   <Sparkles size={18} className="text-slate-500 dark:text-slate-400 shrink-0" />
                   <div>
@@ -224,7 +224,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                   return (
                     <div
                       key={c.carrier}
-                      className="p-3.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs flex flex-col justify-between space-y-3"
+                      className="p-3.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 flex flex-col justify-between space-y-3"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-2">
@@ -279,7 +279,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
               </div>
 
               {/* Target Breakdown Section */}
-              <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200/90 dark:border-slate-800 shadow-2xs overflow-hidden">
+              <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200/90 dark:border-slate-800 overflow-hidden">
                 {/* Tabs Filter */}
                 <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap bg-slate-50/50 dark:bg-slate-900">
                   <div className="flex items-center space-x-1.5">
@@ -425,7 +425,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                                       key={h.hop}
                                       className={`flex items-center justify-between py-1 px-2.5 rounded border ${
                                         isIdentified
-                                          ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-2xs'
+                                          ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
                                           : 'bg-transparent border-transparent'
                                       }`}
                                     >
