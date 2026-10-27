@@ -256,14 +256,14 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                       setSelectedTargetHost(t.host);
                       runBrowserProbe(t.host);
                     }}
-                    className={`px-2.5 py-1 rounded text-xs font-mono transition cursor-pointer border shadow-xs ${
+                    className={`px-2.5 py-1 rounded text-xs transition cursor-pointer border shadow-xs ${
                       selectedTargetHost === t.host
                         ? 'bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-300 dark:border-sky-500/30 font-semibold'
                         : 'bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-400 border-slate-200 dark:border-slate-700/60 hover:text-slate-900 dark:hover:text-slate-200'
                     }`}
                   >
                     <span>{t.label}: </span>
-                    <span className="font-semibold">{t.host}</span>
+                    <span className="font-mono font-semibold">{t.host}</span>
                   </button>
                 ))}
               </div>
@@ -445,7 +445,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
 
                   <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 rounded-lg p-2.5 shadow-xs">
                     <div className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">本地连接状态</div>
-                    <div className="text-sm font-bold font-mono mt-0.5 truncate">
+                    <div className="text-sm font-bold mt-0.5 truncate">
                       {browserProbeLoading ? (
                         '--'
                       ) : browserProbeResult?.status === 'reachable' ? (

@@ -204,7 +204,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.ipv4 && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-1.5 min-w-0">
-                <span className="text-[9px] font-mono px-1 py-0.2 rounded font-semibold bg-sky-50 dark:bg-slate-800 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-slate-750 shrink-0">
+                <span className="text-[9px] px-1 py-0.2 rounded font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
                   IPv4
                 </span>
                 <span className="font-mono text-slate-800 dark:text-slate-200 truncate select-all text-[11px]" title={ips.ipv4}>
@@ -230,7 +230,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.ipv6 && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-1.5 min-w-0">
-                <span className="text-[9px] font-mono px-1 py-0.2 rounded font-semibold bg-emerald-50 dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-slate-750 shrink-0">
+                <span className="text-[9px] px-1 py-0.2 rounded font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
                   IPv6
                 </span>
                 <span className="font-mono text-slate-800 dark:text-slate-200 truncate select-all text-[10px]" title={ips.ipv6}>
@@ -256,7 +256,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.domain && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-1.5 min-w-0">
-                <span className="text-[9px] font-mono px-1 py-0.2 rounded font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-750 shrink-0">
+                <span className="text-[9px] px-1 py-0.2 rounded font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
                   域名
                 </span>
                 <span className="font-mono text-slate-800 dark:text-slate-200 truncate select-all text-[11px]" title={ips.domain}>
@@ -395,8 +395,8 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <span className="mr-0.5">↑</span>
               <span className="font-mono tabular-nums">{formatSpeed(isOnline ? (stats?.net_upload_speed ?? 0) : 0)}</span>
             </div>
-            <div className="text-[9px] text-slate-500 dark:text-slate-400 font-mono mt-0.5 truncate">
-              出: <span className="tabular-nums text-slate-700 dark:text-slate-300">{formatBytes(stats?.net_total_sent ?? 0)}</span>
+            <div className="text-[9px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+              出: <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">{formatBytes(stats?.net_total_sent ?? 0)}</span>
             </div>
           </div>
           <div>
@@ -404,8 +404,8 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <span className="mr-0.5">↓</span>
               <span className="font-mono tabular-nums">{formatSpeed(isOnline ? (stats?.net_download_speed ?? 0) : 0)}</span>
             </div>
-            <div className="text-[9px] text-slate-500 dark:text-slate-400 font-mono mt-0.5 truncate">
-              入: <span className="tabular-nums text-slate-700 dark:text-slate-300">{formatBytes(stats?.net_total_recv ?? 0)}</span>
+            <div className="text-[9px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+              入: <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">{formatBytes(stats?.net_total_recv ?? 0)}</span>
             </div>
           </div>
         </div>

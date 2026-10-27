@@ -487,7 +487,7 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
                           setTargetHost(t.host);
                           setResult(r);
                         }}
-                        className={`px-2.5 py-1 rounded text-[11px] font-mono border transition flex items-center space-x-1.5 cursor-pointer shadow-xs ${
+                        className={`px-2.5 py-1 rounded text-[11px] border transition flex items-center space-x-1.5 cursor-pointer shadow-xs ${
                           isCurrent
                             ? 'bg-sky-50 dark:bg-sky-500/20 border-sky-300 dark:border-sky-500 text-sky-700 dark:text-sky-300 font-semibold'
                             : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -498,7 +498,7 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
                         }`} />
                         <span>{t.label}:</span>
                         <span className={`px-1 py-0.2 rounded text-[10px] ${openCount > 0 ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-400 font-bold' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}`}>
-                          {openCount}/{r.results.length} 开放
+                          <span className="font-mono tabular-nums">{openCount}/{r.results.length}</span> 开放
                         </span>
                       </button>
                     );
@@ -592,11 +592,11 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
                         {r.local_listen !== undefined && r.local_listen !== null && (
                           <div className="shrink-0">
                             {r.local_listen ? (
-                              <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40 font-medium">
-                                远端本地 LISTEN
+                              <span className="text-[11px] px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40 font-medium">
+                                远端本地 <span className="font-mono font-medium">LISTEN</span>
                               </span>
                             ) : (
-                              <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 font-medium">
+                              <span className="text-[11px] px-2 py-0.5 rounded bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 font-medium">
                                 远端本地未监听
                               </span>
                             )}
@@ -620,9 +620,9 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
 
         {/* Footer */}
         <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 flex items-center justify-between">
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+          <div className="text-[11px] text-slate-500 dark:text-slate-400">
             {result ? (
-              <span>检测时间: {new Date(result.tested_at).toLocaleTimeString()}</span>
+              <span>检测时间: <span className="font-mono tabular-nums">{new Date(result.tested_at).toLocaleTimeString()}</span></span>
             ) : (
               <span>等待发起检测</span>
             )}
