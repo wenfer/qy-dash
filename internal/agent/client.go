@@ -363,16 +363,7 @@ func loadOrGenerateClientID() string {
 		}
 	}
 
-	// Read machine-id if available
-	if data, err := os.ReadFile("/etc/machine-id"); err == nil {
-		id := strings.TrimSpace(string(data))
-		if len(id) >= 16 {
-			saveClientID(paths[0], id[:16])
-			return id[:16]
-		}
-	}
-
-	// Generate random 16-hex client ID
+	// 生成高熵高随机 16 字符 Client ID（杜绝云厂商模板中 /etc/machine-id 相同导致的多机冲突互踢）
 	bytes := make([]byte, 8)
 	_, _ = rand.Read(bytes)
 	newID := hex.EncodeToString(bytes)
