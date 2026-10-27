@@ -93,7 +93,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
   return (
     <div
-      className={`rounded-lg p-3 flex flex-col justify-between transition-all duration-150 group relative shadow-xs hover:shadow-sm ${
+      className={`rounded-lg p-3 flex flex-col justify-between transition-[border-color,box-shadow] duration-150 group relative shadow-xs hover:shadow-sm ${
         isOnline
           ? 'bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90'
           : 'bg-rose-50/50 dark:bg-slate-900/90 border border-rose-200 dark:border-rose-900/60 hover:border-rose-300 dark:hover:border-rose-800/80'
