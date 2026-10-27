@@ -59,23 +59,23 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-sm">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg overflow-hidden shadow-xs">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 dark:bg-slate-950/80 border-b border-slate-200 dark:border-slate-800/80 text-slate-600 dark:text-slate-400 font-medium">
+          <thead className="bg-slate-100/90 dark:bg-slate-950/80 border-b border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-semibold">
             <tr>
-              <th className="py-2 px-3">节点</th>
-              <th className="py-2 px-3">主机地址</th>
-              <th className="py-2 px-3">系统</th>
-              <th className="py-2 px-3">状态 / 延迟</th>
-              <th className="py-2 px-3">CPU</th>
-              <th className="py-2 px-3">内存</th>
-              <th className="py-2 px-3">带宽 ↑/↓</th>
-              <th className="py-2 px-3">xray</th>
-              <th className="py-2 px-3 text-right">操作</th>
+              <th className="py-2.5 px-3">节点</th>
+              <th className="py-2.5 px-3">主机地址</th>
+              <th className="py-2.5 px-3">系统</th>
+              <th className="py-2.5 px-3">状态 / 延迟</th>
+              <th className="py-2.5 px-3">CPU</th>
+              <th className="py-2.5 px-3">内存</th>
+              <th className="py-2.5 px-3">带宽 ↑/↓</th>
+              <th className="py-2.5 px-3">xray</th>
+              <th className="py-2.5 px-3 text-right">操作</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
+          <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/50">
             {items.map((item) => {
               const { server: s, stats, node } = item;
               const isOnline = isServerOnline(s, stats);
@@ -94,8 +94,8 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   key={s.id}
                   className={`transition-colors ${
                     isOnline
-                      ? 'hover:bg-slate-50/80 dark:hover:bg-slate-800/35'
-                      : 'bg-rose-50/40 dark:bg-rose-950/15 hover:bg-rose-50/70 dark:hover:bg-rose-950/25 text-slate-500 dark:text-slate-400'
+                      ? 'hover:bg-slate-50 dark:hover:bg-slate-800/35'
+                      : 'bg-rose-50/50 dark:bg-rose-950/15 hover:bg-rose-50/80 dark:hover:bg-rose-950/25 text-slate-600 dark:text-slate-400'
                   }`}
                 >
                   <td className={`py-2 px-3 font-bold ${isOnline ? 'text-slate-900 dark:text-white' : 'text-slate-700 dark:text-slate-200'}`}>
@@ -148,11 +148,11 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     </div>
                   </td>
 
-                  <td className="py-2 px-3 font-mono text-slate-600 dark:text-slate-300">
+                  <td className="py-2 px-3 font-mono text-slate-700 dark:text-slate-300">
                     <div className="space-y-1">
                       {ips.ipv4 && (
                         <div className="flex items-center space-x-1.5">
-                          <span className="text-[9px] font-mono px-1 py-0.2 rounded font-semibold bg-sky-50 dark:bg-slate-800 text-sky-700 dark:text-slate-300 border border-sky-200 dark:border-slate-700/80 shrink-0">
+                          <span className="text-[9px] font-mono px-1 py-0.2 rounded font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700/80 shrink-0 shadow-2xs">
                             v4
                           </span>
                           <button
@@ -173,7 +173,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
 
                       {ips.ipv6 && (
                         <div className="flex items-center space-x-1.5">
-                          <span className="text-[9px] font-mono px-1 py-0.2 rounded font-semibold bg-emerald-50 dark:bg-slate-800 text-emerald-700 dark:text-slate-300 border border-emerald-200 dark:border-slate-700/80 shrink-0">
+                          <span className="text-[9px] font-mono px-1 py-0.2 rounded font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700/80 shrink-0 shadow-2xs">
                             v6
                           </span>
                           <button
@@ -241,23 +241,23 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   </td>
 
                   <td className="py-2 px-3">
-                    <span className={`font-mono tabular-nums ${isOnline ? 'text-slate-800 dark:text-slate-200' : 'text-slate-400 dark:text-slate-500'}`}>
+                    <span className={`font-mono tabular-nums ${isOnline ? 'text-slate-900 dark:text-slate-200 font-medium' : 'text-slate-500 dark:text-slate-500'}`}>
                       {(stats?.cpu_percent ?? 0).toFixed(1)}%
                     </span>
                   </td>
 
                   <td className="py-2 px-3">
-                    <span className={`font-mono tabular-nums ${isOnline ? 'text-slate-800 dark:text-slate-200' : 'text-slate-400 dark:text-slate-500'}`}>
+                    <span className={`font-mono tabular-nums ${isOnline ? 'text-slate-900 dark:text-slate-200 font-medium' : 'text-slate-500 dark:text-slate-500'}`}>
                       {(stats?.mem_percent ?? 0).toFixed(1)}%
                     </span>
                   </td>
 
-                  <td className="py-2 px-3 font-mono tabular-nums text-slate-600 dark:text-slate-300">
-                    <span className={isOnline ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500"}>
+                  <td className="py-2 px-3 font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                    <span className={isOnline ? "text-emerald-700 dark:text-emerald-400 font-semibold" : "text-slate-500 dark:text-slate-500"}>
                       ↑{formatSpeed(isOnline ? (stats?.net_upload_speed ?? 0) : 0)}
                     </span>
-                    <span className="mx-1 text-slate-300 dark:text-slate-600">/</span>
-                    <span className={isOnline ? "text-sky-600 dark:text-sky-400" : "text-slate-400 dark:text-slate-500"}>
+                    <span className="mx-1 text-slate-400 dark:text-slate-600">/</span>
+                    <span className={isOnline ? "text-sky-700 dark:text-sky-400 font-semibold" : "text-slate-500 dark:text-slate-500"}>
                       ↓{formatSpeed(isOnline ? (stats?.net_download_speed ?? 0) : 0)}
                     </span>
                   </td>

@@ -93,10 +93,10 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
   return (
     <div
-      className={`rounded-lg p-3 flex flex-col justify-between transition-colors duration-150 group relative shadow-sm ${
+      className={`rounded-lg p-3 flex flex-col justify-between transition-all duration-150 group relative shadow-xs hover:shadow-sm ${
         isOnline
-          ? 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90'
-          : 'bg-rose-50/40 dark:bg-slate-900/90 border border-rose-200 dark:border-rose-900/60 hover:border-rose-300 dark:hover:border-rose-800/80'
+          ? 'bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90'
+          : 'bg-rose-50/50 dark:bg-slate-900/90 border border-rose-200 dark:border-rose-900/60 hover:border-rose-300 dark:hover:border-rose-800/80'
       }`}
     >
       <div>
@@ -143,7 +143,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               </span>
             )}
             <span
-              className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-850 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-750"
+              className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-850 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-750"
               title={`网络类型: ${s.network_type}`}
             >
               {netTypeLabel}
@@ -199,22 +199,22 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         )}
 
         {/* Network Addresses Block (IPv4 & IPv6 with individual copy buttons) */}
-        <div className="bg-slate-50/70 dark:bg-slate-950/40 rounded-md p-2 border border-slate-200/80 dark:border-slate-800/70 mb-2 space-y-1">
+        <div className="bg-slate-50/90 dark:bg-slate-950/40 rounded-md p-2 border border-slate-200/90 dark:border-slate-800/70 mb-2 space-y-1">
           {/* IPv4 Display & Copy */}
           {ips.ipv4 && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-1.5 min-w-0">
-                <span className="text-[9px] px-1 py-0.2 rounded font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                <span className="text-[9px] px-1.5 py-0.2 rounded font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0 shadow-2xs">
                   IPv4
                 </span>
-                <span className="font-mono text-slate-800 dark:text-slate-200 truncate select-all text-[11px]" title={ips.ipv4}>
+                <span className="font-mono text-slate-900 dark:text-slate-100 truncate select-all text-[11px] font-medium" title={ips.ipv4}>
                   {ips.ipv4}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={(e) => handleCopy(e, 'ipv4', ips.ipv4)}
-                className="ml-1 p-0.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer"
+                className="ml-1 p-0.5 rounded text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer"
                 title="复制 IPv4 地址"
               >
                 {copiedField === 'ipv4' ? (
@@ -230,17 +230,17 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.ipv6 && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-1.5 min-w-0">
-                <span className="text-[9px] px-1 py-0.2 rounded font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                <span className="text-[9px] px-1.5 py-0.2 rounded font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0 shadow-2xs">
                   IPv6
                 </span>
-                <span className="font-mono text-slate-800 dark:text-slate-200 truncate select-all text-[10px]" title={ips.ipv6}>
+                <span className="font-mono text-slate-900 dark:text-slate-100 truncate select-all text-[10px] font-medium" title={ips.ipv6}>
                   {ips.ipv6}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={(e) => handleCopy(e, 'ipv6', ips.ipv6)}
-                className="ml-1 p-0.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer"
+                className="ml-1 p-0.5 rounded text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer"
                 title="复制 IPv6 地址"
               >
                 {copiedField === 'ipv6' ? (
@@ -256,17 +256,17 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.domain && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-1.5 min-w-0">
-                <span className="text-[9px] px-1 py-0.2 rounded font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                <span className="text-[9px] px-1.5 py-0.2 rounded font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0 shadow-2xs">
                   域名
                 </span>
-                <span className="font-mono text-slate-800 dark:text-slate-200 truncate select-all text-[11px]" title={ips.domain}>
+                <span className="font-mono text-slate-900 dark:text-slate-100 truncate select-all text-[11px] font-medium" title={ips.domain}>
                   {ips.domain}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={(e) => handleCopy(e, 'domain', ips.domain)}
-                className="ml-1 p-0.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer"
+                className="ml-1 p-0.5 rounded text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer"
                 title="复制域名"
               >
                 {copiedField === 'domain' ? (
@@ -279,7 +279,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           )}
 
           {/* Hardware Specs & Uptime Row */}
-          <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 pt-1 mt-0.5 border-t border-slate-200/80 dark:border-slate-800/60">
+          <div className="flex items-center justify-between text-[10px] text-slate-600 dark:text-slate-400 pt-1 mt-0.5 border-t border-slate-200 dark:border-slate-800/60 font-medium">
             <span
               className="truncate min-w-0 flex-1 mr-1"
               title={`${stats?.os || 'Linux'}${stats?.arch ? ` (${stats.arch})` : ''}${stats?.cpu_model ? ` | ${stats.cpu_model}` : ''}${stats?.cpu_cores ? ` (${stats.cpu_cores}C)` : ''}`}
@@ -316,20 +316,20 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         </div>
 
         {/* High-Density 3-Column Resource Telemetry (CPU / 内存 / 磁盘) */}
-        <div className={`bg-slate-50/70 dark:bg-slate-950/35 rounded-md p-2 border border-slate-200/80 dark:border-slate-800/60 mb-2 ${isOnline ? '' : 'opacity-65'}`}>
+        <div className={`bg-slate-50/90 dark:bg-slate-950/35 rounded-md p-2 border border-slate-200/90 dark:border-slate-800/60 mb-2 ${isOnline ? '' : 'opacity-65'}`}>
           <div className="grid grid-cols-3 gap-2">
             {/* CPU */}
             <div className="text-left">
-              <div className="flex items-center justify-between text-[10px] text-slate-600 dark:text-slate-300 mb-0.5">
-                <span className="flex items-center space-x-1 font-medium">
-                  <Cpu size={10} className={isOnline ? "text-sky-500 dark:text-sky-400" : "text-slate-400 dark:text-slate-500"} />
+              <div className="flex items-center justify-between text-[10px] text-slate-700 dark:text-slate-300 font-semibold mb-0.5">
+                <span className="flex items-center space-x-1">
+                  <Cpu size={10} className={isOnline ? "text-sky-600 dark:text-sky-400" : "text-slate-400 dark:text-slate-500"} />
                   <span>CPU</span>
                 </span>
-                <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200 text-[10px]">
+                <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100 text-[10px]">
                   {cpuPercent.toFixed(0)}%
                 </span>
               </div>
-              <div className="w-full bg-slate-200 dark:bg-slate-800/90 rounded-sm h-1 overflow-hidden">
+              <div className="w-full bg-slate-200/90 dark:bg-slate-800/90 rounded-sm h-1 overflow-hidden">
                 <div
                   className={`h-1 rounded-sm transition-[width] duration-150 ease-out ${isOnline ? cpuBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
                   style={{ width: `${Math.min(100, Math.max(0, cpuPercent))}%` }}
@@ -339,47 +339,47 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
             {/* Memory */}
             <div className="text-left" title={`内存: ${formatBytes(stats?.mem_used ?? 0)} / ${formatBytes(stats?.mem_total ?? 0)}`}>
-              <div className="flex items-center justify-between text-[10px] text-slate-600 dark:text-slate-300 mb-0.5">
-                <span className="flex items-center space-x-1 font-medium">
-                  <Layers size={10} className={isOnline ? "text-emerald-500 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500"} />
+              <div className="flex items-center justify-between text-[10px] text-slate-700 dark:text-slate-300 font-semibold mb-0.5">
+                <span className="flex items-center space-x-1">
+                  <Layers size={10} className={isOnline ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500"} />
                   <span>内存</span>
                 </span>
-                <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200 text-[10px]">
+                <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100 text-[10px]">
                   {(stats?.mem_percent ?? 0).toFixed(0)}%
                 </span>
               </div>
-              <div className="w-full bg-slate-200 dark:bg-slate-800/90 rounded-sm h-1 overflow-hidden">
+              <div className="w-full bg-slate-200/90 dark:bg-slate-800/90 rounded-sm h-1 overflow-hidden">
                 <div
                   className={`h-1 rounded-sm transition-[width] duration-150 ease-out ${isOnline ? memBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
                   style={{ width: `${Math.min(100, Math.max(0, stats?.mem_percent ?? 0))}%` }}
                 />
               </div>
-              <div className="text-[9px] text-slate-500 dark:text-slate-400 font-mono truncate mt-0.5">
+              <div className="text-[9px] text-slate-600 dark:text-slate-400 font-mono font-medium truncate mt-0.5">
                 {formatBytes(stats?.mem_used ?? 0)}
               </div>
             </div>
 
             {/* Disk */}
             <div className="text-left" title={`磁盘: ${formatBytes(stats?.disk_used ?? 0)} / ${formatBytes(stats?.disk_total ?? 0)}`}>
-              <div className="flex items-center justify-between text-[10px] text-slate-600 dark:text-slate-300 mb-0.5">
-                <span className="flex items-center space-x-1 font-medium">
-                  <HardDrive size={10} className="text-slate-400 dark:text-slate-500" />
+              <div className="flex items-center justify-between text-[10px] text-slate-700 dark:text-slate-300 font-semibold mb-0.5">
+                <span className="flex items-center space-x-1">
+                  <HardDrive size={10} className="text-slate-500 dark:text-slate-400" />
                   <span>磁盘</span>
                 </span>
-                <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200 text-[10px]">
+                <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100 text-[10px]">
                   {(stats?.disk_percent ?? 0).toFixed(0)}%
                 </span>
               </div>
-              <div className="w-full bg-slate-200 dark:bg-slate-800/90 rounded-sm h-1 overflow-hidden">
+              <div className="w-full bg-slate-200/90 dark:bg-slate-800/90 rounded-sm h-1 overflow-hidden">
                 <div
                   className={`h-1 rounded-sm transition-[width] duration-150 ease-out ${isOnline ? diskBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
                   style={{ width: `${Math.min(100, Math.max(0, stats?.disk_percent ?? 0))}%` }}
                 />
               </div>
-              <div className="text-[9px] text-slate-500 dark:text-slate-400 font-mono truncate mt-0.5 flex items-center justify-between">
+              <div className="text-[9px] text-slate-600 dark:text-slate-400 font-mono font-medium truncate mt-0.5 flex items-center justify-between">
                 <span>{formatBytes(stats?.disk_used ?? 0)}</span>
                 {s.network_type === 'ipv4_nat' && (
-                  <span className="text-[8px] text-slate-400 dark:text-slate-500 font-sans" title="NAT 小盘自动守护">
+                  <span className="text-[8px] text-slate-500 dark:text-slate-400 font-sans font-medium" title="NAT 小盘自动守护">
                     瘦身
                   </span>
                 )}
@@ -389,36 +389,36 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         </div>
 
         {/* Real-time Network Rates */}
-        <div className={`grid grid-cols-2 gap-1.5 text-xs bg-slate-50/70 dark:bg-slate-950/40 p-2 rounded-md border border-slate-200/80 dark:border-slate-800/60 mb-2 ${isOnline ? '' : 'opacity-65'}`}>
+        <div className={`grid grid-cols-2 gap-1.5 text-xs bg-slate-50/90 dark:bg-slate-950/40 p-2 rounded-md border border-slate-200/90 dark:border-slate-800/60 mb-2 ${isOnline ? '' : 'opacity-65'}`}>
           <div>
-            <div className={`${isOnline ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'} flex items-center text-[11px] font-semibold`}>
+            <div className={`${isOnline ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-500'} flex items-center text-[11px] font-bold`}>
               <span className="mr-0.5">↑</span>
               <span className="font-mono tabular-nums">{formatSpeed(isOnline ? (stats?.net_upload_speed ?? 0) : 0)}</span>
             </div>
-            <div className="text-[9px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-              出: <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">{formatBytes(stats?.net_total_sent ?? 0)}</span>
+            <div className="text-[9px] text-slate-600 dark:text-slate-400 mt-0.5 truncate font-medium">
+              出: <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-200">{formatBytes(stats?.net_total_sent ?? 0)}</span>
             </div>
           </div>
           <div>
-            <div className={`${isOnline ? 'text-sky-600 dark:text-sky-400' : 'text-slate-400 dark:text-slate-500'} flex items-center text-[11px] font-semibold`}>
+            <div className={`${isOnline ? 'text-sky-700 dark:text-sky-400' : 'text-slate-500 dark:text-slate-500'} flex items-center text-[11px] font-bold`}>
               <span className="mr-0.5">↓</span>
               <span className="font-mono tabular-nums">{formatSpeed(isOnline ? (stats?.net_download_speed ?? 0) : 0)}</span>
             </div>
-            <div className="text-[9px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-              入: <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">{formatBytes(stats?.net_total_recv ?? 0)}</span>
+            <div className="text-[9px] text-slate-600 dark:text-slate-400 mt-0.5 truncate font-medium">
+              入: <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-200">{formatBytes(stats?.net_total_recv ?? 0)}</span>
             </div>
           </div>
         </div>
       </div>
 
       {/* Unified Action Deck: Web TTY & Extensions Drawer */}
-      <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between text-xs">
+      <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-xs">
         <div className="flex items-center space-x-1.5 min-w-0">
           {/* TTY Terminal Trigger */}
           <button
             onClick={() => onOpenTTY(item)}
             disabled={!isOnline}
-            className="px-2 py-1 text-xs rounded-md bg-slate-100 dark:bg-slate-850 hover:bg-slate-200/80 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-750 hover:border-slate-300 dark:hover:border-slate-700 transition flex items-center space-x-1 cursor-pointer hover:text-slate-900 dark:hover:text-white disabled:opacity-40 disabled:cursor-not-allowed shadow-sm shrink-0"
+            className="px-2 py-1 text-xs rounded-md bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-750 dark:text-slate-200 border border-slate-300/90 dark:border-slate-750 hover:border-slate-400 dark:hover:border-slate-700 transition flex items-center space-x-1 cursor-pointer hover:text-slate-950 dark:hover:text-white disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs shrink-0 font-medium"
             title={isOnline ? "打开 Web TTY 交互终端" : "主机已离线，无法建立交互终端"}
           >
             <SquareTerminal size={12} className={isOnline ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500"} />
@@ -429,7 +429,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {onOpenLogs && (
             <button
               onClick={() => onOpenLogs(item, node ? 'xray' : 'deploy')}
-              className="px-1.5 py-1 text-xs rounded-md bg-slate-100 dark:bg-slate-850 hover:bg-slate-200/80 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-750 hover:border-slate-300 dark:hover:border-slate-700 transition flex items-center space-x-1 cursor-pointer shadow-sm shrink-0"
+              className="px-1.5 py-1 text-xs rounded-md bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white border border-slate-300/90 dark:border-slate-750 hover:border-slate-400 dark:hover:border-slate-700 transition flex items-center space-x-1 cursor-pointer shadow-2xs shrink-0 font-medium"
               title="查看节点服务与部署日志"
             >
               <FileText size={12} className="text-sky-600 dark:text-sky-400" />
@@ -441,10 +441,10 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {node && (
             <button
               onClick={() => (onProbeXray ? onProbeXray(item) : onOpenDrawer(item))}
-              className={`inline-flex items-center space-x-1 px-1.5 py-1 rounded-md text-[10px] font-mono border transition cursor-pointer shadow-sm truncate shrink-0 ${
+              className={`inline-flex items-center space-x-1 px-1.5 py-1 rounded-md text-[10px] font-mono border transition cursor-pointer shadow-2xs truncate shrink-0 ${
                 isOnline && node.is_running
-                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
-                  : 'bg-slate-100 dark:bg-slate-850 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-750 hover:bg-slate-200 dark:hover:bg-slate-800'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300/90 dark:border-emerald-800/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 font-semibold'
+                  : 'bg-slate-100 dark:bg-slate-850 text-slate-700 dark:text-slate-400 border-slate-300/80 dark:border-slate-750 hover:bg-slate-200 dark:hover:bg-slate-800 font-medium'
               }`}
               title={
                 !isOnline
@@ -466,7 +466,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {!node && (
             <button
               onClick={() => onDeploy(item)}
-              className="px-2 py-1 text-xs rounded-md bg-sky-500 hover:bg-sky-600 text-white shadow-sm transition flex items-center space-x-1 cursor-pointer font-medium shrink-0"
+              className="px-2 py-1 text-xs rounded-md bg-sky-600 hover:bg-sky-500 text-white shadow-2xs transition flex items-center space-x-1 cursor-pointer font-semibold shrink-0"
               title="部署 Xray 协议扩展"
             >
               <Plus size={12} />
@@ -476,7 +476,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
           <button
             onClick={() => onOpenDrawer(item)}
-            className="px-2.5 py-1 text-xs rounded-md bg-sky-50 dark:bg-sky-500/10 hover:bg-sky-100 dark:hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-white border border-sky-200 dark:border-sky-500/30 transition flex items-center space-x-1 cursor-pointer font-medium shadow-sm shrink-0"
+            className="px-2.5 py-1 text-xs rounded-md bg-sky-50 dark:bg-sky-500/10 hover:bg-sky-100 dark:hover:bg-sky-500/20 text-sky-800 dark:text-sky-300 hover:text-sky-950 dark:hover:text-white border border-sky-300/90 dark:border-sky-500/30 transition flex items-center space-x-1 cursor-pointer font-semibold shadow-2xs shrink-0"
             title="打开节点扩展与管理抽屉"
           >
             <SlidersHorizontal size={12} className="text-sky-600 dark:text-sky-400" />

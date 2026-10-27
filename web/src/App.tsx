@@ -348,7 +348,7 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-150 selection:bg-sky-500/20 selection:text-sky-700 dark:selection:text-sky-300">
+    <div className="min-h-screen flex flex-col bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-150 selection:bg-sky-500/20 selection:text-sky-700 dark:selection:text-sky-300">
       <Header
         onAddServer={() => modals.openServerModal(null)}
         onOpenCloudflare={modals.openCfModal}
@@ -376,12 +376,16 @@ export const App: React.FC = () => {
               onClick={() => setStatusFilter('all')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                 statusFilter === 'all'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 shadow-sm font-semibold'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-900'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 shadow-xs font-bold'
+                  : 'text-slate-700 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-900 font-medium'
               }`}
             >
               <span>全部主机</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-200/70 dark:bg-slate-950/80 text-slate-700 dark:text-slate-400 font-medium">
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
+                statusFilter === 'all'
+                  ? 'bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
+                  : 'bg-slate-200/80 dark:bg-slate-950/80 text-slate-700 dark:text-slate-400'
+              }`}>
                 {servers.length}
               </span>
             </button>
@@ -390,13 +394,17 @@ export const App: React.FC = () => {
               onClick={() => setStatusFilter('online')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                 statusFilter === 'online'
-                  ? 'bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-300 dark:border-slate-700 shadow-sm font-semibold'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-900'
+                  ? 'bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-300 dark:border-slate-700 shadow-xs font-bold'
+                  : 'text-slate-700 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-900 font-medium'
               }`}
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               <span>在线</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-200/70 dark:bg-slate-950/80 text-emerald-700 dark:text-emerald-400 font-medium">
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
+                statusFilter === 'online'
+                  ? 'bg-slate-100 dark:bg-slate-950 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-800'
+                  : 'bg-slate-200/80 dark:bg-slate-950/80 text-emerald-700 dark:text-emerald-400'
+              }`}>
                 {onlineCount}
               </span>
             </button>
@@ -406,13 +414,17 @@ export const App: React.FC = () => {
                 onClick={() => setStatusFilter('offline')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                   statusFilter === 'offline'
-                    ? 'bg-white dark:bg-slate-800 text-rose-700 dark:text-rose-400 border border-slate-300 dark:border-slate-700 shadow-sm font-semibold'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-900'
+                    ? 'bg-white dark:bg-slate-800 text-rose-700 dark:text-rose-400 border border-slate-300 dark:border-slate-700 shadow-xs font-bold'
+                    : 'text-slate-700 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-900 font-medium'
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                 <span>离线</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-200/70 dark:bg-slate-950/80 text-rose-700 dark:text-rose-400 font-medium">
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
+                  statusFilter === 'offline'
+                    ? 'bg-slate-100 dark:bg-slate-950 text-rose-700 dark:text-rose-400 border border-slate-200 dark:border-slate-800'
+                    : 'bg-slate-200/80 dark:bg-slate-950/80 text-rose-700 dark:text-rose-400'
+                }`}>
                   {offlineCount}
                 </span>
               </button>
@@ -422,13 +434,17 @@ export const App: React.FC = () => {
               onClick={() => setStatusFilter('xray')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                 statusFilter === 'xray'
-                  ? 'bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-400 border border-slate-300 dark:border-slate-700 shadow-sm font-semibold'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-900'
+                  ? 'bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-400 border border-slate-300 dark:border-slate-700 shadow-xs font-bold'
+                  : 'text-slate-700 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-900 font-medium'
               }`}
             >
               <ShieldCheck size={12} className="text-sky-600 dark:text-sky-400" />
               <span>Xray 节点</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums bg-slate-200/70 dark:bg-slate-950/80 text-sky-700 dark:text-slate-400 font-medium">
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
+                statusFilter === 'xray'
+                  ? 'bg-slate-100 dark:bg-slate-950 text-sky-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
+                  : 'bg-slate-200/80 dark:bg-slate-950/80 text-sky-700 dark:text-slate-400'
+              }`}>
                 {xrayCount}
               </span>
             </button>
@@ -437,7 +453,7 @@ export const App: React.FC = () => {
           {/* Search Box & Sync Indicator */}
           <div className="flex items-center space-x-3">
             <div className="relative w-full sm:w-64">
-              <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 dark:text-slate-500">
+              <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-500 dark:text-slate-400">
                 <Search size={13} />
               </div>
               <input
@@ -445,7 +461,7 @@ export const App: React.FC = () => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="搜索别名、IP 或系统..."
-                className="w-full pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/90 rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500 shadow-sm transition"
+                className="w-full pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800/90 rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 shadow-xs transition"
               />
               {searchQuery && (
                 <button
@@ -457,7 +473,7 @@ export const App: React.FC = () => {
               )}
             </div>
 
-            <div className="hidden lg:block text-[11px] text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+            <div className="hidden lg:block text-[11px] text-slate-600 dark:text-slate-400 font-medium tabular-nums shrink-0">
               {overview?.timestamp ? (
                 <>同步: {new Date(overview.timestamp * 1000).toLocaleTimeString()}</>
               ) : (
