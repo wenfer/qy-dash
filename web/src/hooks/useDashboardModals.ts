@@ -124,6 +124,19 @@ export function useDashboardModals() {
     setIpQualityModalOpen(false);
   }, []);
 
+  // Route test modal (China return line detection: 9929, 4837, CN2 GIA, CMIN2, etc.)
+  const [routeTestModalOpen, setRouteTestModalOpen] = useState(false);
+  const [routeTestItem, setRouteTestItem] = useState<ServerWithStats | null>(null);
+
+  const openRouteTestModal = useCallback((item: ServerWithStats) => {
+    setRouteTestItem(item);
+    setRouteTestModalOpen(true);
+  }, []);
+
+  const closeRouteTestModal = useCallback(() => {
+    setRouteTestModalOpen(false);
+  }, []);
+
   // Port connectivity check modal
   const [portCheckModalOpen, setPortCheckModalOpen] = useState(false);
   const [portCheckItem, setPortCheckItem] = useState<ServerWithStats | null>(null);
@@ -244,6 +257,12 @@ export function useDashboardModals() {
     ipQualityItem,
     openIpQualityModal,
     closeIpQualityModal,
+
+    // Route test modal
+    routeTestModalOpen,
+    routeTestItem,
+    openRouteTestModal,
+    closeRouteTestModal,
 
     // Port check modal
     portCheckModalOpen,

@@ -11,6 +11,12 @@ const (
 	ProtocolVMess        ProtocolType = "vmess"
 	ProtocolTrojan       ProtocolType = "trojan"
 	ProtocolShadowsocks  ProtocolType = "shadowsocks"
+	ProtocolHTTP         ProtocolType = "http"
+	ProtocolSocks        ProtocolType = "socks"
+	ProtocolHysteria2    ProtocolType = "hysteria2"
+	ProtocolTUIC         ProtocolType = "tuic"
+	ProtocolAnyTLS       ProtocolType = "anytls"
+	ProtocolWireGuard    ProtocolType = "wireguard"
 	ProtocolCustom       ProtocolType = "custom"
 )
 

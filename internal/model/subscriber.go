@@ -107,7 +107,7 @@ type ConversionRule struct {
 	// 过滤
 	IncludeKeywords string `json:"include_keywords"` // 逗号分隔，命中任一则保留
 	ExcludeKeywords string `json:"exclude_keywords"` // 逗号分隔，命中任一则剔除，优先级高于 include
-	Protocols       string `json:"protocols"`        // 协议白名单 vless,vmess,trojan,ss,hysteria2；空=不限
+	Protocols       string `json:"protocols"`        // 协议白名单 vless,vmess,trojan,ss,shadowsocks,socks5,http,hysteria2,tuic,anytls；空=不限
 	FilterExpired   bool   `json:"filter_expired"`   // 剔除引流/过期特征节点
 
 	// 去重
@@ -282,7 +282,7 @@ type SubProfile struct {
 // ProxyNode 是订阅转换管道内的统一节点表示。
 // 所有输入格式解析后归一为此结构，渲染阶段再按目标格式输出。
 type ProxyNode struct {
-	Protocol string            `json:"protocol"` // vless/vmess/trojan/ss/hysteria2/tuic
+	Protocol string            `json:"protocol"` // vless/vmess/trojan/ss/shadowsocks/socks5/http/hysteria2/tuic/anytls/wireguard
 	Name     string            `json:"name"`
 	Host     string            `json:"host"`
 	Port     int               `json:"port"`
@@ -324,14 +324,26 @@ type SourcePreview struct {
 	Truncated bool `json:"truncated,omitempty"`
 }
 
+// OutputSourceStatus 记录输出订阅构建或预览时，各引用源的拉取与并入状态。
+type OutputSourceStatus struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Type      string `json:"type"`       // "remote" | "builtin_xray"
+	NodeCount int    `json:"node_count"` // 最终贡献给该输出的节点数
+	Status    string `json:"status"`     // "ok" | "cached_fallback" | "error" | "disabled" | "not_found"
+	Error     string `json:"error,omitempty"`
+}
+
 // OutputPreview 输出订阅的真实数据预览结果（POST outputs/:id/preview 响应）。
 type OutputPreview struct {
-	OK                bool           `json:"ok"`
-	Format            string         `json:"format"`
-	NodeCount         int            `json:"node_count"`
-	ElapsedMS         int64          `json:"elapsed_ms"`
-	ProtocolBreakdown map[string]int `json:"protocol_breakdown"`
-	Nodes             []ProxyNode    `json:"nodes"`
+	OK                bool                 `json:"ok"`
+	Format            string               `json:"format"`
+	NodeCount         int                  `json:"node_count"`
+	ElapsedMS         int64                `json:"elapsed_ms"`
+	ProtocolBreakdown map[string]int       `json:"protocol_breakdown"`
+	Nodes             []ProxyNode          `json:"nodes"`
+	// SourceBreakdown 输出订阅中每个引用源的抓取/解析状态与贡献节点数
+	SourceBreakdown   []OutputSourceStatus `json:"source_breakdown,omitempty"`
 	// Skipped 因目标格式不支持而跳过的节点数（如非 Meta 的 Clash 遇 REALITY 节点）
 	Skipped int `json:"skipped,omitempty"`
 	// Warnings 转换期的告警：渲染期调和（空组兜底、规则降级）与

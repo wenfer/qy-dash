@@ -87,6 +87,14 @@ func TestParseInbounds_MultiProtocols(t *testing.T) {
 					"security": "tls",
 					"tlsSettings": {"serverName": "trojan.example.com"}
 				}
+			},
+			{
+				"tag": "http-in",
+				"port": 8080,
+				"protocol": "http",
+				"settings": {
+					"accounts": [{"user": "httpuser", "pass": "httppass"}]
+				}
 			}
 		]
 	}`
@@ -96,8 +104,8 @@ func TestParseInbounds_MultiProtocols(t *testing.T) {
 		t.Fatalf("failed to parse multi inbounds: %v", err)
 	}
 
-	if len(inbounds) != 3 {
-		t.Fatalf("expected 3 inbounds, got %d", len(inbounds))
+	if len(inbounds) != 4 {
+		t.Fatalf("expected 4 inbounds, got %d", len(inbounds))
 	}
 
 	// 1. VLESS
@@ -122,5 +130,13 @@ func TestParseInbounds_MultiProtocols(t *testing.T) {
 	}
 	if !strings.HasPrefix(inbounds[2].ShareLink, "trojan://secret-pass@node.example.com:9443") {
 		t.Errorf("inbound 2 link unexpected: %s", inbounds[2].ShareLink)
+	}
+
+	// 4. HTTP
+	if inbounds[3].Protocol != "http" || inbounds[3].Port != 8080 {
+		t.Errorf("inbound 3 unexpected: %+v", inbounds[3])
+	}
+	if !strings.HasPrefix(inbounds[3].ShareLink, "http://httpuser:httppass@node.example.com:8080") {
+		t.Errorf("inbound 3 link unexpected: %s", inbounds[3].ShareLink)
 	}
 }

@@ -12,12 +12,13 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { deleteSubOutput, rotateSubOutputToken, updateSubOutput } from '../utils/api';
-import type { SubProfile, SubscriptionOutput } from '../types';
+import type { SubProfile, SubscriptionOutput, SubscriptionSource } from '../types';
 
 interface SubOutputCardProps {
   output: SubscriptionOutput;
   /** 用于把 profile_id 显示成方案名；列表为空时退化为「内置默认」 */
   profiles?: SubProfile[];
+  sources?: SubscriptionSource[];
   onEdit: (output: SubscriptionOutput) => void;
   onChanged: () => void;
   onPreview: (output: SubscriptionOutput) => void;
@@ -34,6 +35,7 @@ const FORMAT_LABELS: Record<string, string> = {
 export const SubOutputCard: React.FC<SubOutputCardProps> = ({
   output,
   profiles,
+  sources,
   onEdit,
   onChanged,
   onPreview,
@@ -46,6 +48,24 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
   const [error, setError] = useState('');
 
   const url = output.sub_url || '';
+
+  const sourceIssues = React.useMemo(() => {
+    if (!sources || !output.source_ids || output.source_ids.length === 0) return null;
+    const referenced = output.source_ids.map((id) => sources.find((s) => s.id === id));
+    const missing = referenced.filter((s) => !s).length;
+    const errors = referenced.filter((s) => s && s.last_status === 'error').length;
+    const disabled = referenced.filter((s) => s && !s.enabled).length;
+    if (errors > 0 || missing > 0) {
+      return {
+        type: 'error' as const,
+        text: missing > 0 ? `${errors + missing} 个源异常或缺失` : `${errors} 个源抓取异常`,
+      };
+    }
+    if (disabled > 0) {
+      return { type: 'warn' as const, text: `${disabled} 个源已停用` };
+    }
+    return null;
+  }, [sources, output.source_ids]);
 
   const handleCopy = () => {
     if (!url) return;
@@ -116,11 +136,24 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
               </span>
             )}
           </div>
-          <div className="flex items-center gap-3 text-[11px] text-slate-600 dark:text-slate-400 mt-1">
-            <span className="tabular-nums">
-              {/* 后端已用 nonNilStrings 兜底不会返回 null，
-                  这里用 ?. 再兜一层：单个 null 字段不该让整张卡片白屏。 */}
-              源 <span className="text-slate-900 dark:text-slate-200 font-semibold">{output.source_ids?.length ?? 0}</span> 个
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400 mt-1">
+            <span className="tabular-nums flex items-center gap-1.5">
+              <span>
+                源 <span className="text-slate-900 dark:text-slate-200 font-semibold">{output.source_ids?.length ?? 0}</span> 个
+              </span>
+              {sourceIssues && (
+                <span
+                  title={sourceIssues.text}
+                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[10px] font-medium border ${
+                    sourceIssues.type === 'error'
+                      ? 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/50'
+                      : 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/50'
+                  }`}
+                >
+                  <TriangleAlert size={10} />
+                  <span>{sourceIssues.text}</span>
+                </span>
+              )}
             </span>
             <span className="tabular-nums">
               规则 <span className="text-slate-900 dark:text-slate-200 font-semibold">{output.rule_ids?.length ?? 0}</span> 条

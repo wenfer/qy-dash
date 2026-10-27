@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { AlertCircle, Database, Edit3, Globe, Loader2, RotateCw, Trash2 } from 'lucide-react';
-import { deleteSubSource } from '../utils/api';
+import { AlertCircle, Database, Edit3, Eye, Globe, Loader2, RotateCw, Trash2 } from 'lucide-react';
+import { deleteSubSource, refreshSubSource } from '../utils/api';
 import type { SubscriptionSource } from '../types';
 
 interface SubSourceCardProps {
@@ -45,8 +45,22 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
   onPreview,
 }) => {
   const [deleting, setDeleting] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const status = statusMeta(source);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    setError('');
+    try {
+      await refreshSubSource(source.id);
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '刷新订阅源失败');
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const handleDelete = async () => {
     if (!window.confirm(`确定删除订阅源「${source.name}」？`)) return;
@@ -96,11 +110,19 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
 
         <div className="flex items-center gap-1 shrink-0">
           <button
+            onClick={handleRefresh}
+            disabled={refreshing}
+            title="立即拉取并刷新节点"
+            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+          >
+            {refreshing ? <Loader2 size={13} className="animate-spin" /> : <RotateCw size={13} />}
+          </button>
+          <button
             onClick={() => onPreview(source)}
             title="试拉取并预览解析结果"
             className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
-            <RotateCw size={13} />
+            <Eye size={13} />
           </button>
           <button
             onClick={onEdit.bind(null, source)}

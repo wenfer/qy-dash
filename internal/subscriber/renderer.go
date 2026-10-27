@@ -149,10 +149,11 @@ func nodeToURI(n model.ProxyNode) (string, bool) {
 	}
 
 	name := url.QueryEscape(n.Name)
-	switch n.Protocol {
-	case "vless", "trojan", "hysteria2", "tuic":
+	proto := CanonicalProtocol(n.Protocol)
+	switch proto {
+	case "vless", "trojan", "hysteria2", "tuic", "anytls":
 		secret := n.Params["uuid"]
-		if n.Protocol != "vless" {
+		if proto != "vless" {
 			secret = n.Params["password"]
 		}
 		if secret == "" {
@@ -176,14 +177,14 @@ func nodeToURI(n model.ProxyNode) (string, bool) {
 			q.Set("allowInsecure", v)
 		}
 		// hysteria2 / tuic 链接规范用 insecure 参数名
-		if n.Protocol == "hysteria2" || n.Protocol == "tuic" {
+		if proto == "hysteria2" || proto == "tuic" {
 			if v := paramAny(n.Params, "insecure", "allowinsecure", "allow_insecure"); v != "" {
 				q.Set("insecure", v)
 				q.Del("allowInsecure")
 			}
 		}
 		enc := q.Encode()
-		uri := fmt.Sprintf("%s://%s@%s", n.Protocol, secret, hostPortStr(n.Host, n.Port))
+		uri := fmt.Sprintf("%s://%s@%s", proto, secret, hostPortStr(n.Host, n.Port))
 		if enc != "" {
 			uri += "?" + enc
 		}
@@ -210,6 +211,55 @@ func nodeToURI(n model.ProxyNode) (string, bool) {
 
 	case "vmess":
 		return buildVmessURI(n, name)
+
+	case "http":
+		username := n.Params["username"]
+		password := n.Params["password"]
+		scheme := "http"
+		if n.Params["security"] == "tls" {
+			scheme = "https"
+		}
+		var auth string
+		if username != "" || password != "" {
+			if password != "" {
+				auth = fmt.Sprintf("%s:%s@", url.QueryEscape(username), url.QueryEscape(password))
+			} else {
+				auth = fmt.Sprintf("%s@", url.QueryEscape(username))
+			}
+		}
+		q := url.Values{}
+		if sni := n.Params["sni"]; sni != "" {
+			q.Set("sni", sni)
+		}
+		if v := paramAny(n.Params, "allowInsecure", "allowinsecure", "allow_insecure"); v != "" {
+			q.Set("allowInsecure", v)
+		}
+		enc := q.Encode()
+		uri := fmt.Sprintf("%s://%s%s", scheme, auth, hostPortStr(n.Host, n.Port))
+		if enc != "" {
+			uri += "?" + enc
+		}
+		if name != "" {
+			uri += "#" + name
+		}
+		return uri, true
+
+	case "socks":
+		username := n.Params["username"]
+		password := n.Params["password"]
+		var auth string
+		if username != "" || password != "" {
+			if password != "" {
+				auth = fmt.Sprintf("%s:%s@", url.QueryEscape(username), url.QueryEscape(password))
+			} else {
+				auth = fmt.Sprintf("%s@", url.QueryEscape(username))
+			}
+		}
+		uri := fmt.Sprintf("socks5://%s%s", auth, hostPortStr(n.Host, n.Port))
+		if name != "" {
+			uri += "#" + name
+		}
+		return uri, true
 
 	default:
 		// 未知协议：RawLink 透传，不丢节点
@@ -290,28 +340,31 @@ func buildVmessURI(n model.ProxyNode, escapedName string) (string, bool) {
 // 严重影响可读性，且与主流订阅的呈现方式不一致。
 
 type clashProxy struct {
-	Name              string
-	Type              string
-	Server            string
-	Port              int
-	Password          string
-	UUID              string
-	AlterId           int
-	Cipher            string
-	UDP               bool
-	TLS               bool
-	Servername        string
-	Flow              string
-	ClientFingerprint string
-	SkipCertVerify    bool
-	Network           string
-	RealityOpts       *clashReality
-	WSOpts            *clashWSOpts
-	H2Opts            *clashH2Opts
-	GRPCOpts          *clashGRPCOpts
-	Plugin            string
-	PluginOpts        map[string]any
-	IsSongzhong       bool
+	Name                 string
+	Type                 string
+	Server               string
+	Port                 int
+	Username             string
+	Password             string
+	UUID                 string
+	AlterId              int
+	Cipher               string
+	UDP                  bool
+	TLS                  bool
+	Servername           string
+	Flow                 string
+	ClientFingerprint    string
+	SkipCertVerify       bool
+	Network              string
+	CongestionController string
+	ALPN                 []string
+	RealityOpts          *clashReality
+	WSOpts               *clashWSOpts
+	H2Opts               *clashH2Opts
+	GRPCOpts             *clashGRPCOpts
+	Plugin               string
+	PluginOpts           map[string]any
+	IsSongzhong          bool
 }
 
 type clashReality struct {
@@ -344,7 +397,7 @@ type clashGroup struct {
 
 // metaOnlyProtocols 仅 Clash.Meta 内核支持的协议。
 var metaOnlyProtocols = map[string]struct{}{
-	"hysteria2": {}, "tuic": {}, "anytls": {},
+	"hysteria2": {}, "hy2": {}, "hysteria": {}, "hy": {}, "tuic": {}, "anytls": {},
 }
 
 // Clash 内置策略组的名称。
@@ -476,7 +529,8 @@ func nodeToClashProxy(n model.ProxyNode) (clashProxy, bool) {
 		IsSongzhong: n.IsSongzhong,
 	}
 
-	switch strings.ToLower(n.Protocol) {
+	proto := CanonicalProtocol(n.Protocol)
+	switch proto {
 	case "vless":
 		p.Type = "vless"
 		p.UUID = n.Params["uuid"]
@@ -521,8 +575,49 @@ func nodeToClashProxy(n model.ProxyNode) (clashProxy, bool) {
 				p.PluginOpts = opts
 			}
 		}
+	case "http":
+		p.Type = "http"
+		p.Username = n.Params["username"]
+		p.Password = n.Params["password"]
+		p.UDP = false
+	case "socks":
+		p.Type = "socks5"
+		p.Username = n.Params["username"]
+		p.Password = n.Params["password"]
+		p.UDP = true
 	case "hysteria2":
 		p.Type = "hysteria2"
+		p.Password = n.Params["password"]
+		if p.Password == "" {
+			return clashProxy{}, false
+		}
+	case "hysteria":
+		p.Type = "hysteria"
+		p.Password = n.Params["password"]
+		if p.Password == "" {
+			p.Password = n.Params["auth_str"]
+		}
+		if p.Password == "" {
+			return clashProxy{}, false
+		}
+	case "tuic":
+		p.Type = "tuic"
+		p.UUID = n.Params["uuid"]
+		p.Password = n.Params["password"]
+		if p.UUID == "" && p.Password == "" {
+			return clashProxy{}, false
+		}
+		if p.UUID == "" {
+			p.UUID = p.Password
+		}
+		if alpn := n.Params["alpn"]; alpn != "" {
+			p.ALPN = strings.Split(alpn, ",")
+		}
+		if cc := n.Params["congestion_control"]; cc != "" {
+			p.CongestionController = cc
+		}
+	case "anytls":
+		p.Type = "anytls"
 		p.Password = n.Params["password"]
 		if p.Password == "" {
 			return clashProxy{}, false
@@ -587,19 +682,22 @@ func nodeToClashProxy(n model.ProxyNode) (clashProxy, bool) {
 // ---- sing-box ----
 
 type sbOutbound struct {
-	Type       string       `json:"type"`
-	Tag        string       `json:"tag"`
-	Server     string       `json:"server,omitempty"`
-	ServerPort int          `json:"server_port,omitempty"`
-	UUID       string       `json:"uuid,omitempty"`
-	Password   string       `json:"password,omitempty"`
-	Method     string       `json:"method,omitempty"`
-	Flow       string       `json:"flow,omitempty"`
-	TLS        *sbTLS       `json:"tls,omitempty"`
-	Transport  *sbTransport `json:"transport,omitempty"`
-	Outbounds  []string     `json:"outbounds,omitempty"`
-	URL        string       `json:"url,omitempty"`
-	Interval   string       `json:"interval,omitempty"`
+	Type              string       `json:"type"`
+	Tag               string       `json:"tag"`
+	Server            string       `json:"server,omitempty"`
+	ServerPort        int          `json:"server_port,omitempty"`
+	Username          string       `json:"username,omitempty"`
+	UUID              string       `json:"uuid,omitempty"`
+	Password          string       `json:"password,omitempty"`
+	AuthStr           string       `json:"auth_str,omitempty"`
+	Method            string       `json:"method,omitempty"`
+	Flow              string       `json:"flow,omitempty"`
+	CongestionControl string       `json:"congestion_control,omitempty"`
+	TLS               *sbTLS       `json:"tls,omitempty"`
+	Transport         *sbTransport `json:"transport,omitempty"`
+	Outbounds         []string     `json:"outbounds,omitempty"`
+	URL               string       `json:"url,omitempty"`
+	Interval          string       `json:"interval,omitempty"`
 	// urltest 的容差（毫秒）：与 Clash 的 tolerance 同义
 	Tolerance int `json:"tolerance,omitempty"`
 	// 送中标记（仅内部筛选使用，不序列化）
@@ -665,7 +763,8 @@ func nodeToSingboxOutbound(n model.ProxyNode) (sbOutbound, bool) {
 		IsSongzhong: n.IsSongzhong,
 	}
 
-	switch strings.ToLower(n.Protocol) {
+	proto := CanonicalProtocol(n.Protocol)
+	switch proto {
 	case "vless":
 		ob.Type = "vless"
 		ob.UUID = n.Params["uuid"]
@@ -696,17 +795,40 @@ func nodeToSingboxOutbound(n model.ProxyNode) (sbOutbound, bool) {
 		if ob.Method == "" || ob.Password == "" {
 			return sbOutbound{}, false
 		}
+	case "http":
+		ob.Type = "http"
+		ob.Username = n.Params["username"]
+		ob.Password = n.Params["password"]
+	case "socks":
+		ob.Type = "socks"
+		ob.Username = n.Params["username"]
+		ob.Password = n.Params["password"]
 	case "hysteria2":
 		ob.Type = "hysteria2"
 		ob.Password = n.Params["password"]
 		if ob.Password == "" {
 			return sbOutbound{}, false
 		}
+	case "hysteria":
+		ob.Type = "hysteria"
+		ob.AuthStr = n.Params["password"]
+		if ob.AuthStr == "" {
+			ob.AuthStr = n.Params["auth_str"]
+		}
 	case "tuic":
 		ob.Type = "tuic"
 		ob.UUID = n.Params["uuid"]
 		ob.Password = n.Params["password"]
 		if ob.UUID == "" {
+			ob.UUID = n.Params["password"]
+		}
+		if cc := n.Params["congestion_control"]; cc != "" {
+			ob.CongestionControl = cc
+		}
+	case "anytls":
+		ob.Type = "anytls"
+		ob.Password = n.Params["password"]
+		if ob.Password == "" {
 			return sbOutbound{}, false
 		}
 	default:
@@ -715,12 +837,9 @@ func nodeToSingboxOutbound(n model.ProxyNode) (sbOutbound, bool) {
 
 	// TLS / REALITY
 	//
-	// quic 系协议（hysteria2 / tuic）跑在 QUIC 上，而 TLS 是 QUIC 的固有
-	// 组成部分——sing-box 对这两类 outbound 强制要求 tls.enabled，缺了直接
-	// 拒绝加载（"TLS required"）。它们的链接里通常没有 security=tls 参数
-	// （不需要标注），所以这里按协议强制补上。
+	// quic 系协议（hysteria2 / tuic / hysteria）与 anytls 跑在 TLS/QUIC 上
 	security := n.Params["security"]
-	quicBased := strings.ToLower(n.Protocol) == "hysteria2" || strings.ToLower(n.Protocol) == "tuic"
+	quicBased := proto == "hysteria2" || proto == "tuic" || proto == "hysteria" || proto == "anytls"
 	if security == "tls" || security == "reality" || quicBased {
 		tls := &sbTLS{Enabled: true}
 		if sni := n.Params["sni"]; sni != "" {

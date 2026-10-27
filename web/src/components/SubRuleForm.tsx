@@ -19,7 +19,18 @@ interface SubRuleFormProps {
   onSaved: () => void;
 }
 
-const PROTOCOL_OPTIONS = ['vless', 'vmess', 'trojan', 'ss', 'hysteria2'];
+const PROTOCOL_OPTIONS = [
+  'vless',
+  'vmess',
+  'trojan',
+  'ss',
+  'shadowsocks',
+  'socks5',
+  'http',
+  'hysteria2',
+  'tuic',
+  'anytls',
+];
 
 const DEDUP_OPTIONS = [
   { value: 'host_port', label: '主机:端口（推荐，消除重复分发）' },

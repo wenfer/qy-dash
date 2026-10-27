@@ -517,21 +517,34 @@ func (m *Manager) loadBuiltinNodes() ([]model.ProxyNode, error) {
 // mergeNodes 按 sub_sources.sort_order 升序拼接各源节点。
 // builtin_xray 类型的源直接读自建节点；任一引用规则勾选 embed_local_nodes 时
 // 额外并入全部自建节点（多个来源/规则勾选也只并入一次）。
-func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput, rules []*model.ConversionRule) ([]model.ProxyNode, []string, error) {
+func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput, rules []*model.ConversionRule) ([]model.ProxyNode, []string, []model.OutputSourceStatus, bool, error) {
 	all, err := m.sourceRepo.List()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, false, err
 	}
 	byID := make(map[string]*model.SubscriptionSource, len(all))
 	for _, s := range all {
 		byID[s.ID] = s
 	}
 
+	var warnings []string
+	var sourceBreakdown []model.OutputSourceStatus
+	var hasDegraded bool
+
 	// 按输出声明的源集合，并按 sort_order 升序拼接
 	var picked []*model.SubscriptionSource
 	for _, id := range out.SourceIDs {
 		if s, ok := byID[id]; ok {
 			picked = append(picked, s)
+		} else {
+			warnings = append(warnings, fmt.Sprintf("输出订阅引用了不存在的订阅源 (ID: %s)", id))
+			sourceBreakdown = append(sourceBreakdown, model.OutputSourceStatus{
+				ID:     id,
+				Name:   "已删除/不存在的源",
+				Type:   "unknown",
+				Status: "not_found",
+				Error:  "未在订阅源列表中找到该源（ID 引用无效）",
+			})
 		}
 	}
 	sort.SliceStable(picked, func(i, j int) bool {
@@ -544,41 +557,97 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 	remoteCount, remoteFailed := 0, 0
 	for _, s := range picked {
 		if !s.Enabled {
+			warnings = append(warnings, fmt.Sprintf("订阅源「%s」处于停用状态，已跳过其节点", s.Name))
+			sourceBreakdown = append(sourceBreakdown, model.OutputSourceStatus{
+				ID:     s.ID,
+				Name:   s.Name,
+				Type:   string(s.SourceType),
+				Status: "disabled",
+				Error:  "订阅源已被停用",
+			})
 			continue
 		}
 		if s.SourceType == model.SubSourceBuiltinXray {
 			if !builtinMerged {
 				builtin, err := m.loadBuiltinNodes()
 				if err != nil {
-					return nil, nil, err
+					warnings = append(warnings, fmt.Sprintf("自建节点加载失败：%v", err))
+					sourceBreakdown = append(sourceBreakdown, model.OutputSourceStatus{
+						ID:     s.ID,
+						Name:   s.Name,
+						Type:   "builtin_xray",
+						Status: "error",
+						Error:  err.Error(),
+					})
+					return nil, nil, nil, false, err
 				}
 				nodes = append(nodes, annotate(builtin, s.ID, s.Name, s.SortOrder)...)
 				builtinMerged = true
+				sourceBreakdown = append(sourceBreakdown, model.OutputSourceStatus{
+					ID:        s.ID,
+					Name:      s.Name,
+					Type:      "builtin_xray",
+					NodeCount: len(builtin),
+					Status:    "ok",
+				})
 			}
 			continue
 		}
 		remoteCount++
-		sourceNodes, err := m.nodesOfSource(ctx, s)
+		sourceNodes, cachedFallback, err := m.nodesOfSource(ctx, s)
 		if err != nil {
-			// 单源失败不阻断整体：跳过该源，其余源继续服务
-			log.Printf("[订阅转换] 合并阶段拉取源 %s 失败: %v", s.Name, err)
-			remoteFailed++
-			continue
+			if cachedFallback && len(sourceNodes) > 0 {
+				hasDegraded = true
+				warnings = append(warnings, fmt.Sprintf("订阅源「%s」远程抓取失败（%v），已降级使用上次成功的 %d 个缓存节点", s.Name, err, len(sourceNodes)))
+				sourceBreakdown = append(sourceBreakdown, model.OutputSourceStatus{
+					ID:        s.ID,
+					Name:      s.Name,
+					Type:      "remote",
+					NodeCount: len(sourceNodes),
+					Status:    "cached_fallback",
+					Error:     fmt.Sprintf("抓取失败（已降级缓存）：%v", err),
+				})
+				nodes = append(nodes, sourceNodes...)
+			} else {
+				// 单源失败且无缓存可用：跳过该源，其余源继续服务
+				log.Printf("[订阅转换] 合并阶段拉取源 %s 失败: %v", s.Name, err)
+				warnings = append(warnings, fmt.Sprintf("订阅源「%s」远程拉取/解析失败：%v（该源 0 个节点并入输出）", s.Name, err))
+				sourceBreakdown = append(sourceBreakdown, model.OutputSourceStatus{
+					ID:     s.ID,
+					Name:   s.Name,
+					Type:   "remote",
+					Status: "error",
+					Error:  err.Error(),
+				})
+				remoteFailed++
+				continue
+			}
+		} else {
+			if len(sourceNodes) == 0 {
+				warnings = append(warnings, fmt.Sprintf("订阅源「%s」拉取成功但解析出 0 个有效节点（当前配置格式：%s）", s.Name, s.Format))
+			}
+			nodes = append(nodes, sourceNodes...)
+			sourceBreakdown = append(sourceBreakdown, model.OutputSourceStatus{
+				ID:        s.ID,
+				Name:      s.Name,
+				Type:      "remote",
+				NodeCount: len(sourceNodes),
+				Status:    "ok",
+			})
 		}
-		nodes = append(nodes, sourceNodes...)
 	}
 
-	// 全部远端源都失败：视为构建失败，让上层走降级（服务旧缓存），
+	// 全部远端源都失败且没有任何节点：视为构建失败，让上层走降级（服务旧缓存），
 	// 而不是把一份空订阅发给客户端。
-	if remoteCount > 0 && remoteFailed == remoteCount {
-		return nil, nil, fmt.Errorf("全部 %d 个远端订阅源均拉取失败", remoteCount)
+	if remoteCount > 0 && remoteFailed == remoteCount && len(nodes) == 0 {
+		return nil, warnings, sourceBreakdown, false, fmt.Errorf("全部 %d 个远端订阅源均拉取失败", remoteCount)
 	}
 
 	// 规则级开关：任一规则勾选即并入自建节点（已并入过则不重复追加）
 	if !builtinMerged && rulesIncludeLocalNodes(rules) {
 		builtin, err := m.loadBuiltinNodes()
 		if err != nil {
-			return nil, nil, err
+			return nil, warnings, sourceBreakdown, false, err
 		}
 		nodes = append(nodes, builtin...)
 	}
@@ -588,8 +657,14 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 		nodes[i].IsSongzhong = m.IsNodeSongzhong(nodes[i])
 	}
 
-	nodes, warnings := ApplyRulesWithWarnings(nodes, rules, out.StripPrefix)
-	return nodes, warnings, nil
+	beforeRulesCount := len(nodes)
+	ruleProcessedNodes, ruleWarnings := ApplyRulesWithWarnings(nodes, rules, out.StripPrefix)
+	warnings = append(warnings, ruleWarnings...)
+	if beforeRulesCount > 0 && len(ruleProcessedNodes) == 0 {
+		warnings = append(warnings, fmt.Sprintf("转换规则过滤后所有节点均被剔除（规则前 %d 个节点 -> 规则后 0 个节点），请检查分流与关键词过滤配置", beforeRulesCount))
+	}
+
+	return ruleProcessedNodes, warnings, sourceBreakdown, hasDegraded, nil
 }
 
 // rulesIncludeLocalNodes 判断规则集中是否有规则要求并入自建节点。
@@ -624,18 +699,24 @@ func (m *Manager) loadRules(ruleIDs []string) ([]*model.ConversionRule, error) {
 	return loaded, nil
 }
 
-// nodesOfSource 解析单个远端源的节点（拉取成功后同步更新本地节点持久化缓存与送中检测）。
-func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource) ([]model.ProxyNode, error) {
+// nodesOfSource 解析单个远端源的节点（支持故障时自动降级历史缓存，并同步回写错误状态）。
+func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource) ([]model.ProxyNode, bool, error) {
 	if strings.TrimSpace(s.URLPlain) == "" {
 		// 若无 URL 但存在历史节点缓存，直接降级返回
 		if cached, err := m.sourceRepo.GetSourceNodes(s.ID); err == nil && len(cached) > 0 {
-			return annotate(cached, s.ID, s.Name, s.SortOrder), nil
+			return annotate(cached, s.ID, s.Name, s.SortOrder), true, nil
 		}
-		return nil, fmt.Errorf("订阅源未配置 URL")
+		err := fmt.Errorf("订阅源未配置 URL")
+		m.recordSourceError(s, err)
+		return nil, false, err
 	}
 	headers, err := parseRequestHeaders(s.RequestHeaders)
 	if err != nil {
-		return nil, err
+		m.recordSourceError(s, err)
+		if cached, cerr := m.sourceRepo.GetSourceNodes(s.ID); cerr == nil && len(cached) > 0 {
+			return annotate(cached, s.ID, s.Name, s.SortOrder), true, err
+		}
+		return nil, false, err
 	}
 	// 渲染路径必须拿到完整响应体：系统不缓存解析后的节点，只缓存最终渲染产物，
 	// 缓存一旦过期就必然要全量内容。若此处带上 If-None-Match，上游回 304 会让本函数
@@ -643,19 +724,43 @@ func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource
 	// 最终对外表现为 HTTP 502。ETag 协商是后台 RefreshSource 的专属职责。
 	res, err := m.currentFetcher().Fetch(ctx, s.URLPlain, headers, "", s.TimeoutSec)
 	if err != nil {
-		return nil, err
+		m.recordSourceError(s, err)
+		if cached, cerr := m.sourceRepo.GetSourceNodes(s.ID); cerr == nil && len(cached) > 0 {
+			return annotate(cached, s.ID, s.Name, s.SortOrder), true, err
+		}
+		return nil, false, err
 	}
 	if res.NotModified {
 		// 未发送 If-None-Match 却收到 304，属上游协议违规；给出可诊断的错误而非静默返回空
-		return nil, fmt.Errorf("上游在未协商 ETag 的情况下返回 304（协议违规）")
+		err304 := fmt.Errorf("上游在未协商 ETag 的情况下返回 304（协议违规）")
+		m.recordSourceError(s, err304)
+		if cached, cerr := m.sourceRepo.GetSourceNodes(s.ID); cerr == nil && len(cached) > 0 {
+			return annotate(cached, s.ID, s.Name, s.SortOrder), true, err304
+		}
+		return nil, false, err304
 	}
 	nodes, err := m.parseByFormat(s.Format, res.Content)
 	if err != nil {
-		return nil, err
+		parseErr := fmt.Errorf("内容解析失败(%s): %w", s.Format, err)
+		m.recordSourceError(s, parseErr)
+		if cached, cerr := m.sourceRepo.GetSourceNodes(s.ID); cerr == nil && len(cached) > 0 {
+			return annotate(cached, s.ID, s.Name, s.SortOrder), true, parseErr
+		}
+		return nil, false, parseErr
 	}
 	_ = m.sourceRepo.SaveSourceNodes(s.ID, nodes)
+	now := time.Now().UTC()
+	s.LastFetchAt = &now
+	s.LastSuccessAt = &now
+	s.LastStatus = model.SubStatusOK
+	s.LastError = ""
+	s.NodeCount = len(nodes)
+	if res.UserInfo != "" {
+		s.LastUserInfo = res.UserInfo
+	}
+	_ = m.sourceRepo.UpdateFetchStatus(s)
 	go m.DetectSongzhongForNodes(nodes)
-	return annotate(nodes, s.ID, s.Name, s.SortOrder), nil
+	return annotate(nodes, s.ID, s.Name, s.SortOrder), false, nil
 }
 
 // currentFetcher 返回当前取源器（可被 SetFetcher 替换）。
@@ -744,10 +849,12 @@ func (m *Manager) PreviewSource(ctx context.Context, sourceID string) *model.Sou
 // PreviewOutput 用真实数据预览转换结果（不走缓存）。
 func (m *Manager) PreviewOutput(ctx context.Context, outputID string, formatOverride model.SubOutputFormat) *model.OutputPreview {
 	start := time.Now()
-	// 同 PreviewSource：提前返回分支不赋值，Nodes 必须预置为空切片
+	// 同 PreviewSource：提前返回分支不赋值，Nodes 与切片必须预置为空切片
 	preview := &model.OutputPreview{
 		ProtocolBreakdown: map[string]int{},
 		Nodes:             []model.ProxyNode{},
+		SourceBreakdown:   []model.OutputSourceStatus{},
+		Warnings:          []string{},
 	}
 
 	out, err := m.outputRepo.GetByID(outputID)
@@ -769,13 +876,14 @@ func (m *Manager) PreviewOutput(ctx context.Context, outputID string, formatOver
 		return preview
 	}
 
-	nodes, scriptWarnings, err := m.mergeNodes(ctx, out, rules)
+	nodes, warnings, sourceBreakdown, _, err := m.mergeNodes(ctx, out, rules)
 	preview.ElapsedMS = time.Since(start).Milliseconds()
+	preview.SourceBreakdown = sourceBreakdown
+	preview.Warnings = append(preview.Warnings, warnings...)
 	if err != nil {
 		preview.Error = err.Error()
 		return preview
 	}
-	preview.Warnings = append(preview.Warnings, scriptWarnings...)
 
 	// 预览必须与服务路径用同一套整形方案，否则「预览看到的」与
 	// 「客户端实际拿到的」会静默分叉——而预览的全部价值就是让用户
@@ -859,7 +967,7 @@ func (m *Manager) ServeOutput(ctx context.Context, outputID string, formatOverri
 	}
 
 	// 慢路径：重新构建
-	nodes, scriptWarnings, err := m.mergeNodes(ctx, out, rules)
+	nodes, scriptWarnings, _, hasDegraded, err := m.mergeNodes(ctx, out, rules)
 	if err != nil {
 		// 构建失败：降级服务未过期的旧缓存（若有）
 		if cached, gerr := m.cacheRepo.Get(key); gerr == nil && cached != nil {
@@ -914,7 +1022,7 @@ func (m *Manager) ServeOutput(ctx context.Context, outputID string, formatOverri
 	if freshKey != key {
 		_ = m.cacheRepo.PurgeExpired()
 	}
-	return m.finishServe(out, cache, format, false), nil
+	return m.finishServe(out, cache, format, hasDegraded), nil
 }
 
 // finishServe 组装最终响应所需的元信息，并累加命中数。

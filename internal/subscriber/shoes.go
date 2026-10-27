@@ -97,7 +97,7 @@ func nodeToShoesClient(n model.ProxyNode) (*shoesNode, bool) {
 		name = fmt.Sprintf("%s %s:%d", n.Protocol, n.Host, n.Port)
 	}
 
-	proto := strings.ToLower(n.Protocol)
+	proto := CanonicalProtocol(n.Protocol)
 	network := strings.ToLower(n.Params["type"])
 	security := strings.ToLower(n.Params["security"])
 	addr := hostPortStr(n.Host, n.Port)
@@ -269,6 +269,43 @@ func nodeToShoesClient(n model.ProxyNode) (*shoesNode, bool) {
 			"password": password,
 		}
 		return &shoesNode{Name: name, BaseProtocol: "ss", Address: addr, Protocol: ssProto}, true
+
+	case "http":
+		httpProto := map[string]any{
+			"type": "http",
+		}
+		if u := n.Params["username"]; u != "" {
+			httpProto["username"] = u
+		}
+		if p := n.Params["password"]; p != "" {
+			httpProto["password"] = p
+		}
+		if n.Params["security"] == "tls" {
+			tls := map[string]any{
+				"type":     "tls",
+				"protocol": httpProto,
+			}
+			if sni := n.Params["sni"]; sni != "" {
+				tls["sni_hostname"] = sni
+			}
+			if v := n.Params["allow_insecure"]; v == "1" || v == "true" {
+				tls["verify"] = false
+			}
+			return &shoesNode{Name: name, BaseProtocol: "http", Address: addr, Protocol: tls}, true
+		}
+		return &shoesNode{Name: name, BaseProtocol: "http", Address: addr, Protocol: httpProto}, true
+
+	case "socks":
+		socksProto := map[string]any{
+			"type": "socks5",
+		}
+		if u := n.Params["username"]; u != "" {
+			socksProto["username"] = u
+		}
+		if p := n.Params["password"]; p != "" {
+			socksProto["password"] = p
+		}
+		return &shoesNode{Name: name, BaseProtocol: "socks", Address: addr, Protocol: socksProto}, true
 
 	default:
 		// hysteria2、tuic 等暂未受 shoes 客户端 outbound 支持，跳过

@@ -115,6 +115,8 @@ type Server struct {
 	agentHub           *AgentHub
 	qualityTester      *probe.IPQualityTester
 	qualityCache       sync.Map // serverID -> *model.IPQualityResult
+	routeTester        *probe.RouteTester
+	routeCache         sync.Map // serverID -> *model.ServerRouteTestResult
 	portChecker        *probe.PortChecker
 	lastUpgradeAttempt sync.Map // serverID -> time.Time
 	lastDeployLogs     sync.Map // serverID -> []string
@@ -232,6 +234,7 @@ func NewServer(
 		authKey:        authKey,
 		agentHub:       NewAgentHub(),
 		qualityTester:  probe.NewIPQualityTester(),
+		routeTester:    probe.NewRouteTester(),
 		portChecker:    probe.NewPortChecker(),
 	}
 	dnsMgr.SetChangeHook(srv.notifyDDNSChange)

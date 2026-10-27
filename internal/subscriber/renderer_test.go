@@ -309,3 +309,153 @@ func TestRenderClashKeepsEmojiRaw(t *testing.T) {
 		t.Fatalf("名称往返不一致: %+v", reparsed)
 	}
 }
+
+func TestRenderHTTPNode(t *testing.T) {
+	node := model.ProxyNode{
+		Protocol: "http",
+		Name:     "HTTP 节点",
+		Host:     "proxy.example.com",
+		Port:     8080,
+		Params: map[string]string{
+			"username": "user1",
+			"password": "pass1",
+		},
+	}
+	tlsNode := model.ProxyNode{
+		Protocol: "http",
+		Name:     "HTTPS 节点",
+		Host:     "tls.example.com",
+		Port:     8443,
+		Params: map[string]string{
+			"username": "user2",
+			"password": "pass2",
+			"security": "tls",
+			"sni":      "tls.example.com",
+		},
+	}
+	nodes := []model.ProxyNode{node, tlsNode}
+
+	// 1. Clash
+	clashOut, err := Render(nodes, model.OutputFormatClash)
+	if err != nil {
+		t.Fatalf("渲染 Clash HTTP 失败: %v", err)
+	}
+	if !strings.Contains(clashOut.Content, "type: http") || !strings.Contains(clashOut.Content, "username: user1") {
+		t.Fatalf("Clash 配置缺少 HTTP 字段:\n%s", clashOut.Content)
+	}
+	if !strings.Contains(clashOut.Content, "tls: true") {
+		t.Fatalf("Clash 配置缺少 HTTPS tls 字段:\n%s", clashOut.Content)
+	}
+
+	// 2. Sing-box
+	sbOut, err := Render(nodes, model.OutputFormatSingbox)
+	if err != nil {
+		t.Fatalf("渲染 Singbox HTTP 失败: %v", err)
+	}
+	if !strings.Contains(sbOut.Content, `"type": "http"`) || !strings.Contains(sbOut.Content, `"username": "user1"`) {
+		t.Fatalf("Singbox 配置缺少 HTTP 字段:\n%s", sbOut.Content)
+	}
+
+	// 3. V2Ray Base64
+	v2Out, err := Render(nodes, model.OutputFormatV2ray)
+	if err != nil {
+		t.Fatalf("渲染 V2Ray HTTP 失败: %v", err)
+	}
+	dec, err := base64.StdEncoding.DecodeString(v2Out.Content)
+	if err != nil {
+		t.Fatalf("解码 V2Ray 输出失败: %v", err)
+	}
+	decStr := string(dec)
+	if !strings.Contains(decStr, "http://user1:pass1@proxy.example.com:8080") {
+		t.Fatalf("V2Ray 缺少 http 链接: %s", decStr)
+	}
+	if !strings.Contains(decStr, "https://user2:pass2@tls.example.com:8443") {
+		t.Fatalf("V2Ray 缺少 https 链接: %s", decStr)
+	}
+}
+
+func TestRenderAnyTLSAndSocksAndShadowsocks(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{
+			Protocol: "shadowsocks",
+			Name:     "SS 节点",
+			Host:     "ss.example.com",
+			Port:     8388,
+			Params:   map[string]string{"method": "aes-256-gcm", "password": "sspw"},
+		},
+		{
+			Protocol: "anytls",
+			Name:     "AnyTLS 节点",
+			Host:     "any.example.com",
+			Port:     443,
+			Params:   map[string]string{"password": "anypw", "sni": "any.example.com"},
+		},
+		{
+			Protocol: "socks5",
+			Name:     "Socks5 节点",
+			Host:     "socks.example.com",
+			Port:     1080,
+			Params:   map[string]string{"username": "skuser", "password": "skpw"},
+		},
+		{
+			Protocol: "tuic",
+			Name:     "TUIC 节点",
+			Host:     "tuic.example.com",
+			Port:     8443,
+			Params:   map[string]string{"uuid": "tuic-u", "password": "tuic-p", "congestion_control": "bbr", "alpn": "h3"},
+		},
+	}
+
+	// 1. Clash.Meta 渲染
+	metaOut, err := Render(nodes, model.OutputFormatClashMeta)
+	if err != nil {
+		t.Fatalf("渲染 Clash.Meta 失败: %v", err)
+	}
+	if !strings.Contains(metaOut.Content, "type: ss") || !strings.Contains(metaOut.Content, "cipher: aes-256-gcm") {
+		t.Errorf("Clash shadowsocks 别名渲染错误:\n%s", metaOut.Content)
+	}
+	if !strings.Contains(metaOut.Content, "type: anytls") || !strings.Contains(metaOut.Content, "password: anypw") {
+		t.Errorf("Clash anytls 渲染错误:\n%s", metaOut.Content)
+	}
+	if !strings.Contains(metaOut.Content, "type: socks5") || !strings.Contains(metaOut.Content, "username: skuser") {
+		t.Errorf("Clash socks5 渲染错误:\n%s", metaOut.Content)
+	}
+	if !strings.Contains(metaOut.Content, "type: tuic") || !strings.Contains(metaOut.Content, "congestion-controller: bbr") {
+		t.Errorf("Clash tuic 渲染错误:\n%s", metaOut.Content)
+	}
+
+	// 2. sing-box 渲染
+	sbOut, err := Render(nodes, model.OutputFormatSingbox)
+	if err != nil {
+		t.Fatalf("渲染 sing-box 失败: %v", err)
+	}
+	if !strings.Contains(sbOut.Content, `"type": "shadowsocks"`) {
+		t.Errorf("sing-box shadowsocks 渲染错误:\n%s", sbOut.Content)
+	}
+	if !strings.Contains(sbOut.Content, `"type": "anytls"`) {
+		t.Errorf("sing-box anytls 渲染错误:\n%s", sbOut.Content)
+	}
+	if !strings.Contains(sbOut.Content, `"type": "socks"`) {
+		t.Errorf("sing-box socks 渲染错误:\n%s", sbOut.Content)
+	}
+	if !strings.Contains(sbOut.Content, `"type": "tuic"`) {
+		t.Errorf("sing-box tuic 渲染错误:\n%s", sbOut.Content)
+	}
+
+	// 3. V2Ray Base64 渲染
+	v2Out, err := Render(nodes, model.OutputFormatV2ray)
+	if err != nil {
+		t.Fatalf("渲染 v2ray 失败: %v", err)
+	}
+	dec, _ := base64.StdEncoding.DecodeString(v2Out.Content)
+	decStr := string(dec)
+	if !strings.Contains(decStr, "ss://") {
+		t.Errorf("v2ray ss 链接缺失: %s", decStr)
+	}
+	if !strings.Contains(decStr, "anytls://anypw@any.example.com:443") {
+		t.Errorf("v2ray anytls 链接缺失: %s", decStr)
+	}
+	if !strings.Contains(decStr, "socks5://skuser:skpw@socks.example.com:1080") {
+		t.Errorf("v2ray socks5 链接缺失: %s", decStr)
+	}
+}

@@ -30,6 +30,29 @@ func TestFilterProtocolWhitelist(t *testing.T) {
 			t.Fatalf("白名单外协议泄漏: %+v", n)
 		}
 	}
+
+	// 测试 http 协议白名单
+	httpNodes := append(testNodes(), model.ProxyNode{Protocol: "http", Name: "HTTP 节点", Host: "h.com", Port: 8080})
+	httpRule := &model.ConversionRule{Protocols: "http", DedupBy: model.DedupByFullLink}
+	httpOut := ApplyRules(httpNodes, []*model.ConversionRule{httpRule}, "")
+	if len(httpOut) != 1 || httpOut[0].Protocol != "http" {
+		t.Fatalf("HTTP 协议白名单应保留 1 个节点, got %+v", httpOut)
+	}
+
+	// 测试 shadowsocks 别名筛选 ss
+	ssRule := &model.ConversionRule{Protocols: "shadowsocks", DedupBy: model.DedupByFullLink}
+	ssOut := ApplyRules(testNodes(), []*model.ConversionRule{ssRule}, "")
+	if len(ssOut) != 1 || ssOut[0].Protocol != "ss" {
+		t.Fatalf("shadowsocks 别名应命中 ss 节点, got %+v", ssOut)
+	}
+
+	// 测试 anytls 筛选
+	anyNodes := append(testNodes(), model.ProxyNode{Protocol: "anytls", Name: "AnyTLS 节点", Host: "any.com", Port: 443})
+	anyRule := &model.ConversionRule{Protocols: "anytls", DedupBy: model.DedupByFullLink}
+	anyOut := ApplyRules(anyNodes, []*model.ConversionRule{anyRule}, "")
+	if len(anyOut) != 1 || anyOut[0].Protocol != "anytls" {
+		t.Fatalf("anytls 筛选应命中 1 个节点, got %+v", anyOut)
+	}
 }
 
 func TestFilterExcludeBeatsInclude(t *testing.T) {

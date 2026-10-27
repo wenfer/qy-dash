@@ -158,6 +158,34 @@ func ParseInbounds(rawJSON string, host string, nodeName string) ([]model.XrayIn
 				password, _ := settingsMap["password"].(string)
 				uuid = password
 				shareLink = buildShadowsocksLink(method, password, host, port, nodeName)
+
+			case "http":
+				username := ""
+				password := ""
+				if accounts, ok := settingsMap["accounts"].([]any); ok && len(accounts) > 0 {
+					if accMap, ok := accounts[0].(map[string]any); ok {
+						username, _ = accMap["user"].(string)
+						password, _ = accMap["pass"].(string)
+					}
+				}
+				if username != "" || password != "" {
+					uuid = username
+				}
+				shareLink = buildHTTPLink(username, password, host, port, security, nodeName)
+
+			case "socks":
+				username := ""
+				password := ""
+				if accounts, ok := settingsMap["accounts"].([]any); ok && len(accounts) > 0 {
+					if accMap, ok := accounts[0].(map[string]any); ok {
+						username, _ = accMap["user"].(string)
+						password, _ = accMap["pass"].(string)
+					}
+				}
+				if username != "" || password != "" {
+					uuid = username
+				}
+				shareLink = buildSocksLink(username, password, host, port, nodeName)
 			}
 		}
 
@@ -296,4 +324,38 @@ func buildShadowsocksLink(method, password, host string, port int, nodeName stri
 	}
 	userInfo := base64.URLEncoding.EncodeToString([]byte(fmt.Sprintf("%s:%s", method, password)))
 	return fmt.Sprintf("ss://%s@%s:%d#%s", userInfo, host, port, url.QueryEscape(nodeName))
+}
+
+func buildHTTPLink(username, password, host string, port int, security string, nodeName string) string {
+	if host == "" || port <= 0 {
+		return ""
+	}
+	scheme := "http"
+	if security == "tls" {
+		scheme = "https"
+	}
+	var auth string
+	if username != "" || password != "" {
+		if password != "" {
+			auth = fmt.Sprintf("%s:%s@", url.QueryEscape(username), url.QueryEscape(password))
+		} else {
+			auth = fmt.Sprintf("%s@", url.QueryEscape(username))
+		}
+	}
+	return fmt.Sprintf("%s://%s%s:%d#%s", scheme, auth, host, port, url.QueryEscape(nodeName))
+}
+
+func buildSocksLink(username, password, host string, port int, nodeName string) string {
+	if host == "" || port <= 0 {
+		return ""
+	}
+	var auth string
+	if username != "" || password != "" {
+		if password != "" {
+			auth = fmt.Sprintf("%s:%s@", url.QueryEscape(username), url.QueryEscape(password))
+		} else {
+			auth = fmt.Sprintf("%s@", url.QueryEscape(username))
+		}
+	}
+	return fmt.Sprintf("socks5://%s%s:%d#%s", auth, host, port, url.QueryEscape(nodeName))
 }

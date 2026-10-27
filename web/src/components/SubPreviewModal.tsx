@@ -146,6 +146,81 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
                     <ProtocolBreakdown breakdown={preview.protocol_breakdown || {}} />
                   </div>
 
+                  {outputPreview?.source_breakdown && outputPreview.source_breakdown.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-400 flex items-center justify-between">
+                        <span>引用订阅源状态（{outputPreview.source_breakdown.length} 个源）</span>
+                        {outputPreview.source_breakdown.some((s) => s.status === 'error' || s.status === 'cached_fallback') && (
+                          <span className="text-[10px] text-amber-700 dark:text-amber-400 font-normal">
+                            存在异常或降级源
+                          </span>
+                        )}
+                      </div>
+                      <div className="space-y-1.5">
+                        {outputPreview.source_breakdown.map((s) => (
+                          <div
+                            key={s.id}
+                            className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 px-3 py-2 text-xs transition"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center space-x-2 min-w-0">
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                    s.status === 'ok'
+                                      ? 'bg-emerald-500'
+                                      : s.status === 'cached_fallback'
+                                      ? 'bg-amber-500'
+                                      : s.status === 'disabled'
+                                      ? 'bg-slate-400'
+                                      : 'bg-rose-500'
+                                  }`}
+                                />
+                                <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                                  {s.name}
+                                </span>
+                                {s.type === 'builtin_xray' && (
+                                  <span className="text-[10px] px-1 py-0.2 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                                    自建
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center space-x-2 shrink-0">
+                                <span className="font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                                  {s.node_count ?? 0} 节点
+                                </span>
+                                <span
+                                  className={`text-[10px] px-1.5 py-0.5 rounded font-medium border ${
+                                    s.status === 'ok'
+                                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                                      : s.status === 'cached_fallback'
+                                      ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60'
+                                      : s.status === 'disabled'
+                                      ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                                      : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60'
+                                  }`}
+                                >
+                                  {s.status === 'ok' && '正常'}
+                                  {s.status === 'cached_fallback' && '缓存降级'}
+                                  {s.status === 'error' && '抓取失败'}
+                                  {s.status === 'disabled' && '已停用'}
+                                  {s.status === 'not_found' && '未找到'}
+                                </span>
+                              </div>
+                            </div>
+
+                            {s.error && (
+                              <div className="mt-1.5 pt-1.5 border-t border-rose-100 dark:border-rose-900/30 text-[11px] text-rose-700 dark:text-rose-300 flex items-start gap-1 break-all">
+                                <AlertCircle size={12} className="shrink-0 mt-0.5 text-rose-500" />
+                                <span>{s.error}</span>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {sourcePreview?.userinfo && (
                     <div className="space-y-1">
                       <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-400">上游流量信息</div>

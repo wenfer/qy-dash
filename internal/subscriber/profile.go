@@ -55,10 +55,8 @@ func (s *NodeSelector) matches(p clashProxy) bool {
 	if s.Filter != nil && !s.Filter.MatchString(p.Name) {
 		return false
 	}
-	if len(s.Protocols) > 0 {
-		if _, ok := s.Protocols[strings.ToLower(p.Type)]; !ok {
-			return false
-		}
+	if len(s.Protocols) > 0 && !matchProtocol(s.Protocols, p.Type) {
+		return false
 	}
 	if len(s.Regions) > 0 {
 		code := detectRegionCode(p.Name)
@@ -86,18 +84,8 @@ func (s *NodeSelector) matchesSingbox(ob sbOutbound) bool {
 	if s.Filter != nil && !s.Filter.MatchString(ob.Tag) {
 		return false
 	}
-	if len(s.Protocols) > 0 {
-		proto := strings.ToLower(ob.Type)
-		_, ok := s.Protocols[proto]
-		if !ok && proto == "shadowsocks" {
-			_, ok = s.Protocols["ss"]
-		}
-		if !ok && proto == "ss" {
-			_, ok = s.Protocols["shadowsocks"]
-		}
-		if !ok {
-			return false
-		}
+	if len(s.Protocols) > 0 && !matchProtocol(s.Protocols, ob.Type) {
+		return false
 	}
 	if len(s.Regions) > 0 {
 		code := detectRegionCode(ob.Tag)
@@ -125,18 +113,8 @@ func (s *NodeSelector) matchesShoes(n shoesNode) bool {
 	if s.Filter != nil && !s.Filter.MatchString(n.Name) {
 		return false
 	}
-	if len(s.Protocols) > 0 {
-		proto := strings.ToLower(n.BaseProtocol)
-		_, ok := s.Protocols[proto]
-		if !ok && proto == "shadowsocks" {
-			_, ok = s.Protocols["ss"]
-		}
-		if !ok && proto == "ss" {
-			_, ok = s.Protocols["shadowsocks"]
-		}
-		if !ok {
-			return false
-		}
+	if len(s.Protocols) > 0 && !matchProtocol(s.Protocols, n.BaseProtocol) {
+		return false
 	}
 	if len(s.Regions) > 0 {
 		code := detectRegionCode(n.Name)

@@ -24,10 +24,11 @@ import {
   Loader2,
   Power,
   AlertTriangle,
+  GitFork,
 } from 'lucide-react';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
-import { cleanServerDisk, getServerLocationShield, setServerLocationShield, LocationShieldStatus, controlServerPower } from '../utils/api';
+import { cleanServerDisk, getServerLocationShield, setServerLocationShield, LocationShieldStatus, controlServerPower, getServerRouteTest } from '../utils/api';
 
 interface ServerDrawerProps {
   isOpen: boolean;
@@ -36,6 +37,7 @@ interface ServerDrawerProps {
   onRefresh?: () => void;
   onOpenTTY: (item: ServerWithStats) => void;
   onCheckIPQuality?: (item: ServerWithStats) => void;
+  onTestRoute?: (item: ServerWithStats) => void;
   onCheckPortConnectivity?: (item: ServerWithStats) => void;
   onProbeXray?: (item: ServerWithStats) => void;
   onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'deploy' | 'agent' | 'system') => void;
@@ -57,6 +59,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   onRefresh,
   onOpenTTY,
   onCheckIPQuality,
+  onTestRoute,
   onCheckPortConnectivity,
   onProbeXray,
   onOpenLogs,
@@ -78,17 +81,29 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   const [powerLoading, setPowerLoading] = React.useState<'reboot' | 'shutdown' | null>(null);
   const [powerFeedback, setPowerFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
   const [powerConfirmAction, setPowerConfirmAction] = React.useState<'reboot' | 'shutdown' | null>(null);
+  const [routeSummary, setRouteSummary] = React.useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen && item?.server.id) {
       getServerLocationShield(item.server.id)
         .then(setShieldStatus)
         .catch(() => setShieldStatus(null));
+
+      getServerRouteTest(item.server.id)
+        .then((res: any) => {
+          if (res && res.overall_summary) {
+            setRouteSummary(res.overall_summary);
+          } else {
+            setRouteSummary(null);
+          }
+        })
+        .catch(() => setRouteSummary(null));
     } else {
       setShieldStatus(null);
       setShieldFeedback(null);
       setPowerFeedback(null);
       setPowerConfirmAction(null);
+      setRouteSummary(null);
     }
   }, [isOpen, item?.server.id]);
 
@@ -415,6 +430,38 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       {shieldFeedback.text}
                     </div>
                   )}
+                </div>
+
+                {/* China Route Test (9929, 4837, CN2 GIA, CMIN2) */}
+                <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-col space-y-2 hover:border-slate-300 dark:hover:border-slate-700 transition">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2.5 min-w-0 pr-2">
+                      <GitFork size={16} className="text-sky-500 dark:text-sky-400 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-slate-800 dark:text-white flex items-center space-x-1.5">
+                          <span>三网回程线路测试</span>
+                          {routeSummary && (
+                            <span className={`text-[10px] px-1.5 py-0.2 rounded border font-medium ${
+                              routeSummary.includes('9929') || routeSummary.includes('CN2') || routeSummary.includes('CMIN2')
+                                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                                : 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/60'
+                            }`}>
+                              {routeSummary}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          自动嗅探机器到电信、联通、移动的骨干线路（9929 / 4837 / CN2 等）
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => onTestRoute?.(item)}
+                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-sm flex items-center gap-1.5"
+                    >
+                      <span>{routeSummary ? '查看线路' : '测试线路'}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

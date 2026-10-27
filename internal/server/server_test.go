@@ -684,6 +684,95 @@ func TestQualityTestEndpoints(t *testing.T) {
 	}
 }
 
+func TestServerRouteTestEndpoint(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	handler := srv.Router()
+	token := srv.GenerateAuthToken("admin", time.Hour)
+
+	serverRecord := &model.Server{
+		ID:                     "srv-route-test",
+		Name:                   "Route-Test-VPS",
+		Host:                   "8.8.8.8",
+		SSHPort:                22,
+		AuthType:               model.AuthTypePassword,
+		SSHUser:                "root",
+		SSHCredentialEncrypted: nil,
+		NetworkType:            model.NetworkTypeIPv4Only,
+		Status:                 model.ServerStatusOnline,
+	}
+	_ = srv.serverRepo.Create(serverRecord)
+
+	// 1. GET before test -> {"tested": false}
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/servers/"+serverRecord.ID+"/route-test", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d", w.Code)
+	}
+	var getResp map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &getResp)
+	if getResp["tested"] != false {
+		t.Fatalf("expected tested=false, got %v", getResp["tested"])
+	}
+
+	// 2. POST when offline without credentials -> 400
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/servers/"+serverRecord.ID+"/route-test", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 Bad Request, got %d", w.Code)
+	}
+
+	// 3. Put mock result in routeCache and GET
+	cachedResult := &model.ServerRouteTestResult{
+		ServerID:       serverRecord.ID,
+		ServerName:     serverRecord.Name,
+		OverallSummary: "联通 9929 精品 / 电信 CN2 GIA",
+		CarrierSummaries: []model.CarrierRouteSummary{
+			{
+				Carrier:     model.RouteCarrierUnicom,
+				CarrierName: "中国联通",
+				LineCode:    "cu_9929",
+				LineName:    "联通 9929 精品",
+				IsPremium:   true,
+				AvgLatency:  18.5,
+			},
+		},
+		Results: []model.RouteTargetResult{
+			{
+				Carrier:     model.RouteCarrierUnicom,
+				CarrierName: "中国联通",
+				City:        "上海",
+				TargetIP:    "210.22.97.1",
+				LineCode:    "cu_9929",
+				LineName:    "联通 9929 精品",
+				IsPremium:   true,
+				LatencyMs:   18.5,
+				HopCount:    3,
+				Status:      "success",
+			},
+		},
+	}
+	srv.routeCache.Store(serverRecord.ID, cachedResult)
+
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/servers/"+serverRecord.ID+"/route-test", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d", w.Code)
+	}
+	var res map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &res)
+	if res["overall_summary"] != "联通 9929 精品 / 电信 CN2 GIA" {
+		t.Fatalf("unexpected cached route result: %v", res)
+	}
+}
+
 func TestConnectivityCheckEndpoints(t *testing.T) {
 	srv, cleanup := setupTestServer(t)
 	defer cleanup()

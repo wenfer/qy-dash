@@ -432,6 +432,148 @@ func indexOf(s, sub string) int {
 	return -1
 }
 
+func TestParseHTTPURI(t *testing.T) {
+	// 1. 带认证 http
+	raw1 := "http://user1:pass1@proxy.example.com:8080#测试HTTP"
+	n1, err := ParseURI(raw1)
+	if err != nil {
+		t.Fatalf("解析 HTTP 失败: %v", err)
+	}
+	if n1.Protocol != "http" || n1.Host != "proxy.example.com" || n1.Port != 8080 || n1.Name != "测试HTTP" {
+		t.Fatalf("HTTP 基础字段错误: %+v", n1)
+	}
+	if n1.Params["username"] != "user1" || n1.Params["password"] != "pass1" {
+		t.Fatalf("HTTP 认证字段错误: %+v", n1.Params)
+	}
+
+	// 2. 无认证 https
+	raw2 := "https://tls-proxy.example.com:8443?sni=sni.example.com&allowInsecure=1#测试HTTPS"
+	n2, err := ParseURI(raw2)
+	if err != nil {
+		t.Fatalf("解析 HTTPS 失败: %v", err)
+	}
+	if n2.Protocol != "http" || n2.Host != "tls-proxy.example.com" || n2.Port != 8443 || n2.Name != "测试HTTPS" {
+		t.Fatalf("HTTPS 基础字段错误: %+v", n2)
+	}
+	if n2.Params["security"] != "tls" || n2.Params["sni"] != "sni.example.com" || n2.Params["allowinsecure"] != "1" {
+		t.Fatalf("HTTPS 参数错误: %+v", n2.Params)
+	}
+
+	// 3. Clash YAML http
+	clashYAML := `
+proxies:
+  - name: "Clash HTTP Node"
+    type: http
+    server: clash-http.example.com
+    port: 3128
+    username: myuser
+    password: mypassword
+    tls: true
+    skip-cert-verify: true
+`
+	clashNodes, err := ParseContent(clashYAML)
+	if err != nil || len(clashNodes) != 1 {
+		t.Fatalf("解析 Clash HTTP 失败 (err=%v, len=%d)", err, len(clashNodes))
+	}
+	if clashNodes[0].Protocol != "http" || clashNodes[0].Params["username"] != "myuser" || clashNodes[0].Params["security"] != "tls" {
+		t.Fatalf("Clash HTTP 解析结果错误: %+v", clashNodes[0])
+	}
+
+	// 4. Sing-box JSON http
+	sbJSON := `{
+		"outbounds": [
+			{
+				"type": "http",
+				"tag": "Singbox HTTP Node",
+				"server": "sb-http.example.com",
+				"server_port": 8888,
+				"username": "sbuser",
+				"password": "sbpassword",
+				"tls": {
+					"enabled": true,
+					"server_name": "sb.example.com"
+				}
+			}
+		]
+	}`
+	sbNodes, err := ParseContent(sbJSON)
+	if err != nil || len(sbNodes) != 1 {
+		t.Fatalf("解析 Singbox HTTP 失败 (err=%v, len=%d)", err, len(sbNodes))
+	}
+	if sbNodes[0].Protocol != "http" || sbNodes[0].Params["username"] != "sbuser" || sbNodes[0].Params["security"] != "tls" {
+		t.Fatalf("Singbox HTTP 解析结果错误: %+v", sbNodes[0])
+	}
+}
+
+func TestParseAnyTLSAndSocksAndShadowsocks(t *testing.T) {
+	// 1. AnyTLS URI
+	anyURI := "anytls://mypassword@anytls.example.com:443?sni=anytls.example.com#测试AnyTLS"
+	anyNode, err := ParseURI(anyURI)
+	if err != nil {
+		t.Fatalf("解析 AnyTLS 失败: %v", err)
+	}
+	if anyNode.Protocol != "anytls" || anyNode.Params["password"] != "mypassword" || anyNode.Params["sni"] != "anytls.example.com" {
+		t.Fatalf("AnyTLS 解析错误: %+v", anyNode)
+	}
+
+	// 2. Socks5 URI
+	socksURI := "socks5://suser:spass@socks.example.com:1080#测试Socks5"
+	socksNode, err := ParseURI(socksURI)
+	if err != nil {
+		t.Fatalf("解析 Socks5 失败: %v", err)
+	}
+	if socksNode.Protocol != "socks5" || socksNode.Params["username"] != "suser" || socksNode.Params["password"] != "spass" {
+		t.Fatalf("Socks5 解析错误: %+v", socksNode)
+	}
+
+	// 3. Clash YAML (含 shadowsocks, anytls, socks5, tuic)
+	clashMulti := `
+proxies:
+  - name: "SS Node"
+    type: shadowsocks
+    server: ss.example.com
+    port: 8388
+    cipher: aes-128-gcm
+    password: sspw
+  - name: "AnyTLS Node"
+    type: anytls
+    server: any.example.com
+    port: 443
+    password: anypw
+    sni: any.example.com
+  - name: "Socks Node"
+    type: socks5
+    server: socks.example.com
+    port: 1080
+    username: skuser
+    password: skpass
+  - name: "TUIC Node"
+    type: tuic
+    server: tuic.example.com
+    port: 8443
+    uuid: tuic-uuid
+    password: tuic-pass
+    congestion-controller: bbr
+`
+	nodes, err := ParseContent(clashMulti)
+	if err != nil || len(nodes) != 4 {
+		t.Fatalf("解析 Clash 多协议失败 (err=%v, len=%d)", err, len(nodes))
+	}
+	// shadowsocks 规约到 ss
+	if nodes[0].Protocol != "ss" || nodes[0].Params["method"] != "aes-128-gcm" || nodes[0].Params["password"] != "sspw" {
+		t.Errorf("Clash shadowsocks 别名映射错误: %+v", nodes[0])
+	}
+	if nodes[1].Protocol != "anytls" || nodes[1].Params["password"] != "anypw" {
+		t.Errorf("Clash anytls 映射错误: %+v", nodes[1])
+	}
+	if nodes[2].Protocol != "socks" || nodes[2].Params["username"] != "skuser" {
+		t.Errorf("Clash socks5 映射错误: %+v", nodes[2])
+	}
+	if nodes[3].Protocol != "tuic" || nodes[3].Params["uuid"] != "tuic-uuid" || nodes[3].Params["congestion_control"] != "bbr" {
+		t.Errorf("Clash tuic 映射错误: %+v", nodes[3])
+	}
+}
+
 func base64Encode(s string) string {
 	return base64.StdEncoding.EncodeToString([]byte(s))
 }

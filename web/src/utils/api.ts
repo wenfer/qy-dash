@@ -8,6 +8,7 @@ import {
   SubProfile,
   SubscriptionOutput,
   SubOutputPreview,
+  ServerRouteTestResult,
 } from '../types';
 
 const TOKEN_KEY = 'qy_token';
@@ -227,6 +228,18 @@ export const runSongzhongInject = (
     { target_country: targetCountry },
     '执行送中洗白注入任务失败'
   );
+};
+
+/* ============================================================
+ * 线路测试 API (China Return Route Detection)
+ * ============================================================ */
+
+export const getServerRouteTest = (serverId: string): Promise<ServerRouteTestResult | { tested: false }> => {
+  return requestJson(`/api/v1/servers/${serverId}/route-test`, undefined, '获取线路测试结果失败');
+};
+
+export const runServerRouteTest = (serverId: string): Promise<ServerRouteTestResult> => {
+  return requestPostJson(`/api/v1/servers/${serverId}/route-test`, undefined, '执行线路测试失败');
 };
 
 /* ============================================================

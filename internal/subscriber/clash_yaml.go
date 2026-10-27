@@ -122,6 +122,9 @@ func writeClashProxy(w *yamlWriter, p clashProxy) {
 	w.kvString(4, "type", p.Type)
 	w.kvString(4, "server", p.Server)
 	w.kvInt(4, "port", p.Port)
+	if p.Username != "" {
+		w.kvString(4, "username", p.Username)
+	}
 	if p.Password != "" {
 		w.kvString(4, "password", p.Password)
 	}
@@ -179,6 +182,12 @@ func writeClashProxy(w *yamlWriter, p clashProxy) {
 	if p.GRPCOpts != nil && p.GRPCOpts.GRPCServiceName != "" {
 		w.key(4, "grpc-opts")
 		w.kvString(6, "grpc-service-name", p.GRPCOpts.GRPCServiceName)
+	}
+	if p.CongestionController != "" {
+		w.kvString(4, "congestion-controller", p.CongestionController)
+	}
+	if len(p.ALPN) > 0 {
+		writeStringList(w, 4, "alpn", p.ALPN)
 	}
 	if p.Plugin != "" {
 		w.kvString(4, "plugin", p.Plugin)

@@ -85,6 +85,86 @@ var expiredKeywords = []string{
 	"群", "TG", "Telegram", "客服", "工单", "优惠", "折扣", "剩余", "重置",
 }
 
+// CanonicalProtocol 将协议名称或别名规约到标准内部标识：
+//   - "shadowsocks" → "ss"
+//   - "socks5" → "socks"
+//   - "hy2" → "hysteria2"
+//   - "hy" → "hysteria"
+//   - "https" → "http"
+//   - "wg" → "wireguard"
+func CanonicalProtocol(p string) string {
+	p = strings.ToLower(strings.TrimSpace(p))
+	switch p {
+	case "shadowsocks":
+		return "ss"
+	case "socks5":
+		return "socks"
+	case "hy2":
+		return "hysteria2"
+	case "hy":
+		return "hysteria"
+	case "https":
+		return "http"
+	case "wg":
+		return "wireguard"
+	default:
+		return p
+	}
+}
+
+// matchProtocol 判断目标协议 proto 是否匹配白名单 whitelist（支持所有主流协议别名双向互通）。
+func matchProtocol(whitelist map[string]struct{}, proto string) bool {
+	if len(whitelist) == 0 {
+		return true
+	}
+	p := strings.ToLower(strings.TrimSpace(proto))
+	if _, ok := whitelist[p]; ok {
+		return true
+	}
+	canon := CanonicalProtocol(p)
+	if _, ok := whitelist[canon]; ok {
+		return true
+	}
+	switch canon {
+	case "ss":
+		if _, ok := whitelist["shadowsocks"]; ok {
+			return true
+		}
+		if _, ok := whitelist["ss"]; ok {
+			return true
+		}
+	case "socks":
+		if _, ok := whitelist["socks5"]; ok {
+			return true
+		}
+		if _, ok := whitelist["socks"]; ok {
+			return true
+		}
+	case "http":
+		if _, ok := whitelist["https"]; ok {
+			return true
+		}
+		if _, ok := whitelist["http"]; ok {
+			return true
+		}
+	case "hysteria2":
+		if _, ok := whitelist["hy2"]; ok {
+			return true
+		}
+		if _, ok := whitelist["hysteria2"]; ok {
+			return true
+		}
+	case "hysteria":
+		if _, ok := whitelist["hy"]; ok {
+			return true
+		}
+		if _, ok := whitelist["hysteria"]; ok {
+			return true
+		}
+	}
+	return false
+}
+
 func filterNodes(nodes []model.ProxyNode, rule *model.ConversionRule) []model.ProxyNode {
 	var protocols map[string]struct{}
 	if strings.TrimSpace(rule.Protocols) != "" {
@@ -101,10 +181,8 @@ func filterNodes(nodes []model.ProxyNode, rule *model.ConversionRule) []model.Pr
 	var out []model.ProxyNode
 	for _, n := range nodes {
 		// 1. 协议白名单
-		if protocols != nil {
-			if _, ok := protocols[strings.ToLower(n.Protocol)]; !ok {
-				continue
-			}
+		if protocols != nil && !matchProtocol(protocols, n.Protocol) {
+			continue
 		}
 		nameLower := strings.ToLower(n.Name)
 		// 2. Include 关键词：任一命中才保留

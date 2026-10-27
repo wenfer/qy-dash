@@ -160,7 +160,10 @@ func ParsePlainLines(content string) ([]model.ProxyNode, error) {
 
 // knownSchemes 已支持解析的协议 scheme 集合。
 var knownSchemes = map[string]struct{}{
-	"vless": {}, "vmess": {}, "trojan": {}, "ss": {}, "hysteria2": {}, "tuic": {}, "anytls": {},
+	"vless": {}, "vmess": {}, "trojan": {}, "ss": {}, "shadowsocks": {},
+	"socks": {}, "socks5": {}, "http": {}, "https": {},
+	"hysteria2": {}, "hysteria": {}, "tuic": {}, "anytls": {},
+	"wireguard": {},
 }
 
 func isKnownScheme(raw string) bool {
@@ -184,10 +187,16 @@ func ParseURI(raw string) (model.ProxyNode, error) {
 	switch scheme {
 	case "vless", "trojan", "hysteria2", "tuic", "anytls":
 		return parseUserinfoURI(scheme, rest, raw)
-	case "ss":
-		return parseSSURI(scheme, rest, raw)
+	case "ss", "shadowsocks":
+		return parseSSURI("ss", rest, raw)
 	case "vmess":
 		return parseVmessURI(rest, raw)
+	case "http", "https":
+		return parseHTTPURI(scheme, rest, raw)
+	case "socks", "socks5":
+		return parseSocksURI(scheme, rest, raw)
+	case "hysteria":
+		return parseHysteria1URI(scheme, rest, raw)
 	default:
 		return model.ProxyNode{}, fmt.Errorf("不支持的协议 %q", scheme)
 	}
@@ -258,9 +267,18 @@ func parseUserinfoURI(scheme, rest, raw string) (model.ProxyNode, error) {
 		node.Params["uuid"] = userinfo
 	case "trojan":
 		node.Params["password"] = userinfo
-	case "hysteria2", "tuic":
+	case "hysteria2":
 		node.Params["password"] = userinfo
-		node.Params["uuid"] = userinfo // tuic 也用 uuid 语义
+		node.Params["uuid"] = userinfo
+	case "tuic":
+		node.Params["password"] = userinfo
+		node.Params["uuid"] = userinfo
+		if colon := strings.Index(userinfo, ":"); colon >= 0 {
+			node.Params["uuid"] = userinfo[:colon]
+			node.Params["password"] = userinfo[colon+1:]
+		}
+	case "anytls":
+		node.Params["password"] = userinfo
 	}
 	for k, vs := range query {
 		if len(vs) > 0 {
@@ -347,6 +365,200 @@ func parseSSURI(scheme, rest, raw string) (model.ProxyNode, error) {
 				}
 			}
 		}
+	}
+	return node, nil
+}
+
+// parseHTTPURI 解析 http/https URI：
+//   - http://[user[:pass]@]host:port[?query][#name]
+//   - https://[user[:pass]@]host:port[?query][#name]
+func parseHTTPURI(scheme, rest, raw string) (model.ProxyNode, error) {
+	main, name := splitFragment(rest)
+
+	var queryStr string
+	if i := strings.Index(main, "?"); i >= 0 {
+		queryStr = main[i+1:]
+		main = main[:i]
+	}
+	query, _ := url.ParseQuery(queryStr)
+
+	// 去除可能携带的路径前缀（如 http://host:port/）
+	if i := strings.Index(main, "/"); i >= 0 {
+		main = main[:i]
+	}
+
+	var user, pass string
+	var hostPort string
+	if at := strings.LastIndex(main, "@"); at >= 0 {
+		userinfo := main[:at]
+		hostPort = main[at+1:]
+		if colon := strings.Index(userinfo, ":"); colon >= 0 {
+			user, _ = url.QueryUnescape(userinfo[:colon])
+			pass, _ = url.QueryUnescape(userinfo[colon+1:])
+		} else {
+			user, _ = url.QueryUnescape(userinfo)
+		}
+	} else {
+		hostPort = main
+	}
+
+	host, port, err := splitHostPort(hostPort)
+	if err != nil {
+		if !strings.Contains(hostPort, ":") && hostPort != "" {
+			host = normalizeHost(hostPort)
+			if scheme == "https" {
+				port = 443
+			} else {
+				port = 80
+			}
+		} else {
+			return model.ProxyNode{}, fmt.Errorf("解析 host:port 失败 (%q): %w", raw, err)
+		}
+	}
+
+	node := model.ProxyNode{
+		Protocol: "http",
+		Name:     name,
+		Host:     host,
+		Port:     port,
+		Params:   map[string]string{},
+		RawLink:  raw,
+	}
+
+	if user != "" {
+		node.Params["username"] = user
+	}
+	if pass != "" {
+		node.Params["password"] = pass
+	}
+	if scheme == "https" {
+		node.Params["security"] = "tls"
+	}
+
+	for k, vs := range query {
+		if len(vs) > 0 {
+			node.Params[strings.ToLower(k)] = vs[0]
+		}
+	}
+	return node, nil
+}
+
+// parseSocksURI 解析 socks/socks5 URI：
+//   - socks5://[user:pass@]host:port#name
+//   - socks://[user:pass@]host:port#name
+func parseSocksURI(scheme, rest, raw string) (model.ProxyNode, error) {
+	main, name := splitFragment(rest)
+
+	var queryStr string
+	if i := strings.Index(main, "?"); i >= 0 {
+		queryStr = main[i+1:]
+		main = main[:i]
+	}
+	query, _ := url.ParseQuery(queryStr)
+
+	if i := strings.Index(main, "/"); i >= 0 {
+		main = main[:i]
+	}
+
+	var user, pass string
+	var hostPort string
+	if at := strings.LastIndex(main, "@"); at >= 0 {
+		userinfo := main[:at]
+		hostPort = main[at+1:]
+		if colon := strings.Index(userinfo, ":"); colon >= 0 {
+			user, _ = url.QueryUnescape(userinfo[:colon])
+			pass, _ = url.QueryUnescape(userinfo[colon+1:])
+		} else {
+			user, _ = url.QueryUnescape(userinfo)
+		}
+	} else {
+		hostPort = main
+	}
+
+	host, port, err := splitHostPort(hostPort)
+	if err != nil {
+		if !strings.Contains(hostPort, ":") && hostPort != "" {
+			host = normalizeHost(hostPort)
+			port = 1080
+		} else {
+			return model.ProxyNode{}, fmt.Errorf("解析 host:port 失败 (%q): %w", raw, err)
+		}
+	}
+
+	node := model.ProxyNode{
+		Protocol: "socks5",
+		Name:     name,
+		Host:     host,
+		Port:     port,
+		Params:   map[string]string{},
+		RawLink:  raw,
+	}
+
+	if user != "" {
+		node.Params["username"] = user
+	}
+	if pass != "" {
+		node.Params["password"] = pass
+	}
+
+	for k, vs := range query {
+		if len(vs) > 0 {
+			node.Params[strings.ToLower(k)] = vs[0]
+		}
+	}
+	return node, nil
+}
+
+// parseHysteria1URI 解析 hysteria://host:port?auth=...&protocol=udp#name
+func parseHysteria1URI(scheme, rest, raw string) (model.ProxyNode, error) {
+	main, name := splitFragment(rest)
+
+	var queryStr string
+	if i := strings.Index(main, "?"); i >= 0 {
+		queryStr = main[i+1:]
+		main = main[:i]
+	}
+	query, _ := url.ParseQuery(queryStr)
+
+	if i := strings.Index(main, "/"); i >= 0 {
+		main = main[:i]
+	}
+
+	var userinfo, hostPort string
+	if at := strings.LastIndex(main, "@"); at >= 0 {
+		userinfo = main[:at]
+		hostPort = main[at+1:]
+	} else {
+		hostPort = main
+	}
+
+	host, port, err := splitHostPort(hostPort)
+	if err != nil {
+		return model.ProxyNode{}, fmt.Errorf("解析 host:port 失败 (%q): %w", raw, err)
+	}
+
+	node := model.ProxyNode{
+		Protocol: "hysteria",
+		Name:     name,
+		Host:     host,
+		Port:     port,
+		Params:   map[string]string{},
+		RawLink:  raw,
+	}
+
+	if userinfo != "" {
+		node.Params["password"] = userinfo
+	}
+	for k, vs := range query {
+		if len(vs) > 0 {
+			node.Params[strings.ToLower(k)] = vs[0]
+		}
+	}
+	if pw, ok := node.Params["auth"]; ok && node.Params["password"] == "" {
+		node.Params["password"] = pw
+	}
+	if pw, ok := node.Params["auth_str"]; ok && node.Params["password"] == "" {
+		node.Params["password"] = pw
 	}
 	return node, nil
 }
@@ -463,8 +675,9 @@ func clashProxyToNode(p map[string]any) (model.ProxyNode, error) {
 		return model.ProxyNode{}, fmt.Errorf("clash proxy 缺少必要字段")
 	}
 
+	proto := CanonicalProtocol(typ)
 	node := model.ProxyNode{
-		Protocol: strings.ToLower(typ),
+		Protocol: proto,
 		Name:     name,
 		Host:     normalizeHost(server),
 		Port:     port,
@@ -472,19 +685,43 @@ func clashProxyToNode(p map[string]any) (model.ProxyNode, error) {
 	}
 	setStr(p, "uuid", &node, "uuid")
 	setStr(p, "password", &node, "password")
+	setStr(p, "username", &node, "username")
+	if node.Params["username"] == "" {
+		setStr(p, "user", &node, "username")
+	}
+	if node.Params["password"] == "" {
+		setStr(p, "auth-str", &node, "password")
+		setStr(p, "auth_str", &node, "password")
+		setStr(p, "token", &node, "password")
+	}
 	// Clash 的 cipher 字段在两种协议下语义不同：
 	//   ss    → method（加密算法，aes-256-gcm 等）
 	//   vmess → scy   （vmess 专用加密方式，auto / aes-128-gcm 等）
 	switch node.Protocol {
-	case "ss":
+	case "ss", "shadowsocks":
 		setStr(p, "cipher", &node, "method")
 	case "vmess":
 		setStr(p, "cipher", &node, "scy")
 	}
 	setStr(p, "flow", &node, "flow")
 	setStr(p, "servername", &node, "sni")
+	if node.Params["sni"] == "" {
+		setStr(p, "sni", &node, "sni")
+	}
 	setStr(p, "client-fingerprint", &node, "fp")
 	setStr(p, "skip-cert-verify", &node, "allow_insecure")
+	setStr(p, "congestion-controller", &node, "congestion_control")
+	if alpn, ok := p["alpn"].([]any); ok && len(alpn) > 0 {
+		var alpnList []string
+		for _, a := range alpn {
+			if s, ok := a.(string); ok && s != "" {
+				alpnList = append(alpnList, s)
+			}
+		}
+		if len(alpnList) > 0 {
+			node.Params["alpn"] = strings.Join(alpnList, ",")
+		}
+	}
 
 	if network, ok := p["network"].(string); ok && network != "" {
 		node.Params["type"] = strings.ToLower(network)
@@ -557,8 +794,9 @@ func singboxOutboundToNode(ob map[string]any) (model.ProxyNode, error) {
 		return model.ProxyNode{}, fmt.Errorf("sing-box outbound 缺少必要字段")
 	}
 
+	proto := CanonicalProtocol(typ)
 	node := model.ProxyNode{
-		Protocol: strings.ToLower(typ),
+		Protocol: proto,
 		Host:     normalizeHost(server),
 		Port:     port,
 		Params:   map[string]string{},
@@ -568,6 +806,11 @@ func singboxOutboundToNode(ob map[string]any) (model.ProxyNode, error) {
 	}
 
 	// 用户/密码字段：优先平铺形态（sing-box 1.5+），回退 settings 嵌套（旧格式）
+	if u, ok := ob["username"].(string); ok && u != "" {
+		node.Params["username"] = u
+	} else if u, ok := ob["user"].(string); ok && u != "" {
+		node.Params["username"] = u
+	}
 	if uuid, ok := ob["uuid"].(string); ok && uuid != "" {
 		node.Params["uuid"] = uuid
 	}
@@ -576,6 +819,8 @@ func singboxOutboundToNode(ob map[string]any) (model.ProxyNode, error) {
 	}
 	if pw, ok := ob["password"].(string); ok && pw != "" {
 		node.Params["password"] = pw
+	} else if authStr, ok := ob["auth_str"].(string); ok && authStr != "" {
+		node.Params["password"] = authStr
 	}
 	if method, ok := ob["method"].(string); ok && method != "" {
 		// sing-box 的 method 字段同样因协议而异：shadowsocks 用 method，
@@ -585,6 +830,9 @@ func singboxOutboundToNode(ob map[string]any) (model.ProxyNode, error) {
 		} else {
 			node.Params["method"] = method
 		}
+	}
+	if cc, ok := ob["congestion_control"].(string); ok && cc != "" {
+		node.Params["congestion_control"] = cc
 	}
 
 	if settings, ok := ob["settings"].(map[string]any); ok {
@@ -603,7 +851,12 @@ func singboxOutboundToNode(ob map[string]any) (model.ProxyNode, error) {
 				}
 			}
 		}
-		// trojan/ss/hysteria2 等平铺字段（平铺形态未提供时才用 settings 值）
+		// trojan/ss/hysteria2/http 等平铺字段（平铺形态未提供时才用 settings 值）
+		if u, ok := settings["username"].(string); ok && u != "" && node.Params["username"] == "" {
+			node.Params["username"] = u
+		} else if u, ok := settings["user"].(string); ok && u != "" && node.Params["username"] == "" {
+			node.Params["username"] = u
+		}
 		if pw, ok := settings["password"].(string); ok && pw != "" && node.Params["password"] == "" {
 			node.Params["password"] = pw
 		}

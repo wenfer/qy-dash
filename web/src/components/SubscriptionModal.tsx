@@ -567,6 +567,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                     key={output.id}
                     output={output}
                     profiles={profiles}
+                    sources={sources}
                     onEdit={(o) => {
                       setEditingOutput(o);
                       setOutputFormOpen(true);

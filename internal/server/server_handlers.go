@@ -83,6 +83,12 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Route: GET & POST /api/v1/servers/:id/route-test
+	if len(parts) >= 2 && parts[1] == "route-test" {
+		s.handleRouteTest(w, r, serverID)
+		return
+	}
+
 	// Route: POST /api/v1/servers/:id/connectivity-check
 	if len(parts) >= 2 && parts[1] == "connectivity-check" {
 		s.handleServerConnectivityCheck(w, r, serverID)

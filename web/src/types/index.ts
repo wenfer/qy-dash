@@ -417,6 +417,15 @@ export interface SubSourcePreview {
   truncated?: boolean;
 }
 
+export interface SubOutputSourceStatus {
+  id: string;
+  name: string;
+  type?: string;
+  node_count?: number;
+  status: 'ok' | 'cached_fallback' | 'error' | 'disabled' | 'not_found';
+  error?: string;
+}
+
 /** POST /api/v1/subscriptions/outputs/:id/preview 响应 */
 export interface SubOutputPreview {
   ok: boolean;
@@ -425,8 +434,58 @@ export interface SubOutputPreview {
   elapsed_ms: number;
   protocol_breakdown: Record<string, number>;
   nodes: SubPreviewNode[];
+  /** 输出订阅所引用的每个订阅源的抓取状态与并入节点数 */
+  source_breakdown?: SubOutputSourceStatus[];
   skipped?: number;
   /** 转换期告警：渲染期调和与自定义脚本阶段（超时/抛错/返回非法/console 输出） */
   warnings?: string[];
   error?: string;
+}
+
+/* ============================================================
+ * 线路测试 (China Return Route Detection)
+ * ============================================================ */
+
+export type RouteCarrier = 'telecom' | 'unicom' | 'mobile';
+
+export interface RouteHop {
+  hop: number;
+  ip: string;
+  hostname?: string;
+  asn?: string;
+  isp?: string;
+  latency_ms: number;
+}
+
+export interface RouteTargetResult {
+  carrier: RouteCarrier;
+  carrier_name: string;
+  city: string;
+  target_ip: string;
+  line_code: string;
+  line_name: string;
+  is_premium: boolean;
+  latency_ms: number;
+  hop_count: number;
+  hops?: RouteHop[];
+  status: 'success' | 'timeout' | 'error';
+  error?: string;
+}
+
+export interface CarrierRouteSummary {
+  carrier: RouteCarrier;
+  carrier_name: string;
+  line_code: string;
+  line_name: string;
+  is_premium: boolean;
+  avg_latency: number;
+}
+
+export interface ServerRouteTestResult {
+  server_id: string;
+  server_name?: string;
+  tested_at: string;
+  overall_summary: string;
+  carrier_summaries: CarrierRouteSummary[];
+  results: RouteTargetResult[];
 }

@@ -9,6 +9,7 @@ import { CloudflareModal } from './CloudflareModal';
 import { LoginModal } from './LoginModal';
 import { XrayConfigModal } from './XrayConfigModal';
 import { IPQualityModal } from './IPQualityModal';
+import { RouteTestModal } from './RouteTestModal';
 import { PortCheckModal } from './PortCheckModal';
 import { SubscriptionModal } from './SubscriptionModal';
 import { XrayProbeModal } from './XrayProbeModal';
@@ -135,6 +136,13 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         serverItem={modals.ipQualityItem}
       />
 
+      {/* China Return Route Detection */}
+      <RouteTestModal
+        isOpen={modals.routeTestModalOpen}
+        onClose={modals.closeRouteTestModal}
+        serverItem={modals.routeTestItem}
+      />
+
       {/* TCP Port Connectivity Check */}
       <PortCheckModal
         isOpen={modals.portCheckModalOpen}
@@ -180,6 +188,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         onRefresh={fetchAllData}
         onOpenTTY={modals.openTerminalModal}
         onCheckIPQuality={modals.openIpQualityModal}
+        onTestRoute={modals.openRouteTestModal}
         onCheckPortConnectivity={modals.openPortCheckModal}
         onProbeXray={modals.openProbeModal}
         onDeploy={modals.openDeployModal}

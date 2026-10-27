@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -811,5 +812,120 @@ func TestLoadRulesOrderAndDangling(t *testing.T) {
 	empty, err := f.mgr.loadRules(nil)
 	if err != nil || empty != nil {
 		t.Fatalf("空规则列表应返回 nil, nil: %v %+v", err, empty)
+	}
+}
+
+func TestOutputPreviewSourceFailureVisibilityAndDiagnostics(t *testing.T) {
+	f := newMgrFixture(t)
+
+	// 1. Healthy upstream server
+	goodSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(b64Sub("vless://u1@good.example.com:443#GoodNode")))
+	}))
+	defer goodSrv.Close()
+
+	// 2. Failing upstream server (returns 502)
+	badSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+		w.Write([]byte("502 Bad Gateway from upstream CDN"))
+	}))
+	defer badSrv.Close()
+
+	goodSrc := f.seedRemoteSource(t, "正常机场", goodSrv.URL, 1)
+	badSrc := f.seedRemoteSource(t, "故障机场", badSrv.URL, 2)
+
+	out := &model.SubscriptionOutput{
+		Name:        "聚合订阅",
+		Token:       "tok_multi_diag",
+		Format:      model.OutputFormatV2ray,
+		SourceIDs:   []string{goodSrc.ID, badSrc.ID},
+		CacheTTLSec: 300,
+		Enabled:     true,
+	}
+	if err := f.outputRepo.Create(out); err != nil {
+		t.Fatalf("创建输出失败: %v", err)
+	}
+
+	// 运行预览
+	pv := f.mgr.PreviewOutput(context.Background(), out.ID, "")
+	if !pv.OK {
+		t.Fatalf("单源故障不应导致整体预览失败: %s", pv.Error)
+	}
+
+	// 校验 SourceBreakdown
+	if len(pv.SourceBreakdown) != 2 {
+		t.Fatalf("SourceBreakdown 应有 2 个条目, got %d", len(pv.SourceBreakdown))
+	}
+
+	var foundGood, foundBad *model.OutputSourceStatus
+	for i := range pv.SourceBreakdown {
+		sb := &pv.SourceBreakdown[i]
+		if sb.ID == goodSrc.ID {
+			foundGood = sb
+		}
+		if sb.ID == badSrc.ID {
+			foundBad = sb
+		}
+	}
+
+	if foundGood == nil || foundGood.Status != "ok" || foundGood.NodeCount != 1 {
+		t.Fatalf("正常源状态不符合预期: %+v", foundGood)
+	}
+
+	if foundBad == nil || foundBad.Status != "error" || foundBad.NodeCount != 0 {
+		t.Fatalf("故障源状态不符合预期: %+v", foundBad)
+	}
+	if !strings.Contains(foundBad.Error, "502") {
+		t.Fatalf("故障源错误信息应包含 502, got %q", foundBad.Error)
+	}
+
+	// 校验 Warnings 告警回显
+	var hasBadWarning bool
+	for _, w := range pv.Warnings {
+		if strings.Contains(w, "故障机场") && strings.Contains(w, "502") {
+			hasBadWarning = true
+			break
+		}
+	}
+	if !hasBadWarning {
+		t.Fatalf("Warnings 列表中应明确记录故障机场失败原因, warnings: %+v", pv.Warnings)
+	}
+
+	// 校验数据库中订阅源状态同步回写（让用户在源列表中也能看到原因）
+	reloadedBad, err := f.sourceRepo.GetByID(badSrc.ID)
+	if err != nil || reloadedBad == nil {
+		t.Fatalf("读取订阅源失败: %v", err)
+	}
+	if reloadedBad.LastStatus != model.SubStatusError || reloadedBad.LastError == "" {
+		t.Fatalf("数据库中的源状态应同步回写为 error, got status=%q, error=%q", reloadedBad.LastStatus, reloadedBad.LastError)
+	}
+
+	// 3. 测试缓存降级能力：当故障源已有本地缓存时，不应丢弃节点，而应降级使用缓存并告警
+	mockCachedNode := model.ProxyNode{
+		Protocol: "vless",
+		Name:     "历史缓存节点",
+		Host:     "cached.example.com",
+		Port:     443,
+	}
+	_ = f.sourceRepo.SaveSourceNodes(badSrc.ID, []model.ProxyNode{mockCachedNode})
+
+	pvCached := f.mgr.PreviewOutput(context.Background(), out.ID, "")
+	if !pvCached.OK {
+		t.Fatalf("降级预览失败: %s", pvCached.Error)
+	}
+	// 此时应包含正常源 1 个 + 故障源降级缓存 1 个 = 2 个节点！
+	if pvCached.NodeCount != 2 {
+		t.Fatalf("降级使用缓存后总节点数应为 2, got %d", pvCached.NodeCount)
+	}
+
+	var foundBadCached *model.OutputSourceStatus
+	for i := range pvCached.SourceBreakdown {
+		if pvCached.SourceBreakdown[i].ID == badSrc.ID {
+			foundBadCached = &pvCached.SourceBreakdown[i]
+			break
+		}
+	}
+	if foundBadCached == nil || foundBadCached.Status != "cached_fallback" || foundBadCached.NodeCount != 1 {
+		t.Fatalf("降级状态应为 cached_fallback, got %+v", foundBadCached)
 	}
 }
