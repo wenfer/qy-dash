@@ -202,6 +202,21 @@ func migrateSchema(db *sql.DB) error {
 		created_at     DATETIME DEFAULT CURRENT_TIMESTAMP,
 		updated_at     DATETIME DEFAULT CURRENT_TIMESTAMP
 	);
+
+	-- 订阅源节点缓存（包含外部机场与自建节点，定时异步更新，请求直接命中）
+	CREATE TABLE IF NOT EXISTS sub_source_nodes (
+		source_id   TEXT PRIMARY KEY,
+		nodes_json  TEXT NOT NULL,
+		updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
+
+	-- 节点送中检测结果缓存（后台异步探测打标，订阅构建 O(1) 过滤）
+	CREATE TABLE IF NOT EXISTS sub_songzhong_status (
+		node_key     TEXT PRIMARY KEY,
+		is_songzhong INTEGER NOT NULL DEFAULT 0,
+		reason       TEXT DEFAULT '',
+		checked_at   DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
 	`
 	_, err := db.Exec(schema)
 	if err != nil {

@@ -151,6 +151,7 @@ export interface GroupTemplate {
   url?: string;
   filter?: string;
   includes?: string[];
+  exclude_songzhong?: boolean;
   interval?: number;
   tolerance?: number;
   desc: string;
@@ -163,9 +164,10 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     type: 'url-test',
     url: 'https://chatgpt.com/cdn-cgi/trace',
     filter: '(?i)美|US|United States|日本|JP|Singapore|SG|狮城',
+    exclude_songzhong: true,
     interval: 300,
     tolerance: 50,
-    desc: '网站专测：针对 ChatGPT 测活，自动优选美/日/新等支持 AI 的节点',
+    desc: '网站专测：针对 ChatGPT 测活，自动过滤送中并优选美/日/新等支持 AI 的节点',
     category: 'website',
   },
   {
@@ -173,9 +175,10 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     type: 'url-test',
     url: 'https://www.youtube.com/generate_204',
     filter: '(?i)香港|HK|日本|JP|美|US|新加坡|SG|台湾|TW',
+    exclude_songzhong: true,
     interval: 300,
     tolerance: 50,
-    desc: '网站专测：针对 YouTube 测速，自动优选最高速流媒体节点',
+    desc: '网站专测：针对 YouTube 测速，自动过滤送中并优选最高速流媒体节点',
     category: 'website',
   },
   {
@@ -203,9 +206,10 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     type: 'url-test',
     url: 'https://www.google.com/generate_204',
     filter: '',
+    exclude_songzhong: true,
     interval: 300,
     tolerance: 50,
-    desc: '全节点针对 Google 搜索测速',
+    desc: '全节点针对 Google 搜索测速，自动过滤被标记为中国大陆的送中节点',
     category: 'website',
   },
   {

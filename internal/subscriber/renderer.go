@@ -311,6 +311,7 @@ type clashProxy struct {
 	GRPCOpts          *clashGRPCOpts
 	Plugin            string
 	PluginOpts        map[string]any
+	IsSongzhong       bool
 }
 
 type clashReality struct {
@@ -468,10 +469,11 @@ func nodeToClashProxy(n model.ProxyNode) (clashProxy, bool) {
 		name = fmt.Sprintf("%s %s:%d", n.Protocol, n.Host, n.Port)
 	}
 	p := clashProxy{
-		Name:   name,
-		Server: n.Host,
-		Port:   n.Port,
-		UDP:    true,
+		Name:        name,
+		Server:      n.Host,
+		Port:        n.Port,
+		UDP:         true,
+		IsSongzhong: n.IsSongzhong,
 	}
 
 	switch strings.ToLower(n.Protocol) {
@@ -600,6 +602,8 @@ type sbOutbound struct {
 	Interval   string       `json:"interval,omitempty"`
 	// urltest 的容差（毫秒）：与 Clash 的 tolerance 同义
 	Tolerance int `json:"tolerance,omitempty"`
+	// 送中标记（仅内部筛选使用，不序列化）
+	IsSongzhong bool `json:"-"`
 }
 
 type sbTLS struct {
@@ -655,9 +659,10 @@ func nodeToSingboxOutbound(n model.ProxyNode) (sbOutbound, bool) {
 		tag = fmt.Sprintf("%s %s:%d", n.Protocol, n.Host, n.Port)
 	}
 	ob := sbOutbound{
-		Tag:        tag,
-		Server:     n.Host,
-		ServerPort: n.Port,
+		Tag:         tag,
+		Server:      n.Host,
+		ServerPort:  n.Port,
+		IsSongzhong: n.IsSongzhong,
 	}
 
 	switch strings.ToLower(n.Protocol) {

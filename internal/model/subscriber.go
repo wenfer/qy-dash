@@ -214,6 +214,9 @@ type ProxyGroupDef struct {
 	// Regions 地区码白名单（HK/TW/JP…），空=不限
 	Regions []string `json:"regions,omitempty"`
 
+	// ExcludeSongzhong 是否排除送中节点（被 Google / YouTube 识别为中国大陆的节点）
+	ExcludeSongzhong bool `json:"exclude_songzhong,omitempty"`
+
 	// Includes 显式纳入的成员：别的组名，或内置策略 DIRECT / REJECT。
 	// 排在选择器筛出的节点之前——Clash 默认选中策略组首项，顺序即默认出口。
 	Includes []string `json:"includes,omitempty"`
@@ -291,6 +294,18 @@ type ProxyNode struct {
 	SourceID    string `json:"source_id,omitempty"`
 	SourceName  string `json:"source_name,omitempty"`
 	SourceOrder int    `json:"source_order,omitempty"`
+
+	// 送中判定状态（由后台任务异步检测打标）
+	IsSongzhong     bool   `json:"is_songzhong,omitempty"`
+	SongzhongReason string `json:"songzhong_reason,omitempty"`
+}
+
+// SubSongzhongStatus 记录单节点的送中检测结果缓存
+type SubSongzhongStatus struct {
+	NodeKey     string    `json:"node_key"`     // 节点唯一键 (host:port 或 host)
+	IsSongzhong bool      `json:"is_songzhong"` // 是否送中
+	Reason      string    `json:"reason"`       // 送中或正常原因
+	CheckedAt   time.Time `json:"checked_at"`   // 上次检测时间
 }
 
 // ---- 预览结果 ----

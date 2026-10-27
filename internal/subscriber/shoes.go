@@ -35,6 +35,7 @@ type shoesNode struct {
 	BaseProtocol string
 	Address      string
 	Protocol     map[string]any
+	IsSongzhong  bool
 }
 
 type shoesGroup struct {
@@ -856,6 +857,7 @@ func renderShoesWithProfile(nodes []model.ProxyNode, profile *RenderProfile) (*R
 			skipped++
 			continue
 		}
+		sn.IsSongzhong = n.IsSongzhong
 		shoesNodes = append(shoesNodes, *sn)
 	}
 

@@ -217,6 +217,8 @@ func (r *SubscriptionSourceRepo) Delete(id string) error {
 		return fmt.Errorf("删除订阅源失败: %w", err)
 	}
 
+	_, _ = tx.Exec("DELETE FROM sub_source_nodes WHERE source_id = ?", id)
+
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("提交删除订阅源事务失败: %w", err)
 	}
@@ -256,6 +258,129 @@ func (r *SubscriptionSourceRepo) decorateURL(s *model.SubscriptionSource) {
 		}
 	}
 	s.URLMasked = maskURL(s.URLPlain)
+}
+
+// SaveSourceNodes 缓存某个订阅源解析出的节点列表（包含外部机场与自建节点）
+func (r *SubscriptionSourceRepo) SaveSourceNodes(sourceID string, nodes []model.ProxyNode) error {
+	if r == nil || r.db == nil {
+		return nil
+	}
+	data, err := json.Marshal(nodes)
+	if err != nil {
+		return fmt.Errorf("序列化节点列表失败: %w", err)
+	}
+	query := `
+	INSERT INTO sub_source_nodes (source_id, nodes_json, updated_at)
+	VALUES (?, ?, ?)
+	ON CONFLICT(source_id) DO UPDATE SET
+		nodes_json = excluded.nodes_json,
+		updated_at = excluded.updated_at
+	`
+	_, err = r.db.Exec(query, sourceID, string(data), time.Now().UTC())
+	if err != nil {
+		return fmt.Errorf("写入订阅源节点缓存失败: %w", err)
+	}
+	return nil
+}
+
+// GetSourceNodes 读取某个订阅源缓存的节点列表
+func (r *SubscriptionSourceRepo) GetSourceNodes(sourceID string) ([]model.ProxyNode, error) {
+	if r == nil || r.db == nil {
+		return nil, nil
+	}
+	var raw string
+	err := r.db.QueryRow("SELECT nodes_json FROM sub_source_nodes WHERE source_id = ?", sourceID).Scan(&raw)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("读取订阅源节点缓存失败: %w", err)
+	}
+	var nodes []model.ProxyNode
+	if err := json.Unmarshal([]byte(raw), &nodes); err != nil {
+		return nil, fmt.Errorf("反序列化缓存节点失败: %w", err)
+	}
+	return nodes, nil
+}
+
+// DeleteSourceNodes 删除某个源的节点缓存
+func (r *SubscriptionSourceRepo) DeleteSourceNodes(sourceID string) error {
+	if r == nil || r.db == nil {
+		return nil
+	}
+	_, err := r.db.Exec("DELETE FROM sub_source_nodes WHERE source_id = ?", sourceID)
+	return err
+}
+
+// SaveSongzhongStatus 保存节点的送中检测结果
+func (r *SubscriptionSourceRepo) SaveSongzhongStatus(status *model.SubSongzhongStatus) error {
+	if r == nil || r.db == nil || status == nil || status.NodeKey == "" {
+		return nil
+	}
+	query := `
+	INSERT INTO sub_songzhong_status (node_key, is_songzhong, reason, checked_at)
+	VALUES (?, ?, ?, ?)
+	ON CONFLICT(node_key) DO UPDATE SET
+		is_songzhong = excluded.is_songzhong,
+		reason = excluded.reason,
+		checked_at = excluded.checked_at
+	`
+	isSongzhongInt := 0
+	if status.IsSongzhong {
+		isSongzhongInt = 1
+	}
+	checkedAt := status.CheckedAt
+	if checkedAt.IsZero() {
+		checkedAt = time.Now().UTC()
+	}
+	_, err := r.db.Exec(query, status.NodeKey, isSongzhongInt, status.Reason, checkedAt)
+	if err != nil {
+		return fmt.Errorf("写入节点送中状态缓存失败: %w", err)
+	}
+	return nil
+}
+
+// GetSongzhongStatus 获取单节点的送中状态
+func (r *SubscriptionSourceRepo) GetSongzhongStatus(nodeKey string) (*model.SubSongzhongStatus, error) {
+	if r == nil || r.db == nil {
+		return nil, nil
+	}
+	var s model.SubSongzhongStatus
+	var isSongzhongInt int
+	err := r.db.QueryRow("SELECT node_key, is_songzhong, reason, checked_at FROM sub_songzhong_status WHERE node_key = ?", nodeKey).
+		Scan(&s.NodeKey, &isSongzhongInt, &s.Reason, &s.CheckedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	s.IsSongzhong = (isSongzhongInt == 1)
+	return &s, nil
+}
+
+// GetAllSongzhongStatus 读取所有已缓存的送中检测结果
+func (r *SubscriptionSourceRepo) GetAllSongzhongStatus() (map[string]*model.SubSongzhongStatus, error) {
+	if r == nil || r.db == nil {
+		return make(map[string]*model.SubSongzhongStatus), nil
+	}
+	rows, err := r.db.Query("SELECT node_key, is_songzhong, reason, checked_at FROM sub_songzhong_status")
+	if err != nil {
+		return nil, fmt.Errorf("查询所有节点送中状态失败: %w", err)
+	}
+	defer rows.Close()
+
+	res := make(map[string]*model.SubSongzhongStatus)
+	for rows.Next() {
+		var s model.SubSongzhongStatus
+		var isSongzhongInt int
+		if err := rows.Scan(&s.NodeKey, &isSongzhongInt, &s.Reason, &s.CheckedAt); err != nil {
+			return nil, err
+		}
+		s.IsSongzhong = (isSongzhongInt == 1)
+		res[s.NodeKey] = &s
+	}
+	return res, rows.Err()
 }
 
 // maskURL 将 URL 脱敏为 https://sub.example.com/**** 形式。

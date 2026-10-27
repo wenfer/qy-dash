@@ -356,6 +356,8 @@ export interface ProxyGroupDef {
   protocols?: string[];
   /** 地区码白名单，如 ['HK','JP'] */
   regions?: string[];
+  /** 排除送中节点（被 Google / YouTube 识别为中国大陆的受限节点） */
+  exclude_songzhong?: boolean;
   /** 测速地址（url-test / fallback / load-balance 必填） */
   url?: string;
   interval?: number;

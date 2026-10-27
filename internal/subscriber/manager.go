@@ -92,7 +92,14 @@ type Manager struct {
 	cacheRepo   *store.SubCacheRepo
 	nodeRepo    *store.NodeRepository
 	profileRepo *store.SubProfileRepo
+	serverRepo  *store.ServerRepository
 	fetcher     *Fetcher
+
+	// serverQualityGetter 运行时获取服务器 IP 质量检测结果
+	serverQualityGetter func(serverID string, host string) *model.IPQualityResult
+
+	// songzhongMap 内存送中判定状态映射（nodeKey -> *model.SubSongzhongStatus）
+	songzhongMap sync.Map
 
 	// interval 扫描周期
 	interval time.Duration
@@ -121,7 +128,7 @@ func NewManager(
 	nodeRepo *store.NodeRepository,
 	profileRepo *store.SubProfileRepo,
 ) *Manager {
-	return &Manager{
+	m := &Manager{
 		sourceRepo:     sourceRepo,
 		ruleRepo:       ruleRepo,
 		outputRepo:     outputRepo,
@@ -135,6 +142,22 @@ func NewManager(
 		hits:           newHitCounter(),
 		stopChan:       make(chan struct{}),
 	}
+	m.initSongzhongCache()
+	return m
+}
+
+// SetServerRepo 注入服务器仓库引用，供自建节点送中判定关联
+func (m *Manager) SetServerRepo(repo *store.ServerRepository) {
+	m.mu.Lock()
+	m.serverRepo = repo
+	m.mu.Unlock()
+}
+
+// SetServerQualityGetter 注入服务器 IP 质量检测结果获取函数
+func (m *Manager) SetServerQualityGetter(fn func(serverID string, host string) *model.IPQualityResult) {
+	m.mu.Lock()
+	m.serverQualityGetter = fn
+	m.mu.Unlock()
 }
 
 // loadProfile 按输出绑定加载整形方案，并编译成渲染期形态。
@@ -261,7 +284,7 @@ func (m *Manager) outputLock(id string) *sync.Mutex {
 
 // ---- 取源调度 ----
 
-// Sweep 刷新所有「到期需刷新」的启用中源。
+// Sweep 刷新所有「到期需刷新」的启用中源，并更新自建节点缓存与送中状态。
 func (m *Manager) Sweep(ctx context.Context) error {
 	sources, err := m.sourceRepo.ListEnabled()
 	if err != nil {
@@ -276,6 +299,14 @@ func (m *Manager) Sweep(ctx context.Context) error {
 			log.Printf("[订阅转换] 刷新源 %s 失败: %v", s.Name, err)
 		}
 	}
+
+	// 周期同步自建节点缓存
+	if _, err := m.loadBuiltinNodes(); err != nil {
+		log.Printf("[订阅转换] 周期同步自建节点失败: %v", err)
+	}
+
+	// 异步扫描需要巡检送中状态的节点
+	go m.sweepSongzhongCheck(ctx)
 	return nil
 }
 
@@ -330,6 +361,8 @@ func (m *Manager) RefreshSource(ctx context.Context, sourceID string) error {
 		src.LastError = ""
 		src.NodeCount = len(nodes)
 		src.ContentHash = hashNodes(nodes)
+		_ = m.sourceRepo.SaveSourceNodes(src.ID, nodes)
+		go m.DetectSongzhongForNodes(nodes)
 		if err := m.sourceRepo.UpdateFetchStatus(src); err != nil {
 			return err
 		}
@@ -377,6 +410,8 @@ func (m *Manager) RefreshSource(ctx context.Context, sourceID string) error {
 		src.LastETag = fetchMeta.etag
 	}
 	src.LastUserInfo = fetchMeta.userInfo
+	_ = m.sourceRepo.SaveSourceNodes(src.ID, nodes)
+	go m.DetectSongzhongForNodes(nodes)
 	if err := m.sourceRepo.UpdateFetchStatus(src); err != nil {
 		return err
 	}
@@ -471,7 +506,10 @@ func (m *Manager) loadBuiltinNodes() ([]model.ProxyNode, error) {
 	if err != nil {
 		return nil, err
 	}
-	return FetchBuiltinNodes(nodes), nil
+	parsed := FetchBuiltinNodes(nodes)
+	_ = m.sourceRepo.SaveSourceNodes("builtin_xray", parsed)
+	go m.DetectSongzhongForNodes(parsed)
+	return parsed, nil
 }
 
 // ---- Merge / 转换 ----
@@ -545,6 +583,11 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 		nodes = append(nodes, builtin...)
 	}
 
+	// 注入节点送中状态标记
+	for i := range nodes {
+		nodes[i].IsSongzhong = m.IsNodeSongzhong(nodes[i])
+	}
+
 	nodes, warnings := ApplyRulesWithWarnings(nodes, rules, out.StripPrefix)
 	return nodes, warnings, nil
 }
@@ -581,9 +624,13 @@ func (m *Manager) loadRules(ruleIDs []string) ([]*model.ConversionRule, error) {
 	return loaded, nil
 }
 
-// nodesOfSource 解析单个远端源的节点（供合并与预览使用）。
+// nodesOfSource 解析单个远端源的节点（拉取成功后同步更新本地节点持久化缓存与送中检测）。
 func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource) ([]model.ProxyNode, error) {
 	if strings.TrimSpace(s.URLPlain) == "" {
+		// 若无 URL 但存在历史节点缓存，直接降级返回
+		if cached, err := m.sourceRepo.GetSourceNodes(s.ID); err == nil && len(cached) > 0 {
+			return annotate(cached, s.ID, s.Name, s.SortOrder), nil
+		}
 		return nil, fmt.Errorf("订阅源未配置 URL")
 	}
 	headers, err := parseRequestHeaders(s.RequestHeaders)
@@ -606,6 +653,8 @@ func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource
 	if err != nil {
 		return nil, err
 	}
+	_ = m.sourceRepo.SaveSourceNodes(s.ID, nodes)
+	go m.DetectSongzhongForNodes(nodes)
 	return annotate(nodes, s.ID, s.Name, s.SortOrder), nil
 }
 
@@ -1079,4 +1128,164 @@ func (m *Manager) notify(sourceID, status string) {
 	if hook != nil {
 		hook(sourceID, status)
 	}
+}
+
+// ---- 送中检测与标记 ----
+
+// initSongzhongCache 从数据库预热送中状态到内存
+func (m *Manager) initSongzhongCache() {
+	if m.sourceRepo == nil {
+		return
+	}
+	all, err := m.sourceRepo.GetAllSongzhongStatus()
+	if err != nil {
+		log.Printf("[订阅转换] 预热节点送中状态缓存失败: %v", err)
+		return
+	}
+	for k, v := range all {
+		m.songzhongMap.Store(k, v)
+	}
+}
+
+// IsNodeSongzhong 快速判断节点是否送中（优先读取内存缓存，耗时为微秒级）
+func (m *Manager) IsNodeSongzhong(node model.ProxyNode) bool {
+	if IsSongzhongByName(node.Name) {
+		return true
+	}
+	key := NodeKey(node)
+	if val, ok := m.songzhongMap.Load(key); ok {
+		if st, ok := val.(*model.SubSongzhongStatus); ok {
+			return st.IsSongzhong
+		}
+	}
+	if node.Host != "" {
+		if val, ok := m.songzhongMap.Load(strings.ToLower(strings.TrimSpace(node.Host))); ok {
+			if st, ok := val.(*model.SubSongzhongStatus); ok {
+				return st.IsSongzhong
+			}
+		}
+	}
+	return false
+}
+
+// DetectSongzhongForNodes 异步对一组节点执行送中情况检测并标记
+func (m *Manager) DetectSongzhongForNodes(nodes []model.ProxyNode) {
+	if len(nodes) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+
+	for _, node := range nodes {
+		select {
+		case <-ctx.Done():
+			return
+		default:
+		}
+
+		key := NodeKey(node)
+		if key == "" {
+			continue
+		}
+		// 24 小时内已测过且非空状态跳过
+		if val, ok := m.songzhongMap.Load(key); ok {
+			if st, ok := val.(*model.SubSongzhongStatus); ok {
+				if time.Since(st.CheckedAt) < 24*time.Hour {
+					continue
+				}
+			}
+		}
+
+		st := m.checkSongzhong(ctx, node)
+		m.songzhongMap.Store(key, st)
+		if node.Host != "" {
+			m.songzhongMap.Store(strings.ToLower(strings.TrimSpace(node.Host)), st)
+		}
+		_ = m.sourceRepo.SaveSongzhongStatus(st)
+	}
+}
+
+// checkSongzhong 对单个节点进行综合送中检测判定
+func (m *Manager) checkSongzhong(ctx context.Context, node model.ProxyNode) *model.SubSongzhongStatus {
+	key := NodeKey(node)
+
+	// 1. 节点名特征匹配
+	if IsSongzhongByName(node.Name) {
+		return &model.SubSongzhongStatus{
+			NodeKey:     key,
+			IsSongzhong: true,
+			Reason:      "节点名称包含送中/中国大陆标识",
+			CheckedAt:   time.Now().UTC(),
+		}
+	}
+
+	// 2. 自建节点与关联服务器质量检测结果联动
+	m.mu.RLock()
+	sqGetter := m.serverQualityGetter
+	m.mu.RUnlock()
+	if sqGetter != nil && node.Host != "" {
+		if q := sqGetter(node.SourceID, node.Host); q != nil {
+			if q.IsSongzhong {
+				reason := q.SongzhongReason
+				if reason == "" {
+					reason = "关联服务器 IP 质量检测已判定为送中"
+				}
+				return &model.SubSongzhongStatus{
+					NodeKey:     key,
+					IsSongzhong: true,
+					Reason:      reason,
+					CheckedAt:   time.Now().UTC(),
+				}
+			}
+		}
+	}
+
+	// 3. VLESS-Reality 探针检测
+	if strings.ToLower(node.Protocol) == "vless" && strings.ToLower(node.Params["security"]) == "reality" {
+		isSZ, reason, err := ProbeVLESSRealitySongzhong(ctx, node)
+		if err == nil && isSZ {
+			return &model.SubSongzhongStatus{
+				NodeKey:     key,
+				IsSongzhong: true,
+				Reason:      reason,
+				CheckedAt:   time.Now().UTC(),
+			}
+		}
+	}
+
+	// 4. IP 物理归属 CN 检测
+	if isCN, reason := CheckIPCountryCN(ctx, node.Host); isCN {
+		return &model.SubSongzhongStatus{
+			NodeKey:     key,
+			IsSongzhong: true,
+			Reason:      reason,
+			CheckedAt:   time.Now().UTC(),
+		}
+	}
+
+	return &model.SubSongzhongStatus{
+		NodeKey:     key,
+		IsSongzhong: false,
+		Reason:      "Google/YouTube 判定正常，未标记为送中",
+		CheckedAt:   time.Now().UTC(),
+	}
+}
+
+// sweepSongzhongCheck 周期巡检所有源中未打标或打标过期的节点
+func (m *Manager) sweepSongzhongCheck(ctx context.Context) {
+	sources, err := m.sourceRepo.ListEnabled()
+	if err != nil {
+		return
+	}
+	var allNodes []model.ProxyNode
+	// 自建节点
+	if builtin, err := m.sourceRepo.GetSourceNodes("builtin_xray"); err == nil {
+		allNodes = append(allNodes, builtin...)
+	}
+	for _, s := range sources {
+		if nodes, err := m.sourceRepo.GetSourceNodes(s.ID); err == nil {
+			allNodes = append(allNodes, nodes...)
+		}
+	}
+	m.DetectSongzhongForNodes(allNodes)
 }

@@ -33,6 +33,8 @@ type NodeSelector struct {
 	// Protocols / Regions 为空表示不限；键一律小写 / 大写归一后比较
 	Protocols map[string]struct{}
 	Regions   map[string]struct{}
+	// ExcludeSongzhong 是否排除送中节点
+	ExcludeSongzhong bool
 }
 
 // matches 判断一个已渲染的代理项是否入选。
@@ -42,6 +44,9 @@ type NodeSelector struct {
 // 对 ProxyNode 求值会选出 proxies 段里并不存在的名字，让 Clash 拒绝整份配置。
 func (s *NodeSelector) matches(p clashProxy) bool {
 	if s == nil {
+		return false
+	}
+	if s.ExcludeSongzhong && p.IsSongzhong {
 		return false
 	}
 	if s.Exclude != nil && s.Exclude.MatchString(p.Name) {
@@ -70,6 +75,9 @@ func (s *NodeSelector) matches(p clashProxy) bool {
 // matchesSingbox 判断一个已渲染的 sing-box outbound 是否入选。
 func (s *NodeSelector) matchesSingbox(ob sbOutbound) bool {
 	if s == nil {
+		return false
+	}
+	if s.ExcludeSongzhong && ob.IsSongzhong {
 		return false
 	}
 	if s.Exclude != nil && s.Exclude.MatchString(ob.Tag) {
@@ -106,6 +114,9 @@ func (s *NodeSelector) matchesSingbox(ob sbOutbound) bool {
 // matchesShoes 判断一个已渲染的 shoes 节点是否入选。
 func (s *NodeSelector) matchesShoes(n shoesNode) bool {
 	if s == nil {
+		return false
+	}
+	if s.ExcludeSongzhong && n.IsSongzhong {
 		return false
 	}
 	if s.Exclude != nil && s.Exclude.MatchString(n.Name) {
@@ -330,7 +341,7 @@ func sanitizeProviderFileName(name string) string {
 // 这是合法配置：典型如一个只含 DIRECT / REJECT / 其它组的「总开关」组。
 func compileSelector(g model.ProxyGroupDef) (*NodeSelector, error) {
 	hasCriteria := g.Filter != "" || g.Exclude != "" ||
-		len(g.Protocols) > 0 || len(g.Regions) > 0
+		len(g.Protocols) > 0 || len(g.Regions) > 0 || g.ExcludeSongzhong
 
 	// 既没有筛选条件、又有显式成员 → 视为「纯组合组」，不纳入节点。
 	// 两者都没有的话，它就是「全选」——否则这个组必然为空，毫无意义。
@@ -341,7 +352,9 @@ func compileSelector(g model.ProxyGroupDef) (*NodeSelector, error) {
 		return allNodesSelector(), nil
 	}
 
-	sel := &NodeSelector{}
+	sel := &NodeSelector{
+		ExcludeSongzhong: g.ExcludeSongzhong,
+	}
 	if g.Filter != "" {
 		re, err := regexp.Compile(g.Filter)
 		if err != nil {

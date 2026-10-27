@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Gauge,
   Server as ServerIcon,
+  ShieldAlert,
   SlidersHorizontal,
   Trash2,
   X,
@@ -112,6 +113,17 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
             >
               <ServerIcon size={10} className="text-slate-500 shrink-0" />
               <span className="whitespace-nowrap">含 {matchedSelfNodes.length} 自建节点</span>
+            </span>
+          )}
+
+          {/* 过滤送中徽标 */}
+          {g.exclude_songzhong && (
+            <span
+              className="inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/80 font-medium shrink-0 whitespace-nowrap"
+              title="已启用送中过滤：排除被 Google / YouTube 识别为中国大陆的受限节点"
+            >
+              <ShieldAlert size={10} className="text-amber-600 dark:text-amber-400 shrink-0" />
+              <span className="whitespace-nowrap">过滤送中</span>
             </span>
           )}
 
@@ -475,6 +487,33 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
               <span className="text-[10px] text-slate-400">
                 提示：外部机场节点将在订阅拉取时自动按相同规则筛选
               </span>
+            </div>
+
+            {/* 过滤送中节点选项 */}
+            <div className="flex items-center justify-between p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 transition">
+              <label className="flex items-start space-x-2.5 cursor-pointer select-none flex-1">
+                <input
+                  type="checkbox"
+                  checked={!!g.exclude_songzhong}
+                  onChange={(e) => onPatchGroup(i, { exclude_songzhong: e.target.checked })}
+                  className="rounded border-slate-300 dark:border-slate-700 text-sky-600 focus:ring-sky-500 cursor-pointer h-4 w-4 mt-0.5"
+                />
+                <div className="space-y-0.5 flex-1">
+                  <div className="flex items-center space-x-2">
+                    <span className="font-semibold text-xs text-slate-800 dark:text-slate-200">
+                      过滤送中节点 (Exclude Songzhong)
+                    </span>
+                    {g.exclude_songzhong && (
+                      <span className="px-1.5 py-0.2 rounded text-[10px] font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/80 shrink-0">
+                        已排除送中
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    自动剔除被 Google / YouTube 识别为中国大陆的节点，专门用于 Google 国际搜索、YouTube Premium、OpenAI/ChatGPT 等防封控规则组
+                  </p>
+                </div>
+              </label>
             </div>
 
             {/* 高级自定义正则 */}
