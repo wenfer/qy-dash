@@ -226,7 +226,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
   return (
     <>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80 animate-in fade-in duration-150">
-        <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-lg">
+        <div className={`bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg ${activeTab === 'nodes' ? 'max-w-5xl' : 'max-w-3xl'} w-full max-h-[92vh] flex flex-col overflow-hidden shadow-lg transition-all duration-150`}>
           {/* 头部 */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90">
             <div className="flex items-center space-x-3">
@@ -266,17 +266,6 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
           {/* Tab 栏 */}
           <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-950/40 px-6 pt-2">
             <button
-              onClick={() => setActiveTab('nodes')}
-              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
-                activeTab === 'nodes'
-                  ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
-                  : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
-            >
-              <Radio size={13} />
-              <span>全部节点</span>
-            </button>
-            <button
               onClick={() => setActiveTab('sources')}
               className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'sources'
@@ -286,6 +275,17 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
             >
               <Server size={13} />
               <span>订阅源 ({sources.length})</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('nodes')}
+              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
+                activeTab === 'nodes'
+                  ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
+                  : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              <Radio size={13} />
+              <span>节点管理</span>
             </button>
             <button
               onClick={() => setActiveTab('rules')}
@@ -612,16 +612,26 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                 关闭
               </button>
               {activeTab === 'sources' && (
-                <button
-                  onClick={() => {
-                    setEditingSource(null);
-                    setSourceFormOpen(true);
-                  }}
-                  className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-500 hover:bg-sky-600 transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
-                >
-                  <Plus size={12} />
-                  <span>添加订阅源</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setActiveTab('nodes')}
+                    className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+                    title="切换至节点管理查看所有底层节点与延迟"
+                  >
+                    <Radio size={12} className="text-sky-600 dark:text-sky-400" />
+                    <span>查看全部节点</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setEditingSource(null);
+                      setSourceFormOpen(true);
+                    }}
+                    className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-500 hover:bg-sky-600 transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+                  >
+                    <Plus size={12} />
+                    <span>添加订阅源</span>
+                  </button>
+                </div>
               )}
               {activeTab === 'rules' && (
                 <div className="flex items-center gap-2">

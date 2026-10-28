@@ -22,6 +22,7 @@ import { detectSubNodes, getSubNodes } from '../utils/api';
 import type { SubNodesResponse, SubPreviewNode } from '../types';
 import { flagWithFallback } from '../utils/geo';
 import { QUICK_REGION_PRESETS } from '../constants/subPresets';
+import { safeRegexMatch } from '../utils/regex';
 
 // 从节点名尝试提取国旗 emoji 或匹配预设地区
 function extractNodeFlag(name: string): string {
@@ -31,9 +32,9 @@ function extractNodeFlag(name: string): string {
   if (emojiMatch) {
     return emojiMatch[0];
   }
-  // 匹配常见国家地区关键词
+  // 匹配常见国家地区关键词（经 safeRegexMatch 消除 Go 行内修饰符并安全容错）
   for (const preset of QUICK_REGION_PRESETS) {
-    if (preset.flag && new RegExp(preset.regex, 'i').test(name)) {
+    if (preset.flag && safeRegexMatch(preset.regex, name)) {
       return preset.flag;
     }
   }

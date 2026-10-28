@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Compass, Plus, Search, X } from 'lucide-react';
 import type { ProxyGroupDef } from '../../types';
 import { SubProfileGroupCard } from './SubProfileGroupCard';
+import { safeRegexMatch } from '../../utils/regex';
 import type { GroupTemplate } from '../../constants/subPresets';
 
 export interface SubProfileGroupsTabProps {
@@ -55,12 +56,10 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
       // 2. 命中 filter 正则且未被 exclude 排除
       if (g.filter) {
         try {
-          const reg = new RegExp(g.filter, 'i');
-          const matched = sn.formattedNames.some((name) => reg.test(name));
+          const matched = sn.formattedNames.some((name) => safeRegexMatch(g.filter, name));
           if (!matched) return false;
           if (g.exclude) {
-            const exReg = new RegExp(g.exclude, 'i');
-            if (sn.formattedNames.some((name) => exReg.test(name))) return false;
+            if (sn.formattedNames.some((name) => safeRegexMatch(g.exclude, name))) return false;
           }
           return true;
         } catch {

@@ -152,11 +152,9 @@ export function useDashboardModals() {
 
   // Subscription modal
   const [subscriptionModalOpen, setSubscriptionModalOpen] = useState(false);
-  const [subscriptionInitialTab, setSubscriptionInitialTab] = useState<'nodes' | 'sources' | 'rules' | 'profiles' | 'outputs'>('nodes');
+  const [subscriptionInitialTab, setSubscriptionInitialTab] = useState<'nodes' | 'sources' | 'rules' | 'profiles' | 'outputs'>('sources');
   const openSubscriptionModal = useCallback((tab?: 'nodes' | 'sources' | 'rules' | 'profiles' | 'outputs') => {
-    if (tab) {
-      setSubscriptionInitialTab(tab);
-    }
+    setSubscriptionInitialTab(tab || 'sources');
     setSubscriptionModalOpen(true);
   }, []);
   const closeSubscriptionModal = useCallback(() => setSubscriptionModalOpen(false), []);

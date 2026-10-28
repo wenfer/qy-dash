@@ -1,5 +1,5 @@
 import React from 'react';
-import { Settings, Plus, RefreshCw, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Radio, Sun, Moon } from 'lucide-react';
+import { Settings, Plus, RefreshCw, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Sun, Moon } from 'lucide-react';
 import { APP_VERSION } from '../utils/version';
 import { Theme } from '../utils/theme';
 
@@ -7,7 +7,6 @@ interface HeaderProps {
   onAddServer: () => void;
   onOpenCloudflare: () => void;
   onOpenPortCheck?: () => void;
-  onOpenNodes?: () => void;
   onOpenSubscription?: () => void;
   onRefresh: () => void;
   viewMode: 'grid' | 'table';
@@ -23,7 +22,6 @@ export const Header: React.FC<HeaderProps> = ({
   onAddServer,
   onOpenCloudflare,
   onOpenPortCheck,
-  onOpenNodes,
   onOpenSubscription,
   onRefresh,
   viewMode,
@@ -120,18 +118,6 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Network size={14} className="text-sky-600 dark:text-sky-400" />
               <span className="hidden sm:inline font-semibold">端口检测</span>
-            </button>
-          )}
-
-          {/* Node Management */}
-          {onOpenNodes && (
-            <button
-              onClick={onOpenNodes}
-              className="px-3 py-1.5 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-750 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition flex items-center space-x-1.5 cursor-pointer"
-              title="节点管理：查看全部底层节点状态与异步延迟检测"
-            >
-              <Radio size={14} className="text-sky-600 dark:text-sky-400" />
-              <span className="hidden sm:inline font-semibold">节点管理</span>
             </button>
           )}
 
