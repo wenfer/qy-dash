@@ -319,3 +319,106 @@ func (s *Server) handleWSMetrics(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 }
+
+// findServerForNode 根据订阅节点的 sourceID 或 host 反查受管 VPS 服务器
+func (s *Server) findServerForNode(sourceID string, host string) *model.Server {
+	cleanHost := strings.Trim(strings.TrimSpace(host), "[]")
+
+	// 1. 若 sourceID 明确指向某个受管服务器
+	if sourceID != "" && sourceID != "builtin_xray" {
+		if srv, err := s.serverRepo.GetByID(sourceID); err == nil && srv != nil {
+			return srv
+		}
+	}
+
+	// 2. 若是自建节点 (builtin_xray)，尝试从 xray_nodes 关联查找 server_id
+	if (sourceID == "builtin_xray" || strings.Contains(sourceID, "builtin")) && s.nodeRepo != nil && cleanHost != "" {
+		if nodes, err := s.nodeRepo.ListWithShareLink(); err == nil {
+			for _, n := range nodes {
+				if strings.EqualFold(n.Domain, cleanHost) || strings.EqualFold(n.ServerName, cleanHost) {
+					if srv, err := s.serverRepo.GetByID(n.ServerID); err == nil && srv != nil {
+						return srv
+					}
+				}
+			}
+		}
+	}
+
+	// 3. 通过 Host / DetectedIPv4 / DetectedIPv6 反查 Server
+	if cleanHost != "" {
+		if servers, err := s.serverRepo.List(); err == nil {
+			for _, srv := range servers {
+				if strings.EqualFold(srv.Host, cleanHost) ||
+					strings.EqualFold(srv.DetectedIPv4, cleanHost) ||
+					strings.EqualFold(srv.DetectedIPv6, cleanHost) {
+					return srv
+				}
+			}
+		}
+	}
+
+	return nil
+}
+
+// resolveServerQuality 联动 VPS 端安装的 Agent 双栈真实检测执行节点网络与送中诊断
+func (s *Server) resolveServerQuality(ctx context.Context, sourceID string, host string) *model.IPQualityResult {
+	srv := s.findServerForNode(sourceID, host)
+	cleanHost := strings.Trim(strings.TrimSpace(host), "[]")
+
+	if srv == nil {
+		// 找不到对应受管服务器时，尝试在 qualityCache 中按 host 匹配历史缓存
+		if cleanHost != "" {
+			var matched *model.IPQualityResult
+			s.qualityCache.Range(func(k, val any) bool {
+				if q, ok := val.(*model.IPQualityResult); ok {
+					if q.PublicIP == cleanHost || q.IPv4 == cleanHost || q.IPv6 == cleanHost {
+						matched = q
+						return false
+					}
+				}
+				return true
+			})
+			return matched
+		}
+		return nil
+	}
+
+	// 1. 优先命中 10 分钟以内的有效内存缓存，避免频繁向 Agent 发起重复测试
+	if val, ok := s.qualityCache.Load(srv.ID); ok {
+		if q, ok := val.(*model.IPQualityResult); ok {
+			if time.Since(q.TestedAt) < 10*time.Minute {
+				return q
+			}
+		}
+	}
+
+	// 2. 检查 VPS 是否在线 (通过 Agent WebSocket 活跃隧道长连接或 SSH 凭据)
+	runner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	if err != nil {
+		// Agent 离线且无可用 SSH，兜底返回历史缓存（哪怕过期）
+		if val, ok := s.qualityCache.Load(srv.ID); ok {
+			if q, ok := val.(*model.IPQualityResult); ok {
+				return q
+			}
+		}
+		return nil
+	}
+
+	// 3. 通过 VPS 端 Agent/SSH 实际执行双网卡/双栈网络与送中真实诊断
+	testCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+
+	res, testErr := s.qualityTester.RunTest(testCtx, srv, rawCred, runner)
+	if testErr == nil && res != nil {
+		s.qualityCache.Store(srv.ID, res)
+		return res
+	}
+
+	// 探测失败时兜底返回已有缓存
+	if val, ok := s.qualityCache.Load(srv.ID); ok {
+		if q, ok := val.(*model.IPQualityResult); ok {
+			return q
+		}
+	}
+	return nil
+}

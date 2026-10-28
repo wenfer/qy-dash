@@ -88,26 +88,48 @@ esac
 
 USER_AGENT="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
 
-# 1. 本地化搜索请求
-CODE1=$(curl -s -o /dev/null -w "%%{http_code}" --connect-timeout 4 --max-time 8 \
+# 1. 本地化搜索请求 (IPv4 与 IPv6 双栈分别请求)
+CODE1_V4=$(curl -4 -s -o /dev/null -w "%%{http_code}" --connect-timeout 4 --max-time 8 \
+    -A "$USER_AGENT" -H "Accept-Language: $LANG" \
+    "https://$G_HOST/search?q=$QUERY&hl=$TARGET_CC" 2>/dev/null || echo "000")
+CODE1_V6=$(curl -6 -s -o /dev/null -w "%%{http_code}" --connect-timeout 4 --max-time 8 \
     -A "$USER_AGENT" -H "Accept-Language: $LANG" \
     "https://$G_HOST/search?q=$QUERY&hl=$TARGET_CC" 2>/dev/null || echo "000")
 
-# 2. NCR 请求
-CODE2=$(curl -s -o /dev/null -w "%%{http_code}" --connect-timeout 4 --max-time 8 \
+# 2. NCR 请求 (IPv4 与 IPv6 双栈分别请求)
+CODE2_V4=$(curl -4 -s -o /dev/null -w "%%{http_code}" --connect-timeout 4 --max-time 8 \
+    -A "$USER_AGENT" -H "Accept-Language: $LANG" \
+    "https://www.google.com/ncr" 2>/dev/null || echo "000")
+CODE2_V6=$(curl -6 -s -o /dev/null -w "%%{http_code}" --connect-timeout 4 --max-time 8 \
     -A "$USER_AGENT" -H "Accept-Language: $LANG" \
     "https://www.google.com/ncr" 2>/dev/null || echo "000")
 
-# 3. 探测当前 Google 重定向位置与 YouTube 区域
-CUR_LOC=$(curl -sI --connect-timeout 4 --max-time 6 -A "$USER_AGENT" "https://www.google.com" 2>/dev/null | grep -i "^location:" | awk '{print $2}' | tr -d '\r\n')
-YT_BODY=$(curl -sL --connect-timeout 4 --max-time 8 -A "$USER_AGENT" "https://www.youtube.com/premium" 2>/dev/null)
-YT_GL=$(echo "$YT_BODY" | grep -oE '("INNERTUBE_CONTEXT_GL":"[A-Z]{2}"|"countryCode":"[A-Z]{2}"|"GL":"[A-Z]{2}")' | head -n 1 | cut -d'"' -f4)
+# 3. 探测当前 Google 重定向位置与 YouTube 区域 (IPv4 与 IPv6)
+CUR_LOC_V4=$(curl -4 -sI --connect-timeout 4 --max-time 6 -A "$USER_AGENT" "https://www.google.com" 2>/dev/null | grep -i "^location:" | awk '{print $2}' | tr -d '\r\n')
+CUR_LOC_V6=$(curl -6 -sI --connect-timeout 4 --max-time 6 -A "$USER_AGENT" "https://www.google.com" 2>/dev/null | grep -i "^location:" | awk '{print $2}' | tr -d '\r\n')
+
+YT_BODY_V4=$(curl -4 -sL --connect-timeout 4 --max-time 8 -A "$USER_AGENT" "https://www.youtube.com/premium" 2>/dev/null)
+YT_GL_V4=$(echo "$YT_BODY_V4" | grep -oE '("INNERTUBE_CONTEXT_GL":"[A-Z]{2}"|"countryCode":"[A-Z]{2}"|"GL":"[A-Z]{2}")' | head -n 1 | cut -d'"' -f4)
+
+YT_BODY_V6=$(curl -6 -sL --connect-timeout 4 --max-time 8 -A "$USER_AGENT" "https://www.youtube.com/premium" 2>/dev/null)
+YT_GL_V6=$(echo "$YT_BODY_V6" | grep -oE '("INNERTUBE_CONTEXT_GL":"[A-Z]{2}"|"countryCode":"[A-Z]{2}"|"GL":"[A-Z]{2}")' | head -n 1 | cut -d'"' -f4)
+
+CUR_LOC="${CUR_LOC_V4:-$CUR_LOC_V6}"
+YT_GL="${YT_GL_V4:-$YT_GL_V6}"
 
 echo "===INJECT_RESULT==="
 echo "TARGET_CC=$TARGET_CC"
-echo "SEARCH_CODE=$CODE1"
-echo "NCR_CODE=$CODE2"
+echo "SEARCH_CODE_V4=$CODE1_V4"
+echo "SEARCH_CODE_V6=$CODE1_V6"
+echo "SEARCH_CODE=${CODE1_V4:-$CODE1_V6}"
+echo "NCR_CODE_V4=$CODE2_V4"
+echo "NCR_CODE_V6=$CODE2_V6"
+echo "NCR_CODE=${CODE2_V4:-$CODE2_V6}"
+echo "CUR_LOC_V4=$CUR_LOC_V4"
+echo "CUR_LOC_V6=$CUR_LOC_V6"
 echo "CUR_LOC=$CUR_LOC"
+echo "YT_GL_V4=$YT_GL_V4"
+echo "YT_GL_V6=$YT_GL_V6"
 echo "YT_GL=$YT_GL"
 echo "===END_INJECT==="
 `

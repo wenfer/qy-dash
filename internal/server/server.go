@@ -240,29 +240,8 @@ func NewServer(
 	dnsMgr.SetChangeHook(srv.notifyDDNSChange)
 	subMgr.SetChangeHook(srv.notifySubChange)
 	subMgr.SetServerRepo(serverRepo)
-	subMgr.SetServerQualityGetter(func(serverID string, host string) *model.IPQualityResult {
-		if serverID != "" {
-			if val, ok := srv.qualityCache.Load(serverID); ok {
-				if q, ok := val.(*model.IPQualityResult); ok {
-					return q
-				}
-			}
-		}
-		if host != "" {
-			servers, err := serverRepo.List()
-			if err == nil {
-				for _, s := range servers {
-					if strings.EqualFold(s.Host, host) || strings.EqualFold(s.DetectedIPv4, host) || strings.EqualFold(s.DetectedIPv6, host) || strings.EqualFold(s.ID, serverID) {
-						if val, ok := srv.qualityCache.Load(s.ID); ok {
-							if q, ok := val.(*model.IPQualityResult); ok {
-								return q
-							}
-						}
-					}
-				}
-			}
-		}
-		return nil
+	subMgr.SetServerQualityGetter(func(ctx context.Context, serverID string, host string) *model.IPQualityResult {
+		return srv.resolveServerQuality(ctx, serverID, host)
 	})
 	return srv
 }

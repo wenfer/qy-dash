@@ -2,6 +2,7 @@ package probe
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"qy-xray/internal/model"
@@ -134,3 +135,94 @@ IP_API_RAW={"status":"success","country":"Hong Kong","countryCode":"HK","query":
 		t.Fatalf("expected Residential, got %s", res.IPType)
 	}
 }
+
+func TestDualStackIPv6SongzhongWithIPv6Default(t *testing.T) {
+	tester := NewIPQualityTester()
+	server := &model.Server{
+		ID:   "srv-dual-1",
+		Name: "Dual-Stack-VPS",
+		Host: "198.51.100.10",
+	}
+
+	stdout := `===BEGIN_RESULT===
+DEFAULT_STACK=ipv6
+LOCAL_IFACES=eth0,eth1
+V4_IP=198.51.100.10
+V4_COLO=NRT
+V4_LOC=JP
+V4_WARP=off
+V4_G_LOC=
+V4_YT_GL=JP
+V4_YT_NOT_AVAIL=0
+V6_IP=2001:db8::10
+V6_COLO=HKG
+V6_LOC=CN
+V6_G_LOC=https://www.google.cn/
+V6_YT_GL=CN
+V6_YT_NOT_AVAIL=1
+IP_API_RAW={"status":"success","country":"Japan","countryCode":"JP","query":"198.51.100.10","hosting":true}
+===END_RESULT===`
+
+	res := tester.parseOutput(stdout, server)
+	if !res.HasIPv4 || !res.HasIPv6 {
+		t.Fatalf("expected HasIPv4 and HasIPv6 both true")
+	}
+	if res.DefaultStack != "ipv6" {
+		t.Fatalf("expected DefaultStack=ipv6, got %s", res.DefaultStack)
+	}
+	if res.IPv4IsSongzhong {
+		t.Fatalf("expected IPv4IsSongzhong=false")
+	}
+	if !res.IPv6IsSongzhong {
+		t.Fatalf("expected IPv6IsSongzhong=true")
+	}
+	// Because IPv6 is songzhong AND system defaults to IPv6, overall IsSongzhong MUST be true
+	if !res.IsSongzhong {
+		t.Fatalf("expected IsSongzhong=true when prioritized IPv6 is songzhong")
+	}
+	if res.GoogleRegion != "CN" {
+		t.Fatalf("expected GoogleRegion=CN, got %s", res.GoogleRegion)
+	}
+	if !strings.Contains(res.SongzhongReason, "系统默认优先走 IPv6 出口，但 IPv6 已送中") {
+		t.Fatalf("unexpected SongzhongReason: %s", res.SongzhongReason)
+	}
+}
+
+func TestDualStackBothClean(t *testing.T) {
+	tester := NewIPQualityTester()
+	server := &model.Server{
+		ID:   "srv-dual-clean",
+		Name: "Clean-Dual-VPS",
+		Host: "198.51.100.20",
+	}
+
+	stdout := `===BEGIN_RESULT===
+DEFAULT_STACK=ipv6
+LOCAL_IFACES=eth0
+V4_IP=198.51.100.20
+V4_COLO=NRT
+V4_LOC=JP
+V4_G_LOC=
+V4_YT_GL=JP
+V4_YT_NOT_AVAIL=0
+V6_IP=2001:db8::20
+V6_COLO=NRT
+V6_LOC=JP
+V6_G_LOC=
+V6_YT_GL=JP
+V6_YT_NOT_AVAIL=0
+IP_API_RAW={"status":"success","country":"Japan","countryCode":"JP","query":"198.51.100.20","hosting":true}
+===END_RESULT===`
+
+	res := tester.parseOutput(stdout, server)
+	if res.IsSongzhong {
+		t.Fatalf("expected IsSongzhong=false, got true (reason: %s)", res.SongzhongReason)
+	}
+	if res.IPv4IsSongzhong || res.IPv6IsSongzhong {
+		t.Fatalf("expected neither stack is songzhong")
+	}
+	if !res.YouTubePremium {
+		t.Fatalf("expected YouTubePremium=true")
+	}
+}
+

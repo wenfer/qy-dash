@@ -15,6 +15,7 @@ import {
   Server as ServerIcon,
   ExternalLink,
   RefreshCw,
+  Network,
 } from 'lucide-react';
 import { ServerWithStats, IPQualityResult } from '../types';
 import { getServerIPQuality, runServerIPQualityTest, setServerLocationShield, runSongzhongInject } from '../utils/api';
@@ -223,6 +224,142 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                       {actionFeedback}
                     </div>
                   )}
+                </div>
+              </div>
+
+              {/* Dual-Stack & Dual-Interface Diagnosis Card */}
+              <div className="bg-slate-50/70 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800/80 rounded-lg p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center space-x-1.5">
+                    <Network size={13} className="text-sky-500 dark:text-sky-400" />
+                    <span>双网卡 / 双栈出口诊断 (IPv4 & IPv6)</span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    {result.default_stack && (
+                      <span className="text-[10px] px-2 py-0.5 rounded font-mono font-medium border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700">
+                        优先出口: {result.default_stack.toUpperCase()}
+                      </span>
+                    )}
+                    {result.network_interfaces && (
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                        网卡: {result.network_interfaces}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Warning when default stack causes songzhong */}
+                {result.default_stack === 'ipv6' && result.ipv6_is_songzhong && (
+                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs flex items-start space-x-2">
+                    <AlertTriangle size={14} className="shrink-0 mt-0.5 text-rose-500" />
+                    <span>
+                      系统默认优先走 IPv6 出口，而 IPv6 出口已被 Google 标记送中！即使 IPv4 正常，所有支持双栈的 Google/YouTube 流量均会被重定向至中国区。
+                    </span>
+                  </div>
+                )}
+                {result.default_stack === 'ipv4' && result.ipv4_is_songzhong && (
+                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs flex items-start space-x-2">
+                    <AlertTriangle size={14} className="shrink-0 mt-0.5 text-rose-500" />
+                    <span>
+                      系统当前默认走 IPv4 出口，且 IPv4 出口已被 Google 标记送中，主要流量受送中影响。
+                    </span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  {/* IPv4 Card */}
+                  <div className="bg-white dark:bg-slate-900/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        IPv4 出口通道
+                      </span>
+                      {result.has_ipv4 ? (
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium border ${
+                          result.ipv4_is_songzhong
+                            ? 'bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
+                            : 'bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
+                        }`}>
+                          {result.ipv4_is_songzhong ? '已送中' : '未送中'}
+                        </span>
+                      ) : (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700">
+                          未分配
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-1 text-[11px]">
+                      <div className="flex justify-between">
+                        <span className="text-slate-500 dark:text-slate-400">出口 IP:</span>
+                        <span className="font-mono text-slate-700 dark:text-slate-300 select-all truncate max-w-[140px]" title={result.ipv4 || result.public_ip}>
+                          {result.ipv4 || result.public_ip || '未知'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500 dark:text-slate-400">Google 识别:</span>
+                        <span className="font-mono text-slate-700 dark:text-slate-300">
+                          {result.ipv4_google_region || result.google_region || '未知'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500 dark:text-slate-400">YouTube 地区:</span>
+                        <span className="font-mono text-slate-700 dark:text-slate-300">
+                          {result.ipv4_youtube_region || result.youtube_region || '未知'}
+                        </span>
+                      </div>
+                    </div>
+                    {result.ipv4_songzhong_reason && (
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800 leading-tight">
+                        {result.ipv4_songzhong_reason}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* IPv6 Card */}
+                  <div className="bg-white dark:bg-slate-900/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        IPv6 出口通道
+                      </span>
+                      {result.has_ipv6 ? (
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium border ${
+                          result.ipv6_is_songzhong
+                            ? 'bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
+                            : 'bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
+                        }`}>
+                          {result.ipv6_is_songzhong ? '已送中' : '未送中'}
+                        </span>
+                      ) : (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700">
+                          未分配/不支持
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-1 text-[11px]">
+                      <div className="flex justify-between">
+                        <span className="text-slate-500 dark:text-slate-400">出口 IP:</span>
+                        <span className="font-mono text-slate-700 dark:text-slate-300 select-all truncate max-w-[140px]" title={result.ipv6 || '无公网 IPv6'}>
+                          {result.ipv6 || '无公网 IPv6'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500 dark:text-slate-400">Google 识别:</span>
+                        <span className="font-mono text-slate-700 dark:text-slate-300">
+                          {result.has_ipv6 ? (result.ipv6_google_region || '未知') : '-'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500 dark:text-slate-400">YouTube 地区:</span>
+                        <span className="font-mono text-slate-700 dark:text-slate-300">
+                          {result.has_ipv6 ? (result.ipv6_youtube_region || '未知') : '-'}
+                        </span>
+                      </div>
+                    </div>
+                    {result.ipv6_songzhong_reason && (
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800 leading-tight">
+                        {result.ipv6_songzhong_reason}
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
 

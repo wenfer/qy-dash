@@ -95,8 +95,8 @@ type Manager struct {
 	serverRepo  *store.ServerRepository
 	fetcher     *Fetcher
 
-	// serverQualityGetter 运行时获取服务器 IP 质量检测结果
-	serverQualityGetter func(serverID string, host string) *model.IPQualityResult
+	// ServerQualityGetter 运行时获取服务器 IP 质量与送中检测结果（支持联动 VPS Agent 执行真实双网卡/双栈判定）
+	serverQualityGetter ServerQualityGetter
 
 	// songzhongMap 内存送中判定状态映射（nodeKey -> *model.SubSongzhongStatus）
 	songzhongMap sync.Map
@@ -153,8 +153,11 @@ func (m *Manager) SetServerRepo(repo *store.ServerRepository) {
 	m.mu.Unlock()
 }
 
+// ServerQualityGetter 运行时获取服务器 IP 质量检测结果的函数类型（接收 ctx 支持按需向 Agent 发起诊断）
+type ServerQualityGetter func(ctx context.Context, serverID string, host string) *model.IPQualityResult
+
 // SetServerQualityGetter 注入服务器 IP 质量检测结果获取函数
-func (m *Manager) SetServerQualityGetter(fn func(serverID string, host string) *model.IPQualityResult) {
+func (m *Manager) SetServerQualityGetter(fn ServerQualityGetter) {
 	m.mu.Lock()
 	m.serverQualityGetter = fn
 	m.mu.Unlock()
@@ -1512,36 +1515,39 @@ func (m *Manager) checkNodeStatus(ctx context.Context, node model.ProxyNode) *mo
 		st.Reason = "节点名称包含送中/中国大陆标识"
 	}
 
-	// 2. 自建节点与关联服务器质量检测结果联动
+	// 2. 自建节点与关联服务器质量检测结果联动 (优先由 VPS 端安装的 Agent 双网卡/双栈真实检测执行判定)
 	m.mu.RLock()
 	sqGetter := m.serverQualityGetter
 	m.mu.RUnlock()
-	if sqGetter != nil && node.Host != "" {
-		if q := sqGetter(node.SourceID, node.Host); q != nil {
-			if q.IsSongzhong {
-				reason := q.SongzhongReason
-				if reason == "" {
-					reason = "关联服务器 IP 质量检测已判定为送中"
-				}
-				st.IsSongzhong = true
-				st.Reason = reason
+	if sqGetter != nil && (node.Host != "" || node.SourceID != "") {
+		if q := sqGetter(ctx, node.SourceID, node.Host); q != nil {
+			st.IsSongzhong = q.IsSongzhong
+			if q.SongzhongReason != "" {
+				st.Reason = q.SongzhongReason
+			} else if q.IsSongzhong {
+				st.Reason = "关联 VPS Agent 双网卡/双栈检测已判定为送中"
+			} else {
+				st.Reason = "关联 VPS Agent 双网卡/双栈检测正常，未标记为送中"
 			}
 		}
 	}
 
-	// 3. VLESS-Reality 探针检测
-	if strings.ToLower(node.Protocol) == "vless" && strings.ToLower(node.Params["security"]) == "reality" {
-		isSZ, reason, err := ProbeVLESSRealitySongzhong(ctx, node)
-		if err == nil && isSZ {
+	// 仅在尚未由 VPS Agent 完成判定时，才走服务端启发式兜底
+	if st.Reason == "" {
+		// 3. VLESS-Reality 探针检测
+		if strings.ToLower(node.Protocol) == "vless" && strings.ToLower(node.Params["security"]) == "reality" {
+			isSZ, reason, err := ProbeVLESSRealitySongzhong(ctx, node)
+			if err == nil && isSZ {
+				st.IsSongzhong = true
+				st.Reason = reason
+			}
+		}
+
+		// 4. IP 物理归属 CN 检测
+		if isCN, reason := CheckIPCountryCN(ctx, node.Host); isCN {
 			st.IsSongzhong = true
 			st.Reason = reason
 		}
-	}
-
-	// 4. IP 物理归属 CN 检测
-	if isCN, reason := CheckIPCountryCN(ctx, node.Host); isCN {
-		st.IsSongzhong = true
-		st.Reason = reason
 	}
 
 	if st.Reason == "" {

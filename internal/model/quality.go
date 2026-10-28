@@ -10,7 +10,26 @@ type IPQualityResult struct {
 	TestedAt   time.Time `json:"tested_at"`
 	PublicIP   string    `json:"public_ip"`
 
-	// Google & 送中检测 (SongZhong check)
+	// 双网卡 / 双栈出口信息 (Dual-Stack & Dual-Interface)
+	DefaultStack        string `json:"default_stack"`                   // 默认出口倾向 ("ipv4" | "ipv6")
+	NetworkInterfaces   string `json:"network_interfaces,omitempty"`    // 本机物理/虚拟网卡列表 (如 "eth0,eth1")
+	HasIPv4             bool   `json:"has_ipv4"`                        // 是否具备公网 IPv4 出口
+	IPv4                string `json:"ipv4,omitempty"`                  // IPv4 地址
+	IPv4IsSongzhong     bool   `json:"ipv4_is_songzhong"`               // IPv4 是否送中
+	IPv4SongzhongReason string `json:"ipv4_songzhong_reason,omitempty"` // IPv4 送中判定原因
+	IPv4GoogleRegion    string `json:"ipv4_google_region,omitempty"`    // IPv4 Google 判定国家/地区代码
+	IPv4YouTubeRegion   string `json:"ipv4_youtube_region,omitempty"`   // IPv4 YouTube 判定国家/地区代码
+	IPv4YouTubePremium  bool   `json:"ipv4_youtube_premium"`            // IPv4 YouTube Premium 是否可用
+
+	HasIPv6             bool   `json:"has_ipv6"`                        // 是否具备公网 IPv6 出口
+	IPv6                string `json:"ipv6,omitempty"`                  // IPv6 地址
+	IPv6IsSongzhong     bool   `json:"ipv6_is_songzhong"`               // IPv6 是否送中
+	IPv6SongzhongReason string `json:"ipv6_songzhong_reason,omitempty"` // IPv6 送中判定原因
+	IPv6GoogleRegion    string `json:"ipv6_google_region,omitempty"`    // IPv6 Google 判定国家/地区代码
+	IPv6YouTubeRegion   string `json:"ipv6_youtube_region,omitempty"`   // IPv6 YouTube 判定国家/地区代码
+	IPv6YouTubePremium  bool   `json:"ipv6_youtube_premium"`            // IPv6 YouTube Premium 是否可用
+
+	// Google & 送中综合检测 (SongZhong check)
 	IsSongzhong     bool   `json:"is_songzhong"`     // 是否被判定为 "送中" (Google 标记为中国大陆)
 	SongzhongReason string `json:"songzhong_reason"` // 判定分析说明
 	GoogleRegion    string `json:"google_region"`    // Google 判定国家/地区代码 (如 US, HK, JP, SG, CN)

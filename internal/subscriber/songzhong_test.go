@@ -275,11 +275,17 @@ func TestManagerSongzhongWorkflow(t *testing.T) {
 	}
 
 	// 3. 验证自建节点与 ServerQuality 联动
-	mgr.SetServerQualityGetter(func(serverID string, host string) *model.IPQualityResult {
+	mgr.SetServerQualityGetter(func(ctx context.Context, serverID string, host string) *model.IPQualityResult {
 		if host == "srv.songzhong.com" {
 			return &model.IPQualityResult{
 				IsSongzhong:     true,
 				SongzhongReason: "YouTube 提示所在地区不支持",
+			}
+		}
+		if host == "srv.dual-clean.com" {
+			return &model.IPQualityResult{
+				IsSongzhong:     false,
+				SongzhongReason: "双网卡/双栈出口均正常，未被送中 (默认优先: IPV6, IPv4: JP, IPv6: JP)",
 			}
 		}
 		return nil
@@ -289,6 +295,15 @@ func TestManagerSongzhongWorkflow(t *testing.T) {
 	st := mgr.checkSongzhong(context.Background(), node4)
 	if !st.IsSongzhong {
 		t.Fatalf("node4 应联动 serverQualityGetter 判定为送中")
+	}
+
+	node5 := model.ProxyNode{Host: "srv.dual-clean.com", Port: 443, Name: "自建双栈干净 01"}
+	st5 := mgr.checkSongzhong(context.Background(), node5)
+	if st5.IsSongzhong {
+		t.Fatalf("node5 应联动 serverQualityGetter 判定为未送中")
+	}
+	if !strings.Contains(st5.Reason, "双网卡/双栈出口均正常") {
+		t.Fatalf("node5 应保留 Agent 双栈检测原因, got %q", st5.Reason)
 	}
 }
 

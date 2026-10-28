@@ -23,43 +23,81 @@ export LC_ALL=C
 
 TMPDIR=$(mktemp -d 2>/dev/null || mktemp -d -t 'qy_qtest' 2>/dev/null || (mkdir -p /tmp/qy_qtest_$$ && echo /tmp/qy_qtest_$$))
 
-# Run all network probes concurrently in background subshells
-(curl -s --connect-timeout 2 --max-time 4 "https://www.cloudflare.com/cdn-cgi/trace" > "$TMPDIR/cf_trace" 2>/dev/null) &
-(curl -s --connect-timeout 2 --max-time 4 "http://ip-api.com/json/?fields=status,country,countryCode,regionName,city,isp,as,query,hosting" > "$TMPDIR/ip_api" 2>/dev/null) &
-(curl -sI --connect-timeout 2 --max-time 4 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" "https://www.google.com" > "$TMPDIR/g_head" 2>/dev/null) &
-(curl -sL --connect-timeout 2 --max-time 5 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" "https://www.youtube.com/premium" > "$TMPDIR/yt_body" 2>/dev/null) &
+USER_AGENT="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+
+# 1. 默认出口探测与默认路由倾向 (判断系统默认出口优先 v4 还是优先 v6)
+(curl -s --connect-timeout 2 --max-time 4 "https://www.cloudflare.com/cdn-cgi/trace" > "$TMPDIR/cf_trace_def" 2>/dev/null) &
+
+# 2. IPv4 独立出口探测
+(curl -4 -s --connect-timeout 2 --max-time 4 "https://www.cloudflare.com/cdn-cgi/trace" > "$TMPDIR/cf_trace_v4" 2>/dev/null) &
+(curl -4 -sI --connect-timeout 2 --max-time 4 -A "$USER_AGENT" "https://www.google.com" > "$TMPDIR/g_head_v4" 2>/dev/null) &
+(curl -4 -sL --connect-timeout 2 --max-time 5 -A "$USER_AGENT" "https://www.youtube.com/premium" > "$TMPDIR/yt_body_v4" 2>/dev/null) &
+(curl -4 -s --connect-timeout 2 --max-time 4 "http://ip-api.com/json/?fields=status,country,countryCode,regionName,city,isp,as,query,hosting" > "$TMPDIR/ip_api_v4" 2>/dev/null) &
+
+# 3. IPv6 独立出口探测
+(curl -6 -s --connect-timeout 2 --max-time 4 "https://www.cloudflare.com/cdn-cgi/trace" > "$TMPDIR/cf_trace_v6" 2>/dev/null) &
+(curl -6 -sI --connect-timeout 2 --max-time 4 -A "$USER_AGENT" "https://www.google.com" > "$TMPDIR/g_head_v6" 2>/dev/null) &
+(curl -6 -sL --connect-timeout 2 --max-time 5 -A "$USER_AGENT" "https://www.youtube.com/premium" > "$TMPDIR/yt_body_v6" 2>/dev/null) &
+
+# 4. 主流流媒体与 AI 解锁探测
 (curl -s --connect-timeout 2 --max-time 4 "https://api.openai.com/v1/models" > "$TMPDIR/oai_resp" 2>/dev/null) &
 (curl -s -o /dev/null -w "%{http_code}" --connect-timeout 2 --max-time 4 "https://www.netflix.com/title/81280792" > "$TMPDIR/nf_res" 2>/dev/null) &
 (curl -s -o /dev/null -w "%{http_code}" --connect-timeout 2 --max-time 4 "https://www.netflix.com/title/80018499" > "$TMPDIR/nf_orig" 2>/dev/null) &
 (curl -s -o /dev/null -w "%{http_code}" --connect-timeout 2 --max-time 4 "https://www.disneyplus.com" > "$TMPDIR/dp_res" 2>/dev/null) &
 
-# Wait for all background probes to finish
+# 等待所有后台网络探测完成
 wait
 
-# Parse Cloudflare Trace
-CF_TRACE=$(cat "$TMPDIR/cf_trace" 2>/dev/null)
-CF_IP=$(echo "$CF_TRACE" | grep "^ip=" | cut -d= -f2)
-CF_COLO=$(echo "$CF_TRACE" | grep "^colo=" | cut -d= -f2)
-CF_LOC=$(echo "$CF_TRACE" | grep "^loc=" | cut -d= -f2)
-CF_WARP=$(echo "$CF_TRACE" | grep "^warp=" | cut -d= -f2)
-[ -z "$CF_WARP" ] && CF_WARP="off"
+# 解析默认出口与倾向
+DEF_TRACE=$(cat "$TMPDIR/cf_trace_def" 2>/dev/null)
+DEF_IP=$(echo "$DEF_TRACE" | grep "^ip=" | cut -d= -f2)
+DEFAULT_STACK="ipv4"
+case "$DEF_IP" in
+    *:*) DEFAULT_STACK="ipv6" ;;
+    *)   DEFAULT_STACK="ipv4" ;;
+esac
 
-# Parse IP-API
-IP_API_RAW=$(cat "$TMPDIR/ip_api" 2>/dev/null)
+# 解析本地网卡
+LOCAL_IFACES=$(ip -o link show 2>/dev/null | awk -F': ' '{print $2}' | grep -v '^lo$' | tr '\n' ',' | sed 's/,$//')
+[ -z "$LOCAL_IFACES" ] && LOCAL_IFACES=$(ifconfig 2>/dev/null | grep '^[a-zA-Z0-9]' | awk '{print $1}' | tr -d ':' | grep -v '^lo' | tr '\n' ',' | sed 's/,$//')
 
-# Parse Google Location
-G_HEAD=$(cat "$TMPDIR/g_head" 2>/dev/null)
-G_LOC=$(echo "$G_HEAD" | grep -i "^location:" | awk '{print $2}' | tr -d '\r\n')
+# 解析 IPv4
+CF_TRACE_V4=$(cat "$TMPDIR/cf_trace_v4" 2>/dev/null)
+V4_IP=$(echo "$CF_TRACE_V4" | grep "^ip=" | cut -d= -f2)
+V4_COLO=$(echo "$CF_TRACE_V4" | grep "^colo=" | cut -d= -f2)
+V4_LOC=$(echo "$CF_TRACE_V4" | grep "^loc=" | cut -d= -f2)
+V4_WARP=$(echo "$CF_TRACE_V4" | grep "^warp=" | cut -d= -f2)
+[ -z "$V4_WARP" ] && V4_WARP="off"
 
-# Parse YouTube
-YT_BODY=$(cat "$TMPDIR/yt_body" 2>/dev/null)
-YT_GL=$(echo "$YT_BODY" | grep -oE '("INNERTUBE_CONTEXT_GL":"[A-Z]{2}"|"countryCode":"[A-Z]{2}"|"GL":"[A-Z]{2}")' | head -n 1 | cut -d'"' -f4)
-YT_NOT_AVAIL=0
-if echo "$YT_BODY" | grep -qE -i "not available in your country|在您所在的国家/地区尚未推出"; then
-    YT_NOT_AVAIL=1
+G_HEAD_V4=$(cat "$TMPDIR/g_head_v4" 2>/dev/null)
+V4_G_LOC=$(echo "$G_HEAD_V4" | grep -i "^location:" | awk '{print $2}' | tr -d '\r\n')
+
+YT_BODY_V4=$(cat "$TMPDIR/yt_body_v4" 2>/dev/null)
+V4_YT_GL=$(echo "$YT_BODY_V4" | grep -oE '("INNERTUBE_CONTEXT_GL":"[A-Z]{2}"|"countryCode":"[A-Z]{2}"|"GL":"[A-Z]{2}")' | head -n 1 | cut -d'"' -f4)
+V4_YT_NOT_AVAIL=0
+if echo "$YT_BODY_V4" | grep -qE -i "not available in your country|在您所在的国家/地区尚未推出"; then
+    V4_YT_NOT_AVAIL=1
 fi
 
-# Parse OpenAI
+IP_API_RAW=$(cat "$TMPDIR/ip_api_v4" 2>/dev/null)
+
+# 解析 IPv6
+CF_TRACE_V6=$(cat "$TMPDIR/cf_trace_v6" 2>/dev/null)
+V6_IP=$(echo "$CF_TRACE_V6" | grep "^ip=" | cut -d= -f2)
+V6_COLO=$(echo "$CF_TRACE_V6" | grep "^colo=" | cut -d= -f2)
+V6_LOC=$(echo "$CF_TRACE_V6" | grep "^loc=" | cut -d= -f2)
+
+G_HEAD_V6=$(cat "$TMPDIR/g_head_v6" 2>/dev/null)
+V6_G_LOC=$(echo "$G_HEAD_V6" | grep -i "^location:" | awk '{print $2}' | tr -d '\r\n')
+
+YT_BODY_V6=$(cat "$TMPDIR/yt_body_v6" 2>/dev/null)
+V6_YT_GL=$(echo "$YT_BODY_V6" | grep -oE '("INNERTUBE_CONTEXT_GL":"[A-Z]{2}"|"countryCode":"[A-Z]{2}"|"GL":"[A-Z]{2}")' | head -n 1 | cut -d'"' -f4)
+V6_YT_NOT_AVAIL=0
+if echo "$YT_BODY_V6" | grep -qE -i "not available in your country|在您所在的国家/地区尚未推出"; then
+    V6_YT_NOT_AVAIL=1
+fi
+
+# 解析流媒体与 AI
 OAI_RESP=$(cat "$TMPDIR/oai_resp" 2>/dev/null)
 OAI_UNSUPPORTED=0
 OAI_AUTH_ERR=0
@@ -69,22 +107,36 @@ elif echo "$OAI_RESP" | grep -qE "invalid_request_error|You didn't provide an AP
     OAI_AUTH_ERR=1
 fi
 
-# Parse Streaming Codes
 NF_RES=$(cat "$TMPDIR/nf_res" 2>/dev/null)
 NF_ORIG=$(cat "$TMPDIR/nf_orig" 2>/dev/null)
 DP_RES=$(cat "$TMPDIR/dp_res" 2>/dev/null)
 
-# Clean up tempdir
+# 清理临时目录
 rm -rf "$TMPDIR" 2>/dev/null
 
 echo "===BEGIN_RESULT==="
-echo "CF_IP=$CF_IP"
-echo "CF_COLO=$CF_COLO"
-echo "CF_LOC=$CF_LOC"
-echo "CF_WARP=$CF_WARP"
-echo "G_LOC=$G_LOC"
-echo "YT_GL=$YT_GL"
-echo "YT_NOT_AVAIL=$YT_NOT_AVAIL"
+echo "DEFAULT_STACK=$DEFAULT_STACK"
+echo "LOCAL_IFACES=$LOCAL_IFACES"
+echo "V4_IP=$V4_IP"
+echo "V4_COLO=$V4_COLO"
+echo "V4_LOC=$V4_LOC"
+echo "V4_WARP=$V4_WARP"
+echo "V4_G_LOC=$V4_G_LOC"
+echo "V4_YT_GL=$V4_YT_GL"
+echo "V4_YT_NOT_AVAIL=$V4_YT_NOT_AVAIL"
+echo "V6_IP=$V6_IP"
+echo "V6_COLO=$V6_COLO"
+echo "V6_LOC=$V6_LOC"
+echo "V6_G_LOC=$V6_G_LOC"
+echo "V6_YT_GL=$V6_YT_GL"
+echo "V6_YT_NOT_AVAIL=$V6_YT_NOT_AVAIL"
+echo "CF_IP=${DEF_IP:-$V4_IP}"
+echo "CF_COLO=${V4_COLO:-$V6_COLO}"
+echo "CF_LOC=${V4_LOC:-$V6_LOC}"
+echo "CF_WARP=$V4_WARP"
+echo "G_LOC=${V4_G_LOC:-$V6_G_LOC}"
+echo "YT_GL=${V4_YT_GL:-$V6_YT_GL}"
+echo "YT_NOT_AVAIL=$V4_YT_NOT_AVAIL"
 echo "OAI_UNSUPPORTED=$OAI_UNSUPPORTED"
 echo "OAI_AUTH_ERR=$OAI_AUTH_ERR"
 echo "NF_RES=$NF_RES"
@@ -168,13 +220,67 @@ func (t *IPQualityTester) parseOutput(stdout string, server *model.Server) *mode
 		}
 	}
 
+	defaultStack := kvMap["DEFAULT_STACK"]
+	localIfaces := kvMap["LOCAL_IFACES"]
+
+	v4IP := kvMap["V4_IP"]
+	v4Colo := kvMap["V4_COLO"]
+	v4Loc := kvMap["V4_LOC"]
+	v4Warp := kvMap["V4_WARP"]
+	v4GLoc := kvMap["V4_G_LOC"]
+	v4YtGL := kvMap["V4_YT_GL"]
+	v4YtNotAvail := kvMap["V4_YT_NOT_AVAIL"] == "1"
+
+	v6IP := kvMap["V6_IP"]
+	v6Colo := kvMap["V6_COLO"]
+	v6Loc := kvMap["V6_LOC"]
+	v6GLoc := kvMap["V6_G_LOC"]
+	v6YtGL := kvMap["V6_YT_GL"]
+	v6YtNotAvail := kvMap["V6_YT_NOT_AVAIL"] == "1"
+
+	// 兼容旧单栈或未分栈输出
 	cfIP := kvMap["CF_IP"]
+	if v4IP == "" && cfIP != "" && !strings.Contains(cfIP, ":") {
+		v4IP = cfIP
+	}
+	if v6IP == "" && cfIP != "" && strings.Contains(cfIP, ":") {
+		v6IP = cfIP
+	}
+	if v4GLoc == "" && v6GLoc == "" {
+		gLoc := kvMap["G_LOC"]
+		if v4IP != "" || v6IP == "" {
+			v4GLoc = gLoc
+		} else {
+			v6GLoc = gLoc
+		}
+	}
+	if v4YtGL == "" && v6YtGL == "" {
+		ytGL := kvMap["YT_GL"]
+		if v4IP != "" || v6IP == "" {
+			v4YtGL = ytGL
+			if kvMap["YT_NOT_AVAIL"] == "1" {
+				v4YtNotAvail = true
+			}
+		} else {
+			v6YtGL = ytGL
+			if kvMap["YT_NOT_AVAIL"] == "1" {
+				v6YtNotAvail = true
+			}
+		}
+	}
+
 	cfColo := kvMap["CF_COLO"]
-	cfLoc := kvMap["CF_LOC"]
+	if cfColo == "" {
+		if v4Colo != "" {
+			cfColo = v4Colo
+		} else {
+			cfColo = v6Colo
+		}
+	}
 	cfWarp := kvMap["CF_WARP"]
-	gLoc := kvMap["G_LOC"]
-	ytGL := kvMap["YT_GL"]
-	ytNotAvail := kvMap["YT_NOT_AVAIL"] == "1"
+	if cfWarp == "" {
+		cfWarp = v4Warp
+	}
 	oaiUnsupported := kvMap["OAI_UNSUPPORTED"] == "1"
 	oaiAuthErr := kvMap["OAI_AUTH_ERR"] == "1"
 	nfRes := kvMap["NF_RES"]
@@ -186,12 +292,6 @@ func (t *IPQualityTester) parseOutput(stdout string, server *model.Server) *mode
 	var apiData ipAPIData
 	if ipAPIRaw != "" {
 		_ = json.Unmarshal([]byte(ipAPIRaw), &apiData)
-	}
-
-	if cfIP != "" {
-		res.PublicIP = cfIP
-	} else if apiData.Query != "" {
-		res.PublicIP = apiData.Query
 	}
 
 	res.Country = apiData.Country
@@ -213,41 +313,199 @@ func (t *IPQualityTester) parseOutput(stdout string, server *model.Server) *mode
 		res.IPType = "标准网络 (Standard)"
 	}
 
-	// 2. Google & 送中判定 (Songzhong detection)
-	res.YouTubeRegion = ytGL
-	if res.YouTubeRegion == "" {
-		res.YouTubeRegion = cfLoc
+	hasV4 := v4IP != ""
+	hasV6 := v6IP != ""
+
+	if defaultStack == "" {
+		if hasV6 && !hasV4 {
+			defaultStack = "ipv6"
+		} else {
+			defaultStack = "ipv4"
+		}
+	}
+	res.DefaultStack = defaultStack
+	res.NetworkInterfaces = localIfaces
+
+	// 设置公网 IP
+	if defaultStack == "ipv6" && hasV6 {
+		res.PublicIP = v6IP
+	} else if hasV4 {
+		res.PublicIP = v4IP
+	} else if hasV6 {
+		res.PublicIP = v6IP
+	} else if apiData.Query != "" {
+		res.PublicIP = apiData.Query
 	}
 
-	// Check if YouTube indicates China (CN) or blocked in mainland
-	isCNByYT := strings.ToUpper(ytGL) == "CN"
-	isCNByLoc := strings.Contains(strings.ToLower(gLoc), "google.cn") || strings.Contains(strings.ToLower(gLoc), "google.com.hk") && res.CountryCode != "HK"
+	// 2. 双栈出口判定 (IPv4 与 IPv6 独立评判)
+	res.HasIPv4 = hasV4
+	res.IPv4 = v4IP
+	v4Region := v4YtGL
+	if v4Region == "" {
+		v4Region = v4Loc
+	}
+	if v4Region == "" {
+		v4Region = res.CountryCode
+	}
+	res.IPv4GoogleRegion = v4Region
+	res.IPv4YouTubeRegion = v4YtGL
+	res.IPv4YouTubePremium = !v4YtNotAvail
 
-	if isCNByYT || (ytNotAvail && (res.CountryCode != "" && res.CountryCode != "CN")) {
-		res.IsSongzhong = true
-		if isCNByYT {
-			res.SongzhongReason = "YouTube 服务识别地区为中国大陆 (Region: CN)，Premium 无法购买"
+	isCNByYTV4 := strings.ToUpper(v4YtGL) == "CN"
+	isCNByLocV4 := strings.Contains(strings.ToLower(v4GLoc), "google.cn") || (strings.Contains(strings.ToLower(v4GLoc), "google.com.hk") && res.CountryCode != "HK")
+
+	var v4Songzhong bool
+	var v4Reason string
+	if hasV4 {
+		if isCNByYTV4 || (v4YtNotAvail && res.CountryCode != "" && res.CountryCode != "CN") {
+			v4Songzhong = true
+			if isCNByYTV4 {
+				v4Reason = "IPv4 YouTube 服务识别地区为中国大陆 (Region: CN)，Premium 无法购买"
+			} else {
+				v4Reason = "IPv4 YouTube 提示所在地区不支持 Premium，已被 Google 判定为受限中国区"
+			}
+			res.IPv4GoogleRegion = "CN"
+		} else if isCNByLocV4 && res.CountryCode != "HK" {
+			v4Songzhong = true
+			v4Reason = fmt.Sprintf("IPv4 访问 Google 重定向至 %s，与主机所在物理国家 (%s) 不符", v4GLoc, res.CountryCode)
+			res.IPv4GoogleRegion = "CN"
 		} else {
-			res.SongzhongReason = "YouTube 提示所在地区不支持 Premium 服务，IP 归属已被 Google 判定为受限中国区"
+			v4Songzhong = false
+			v4Reason = fmt.Sprintf("IPv4 出口未送中，Google 与 YouTube 识别正常 (%s)", v4Region)
 		}
-		res.YouTubePremium = false
-		res.GoogleRegion = "CN"
-	} else if isCNByLoc && res.CountryCode != "HK" {
-		res.IsSongzhong = true
-		res.SongzhongReason = fmt.Sprintf("访问 Google 重定向至 %s，与主机所在物理国家 (%s) 不符", gLoc, res.CountryCode)
-		res.YouTubePremium = !ytNotAvail
-		res.GoogleRegion = "CN"
 	} else {
-		res.IsSongzhong = false
-		res.SongzhongReason = "未被送中，Google 搜索与 YouTube 服务地区识别正常"
-		res.YouTubePremium = !ytNotAvail
-		if ytGL != "" {
-			res.GoogleRegion = ytGL
-		} else if cfLoc != "" {
-			res.GoogleRegion = cfLoc
+		v4Reason = "未检测到公网 IPv4 出口"
+	}
+	res.IPv4IsSongzhong = v4Songzhong
+	res.IPv4SongzhongReason = v4Reason
+
+	// IPv6 判定
+	res.HasIPv6 = hasV6
+	res.IPv6 = v6IP
+	v6Region := v6YtGL
+	if v6Region == "" {
+		v6Region = v6Loc
+	}
+	if v6Region == "" {
+		v6Region = res.CountryCode
+	}
+	res.IPv6GoogleRegion = v6Region
+	res.IPv6YouTubeRegion = v6YtGL
+	res.IPv6YouTubePremium = !v6YtNotAvail
+
+	isCNByYTV6 := strings.ToUpper(v6YtGL) == "CN"
+	isCNByLocV6 := strings.Contains(strings.ToLower(v6GLoc), "google.cn") || (strings.Contains(strings.ToLower(v6GLoc), "google.com.hk") && res.CountryCode != "HK")
+
+	var v6Songzhong bool
+	var v6Reason string
+	if hasV6 {
+		if isCNByYTV6 || (v6YtNotAvail && res.CountryCode != "" && res.CountryCode != "CN") {
+			v6Songzhong = true
+			if isCNByYTV6 {
+				v6Reason = "IPv6 YouTube 服务识别地区为中国大陆 (Region: CN)，Premium 无法购买"
+			} else {
+				v6Reason = "IPv6 YouTube 提示所在地区不支持 Premium，已被 Google 判定为受限中国区"
+			}
+			res.IPv6GoogleRegion = "CN"
+		} else if isCNByLocV6 && res.CountryCode != "HK" {
+			v6Songzhong = true
+			v6Reason = fmt.Sprintf("IPv6 访问 Google 重定向至 %s，与主机所在物理国家 (%s) 不符", v6GLoc, res.CountryCode)
+			res.IPv6GoogleRegion = "CN"
 		} else {
-			res.GoogleRegion = res.CountryCode
+			v6Songzhong = false
+			v6Reason = fmt.Sprintf("IPv6 出口未送中，Google 与 YouTube 识别正常 (%s)", v6Region)
 		}
+	} else {
+		v6Reason = "未检测到公网 IPv6 出口或网络未分配 IPv6"
+	}
+	res.IPv6IsSongzhong = v6Songzhong
+	res.IPv6SongzhongReason = v6Reason
+
+	// 3. Google & 送中综合判定 (结合双网卡/双栈出口与默认优先级)
+	if hasV4 && hasV6 {
+		// 双网卡/双栈环境
+		if v4Songzhong && v6Songzhong {
+			res.IsSongzhong = true
+			res.SongzhongReason = fmt.Sprintf("双网卡/双栈均已送中：IPv4 与 IPv6 出口均被 Google 识别为中国大陆 (优先出口: %s)", strings.ToUpper(defaultStack))
+			res.GoogleRegion = "CN"
+			res.YouTubeRegion = "CN"
+			res.YouTubePremium = false
+		} else if !v4Songzhong && v6Songzhong {
+			res.IsSongzhong = true
+			if defaultStack == "ipv6" {
+				res.SongzhongReason = fmt.Sprintf("双网卡/双栈检测：系统默认优先走 IPv6 出口，但 IPv6 已送中 (识别为 CN)！实际出站流量将被重定向 (IPv4 正常: %s)", v4Region)
+				res.GoogleRegion = "CN"
+				res.YouTubeRegion = "CN"
+				res.YouTubePremium = false
+			} else {
+				res.SongzhongReason = fmt.Sprintf("双网卡/双栈检测：IPv6 出口已送中 (识别为 CN)，IPv4 正常 (%s)。若代理客户端启用 IPv6 将被重定向", v4Region)
+				res.GoogleRegion = v4Region
+				res.YouTubeRegion = v4YtGL
+				res.YouTubePremium = !v4YtNotAvail
+			}
+		} else if v4Songzhong && !v6Songzhong {
+			res.IsSongzhong = true
+			if defaultStack == "ipv4" {
+				res.SongzhongReason = fmt.Sprintf("双网卡/双栈检测：系统默认优先走 IPv4 出口，但 IPv4 已送中 (识别为 CN)！实际流量将受影响 (IPv6 正常: %s)", v6Region)
+				res.GoogleRegion = "CN"
+				res.YouTubeRegion = "CN"
+				res.YouTubePremium = false
+			} else {
+				res.SongzhongReason = fmt.Sprintf("双网卡/双栈检测：IPv4 出口已送中 (识别为 CN)，IPv6 正常 (%s)。仅 IPv4 访问受影响", v6Region)
+				res.GoogleRegion = v6Region
+				res.YouTubeRegion = v6YtGL
+				res.YouTubePremium = !v6YtNotAvail
+			}
+		} else {
+			res.IsSongzhong = false
+			res.SongzhongReason = fmt.Sprintf("双网卡/双栈出口均正常，未被送中 (默认优先: %s, IPv4: %s, IPv6: %s)", strings.ToUpper(defaultStack), v4Region, v6Region)
+			if defaultStack == "ipv6" {
+				res.GoogleRegion = v6Region
+				res.YouTubeRegion = v6YtGL
+				res.YouTubePremium = !v6YtNotAvail
+			} else {
+				res.GoogleRegion = v4Region
+				res.YouTubeRegion = v4YtGL
+				res.YouTubePremium = !v4YtNotAvail
+			}
+		}
+	} else if hasV4 && !hasV6 {
+		// 单栈 IPv4
+		res.IsSongzhong = v4Songzhong
+		if v4Songzhong {
+			res.SongzhongReason = fmt.Sprintf("单网卡/单栈 IPv4 检测：已被 Google 判定为送中 (%s)", v4Reason)
+			res.GoogleRegion = "CN"
+			res.YouTubeRegion = "CN"
+			res.YouTubePremium = false
+		} else {
+			res.SongzhongReason = fmt.Sprintf("单网卡/单栈 IPv4 检测正常，未被 Google 标记为送中 (IPv4: %s)", v4Region)
+			res.GoogleRegion = v4Region
+			res.YouTubeRegion = v4YtGL
+			res.YouTubePremium = !v4YtNotAvail
+		}
+	} else if !hasV4 && hasV6 {
+		// 单栈 IPv6
+		res.IsSongzhong = v6Songzhong
+		if v6Songzhong {
+			res.SongzhongReason = fmt.Sprintf("单网卡/单栈 IPv6 检测：已被 Google 判定为送中 (%s)", v6Reason)
+			res.GoogleRegion = "CN"
+			res.YouTubeRegion = "CN"
+			res.YouTubePremium = false
+		} else {
+			res.SongzhongReason = fmt.Sprintf("单网卡/单栈 IPv6 检测正常，未被 Google 标记为送中 (IPv6: %s)", v6Region)
+			res.GoogleRegion = v6Region
+			res.YouTubeRegion = v6YtGL
+			res.YouTubePremium = !v6YtNotAvail
+		}
+	} else {
+		// 探针完全未拿到 IP
+		res.IsSongzhong = false
+		res.SongzhongReason = "未检测到活跃公网 IP 出口，无法完成送中判定"
+		res.GoogleRegion = res.CountryCode
+		res.YouTubePremium = false
+	}
+	if res.YouTubeRegion == "" {
+		res.YouTubeRegion = res.GoogleRegion
 	}
 
 	// 3. AI: OpenAI / ChatGPT
