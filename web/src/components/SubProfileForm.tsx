@@ -236,7 +236,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       {
         name: '节点选择',
         type: 'select',
-        includes: ['自动测速', '自建节点', 'OpenAI/AI', '海外流媒体', 'Telegram', 'DIRECT'],
+        includes: ['自动测速', '自建节点', 'Google', 'OpenAI/AI', '海外流媒体', 'Telegram', 'DIRECT'],
         filter: '',
       },
       {
@@ -244,6 +244,14 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         type: 'select',
         includes: [],
         filter: selfBuiltRegex,
+      },
+      {
+        name: 'Google',
+        type: 'select',
+        includes: [],
+        filter: '',
+        exclude_songzhong: true,
+        exclude_invalid: true,
       },
       {
         name: 'OpenAI/AI',
@@ -312,6 +320,10 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
     const standardRules = [
       'RULE-SET,applications,DIRECT',
+      'DOMAIN-SUFFIX,google.com,Google',
+      'DOMAIN-SUFFIX,google.com.hk,Google',
+      'DOMAIN-KEYWORD,google,Google',
+      'DOMAIN-KEYWORD,gmail,Google',
       'DOMAIN-SUFFIX,openai.com,OpenAI/AI',
       'DOMAIN-SUFFIX,chatgpt.com,OpenAI/AI',
       'DOMAIN-SUFFIX,anthropic.com,OpenAI/AI',
@@ -429,15 +441,31 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       });
     }
 
+    if (!existingGroupNames.has('Google') && !existingGroupNames.has('Google 国际')) {
+      groupsToAdd.push({
+        name: 'Google',
+        type: 'select',
+        includes: [],
+        filter: '',
+        exclude_songzhong: true,
+        exclude_invalid: true,
+      });
+    }
+
     if (groupsToAdd.length > 0) {
       setGroups((prev) => [...prev, ...groupsToAdd]);
     }
 
+    const googleTarget = existingGroupNames.has('Google 国际') ? 'Google 国际' : 'Google';
     const aiTarget = existingGroupNames.has('OpenAI') ? 'OpenAI' : 'OpenAI/AI';
     const mediaTarget = existingGroupNames.has('流媒体') ? '流媒体' : '海外流媒体';
     const tgTarget = 'Telegram';
 
     const rulesToAppend = [
+      `DOMAIN-SUFFIX,google.com,${googleTarget}`,
+      `DOMAIN-SUFFIX,google.com.hk,${googleTarget}`,
+      `DOMAIN-KEYWORD,google,${googleTarget}`,
+      `DOMAIN-KEYWORD,gmail,${googleTarget}`,
       `DOMAIN-SUFFIX,openai.com,${aiTarget}`,
       `DOMAIN-SUFFIX,chatgpt.com,${aiTarget}`,
       `DOMAIN-SUFFIX,anthropic.com,${aiTarget}`,
@@ -460,14 +488,24 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   const handleAutoCreateMissingGroup = (targetName: string) => {
     let matchedPreset: TestUrlPreset | undefined;
     const lower = targetName.toLowerCase();
+    if (lower.includes('google')) {
+      addGroup({
+        name: targetName,
+        type: 'select',
+        includes: [],
+        filter: '',
+        exclude_songzhong: true,
+        exclude_invalid: true,
+      });
+      return;
+    }
+
     if (lower.includes('openai') || lower.includes('chatgpt') || lower.includes('ai')) {
       matchedPreset = TEST_URL_PRESETS.find((p) => p.id === 'openai-trace');
     } else if (lower.includes('youtube') || lower.includes('netflix') || lower.includes('流媒体')) {
       matchedPreset = TEST_URL_PRESETS.find((p) => p.id === 'youtube-generate');
     } else if (lower.includes('telegram') || lower.includes('tg')) {
       matchedPreset = TEST_URL_PRESETS.find((p) => p.id === 'telegram-web');
-    } else if (lower.includes('google')) {
-      matchedPreset = TEST_URL_PRESETS.find((p) => p.id === 'google-generate');
     } else if (lower.includes('github')) {
       matchedPreset = TEST_URL_PRESETS.find((p) => p.id === 'github-web');
     }

@@ -371,7 +371,6 @@ export const App: React.FC = () => {
         onOpenCloudflare={modals.openCfModal}
         onOpenPortCheck={() => modals.openPortCheckModal(null)}
         onOpenSubscription={() => modals.openSubscriptionModal('sources')}
-        onRefresh={fetchAllData}
         viewMode={viewMode}
         onToggleViewMode={setViewMode}
         wsConnected={wsConnected}
@@ -387,13 +386,13 @@ export const App: React.FC = () => {
 
         {/* VPS 续费到期预警横幅（提前 7 天） */}
         {expiringServers.length > 0 && (
-          <div className="mb-4 p-3 bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/30 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-            <div className="flex items-center space-x-2.5 text-amber-900 dark:text-amber-200">
-              <AlertTriangle size={16} className="text-amber-600 dark:text-amber-400 shrink-0 animate-pulse" />
-              <div>
+          <div className="mb-4 p-3 bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/30 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="flex items-center space-x-2 text-amber-900 dark:text-amber-200">
+              <AlertTriangle size={15} className="text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>
                 <span className="font-semibold">VPS 续费提醒：</span>
-                <span>检测到 <strong className="font-bold underline decoration-amber-500 underline-offset-2">{expiringServers.length}</strong> 台 VPS 账单即将在 7 天内到期或已过期，请及时处理续费以避免服务中断。</span>
-              </div>
+                检测到 <strong>{expiringServers.length}</strong> 台 VPS 账单即将在 7 天内到期或已过期，请及时处理续费以避免服务中断。
+              </span>
             </div>
             <button
               onClick={() => setStatusFilter(statusFilter === 'expiring' ? 'all' : 'expiring')}
@@ -494,7 +493,7 @@ export const App: React.FC = () => {
                     : 'text-amber-800 dark:text-amber-400 hover:text-amber-950 dark:hover:text-amber-200 hover:bg-amber-100/60 dark:hover:bg-amber-950/40 font-medium'
                 }`}
               >
-                <AlertTriangle size={12} className="text-amber-600 dark:text-amber-400 animate-pulse" />
+                <AlertTriangle size={12} className="text-amber-600 dark:text-amber-400" />
                 <span>待续费提醒</span>
                 <span className={`text-[10px] px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
                   statusFilter === 'expiring'
@@ -507,36 +506,26 @@ export const App: React.FC = () => {
             )}
           </div>
 
-          {/* Search Box & Sync Indicator */}
-          <div className="flex items-center space-x-3">
-            <div className="relative w-full sm:w-64">
-              <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-500 dark:text-slate-400">
-                <Search size={13} />
-              </div>
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="搜索别名、IP 或系统..."
-                className="w-full pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800/90 rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 shadow-xs transition"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
-                >
-                  <X size={12} />
-                </button>
-              )}
+          {/* Search Box */}
+          <div className="relative w-full sm:w-64">
+            <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-500 dark:text-slate-400">
+              <Search size={13} />
             </div>
-
-            <div className="hidden lg:block text-[11px] text-slate-600 dark:text-slate-400 font-medium tabular-nums shrink-0">
-              {overview?.timestamp ? (
-                <>同步: {new Date(overview.timestamp * 1000).toLocaleTimeString()}</>
-              ) : (
-                '同步中...'
-              )}
-            </div>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="搜索别名、IP 或系统..."
+              className="w-full pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800/90 rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 shadow-xs transition"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+              >
+                <X size={12} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -612,18 +601,6 @@ export const App: React.FC = () => {
           />
         )}
       </main>
-
-      {/* Page Footer */}
-      <footer className="border-t border-slate-200 dark:border-slate-800/80 mt-16 py-6 text-center text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto px-4 flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <span className="font-semibold text-slate-700 dark:text-slate-300">QY-XRAY</span>
-            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-400 border border-slate-200 dark:border-slate-700">
-              v{APP_VERSION}
-            </span>
-          </div>
-        </div>
-      </footer>
 
       {/* Unified Dashboard Modals, Dialogs & Drawers */}
       <DashboardModals

@@ -173,7 +173,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         {renewal.hasExpiry && (
                           <div className="flex items-center space-x-1">
                             {renewal.isWarning && (
-                              <AlertTriangle size={10} className="text-amber-500 animate-pulse shrink-0" />
+                              <AlertTriangle size={10} className="text-amber-500 shrink-0" />
                             )}
                             <span
                               className={`text-[10px] font-mono font-medium ${

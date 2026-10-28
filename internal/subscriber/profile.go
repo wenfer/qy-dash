@@ -373,19 +373,22 @@ func sanitizeFilterRegex(pattern string) string {
 // compileSelector 把一个组定义上的筛选条件编译成 NodeSelector。
 //
 // 返回 nil 表示该组完全不从节点里选人（只靠 Includes 组合别的组），
-// 这是合法配置：典型如一个只含 DIRECT / REJECT / 其它组的「总开关」组。
+// 这是合法配置：典型如一个只含 DIRECT / REJECT / 其它组的「总开关」或「节点选择」组。
 func compileSelector(g model.ProxyGroupDef) (*NodeSelector, error) {
-	hasNodeMatchCriteria := g.Filter != "" || g.Exclude != "" ||
-		len(g.Protocols) > 0 || len(g.Regions) > 0
+	hasCriteria := g.Filter != "" || g.Exclude != "" ||
+		len(g.Protocols) > 0 || len(g.Regions) > 0 ||
+		g.ExcludeSongzhong || g.ExcludeInvalid
 
-	// 既有显式成员（Includes），又没有正向筛选条件（Filter / Regions / Protocols）→
+	// 既没有筛选条件、又有显式成员（Includes）→
 	// 视为「纯组合组」，不直接纳入底层节点（避免组内被全订阅底层节点灌爆）。
-	if len(g.Includes) > 0 && !hasNodeMatchCriteria {
-		return nil, nil
+	// 两者都没有的话，它就是「全选」——否则这个组必然为空，毫无意义。
+	if !hasCriteria {
+		if len(g.Includes) > 0 {
+			return nil, nil
+		}
+		return allNodesSelector(), nil
 	}
 
-	// 既没有筛选条件、又有显式成员已经在上面分支拦截并返回 nil；
-	// 若没有任何筛选条件且没有显式成员（Includes 为空），它就是「全选」——否则这个组必然为空，毫无意义。
 	sel := &NodeSelector{
 		ExcludeSongzhong: g.ExcludeSongzhong,
 		ExcludeInvalid:   g.ExcludeInvalid,

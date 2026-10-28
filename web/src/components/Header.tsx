@@ -1,5 +1,5 @@
 import React from 'react';
-import { Settings, Plus, RefreshCw, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Sun, Moon } from 'lucide-react';
+import { Settings, Plus, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Sun, Moon } from 'lucide-react';
 import { APP_VERSION } from '../utils/version';
 import { Theme } from '../utils/theme';
 
@@ -8,7 +8,6 @@ interface HeaderProps {
   onOpenCloudflare: () => void;
   onOpenPortCheck?: () => void;
   onOpenSubscription?: () => void;
-  onRefresh: () => void;
   viewMode: 'grid' | 'table';
   onToggleViewMode: (mode: 'grid' | 'table') => void;
   wsConnected: boolean;
@@ -23,7 +22,6 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenCloudflare,
   onOpenPortCheck,
   onOpenSubscription,
-  onRefresh,
   viewMode,
   onToggleViewMode,
   wsConnected,
@@ -99,15 +97,6 @@ export const Header: React.FC<HeaderProps> = ({
               <List size={15} />
             </button>
           </div>
-
-          {/* Refresh Action */}
-          <button
-            onClick={onRefresh}
-            className="p-2 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition cursor-pointer"
-            title="刷新数据"
-          >
-            <RefreshCw size={15} />
-          </button>
 
           {/* IP Port Connectivity Tool */}
           {onOpenPortCheck && (

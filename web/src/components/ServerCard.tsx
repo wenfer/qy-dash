@@ -248,7 +248,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 title={`到期时间: ${renewal.dateFormatted}`}
               >
                 {renewal.isWarning && (
-                  <AlertTriangle size={10} className="shrink-0 text-amber-500 animate-pulse" />
+                  <AlertTriangle size={10} className="shrink-0 text-amber-500" />
                 )}
                 <span>{renewal.badgeText}</span>
               </div>

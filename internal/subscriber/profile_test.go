@@ -134,15 +134,24 @@ func TestCompileSelectorSemantics(t *testing.T) {
 		}
 	})
 
-	t.Run("组合策略组勾选排除送中仍视为纯组合组不纳入节点", func(t *testing.T) {
+	t.Run("Google策略组勾选排除送中且展示全部节点手动选择", func(t *testing.T) {
 		sel, err := compileSelector(model.ProxyGroupDef{
-			Name: "Google", Includes: []string{"香港节点", "日本节点"}, ExcludeSongzhong: true,
+			Name: "Google", Type: "select", ExcludeSongzhong: true, ExcludeInvalid: true,
 		})
 		if err != nil {
 			t.Fatalf("不该报错: %v", err)
 		}
-		if sel != nil {
-			t.Errorf("纯组合组即使开启 ExcludeSongzhong 也不应直接全量纳入底层节点，got %+v", sel)
+		if sel == nil {
+			t.Fatal("Google 策略组应生成选择器以纳入全部干净节点")
+		}
+		if !sel.ExcludeSongzhong || !sel.ExcludeInvalid {
+			t.Errorf("Google 策略组选择器应开启送中与离线过滤，got %+v", sel)
+		}
+		if sel.matches(clashProxy{Name: "香港 02 [送中]", Server: "1.1.1.1", Port: 443, IsSongzhong: true, IsAlive: true}) {
+			t.Error("不应匹配送中节点")
+		}
+		if !sel.matches(clashProxy{Name: "香港 01", Server: "1.1.1.1", Port: 443, IsSongzhong: false, IsAlive: true}) {
+			t.Error("应匹配正常干净节点")
 		}
 	})
 
@@ -312,13 +321,13 @@ func TestBuildRenderProfile(t *testing.T) {
 		}
 	})
 
-	t.Run("方案B组合组智能联动传递排除送中与离线", func(t *testing.T) {
+	t.Run("纯调度组合组智能联动传递排除送中与离线", func(t *testing.T) {
 		p, err := buildRenderProfile(&model.SubProfile{
 			Groups: []model.ProxyGroupDef{
 				{
-					Name:             "Google",
+					Name:             "调度组",
 					Type:             model.GroupTypeSelect,
-					Includes:         []string{"延迟优先", "香港节点", "日本节点", "DIRECT"},
+					Includes:         []string{"延迟优先", "香港节点", "日本节点"},
 					ExcludeSongzhong: true,
 					ExcludeInvalid:   true,
 				},
@@ -356,16 +365,7 @@ func TestBuildRenderProfile(t *testing.T) {
 			specMap[g.Name] = g
 		}
 
-		// 1. 验证 Google 自身是纯组合组，Selector 为 nil，没有底层节点灌入
-		googleSpec := specMap["Google"]
-		if googleSpec.Selector != nil {
-			t.Errorf("Google 策略组 Selector 应为 nil，不应直接平铺全订阅节点，实际为: %+v", googleSpec.Selector)
-		}
-		if len(googleSpec.Members) != 4 {
-			t.Errorf("Google 成员数不符合预期: %v", googleSpec.Members)
-		}
-
-		// 2. 验证直接引用的香港节点和日本节点联动继承了 ExcludeSongzhong 与 ExcludeInvalid
+		// 验证直接引用的香港节点和日本节点联动继承了 ExcludeSongzhong 与 ExcludeInvalid
 		hkSpec := specMap["香港节点"]
 		if hkSpec.Selector == nil || !hkSpec.Selector.ExcludeSongzhong || !hkSpec.Selector.ExcludeInvalid {
 			t.Errorf("香港节点未能正确继承联动送中与存活过滤: %+v", hkSpec.Selector)
@@ -381,14 +381,14 @@ func TestBuildRenderProfile(t *testing.T) {
 			t.Errorf("延迟优先组未能正确继承联动送中与存活过滤: %+v", latencySpec.Selector)
 		}
 
-		// 3. 验证未被 Google 引用的台湾节点保持原始设置，不被误传播
+		// 验证未被引用的台湾节点保持原始设置，不被误传播
 		twSpec := specMap["台湾节点"]
 		if twSpec.Selector == nil || twSpec.Selector.ExcludeSongzhong || twSpec.Selector.ExcludeInvalid {
 			t.Errorf("未被引用的台湾节点不应被误染: %+v", twSpec.Selector)
 		}
 	})
 
-	t.Run("用户场景端到端验证：方案B与DEDIROCK精准归位", func(t *testing.T) {
+	t.Run("用户场景端到端验证：Google过滤送中且全节点手动选择与DEDIROCK精准归位", func(t *testing.T) {
 		vlessParams := map[string]string{"uuid": "11111111-2222-3333-4444-555555555555"}
 		nodes := []model.ProxyNode{
 			{Protocol: "vless", Name: "US-DEDIROCK", Host: "us.dedirock.com", Port: 443, Params: vlessParams, IsAlive: true, IsSongzhong: false},
@@ -401,15 +401,22 @@ func TestBuildRenderProfile(t *testing.T) {
 		profile := &model.SubProfile{
 			Groups: []model.ProxyGroupDef{
 				{
-					Name:             "Google",
-					Type:             model.GroupTypeSelect,
-					Includes:         []string{"香港节点", "美国节点"},
-					ExcludeSongzhong: true,
+					Name:     "节点选择",
+					Type:     model.GroupTypeSelect,
+					Includes: []string{"Google", "香港节点", "DIRECT"},
 				},
 				{
-					Name:   "香港节点",
-					Type:   model.GroupTypeURLTest,
-					Filter: "(?i)香港|HK",
+					Name:             "Google",
+					Type:             model.GroupTypeSelect,
+					Filter:           "",
+					ExcludeSongzhong: true,
+					ExcludeInvalid:   true,
+				},
+				{
+					Name:             "香港节点",
+					Type:             model.GroupTypeURLTest,
+					Filter:           "(?i)香港|HK",
+					ExcludeSongzhong: true,
 				},
 				{
 					Name:   "台湾节点",
@@ -422,7 +429,7 @@ func TestBuildRenderProfile(t *testing.T) {
 					Filter: `(?i)美国|US|America`,
 				},
 			},
-			Rules: []string{"DOMAIN-SUFFIX,google.com,Google", "MATCH,Google"},
+			Rules: []string{"DOMAIN-SUFFIX,google.com,Google", "MATCH,节点选择"},
 		}
 
 		rp, err := buildRenderProfile(profile)
@@ -437,17 +444,38 @@ func TestBuildRenderProfile(t *testing.T) {
 
 		content := res.Content
 
-		// 1. Google 组：只包含香港节点和美国节点两个选项，不能有自建节点、台湾节点或底层节点强行平铺
-		if !strings.Contains(content, "- name: Google\n    type: select\n    proxies:\n      - 香港节点\n      - 美国节点\n") {
-			t.Errorf("Google 组渲染不符合预期:\n%s", content)
+		// 1. Google 组：必须是 select 手动选择类型，且平铺展示全量干净非送中节点供手动选择，绝不能包含 香港 02 [送中]
+		googleIdx := strings.Index(content, "- name: Google")
+		hkIdx := strings.Index(content, "- name: 香港节点")
+		if googleIdx == -1 || hkIdx == -1 || googleIdx >= hkIdx {
+			t.Fatalf("Google 策略组未正确渲染: %s", content)
+		}
+		googleSection := content[googleIdx:hkIdx]
+		if !strings.Contains(googleSection, "type: select") {
+			t.Errorf("Google 组必须为 select 手动选择模式:\n%s", googleSection)
+		}
+		if !strings.Contains(googleSection, "- US-DEDIROCK") ||
+			!strings.Contains(googleSection, "- 🇭🇰香港 01") ||
+			!strings.Contains(googleSection, "- 🇹🇼台湾 01") ||
+			!strings.Contains(googleSection, "- 本系统自建节点") {
+			t.Errorf("Google 组必须展示全量干净节点供手动选择:\n%s", googleSection)
+		}
+		if strings.Contains(googleSection, "香港 02 [送中]") {
+			t.Errorf("Google 组绝不能包含送中节点:\n%s", googleSection)
 		}
 
-		// 2. 香港节点组：包含干净的 香港 01，且排除了 香港 02 [送中]
-		hkIdx := strings.Index(content, "- name: 香港节点")
-		twIdx := strings.Index(content, "- name: 台湾节点")
-		if hkIdx == -1 {
-			t.Fatalf("缺少香港节点组")
+		// 2. 节点选择纯组合组：只包含显式成员，不直接平铺全订阅节点
+		mainIdx := strings.Index(content, "- name: 节点选择")
+		mainSection := content[mainIdx:googleIdx]
+		if !strings.Contains(mainSection, "- Google") || !strings.Contains(mainSection, "- 香港节点") || !strings.Contains(mainSection, "- DIRECT") {
+			t.Errorf("节点选择组未包含显式成员:\n%s", mainSection)
 		}
+		if strings.Contains(mainSection, "US-DEDIROCK") || strings.Contains(mainSection, "香港 01") {
+			t.Errorf("节点选择组为纯组合调度组，不应灌入底层节点:\n%s", mainSection)
+		}
+
+		// 3. 香港节点组：包含干净的 香港 01，且排除了 香港 02 [送中]
+		twIdx := strings.Index(content, "- name: 台湾节点")
 		if twIdx == -1 {
 			t.Fatalf("缺少台湾节点组")
 		}
@@ -459,7 +487,7 @@ func TestBuildRenderProfile(t *testing.T) {
 			t.Errorf("香港节点组未排除送中节点:\n%s", hkSection)
 		}
 
-		// 3. 台湾节点组：包含 台湾 01，但绝不能包含 US-DEDIROCK（解决 Bare ROC 误杀）
+		// 4. 台湾节点组：包含 台湾 01，但绝不能包含 US-DEDIROCK（解决 Bare ROC 误杀）
 		if !strings.Contains(content, "- 🇹🇼台湾 01") {
 			t.Errorf("台湾节点组未包含正常台湾节点:\n%s", content)
 		}
@@ -472,7 +500,7 @@ func TestBuildRenderProfile(t *testing.T) {
 			}
 		}
 
-		// 4. 美国节点组：包含 US-DEDIROCK
+		// 5. 美国节点组：包含 US-DEDIROCK
 		if usIdx != -1 {
 			usSection := content[usIdx:]
 			if !strings.Contains(usSection, "US-DEDIROCK") {

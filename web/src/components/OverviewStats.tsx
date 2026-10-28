@@ -42,11 +42,6 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
             <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0 tabular-nums">
               {onlineRate}% 在线
             </span>
-            {(overview?.expiring_servers ?? 0) > 0 && (
-              <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 shrink-0 tabular-nums">
-                · {overview?.expiring_servers} 台临期
-              </span>
-            )}
           </div>
         </div>
       </div>
@@ -59,22 +54,22 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
           </span>
           <Activity size={16} className="text-slate-500 group-hover:text-sky-600 dark:text-slate-400 dark:group-hover:text-sky-400 transition-colors" />
         </div>
-        <div className="grid grid-cols-2 gap-2 mt-1">
-          <div className="bg-slate-50/90 dark:bg-slate-950/40 rounded-md p-2.5 border border-slate-200/90 dark:border-slate-800/70">
-            <div className="text-[10px] text-slate-600 dark:text-slate-400 font-semibold flex items-center space-x-1 mb-0.5">
-              <ArrowUp size={11} className="text-emerald-700 dark:text-emerald-400" />
+        <div className="grid grid-cols-2 gap-3 mt-1">
+          <div>
+            <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center space-x-1 mb-0.5">
+              <ArrowUp size={11} className="text-emerald-600 dark:text-emerald-400" />
               <span>上传</span>
             </div>
-            <div className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400 truncate tabular-nums">
+            <div className="text-sm font-mono font-bold text-slate-900 dark:text-white truncate tabular-nums">
               {formatSpeed(overview?.total_upload_speed ?? 0)}
             </div>
           </div>
-          <div className="bg-slate-50/90 dark:bg-slate-950/40 rounded-md p-2.5 border border-slate-200/90 dark:border-slate-800/70">
-            <div className="text-[10px] text-slate-600 dark:text-slate-400 font-semibold flex items-center space-x-1 mb-0.5">
-              <ArrowDown size={11} className="text-sky-700 dark:text-sky-400" />
+          <div>
+            <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center space-x-1 mb-0.5">
+              <ArrowDown size={11} className="text-sky-600 dark:text-sky-400" />
               <span>下载</span>
             </div>
-            <div className="text-xs font-mono font-bold text-sky-700 dark:text-sky-400 truncate tabular-nums">
+            <div className="text-sm font-mono font-bold text-slate-900 dark:text-white truncate tabular-nums">
               {formatSpeed(overview?.total_download_speed ?? 0)}
             </div>
           </div>

@@ -314,7 +314,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   >
                     <div className="flex items-center space-x-1.5">
                       {renewal.isWarning ? (
-                        <AlertTriangle size={13} className="shrink-0 text-amber-600 dark:text-amber-400 animate-pulse" />
+                        <AlertTriangle size={13} className="shrink-0 text-amber-600 dark:text-amber-400" />
                       ) : (
                         <Calendar size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
                       )}
