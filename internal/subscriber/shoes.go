@@ -368,24 +368,26 @@ func expandShoesGroups(specs []ProxyGroupSpec, nodes []shoesNode) ([]shoesGroup,
 	for _, s := range specs {
 		members := make([]string, 0, len(s.Members)+len(nodes))
 
-		// 显式声明的成员（其他策略组或内置策略）
-		for _, m := range s.Members {
-			if _, isGroup := defined[m]; isGroup {
+		if !isGoogleGroup(s.Name) {
+			// 显式声明的成员（其他策略组或内置策略）
+			for _, m := range s.Members {
+				if _, isGroup := defined[m]; isGroup {
+					members = append(members, m)
+					continue
+				}
+				upper := strings.ToUpper(m)
+				if upper == "DIRECT" {
+					members = append(members, "direct")
+					continue
+				}
+				if upper == "REJECT" || upper == "REJECT-DROP" {
+					warnings = append(warnings, fmt.Sprintf(
+						"策略组「%s」包含了 %s 策略，shoes 上游代理池不支持直接将 REJECT 作为代理出口，已忽略", s.Name, m))
+					continue
+				}
+				// 允许引用具体节点名
 				members = append(members, m)
-				continue
 			}
-			upper := strings.ToUpper(m)
-			if upper == "DIRECT" {
-				members = append(members, "direct")
-				continue
-			}
-			if upper == "REJECT" || upper == "REJECT-DROP" {
-				warnings = append(warnings, fmt.Sprintf(
-					"策略组「%s」包含了 %s 策略，shoes 上游代理池不支持直接将 REJECT 作为代理出口，已忽略", s.Name, m))
-				continue
-			}
-			// 允许引用具体节点名
-			members = append(members, m)
 		}
 
 		// 筛选器匹配节点
@@ -398,21 +400,25 @@ func expandShoesGroups(specs []ProxyGroupSpec, nodes []shoesNode) ([]shoesGroup,
 		// 类型映射
 		typ := strings.ToLower(s.Type)
 		var shoesType string
-		switch typ {
-		case "select":
+		if isGoogleGroup(s.Name) {
 			shoesType = "selector"
-		case "url-test":
-			shoesType = "url-test"
-		case "load-balance":
-			shoesType = "round-robin"
-		case "fallback":
-			warnings = append(warnings, fmt.Sprintf(
-				"策略组「%s」的 fallback 类型在 shoes 中没有对应物，已降级为 url-test（自动选最快）", s.Name))
-			shoesType = "url-test"
-		default:
-			warnings = append(warnings, fmt.Sprintf(
-				"策略组「%s」的类型「%s」在 shoes 中不受支持，已降级为 selector", s.Name, s.Type))
-			shoesType = "selector"
+		} else {
+			switch typ {
+			case "select":
+				shoesType = "selector"
+			case "url-test":
+				shoesType = "url-test"
+			case "load-balance":
+				shoesType = "round-robin"
+			case "fallback":
+				warnings = append(warnings, fmt.Sprintf(
+					"策略组「%s」的 fallback 类型在 shoes 中没有对应物，已降级为 url-test（自动选最快）", s.Name))
+				shoesType = "url-test"
+			default:
+				warnings = append(warnings, fmt.Sprintf(
+					"策略组「%s」的类型「%s」在 shoes 中不受支持，已降级为 selector", s.Name, s.Type))
+				shoesType = "selector"
+			}
 		}
 
 		// 空组兜底：shoes 对空 client_proxies 直接报错拒绝加载，填入 direct 兜底

@@ -66,6 +66,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
   onOpenUrlTestPicker,
 }) => {
   const hasSelfNodes = matchedSelfNodes.length > 0;
+  const isGoogle = g.name.toLowerCase().includes('google');
   const isAllScope = !g.filter && !g.exclude;
   const isSelfOnlyScope = g.filter === selfBuiltRegex;
   const matchedRegion = QUICK_REGION_PRESETS.find((r) => r.regex === g.filter);
@@ -117,8 +118,19 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
             </span>
           )}
 
+          {/* Google 专属防送中纯节点单选徽标 */}
+          {isGoogle && (
+            <span
+              className="inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400 border border-sky-200 dark:border-sky-800/80 font-medium shrink-0 whitespace-nowrap"
+              title="Google 防送中专属组：按规范强制单选底层物理节点列表，不包含任何中间节点组"
+            >
+              <ShieldAlert size={10} className="text-sky-600 dark:text-sky-400 shrink-0" />
+              <span className="whitespace-nowrap">防送中纯节点单选</span>
+            </span>
+          )}
+
           {/* 过滤送中徽标 */}
-          {g.exclude_songzhong && (
+          {!isGoogle && g.exclude_songzhong && (
             <span
               className="inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/80 font-medium shrink-0 whitespace-nowrap"
               title="已启用送中过滤：排除被 Google / YouTube 识别为中国大陆的受限节点"
@@ -273,132 +285,162 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
               <label className="block text-[11px] font-semibold text-slate-800 dark:text-slate-300">
                 策略组模式 (Type)
               </label>
-              <select
-                value={g.type}
-                onChange={(e) =>
-                  onPatchGroup(i, { type: e.target.value as SubProxyGroupType })
-                }
-                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition cursor-pointer font-medium"
-              >
-                {GROUP_TYPE_OPTIONS.map((opt) => (
-                  <option
-                    key={opt.value}
-                    value={opt.value}
-                    className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                  >
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+              {isGoogle ? (
+                <div className="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300 font-medium flex items-center justify-between">
+                  <span>手动单选 (select) - 强制锁定</span>
+                  <span className="text-[10px] text-sky-600 dark:text-sky-400 font-mono">规范要求</span>
+                </div>
+              ) : (
+                <select
+                  value={g.type}
+                  onChange={(e) =>
+                    onPatchGroup(i, { type: e.target.value as SubProxyGroupType })
+                  }
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition cursor-pointer font-medium"
+                >
+                  {GROUP_TYPE_OPTIONS.map((opt) => (
+                    <option
+                      key={opt.value}
+                      value={opt.value}
+                      className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                    >
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              )}
               <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                {g.type === 'url-test' && '后台定时对所有节点发起测速，客户端自动选择延迟最低的节点'}
-                {g.type === 'select' && '客户端手动在节点列表中选择使用哪个节点'}
-                {g.type === 'fallback' && '首选第 1 个节点，超时或断开时顺延使用下一个可用节点'}
-                {g.type === 'load-balance' && '多个节点随机轮询分流，均摊网络带宽'}
+                {isGoogle
+                  ? 'Google 专属组强制单选模式，由用户手动指定具体的物理落地节点，防止测速漂移导致送中'
+                  : g.type === 'url-test'
+                  ? '后台定时对所有节点发起测速，客户端自动选择延迟最低的节点'
+                  : g.type === 'select'
+                  ? '客户端手动在节点列表中选择使用哪个节点'
+                  : g.type === 'fallback'
+                  ? '首选第 1 个节点，超时或断开时顺延使用下一个可用节点'
+                  : '多个节点随机轮询分流，均摊网络带宽'}
               </p>
             </div>
           </div>
 
           {/* 第二部分：首选固定成员与联动组 */}
-          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <label className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                <span>首选固定选项与联动组 (排在普通筛选节点之前)</span>
-                <span className="text-[10px] text-slate-500 font-normal">
-                  （例如将 DIRECT、其它策略组、或特定自建节点置顶）
-                </span>
-              </label>
-
-              {/* 防呆下拉选择器 */}
-              <select
-                value=""
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val && !(g.includes || []).includes(val)) {
-                    onPatchGroup(i, { includes: [...(g.includes || []), val] });
-                  }
-                }}
-                className="text-[11px] px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer font-medium"
-              >
-                <option value="">+ 从列表添加置顶项...</option>
-                <optgroup label="核心动作">
-                  <option value="DIRECT" disabled={(g.includes || []).includes('DIRECT')}>
-                    DIRECT (直连出网)
-                  </option>
-                  <option value="REJECT" disabled={(g.includes || []).includes('REJECT')}>
-                    REJECT (拒绝/广告拦截)
-                  </option>
-                </optgroup>
-                <optgroup label="其它可用策略组">
-                  {allGroups
-                    .filter((otherG, idx) => idx !== i && otherG.name.trim())
-                    .map((otherG) => (
-                      <option
-                        key={otherG.name}
-                        value={otherG.name}
-                        disabled={(g.includes || []).includes(otherG.name)}
-                      >
-                        策略组: {otherG.name} ({otherG.type})
-                      </option>
-                    ))}
-                </optgroup>
-                {selfBuiltNodes.length > 0 && (
-                  <optgroup label="系统自建节点">
-                    {selfBuiltNodes.map((sn) => {
-                      const sName = sn.formattedNames[0];
-                      return (
-                        <option
-                          key={sn.id}
-                          value={sName}
-                          disabled={(g.includes || []).includes(sName)}
-                        >
-                          {sn.flag} 自建: {sn.name} ({sn.host})
-                        </option>
-                      );
-                    })}
-                  </optgroup>
-                )}
-              </select>
-            </div>
-
-            {/* 已选成员标签列表 */}
-            <div className="flex flex-wrap items-center gap-1.5 min-h-[30px] p-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-              {(g.includes || []).length === 0 ? (
-                <span className="text-[11px] text-slate-400 dark:text-slate-500 italic pl-1">
-                  无固定置顶成员（全部节点按下方范围自动筛选）
-                </span>
-              ) : (
-                g.includes.map((inc, incIdx) => (
-                  <span
-                    key={incIdx}
-                    className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
-                  >
-                    <span>{inc}</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const nextInc = [...(g.includes || [])];
-                        nextInc.splice(incIdx, 1);
-                        onPatchGroup(i, { includes: nextInc });
-                      }}
-                      className="text-slate-400 hover:text-rose-500 p-0.5 cursor-pointer"
-                    >
-                      <X size={11} />
-                    </button>
-                  </span>
-                ))
-              )}
+          {isGoogle ? (
+            <div className="p-3 rounded-lg border border-sky-200 dark:border-sky-800/60 bg-sky-50/60 dark:bg-sky-950/20 text-sky-800 dark:text-sky-300 text-xs flex items-center justify-between gap-2">
+              <div className="flex items-center space-x-2">
+                <ShieldAlert size={14} className="text-sky-600 dark:text-sky-400 shrink-0" />
+                <span>Google 网站专属防送中组：按规范强制单选物理节点，无需选择任何节点组，已自动禁用中间策略组嵌套。</span>
+              </div>
               {(g.includes || []).length > 0 && (
                 <button
                   type="button"
                   onClick={() => onPatchGroup(i, { includes: [] })}
-                  className="text-[10px] text-slate-400 hover:text-rose-500 ml-auto px-1 cursor-pointer"
+                  className="px-2 py-0.5 rounded bg-sky-600 hover:bg-sky-500 text-white text-[11px] shrink-0 font-medium cursor-pointer"
                 >
-                  清空
+                  清除历史包含组
                 </button>
               )}
             </div>
-          </div>
+          ) : (
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <label className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
+                  <span>首选固定选项与联动组 (排在普通筛选节点之前)</span>
+                  <span className="text-[10px] text-slate-500 font-normal">
+                    （例如将 DIRECT、其它策略组、或特定自建节点置顶）
+                  </span>
+                </label>
+
+                {/* 防呆下拉选择器 */}
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val && !(g.includes || []).includes(val)) {
+                      onPatchGroup(i, { includes: [...(g.includes || []), val] });
+                    }
+                  }}
+                  className="text-[11px] px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer font-medium"
+                >
+                  <option value="">+ 从列表添加置顶项...</option>
+                  <optgroup label="核心动作">
+                    <option value="DIRECT" disabled={(g.includes || []).includes('DIRECT')}>
+                      DIRECT (直连出网)
+                    </option>
+                    <option value="REJECT" disabled={(g.includes || []).includes('REJECT')}>
+                      REJECT (拒绝/广告拦截)
+                    </option>
+                  </optgroup>
+                  <optgroup label="其它可用策略组">
+                    {allGroups
+                      .filter((otherG, idx) => idx !== i && otherG.name.trim())
+                      .map((otherG) => (
+                        <option
+                          key={otherG.name}
+                          value={otherG.name}
+                          disabled={(g.includes || []).includes(otherG.name)}
+                        >
+                          策略组: {otherG.name} ({otherG.type})
+                        </option>
+                      ))}
+                  </optgroup>
+                  {selfBuiltNodes.length > 0 && (
+                    <optgroup label="系统自建节点">
+                      {selfBuiltNodes.map((sn) => {
+                        const sName = sn.formattedNames[0];
+                        return (
+                          <option
+                            key={sn.id}
+                            value={sName}
+                            disabled={(g.includes || []).includes(sName)}
+                          >
+                            {sn.flag} 自建: {sn.name} ({sn.host})
+                          </option>
+                        );
+                      })}
+                    </optgroup>
+                  )}
+                </select>
+              </div>
+
+              {/* 已选成员标签列表 */}
+              <div className="flex flex-wrap items-center gap-1.5 min-h-[30px] p-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                {(g.includes || []).length === 0 ? (
+                  <span className="text-[11px] text-slate-400 dark:text-slate-500 italic pl-1">
+                    无固定置顶成员（全部节点按下方范围自动筛选）
+                  </span>
+                ) : (
+                  g.includes.map((inc, incIdx) => (
+                    <span
+                      key={incIdx}
+                      className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
+                    >
+                      <span>{inc}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextInc = [...(g.includes || [])];
+                          nextInc.splice(incIdx, 1);
+                          onPatchGroup(i, { includes: nextInc });
+                        }}
+                        className="text-slate-400 hover:text-rose-500 p-0.5 cursor-pointer"
+                      >
+                        <X size={11} />
+                      </button>
+                    </span>
+                  ))
+                )}
+                {(g.includes || []).length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onPatchGroup(i, { includes: [] })}
+                    className="text-[10px] text-slate-400 hover:text-rose-500 ml-auto px-1 cursor-pointer"
+                  >
+                    清空
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* 第三部分：节点筛选与包含范围 */}
           <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5">

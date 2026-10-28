@@ -106,11 +106,30 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
             type="button"
             onClick={() =>
               onAddGroup({
+                name: 'Google',
+                type: 'select',
+                includes: [],
+                filter: '',
+                exclude_songzhong: true,
+                exclude_invalid: true,
+              })
+            }
+            className="px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900 border border-sky-300 dark:border-sky-800 text-sky-800 dark:text-sky-300 text-[11px] font-semibold transition cursor-pointer"
+            title="添加 Google 防送中专属纯节点单选组（强制单选，不嵌套任何节点组）"
+          >
+            + Google 专属单选组
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onAddGroup({
                 name: 'OpenAI/AI',
                 type: 'url-test',
                 url: 'https://chatgpt.com/cdn-cgi/trace',
-                includes: ['自建专属组'],
-                filter: '(?i)美|US|United States|日本|JP|Singapore|SG|狮城',
+                includes: ['自建节点'],
+                filter: '(?i)美|US|United States|USA|日本|JP|Japan|东京|大阪|新加坡|SG|Singapore|狮城|台湾|TW|Taiwan|台北|韩国|KR|Korea|首尔|英国|UK|GB|伦敦|德国|DE|法兰克福|沪日|京日|深美|沪美|中美|广新|深新|沪台|深台|🇺🇸|🇯🇵|🇸🇬|🇹🇼|🇰🇷|🇬🇧|🇩🇪',
+                exclude_songzhong: true,
+                exclude_invalid: true,
                 interval: 300,
                 tolerance: 50,
               })
@@ -126,8 +145,10 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
                 name: '海外流媒体',
                 type: 'url-test',
                 url: 'https://www.youtube.com/generate_204',
-                includes: [],
-                filter: '(?i)香港|HK|日本|JP|美|US|新加坡|SG|台湾|TW',
+                includes: ['自建节点'],
+                filter: '(?i)香港|HK|Hong Kong|台湾|TW|Taiwan|日本|JP|Japan|美|US|USA|United States|新加坡|SG|Singapore|狮城|韩国|KR|Korea|首尔|广港|深港|沪港|京港|莞港|沪日|京日|深美|沪美|中美|广新|深新|沪台|深台|东京|大阪|台北|洛杉矶|硅谷|港|台|日|韩|美|新|🇭🇰|🇹🇼|🇯🇵|🇺🇸|🇸🇬|🇰🇷|🇬🇧',
+                exclude_songzhong: true,
+                exclude_invalid: true,
                 interval: 300,
                 tolerance: 50,
               })
@@ -143,8 +164,9 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
                 name: 'Telegram',
                 type: 'url-test',
                 url: 'https://web.telegram.org',
-                includes: [],
-                filter: '(?i)新加坡|SG|香港|HK|日本|JP|美|US',
+                includes: ['自建节点'],
+                filter: '(?i)新加坡|SG|Singapore|狮城|香港|HK|Hong Kong|日本|JP|Japan|美|US|USA|United States|台湾|TW|Taiwan|韩国|KR|Korea|德国|DE|英国|UK|荷兰|NL|广港|深港|沪港|沪日|深美|广新|深新|沪台|东京|大阪|首尔|洛杉矶|🇸🇬|🇭🇰|🇯🇵|🇺🇸|🇹🇼|🇰🇷|🇩🇪|🇬🇧',
+                exclude_invalid: true,
                 interval: 300,
                 tolerance: 50,
               })
@@ -209,7 +231,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
                 type: 'url-test',
                 url: 'http://www.gstatic.com/generate_204',
                 includes: [],
-                filter: '(?i)香港|HK|Hong Kong|🇭🇰',
+                filter: '(?i)香港|HK|Hong Kong|HongKong|广港|深港|沪港|京港|莞港|中港|港|🇭🇰',
                 interval: 300,
                 tolerance: 50,
               })
@@ -226,7 +248,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
                 type: 'url-test',
                 url: 'http://www.gstatic.com/generate_204',
                 includes: [],
-                filter: '(?i)日本|JP|Japan|🇯🇵',
+                filter: '(?i)日本|JP|Japan|东京|大阪|名古屋|沪日|京日|鲁日|深日|广日|中日|日|🇯🇵',
                 interval: 300,
                 tolerance: 50,
               })
@@ -243,7 +265,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
                 type: 'url-test',
                 url: 'http://www.gstatic.com/generate_204',
                 includes: [],
-                filter: '(?i)美国|US|United States|美|🇺🇸',
+                filter: '(?i)美国|US|USA|United States|America|洛杉矶|硅谷|圣何塞|西雅图|纽约|芝加哥|达拉斯|凤凰城|深美|沪美|京美|中美|美|🇺🇸',
                 interval: 300,
                 tolerance: 50,
               })
@@ -251,6 +273,40 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
             className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
           >
             + 美国组
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onAddGroup({
+                name: '台湾节点',
+                type: 'url-test',
+                url: 'http://www.gstatic.com/generate_204',
+                includes: [],
+                filter: '(?i)台湾|Taiwan|台北|台中|高雄|新北|彰化|桃园|沪台|深台|广台|中台|台|🇹🇼|(^|[^A-Za-z])(TW|TWN|TPE|ROC)([^A-Za-z]|$)',
+                interval: 300,
+                tolerance: 50,
+              })
+            }
+            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
+          >
+            + 台湾组
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onAddGroup({
+                name: '韩国节点',
+                type: 'url-test',
+                url: 'http://www.gstatic.com/generate_204',
+                includes: [],
+                filter: '(?i)韩国|Korea|KR|首尔|釜山|中韩|鲁韩|京韩|韩|🇰🇷',
+                interval: 300,
+                tolerance: 50,
+              })
+            }
+            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
+          >
+            + 韩国组
           </button>
         </div>
       </div>

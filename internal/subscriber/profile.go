@@ -39,6 +39,13 @@ type NodeSelector struct {
 	ExcludeInvalid bool
 }
 
+// isGoogleGroup 判断一个策略组是否为 Google 专属组（如 Google, Google 国际, Google 搜索等）。
+// Google 规则面向防送中与真实落地访问场景，根据规范强制单选物理节点，不得包含任何中间节点组。
+func isGoogleGroup(name string) bool {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	return strings.Contains(lower, "google")
+}
+
 // matches 判断一个已渲染的代理项是否入选。
 //
 // 刻意对「渲染后的代理项」求值，而不是对 model.ProxyNode：节点要经过
@@ -57,8 +64,22 @@ func (s *NodeSelector) matches(p clashProxy) bool {
 	if s.Exclude != nil && s.Exclude.MatchString(p.Name) {
 		return false // 排除优先级高于纳入
 	}
-	if s.Filter != nil && !s.Filter.MatchString(p.Name) {
-		return false
+	if s.Filter != nil {
+		matched := s.Filter.MatchString(p.Name)
+		if !matched {
+			// 智能中文与地区别名补全匹配：
+			// 若节点名带有专线、城市或国旗（如「广港/深港/沪日/深美/东京/大阪/首尔/台北/🇭🇰/🇯🇵」），
+			// 自动将其推断地区标记（如 🇭🇰香港、日本、美国、台湾 等）及国家代码（HK、JP、US、TW 等）纳入 Filter 测试，
+			// 确保「香港/HK」、「日本/JP」等常用分流规则能准确匹配到该地区的全部中文变体节点。
+			region := detectRegion(p.Name)
+			code := regionCodes[region]
+			if (region != "" && s.Filter.MatchString(region)) || (code != "" && s.Filter.MatchString(code)) {
+				matched = true
+			}
+		}
+		if !matched {
+			return false
+		}
 	}
 	if len(s.Protocols) > 0 && !matchProtocol(s.Protocols, p.Type) {
 		return false
@@ -89,8 +110,18 @@ func (s *NodeSelector) matchesSingbox(ob sbOutbound) bool {
 	if s.Exclude != nil && s.Exclude.MatchString(ob.Tag) {
 		return false
 	}
-	if s.Filter != nil && !s.Filter.MatchString(ob.Tag) {
-		return false
+	if s.Filter != nil {
+		matched := s.Filter.MatchString(ob.Tag)
+		if !matched {
+			region := detectRegion(ob.Tag)
+			code := regionCodes[region]
+			if (region != "" && s.Filter.MatchString(region)) || (code != "" && s.Filter.MatchString(code)) {
+				matched = true
+			}
+		}
+		if !matched {
+			return false
+		}
 	}
 	if len(s.Protocols) > 0 && !matchProtocol(s.Protocols, ob.Type) {
 		return false
@@ -121,8 +152,18 @@ func (s *NodeSelector) matchesShoes(n shoesNode) bool {
 	if s.Exclude != nil && s.Exclude.MatchString(n.Name) {
 		return false
 	}
-	if s.Filter != nil && !s.Filter.MatchString(n.Name) {
-		return false
+	if s.Filter != nil {
+		matched := s.Filter.MatchString(n.Name)
+		if !matched {
+			region := detectRegion(n.Name)
+			code := regionCodes[region]
+			if (region != "" && s.Filter.MatchString(region)) || (code != "" && s.Filter.MatchString(code)) {
+				matched = true
+			}
+		}
+		if !matched {
+			return false
+		}
 	}
 	if len(s.Protocols) > 0 && !matchProtocol(s.Protocols, n.BaseProtocol) {
 		return false
@@ -222,9 +263,20 @@ func buildRenderProfile(profile *model.SubProfile) (RenderProfile, error) {
 		return defaultRenderProfile(), nil
 	}
 
-	// 复制组列表，用于执行方案 B 的智能联动修饰（不污染上层持久化数据）
+	// 复制组列表，用于执行智能联动修饰（不污染上层持久化数据）
 	groups := make([]model.ProxyGroupDef, len(profile.Groups))
 	copy(groups, profile.Groups)
+
+	// 针对 Google 专属组规范化：
+	// 仅 Google 规则无需选择节点组，强制单选底层具体物理节点列表，且自动排除送中和离线节点
+	for i := range groups {
+		if isGoogleGroup(groups[i].Name) {
+			groups[i].Type = model.GroupTypeSelect
+			groups[i].Includes = nil
+			groups[i].ExcludeSongzhong = true
+			groups[i].ExcludeInvalid = true
+		}
+	}
 
 	groupIndexByName := make(map[string]int, len(groups))
 	for i, g := range groups {
@@ -435,15 +487,22 @@ func expandClashGroups(specs []ProxyGroupSpec, proxies []clashProxy) []clashGrou
 	groups := make([]clashGroup, 0, len(specs))
 	for _, s := range specs {
 		members := make([]string, 0, len(s.Members)+len(proxies))
-		members = append(members, s.Members...)
+		// 仅 Google 规则无需选择节点组，强制排除所有下级策略组成员，仅包含底层单选节点
+		if !isGoogleGroup(s.Name) {
+			members = append(members, s.Members...)
+		}
 		for _, p := range proxies {
 			if s.Selector.matches(p) {
 				members = append(members, p.Name)
 			}
 		}
+		groupType := s.Type
+		if isGoogleGroup(s.Name) {
+			groupType = "select"
+		}
 		groups = append(groups, clashGroup{
 			Name:      s.Name,
-			Type:      s.Type,
+			Type:      groupType,
 			Proxies:   members,
 			URL:       s.URL,
 			Interval:  s.Interval,

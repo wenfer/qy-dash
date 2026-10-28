@@ -48,7 +48,7 @@ func (w *yamlWriter) key(indent int, key string) {
 }
 
 // writeClashYAML 输出完整的 Clash 订阅内容
-// （proxies + proxy-groups + rule-providers + rules）。
+// （基础网络与 DNS 配置 + proxies + proxy-groups + rule-providers + rules）。
 //
 // rules 由调用方传入而非在此构造：MATCH 目标必须与 proxy-groups 中的某个组
 // 同名，Clash 遇到指向不存在策略组的规则会整份配置加载失败（症状是节点全空
@@ -59,6 +59,40 @@ func (w *yamlWriter) key(indent int, key string) {
 // 当成语法错误，而「没有规则集」本来就不需要这个键。
 func writeClashYAML(proxies []clashProxy, groups []clashGroup, providers []RuleProviderSpec, rules []string) string {
 	w := &yamlWriter{}
+
+	// 基础网络与端口配置（对齐主流客户端与内核标准）
+	w.kvInt(0, "port", 7890)
+	w.kvInt(0, "socks-port", 7891)
+	w.kvInt(0, "mixed-port", 7890)
+	w.kvString(0, "mode", "rule")
+	w.kvString(0, "log-level", "info")
+	w.kvBool(0, "allow-lan", true)
+	w.kvBool(0, "unified-delay", true)
+	w.kvBool(0, "ipv6", false)
+
+	// DNS 配置：OpenClash、Clash Verge 与各类内核的核心校验要求
+	// 缺失 nameserver 会导致 OpenClash 提示「未配置nameserver」或内核拒绝启动
+	w.key(0, "dns")
+	w.kvBool(2, "enable", true)
+	w.kvBool(2, "ipv6", false)
+	w.kvString(2, "enhanced-mode", "fake-ip")
+	w.kvString(2, "fake-ip-range", "198.18.0.1/16")
+	w.key(2, "default-nameserver")
+	w.line(4, "- 223.5.5.5")
+	w.line(4, "- 119.29.29.29")
+	w.key(2, "nameserver")
+	w.line(4, "- 223.5.5.5")
+	w.line(4, "- 119.29.29.29")
+	w.line(4, "- https://doh.pub/dns-query")
+	w.line(4, "- https://dns.alidns.com/dns-query")
+	w.key(2, "fallback")
+	w.line(4, "- https://1.1.1.1/dns-query")
+	w.line(4, "- https://dns.google/dns-query")
+	w.key(2, "fallback-filter")
+	w.kvBool(4, "geoip", true)
+	w.kvString(4, "geoip-code", "CN")
+	w.key(4, "ipcidr")
+	w.line(6, "- 240.0.0.0/4")
 
 	w.key(0, "proxies")
 	for _, p := range proxies {

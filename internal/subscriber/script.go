@@ -669,6 +669,16 @@ func extractNodeTags(name string) []string {
 // maxNodeTags 单节点标签数上限。
 const maxNodeTags = 8
 
+// isEmojiFlag 判断字符串是否包含国旗 Emoji（区域指示符号 U+1F1E6 ~ U+1F1FF）
+func isEmojiFlag(s string) bool {
+	for _, r := range s {
+		if r >= 0x1F1E6 && r <= 0x1F1FF {
+			return true
+		}
+	}
+	return false
+}
+
 // matchedRegionKeywords 返回名称中命中的地区词原文。
 //
 // 匹配规则与 detectRegion **完全一致**：中文全称做包含匹配，ASCII 缩写做
@@ -682,6 +692,9 @@ func matchedRegionKeywords(name string) []string {
 	toks := tokenize(lower)
 	var out []string
 	for _, r := range regionKeywords {
+		if isEmojiFlag(r.keyword) {
+			continue // 国旗 Emoji 用于地区推断，不作为文本标签输出
+		}
 		if isASCII(r.keyword) {
 			hit := false
 			for _, tok := range toks {

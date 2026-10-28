@@ -96,25 +96,27 @@ func expandSingboxGroups(specs []ProxyGroupSpec, nodeOutbounds []sbOutbound) ([]
 		// Members 里的内置策略（DIRECT / REJECT）必须翻译成 sing-box 的
 		// tag：原样留下会变成「引用不存在的 outbound」，客户端拒绝加载。
 		members := make([]string, 0, len(s.Members)+len(nodeOutbounds))
-		for _, m := range s.Members {
-			if _, isGroup := defined[m]; isGroup {
-				members = append(members, m)
-				continue
+		if !isGoogleGroup(s.Name) {
+			for _, m := range s.Members {
+				if _, isGroup := defined[m]; isGroup {
+					members = append(members, m)
+					continue
+				}
+				tag, ok := singboxTarget(m, defined)
+				if !ok {
+					warnings = append(warnings, fmt.Sprintf(
+						"策略组「%s」纳入了「%s」，但它既不是已定义的策略组也不是内置策略，已忽略该成员",
+						s.Name, m))
+					continue
+				}
+				if tag == "reject" {
+					needsReject = true
+				}
+				if tag == sbDirectTag {
+					needsDirect = true
+				}
+				members = append(members, tag)
 			}
-			tag, ok := singboxTarget(m, defined)
-			if !ok {
-				warnings = append(warnings, fmt.Sprintf(
-					"策略组「%s」纳入了「%s」，但它既不是已定义的策略组也不是内置策略，已忽略该成员",
-					s.Name, m))
-				continue
-			}
-			if tag == "reject" {
-				needsReject = true
-			}
-			if tag == sbDirectTag {
-				needsDirect = true
-			}
-			members = append(members, tag)
 		}
 		for _, ob := range nodeOutbounds {
 			if s.Selector.matchesSingbox(ob) {
@@ -126,21 +128,25 @@ func expandSingboxGroups(specs []ProxyGroupSpec, nodeOutbounds []sbOutbound) ([]
 		// sing-box 叫 selector / urltest。不映射的话客户端会因未知 type
 		// 拒绝加载整份配置。
 		typ := strings.ToLower(s.Type)
-		switch typ {
-		case "select":
+		if isGoogleGroup(s.Name) {
 			typ = "selector"
-		case "url-test":
-			typ = "urltest"
-		case "fallback", "load-balance":
-			warnings = append(warnings, fmt.Sprintf(
-				"策略组「%s」的 %s 类型在 sing-box 中没有对应物，已降级为 urltest（自动选最快）——"+
-					"故障转移与负载均衡的语义会变化，如需原有效果请改用 Clash 格式输出",
-				s.Name, s.Type))
-			typ = "urltest"
-		default:
-			warnings = append(warnings, fmt.Sprintf(
-				"策略组「%s」的类型「%s」在 sing-box 中不受支持，已降级为 selector", s.Name, s.Type))
-			typ = "selector"
+		} else {
+			switch typ {
+			case "select":
+				typ = "selector"
+			case "url-test":
+				typ = "urltest"
+			case "fallback", "load-balance":
+				warnings = append(warnings, fmt.Sprintf(
+					"策略组「%s」的 %s 类型在 sing-box 中没有对应物，已降级为 urltest（自动选最快）——"+
+						"故障转移与负载均衡的语义会变化，如需原有效果请改用 Clash 格式输出",
+					s.Name, s.Type))
+				typ = "urltest"
+			default:
+				warnings = append(warnings, fmt.Sprintf(
+					"策略组「%s」的类型「%s」在 sing-box 中不受支持，已降级为 selector", s.Name, s.Type))
+				typ = "selector"
+			}
 		}
 
 		ob := sbOutbound{

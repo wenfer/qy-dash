@@ -620,3 +620,207 @@ func TestRenderNilProfileFallsBackToDefault(t *testing.T) {
 		}
 	}
 }
+
+// TestGoogleGroupStrictSingleSelectWithoutNodeGroups 验证 Google 专属策略组必须强制单选纯物理节点，绝不包含任何下级策略组。
+func TestGoogleGroupStrictSingleSelectWithoutNodeGroups(t *testing.T) {
+	vlessParams := map[string]string{"uuid": "11111111-2222-3333-4444-555555555555"}
+	nodes := []model.ProxyNode{
+		{Name: "HK-01", Protocol: "vless", Host: "hk.com", Port: 443, Params: vlessParams, IsAlive: true, IsSongzhong: false},
+		{Name: "US-01", Protocol: "vless", Host: "us.com", Port: 443, Params: vlessParams, IsAlive: true, IsSongzhong: false},
+		{Name: "JP-送中", Protocol: "vless", Host: "jp.com", Port: 443, Params: vlessParams, IsAlive: true, IsSongzhong: true},
+	}
+
+	profile := &model.SubProfile{
+		Groups: []model.ProxyGroupDef{
+			{
+				Name:     "节点选择",
+				Type:     model.GroupTypeSelect,
+				Includes: []string{"Google", "香港组", "DIRECT"},
+			},
+			{
+				Name: "Google",
+				// 故意传入 url-test 和 includes，验证必须被后端强制纠正为单选且清空下级组
+				Type:             model.GroupTypeURLTest,
+				Includes:         []string{"自动测速", "自建节点", "DIRECT"},
+				ExcludeSongzhong: false, // 故意传入 false，验证必须被强制置为 true
+				ExcludeInvalid:   false,
+			},
+			{
+				Name:   "香港组",
+				Type:   model.GroupTypeURLTest,
+				Filter: "(?i)HK",
+			},
+		},
+		Rules: []string{"DOMAIN-SUFFIX,google.com,Google", "MATCH,节点选择"},
+	}
+
+	rp, err := buildRenderProfile(profile)
+	if err != nil {
+		t.Fatalf("buildRenderProfile error: %v", err)
+	}
+
+	res, err := RenderWithProfile(nodes, model.OutputFormatClashMeta, &rp)
+	if err != nil {
+		t.Fatalf("Render error: %v", err)
+	}
+
+	content := res.Content
+	gIdx := strings.Index(content, "- name: Google")
+	hkIdx := strings.Index(content, "- name: 香港组")
+	if gIdx == -1 || hkIdx == -1 {
+		t.Fatalf("Google group missing: %s", content)
+	}
+	googleSec := content[gIdx:hkIdx]
+
+	if !strings.Contains(googleSec, "type: select") {
+		t.Errorf("Google 组必须强制为 type: select: %s", googleSec)
+	}
+	if strings.Contains(googleSec, "自动测速") || strings.Contains(googleSec, "自建节点") || strings.Contains(googleSec, "DIRECT") {
+		t.Errorf("Google 组绝不能包含任何中间节点组/策略组成员: %s", googleSec)
+	}
+	if strings.Contains(googleSec, "JP-送中") {
+		t.Errorf("Google 组绝不能包含送中节点: %s", googleSec)
+	}
+	if !strings.Contains(googleSec, "- HK-01") || !strings.Contains(googleSec, "- US-01") {
+		t.Errorf("Google 组必须包含所有干净物理节点供单选: %s", googleSec)
+	}
+}
+
+// TestChineseNodeAliasMatchingInOtherRules 验证专线前缀、城市及国旗等各种中文命名节点在分流策略组中能被精准匹配。
+func TestChineseNodeAliasMatchingInOtherRules(t *testing.T) {
+	vlessParams := map[string]string{"uuid": "11111111-2222-3333-4444-555555555555"}
+	nodes := []model.ProxyNode{
+		{Name: "广港专线 01", Protocol: "vless", Host: "1.1.1.1", Port: 443, Params: vlessParams, IsAlive: true},
+		{Name: "深港 IEPL 02", Protocol: "vless", Host: "1.1.1.2", Port: 443, Params: vlessParams, IsAlive: true},
+		{Name: "🇭🇰 03", Protocol: "vless", Host: "1.1.1.3", Port: 443, Params: vlessParams, IsAlive: true},
+		{Name: "沪日专线 01", Protocol: "vless", Host: "2.1.1.1", Port: 443, Params: vlessParams, IsAlive: true},
+		{Name: "东京 02", Protocol: "vless", Host: "2.1.1.2", Port: 443, Params: vlessParams, IsAlive: true},
+		{Name: "🇯🇵 03", Protocol: "vless", Host: "2.1.1.3", Port: 443, Params: vlessParams, IsAlive: true},
+		{Name: "深美专线 01", Protocol: "vless", Host: "3.1.1.1", Port: 443, Params: vlessParams, IsAlive: true},
+		{Name: "硅谷 02", Protocol: "vless", Host: "3.1.1.2", Port: 443, Params: vlessParams, IsAlive: true},
+		{Name: "🇺🇸 03", Protocol: "vless", Host: "3.1.1.3", Port: 443, Params: vlessParams, IsAlive: true},
+		{Name: "广新专线 01", Protocol: "vless", Host: "4.1.1.1", Port: 443, Params: vlessParams, IsAlive: true},
+		{Name: "狮城 02", Protocol: "vless", Host: "4.1.1.2", Port: 443, Params: vlessParams, IsAlive: true},
+		{Name: "🇸🇬 03", Protocol: "vless", Host: "4.1.1.3", Port: 443, Params: vlessParams, IsAlive: true},
+		{Name: "沪台 01", Protocol: "vless", Host: "5.1.1.1", Port: 443, Params: vlessParams, IsAlive: true},
+		{Name: "台北 02", Protocol: "vless", Host: "5.1.1.2", Port: 443, Params: vlessParams, IsAlive: true},
+		{Name: "🇹🇼 03", Protocol: "vless", Host: "5.1.1.3", Port: 443, Params: vlessParams, IsAlive: true},
+	}
+
+	profile := &model.SubProfile{
+		Groups: []model.ProxyGroupDef{
+			{
+				Name:   "香港节点",
+				Type:   model.GroupTypeURLTest,
+				Filter: "(?i)香港|HK",
+			},
+			{
+				Name:   "日本节点",
+				Type:   model.GroupTypeURLTest,
+				Filter: "(?i)日本|JP",
+			},
+			{
+				Name:   "美国节点",
+				Type:   model.GroupTypeURLTest,
+				Filter: "(?i)美国|US",
+			},
+			{
+				Name:   "新加坡节点",
+				Type:   model.GroupTypeURLTest,
+				Filter: "(?i)新加坡|SG",
+			},
+			{
+				Name:   "台湾节点",
+				Type:   model.GroupTypeURLTest,
+				Filter: "(?i)台湾|TW",
+			},
+			{
+				Name:   "OpenAI/AI",
+				Type:   model.GroupTypeURLTest,
+				Filter: "(?i)美|US|日本|JP|Singapore|SG|狮城",
+			},
+		},
+		Rules: []string{"MATCH,香港节点"},
+	}
+
+	rp, err := buildRenderProfile(profile)
+	if err != nil {
+		t.Fatalf("buildRenderProfile error: %v", err)
+	}
+
+	res, err := RenderWithProfile(nodes, model.OutputFormatClashMeta, &rp)
+	if err != nil {
+		t.Fatalf("Render error: %v", err)
+	}
+
+	content := res.Content
+
+	// 1. 香港组
+	hkIdx := strings.Index(content, "- name: 香港节点")
+	jpIdx := strings.Index(content, "- name: 日本节点")
+	if hkIdx == -1 || jpIdx == -1 {
+		t.Fatalf("香港或日本节点组未找到: %s", content)
+	}
+	hkSec := content[hkIdx:jpIdx]
+	for _, expected := range []string{"广港专线 01", "深港 IEPL 02", "🇭🇰 03"} {
+		if !strings.Contains(hkSec, expected) {
+			t.Errorf("香港节点组应包含中文节点 %s:\n%s", expected, hkSec)
+		}
+	}
+
+	// 2. 日本组
+	usIdx := strings.Index(content, "- name: 美国节点")
+	if usIdx == -1 {
+		t.Fatalf("美国节点组未找到: %s", content)
+	}
+	jpSec := content[jpIdx:usIdx]
+	for _, expected := range []string{"沪日专线 01", "东京 02", "🇯🇵 03"} {
+		if !strings.Contains(jpSec, expected) {
+			t.Errorf("日本节点组应包含中文节点 %s:\n%s", expected, jpSec)
+		}
+	}
+
+	// 3. 美国组
+	sgIdx := strings.Index(content, "- name: 新加坡节点")
+	if sgIdx == -1 {
+		t.Fatalf("新加坡节点组未找到: %s", content)
+	}
+	usSec := content[usIdx:sgIdx]
+	for _, expected := range []string{"深美专线 01", "硅谷 02", "🇺🇸 03"} {
+		if !strings.Contains(usSec, expected) {
+			t.Errorf("美国节点组应包含中文节点 %s:\n%s", expected, usSec)
+		}
+	}
+
+	// 4. 新加坡组
+	twIdx := strings.Index(content, "- name: 台湾节点")
+	if twIdx == -1 {
+		t.Fatalf("台湾节点组未找到: %s", content)
+	}
+	sgSec := content[sgIdx:twIdx]
+	for _, expected := range []string{"广新专线 01", "狮城 02", "🇸🇬 03"} {
+		if !strings.Contains(sgSec, expected) {
+			t.Errorf("新加坡节点组应包含中文节点 %s:\n%s", expected, sgSec)
+		}
+	}
+
+	// 5. 台湾组
+	aiIdx := strings.Index(content, "- name: OpenAI/AI")
+	if aiIdx == -1 {
+		t.Fatalf("OpenAI/AI 组未找到: %s", content)
+	}
+	twSec := content[twIdx:aiIdx]
+	for _, expected := range []string{"沪台 01", "台北 02", "🇹🇼 03"} {
+		if !strings.Contains(twSec, expected) {
+			t.Errorf("台湾节点组应包含中文节点 %s:\n%s", expected, twSec)
+		}
+	}
+
+	// 6. OpenAI/AI 组（应同时包含美、日、新等中文落地）
+	aiSec := content[aiIdx:]
+	for _, expected := range []string{"沪日专线 01", "东京 02", "深美专线 01", "硅谷 02", "广新专线 01", "狮城 02"} {
+		if !strings.Contains(aiSec, expected) {
+			t.Errorf("OpenAI/AI 组应包含中文落地节点 %s:\n%s", expected, aiSec)
+		}
+	}
+}
