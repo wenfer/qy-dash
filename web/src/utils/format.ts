@@ -28,7 +28,7 @@ export function getLatencyBadge(ms: number, isOnline: boolean = true) {
   if (!isOnline) {
     return {
       text: '离线',
-      className: 'bg-rose-50 dark:bg-slate-900 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-slate-800',
+      className: 'bg-slate-100 dark:bg-slate-900 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-800',
       dotColor: 'bg-rose-500',
     };
   }
@@ -42,20 +42,20 @@ export function getLatencyBadge(ms: number, isOnline: boolean = true) {
   if (ms < 80) {
     return {
       text: `${ms}ms`,
-      className: 'bg-emerald-50 dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-slate-800',
+      className: 'bg-slate-100 dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-800',
       dotColor: 'bg-emerald-500 dark:bg-emerald-400',
     };
   }
   if (ms < 200) {
     return {
       text: `${ms}ms`,
-      className: 'bg-amber-50 dark:bg-slate-900 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-slate-800',
+      className: 'bg-slate-100 dark:bg-slate-900 text-amber-700 dark:text-amber-400 border-slate-200 dark:border-slate-800',
       dotColor: 'bg-amber-500 dark:bg-amber-400',
     };
   }
   return {
     text: `${ms}ms`,
-    className: 'bg-rose-50 dark:bg-slate-900 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-slate-800',
+    className: 'bg-slate-100 dark:bg-slate-900 text-rose-700 dark:text-rose-400 border-slate-200 dark:border-slate-800',
     dotColor: 'bg-rose-500',
   };
 }

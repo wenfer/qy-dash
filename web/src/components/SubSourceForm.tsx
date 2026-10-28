@@ -215,7 +215,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
           </div>
 
           {error && (
-            <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-lg px-3 py-2">
+            <div className="text-xs text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 font-medium">
               {error}
             </div>
           )}

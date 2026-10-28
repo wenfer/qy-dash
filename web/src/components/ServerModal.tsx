@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Server, NetworkType, AgentInstallInfo } from '../types';
-import { X, Copy, Check, Terminal, Radio, AlertCircle, Calendar, DollarSign, Store, Sparkles, AlertTriangle } from 'lucide-react';
+import { X, Copy, Check, Terminal, Radio, AlertCircle, Calendar, DollarSign, Store, AlertTriangle } from 'lucide-react';
 import { apiFetch } from '../utils/api';
 import { formatDateTime, formatRelativeTime } from '../utils/format';
 import {
   BILLING_CYCLES,
   COMMON_CURRENCIES,
   COMMON_PROVIDERS,
-  calculateNextDueDate,
   getRenewalInfo,
 } from '../utils/billing';
 
@@ -40,7 +39,6 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   const [billingPrice, setBillingPrice] = useState<string>('');
   const [billingCurrency, setBillingCurrency] = useState('USD');
   const [billingCycle, setBillingCycle] = useState('annually');
-  const [billingStartAt, setBillingStartAt] = useState('');
   const [expiresAt, setExpiresAt] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -60,7 +58,6 @@ export const ServerModal: React.FC<ServerModalProps> = ({
       );
       setBillingCurrency(initialServer.billing_currency || 'USD');
       setBillingCycle(initialServer.billing_cycle || 'annually');
-      setBillingStartAt(initialServer.billing_start_at ? initialServer.billing_start_at.slice(0, 10) : '');
       setExpiresAt(initialServer.expires_at ? initialServer.expires_at.slice(0, 10) : '');
     } else {
       setName('');
@@ -70,7 +67,6 @@ export const ServerModal: React.FC<ServerModalProps> = ({
       setBillingPrice('');
       setBillingCurrency('USD');
       setBillingCycle('annually');
-      setBillingStartAt('');
       setExpiresAt('');
       setCustomNodeName('');
 
@@ -118,20 +114,6 @@ export const ServerModal: React.FC<ServerModalProps> = ({
     setTimeout(() => setCopiedType(null), 2500);
   };
 
-  const handleAutoCalculateExpires = () => {
-    if (!billingStartAt) {
-      setErrorMsg('请先选择计费起始日期再进行自动推算');
-      return;
-    }
-    const calculated = calculateNextDueDate(billingStartAt, billingCycle);
-    if (calculated) {
-      setExpiresAt(calculated);
-      setErrorMsg('');
-    } else {
-      setErrorMsg('无法根据当前周期推算到期时间');
-    }
-  };
-
   const renewalInfo = expiresAt ? getRenewalInfo(expiresAt) : null;
 
   const handleEditSubmit = async (e: React.FormEvent) => {
@@ -159,7 +141,6 @@ export const ServerModal: React.FC<ServerModalProps> = ({
         billing_price: billingPrice.trim() ? parseFloat(billingPrice) : 0,
         billing_currency: billingCurrency.trim().toUpperCase(),
         billing_cycle: billingCycle,
-        billing_start_at: billingStartAt ? `${billingStartAt}T00:00:00Z` : null,
         expires_at: expiresAt ? `${expiresAt}T00:00:00Z` : null,
       };
 
@@ -487,15 +468,8 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   </label>
                   <select
                     value={billingCycle}
-                    onChange={(e) => {
-                      const nextCycle = e.target.value;
-                      setBillingCycle(nextCycle);
-                      if (billingStartAt && nextCycle !== 'once') {
-                        const nextDue = calculateNextDueDate(billingStartAt, nextCycle);
-                        if (nextDue) setExpiresAt(nextDue);
-                      }
-                    }}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+                    onChange={(e) => setBillingCycle(e.target.value)}
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500 cursor-pointer"
                   >
                     {BILLING_CYCLES.map((c) => (
                       <option key={c.value} value={c.value}>
@@ -506,51 +480,17 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 </div>
               </div>
 
-              {/* 起算日期 & 到期时间 */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
-                    计费起算 / 上次续费日
-                  </label>
-                  <input
-                    type="date"
-                    value={billingStartAt}
-                    onChange={(e) => {
-                      const nextStart = e.target.value;
-                      setBillingStartAt(nextStart);
-                      if (nextStart && billingCycle && billingCycle !== 'once') {
-                        const nextDue = calculateNextDueDate(nextStart, billingCycle);
-                        if (nextDue) setExpiresAt(nextDue);
-                      }
-                    }}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
-                  />
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-slate-700 dark:text-slate-300 font-medium">
-                      到期时间 (下次续费)
-                    </label>
-                    {billingStartAt && billingCycle !== 'once' && (
-                      <button
-                        type="button"
-                        onClick={handleAutoCalculateExpires}
-                        className="text-[11px] text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-0.5 cursor-pointer"
-                        title="按起算日期与周期自动顺推计算"
-                      >
-                        <Sparkles size={11} />
-                        <span>自动顺推</span>
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    type="date"
-                    value={expiresAt}
-                    onChange={(e) => setExpiresAt(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
-                  />
-                </div>
+              {/* 到期日 */}
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                  到期日
+                </label>
+                <input
+                  type="date"
+                  value={expiresAt}
+                  onChange={(e) => setExpiresAt(e.target.value)}
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+                />
               </div>
 
               {/* 续费状态实时预览反馈 */}

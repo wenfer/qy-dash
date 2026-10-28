@@ -259,7 +259,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
       </p>
 
       {error && (
-        <div className="text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 rounded px-2.5 py-1.5">
+        <div className="text-[11px] text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1.5 font-medium">
           {error}
         </div>
       )}

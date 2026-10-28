@@ -325,8 +325,8 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
           {/* 主体 */}
           <div className="p-6 overflow-y-auto space-y-3 flex-1 bg-slate-50 dark:bg-slate-950/30">
             {error && (
-              <div className="flex items-start gap-1.5 text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-lg px-3 py-2">
-                <AlertCircle size={13} className="mt-0.5 shrink-0 text-rose-500 dark:text-rose-400" />
+              <div className="flex items-start gap-1.5 text-xs text-rose-600 dark:text-rose-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 font-medium">
+                <AlertCircle size={13} className="mt-0.5 shrink-0 text-rose-500" />
                 <span>{error}</span>
               </div>
             )}

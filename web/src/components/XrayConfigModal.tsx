@@ -228,17 +228,13 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
 
         {/* Feedback Alert */}
         {feedback && (
-          <div className={`px-6 py-2.5 text-xs flex items-start space-x-2 border-b ${
-            feedback.type === 'success'
-              ? 'bg-emerald-50 dark:bg-slate-950 text-emerald-800 dark:text-slate-200 border-emerald-200 dark:border-slate-800'
-              : 'bg-rose-50 dark:bg-slate-950 text-rose-800 dark:text-slate-200 border-rose-200 dark:border-slate-800'
-          }`}>
+          <div className="px-6 py-2.5 text-xs flex items-start space-x-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300">
             {feedback.type === 'success' ? (
-              <CheckCircle2 size={15} className="shrink-0 mt-0.5 text-emerald-500 dark:text-emerald-400" />
+              <CheckCircle2 size={15} className="shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
             ) : (
-              <AlertCircle size={15} className="shrink-0 mt-0.5 text-rose-500 dark:text-rose-400" />
+              <AlertCircle size={15} className="shrink-0 mt-0.5 text-rose-500" />
             )}
-            <div className="whitespace-pre-wrap break-all">{feedback.message}</div>
+            <div className={`whitespace-pre-wrap break-all ${feedback.type === 'success' ? 'text-emerald-700 dark:text-emerald-400 font-medium' : 'text-rose-600 dark:text-rose-400 font-medium'}`}>{feedback.message}</div>
           </div>
         )}
 

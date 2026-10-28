@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"strconv"
@@ -231,4 +232,60 @@ func CheckNodeLiveness(ctx context.Context, node model.ProxyNode) (bool, float64
 	}
 	conn.Close()
 	return true, lat, ""
+}
+
+// CalculateNodeWeight 根据存活状态、探测延迟、送中状态、协议特征及节点归属计算综合质量权重（0 ~ 100 分）
+func CalculateNodeWeight(node model.ProxyNode, isAlive bool, latencyMs float64, isSongzhong bool) float64 {
+	// 1. 离线/不可用节点直接赋予 0 分（一票否决，排至末端）
+	if !isAlive {
+		return 0
+	}
+
+	// 2. 基础分：存活基准分 20 分
+	score := 20.0
+
+	// 3. 延迟平滑得分（最高 55 分）
+	if latencyMs <= 0 {
+		score += 15.0 // 未知延迟给保守基础分
+	} else if latencyMs <= 50 {
+		score += 55.0 - (latencyMs/50.0)*5.0 // 50~55 分（近场低延迟极速）
+	} else if latencyMs <= 120 {
+		score += 45.0 + ((120.0-latencyMs)/70.0)*5.0 // 45~50 分（东亚直连）
+	} else if latencyMs <= 200 {
+		score += 32.0 + ((200.0-latencyMs)/80.0)*13.0 // 32~45 分（美西/普通直连）
+	} else if latencyMs <= 350 {
+		score += 18.0 + ((350.0-latencyMs)/150.0)*14.0 // 18~32 分（跨洲绕路）
+	} else if latencyMs <= 600 {
+		score += 8.0 + ((600.0-latencyMs)/250.0)*10.0 // 8~18 分（高延迟拥堵）
+	} else {
+		score += 5.0 // 超高延迟保底分
+	}
+
+	// 4. 自建 VPS 节点加权 (+15 分)：独享带宽、私有 IP、无邻居挤占风险
+	if node.SourceID == "builtin_xray" || strings.Contains(node.Name, "自建") {
+		score += 15.0
+	}
+
+	// 5. 协议先进性与抗弱网加分 (+5 分)
+	proto := CanonicalProtocol(node.Protocol)
+	if proto == "hysteria2" || proto == "tuic" || proto == "wireguard" {
+		score += 5.0
+	} else if proto == "vless" && strings.ToLower(node.Params["security"]) == "reality" {
+		score += 5.0
+	}
+
+	// 6. 送中惩罚 (-20 分)：Google 重定向至国内或无法使用 YouTube Premium 等
+	if isSongzhong {
+		score -= 20.0
+	}
+
+	// 约束在 [1, 100] 分之间（已存活节点的最低分为 1 分，离线为 0 分）
+	if score > 100.0 {
+		score = 100.0
+	}
+	if score < 1.0 {
+		score = 1.0
+	}
+
+	return math.Round(score*10) / 10
 }

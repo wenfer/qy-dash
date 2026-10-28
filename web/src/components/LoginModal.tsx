@@ -47,9 +47,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
         {/* Form */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="p-3 rounded-lg bg-rose-50 dark:bg-slate-950 border border-rose-200 dark:border-slate-800 text-rose-700 dark:text-slate-200 text-xs flex items-center space-x-2">
-              <AlertCircle size={15} className="shrink-0 text-rose-500 dark:text-rose-400" />
-              <span>{error}</span>
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs flex items-center space-x-2">
+              <AlertCircle size={15} className="shrink-0 text-rose-500" />
+              <span className="text-rose-600 dark:text-rose-400 font-medium">{error}</span>
             </div>
           )}
 

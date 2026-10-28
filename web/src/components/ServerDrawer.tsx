@@ -218,8 +218,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 <span
                   className={`text-[10px] font-semibold px-2 py-0.5 rounded border inline-flex items-center gap-1 ${
                     isOnline
-                      ? 'bg-emerald-50 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-slate-700'
-                      : 'bg-rose-50 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800/80'
+                      ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                      : 'bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
                   }`}
                 >
                   {!isOnline && <WifiOff size={10} />}
@@ -268,7 +268,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               </div>
 
               {/* 商家与资费网格 */}
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-3 gap-2 text-xs">
                 <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
                   <div className="text-[10px] text-slate-500 dark:text-slate-400">服务商 / 商家</div>
                   <div className="font-medium text-slate-900 dark:text-slate-100 mt-0.5 truncate" title={s.provider}>
@@ -277,21 +277,14 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 </div>
 
                 <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400">续费资费与周期</div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">续费周期及资费</div>
                   <div className="font-mono font-medium text-slate-900 dark:text-slate-100 mt-0.5 truncate">
                     {formatPrice(s.billing_price, s.billing_currency, s.billing_cycle) || '未设置'}
                   </div>
                 </div>
 
                 <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400">计费起算日期</div>
-                  <div className="font-mono text-slate-700 dark:text-slate-300 mt-0.5 truncate">
-                    {s.billing_start_at ? s.billing_start_at.slice(0, 10) : '未设置'}
-                  </div>
-                </div>
-
-                <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400">下次到期时间</div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">到期时间</div>
                   <div className="font-mono text-slate-700 dark:text-slate-300 mt-0.5 truncate">
                     {s.expires_at ? s.expires_at.slice(0, 10) : '未设置'}
                   </div>
@@ -303,22 +296,20 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 const renewal = getRenewalInfo(s.expires_at);
                 if (!renewal.hasExpiry) return null;
                 return (
-                  <div
-                    className={`p-2 rounded-lg border text-xs flex items-center justify-between ${
-                      renewal.status === 'expired'
-                        ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-900/60'
-                        : renewal.isWarning
-                        ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/60'
-                        : 'bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/40'
-                    }`}
-                  >
+                  <div className="p-2 rounded-lg border border-slate-200/90 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-xs flex items-center justify-between">
                     <div className="flex items-center space-x-1.5">
                       {renewal.isWarning ? (
-                        <AlertTriangle size={13} className="shrink-0 text-amber-600 dark:text-amber-400" />
+                        <AlertTriangle size={13} className="shrink-0 text-amber-500" />
                       ) : (
-                        <Calendar size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        <Calendar size={13} className="shrink-0 text-slate-400 dark:text-slate-500" />
                       )}
-                      <span>
+                      <span className={
+                        renewal.status === 'expired'
+                          ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                          : renewal.isWarning
+                          ? 'text-amber-700 dark:text-amber-400 font-semibold'
+                          : 'text-slate-700 dark:text-slate-300'
+                      }>
                         {renewal.status === 'expired' && <strong>主机已逾期：</strong>}
                         {renewal.status === 'today' && <strong>今日到期提醒：</strong>}
                         {renewal.status === 'warning' && <strong>7天续费提醒生效中：</strong>}
@@ -327,7 +318,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       </span>
                     </div>
                     {renewal.isWarning && (
-                      <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-200/60 dark:bg-amber-800/50">
+                      <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-300/80 dark:border-slate-700">
                         待续费
                       </span>
                     )}
@@ -463,10 +454,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </button>
                   </div>
                   {cleanFeedback && (
-                    <div className={`text-[11px] px-2.5 py-1.5 rounded border ${
+                    <div className={`text-[11px] px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 ${
                       cleanFeedback.isError
-                        ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60'
-                        : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                        ? 'text-rose-600 dark:text-rose-400 font-medium'
+                        : 'text-emerald-700 dark:text-emerald-400 font-medium'
                     }`}>
                       {cleanFeedback.text}
                     </div>
@@ -484,7 +475,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                           {shieldStatus && (
                             <span className={`text-[10px] px-1.5 py-0.5 rounded border ${
                               shieldStatus.enabled 
-                                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60' 
+                                ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700 font-medium' 
                                 : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
                             }`}>
                               {shieldStatus.enabled ? '保护中' : '未开启'}
@@ -516,10 +507,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </button>
                   </div>
                   {shieldFeedback && (
-                    <div className={`text-[11px] px-2.5 py-1.5 rounded border ${
+                    <div className={`text-[11px] px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 ${
                       shieldFeedback.isError
-                        ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60'
-                        : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                        ? 'text-rose-600 dark:text-rose-400 font-medium'
+                        : 'text-emerald-700 dark:text-emerald-400 font-medium'
                     }`}>
                       {shieldFeedback.text}
                     </div>
@@ -537,8 +528,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                           {routeSummary && (
                             <span className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${
                               routeSummary.includes('9929') || routeSummary.includes('CN2') || routeSummary.includes('CMIN2')
-                                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
-                                : 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/60'
+                                ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
+                                : 'bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-300 border-slate-200 dark:border-slate-700'
                             }`}>
                               {routeSummary}
                             </span>
@@ -735,7 +726,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         onClose();
                         onUninstallXray(item);
                       }}
-                      className="px-3 py-1.5 rounded-md bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/40 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer ml-auto shadow-sm"
+                      className="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 border border-slate-300 dark:border-slate-700 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer ml-auto shadow-xs"
                     >
                       <Trash2 size={12} />
                       <span>卸载扩展</span>
@@ -787,7 +778,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <span
                       className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
                         canUpgrade
-                          ? 'bg-amber-50 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-slate-700'
+                          ? 'bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 border border-slate-300 dark:border-slate-700 font-semibold'
                           : 'bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-400 border border-slate-200 dark:border-transparent'
                       }`}
                       title={`当前探针 Agent 运行版本: v${stats?.agent_version || '未知'}${canUpgrade ? ` (可升级至 v${APP_VERSION})` : ''}`}
@@ -824,7 +815,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         onClose();
                         onUpgradeAgent(item);
                       }}
-                      className="px-2.5 py-1.5 rounded-md bg-amber-50 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-slate-700 text-xs font-medium text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-white border border-amber-200 dark:border-slate-700 transition flex items-center space-x-1 cursor-pointer shrink-0 shadow-sm"
+                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-white border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer shrink-0 shadow-sm"
                       title={`更新探针至最新 v${APP_VERSION}`}
                     >
                       <ArrowUpCircle size={13} className="text-amber-500 dark:text-amber-400" />
@@ -934,10 +925,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 {/* Feedback Notification */}
                 {powerFeedback && (
                   <div
-                    className={`text-[11px] px-2.5 py-1.5 rounded border ${
+                    className={`text-[11px] px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 ${
                       powerFeedback.isError
-                        ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60'
-                        : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                        ? 'text-rose-600 dark:text-rose-400 font-medium'
+                        : 'text-emerald-700 dark:text-emerald-400 font-medium'
                     }`}
                   >
                     {powerFeedback.text}
@@ -967,7 +958,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   onClose();
                   onDelete(item);
                 }}
-                className="px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/40 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+                className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 border border-slate-300 dark:border-slate-700 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
               >
                 <Trash2 size={12} />
                 <span>删除主机</span>

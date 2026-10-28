@@ -156,11 +156,11 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
           
           {/* Error Banner */}
           {error && (
-            <div className="p-3.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5">
-              <AlertCircle size={16} className="shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2.5">
+              <AlertCircle size={16} className="shrink-0 mt-0.5 text-rose-500" />
               <div className="flex-1 min-w-0">
-                <div className="font-medium">探测执行失败</div>
-                <div className="mt-0.5 text-rose-600 dark:text-rose-400">{error}</div>
+                <div className="font-semibold text-rose-600 dark:text-rose-400">探测执行失败</div>
+                <div className="mt-0.5 text-slate-600 dark:text-slate-400">{error}</div>
               </div>
             </div>
           )}
@@ -194,7 +194,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                     <div className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 mt-0.5 flex items-center gap-2">
                       <span>{result.overall_summary || '普通公网 / 国际绕路'}</span>
                       {result.overall_summary && (result.overall_summary.includes('9929') || result.overall_summary.includes('CN2') || result.overall_summary.includes('CMIN2')) && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 font-medium">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 font-medium">
                           优质网络
                         </span>
                       )}
@@ -251,9 +251,9 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                           <span
                             className={`text-xs px-2.5 py-1 rounded-md font-semibold border ${
                               c.is_premium
-                                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                                ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
                                 : c.line_code.includes('4837') || c.line_code.includes('163') || c.line_code.includes('cmi')
-                                ? 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/60'
+                                ? 'bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-300 border-slate-200 dark:border-slate-700'
                                 : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                             }`}
                           >
@@ -359,15 +359,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                           className="px-4 py-3 flex items-center justify-between gap-3 cursor-pointer select-none"
                         >
                           <div className="flex items-center space-x-3 min-w-0">
-                            <span
-                              className={`text-[10px] px-1.5 py-0.5 rounded font-medium shrink-0 ${
-                                target.carrier === 'telecom'
-                                  ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60'
-                                  : target.carrier === 'unicom'
-                                  ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60'
-                                  : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60'
-                              }`}
-                            >
+                            <span className="text-[10px] px-1.5 py-0.5 rounded font-medium shrink-0 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                               {target.carrier_name}
                             </span>
                             <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
@@ -383,9 +375,9 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                             <span
                               className={`text-xs px-2 py-0.5 rounded font-medium border ${
                                 target.is_premium
-                                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                                  ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
                                   : target.line_code.includes('4837') || target.line_code.includes('163') || target.line_code.includes('cmi')
-                                  ? 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/60'
+                                  ? 'bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-300 border-slate-200 dark:border-slate-700'
                                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
                               }`}
                             >

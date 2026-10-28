@@ -482,15 +482,15 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
 
               {/* 错误回显 */}
               {importError && (
-                <div className="flex items-center gap-2 p-3 bg-rose-50 dark:bg-slate-950 border border-rose-200 dark:border-slate-800 rounded-lg text-rose-700 dark:text-rose-300 font-medium">
-                  <AlertCircle size={14} className="text-rose-600 dark:text-rose-400 shrink-0" />
+                <div className="flex items-center gap-2 p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-rose-600 dark:text-rose-400 font-medium">
+                  <AlertCircle size={14} className="text-rose-500 shrink-0" />
                   <span>{importError}</span>
                 </div>
               )}
 
               {/* 成功回显 */}
               {importSuccessMsg && (
-                <div className="flex items-center gap-2 p-3 bg-emerald-50 dark:bg-slate-950 border border-emerald-200 dark:border-slate-800 rounded-lg text-emerald-700 dark:text-emerald-300 font-medium">
+                <div className="flex items-center gap-2 p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-emerald-700 dark:text-emerald-400 font-medium">
                   <Check size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>{importSuccessMsg}</span>
                 </div>

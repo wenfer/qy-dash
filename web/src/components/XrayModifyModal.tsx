@@ -184,10 +184,10 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
         {/* Success View */}
         {successResult ? (
           <div className="p-6 space-y-5">
-            <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 flex items-start space-x-3">
-              <CheckCircle2 size={18} className="text-emerald-500 dark:text-emerald-400 shrink-0 mt-0.5" />
+            <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-start space-x-3">
+              <CheckCircle2 size={18} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <div className="text-sm font-semibold text-emerald-800 dark:text-emerald-300">
+                <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   {successResult.message}
                 </div>
                 <div className="text-xs text-slate-600 dark:text-slate-400">
@@ -282,9 +282,9 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
           /* Form View */
           <form onSubmit={handleSubmit} className="p-6 space-y-5">
             {errorMsg && (
-              <div className="p-3.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 flex items-start space-x-2">
-                <AlertCircle size={16} className="text-rose-500 dark:text-rose-400 shrink-0 mt-0.5" />
-                <div className="break-all">{errorMsg}</div>
+              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 flex items-start space-x-2">
+                <AlertCircle size={16} className="text-rose-500 shrink-0 mt-0.5" />
+                <div className="break-all font-medium text-rose-600 dark:text-rose-400">{errorMsg}</div>
               </div>
             )}
 
@@ -396,8 +396,8 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
                 <span
                   className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
                     !regenerateKeys
-                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/40'
-                      : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/40'
+                      ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
+                      : 'bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border-slate-200 dark:border-slate-700'
                   }`}
                 >
                   {!regenerateKeys ? '保留现有凭据 (免重扫)' : '重新生成密钥'}

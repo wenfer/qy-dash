@@ -241,6 +241,36 @@ func TestSortByRegion(t *testing.T) {
 	}
 }
 
+func TestSortByRegionAndWeight(t *testing.T) {
+	rule := &model.ConversionRule{DedupBy: model.DedupByFullLink, SortBy: model.SortByRegion}
+	nodes := []model.ProxyNode{
+		{Name: "🇭🇰 香港 01 [慢速/送中]", Protocol: "vmess", Host: "hk1.com", Port: 443, Weight: 45.0},
+		{Name: "🇭🇰 香港 02 [极速自建]", Protocol: "vless", Host: "hk2.com", Port: 443, Weight: 95.0},
+		{Name: "🇭🇰 香港 03 [普通存活]", Protocol: "trojan", Host: "hk3.com", Port: 443, Weight: 72.0},
+		{Name: "🇭🇰 香港 04 [离线宕机]", Protocol: "ss", Host: "hk4.com", Port: 8388, Weight: 0.0},
+		{Name: "🇯🇵 日本 01 [高权重]", Protocol: "vless", Host: "jp1.com", Port: 443, Weight: 88.0},
+	}
+
+	out := ApplyRules(nodes, []*model.ConversionRule{rule}, "")
+
+	// 1. 香港排在日本之前
+	// 2. 香港组内按权重由高到低：95 -> 72 -> 45 -> 0
+	expectedHK := []string{
+		"🇭🇰 香港 02 [极速自建]",
+		"🇭🇰 香港 03 [普通存活]",
+		"🇭🇰 香港 01 [慢速/送中]",
+		"🇭🇰 香港 04 [离线宕机]",
+	}
+	for i, exp := range expectedHK {
+		if out[i].Name != exp {
+			t.Errorf("香港组内排名第 %d 个不符: want %q, got %q (weight=%.1f)", i+1, exp, out[i].Name, out[i].Weight)
+		}
+	}
+	if out[4].Name != "🇯🇵 日本 01 [高权重]" {
+		t.Errorf("日本节点应排在香港组之后，实际为: %q", out[4].Name)
+	}
+}
+
 func TestLimitMaxNodes(t *testing.T) {
 	rule := &model.ConversionRule{DedupBy: model.DedupByFullLink, MaxNodes: 2}
 	out := ApplyRules(testNodes(), []*model.ConversionRule{rule}, "")

@@ -39,9 +39,9 @@ const DEDUP_OPTIONS = [
 ];
 
 const SORT_OPTIONS = [
+  { value: 'region', label: '地区分组 + 组内权重降序（推荐）' },
   { value: 'source', label: '按源顺序（保持源订阅结构）' },
   { value: 'name', label: '按名称排序' },
-  { value: 'region', label: '按地区分组' },
 ];
 
 const TEMPLATE_TAGS = ['{name}', '{protocol}', '{region}', '{source}', '{index}', '{host}', '{port}'];
@@ -60,7 +60,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
   const [renameTemplate, setRenameTemplate] = useState(rule?.rename_template || '');
   const [script, setScript] = useState(rule?.script || '');
   const [keepOriginalName, setKeepOriginalName] = useState(rule?.keep_original_name ?? false);
-  const [sortBy, setSortBy] = useState<ConversionRule['sort_by']>(rule?.sort_by || 'source');
+  const [sortBy, setSortBy] = useState<ConversionRule['sort_by']>(rule?.sort_by || 'region');
   const [maxNodes, setMaxNodes] = useState(rule?.max_nodes ?? 0);
   const [sortOrder, setSortOrder] = useState(rule?.sort_order ?? 0);
   const [embedLocalNodes, setEmbedLocalNodes] = useState(rule?.embed_local_nodes ?? false);
@@ -395,7 +395,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 <Code2 size={13} className="text-slate-500" />
                 <span>自定义 JavaScript 脚本 (进阶)</span>
                 {script.trim() && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-slate-700 font-semibold">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 font-semibold">
                     已编写脚本
                   </span>
                 )}
@@ -421,7 +421,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
           </div>
 
           {error && (
-            <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-lg px-3 py-2">
+            <div className="text-xs text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 font-medium">
               {error}
             </div>
           )}

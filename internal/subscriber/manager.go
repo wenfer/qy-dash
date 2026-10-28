@@ -652,7 +652,7 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 		nodes = append(nodes, builtin...)
 	}
 
-	// 注入节点送中与存活状态标记
+	// 注入节点送中、存活状态标记与综合质量权重
 	for i := range nodes {
 		nodes[i].IsSongzhong = m.IsNodeSongzhong(nodes[i])
 		nodes[i].IsAlive = m.IsNodeAlive(nodes[i])
@@ -660,6 +660,9 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 			nodes[i].LatencyMs = st.LatencyMs
 			nodes[i].CheckError = st.CheckError
 			nodes[i].SongzhongReason = st.Reason
+			nodes[i].Weight = st.Weight
+		} else {
+			nodes[i].Weight = CalculateNodeWeight(nodes[i], nodes[i].IsAlive, nodes[i].LatencyMs, nodes[i].IsSongzhong)
 		}
 	}
 
@@ -1366,7 +1369,7 @@ func (m *Manager) GetAllNodes(ctx context.Context) ([]model.ProxyNode, error) {
 		}
 	}
 
-	// 3. 注入存活、延迟、送中检测状态
+	// 3. 注入存活、延迟、送中检测状态与综合权重
 	for i := range allNodes {
 		allNodes[i].IsSongzhong = m.IsNodeSongzhong(allNodes[i])
 		allNodes[i].IsAlive = m.IsNodeAlive(allNodes[i])
@@ -1374,6 +1377,9 @@ func (m *Manager) GetAllNodes(ctx context.Context) ([]model.ProxyNode, error) {
 			allNodes[i].LatencyMs = st.LatencyMs
 			allNodes[i].CheckError = st.CheckError
 			allNodes[i].SongzhongReason = st.Reason
+			allNodes[i].Weight = st.Weight
+		} else {
+			allNodes[i].Weight = CalculateNodeWeight(allNodes[i], allNodes[i].IsAlive, allNodes[i].LatencyMs, allNodes[i].IsSongzhong)
 		}
 	}
 
@@ -1547,6 +1553,9 @@ func (m *Manager) checkNodeStatus(ctx context.Context, node model.ProxyNode) *mo
 	st.IsAlive = isAlive
 	st.LatencyMs = latency
 	st.CheckError = liveErr
+
+	// 6. 综合质量权重计算 (0 ~ 100)
+	st.Weight = CalculateNodeWeight(node, isAlive, latency, st.IsSongzhong)
 
 	return st
 }

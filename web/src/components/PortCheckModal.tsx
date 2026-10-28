@@ -455,8 +455,8 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
         {/* Results Body */}
         <div className="p-6 overflow-y-auto space-y-4 flex-1">
           {error && (
-            <div className="p-3.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-300 text-xs flex items-start space-x-2.5 font-medium">
-              <AlertTriangle size={15} className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />
+            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs flex items-start space-x-2.5 font-medium">
+              <AlertTriangle size={15} className="mt-0.5 shrink-0 text-rose-500" />
               <div className="flex-1 leading-relaxed">{error}</div>
             </div>
           )}
@@ -592,7 +592,7 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
                         {r.local_listen !== undefined && r.local_listen !== null && (
                           <div className="shrink-0">
                             {r.local_listen ? (
-                              <span className="text-[11px] px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40 font-medium">
+                              <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 font-medium">
                                 远端本地 <span className="font-mono font-medium">LISTEN</span>
                               </span>
                             ) : (

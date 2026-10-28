@@ -398,3 +398,38 @@ func TestFilterInvalidInPipelineAndProfile(t *testing.T) {
 		t.Fatalf("Shoes ExcludeInvalid 匹配行为异常")
 	}
 }
+
+func TestCalculateNodeWeight(t *testing.T) {
+	// 1. 离线节点一票否决
+	deadNode := model.ProxyNode{Name: "离线节点", Protocol: "vless"}
+	if w := CalculateNodeWeight(deadNode, false, 50, false); w != 0 {
+		t.Fatalf("离线节点权重应为 0, got %.1f", w)
+	}
+
+	// 2. 自建优质节点得分应明显高于普通节点
+	selfNode := model.ProxyNode{
+		Name:     "自建 香港 01",
+		Protocol: "vless",
+		Params:   map[string]string{"security": "reality"},
+		SourceID: "builtin_xray",
+	}
+	selfWeight := CalculateNodeWeight(selfNode, true, 40, false)
+	if selfWeight < 85 {
+		t.Fatalf("自建极速 Reality 节点得分应 >= 85, got %.1f", selfWeight)
+	}
+
+	// 3. 送中惩罚验证
+	normalNode := model.ProxyNode{Name: "香港 01", Protocol: "ss"}
+	wNormal := CalculateNodeWeight(normalNode, true, 40, false)
+	wSongzhong := CalculateNodeWeight(normalNode, true, 40, true)
+	if diff := wNormal - wSongzhong; diff < 19 || diff > 21 {
+		t.Fatalf("送中惩罚应扣减约 20 分, got diff=%.1f (normal=%.1f, songzhong=%.1f)", diff, wNormal, wSongzhong)
+	}
+
+	// 4. 延迟递增得分衰减
+	lowLat := CalculateNodeWeight(normalNode, true, 30, false)
+	highLat := CalculateNodeWeight(normalNode, true, 280, false)
+	if lowLat <= highLat {
+		t.Fatalf("低延迟节点得分应当高于高延迟节点: low=%.1f, high=%.1f", lowLat, highLat)
+	}
+}

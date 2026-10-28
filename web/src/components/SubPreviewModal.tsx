@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, CheckCircle2, Loader2, Timer, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, Loader2, Timer, X } from 'lucide-react';
 import type { SubOutputPreview, SubPreviewNode, SubSourcePreview } from '../types';
 
 interface SubPreviewModalProps {
@@ -48,7 +48,7 @@ function NodeList({ nodes, truncatedNote }: { nodes: SubPreviewNode[]; truncated
           {n.is_alive === false ? (
             <span
               title={n.check_error || '节点不可达或连接超时'}
-              className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800/80 shrink-0"
+              className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shrink-0"
             >
               离线
             </span>
@@ -60,7 +60,7 @@ function NodeList({ nodes, truncatedNote }: { nodes: SubPreviewNode[]; truncated
           {n.is_songzhong && (
             <span
               title={n.songzhong_reason || '被 Google/YouTube 识别为中国大陆'}
-              className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/80 shrink-0"
+              className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 border border-slate-200 dark:border-slate-700 shrink-0"
             >
               送中
             </span>
@@ -119,11 +119,7 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
 
           {!loading && preview && (
             <>
-              <div className={`flex items-center gap-2 rounded-lg px-3 py-2.5 border text-xs ${
-                ok
-                  ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/40 text-emerald-800 dark:text-emerald-300'
-                  : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/40 text-rose-800 dark:text-rose-300'
-              }`}>
+              <div className="flex items-center gap-2 rounded-lg px-3 py-2.5 border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-xs text-slate-850 dark:text-slate-200">
                 {ok ? (
                   <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                 ) : (
@@ -212,12 +208,12 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
                                 <span
                                   className={`text-[10px] px-1.5 py-0.5 rounded font-medium border ${
                                     s.status === 'ok'
-                                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                                      ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
                                       : s.status === 'cached_fallback'
-                                      ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60'
+                                      ? 'bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border-slate-200 dark:border-slate-700'
                                       : s.status === 'disabled'
                                       ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
-                                      : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60'
+                                      : 'bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
                                   }`}
                                 >
                                   {s.status === 'ok' && '正常'}
@@ -230,7 +226,7 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
                             </div>
 
                             {s.error && (
-                              <div className="mt-1.5 pt-1.5 border-t border-rose-100 dark:border-rose-900/30 text-[11px] text-rose-700 dark:text-rose-300 flex items-start gap-1 break-all">
+                              <div className="mt-1.5 pt-1.5 border-t border-slate-200 dark:border-slate-800 text-[11px] text-rose-600 dark:text-rose-400 flex items-start gap-1 break-all">
                                 <AlertCircle size={12} className="shrink-0 mt-0.5 text-rose-500" />
                                 <span>{s.error}</span>
                               </div>
@@ -251,9 +247,9 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
                   )}
 
                   {outputPreview && outputPreview.skipped ? (
-                    <div className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-slate-950 border border-amber-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 font-medium">
-                      已跳过 {outputPreview.skipped} 个节点：当前格式（{outputPreview.format}）
-                      不支持 REALITY / Hysteria2 / TUIC 等特性
+                    <div className="text-[11px] text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 font-medium flex items-center space-x-1.5">
+                      <AlertTriangle size={13} className="text-amber-500 shrink-0" />
+                      <span>已跳过 {outputPreview.skipped} 个节点：当前格式（{outputPreview.format}）不支持 REALITY / Hysteria2 / TUIC 等特性</span>
                     </div>
                   ) : null}
 
@@ -262,10 +258,11 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
                       <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-400">
                         转换告警（{outputPreview.warnings.length}）
                       </div>
-                      <div className="max-h-40 overflow-y-auto space-y-1 rounded-lg border border-amber-200 dark:border-slate-800 bg-amber-50/50 dark:bg-slate-950 px-2.5 py-1.5">
+                      <div className="max-h-40 overflow-y-auto space-y-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5">
                         {outputPreview.warnings.map((w, i) => (
-                          <div key={i} className="text-[11px] text-amber-800 dark:text-amber-300/90 break-all">
-                            • {w}
+                          <div key={i} className="text-[11px] text-slate-700 dark:text-slate-300 break-all flex items-start space-x-1">
+                            <span className="text-amber-500 font-bold shrink-0">•</span>
+                            <span>{w}</span>
                           </div>
                         ))}
                       </div>

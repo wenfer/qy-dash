@@ -324,14 +324,15 @@ func (r *SubscriptionSourceRepo) SaveSongzhongStatusBatch(statuses []*model.SubS
 	defer tx.Rollback()
 
 	query := `
-	INSERT INTO sub_songzhong_status (node_key, is_songzhong, reason, is_alive, latency_ms, check_error, checked_at)
-	VALUES (?, ?, ?, ?, ?, ?, ?)
+	INSERT INTO sub_songzhong_status (node_key, is_songzhong, reason, is_alive, latency_ms, check_error, weight, checked_at)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 	ON CONFLICT(node_key) DO UPDATE SET
 		is_songzhong = excluded.is_songzhong,
 		reason = excluded.reason,
 		is_alive = excluded.is_alive,
 		latency_ms = excluded.latency_ms,
 		check_error = excluded.check_error,
+		weight = excluded.weight,
 		checked_at = excluded.checked_at
 	`
 	stmt, err := tx.Prepare(query)
@@ -357,7 +358,7 @@ func (r *SubscriptionSourceRepo) SaveSongzhongStatusBatch(statuses []*model.SubS
 		if checkedAt.IsZero() {
 			checkedAt = now
 		}
-		if _, err := stmt.Exec(status.NodeKey, isSongzhongInt, status.Reason, isAliveInt, status.LatencyMs, status.CheckError, checkedAt); err != nil {
+		if _, err := stmt.Exec(status.NodeKey, isSongzhongInt, status.Reason, isAliveInt, status.LatencyMs, status.CheckError, status.Weight, checkedAt); err != nil {
 			return fmt.Errorf("执行批量写入失败 (node_key=%s): %w", status.NodeKey, err)
 		}
 	}
@@ -379,8 +380,8 @@ func (r *SubscriptionSourceRepo) GetSongzhongStatus(nodeKey string) (*model.SubS
 	}
 	var s model.SubSongzhongStatus
 	var isSongzhongInt, isAliveInt int
-	err := r.db.QueryRow("SELECT node_key, is_songzhong, reason, is_alive, latency_ms, check_error, checked_at FROM sub_songzhong_status WHERE node_key = ?", nodeKey).
-		Scan(&s.NodeKey, &isSongzhongInt, &s.Reason, &isAliveInt, &s.LatencyMs, &s.CheckError, &s.CheckedAt)
+	err := r.db.QueryRow("SELECT node_key, is_songzhong, reason, is_alive, latency_ms, check_error, weight, checked_at FROM sub_songzhong_status WHERE node_key = ?", nodeKey).
+		Scan(&s.NodeKey, &isSongzhongInt, &s.Reason, &isAliveInt, &s.LatencyMs, &s.CheckError, &s.Weight, &s.CheckedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -397,7 +398,7 @@ func (r *SubscriptionSourceRepo) GetAllSongzhongStatus() (map[string]*model.SubS
 	if r == nil || r.db == nil {
 		return make(map[string]*model.SubSongzhongStatus), nil
 	}
-	rows, err := r.db.Query("SELECT node_key, is_songzhong, reason, is_alive, latency_ms, check_error, checked_at FROM sub_songzhong_status")
+	rows, err := r.db.Query("SELECT node_key, is_songzhong, reason, is_alive, latency_ms, check_error, weight, checked_at FROM sub_songzhong_status")
 	if err != nil {
 		return nil, fmt.Errorf("查询所有节点检测状态失败: %w", err)
 	}
@@ -407,7 +408,7 @@ func (r *SubscriptionSourceRepo) GetAllSongzhongStatus() (map[string]*model.SubS
 	for rows.Next() {
 		var s model.SubSongzhongStatus
 		var isSongzhongInt, isAliveInt int
-		if err := rows.Scan(&s.NodeKey, &isSongzhongInt, &s.Reason, &isAliveInt, &s.LatencyMs, &s.CheckError, &s.CheckedAt); err != nil {
+		if err := rows.Scan(&s.NodeKey, &isSongzhongInt, &s.Reason, &isAliveInt, &s.LatencyMs, &s.CheckError, &s.Weight, &s.CheckedAt); err != nil {
 			return nil, err
 		}
 		s.IsSongzhong = (isSongzhongInt == 1)

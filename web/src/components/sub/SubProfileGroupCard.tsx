@@ -78,7 +78,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
     <div
       className={`border rounded-lg transition-colors duration-150 ${
         nameError
-          ? 'border-rose-300 dark:border-rose-800 bg-rose-50/20 dark:bg-rose-950/10'
+          ? 'border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900'
           : isExpanded
           ? 'bg-white dark:bg-slate-900 border-sky-400/80 dark:border-sky-500/60 shadow-xs ring-1 ring-sky-400/20'
           : 'bg-white dark:bg-slate-950/30 border-slate-200/90 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700'
@@ -132,7 +132,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           {/* 过滤送中徽标 */}
           {!isGoogle && g.exclude_songzhong && (
             <span
-              className="inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/80 font-medium shrink-0 whitespace-nowrap"
+              className="inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
               title="已启用送中过滤：排除被 Google / YouTube 识别为中国大陆的受限节点"
             >
               <ShieldAlert size={10} className="text-amber-600 dark:text-amber-400 shrink-0" />
@@ -143,10 +143,10 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           {/* 过滤离线无效徽标 */}
           {g.exclude_invalid && (
             <span
-              className="inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/80 font-medium shrink-0 whitespace-nowrap"
+              className="inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
               title="已启用离线过滤：排除无法连通或超时的节点"
             >
-              <WifiOff size={10} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <WifiOff size={10} className="text-slate-500 shrink-0" />
               <span className="whitespace-nowrap">过滤离线</span>
             </span>
           )}
@@ -288,7 +288,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
               {isGoogle ? (
                 <div className="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300 font-medium flex items-center justify-between">
                   <span>手动单选 (select) - 强制锁定</span>
-                  <span className="text-[10px] text-sky-600 dark:text-sky-400 font-mono">规范要求</span>
+                  <span className="text-[10px] text-sky-600 dark:text-sky-400 font-medium">规范要求</span>
                 </div>
               ) : (
                 <select
@@ -558,7 +558,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                       过滤送中节点 (Exclude Songzhong)
                     </span>
                     {g.exclude_songzhong && (
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/80 shrink-0">
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 shrink-0">
                         已排除送中
                       </span>
                     )}
@@ -585,7 +585,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                       过滤无效与离线节点 (Exclude Inactive / Dead Nodes)
                     </span>
                     {g.exclude_invalid && (
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/80 shrink-0">
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
                         已过滤离线
                       </span>
                     )}

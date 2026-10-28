@@ -225,6 +225,7 @@ func migrateSchema(db *sql.DB) error {
 		is_alive     INTEGER NOT NULL DEFAULT 1,
 		latency_ms   REAL NOT NULL DEFAULT 0,
 		check_error  TEXT DEFAULT '',
+		weight       REAL NOT NULL DEFAULT 0,
 		checked_at   DATETIME DEFAULT CURRENT_TIMESTAMP
 	);
 	`
@@ -537,6 +538,11 @@ func migrateSubSchemaTx(q querier) error {
 		if !hasColumn(q, "sub_songzhong_status", "check_error") {
 			if _, err := q.Exec(`ALTER TABLE sub_songzhong_status ADD COLUMN check_error TEXT NOT NULL DEFAULT ''`); err != nil {
 				return fmt.Errorf("迁移 sub_songzhong_status.check_error 失败: %w", err)
+			}
+		}
+		if !hasColumn(q, "sub_songzhong_status", "weight") {
+			if _, err := q.Exec(`ALTER TABLE sub_songzhong_status ADD COLUMN weight REAL NOT NULL DEFAULT 0`); err != nil {
+				return fmt.Errorf("迁移 sub_songzhong_status.weight 失败: %w", err)
 			}
 		}
 	}

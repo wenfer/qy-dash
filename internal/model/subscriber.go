@@ -304,9 +304,10 @@ type ProxyNode struct {
 	CheckError      string  `json:"check_error,omitempty"`
 	IsSongzhong     bool    `json:"is_songzhong,omitempty"`
 	SongzhongReason string  `json:"songzhong_reason,omitempty"`
+	Weight          float64 `json:"weight,omitempty"` // 综合质量权重 (0 ~ 100)
 }
 
-// SubSongzhongStatus 记录单节点的检测结果缓存（包含存活与送中判定）
+// SubSongzhongStatus 记录单节点的检测结果缓存（包含存活与送中判定及综合权重）
 type SubSongzhongStatus struct {
 	NodeKey     string    `json:"node_key"`     // 节点唯一键 (host:port 或 host)
 	IsSongzhong bool      `json:"is_songzhong"` // 是否送中
@@ -314,6 +315,7 @@ type SubSongzhongStatus struct {
 	IsAlive     bool      `json:"is_alive"`     // 是否存活
 	LatencyMs   float64   `json:"latency_ms"`   // 检测延迟(毫秒)
 	CheckError  string    `json:"check_error"`  // 异常原因
+	Weight      float64   `json:"weight"`       // 综合质量权重 (0 ~ 100)
 	CheckedAt   time.Time `json:"checked_at"`   // 上次检测时间
 }
 

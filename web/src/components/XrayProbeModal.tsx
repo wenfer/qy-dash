@@ -301,12 +301,12 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                       <span>正在测试出网...</span>
                     </span>
                   ) : serverProbeResult?.success ? (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-xs">
                       <CheckCircle2 size={12} className="text-emerald-500" />
                       <span>出网正常 (代理可用)</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-rose-50 dark:bg-slate-800 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shadow-xs">
                       <XCircle size={12} className="text-rose-500" />
                       <span>出网失败 (代理异常)</span>
                     </span>
@@ -395,12 +395,12 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                       <span>正在测试直连...</span>
                     </span>
                   ) : browserProbeResult?.status === 'reachable' ? (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-xs">
                       <CheckCircle2 size={12} className="text-emerald-500" />
                       <span>直连通畅 (未被阻断)</span>
                     </span>
                   ) : browserProbeResult?.status === 'timeout' ? (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-rose-50 dark:bg-slate-800 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shadow-xs">
                       <XCircle size={12} className="text-rose-500" />
                       <span>连接超时 (可能被阻断)</span>
                     </span>
@@ -478,17 +478,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
           </div>
 
           {/* Comprehensive Synthesis Assessment Card */}
-          <div
-            className={`p-4 rounded-lg border flex items-start space-x-3 shadow-sm ${
-              synthesis.type === 'healthy'
-                ? 'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/90 dark:bg-slate-950/80'
-                : synthesis.type === 'local_blocked'
-                ? 'border-amber-200 dark:border-amber-900/60 bg-amber-50/90 dark:bg-slate-950/80'
-                : synthesis.type === 'loading'
-                ? 'border-sky-200 dark:border-sky-900/60 bg-sky-50/90 dark:bg-slate-950/80'
-                : 'border-rose-200 dark:border-rose-900/60 bg-rose-50/90 dark:bg-slate-950/80'
-            }`}
-          >
+          <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/90 flex items-start space-x-3 shadow-xs">
             <div className="mt-0.5 shrink-0">
               {synthesis.type === 'healthy' ? (
                 <ShieldCheck size={20} className="text-emerald-600 dark:text-emerald-400" />

@@ -150,8 +150,8 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
         {/* Content Body */}
         <div className="p-6 overflow-y-auto space-y-5 flex-1">
           {error && (
-            <div className="p-3.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 text-xs flex items-start space-x-2.5">
-              <AlertTriangle size={15} className="mt-0.5 shrink-0 text-rose-500 dark:text-rose-400" />
+            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs flex items-start space-x-2.5">
+              <AlertTriangle size={15} className="mt-0.5 shrink-0 text-rose-500" />
               <div className="flex-1 leading-relaxed">{error}</div>
             </div>
           )}

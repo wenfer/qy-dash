@@ -422,6 +422,7 @@ export interface SubPreviewNode {
   check_error?: string;
   is_songzhong?: boolean;
   songzhong_reason?: string;
+  weight?: number;
 }
 
 /** GET /api/v1/subscriptions/nodes 响应 */

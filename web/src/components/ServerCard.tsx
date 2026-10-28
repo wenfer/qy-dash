@@ -101,7 +101,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
       className={`rounded-lg p-3 flex flex-col justify-between transition-[border-color,box-shadow] duration-150 group relative shadow-xs hover:shadow-sm ${
         isOnline
           ? 'bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90'
-          : 'bg-rose-50/50 dark:bg-slate-900/90 border border-rose-200 dark:border-rose-900/60 hover:border-rose-300 dark:hover:border-rose-800/80'
+          : 'bg-white dark:bg-slate-900 border border-slate-300/80 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-700'
       }`}
     >
       <div>
@@ -130,7 +130,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </span>
             {!isOnline && (
               <span
-                className="inline-flex items-center space-x-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-50 dark:bg-slate-850 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/80 shrink-0"
+                className="inline-flex items-center space-x-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shrink-0"
                 title={`主机已离线，最后上报时间: ${lastReport.full}`}
               >
                 <WifiOff size={10} />
@@ -188,7 +188,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
         {/* 离线状态提示与最后上报时间横幅 */}
         {!isOnline && (
-          <div className="bg-rose-50/80 dark:bg-slate-950/70 border border-rose-200 dark:border-slate-800 rounded-md px-2 py-1 flex items-center justify-between text-xs mb-2">
+          <div className="bg-slate-100/90 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 flex items-center justify-between text-xs mb-2">
             <div className="flex items-center space-x-1 min-w-0">
               <WifiOff size={11} className="text-rose-500 dark:text-rose-400 shrink-0" />
               <span className="font-semibold text-rose-600 dark:text-rose-400 text-[11px]">主机已失联</span>
@@ -205,15 +205,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
         {/* VPS 商家、资费与到期续费预警栏 */}
         {(s.provider || priceLabel || renewal.hasExpiry) && (
-          <div
-            className={`rounded-md px-2 py-1 flex items-center justify-between text-xs mb-2 border ${
-              renewal.status === 'expired'
-                ? 'bg-rose-50/80 dark:bg-rose-950/40 border-rose-300 dark:border-rose-900/60'
-                : renewal.isWarning
-                ? 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800/80'
-                : 'bg-slate-50/80 dark:bg-slate-950/50 border-slate-200/90 dark:border-slate-800/70'
-            }`}
-          >
+          <div className="bg-slate-50 dark:bg-slate-950/50 border border-slate-200/90 dark:border-slate-800/70 rounded-md px-2 py-1 flex items-center justify-between text-xs mb-2">
             <div className="flex items-center space-x-1.5 min-w-0 pr-1">
               <Store
                 size={11}
@@ -353,7 +345,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <span
                 className={`text-[9px] font-mono px-1 py-0.5 rounded ${
                   canUpgrade
-                    ? 'bg-amber-50 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-slate-700'
+                    ? 'bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 border border-slate-300 dark:border-slate-700 font-semibold'
                     : 'bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-750'
                 }`}
                 title={`当前探针 Agent 运行版本: v${stats?.agent_version || '未知'}${canUpgrade ? ` (可升级至 v${APP_VERSION})` : ''}`}
@@ -501,7 +493,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               onClick={() => (onProbeXray ? onProbeXray(item) : onOpenDrawer(item))}
               className={`inline-flex items-center space-x-1 px-1.5 py-1 rounded-md text-[10px] font-mono border transition cursor-pointer truncate shrink-0 ${
                 isOnline && node.is_running
-                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300/90 dark:border-emerald-800/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 font-semibold'
+                  ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-750 font-medium'
                   : 'bg-slate-100 dark:bg-slate-850 text-slate-700 dark:text-slate-400 border-slate-300/80 dark:border-slate-750 hover:bg-slate-200 dark:hover:bg-slate-800 font-medium'
               }`}
               title={

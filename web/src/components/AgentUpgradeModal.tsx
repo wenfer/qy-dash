@@ -45,13 +45,7 @@ export const AgentUpgradeModal: React.FC<AgentUpgradeModalProps> = ({
           </div>
         </div>
 
-        <div
-          className={`p-3 rounded-lg mb-4 text-xs leading-relaxed border ${
-            upgradeInfo.mode === 'online'
-              ? 'bg-emerald-50 dark:bg-slate-800/80 border-emerald-200 dark:border-slate-700 text-emerald-800 dark:text-emerald-400 font-medium'
-              : 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-          }`}
-        >
+        <div className="p-3 rounded-lg mb-4 text-xs leading-relaxed border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-medium">
           {upgradeInfo.message}
         </div>
 

@@ -247,15 +247,6 @@ func anyContains(s string, keywords []string) bool {
 	return false
 }
 
-func containsAny(s string, keywords []string) bool {
-	for _, k := range keywords {
-		if strings.Contains(strings.ToLower(s), strings.ToLower(k)) {
-			return true
-		}
-	}
-	return false
-}
-
 // ---- Dedup ----
 
 // dedupNodes 按策略去重，保留首次出现的节点
@@ -431,6 +422,10 @@ func sortNodes(nodes []model.ProxyNode, by model.SubSortBy) []model.ProxyNode {
 			ri, rj := regionRank(out[i].Name), regionRank(out[j].Name)
 			if ri != rj {
 				return ri < rj
+			}
+			// 地区相同，按综合质量权重降序（高分优质节点在前）
+			if out[i].Weight != out[j].Weight {
+				return out[i].Weight > out[j].Weight
 			}
 			return out[i].Name < out[j].Name
 		})

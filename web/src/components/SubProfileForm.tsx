@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   Filter,
   Globe,
   Layers,
@@ -820,8 +821,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
           {/* 校验告警展示 */}
           {savedWithWarnings && (
-            <div className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-slate-900 border border-amber-200 dark:border-slate-800 rounded-md px-3 py-2 font-medium">
-              方案已保存，但检测到以下提示（请确认是否符合预期）：
+            <div className="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-3 py-2 font-medium flex items-center space-x-1.5">
+              <AlertTriangle size={14} className="text-amber-500 shrink-0" />
+              <span>方案已保存，但检测到以下提示（请确认是否符合预期）：</span>
             </div>
           )}
 
@@ -830,13 +832,14 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-400">
                 校验提示（{warnings.length}）
               </div>
-              <div className="max-h-28 overflow-y-auto space-y-1 rounded-md border border-amber-200 dark:border-slate-800 bg-amber-50/50 dark:bg-slate-950 px-3 py-2">
+              <div className="max-h-28 overflow-y-auto space-y-1 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-2">
                 {warnings.map((w, idx) => (
                   <div
                     key={idx}
-                    className="text-[11px] text-amber-800 dark:text-amber-300/90 break-all font-medium"
+                    className="text-[11px] text-slate-700 dark:text-slate-300 break-all font-medium flex items-start space-x-1"
                   >
-                    • {w}
+                    <span className="text-amber-500 font-bold shrink-0">•</span>
+                    <span>{w}</span>
                   </div>
                 ))}
               </div>
@@ -844,8 +847,8 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           )}
 
           {error && (
-            <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-md px-3 py-2 flex items-center space-x-2 font-medium">
-              <AlertCircle size={14} className="text-rose-600 dark:text-rose-400 shrink-0" />
+            <div className="text-xs text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-3 py-2 flex items-center space-x-2 font-medium">
+              <AlertCircle size={14} className="text-rose-500 shrink-0" />
               <span>{error}</span>
             </div>
           )}

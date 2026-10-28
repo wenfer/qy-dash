@@ -247,16 +247,16 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
 
         {statusMsg && (
           <div
-            className={`mb-4 text-xs p-3 rounded-lg flex items-center space-x-2 border ${
+            className={`mb-4 text-xs p-3 rounded-lg flex items-center space-x-2 border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 ${
               statusMsg.type === 'success'
-                ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-400'
-                : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-400'
+                ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                : 'text-rose-600 dark:text-rose-400 font-medium'
             }`}
           >
             {statusMsg.type === 'success' ? (
-              <CheckCircle2 size={16} className="shrink-0" />
+              <CheckCircle2 size={16} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
             ) : (
-              <AlertCircle size={16} className="shrink-0" />
+              <AlertCircle size={16} className="shrink-0 text-rose-600 dark:text-rose-400" />
             )}
             <span>{statusMsg.text}</span>
           </div>
@@ -541,10 +541,10 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
 
             {ddnsSyncMsg && (
               <div
-                className={`mt-2 text-[11px] px-3 py-2 rounded-lg border ${
+                className={`mt-2 text-[11px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 ${
                   ddnsSyncMsg.type === 'success'
-                    ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300 font-medium'
-                    : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-300 font-medium'
+                    ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                    : 'text-rose-600 dark:text-rose-400 font-medium'
                 }`}
               >
                 {ddnsSyncMsg.text}
