@@ -30,5 +30,5 @@ export function flagOf(countryCode?: string): string {
  * 这是平台字体问题，不为此引入图片方案兜底。
  */
 export function flagWithFallback(countryCode?: string): string {
-  return flagOf(countryCode) || '◻';
+  return flagOf(countryCode);
 }

@@ -457,11 +457,11 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
                     续费价格与币种
                   </label>
-                  <div className="flex rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900 focus-within:border-sky-500">
+                  <div className="flex rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus-within:border-sky-500 focus-within:ring-1 focus-within:ring-sky-500">
                     <select
                       value={billingCurrency}
                       onChange={(e) => setBillingCurrency(e.target.value)}
-                      className="bg-slate-100 dark:bg-slate-800 px-2 py-1.5 text-slate-700 dark:text-slate-300 border-r border-slate-200 dark:border-slate-800 font-medium text-xs focus:outline-none"
+                      className="bg-transparent pl-2.5 pr-1 py-1.5 text-slate-700 dark:text-slate-300 border-r border-slate-200 dark:border-slate-800 font-medium text-xs focus:outline-none cursor-pointer"
                     >
                       {COMMON_CURRENCIES.map((c) => (
                         <option key={c.code} value={c.code}>

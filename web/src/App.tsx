@@ -386,17 +386,17 @@ export const App: React.FC = () => {
 
         {/* VPS 续费到期预警横幅（提前 7 天） */}
         {expiringServers.length > 0 && (
-          <div className="mb-4 p-3 bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/30 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-            <div className="flex items-center space-x-2 text-amber-900 dark:text-amber-200">
-              <AlertTriangle size={15} className="text-amber-600 dark:text-amber-400 shrink-0" />
+          <div className="mb-4 p-3 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-xs">
+            <div className="flex items-center space-x-2 text-slate-750 dark:text-slate-300">
+              <AlertTriangle size={15} className="text-amber-500 shrink-0" />
               <span>
-                <span className="font-semibold">VPS 续费提醒：</span>
-                检测到 <strong>{expiringServers.length}</strong> 台 VPS 账单即将在 7 天内到期或已过期，请及时处理续费以避免服务中断。
+                <span className="font-semibold text-slate-900 dark:text-white">VPS 续费提醒：</span>
+                检测到 <strong className="text-amber-600 dark:text-amber-400 font-bold">{expiringServers.length}</strong> 台 VPS 账单即将在 7 天内到期或已过期，请及时处理续费以避免服务中断。
               </span>
             </div>
             <button
               onClick={() => setStatusFilter(statusFilter === 'expiring' ? 'all' : 'expiring')}
-              className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-medium text-xs transition shrink-0 cursor-pointer shadow-xs self-start sm:self-auto"
+              className="px-3 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-800 dark:text-slate-200 border border-slate-300/80 dark:border-slate-700 rounded-lg font-medium text-xs transition shrink-0 cursor-pointer self-start sm:self-auto"
             >
               {statusFilter === 'expiring' ? '返回全部主机' : '查看待续费主机'}
             </button>
@@ -489,16 +489,16 @@ export const App: React.FC = () => {
                 onClick={() => setStatusFilter('expiring')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                   statusFilter === 'expiring'
-                    ? 'bg-white dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-700/60 shadow-xs font-bold'
-                    : 'text-amber-800 dark:text-amber-400 hover:text-amber-950 dark:hover:text-amber-200 hover:bg-amber-100/60 dark:hover:bg-amber-950/40 font-medium'
+                    ? 'bg-white dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-300 dark:border-slate-700 shadow-xs font-bold'
+                    : 'text-slate-700 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-900 font-medium'
                 }`}
               >
-                <AlertTriangle size={12} className="text-amber-600 dark:text-amber-400" />
+                <AlertTriangle size={12} className="text-amber-500" />
                 <span>待续费提醒</span>
                 <span className={`text-[10px] px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
                   statusFilter === 'expiring'
-                    ? 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
-                    : 'bg-amber-200/80 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300'
+                    ? 'bg-slate-100 dark:bg-slate-950 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-800'
+                    : 'bg-slate-200/80 dark:bg-slate-950/80 text-amber-700 dark:text-amber-400'
                 }`}>
                   {expiringServers.length}
                 </span>

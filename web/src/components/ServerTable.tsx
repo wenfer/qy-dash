@@ -176,7 +176,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                               <AlertTriangle size={10} className="text-amber-500 shrink-0" />
                             )}
                             <span
-                              className={`text-[10px] font-mono font-medium ${
+                              className={`text-[10px] font-medium ${
                                 renewal.status === 'expired'
                                   ? 'text-rose-600 dark:text-rose-400 font-semibold'
                                   : renewal.isWarning

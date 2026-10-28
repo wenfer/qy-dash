@@ -238,7 +238,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
             {renewal.hasExpiry && (
               <div
-                className={`flex items-center space-x-1 text-[10px] font-semibold shrink-0 font-mono ${
+                className={`flex items-center space-x-1 text-[10px] font-semibold shrink-0 ${
                   renewal.status === 'expired'
                     ? 'text-rose-600 dark:text-rose-400'
                     : renewal.isWarning
