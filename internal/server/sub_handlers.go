@@ -732,3 +732,98 @@ func parseFormatQuery(v string) (model.SubOutputFormat, error) {
 	}
 	return normalizeOutputFormat(v)
 }
+
+// ---- 全部节点管理 API ----
+
+// handleSubNodes 提供全部底层节点概况读取（毫秒级只读缓存）
+// GET /api/v1/subscriptions/nodes
+func (s *Server) handleSubNodes(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/api/v1/subscriptions/nodes/detect" {
+		s.handleSubNodesDetect(w, r)
+		return
+	}
+	if r.Method != http.MethodGet {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+	if s.subManager == nil {
+		s.writeJSON(w, http.StatusOK, map[string]any{
+			"ok":              true,
+			"total":           0,
+			"alive_count":     0,
+			"dead_count":      0,
+			"songzhong_count": 0,
+			"avg_latency":     0,
+			"nodes":           []model.ProxyNode{},
+		})
+		return
+	}
+
+	nodes, err := s.subManager.GetAllNodes(r.Context())
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if nodes == nil {
+		nodes = []model.ProxyNode{}
+	}
+
+	var aliveCount, deadCount, songzhongCount int
+	var totalLatency float64
+	var latencySampleCount int
+
+	for _, n := range nodes {
+		if n.IsAlive {
+			aliveCount++
+			if n.LatencyMs > 0 {
+				totalLatency += n.LatencyMs
+				latencySampleCount++
+			}
+		} else {
+			deadCount++
+		}
+		if n.IsSongzhong {
+			songzhongCount++
+		}
+	}
+
+	var avgLatency float64
+	if latencySampleCount > 0 {
+		avgLatency = totalLatency / float64(latencySampleCount)
+	}
+
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"ok":              true,
+		"total":           len(nodes),
+		"alive_count":     aliveCount,
+		"dead_count":      deadCount,
+		"songzhong_count": songzhongCount,
+		"avg_latency":     avgLatency,
+		"nodes":           nodes,
+	})
+}
+
+// handleSubNodesDetect 触发后台异步测活与送中探测（非阻塞）
+// POST /api/v1/subscriptions/nodes/detect
+func (s *Server) handleSubNodesDetect(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+	if s.subManager == nil {
+		s.writeError(w, http.StatusInternalServerError, "订阅管理器未就绪")
+		return
+	}
+
+	count, err := s.subManager.DetectAllNodes(r.Context(), true)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"ok":         true,
+		"node_count": count,
+		"message":    fmt.Sprintf("已在后台启动 %d 个节点的存活与延迟异步检测", count),
+	})
+}

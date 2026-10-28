@@ -1,0 +1,567 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Activity,
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  Filter,
+  Globe,
+  Loader2,
+  Radio,
+  RefreshCw,
+  Search,
+  Server,
+  ShieldAlert,
+  Timer,
+  X,
+  Zap,
+} from 'lucide-react';
+import { detectSubNodes, getSubNodes } from '../utils/api';
+import type { SubNodesResponse, SubPreviewNode } from '../types';
+import { flagWithFallback } from '../utils/geo';
+import { QUICK_REGION_PRESETS } from '../constants/subPresets';
+
+// 从节点名尝试提取国旗 emoji 或匹配预设地区
+function extractNodeFlag(name: string): string {
+  if (!name) return '';
+  // 匹配自带的 flag emoji (如 🇭🇰, 🇯🇵, 🇺🇸 等)
+  const emojiMatch = name.match(/[\uD83C][\uDDE6-\uDDFF][\uD83C][\uDDE6-\uDDFF]/);
+  if (emojiMatch) {
+    return emojiMatch[0];
+  }
+  // 匹配常见国家地区关键词
+  for (const preset of QUICK_REGION_PRESETS) {
+    if (preset.flag && new RegExp(preset.regex, 'i').test(name)) {
+      return preset.flag;
+    }
+  }
+  return '';
+}
+
+/** 协议标签低调中性风格 */
+function protoBadgeStyle(): string {
+  return 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+}
+
+/** 延迟配色 */
+function latencyColor(latency?: number, isAlive?: boolean): string {
+  if (isAlive === false) return 'text-rose-600 dark:text-rose-400';
+  if (!latency || latency <= 0) return 'text-slate-400 dark:text-slate-500';
+  if (latency < 120) return 'text-emerald-600 dark:text-emerald-400';
+  if (latency < 280) return 'text-sky-600 dark:text-sky-400';
+  if (latency < 600) return 'text-amber-600 dark:text-amber-400';
+  return 'text-rose-600 dark:text-rose-400';
+}
+
+export const SubNodesManager: React.FC = () => {
+  const [nodes, setNodes] = useState<SubPreviewNode[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [detecting, setDetecting] = useState(false);
+  const [detectMessage, setDetectMessage] = useState<string | null>(null);
+  const [error, setError] = useState('');
+
+  const [stats, setStats] = useState({
+    total: 0,
+    alive_count: 0,
+    dead_count: 0,
+    songzhong_count: 0,
+    avg_latency: 0,
+  });
+
+  const [search, setSearch] = useState('');
+  const [sourceFilter, setSourceFilter] = useState('all');
+  const [protoFilter, setProtoFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'alive' | 'dead' | 'songzhong' | 'normal'>('all');
+  const [sortBy, setSortBy] = useState<'default' | 'latency_asc' | 'latency_desc' | 'name'>('default');
+
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // 加载节点列表（微秒级只读接口）
+  const fetchNodes = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
+    setError('');
+    try {
+      const resp: SubNodesResponse = await getSubNodes();
+      setNodes(resp.nodes || []);
+      setStats({
+        total: resp.total || 0,
+        alive_count: resp.alive_count || 0,
+        dead_count: resp.dead_count || 0,
+        songzhong_count: resp.songzhong_count || 0,
+        avg_latency: resp.avg_latency || 0,
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '获取节点列表失败');
+    } finally {
+      if (showLoading) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchNodes(true);
+  }, [fetchNodes]);
+
+  // 触发异步存活与延迟检测
+  const handleStartDetect = async () => {
+    if (detecting) return;
+    setDetecting(true);
+    setDetectMessage('已启动后台异步检测，结果将持续自动更新...');
+    try {
+      const res = await detectSubNodes();
+      setDetectMessage(res.message || '已在后台启动检测');
+    } catch (e) {
+      setDetectMessage(null);
+      setError(e instanceof Error ? e.message : '启动检测失败');
+      setDetecting(false);
+      return;
+    }
+
+    // 开启轮询，每 2.5 秒刷新一次节点缓存状态，持续 20 秒
+    let pollCount = 0;
+    const interval = setInterval(async () => {
+      pollCount++;
+      await fetchNodes(false);
+      if (pollCount >= 8) {
+        clearInterval(interval);
+        setDetecting(false);
+        setDetectMessage(null);
+      }
+    }, 2500);
+  };
+
+  // 提取订阅源下拉选项
+  const availableSources = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const n of nodes) {
+      if (n.source_id && n.source_name) {
+        map.set(n.source_id, n.source_name);
+      }
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [nodes]);
+
+  // 提取协议下拉选项
+  const availableProtos = useMemo(() => {
+    const set = new Set<string>();
+    for (const n of nodes) {
+      if (n.protocol) {
+        set.add(n.protocol.toLowerCase());
+      }
+    }
+    return Array.from(set).sort();
+  }, [nodes]);
+
+  // 复制节点地址
+  const handleCopyHost = (host: string, port: number, key: string) => {
+    navigator.clipboard.writeText(`${host}:${port}`);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(null), 1500);
+  };
+
+  // 节点过滤与排序
+  const filteredNodes = useMemo(() => {
+    return nodes
+      .filter((n) => {
+        // 搜索过滤
+        if (search.trim()) {
+          const q = search.trim().toLowerCase();
+          const matchName = n.name && n.name.toLowerCase().includes(q);
+          const matchHost = n.host && n.host.toLowerCase().includes(q);
+          const matchProto = n.protocol && n.protocol.toLowerCase().includes(q);
+          if (!matchName && !matchHost && !matchProto) return false;
+        }
+        // 来源过滤
+        if (sourceFilter !== 'all') {
+          if (sourceFilter === 'builtin_xray') {
+            if (n.source_id !== 'builtin_xray') return false;
+          } else if (n.source_id !== sourceFilter) {
+            return false;
+          }
+        }
+        // 协议过滤
+        if (protoFilter !== 'all' && n.protocol.toLowerCase() !== protoFilter) {
+          return false;
+        }
+        // 状态过滤
+        if (statusFilter === 'alive' && n.is_alive === false) return false;
+        if (statusFilter === 'dead' && n.is_alive !== false) return false;
+        if (statusFilter === 'songzhong' && !n.is_songzhong) return false;
+        if (statusFilter === 'normal' && n.is_songzhong) return false;
+
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortBy === 'latency_asc') {
+          const latA = a.is_alive === false ? 999999 : a.latency_ms || 99999;
+          const latB = b.is_alive === false ? 999999 : b.latency_ms || 99999;
+          return latA - latB;
+        }
+        if (sortBy === 'latency_desc') {
+          const latA = a.is_alive === false ? -1 : a.latency_ms || 0;
+          const latB = b.is_alive === false ? -1 : b.latency_ms || 0;
+          return latB - latA;
+        }
+        if (sortBy === 'name') {
+          return (a.name || '').localeCompare(b.name || '');
+        }
+        return (a.source_order ?? 0) - (b.source_order ?? 0);
+      });
+  }, [nodes, search, sourceFilter, protoFilter, statusFilter, sortBy]);
+
+  return (
+    <div className="space-y-4">
+      {/* 顶部指标统计条 */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
+          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
+            <span>总节点数</span>
+            <Server size={13} className="text-sky-600 dark:text-sky-400" />
+          </div>
+          <div className="text-xl font-bold text-slate-900 dark:text-white mt-1 tabular-nums">
+            {stats.total}
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
+          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
+            <span>正常存活</span>
+            <CheckCircle2 size={13} className="text-emerald-500" />
+          </div>
+          <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+            {stats.alive_count}
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
+          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
+            <span>离线/不可达</span>
+            <AlertCircle size={13} className="text-rose-500" />
+          </div>
+          <div className="text-xl font-bold text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
+            {stats.dead_count}
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
+          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
+            <span>判定送中</span>
+            <ShieldAlert size={13} className="text-amber-500" />
+          </div>
+          <div className="text-xl font-bold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
+            {stats.songzhong_count}
+          </div>
+        </div>
+
+        <div className="col-span-2 sm:col-span-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
+          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
+            <span>平均延迟</span>
+            <Activity size={13} className="text-slate-500 dark:text-slate-400" />
+          </div>
+          <div className="text-xl font-bold text-slate-900 dark:text-white mt-1 tabular-nums">
+            {stats.avg_latency > 0 ? `${Math.round(stats.avg_latency)} ms` : '—'}
+          </div>
+        </div>
+      </div>
+
+      {/* 操作与筛选栏 */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {/* 搜索框 */}
+          <div className="relative flex-1 min-w-[200px] max-w-sm">
+            <Search size={14} className="absolute left-2.5 top-2.5 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="搜索节点名称、IP 或域名..."
+              className="w-full pl-8 pr-7 py-1.5 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+            />
+            {search && (
+              <button
+                onClick={() => setSearch('')}
+                className="absolute right-2 top-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+
+          {/* 右侧动作按纽 */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={handleStartDetect}
+              disabled={detecting || loading}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center space-x-1.5 cursor-pointer shadow-xs ${
+                detecting
+                  ? 'bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-800'
+                  : 'bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 text-white'
+              }`}
+              title="触发后台异步检测所有节点存活与握手延迟"
+            >
+              {detecting ? (
+                <>
+                  <Loader2 size={13} className="animate-spin" />
+                  <span>正在检测...</span>
+                </>
+              ) : (
+                <>
+                  <Zap size={13} />
+                  <span>一键检测延迟</span>
+                </>
+              )}
+            </button>
+
+            <button
+              onClick={() => fetchNodes(true)}
+              disabled={loading}
+              className="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
+              title="刷新节点列表与状态"
+            >
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            </button>
+          </div>
+        </div>
+
+        {/* 多维度下拉筛选器 */}
+        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+          <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
+            <Filter size={12} />
+            <span className="font-medium text-[11px]">筛选:</span>
+          </div>
+
+          {/* 来源筛选 */}
+          <select
+            value={sourceFilter}
+            onChange={(e) => setSourceFilter(e.target.value)}
+            className="px-2 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+          >
+            <option value="all">全部来源 ({nodes.length})</option>
+            {availableSources.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+
+          {/* 协议筛选 */}
+          <select
+            value={protoFilter}
+            onChange={(e) => setProtoFilter(e.target.value)}
+            className="px-2 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+          >
+            <option value="all">全部协议</option>
+            {availableProtos.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+
+          {/* 状态筛选 */}
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as any)}
+            className="px-2 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+          >
+            <option value="all">全部状态</option>
+            <option value="alive">仅存活正常</option>
+            <option value="dead">仅离线异常</option>
+            <option value="songzhong">仅送中节点</option>
+            <option value="normal">仅正常非送中</option>
+          </select>
+
+          {/* 排序方式 */}
+          <div className="ml-auto flex items-center gap-1.5">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">排序:</span>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as any)}
+              className="px-2 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+            >
+              <option value="default">默认顺序</option>
+              <option value="latency_asc">延迟由低到高</option>
+              <option value="latency_desc">延迟由高到低</option>
+              <option value="name">按节点名称</option>
+            </select>
+          </div>
+        </div>
+
+        {/* 提示信息 */}
+        {detectMessage && (
+          <div className="flex items-center gap-2 text-[11px] text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/80 rounded px-2.5 py-1.5">
+            <Loader2 size={12} className="animate-spin text-sky-500 shrink-0" />
+            <span>{detectMessage}</span>
+          </div>
+        )}
+
+        {error && (
+          <div className="flex items-center gap-2 text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/80 rounded px-2.5 py-1.5">
+            <AlertCircle size={12} className="text-rose-500 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+      </div>
+
+      {/* 节点表格卡片 */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-xs">
+        {loading && nodes.length === 0 ? (
+          <div className="py-16 text-center text-slate-500 dark:text-slate-400 flex flex-col items-center justify-center space-y-2">
+            <Loader2 size={24} className="animate-spin text-sky-500" />
+            <span className="text-xs">正在快速读取节点缓存...</span>
+          </div>
+        ) : filteredNodes.length === 0 ? (
+          <div className="py-16 text-center text-slate-500 dark:text-slate-400 text-xs">
+            {nodes.length === 0 ? '暂无可用底层节点，请先在「订阅源」中添加或刷新源' : '未匹配到符合筛选条件的节点'}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-950/50 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                  <th className="py-2.5 px-3">节点名称</th>
+                  <th className="py-2.5 px-2.5">协议</th>
+                  <th className="py-2.5 px-2.5">来源</th>
+                  <th className="py-2.5 px-3">服务器地址</th>
+                  <th className="py-2.5 px-2.5 text-center">状态</th>
+                  <th className="py-2.5 px-2.5 text-right">延迟</th>
+                  <th className="py-2.5 px-2.5 text-center">送中判定</th>
+                  <th className="py-2.5 px-2.5 text-center">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
+                {filteredNodes.map((n, idx) => {
+                  const nodeKey = `${n.protocol}-${n.host}-${n.port}-${idx}`;
+                  const flag = extractNodeFlag(n.name);
+                  const isCopied = copiedKey === nodeKey;
+
+                  return (
+                    <tr
+                      key={nodeKey}
+                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition"
+                    >
+                      {/* 节点名称 */}
+                      <td className="py-2 px-3">
+                        <div className="flex items-center gap-2 max-w-xs sm:max-w-md">
+                          {flag && <span className="text-base shrink-0 select-none">{flag}</span>}
+                          <span
+                            className="text-slate-900 dark:text-slate-100 font-medium truncate"
+                            title={n.name}
+                          >
+                            {n.name || '(无名称)'}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* 协议 */}
+                      <td className="py-2 px-2.5">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold uppercase border ${protoBadgeStyle()}`}
+                        >
+                          {n.protocol}
+                        </span>
+                      </td>
+
+                      {/* 来源 */}
+                      <td className="py-2 px-2.5">
+                        <span className="text-[11px] text-slate-600 dark:text-slate-400 truncate max-w-[120px] inline-block font-sans">
+                          {n.source_name || '订阅源'}
+                        </span>
+                      </td>
+
+                      {/* 地址与端口 */}
+                      <td className="py-2 px-3">
+                        <div className="font-mono text-slate-700 dark:text-slate-300 text-[11px] truncate max-w-[160px] sm:max-w-[200px]">
+                          {n.host}:{n.port}
+                        </div>
+                      </td>
+
+                      {/* 存活状态 */}
+                      <td className="py-2 px-2.5 text-center">
+                        {n.is_alive === false ? (
+                          <span
+                            title={n.check_error || '连接超时或主机不可达'}
+                            className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800"
+                          >
+                            离线
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                            存活
+                          </span>
+                        )}
+                      </td>
+
+                      {/* 延迟 */}
+                      <td className="py-2 px-2.5 text-right font-mono text-[11px] font-semibold tabular-nums">
+                        {n.is_alive === false ? (
+                          <span className="text-slate-400 dark:text-slate-600">—</span>
+                        ) : typeof n.latency_ms === 'number' && n.latency_ms > 0 ? (
+                          <span className={latencyColor(n.latency_ms, n.is_alive)}>
+                            {Math.round(n.latency_ms)} ms
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 dark:text-slate-600 font-normal">未检测</span>
+                        )}
+                      </td>
+
+                      {/* 送中判定 */}
+                      <td className="py-2 px-2.5 text-center">
+                        {n.is_songzhong ? (
+                          <span
+                            title={n.songzhong_reason || '送中节点：被识别为中国大陆'}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800 cursor-help"
+                          >
+                            <ShieldAlert size={10} />
+                            <span>送中</span>
+                          </span>
+                        ) : (
+                          <span
+                            title={n.songzhong_reason || 'Google/YouTube 判定正常'}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                          >
+                            <Check size={10} className="text-emerald-500" />
+                            <span>正常</span>
+                          </span>
+                        )}
+                      </td>
+
+                      {/* 操作 */}
+                      <td className="py-2 px-2.5 text-center">
+                        <button
+                          onClick={() => handleCopyHost(n.host, n.port, nodeKey)}
+                          className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                          title="复制服务器主机与端口"
+                        >
+                          {isCopied ? (
+                            <Check size={13} className="text-emerald-500" />
+                          ) : (
+                            <Copy size={13} />
+                          )}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* 底部数量提示 */}
+        <div className="px-4 py-2 bg-slate-50/60 dark:bg-slate-950/30 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
+          <span>
+            共 <span className="font-semibold text-slate-800 dark:text-slate-200">{nodes.length}</span> 个节点
+            {filteredNodes.length !== nodes.length && (
+              <>（当前筛选展示 <span className="font-semibold text-slate-800 dark:text-slate-200">{filteredNodes.length}</span> 个）</>
+            )}
+          </span>
+          <span className="text-[10px] text-slate-400 dark:text-slate-500">
+            * 存活状态与送中判定由后台异步任务定期维护
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+};

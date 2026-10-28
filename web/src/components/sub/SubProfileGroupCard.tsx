@@ -479,7 +479,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                     {matchedSelfNodes.map((sn) => (
                       <span
                         key={sn.id}
-                        className="inline-flex items-center space-x-1 px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] shrink-0 whitespace-nowrap"
+                        className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] shrink-0 whitespace-nowrap"
                       >
                         <span>{sn.flag}</span>
                         <span>{sn.name}</span>
@@ -516,7 +516,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                       过滤送中节点 (Exclude Songzhong)
                     </span>
                     {g.exclude_songzhong && (
-                      <span className="px-1.5 py-0.2 rounded text-[10px] font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/80 shrink-0">
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/80 shrink-0">
                         已排除送中
                       </span>
                     )}
@@ -543,7 +543,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                       过滤无效与离线节点 (Exclude Inactive / Dead Nodes)
                     </span>
                     {g.exclude_invalid && (
-                      <span className="px-1.5 py-0.2 rounded text-[10px] font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/80 shrink-0">
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/80 shrink-0">
                         已过滤离线
                       </span>
                     )}

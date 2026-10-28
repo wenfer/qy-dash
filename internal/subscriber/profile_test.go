@@ -134,6 +134,51 @@ func TestCompileSelectorSemantics(t *testing.T) {
 		}
 	})
 
+	t.Run("组合策略组勾选排除送中仍视为纯组合组不纳入节点", func(t *testing.T) {
+		sel, err := compileSelector(model.ProxyGroupDef{
+			Name: "Google", Includes: []string{"香港节点", "日本节点"}, ExcludeSongzhong: true,
+		})
+		if err != nil {
+			t.Fatalf("不该报错: %v", err)
+		}
+		if sel != nil {
+			t.Errorf("纯组合组即使开启 ExcludeSongzhong 也不应直接全量纳入底层节点，got %+v", sel)
+		}
+	})
+
+	t.Run("包含裸写ROC正则自动添加边界避免误伤DEDIROCK", func(t *testing.T) {
+		sel, err := compileSelector(model.ProxyGroupDef{
+			Name:   "台湾节点",
+			Filter: `(?i)台|新北|彰化|Taiwan|ROC|🇹🇼|🇼🇸|(^|[^A-Za-z])(TW|TWN|TPE)([^A-Za-z]|$)`,
+		})
+		if err != nil {
+			t.Fatalf("编译失败: %v", err)
+		}
+		if sel == nil || sel.Filter == nil {
+			t.Fatal("选择器正则不应为空")
+		}
+		// 验证不误伤包含 rock 的节点
+		if sel.Filter.MatchString("US-DEDIROCK") {
+			t.Error("不应将 US-DEDIROCK 误判为台湾节点")
+		}
+		if sel.Filter.MatchString("BLACKROCK-01") {
+			t.Error("不应将 BLACKROCK 误判为台湾节点")
+		}
+		if sel.Filter.MatchString("Rocket-US") {
+			t.Error("不应将 Rocket 误判为台湾节点")
+		}
+		// 验证正常台湾 ROC 命名正常匹配
+		if !sel.Filter.MatchString("TW-ROC-01") {
+			t.Error("应正常匹配 TW-ROC-01")
+		}
+		if !sel.Filter.MatchString("ROC-01") {
+			t.Error("应正常匹配 ROC-01")
+		}
+		if !sel.Filter.MatchString("🇹🇼 台湾 01") {
+			t.Error("应正常匹配 🇹🇼 台湾 01")
+		}
+	})
+
 	t.Run("正则非法应报错而非静默忽略", func(t *testing.T) {
 		if _, err := compileSelector(model.ProxyGroupDef{Name: "g", Filter: "("}); err == nil {
 			t.Error("非法 Filter 正则应报错，让用户看到能照着改的提示")
@@ -264,6 +309,175 @@ func TestBuildRenderProfile(t *testing.T) {
 		}
 		if len(p.Rules) != 1 {
 			t.Errorf("规则未映射: %v", p.Rules)
+		}
+	})
+
+	t.Run("方案B组合组智能联动传递排除送中与离线", func(t *testing.T) {
+		p, err := buildRenderProfile(&model.SubProfile{
+			Groups: []model.ProxyGroupDef{
+				{
+					Name:             "Google",
+					Type:             model.GroupTypeSelect,
+					Includes:         []string{"延迟优先", "香港节点", "日本节点", "DIRECT"},
+					ExcludeSongzhong: true,
+					ExcludeInvalid:   true,
+				},
+				{
+					Name:     "香港节点",
+					Type:     model.GroupTypeURLTest,
+					Filter:   "香港",
+					Includes: []string{},
+				},
+				{
+					Name:     "日本节点",
+					Type:     model.GroupTypeURLTest,
+					Filter:   "日本",
+					Includes: []string{},
+				},
+				{
+					Name:     "台湾节点",
+					Type:     model.GroupTypeURLTest,
+					Filter:   "台湾",
+					Includes: []string{},
+				},
+				{
+					Name:     "延迟优先",
+					Type:     model.GroupTypeURLTest,
+					Includes: []string{},
+				},
+			},
+		})
+		if err != nil {
+			t.Fatalf("buildRenderProfile 失败: %v", err)
+		}
+
+		specMap := make(map[string]ProxyGroupSpec, len(p.Groups))
+		for _, g := range p.Groups {
+			specMap[g.Name] = g
+		}
+
+		// 1. 验证 Google 自身是纯组合组，Selector 为 nil，没有底层节点灌入
+		googleSpec := specMap["Google"]
+		if googleSpec.Selector != nil {
+			t.Errorf("Google 策略组 Selector 应为 nil，不应直接平铺全订阅节点，实际为: %+v", googleSpec.Selector)
+		}
+		if len(googleSpec.Members) != 4 {
+			t.Errorf("Google 成员数不符合预期: %v", googleSpec.Members)
+		}
+
+		// 2. 验证直接引用的香港节点和日本节点联动继承了 ExcludeSongzhong 与 ExcludeInvalid
+		hkSpec := specMap["香港节点"]
+		if hkSpec.Selector == nil || !hkSpec.Selector.ExcludeSongzhong || !hkSpec.Selector.ExcludeInvalid {
+			t.Errorf("香港节点未能正确继承联动送中与存活过滤: %+v", hkSpec.Selector)
+		}
+
+		jpSpec := specMap["日本节点"]
+		if jpSpec.Selector == nil || !jpSpec.Selector.ExcludeSongzhong || !jpSpec.Selector.ExcludeInvalid {
+			t.Errorf("日本节点未能正确继承联动送中与存活过滤: %+v", jpSpec.Selector)
+		}
+
+		latencySpec := specMap["延迟优先"]
+		if latencySpec.Selector == nil || !latencySpec.Selector.ExcludeSongzhong || !latencySpec.Selector.ExcludeInvalid {
+			t.Errorf("延迟优先组未能正确继承联动送中与存活过滤: %+v", latencySpec.Selector)
+		}
+
+		// 3. 验证未被 Google 引用的台湾节点保持原始设置，不被误传播
+		twSpec := specMap["台湾节点"]
+		if twSpec.Selector == nil || twSpec.Selector.ExcludeSongzhong || twSpec.Selector.ExcludeInvalid {
+			t.Errorf("未被引用的台湾节点不应被误染: %+v", twSpec.Selector)
+		}
+	})
+
+	t.Run("用户场景端到端验证：方案B与DEDIROCK精准归位", func(t *testing.T) {
+		vlessParams := map[string]string{"uuid": "11111111-2222-3333-4444-555555555555"}
+		nodes := []model.ProxyNode{
+			{Protocol: "vless", Name: "US-DEDIROCK", Host: "us.dedirock.com", Port: 443, Params: vlessParams, IsAlive: true, IsSongzhong: false},
+			{Protocol: "vless", Name: "🇭🇰香港 01", Host: "hk01.com", Port: 443, Params: vlessParams, IsAlive: true, IsSongzhong: false},
+			{Protocol: "vless", Name: "🇭🇰香港 02 [送中]", Host: "hk02.com", Port: 443, Params: vlessParams, IsAlive: true, IsSongzhong: true},
+			{Protocol: "vless", Name: "🇹🇼台湾 01", Host: "tw01.com", Port: 443, Params: vlessParams, IsAlive: true, IsSongzhong: false},
+			{Protocol: "vless", Name: "本系统自建节点", Host: "local.com", Port: 443, Params: vlessParams, IsAlive: true, IsSongzhong: false},
+		}
+
+		profile := &model.SubProfile{
+			Groups: []model.ProxyGroupDef{
+				{
+					Name:             "Google",
+					Type:             model.GroupTypeSelect,
+					Includes:         []string{"香港节点", "美国节点"},
+					ExcludeSongzhong: true,
+				},
+				{
+					Name:   "香港节点",
+					Type:   model.GroupTypeURLTest,
+					Filter: "(?i)香港|HK",
+				},
+				{
+					Name:   "台湾节点",
+					Type:   model.GroupTypeURLTest,
+					Filter: `(?i)台|新北|彰化|Taiwan|ROC|🇹🇼|🇼🇸|(^|[^A-Za-z])(TW|TWN|TPE)([^A-Za-z]|$)`,
+				},
+				{
+					Name:   "美国节点",
+					Type:   model.GroupTypeURLTest,
+					Filter: `(?i)美国|US|America`,
+				},
+			},
+			Rules: []string{"DOMAIN-SUFFIX,google.com,Google", "MATCH,Google"},
+		}
+
+		rp, err := buildRenderProfile(profile)
+		if err != nil {
+			t.Fatalf("buildRenderProfile 失败: %v", err)
+		}
+
+		res, err := RenderWithProfile(nodes, model.OutputFormatClashMeta, &rp)
+		if err != nil {
+			t.Fatalf("RenderWithProfile 失败: %v", err)
+		}
+
+		content := res.Content
+
+		// 1. Google 组：只包含香港节点和美国节点两个选项，不能有自建节点、台湾节点或底层节点强行平铺
+		if !strings.Contains(content, "- name: Google\n    type: select\n    proxies:\n      - 香港节点\n      - 美国节点\n") {
+			t.Errorf("Google 组渲染不符合预期:\n%s", content)
+		}
+
+		// 2. 香港节点组：包含干净的 香港 01，且排除了 香港 02 [送中]
+		hkIdx := strings.Index(content, "- name: 香港节点")
+		twIdx := strings.Index(content, "- name: 台湾节点")
+		if hkIdx == -1 {
+			t.Fatalf("缺少香港节点组")
+		}
+		if twIdx == -1 {
+			t.Fatalf("缺少台湾节点组")
+		}
+		hkSection := content[hkIdx:twIdx]
+		if !strings.Contains(hkSection, "- 🇭🇰香港 01") {
+			t.Errorf("香港节点组未包含干净节点:\n%s", hkSection)
+		}
+		if strings.Contains(hkSection, "香港 02 [送中]") {
+			t.Errorf("香港节点组未排除送中节点:\n%s", hkSection)
+		}
+
+		// 3. 台湾节点组：包含 台湾 01，但绝不能包含 US-DEDIROCK（解决 Bare ROC 误杀）
+		if !strings.Contains(content, "- 🇹🇼台湾 01") {
+			t.Errorf("台湾节点组未包含正常台湾节点:\n%s", content)
+		}
+		// 检查台湾节点段是否含有 US-DEDIROCK
+		usIdx := strings.Index(content, "- name: 美国节点")
+		if hkIdx != -1 && twIdx != -1 && usIdx != -1 && twIdx < usIdx {
+			twSection := content[twIdx:usIdx]
+			if strings.Contains(twSection, "US-DEDIROCK") {
+				t.Errorf("台湾节点组误包含了 US-DEDIROCK:\n%s", twSection)
+			}
+		}
+
+		// 4. 美国节点组：包含 US-DEDIROCK
+		if usIdx != -1 {
+			usSection := content[usIdx:]
+			if !strings.Contains(usSection, "US-DEDIROCK") {
+				t.Errorf("美国节点组未包含 US-DEDIROCK:\n%s", usSection)
+			}
 		}
 	})
 }

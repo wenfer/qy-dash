@@ -144,7 +144,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
               {sourceIssues && (
                 <span
                   title={sourceIssues.text}
-                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[10px] font-medium border ${
+                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium border ${
                     sourceIssues.type === 'error'
                       ? 'text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border-rose-200 dark:border-rose-900/40'
                       : 'text-amber-600 dark:text-amber-400 bg-slate-50 dark:bg-slate-900 border-amber-200 dark:border-amber-800/40'
@@ -251,10 +251,10 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
         <TriangleAlert size={11} className="mt-0.5 shrink-0 text-amber-500 dark:text-amber-400" />
         <span>
           链接即凭据，任何人拿到都可拉取。客户端按 User-Agent 自动适配格式，也可追加
-          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.2 mx-0.5 rounded border border-slate-200 dark:border-slate-700">/clash</code>、
-          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.2 mx-0.5 rounded border border-slate-200 dark:border-slate-700">/singbox</code>、
-          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.2 mx-0.5 rounded border border-slate-200 dark:border-slate-700">/shoes</code> 或
-          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.2 mx-0.5 rounded border border-slate-200 dark:border-slate-700">?format=clash</code> 强制指定。
+          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.5 mx-0.5 rounded border border-slate-200 dark:border-slate-700">/clash</code>、
+          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.5 mx-0.5 rounded border border-slate-200 dark:border-slate-700">/singbox</code>、
+          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.5 mx-0.5 rounded border border-slate-200 dark:border-slate-700">/shoes</code> 或
+          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.5 mx-0.5 rounded border border-slate-200 dark:border-slate-700">?format=clash</code> 强制指定。
         </span>
       </p>
 

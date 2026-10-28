@@ -405,11 +405,32 @@ export interface SubPreviewNode {
   name: string;
   host: string;
   port: number;
+  source_id?: string;
+  source_name?: string;
+  source_order?: number;
   is_alive?: boolean;
   latency_ms?: number;
   check_error?: string;
   is_songzhong?: boolean;
   songzhong_reason?: string;
+}
+
+/** GET /api/v1/subscriptions/nodes 响应 */
+export interface SubNodesResponse {
+  ok: boolean;
+  total: number;
+  alive_count: number;
+  dead_count: number;
+  songzhong_count: number;
+  avg_latency: number;
+  nodes: SubPreviewNode[];
+}
+
+/** POST /api/v1/subscriptions/nodes/detect 响应 */
+export interface SubNodesDetectResponse {
+  ok: boolean;
+  node_count: number;
+  message: string;
 }
 
 /** POST /api/v1/subscriptions/sources/:id/preview 响应 */

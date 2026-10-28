@@ -153,6 +153,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
       {/* Unified Subscription Management */}
       <SubscriptionModal
         isOpen={modals.subscriptionModalOpen}
+        initialTab={modals.subscriptionInitialTab}
         onClose={modals.closeSubscriptionModal}
         servers={servers}
       />

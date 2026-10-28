@@ -8,6 +8,7 @@ import {
   Layers,
   Loader2,
   Plus,
+  Radio,
   RefreshCw,
   Server,
   Share2,
@@ -42,17 +43,19 @@ import { SubOutputForm } from './SubOutputForm';
 import { SubProfileForm } from './SubProfileForm';
 import { SubPreviewModal } from './SubPreviewModal';
 import { SubImportExportModal } from './SubImportExportModal';
+import { SubNodesManager } from './SubNodesManager';
 
 interface SubscriptionModalProps {
   isOpen: boolean;
   onClose: () => void;
   servers?: ServerWithStats[];
+  initialTab?: Tab;
 }
 
-type Tab = 'sources' | 'rules' | 'profiles' | 'outputs';
+type Tab = 'nodes' | 'sources' | 'rules' | 'profiles' | 'outputs';
 
-export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, onClose, servers }) => {
-  const [activeTab, setActiveTab] = useState<Tab>('sources');
+export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, onClose, servers, initialTab }) => {
+  const [activeTab, setActiveTab] = useState<Tab>(initialTab || 'nodes');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -140,7 +143,9 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
 
   useEffect(() => {
     if (isOpen) {
-      setActiveTab('sources');
+      if (initialTab) {
+        setActiveTab(initialTab);
+      }
       loadData();
     } else {
       // 关闭时清理子表单状态
@@ -261,6 +266,17 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
           {/* Tab 栏 */}
           <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-950/40 px-6 pt-2">
             <button
+              onClick={() => setActiveTab('nodes')}
+              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
+                activeTab === 'nodes'
+                  ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
+                  : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              <Radio size={13} />
+              <span>全部节点</span>
+            </button>
+            <button
               onClick={() => setActiveTab('sources')}
               className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'sources'
@@ -325,6 +341,9 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                 加载中...
               </div>
             )}
+
+            {/* --- 全部节点管理 --- */}
+            {activeTab === 'nodes' && <SubNodesManager />}
 
             {/* --- 订阅源 --- */}
             {activeTab === 'sources' && (

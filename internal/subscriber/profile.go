@@ -222,8 +222,41 @@ func buildRenderProfile(profile *model.SubProfile) (RenderProfile, error) {
 		return defaultRenderProfile(), nil
 	}
 
-	specs := make([]ProxyGroupSpec, 0, len(profile.Groups))
-	for _, g := range profile.Groups {
+	// 复制组列表，用于执行方案 B 的智能联动修饰（不污染上层持久化数据）
+	groups := make([]model.ProxyGroupDef, len(profile.Groups))
+	copy(groups, profile.Groups)
+
+	groupIndexByName := make(map[string]int, len(groups))
+	for i, g := range groups {
+		groupIndexByName[g.Name] = i
+	}
+
+	// 方案 B：纯组合组联动传递送中与离线过滤
+	// 若一个组合策略组（如 Google）开启了 ExcludeSongzhong 或 ExcludeInvalid，
+	// 且自身没有正向节点筛选条件（纯靠 Includes 组合调度下级组），
+	// 自动将其送中/离线过滤约束联动传递给其 Includes 中引用的下级策略组（如 香港节点、日本节点、延迟优先等）。
+	for _, g := range groups {
+		hasNodeMatchCriteria := g.Filter != "" || g.Exclude != "" ||
+			len(g.Protocols) > 0 || len(g.Regions) > 0
+
+		if len(g.Includes) > 0 && !hasNodeMatchCriteria {
+			if g.ExcludeSongzhong || g.ExcludeInvalid {
+				for _, memberName := range g.Includes {
+					if idx, ok := groupIndexByName[memberName]; ok {
+						if g.ExcludeSongzhong {
+							groups[idx].ExcludeSongzhong = true
+						}
+						if g.ExcludeInvalid {
+							groups[idx].ExcludeInvalid = true
+						}
+					}
+				}
+			}
+		}
+	}
+
+	specs := make([]ProxyGroupSpec, 0, len(groups))
+	for _, g := range groups {
 		sel, err := compileSelector(g)
 		if err != nil {
 			return RenderProfile{}, err
@@ -324,29 +357,42 @@ func sanitizeProviderFileName(name string) string {
 	return out
 }
 
+var reBareROC = regexp.MustCompile(`(^|\|)ROC(\||\$)`)
+
+// sanitizeFilterRegex 纠正第三方规则中常见的无边界缩写误匹配（如裸写 ROC 误伤 dedirock, rocket 等）
+func sanitizeFilterRegex(pattern string) string {
+	if pattern == "" {
+		return ""
+	}
+	if reBareROC.MatchString(pattern) {
+		pattern = reBareROC.ReplaceAllString(pattern, `$1(?:^|[^A-Za-z])ROC(?:[^A-Za-z]|$)$2`)
+	}
+	return pattern
+}
+
 // compileSelector 把一个组定义上的筛选条件编译成 NodeSelector。
 //
 // 返回 nil 表示该组完全不从节点里选人（只靠 Includes 组合别的组），
 // 这是合法配置：典型如一个只含 DIRECT / REJECT / 其它组的「总开关」组。
 func compileSelector(g model.ProxyGroupDef) (*NodeSelector, error) {
-	hasCriteria := g.Filter != "" || g.Exclude != "" ||
-		len(g.Protocols) > 0 || len(g.Regions) > 0 || g.ExcludeSongzhong || g.ExcludeInvalid
+	hasNodeMatchCriteria := g.Filter != "" || g.Exclude != "" ||
+		len(g.Protocols) > 0 || len(g.Regions) > 0
 
-	// 既没有筛选条件、又有显式成员 → 视为「纯组合组」，不纳入节点。
-	// 两者都没有的话，它就是「全选」——否则这个组必然为空，毫无意义。
-	if !hasCriteria {
-		if len(g.Includes) > 0 {
-			return nil, nil
-		}
-		return allNodesSelector(), nil
+	// 既有显式成员（Includes），又没有正向筛选条件（Filter / Regions / Protocols）→
+	// 视为「纯组合组」，不直接纳入底层节点（避免组内被全订阅底层节点灌爆）。
+	if len(g.Includes) > 0 && !hasNodeMatchCriteria {
+		return nil, nil
 	}
 
+	// 既没有筛选条件、又有显式成员已经在上面分支拦截并返回 nil；
+	// 若没有任何筛选条件且没有显式成员（Includes 为空），它就是「全选」——否则这个组必然为空，毫无意义。
 	sel := &NodeSelector{
 		ExcludeSongzhong: g.ExcludeSongzhong,
 		ExcludeInvalid:   g.ExcludeInvalid,
 	}
 	if g.Filter != "" {
-		re, err := regexp.Compile(g.Filter)
+		filter := sanitizeFilterRegex(g.Filter)
+		re, err := regexp.Compile(filter)
 		if err != nil {
 			return nil, fmt.Errorf("策略组 %q 的筛选正则无法编译: %w", g.Name, err)
 		}

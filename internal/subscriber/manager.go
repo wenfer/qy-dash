@@ -29,7 +29,7 @@ const (
 	scanInterval = 60 * time.Second
 	// sourceRefreshInterval 同一源两次自动刷新的最小间隔。
 	// 上游机场站风控敏感，不宜过于频繁；客户端侧由 cache_ttl_sec 兜底新鲜度。
-	sourceRefreshInterval = 5 * time.Minute
+	sourceRefreshInterval = 6 * time.Hour
 	// previewSampleLimit 预览返回的样本节点上限。
 	previewSampleLimit = 20
 	// outputPreviewNodeLimit 输出预览返回的节点上限。
@@ -659,6 +659,7 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 		if st := m.GetNodeStatus(nodes[i]); st != nil {
 			nodes[i].LatencyMs = st.LatencyMs
 			nodes[i].CheckError = st.CheckError
+			nodes[i].SongzhongReason = st.Reason
 		}
 	}
 
@@ -848,6 +849,7 @@ func (m *Manager) PreviewSource(ctx context.Context, sourceID string) *model.Sou
 		if st := m.GetNodeStatus(nodes[i]); st != nil {
 			nodes[i].LatencyMs = st.LatencyMs
 			nodes[i].CheckError = st.CheckError
+			nodes[i].SongzhongReason = st.Reason
 		}
 	}
 	if len(nodes) > previewSampleLimit {
@@ -1330,15 +1332,86 @@ func (m *Manager) IsNodeSongzhong(node model.ProxyNode) bool {
 	return false
 }
 
-// DetectSongzhongForNodes 异步对一组节点执行存活检测与送中情况检测并标记
+// GetAllNodes 获取系统中所有已知节点（含自建节点和各订阅源已缓存节点），
+// 并结合内存/持久化检测状态注入存活、延迟与送中判定信息。此方法微秒/毫秒级返回，不发网络请求。
+func (m *Manager) GetAllNodes(ctx context.Context) ([]model.ProxyNode, error) {
+	var allNodes []model.ProxyNode
+
+	// 1. 自建节点
+	if m.sourceRepo != nil {
+		builtinNodes, err := m.sourceRepo.GetSourceNodes("builtin_xray")
+		if (err != nil || len(builtinNodes) == 0) && m.nodeRepo != nil {
+			if b, bErr := m.loadBuiltinNodes(); bErr == nil && len(b) > 0 {
+				builtinNodes = b
+			}
+		}
+		if len(builtinNodes) > 0 {
+			allNodes = append(allNodes, annotate(builtinNodes, "builtin_xray", "自建节点", -1)...)
+		}
+	}
+
+	// 2. 远端订阅源节点
+	if m.sourceRepo != nil {
+		sources, err := m.sourceRepo.List()
+		if err == nil {
+			for _, s := range sources {
+				if s.SourceType == model.SubSourceBuiltinXray {
+					continue
+				}
+				nodes, err := m.sourceRepo.GetSourceNodes(s.ID)
+				if err == nil && len(nodes) > 0 {
+					allNodes = append(allNodes, annotate(nodes, s.ID, s.Name, s.SortOrder)...)
+				}
+			}
+		}
+	}
+
+	// 3. 注入存活、延迟、送中检测状态
+	for i := range allNodes {
+		allNodes[i].IsSongzhong = m.IsNodeSongzhong(allNodes[i])
+		allNodes[i].IsAlive = m.IsNodeAlive(allNodes[i])
+		if st := m.GetNodeStatus(allNodes[i]); st != nil {
+			allNodes[i].LatencyMs = st.LatencyMs
+			allNodes[i].CheckError = st.CheckError
+			allNodes[i].SongzhongReason = st.Reason
+		}
+	}
+
+	return allNodes, nil
+}
+
+// DetectAllNodes 对所有自建与订阅源节点触发后台异步存活、延迟与送中检测。
+// force 为 true 时强制重新探测（忽略 1 小时内测过的缓存）。
+func (m *Manager) DetectAllNodes(ctx context.Context, force bool) (int, error) {
+	nodes, err := m.GetAllNodes(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if len(nodes) == 0 {
+		return 0, nil
+	}
+	go m.detectSongzhongForNodesInternal(nodes, force)
+	return len(nodes), nil
+}
+
+// DetectSongzhongForNodes 异步对一组节点执行存活检测与送中情况检测并标记（1小时内已测过且有状态的节点自动跳过）
 func (m *Manager) DetectSongzhongForNodes(nodes []model.ProxyNode) {
+	m.detectSongzhongForNodesInternal(nodes, false)
+}
+
+// DetectSongzhongForNodesForce 异步对一组节点强制执行存活检测与送中情况检测并标记
+func (m *Manager) DetectSongzhongForNodesForce(nodes []model.ProxyNode) {
+	m.detectSongzhongForNodesInternal(nodes, true)
+}
+
+func (m *Manager) detectSongzhongForNodesInternal(nodes []model.ProxyNode, force bool) {
 	if len(nodes) == 0 {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
-	// 过滤近期已检测且未过期的节点（1小时内已测过且非空状态跳过，同批内去重）
+	// 过滤近期已检测且未过期的节点（非 force 时 1 小时内已测过且非空状态跳过，同批内去重）
 	seenKey := make(map[string]struct{})
 	var toCheck []model.ProxyNode
 	for _, node := range nodes {
@@ -1351,10 +1424,12 @@ func (m *Manager) DetectSongzhongForNodes(nodes []model.ProxyNode) {
 		}
 		seenKey[key] = struct{}{}
 
-		if val, ok := m.songzhongMap.Load(key); ok {
-			if st, ok := val.(*model.SubSongzhongStatus); ok {
-				if time.Since(st.CheckedAt) < 1*time.Hour {
-					continue
+		if !force {
+			if val, ok := m.songzhongMap.Load(key); ok {
+				if st, ok := val.(*model.SubSongzhongStatus); ok {
+					if time.Since(st.CheckedAt) < 1*time.Hour {
+						continue
+					}
 				}
 			}
 		}
@@ -1365,7 +1440,7 @@ func (m *Manager) DetectSongzhongForNodes(nodes []model.ProxyNode) {
 		return
 	}
 
-	concurrency := 8
+	concurrency := 16
 	if len(toCheck) < concurrency {
 		concurrency = len(toCheck)
 	}
@@ -1407,7 +1482,7 @@ func (m *Manager) DetectSongzhongForNodes(nodes []model.ProxyNode) {
 	for st := range resultsCh {
 		toSave = append(toSave, st)
 	}
-	if len(toSave) > 0 {
+	if len(toSave) > 0 && m.sourceRepo != nil {
 		_ = m.sourceRepo.SaveSongzhongStatusBatch(toSave)
 	}
 }

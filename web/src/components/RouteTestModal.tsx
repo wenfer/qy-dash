@@ -437,7 +437,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                                           {h.ip === '*' ? '* * *' : h.ip}
                                         </span>
                                         {h.asn && (
-                                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shrink-0">
+                                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shrink-0">
                                             {h.asn}
                                           </span>
                                         )}

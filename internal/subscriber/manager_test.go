@@ -563,7 +563,7 @@ func TestManagerStopIdempotent(t *testing.T) {
 func TestManagerNeedsRefresh(t *testing.T) {
 	f := newMgrFixture(t)
 	fresh := time.Now().UTC()
-	old := time.Now().UTC().Add(-10 * time.Minute)
+	old := time.Now().UTC().Add(-7 * time.Hour)
 	cases := []struct {
 		name string
 		src  *model.SubscriptionSource
@@ -927,5 +927,60 @@ func TestOutputPreviewSourceFailureVisibilityAndDiagnostics(t *testing.T) {
 	}
 	if foundBadCached == nil || foundBadCached.Status != "cached_fallback" || foundBadCached.NodeCount != 1 {
 		t.Fatalf("降级状态应为 cached_fallback, got %+v", foundBadCached)
+	}
+}
+
+func TestManagerGetAllNodesAndDetectAllNodes(t *testing.T) {
+	f := newMgrFixture(t)
+	ctx := context.Background()
+
+	// 1. 初始化一个订阅源并在缓存中存储节点
+	src := &model.SubscriptionSource{
+		Name:       "测试机场",
+		SourceType: model.SubSourceRemote,
+		URLPlain:   "https://example.com/sub",
+		Enabled:    true,
+		SortOrder:  1,
+	}
+	if err := f.sourceRepo.Create(src); err != nil {
+		t.Fatalf("Create source 失败: %v", err)
+	}
+	nodes := []model.ProxyNode{
+		{
+			Protocol: "vless",
+			Name:     "HK-Node-01",
+			Host:     "1.1.1.1",
+			Port:     443,
+		},
+		{
+			Protocol: "trojan",
+			Name:     "US-Node-02",
+			Host:     "8.8.8.8",
+			Port:     443,
+		},
+	}
+	if err := f.sourceRepo.SaveSourceNodes(src.ID, nodes); err != nil {
+		t.Fatalf("SaveSourceNodes 失败: %v", err)
+	}
+
+	// 2. 测试 GetAllNodes
+	allNodes, err := f.mgr.GetAllNodes(ctx)
+	if err != nil {
+		t.Fatalf("GetAllNodes 失败: %v", err)
+	}
+	if len(allNodes) != 2 {
+		t.Fatalf("期望获取到 2 个节点, got %d", len(allNodes))
+	}
+	if allNodes[0].SourceName != "测试机场" || allNodes[0].SourceID != src.ID {
+		t.Fatalf("节点溯源信息不匹配: %+v", allNodes[0])
+	}
+
+	// 3. 测试 DetectAllNodes (异步执行)
+	count, err := f.mgr.DetectAllNodes(ctx, true)
+	if err != nil {
+		t.Fatalf("DetectAllNodes 失败: %v", err)
+	}
+	if count != 2 {
+		t.Fatalf("DetectAllNodes 返回节点数应为 2, got %d", count)
 	}
 }

@@ -353,7 +353,8 @@ export const App: React.FC = () => {
         onAddServer={() => modals.openServerModal(null)}
         onOpenCloudflare={modals.openCfModal}
         onOpenPortCheck={() => modals.openPortCheckModal(null)}
-        onOpenSubscription={modals.openSubscriptionModal}
+        onOpenNodes={() => modals.openSubscriptionModal('nodes')}
+        onOpenSubscription={() => modals.openSubscriptionModal('sources')}
         onRefresh={fetchAllData}
         viewMode={viewMode}
         onToggleViewMode={setViewMode}

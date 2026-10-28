@@ -152,7 +152,13 @@ export function useDashboardModals() {
 
   // Subscription modal
   const [subscriptionModalOpen, setSubscriptionModalOpen] = useState(false);
-  const openSubscriptionModal = useCallback(() => setSubscriptionModalOpen(true), []);
+  const [subscriptionInitialTab, setSubscriptionInitialTab] = useState<'nodes' | 'sources' | 'rules' | 'profiles' | 'outputs'>('nodes');
+  const openSubscriptionModal = useCallback((tab?: 'nodes' | 'sources' | 'rules' | 'profiles' | 'outputs') => {
+    if (tab) {
+      setSubscriptionInitialTab(tab);
+    }
+    setSubscriptionModalOpen(true);
+  }, []);
   const closeSubscriptionModal = useCallback(() => setSubscriptionModalOpen(false), []);
 
   // Xray live probe modal
@@ -272,6 +278,7 @@ export function useDashboardModals() {
 
     // Subscription modal
     subscriptionModalOpen,
+    subscriptionInitialTab,
     openSubscriptionModal,
     closeSubscriptionModal,
 

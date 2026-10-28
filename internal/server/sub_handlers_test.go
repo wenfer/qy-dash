@@ -885,3 +885,20 @@ func TestSubOutputPreviewFormatOverride(t *testing.T) {
 		t.Fatalf("预览格式覆盖未生效: %v", preview["format"])
 	}
 }
+
+func TestSubNodesAndDetectAPI(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	// 1. GET /api/v1/subscriptions/nodes
+	nodesResp := doJSON(t, srv, http.MethodGet, "/api/v1/subscriptions/nodes", nil, http.StatusOK)
+	if nodesResp["ok"] != true {
+		t.Fatalf("nodesResp ok should be true, got %v", nodesResp["ok"])
+	}
+
+	// 2. POST /api/v1/subscriptions/nodes/detect
+	detectResp := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/nodes/detect", nil, http.StatusOK)
+	if detectResp["ok"] != true {
+		t.Fatalf("detectResp ok should be true, got %v", detectResp["ok"])
+	}
+}

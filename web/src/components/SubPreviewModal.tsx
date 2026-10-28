@@ -48,7 +48,7 @@ function NodeList({ nodes, truncatedNote }: { nodes: SubPreviewNode[]; truncated
           {n.is_alive === false ? (
             <span
               title={n.check_error || '节点不可达或连接超时'}
-              className="px-1.5 py-0.2 rounded text-[10px] font-medium bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800/80 shrink-0"
+              className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800/80 shrink-0"
             >
               离线
             </span>
@@ -60,7 +60,7 @@ function NodeList({ nodes, truncatedNote }: { nodes: SubPreviewNode[]; truncated
           {n.is_songzhong && (
             <span
               title={n.songzhong_reason || '被 Google/YouTube 识别为中国大陆'}
-              className="px-1.5 py-0.2 rounded text-[10px] font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/80 shrink-0"
+              className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/80 shrink-0"
             >
               送中
             </span>
@@ -199,7 +199,7 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
                                   {s.name}
                                 </span>
                                 {s.type === 'builtin_xray' && (
-                                  <span className="text-[10px] px-1 py-0.2 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                                  <span className="text-[10px] px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                                     自建
                                   </span>
                                 )}

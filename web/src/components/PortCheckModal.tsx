@@ -497,7 +497,7 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
                           t.type === 'domain' ? 'bg-amber-400' : t.type === 'ipv4' ? 'bg-emerald-400' : 'bg-sky-400'
                         }`} />
                         <span>{t.label}:</span>
-                        <span className={`px-1 py-0.2 rounded text-[10px] ${openCount > 0 ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-400 font-bold' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}`}>
+                        <span className={`px-1 py-0.5 rounded text-[10px] ${openCount > 0 ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-400 font-bold' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}`}>
                           <span className="font-mono tabular-nums">{openCount}/{r.results.length}</span> 开放
                         </span>
                       </button>

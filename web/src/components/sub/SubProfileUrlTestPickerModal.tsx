@@ -114,7 +114,7 @@ export const SubProfileUrlTestPickerModal: React.FC<SubProfileUrlTestPickerModal
                     <span className="font-semibold text-xs text-slate-900 dark:text-slate-100">
                       {preset.label}
                     </span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-medium">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-medium">
                       {preset.categoryLabel}
                     </span>
                     {isCurrent && (

@@ -204,7 +204,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.ipv4 && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-1.5 min-w-0">
-                <span className="text-[9px] px-1.5 py-0.2 rounded font-semibold bg-white dark:bg-slate-800 text-slate-750 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0">
+                <span className="text-[9px] px-1.5 py-0.5 rounded font-semibold bg-white dark:bg-slate-800 text-slate-750 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0">
                   IPv4
                 </span>
                 <span className="font-mono text-slate-900 dark:text-slate-100 truncate select-all text-[11px] font-medium" title={ips.ipv4}>
@@ -230,7 +230,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.ipv6 && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-1.5 min-w-0">
-                <span className="text-[9px] px-1.5 py-0.2 rounded font-semibold bg-white dark:bg-slate-800 text-slate-750 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0">
+                <span className="text-[9px] px-1.5 py-0.5 rounded font-semibold bg-white dark:bg-slate-800 text-slate-750 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0">
                   IPv6
                 </span>
                 <span className="font-mono text-slate-900 dark:text-slate-100 truncate select-all text-[10px] font-medium" title={ips.ipv6}>
@@ -256,7 +256,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.domain && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-1.5 min-w-0">
-                <span className="text-[9px] px-1.5 py-0.2 rounded font-semibold bg-white dark:bg-slate-800 text-slate-750 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0">
+                <span className="text-[9px] px-1.5 py-0.5 rounded font-semibold bg-white dark:bg-slate-800 text-slate-750 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0">
                   域名
                 </span>
                 <span className="font-mono text-slate-900 dark:text-slate-100 truncate select-all text-[11px] font-medium" title={ips.domain}>
@@ -293,7 +293,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </span>
             <div className="flex items-center space-x-1.5 shrink-0 text-slate-500 dark:text-slate-400">
               <span
-                className={`text-[9px] font-mono px-1 py-0.2 rounded ${
+                className={`text-[9px] font-mono px-1 py-0.5 rounded ${
                   canUpgrade
                     ? 'bg-amber-50 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-slate-700'
                     : 'bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-750'

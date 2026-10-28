@@ -388,7 +388,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         <div className="text-xs font-medium text-slate-800 dark:text-white flex items-center space-x-1.5">
                           <span>防送中定位熔断</span>
                           {shieldStatus && (
-                            <span className={`text-[10px] px-1.5 py-0.2 rounded border ${
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded border ${
                               shieldStatus.enabled 
                                 ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60' 
                                 : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
@@ -441,7 +441,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         <div className="text-xs font-medium text-slate-800 dark:text-white flex items-center space-x-1.5">
                           <span>三网回程线路测试</span>
                           {routeSummary && (
-                            <span className={`text-[10px] px-1.5 py-0.2 rounded border font-medium ${
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${
                               routeSummary.includes('9929') || routeSummary.includes('CN2') || routeSummary.includes('CMIN2')
                                 ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
                                 : 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/60'
@@ -691,7 +691,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   <div className="text-xs font-medium text-slate-900 dark:text-white flex items-center space-x-1.5">
                     <span>QY-Agent 客户端</span>
                     <span
-                      className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${
+                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
                         canUpgrade
                           ? 'bg-amber-50 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-slate-700'
                           : 'bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-400 border border-slate-200 dark:border-transparent'

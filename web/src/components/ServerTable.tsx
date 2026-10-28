@@ -119,7 +119,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                       </span>
                       {!isOnline && (
                         <span
-                          className="shrink-0 px-1 py-0.2 rounded text-[9px] font-semibold bg-rose-50 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/80 inline-flex items-center gap-0.5"
+                          className="shrink-0 px-1 py-0.5 rounded text-[9px] font-semibold bg-rose-50 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/80 inline-flex items-center gap-0.5"
                           title={`主机已离线，最后上报: ${lastReport.full}`}
                         >
                           <WifiOff size={9} />
@@ -152,7 +152,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     <div className="space-y-1">
                       {ips.ipv4 && (
                         <div className="flex items-center space-x-1.5">
-                          <span className="text-[9px] font-mono px-1 py-0.2 rounded font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700/80 shrink-0">
+                          <span className="text-[9px] font-mono px-1 py-0.5 rounded font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700/80 shrink-0">
                             v4
                           </span>
                           <button
@@ -173,7 +173,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
 
                       {ips.ipv6 && (
                         <div className="flex items-center space-x-1.5">
-                          <span className="text-[9px] font-mono px-1 py-0.2 rounded font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700/80 shrink-0">
+                          <span className="text-[9px] font-mono px-1 py-0.5 rounded font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700/80 shrink-0">
                             v6
                           </span>
                           <button

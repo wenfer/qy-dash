@@ -8,6 +8,8 @@ import {
   SubProfile,
   SubscriptionOutput,
   SubOutputPreview,
+  SubNodesResponse,
+  SubNodesDetectResponse,
   ServerRouteTestResult,
 } from '../types';
 
@@ -510,6 +512,16 @@ export const previewSubOutput = (
 ): Promise<SubOutputPreview> => {
   const query = format ? `?format=${encodeURIComponent(format)}` : '';
   return requestPostJson(`/api/v1/subscriptions/outputs/${id}/preview${query}`, undefined, '预览输出订阅失败');
+};
+
+/** 获取全部底层节点概况与检测状态（微秒/毫秒级返回只读缓存） */
+export const getSubNodes = (): Promise<SubNodesResponse> => {
+  return requestJson<SubNodesResponse>('/api/v1/subscriptions/nodes', undefined, '获取节点列表失败');
+};
+
+/** 触发全量底层节点存活与延迟异步检测 */
+export const detectSubNodes = (): Promise<SubNodesDetectResponse> => {
+  return requestPostJson('/api/v1/subscriptions/nodes/detect', undefined, '触发节点存活与延迟检测失败');
 };
 
 export interface CleanDiskResult {
