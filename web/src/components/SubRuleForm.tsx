@@ -50,13 +50,12 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
   const isEdit = !!rule;
   const [name, setName] = useState(rule?.name || '');
   const [description, setDescription] = useState(rule?.description || '');
-  const [includeKeywords, setIncludeKeywords] = useState(rule?.include_keywords || '');
   const [excludeKeywords, setExcludeKeywords] = useState(rule?.exclude_keywords || '');
   const [protocols, setProtocols] = useState<string[]>(
     (rule?.protocols || '').split(',').map((p) => p.trim()).filter(Boolean)
   );
   const [filterExpired, setFilterExpired] = useState(rule?.filter_expired ?? true);
-  const [filterInvalid, setFilterInvalid] = useState(rule?.filter_invalid ?? true);
+  const [filterInvalid, setFilterInvalid] = useState(rule?.filter_invalid ?? false);
   const [dedupBy, setDedupBy] = useState<ConversionRule['dedup_by']>(rule?.dedup_by || 'full_link');
   const [renameTemplate, setRenameTemplate] = useState(rule?.rename_template || '');
   const [script, setScript] = useState(rule?.script || '');
@@ -94,7 +93,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
       const payload = {
         name: name.trim(),
         description: description.trim(),
-        include_keywords: includeKeywords,
+        include_keywords: '',
         exclude_keywords: excludeKeywords,
         protocols: protocols.join(','),
         filter_expired: filterExpired,
@@ -163,68 +162,36 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
             </div>
           </div>
 
-          {/* 2. 节点过滤：关键词与协议筛选 */}
+          {/* 2. 节点过滤：排除关键词与协议筛选 */}
           <div className="bg-slate-50/80 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800/80 rounded-lg p-3 space-y-2.5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  包含关键词
-                  <span className="text-slate-500 font-normal ml-1">(可选，留空保留全部节点)</span>
-                </label>
-                <input
-                  value={includeKeywords}
-                  onChange={(e) => setIncludeKeywords(e.target.value)}
-                  placeholder="留空保留全部节点（若需定向筛选可填：香港,日本）"
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
-                />
-                <div className="flex flex-wrap items-center gap-1 pt-1 text-[10px]">
-                  <span className="text-slate-400">快速填入:</span>
-                  {['香港', '日本', '美国', '新加坡', '台湾', '韩国', '专线'].map((kw) => (
-                    <button
-                      key={kw}
-                      type="button"
-                      onClick={() => {
-                        const cur = includeKeywords.split(/[,，]/).map((s) => s.trim()).filter(Boolean);
-                        if (!cur.includes(kw)) {
-                          setIncludeKeywords([...cur, kw].join(','));
-                        }
-                      }}
-                      className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-300 transition cursor-pointer"
-                    >
-                      + {kw}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  排除关键词
-                  <span className="text-slate-500 font-normal ml-1">(可选，命中即剔除)</span>
-                </label>
-                <input
-                  value={excludeKeywords}
-                  onChange={(e) => setExcludeKeywords(e.target.value)}
-                  placeholder="留空不排除（如：官网,体验,游戏）"
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
-                />
-                <div className="flex flex-wrap items-center gap-1 pt-1 text-[10px]">
-                  <span className="text-slate-400">快速填入:</span>
-                  {['过期', '官网', '剩余', '流量', '游戏', '体验', '重置'].map((kw) => (
-                    <button
-                      key={kw}
-                      type="button"
-                      onClick={() => {
-                        const cur = excludeKeywords.split(/[,，]/).map((s) => s.trim()).filter(Boolean);
-                        if (!cur.includes(kw)) {
-                          setExcludeKeywords([...cur, kw].join(','));
-                        }
-                      }}
-                      className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
-                    >
-                      + {kw}
-                    </button>
-                  ))}
-                </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                排除关键词
+                <span className="text-slate-500 font-normal ml-1">(可选，命中即剔除占位/引流节点)</span>
+              </label>
+              <input
+                value={excludeKeywords}
+                onChange={(e) => setExcludeKeywords(e.target.value)}
+                placeholder="留空不排除（如：官网,体验,游戏,剩余流量）"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
+              />
+              <div className="flex flex-wrap items-center gap-1 pt-1 text-[10px]">
+                <span className="text-slate-400">快速填入:</span>
+                {['过期', '官网', '剩余流量', '流量耗尽', '游戏', '体验', '重置日', '通知群'].map((kw) => (
+                  <button
+                    key={kw}
+                    type="button"
+                    onClick={() => {
+                      const cur = excludeKeywords.split(/[,，]/).map((s) => s.trim()).filter(Boolean);
+                      if (!cur.includes(kw)) {
+                        setExcludeKeywords([...cur, kw].join(','));
+                      }
+                    }}
+                    className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
+                  >
+                    + {kw}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -346,7 +313,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
               <span>剔除过期引流</span>
             </label>
 
-            <label className="flex items-center gap-2 text-[11px] font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+            <label className="flex items-center gap-2 text-[11px] font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none" title="慎用：若服务端与境外节点连通受限可能误剔存活节点，建议交由客户端本地测速">
               <input
                 type="checkbox"
                 checked={filterInvalid}
