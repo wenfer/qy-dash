@@ -187,8 +187,24 @@ func writeClashProxy(w *yamlWriter, p clashProxy) {
 	}
 	if p.H2Opts != nil {
 		w.key(4, "h2-opts")
-		writeStringList(w, 6, "path", p.H2Opts.Path)
-		writeStringList(w, 6, "host", p.H2Opts.Host)
+		if p.H2Opts.Path != "" {
+			w.kvString(6, "path", p.H2Opts.Path)
+		}
+		if len(p.H2Opts.Host) > 0 {
+			writeStringList(w, 6, "host", p.H2Opts.Host)
+		}
+	}
+	if p.HTTPOpts != nil {
+		w.key(4, "http-opts")
+		if len(p.HTTPOpts.Path) > 0 {
+			writeStringList(w, 6, "path", p.HTTPOpts.Path)
+		}
+		if len(p.HTTPOpts.Headers) > 0 {
+			w.key(6, "headers")
+			for _, k := range sortedStringSliceMapKeys(p.HTTPOpts.Headers) {
+				writeStringList(w, 8, k, p.HTTPOpts.Headers[k])
+			}
+		}
 	}
 	if p.GRPCOpts != nil && p.GRPCOpts.GRPCServiceName != "" {
 		w.key(4, "grpc-opts")
@@ -222,6 +238,15 @@ func writeStringList(w *yamlWriter, indent int, key string, values []string) {
 }
 
 func sortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func sortedStringSliceMapKeys(m map[string][]string) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)

@@ -363,6 +363,7 @@ type clashProxy struct {
 	RealityOpts          *clashReality
 	WSOpts               *clashWSOpts
 	H2Opts               *clashH2Opts
+	HTTPOpts             *clashHTTPOpts
 	GRPCOpts             *clashGRPCOpts
 	Plugin               string
 	PluginOpts           map[string]any
@@ -381,8 +382,13 @@ type clashWSOpts struct {
 }
 
 type clashH2Opts struct {
-	Path []string
+	Path string
 	Host []string
+}
+
+type clashHTTPOpts struct {
+	Path    []string
+	Headers map[string][]string
 }
 
 type clashGRPCOpts struct {
@@ -673,12 +679,18 @@ func nodeToClashProxy(n model.ProxyNode) (clashProxy, bool) {
 			opts.Headers = map[string]string{"Host": h}
 		}
 		p.WSOpts = opts
-	case "h2", "http":
-		opts := &clashH2Opts{Path: []string{defaultStr(n.Params["path"], "/")}}
+	case "h2":
+		opts := &clashH2Opts{Path: defaultStr(n.Params["path"], "/")}
 		if h := n.Params["host"]; h != "" {
 			opts.Host = []string{h}
 		}
 		p.H2Opts = opts
+	case "http":
+		opts := &clashHTTPOpts{Path: []string{defaultStr(n.Params["path"], "/")}}
+		if h := n.Params["host"]; h != "" {
+			opts.Headers = map[string][]string{"Host": {h}}
+		}
+		p.HTTPOpts = opts
 	case "grpc":
 		if svc := firstNonEmpty(n.Params["grpc_service_name"], n.Params["serviceName"]); svc != "" {
 			p.GRPCOpts = &clashGRPCOpts{GRPCServiceName: svc}

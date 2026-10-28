@@ -756,10 +756,37 @@ func clashProxyToNode(p map[string]any) (model.ProxyNode, error) {
 	}
 	// h2-opts
 	if opts, ok := p["h2-opts"].(map[string]any); ok {
-		setStr(opts, "path", &node, "path")
+		if pathStr, ok := opts["path"].(string); ok && pathStr != "" {
+			node.Params["path"] = pathStr
+		} else if pathList, ok := opts["path"].([]any); ok && len(pathList) > 0 {
+			if s, ok := pathList[0].(string); ok {
+				node.Params["path"] = s
+			}
+		}
 		if host, ok := opts["host"].([]any); ok && len(host) > 0 {
 			if h, ok := host[0].(string); ok {
 				node.Params["host"] = h
+			}
+		} else if hStr, ok := opts["host"].(string); ok && hStr != "" {
+			node.Params["host"] = hStr
+		}
+	}
+	// http-opts
+	if opts, ok := p["http-opts"].(map[string]any); ok {
+		if pathList, ok := opts["path"].([]any); ok && len(pathList) > 0 {
+			if s, ok := pathList[0].(string); ok {
+				node.Params["path"] = s
+			}
+		} else if pathStr, ok := opts["path"].(string); ok && pathStr != "" {
+			node.Params["path"] = pathStr
+		}
+		if headers, ok := opts["headers"].(map[string]any); ok {
+			if h, ok := headers["Host"].(string); ok && h != "" {
+				node.Params["host"] = h
+			} else if hList, ok := headers["Host"].([]any); ok && len(hList) > 0 {
+				if h, ok := hList[0].(string); ok {
+					node.Params["host"] = h
+				}
 			}
 		}
 	}

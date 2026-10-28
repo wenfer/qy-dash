@@ -496,3 +496,96 @@ func TestClashVmessAlterIdAlwaysPresent(t *testing.T) {
 		t.Errorf("Clash 输出应包含 'cipher: auto'，实际内容:\n%s", out.Content)
 	}
 }
+
+func TestClashH2OptsPathIsStringAndHostIsList(t *testing.T) {
+	node := model.ProxyNode{
+		Protocol: "vless",
+		Name:     "vless-h2-node",
+		Host:     "h2.example.com",
+		Port:     443,
+		Params: map[string]string{
+			"uuid":     "11111111-2222-3333-4444-555555555555",
+			"type":     "h2",
+			"path":     "/h2path",
+			"host":     "h2host.example.com",
+			"security": "tls",
+		},
+	}
+
+	out, err := Render([]model.ProxyNode{node}, model.OutputFormatClashMeta)
+	if err != nil {
+		t.Fatalf("Render failed: %v", err)
+	}
+
+	// 1. h2-opts.path 必须是 string (path: /h2path)，绝不能是列表 (path: \n - /h2path)
+	//    否则 Mihomo/Clash 会抛出：'h2-opts.path' expected type 'string', got unconvertible type '[]interface {}'
+	if !strings.Contains(out.Content, "h2-opts:") {
+		t.Fatalf("Clash Meta 输出应包含 'h2-opts:'，实际内容:\n%s", out.Content)
+	}
+	if !strings.Contains(out.Content, "path: /h2path") {
+		t.Errorf("h2-opts.path 必须是标量字符串 'path: /h2path'，实际内容:\n%s", out.Content)
+	}
+	// 2. host 必须是列表
+	if !strings.Contains(out.Content, "host:\n        - h2host.example.com") {
+		t.Errorf("h2-opts.host 必须是列表，实际内容:\n%s", out.Content)
+	}
+
+	// 3. 验证回解析 ParseClashYAML 能够完整正确解析
+	reparsed, err := ParseClashYAML(out.Content)
+	if err != nil {
+		t.Fatalf("回解析生成的 Clash YAML 失败: %v", err)
+	}
+	if len(reparsed) != 1 {
+		t.Fatalf("回解析节点数错误: %d", len(reparsed))
+	}
+	if reparsed[0].Params["path"] != "/h2path" {
+		t.Errorf("回解析 path 错误: %q", reparsed[0].Params["path"])
+	}
+	if reparsed[0].Params["host"] != "h2host.example.com" {
+		t.Errorf("回解析 host 错误: %q", reparsed[0].Params["host"])
+	}
+}
+
+func TestClashHTTPOptsPathIsList(t *testing.T) {
+	node := model.ProxyNode{
+		Protocol: "vmess",
+		Name:     "vmess-http-node",
+		Host:     "http.example.com",
+		Port:     443,
+		Params: map[string]string{
+			"uuid":     "11111111-2222-3333-4444-555555555555",
+			"type":     "http",
+			"path":     "/httppath",
+			"host":     "httphost.example.com",
+			"security": "tls",
+		},
+	}
+
+	out, err := Render([]model.ProxyNode{node}, model.OutputFormatClashMeta)
+	if err != nil {
+		t.Fatalf("Render failed: %v", err)
+	}
+
+	// 1. http-opts.path 必须是列表
+	if !strings.Contains(out.Content, "http-opts:") {
+		t.Fatalf("Clash Meta 输出应包含 'http-opts:'，实际内容:\n%s", out.Content)
+	}
+	if !strings.Contains(out.Content, "path:\n        - /httppath") {
+		t.Errorf("http-opts.path 必须是列表，实际内容:\n%s", out.Content)
+	}
+
+	// 2. 验证回解析 ParseClashYAML 能够完整正确解析
+	reparsed, err := ParseClashYAML(out.Content)
+	if err != nil {
+		t.Fatalf("回解析生成的 Clash YAML 失败: %v", err)
+	}
+	if len(reparsed) != 1 {
+		t.Fatalf("回解析节点数错误: %d", len(reparsed))
+	}
+	if reparsed[0].Params["path"] != "/httppath" {
+		t.Errorf("回解析 path 错误: %q", reparsed[0].Params["path"])
+	}
+	if reparsed[0].Params["host"] != "httphost.example.com" {
+		t.Errorf("回解析 host 错误: %q", reparsed[0].Params["host"])
+	}
+}
