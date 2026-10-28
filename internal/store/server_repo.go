@@ -28,6 +28,7 @@ const serverSelectColumns = `id, name, host, ssh_port, auth_type, ssh_user,
 	ssh_credential_encrypted, network_type, nat_port_range,
 	detected_ipv4, detected_ipv6,
 	country_code, country_name, geo_resolved_at, geo_resolved_ip,
+	provider, billing_price, billing_currency, billing_cycle, billing_start_at, expires_at,
 	status, ping_latency_ms, created_at, updated_at`
 
 // scanServer 扫描一行服务器记录。
@@ -38,11 +39,15 @@ func scanServer(rows interface{ Scan(...any) error }) (*model.Server, error) {
 	var natPortRange, detIPv4, detIPv6 sql.NullString
 	var countryCode, countryName, geoResolvedIP sql.NullString
 	var geoResolvedAt sql.NullTime
+	var provider, billingCurrency, billingCycle sql.NullString
+	var billingPrice sql.NullFloat64
+	var billingStartAt, expiresAt sql.NullTime
 
 	if err := rows.Scan(&s.ID, &s.Name, &s.Host, &s.SSHPort, &authType, &s.SSHUser,
 		&s.SSHCredentialEncrypted, &netType, &natPortRange,
 		&detIPv4, &detIPv6,
 		&countryCode, &countryName, &geoResolvedAt, &geoResolvedIP,
+		&provider, &billingPrice, &billingCurrency, &billingCycle, &billingStartAt, &expiresAt,
 		&status, &s.PingLatencyMs, &s.CreatedAt, &s.UpdatedAt,
 	); err != nil {
 		return nil, err
@@ -73,6 +78,26 @@ func scanServer(rows interface{ Scan(...any) error }) (*model.Server, error) {
 	if geoResolvedIP.Valid {
 		s.GeoResolvedIP = geoResolvedIP.String
 	}
+	if provider.Valid {
+		s.Provider = provider.String
+	}
+	if billingPrice.Valid {
+		s.BillingPrice = billingPrice.Float64
+	}
+	if billingCurrency.Valid {
+		s.BillingCurrency = billingCurrency.String
+	}
+	if billingCycle.Valid {
+		s.BillingCycle = billingCycle.String
+	}
+	if billingStartAt.Valid {
+		t := billingStartAt.Time
+		s.BillingStartAt = &t
+	}
+	if expiresAt.Valid {
+		t := expiresAt.Time
+		s.ExpiresAt = &t
+	}
 	s.HasCredential = len(s.SSHCredentialEncrypted) > 0
 	return &s, nil
 }
@@ -91,20 +116,26 @@ func (r *ServerRepository) Create(s *model.Server) error {
 		s.SSHCredentialEncrypted = []byte{}
 	}
 
+	if s.BillingCurrency == "" {
+		s.BillingCurrency = "USD"
+	}
+
 	query := `
 	INSERT INTO servers (
 		id, name, host, ssh_port, auth_type, ssh_user,
 		ssh_credential_encrypted, network_type, nat_port_range,
 		detected_ipv4, detected_ipv6,
 		country_code, country_name, geo_resolved_at, geo_resolved_ip,
+		provider, billing_price, billing_currency, billing_cycle, billing_start_at, expires_at,
 		status, ping_latency_ms, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err := r.db.Exec(query,
 		s.ID, s.Name, s.Host, s.SSHPort, string(s.AuthType), s.SSHUser,
 		s.SSHCredentialEncrypted, string(s.NetworkType), s.NATPortRange,
 		s.DetectedIPv4, s.DetectedIPv6,
 		nullStr(s.CountryCode), nullStr(s.CountryName), nullTime(s.GeoResolvedAt), nullStr(s.GeoResolvedIP),
+		s.Provider, s.BillingPrice, s.BillingCurrency, s.BillingCycle, nullTime(s.BillingStartAt), nullTime(s.ExpiresAt),
 		string(s.Status), s.PingLatencyMs, s.CreatedAt, s.UpdatedAt,
 	)
 	if err != nil {
@@ -152,17 +183,26 @@ func (r *ServerRepository) Update(s *model.Server) error {
 	// 注意：地理字段刻意**不**在此更新。它们由独立的解析任务维护，
 	// 若被这里用内存中的旧值覆盖，会把刚解析出的结果抹掉
 	// （典型场景：Agent 心跳更新 detected_ipv4 时顺手调Update）。
+	if s.BillingCurrency == "" {
+		s.BillingCurrency = "USD"
+	}
 	query := `
 	UPDATE servers SET
 		name = ?, host = ?, ssh_port = ?, auth_type = ?, ssh_user = ?,
 		ssh_credential_encrypted = ?, network_type = ?, nat_port_range = ?,
-		detected_ipv4 = ?, detected_ipv6 = ?, status = ?, ping_latency_ms = ?, updated_at = ?
+		detected_ipv4 = ?, detected_ipv6 = ?,
+		provider = ?, billing_price = ?, billing_currency = ?, billing_cycle = ?,
+		billing_start_at = ?, expires_at = ?,
+		status = ?, ping_latency_ms = ?, updated_at = ?
 	WHERE id = ?
 	`
 	_, err := r.db.Exec(query,
 		s.Name, s.Host, s.SSHPort, string(s.AuthType), s.SSHUser,
 		s.SSHCredentialEncrypted, string(s.NetworkType), s.NATPortRange,
-		s.DetectedIPv4, s.DetectedIPv6, string(s.Status), s.PingLatencyMs, s.UpdatedAt,
+		s.DetectedIPv4, s.DetectedIPv6,
+		s.Provider, s.BillingPrice, s.BillingCurrency, s.BillingCycle,
+		nullTime(s.BillingStartAt), nullTime(s.ExpiresAt),
+		string(s.Status), s.PingLatencyMs, s.UpdatedAt,
 		s.ID,
 	)
 	if err != nil {

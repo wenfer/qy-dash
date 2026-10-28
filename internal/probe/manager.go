@@ -353,7 +353,18 @@ func (m *Manager) GetGlobalOverview() (*model.GlobalOverview, error) {
 		Timestamp:    time.Now().Unix(),
 	}
 
+	now := time.Now()
 	for _, item := range swsList {
+		if item.Server.ExpiresAt != nil && !item.Server.ExpiresAt.IsZero() {
+			if days, ok := model.DaysUntilExpiry(item.Server.ExpiresAt, now); ok {
+				if days < 0 {
+					overview.ExpiredServers++
+				} else if days <= 7 {
+					overview.ExpiringServers++
+				}
+			}
+		}
+
 		isOnline := false
 		if item.Server.AuthType == model.AuthTypeAgent || len(item.Server.SSHCredentialEncrypted) == 0 {
 			isOnline = item.Server.Status == model.ServerStatusOnline

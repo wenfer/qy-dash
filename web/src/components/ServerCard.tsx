@@ -32,7 +32,10 @@ import {
   Zap,
   WifiOff,
   Clock,
+  Store,
+  AlertTriangle,
 } from 'lucide-react';
+import { formatPrice, getRenewalInfo } from '../utils/billing';
 
 interface ServerCardProps {
   item: ServerWithStats;
@@ -90,6 +93,8 @@ export const ServerCard: React.FC<ServerCardProps> = ({
     diskPercent > 85 ? 'bg-rose-500' : diskPercent > 70 ? 'bg-amber-400' : 'bg-sky-400';
 
   const netTypeLabel = formatNetworkType(s.network_type, s.nat_port_range);
+  const renewal = getRenewalInfo(s.expires_at);
+  const priceLabel = formatPrice(s.billing_price, s.billing_currency, s.billing_cycle);
 
   return (
     <div
@@ -195,6 +200,59 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <Clock size={10} className="text-slate-400 dark:text-slate-500 shrink-0" />
               <span>{lastReport.relative}</span>
             </div>
+          </div>
+        )}
+
+        {/* VPS 商家、资费与到期续费预警栏 */}
+        {(s.provider || priceLabel || renewal.hasExpiry) && (
+          <div
+            className={`rounded-md px-2 py-1 flex items-center justify-between text-xs mb-2 border ${
+              renewal.status === 'expired'
+                ? 'bg-rose-50/80 dark:bg-rose-950/40 border-rose-300 dark:border-rose-900/60'
+                : renewal.isWarning
+                ? 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800/80'
+                : 'bg-slate-50/80 dark:bg-slate-950/50 border-slate-200/90 dark:border-slate-800/70'
+            }`}
+          >
+            <div className="flex items-center space-x-1.5 min-w-0 pr-1">
+              <Store
+                size={11}
+                className={
+                  renewal.isWarning
+                    ? 'text-amber-600 dark:text-amber-400 shrink-0'
+                    : 'text-slate-400 dark:text-slate-500 shrink-0'
+                }
+              />
+              <span
+                className="font-medium text-slate-800 dark:text-slate-200 truncate text-[11px]"
+                title={`服务商: ${s.provider || '未注明'}`}
+              >
+                {s.provider || 'VPS 节点'}
+              </span>
+              {priceLabel && (
+                <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 font-semibold shrink-0">
+                  {priceLabel}
+                </span>
+              )}
+            </div>
+
+            {renewal.hasExpiry && (
+              <div
+                className={`flex items-center space-x-1 text-[10px] font-semibold shrink-0 font-mono ${
+                  renewal.status === 'expired'
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : renewal.isWarning
+                    ? 'text-amber-700 dark:text-amber-400'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+                title={`到期时间: ${renewal.dateFormatted}`}
+              >
+                {renewal.isWarning && (
+                  <AlertTriangle size={10} className="shrink-0 text-amber-500 animate-pulse" />
+                )}
+                <span>{renewal.badgeText}</span>
+              </div>
+            )}
           </div>
         )}
 

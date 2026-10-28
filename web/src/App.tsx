@@ -17,7 +17,9 @@ import {
   Server,
   ShieldCheck,
   RotateCw,
+  AlertTriangle,
 } from 'lucide-react';
+import { getRenewalInfo } from './utils/billing';
 
 export const App: React.FC = () => {
   // Auth state: null means verifying on startup, false means logged out, true means authenticated
@@ -43,7 +45,7 @@ export const App: React.FC = () => {
 
   // Search and Filter States
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'online' | 'offline' | 'xray'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'online' | 'offline' | 'xray' | 'expiring'>('all');
 
   // Modal & Drawer State Management Hook
   const modals = useDashboardModals();
@@ -196,6 +198,16 @@ export const App: React.FC = () => {
     };
   }, [isAuthenticated, fetchAllData]);
 
+  // 计算即将在 7 天内到期或已过期的机器列表（提前7天续费提醒）
+  const expiringServers = useMemo(() => {
+    return servers
+      .map((item) => ({
+        item,
+        renewal: getRenewalInfo(item.server.expires_at),
+      }))
+      .filter((x) => x.renewal.hasExpiry && x.renewal.isWarning);
+  }, [servers]);
+
   // Filter and sort servers
   const { filteredServers, onlineCount, offlineCount, xrayCount } = useMemo(() => {
     let online = 0;
@@ -215,13 +227,18 @@ export const App: React.FC = () => {
       if (statusFilter === 'online' && !isOnline) return false;
       if (statusFilter === 'offline' && isOnline) return false;
       if (statusFilter === 'xray' && !s.node) return false;
+      if (statusFilter === 'expiring') {
+        const renewal = getRenewalInfo(s.server.expires_at);
+        if (!renewal.hasExpiry || !renewal.isWarning) return false;
+      }
 
       if (query) {
         const nameMatch = s.server.name.toLowerCase().includes(query);
         const hostMatch = s.server.host.toLowerCase().includes(query);
+        const providerMatch = (s.server.provider || '').toLowerCase().includes(query);
         const osMatch = (s.stats?.os || '').toLowerCase().includes(query);
         const nodeDomainMatch = (s.node?.domain || '').toLowerCase().includes(query);
-        return nameMatch || hostMatch || osMatch || nodeDomainMatch;
+        return nameMatch || hostMatch || providerMatch || osMatch || nodeDomainMatch;
       }
       return true;
     });
@@ -368,6 +385,25 @@ export const App: React.FC = () => {
         {/* Top High-Density Overview Bar */}
         <OverviewStats overview={overview} />
 
+        {/* VPS 续费到期预警横幅（提前 7 天） */}
+        {expiringServers.length > 0 && (
+          <div className="mb-4 p-3 bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/30 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="flex items-center space-x-2.5 text-amber-900 dark:text-amber-200">
+              <AlertTriangle size={16} className="text-amber-600 dark:text-amber-400 shrink-0 animate-pulse" />
+              <div>
+                <span className="font-semibold">VPS 续费提醒：</span>
+                <span>检测到 <strong className="font-bold underline decoration-amber-500 underline-offset-2">{expiringServers.length}</strong> 台 VPS 账单即将在 7 天内到期或已过期，请及时处理续费以避免服务中断。</span>
+              </div>
+            </div>
+            <button
+              onClick={() => setStatusFilter(statusFilter === 'expiring' ? 'all' : 'expiring')}
+              className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-medium text-xs transition shrink-0 cursor-pointer shadow-xs self-start sm:self-auto"
+            >
+              {statusFilter === 'expiring' ? '返回全部主机' : '查看待续费主机'}
+            </button>
+          </div>
+        )}
+
         {/* Section Header & Interactive Filter Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           {/* Status Filter Tabs */}
@@ -448,6 +484,27 @@ export const App: React.FC = () => {
                 {xrayCount}
               </span>
             </button>
+
+            {expiringServers.length > 0 && (
+              <button
+                onClick={() => setStatusFilter('expiring')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
+                  statusFilter === 'expiring'
+                    ? 'bg-white dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-700/60 shadow-xs font-bold'
+                    : 'text-amber-800 dark:text-amber-400 hover:text-amber-950 dark:hover:text-amber-200 hover:bg-amber-100/60 dark:hover:bg-amber-950/40 font-medium'
+                }`}
+              >
+                <AlertTriangle size={12} className="text-amber-600 dark:text-amber-400 animate-pulse" />
+                <span>待续费提醒</span>
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
+                  statusFilter === 'expiring'
+                    ? 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
+                    : 'bg-amber-200/80 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300'
+                }`}>
+                  {expiringServers.length}
+                </span>
+              </button>
+            )}
           </div>
 
           {/* Search Box & Sync Indicator */}

@@ -25,10 +25,13 @@ import {
   Power,
   AlertTriangle,
   GitFork,
+  Store,
+  Calendar,
 } from 'lucide-react';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
 import { cleanServerDisk, getServerLocationShield, setServerLocationShield, LocationShieldStatus, controlServerPower, getServerRouteTest } from '../utils/api';
+import { formatPrice, getRenewalInfo, BILLING_CYCLES } from '../utils/billing';
 
 interface ServerDrawerProps {
   isOpen: boolean;
@@ -242,6 +245,97 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
           {/* Drawer Content Body */}
           <div className="flex-1 overflow-y-auto p-5 space-y-5">
+            {/* VPS 商家与账单续费 */}
+            <div className="p-3.5 rounded-lg bg-slate-50/80 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-200/80 dark:border-slate-800/60">
+                <div className="flex items-center space-x-2">
+                  <Store size={15} className="text-sky-500 dark:text-sky-400 shrink-0" />
+                  <span className="text-xs font-semibold text-slate-800 dark:text-white">
+                    VPS 商家与续费账单
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onEdit(item);
+                  }}
+                  className="text-[11px] text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1 cursor-pointer font-medium"
+                >
+                  <Edit2 size={11} />
+                  <span>编辑账单</span>
+                </button>
+              </div>
+
+              {/* 商家与资费网格 */}
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">服务商 / 商家</div>
+                  <div className="font-medium text-slate-900 dark:text-slate-100 mt-0.5 truncate" title={s.provider}>
+                    {s.provider || '未注明'}
+                  </div>
+                </div>
+
+                <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">续费资费与周期</div>
+                  <div className="font-mono font-medium text-slate-900 dark:text-slate-100 mt-0.5 truncate">
+                    {formatPrice(s.billing_price, s.billing_currency, s.billing_cycle) || '未设置'}
+                  </div>
+                </div>
+
+                <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">计费起算日期</div>
+                  <div className="font-mono text-slate-700 dark:text-slate-300 mt-0.5 truncate">
+                    {s.billing_start_at ? s.billing_start_at.slice(0, 10) : '未设置'}
+                  </div>
+                </div>
+
+                <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">下次到期时间</div>
+                  <div className="font-mono text-slate-700 dark:text-slate-300 mt-0.5 truncate">
+                    {s.expires_at ? s.expires_at.slice(0, 10) : '未设置'}
+                  </div>
+                </div>
+              </div>
+
+              {/* 续费状态与提醒通知 */}
+              {(() => {
+                const renewal = getRenewalInfo(s.expires_at);
+                if (!renewal.hasExpiry) return null;
+                return (
+                  <div
+                    className={`p-2 rounded-lg border text-xs flex items-center justify-between ${
+                      renewal.status === 'expired'
+                        ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-900/60'
+                        : renewal.isWarning
+                        ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/60'
+                        : 'bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/40'
+                    }`}
+                  >
+                    <div className="flex items-center space-x-1.5">
+                      {renewal.isWarning ? (
+                        <AlertTriangle size={13} className="shrink-0 text-amber-600 dark:text-amber-400 animate-pulse" />
+                      ) : (
+                        <Calendar size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      )}
+                      <span>
+                        {renewal.status === 'expired' && <strong>主机已逾期：</strong>}
+                        {renewal.status === 'today' && <strong>今日到期提醒：</strong>}
+                        {renewal.status === 'warning' && <strong>7天续费提醒生效中：</strong>}
+                        {renewal.status === 'normal' && <span>续费状态正常：</span>}
+                        {renewal.badgeText} ({renewal.dateFormatted})
+                      </span>
+                    </div>
+                    {renewal.isWarning && (
+                      <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-200/60 dark:bg-amber-800/50">
+                        待续费
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+
             {/* 1. Network & System Diagnostic Tools */}
             <div>
               <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">

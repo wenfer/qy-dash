@@ -176,9 +176,16 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 
 	case http.MethodPut, http.MethodPost:
 		var req struct {
-			Name         string            `json:"name"`
-			NetworkType  model.NetworkType `json:"network_type"`
-			NATPortRange string            `json:"nat_port_range"`
+			Name            string            `json:"name"`
+			NetworkType     model.NetworkType `json:"network_type"`
+			NATPortRange    string            `json:"nat_port_range"`
+			Provider        string            `json:"provider"`
+			BillingPrice    float64           `json:"billing_price"`
+			BillingCurrency string            `json:"billing_currency"`
+			BillingCycle    string            `json:"billing_cycle"`
+			BillingStartAt  *time.Time        `json:"billing_start_at"`
+			ExpiresAt       *time.Time        `json:"expires_at"`
+			AutoCalcExpires bool              `json:"auto_calc_expires"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			s.writeError(w, http.StatusBadRequest, "解析请求参数失败: "+err.Error())
@@ -220,6 +227,25 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 				s.writeError(w, http.StatusBadRequest, "NAT 端口范围格式无效: "+err.Error())
 				return
 			}
+		}
+
+		// 商家与账单字段
+		srv.Provider = strings.TrimSpace(req.Provider)
+		srv.BillingPrice = req.BillingPrice
+		if strings.TrimSpace(req.BillingCurrency) != "" {
+			srv.BillingCurrency = strings.ToUpper(strings.TrimSpace(req.BillingCurrency))
+		}
+		srv.BillingCycle = strings.TrimSpace(req.BillingCycle)
+		srv.BillingStartAt = req.BillingStartAt
+
+		if req.AutoCalcExpires || (req.ExpiresAt == nil && req.BillingStartAt != nil && req.BillingCycle != "") {
+			if calculated := model.CalculateNextDueDate(*req.BillingStartAt, req.BillingCycle, time.Now()); calculated != nil {
+				srv.ExpiresAt = calculated
+			} else {
+				srv.ExpiresAt = req.ExpiresAt
+			}
+		} else {
+			srv.ExpiresAt = req.ExpiresAt
 		}
 
 		if err := s.serverRepo.Update(srv); err != nil {

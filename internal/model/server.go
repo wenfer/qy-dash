@@ -49,6 +49,14 @@ type Server struct {
 	GeoResolvedAt *time.Time `json:"geo_resolved_at,omitempty"` // 上次成功解析时间（调度依据）
 	GeoResolvedIP string     `json:"geo_resolved_ip,omitempty"` // 上次解析所用的 IP；IP 变了才需重查
 
+	// ---- VPS 商家与账单续费 ----
+	Provider        string     `json:"provider"`                   // 商家/服务商（如 搬瓦工, RackNerd, Cloudflare 等）
+	BillingPrice    float64    `json:"billing_price"`              // 续费价格
+	BillingCurrency string     `json:"billing_currency"`           // 货币代码（如 USD, CNY, EUR 等，默认 USD）
+	BillingCycle    string     `json:"billing_cycle"`              // 账单周期（monthly, quarterly, semi_annually, annually, biennially, triennially, once）
+	BillingStartAt  *time.Time `json:"billing_start_at,omitempty"` // 计费起算日期/上次续费日
+	ExpiresAt       *time.Time `json:"expires_at,omitempty"`       // 到期时间
+
 	Status        ServerStatus `json:"status"`          // online / offline / unknown
 	PingLatencyMs int64        `json:"ping_latency_ms"` // Latency in ms (-1 if unreachable)
 	LastReportedAt *time.Time  `json:"last_reported_at,omitempty"` // 最后上报/心跳时间
@@ -180,4 +188,77 @@ func UpdateShareLinkNodeName(shareLink, newNodeName string) string {
 		return shareLink[:idx+1] + escapedName
 	}
 	return shareLink + "#" + escapedName
+}
+
+// CalculateNextDueDate 根据起始时间与账单周期，计算出下一个到期时间。
+// 若起始时间在过去，会自动按账单周期步进至大于或等于当前参考时间（now）。
+func CalculateNextDueDate(startAt time.Time, cycle string, now time.Time) *time.Time {
+	if startAt.IsZero() {
+		return nil
+	}
+	cycle = strings.ToLower(strings.TrimSpace(cycle))
+	if cycle == "" || cycle == "once" || cycle == "permanent" {
+		return nil
+	}
+
+	due := startAt
+	// 步进函数
+	step := func(t time.Time) time.Time {
+		switch cycle {
+		case "monthly":
+			return t.AddDate(0, 1, 0)
+		case "quarterly":
+			return t.AddDate(0, 3, 0)
+		case "semi_annually", "semiannually", "half_year":
+			return t.AddDate(0, 6, 0)
+		case "annually", "yearly":
+			return t.AddDate(1, 0, 0)
+		case "biennially", "2year", "two_years":
+			return t.AddDate(2, 0, 0)
+		case "triennially", "3year", "three_years":
+			return t.AddDate(3, 0, 0)
+		default:
+			return t.AddDate(1, 0, 0)
+		}
+	}
+
+	// 至少前进一个周期
+	due = step(due)
+
+	// 若前进一个周期后仍旧在过去，则持续步进至未来（下一次到期时间）
+	// 为防止恶意输入过于久远的日期导致死循环，设置最大步进上限
+	if !now.IsZero() && due.Before(now) {
+		for i := 0; i < 1000 && due.Before(now); i++ {
+			due = step(due)
+		}
+	}
+
+	return &due
+}
+
+// DaysUntilExpiry 计算距到期时间的剩余天数。
+// 返回值：
+// > 0: 剩余天数
+// == 0: 今日到期
+// < 0: 已逾期天数
+func DaysUntilExpiry(expiresAt *time.Time, now time.Time) (days int, hasExpiry bool) {
+	if expiresAt == nil || expiresAt.IsZero() {
+		return 0, false
+	}
+	loc := expiresAt.Location()
+	expDate := time.Date(expiresAt.Year(), expiresAt.Month(), expiresAt.Day(), 0, 0, 0, 0, loc)
+	nowDate := time.Date(now.In(loc).Year(), now.In(loc).Month(), now.In(loc).Day(), 0, 0, 0, 0, loc)
+
+	diffDays := int(expDate.Sub(nowDate).Hours() / 24)
+	return diffDays, true
+}
+
+// IsExpiringSoon 判定是否在提前提醒窗口期（7天内到期或已过期）
+func IsExpiringSoon(expiresAt *time.Time, now time.Time) (isExpiringSoon bool, days int) {
+	d, ok := DaysUntilExpiry(expiresAt, now)
+	if !ok {
+		return false, 0
+	}
+	// 7天内到期（包含今日到期与已逾期）
+	return d <= 7, d
 }

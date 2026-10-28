@@ -79,6 +79,12 @@ func migrateSchema(db *sql.DB) error {
 		nat_port_range TEXT,
 		detected_ipv4 TEXT,
 		detected_ipv6 TEXT,
+		provider TEXT DEFAULT '',
+		billing_price REAL DEFAULT 0,
+		billing_currency TEXT DEFAULT 'USD',
+		billing_cycle TEXT DEFAULT '',
+		billing_start_at DATETIME,
+		expires_at DATETIME,
 		status TEXT NOT NULL DEFAULT 'unknown',
 		ping_latency_ms INTEGER DEFAULT -1,
 		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -232,6 +238,9 @@ func migrateSchema(db *sql.DB) error {
 	if err := migrateGeoSchema(db); err != nil {
 		return err
 	}
+	if err := migrateBillingSchema(db); err != nil {
+		return err
+	}
 	return migrateNodeCountryPrefix(db)
 }
 
@@ -316,6 +325,42 @@ func migrateGeoSchema(db *sql.DB) error {
 
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("提交地理字段迁移事务失败: %w", err)
+	}
+	return nil
+}
+
+// ============================================================
+// VPS 商家与账单续费字段迁移
+// ============================================================
+
+var billingColumns = []struct{ name, ddl string }{
+	{"provider", "ALTER TABLE servers ADD COLUMN provider TEXT DEFAULT ''"},
+	{"billing_price", "ALTER TABLE servers ADD COLUMN billing_price REAL DEFAULT 0"},
+	{"billing_currency", "ALTER TABLE servers ADD COLUMN billing_currency TEXT DEFAULT 'USD'"},
+	{"billing_cycle", "ALTER TABLE servers ADD COLUMN billing_cycle TEXT DEFAULT ''"},
+	{"billing_start_at", "ALTER TABLE servers ADD COLUMN billing_start_at DATETIME"},
+	{"expires_at", "ALTER TABLE servers ADD COLUMN expires_at DATETIME"},
+}
+
+// migrateBillingSchema 为 servers 表补充商家与账单续费列。
+func migrateBillingSchema(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("开启账单字段迁移事务失败: %w", err)
+	}
+	defer tx.Rollback()
+
+	for _, col := range billingColumns {
+		if hasColumn(tx, "servers", col.name) {
+			continue
+		}
+		if _, err := tx.Exec(col.ddl); err != nil {
+			return fmt.Errorf("迁移 servers.%s 失败: %w", col.name, err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("提交账单字段迁移事务失败: %w", err)
 	}
 	return nil
 }

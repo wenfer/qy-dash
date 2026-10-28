@@ -42,6 +42,11 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
             <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0 tabular-nums">
               {onlineRate}% 在线
             </span>
+            {(overview?.expiring_servers ?? 0) > 0 && (
+              <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 shrink-0 tabular-nums">
+                · {overview?.expiring_servers} 台临期
+              </span>
+            )}
           </div>
         </div>
       </div>

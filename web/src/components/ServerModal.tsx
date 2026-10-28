@@ -1,8 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { Server, NetworkType, AgentInstallInfo } from '../types';
-import { X, Copy, Check, Terminal, Radio, AlertCircle } from 'lucide-react';
+import { X, Copy, Check, Terminal, Radio, AlertCircle, Calendar, DollarSign, Store, Sparkles, AlertTriangle } from 'lucide-react';
 import { apiFetch } from '../utils/api';
 import { formatDateTime, formatRelativeTime } from '../utils/format';
+import {
+  BILLING_CYCLES,
+  COMMON_CURRENCIES,
+  COMMON_PROVIDERS,
+  calculateNextDueDate,
+  getRenewalInfo,
+} from '../utils/billing';
 
 interface ServerModalProps {
   isOpen: boolean;
@@ -28,6 +35,13 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   const [name, setName] = useState('');
   const [networkType, setNetworkType] = useState<NetworkType>('ipv4_only');
   const [natPortRange, setNatPortRange] = useState('');
+  // VPS 商家与账单续费字段
+  const [provider, setProvider] = useState('');
+  const [billingPrice, setBillingPrice] = useState<string>('');
+  const [billingCurrency, setBillingCurrency] = useState('USD');
+  const [billingCycle, setBillingCycle] = useState('annually');
+  const [billingStartAt, setBillingStartAt] = useState('');
+  const [expiresAt, setExpiresAt] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -38,10 +52,26 @@ export const ServerModal: React.FC<ServerModalProps> = ({
       setName(initialServer.name);
       setNetworkType(initialServer.network_type);
       setNatPortRange(initialServer.nat_port_range || '');
+      setProvider(initialServer.provider || '');
+      setBillingPrice(
+        initialServer.billing_price !== undefined && initialServer.billing_price !== null
+          ? String(initialServer.billing_price)
+          : ''
+      );
+      setBillingCurrency(initialServer.billing_currency || 'USD');
+      setBillingCycle(initialServer.billing_cycle || 'annually');
+      setBillingStartAt(initialServer.billing_start_at ? initialServer.billing_start_at.slice(0, 10) : '');
+      setExpiresAt(initialServer.expires_at ? initialServer.expires_at.slice(0, 10) : '');
     } else {
       setName('');
       setNetworkType('ipv4_only');
       setNatPortRange('');
+      setProvider('');
+      setBillingPrice('');
+      setBillingCurrency('USD');
+      setBillingCycle('annually');
+      setBillingStartAt('');
+      setExpiresAt('');
       setCustomNodeName('');
 
       // Fetch Agent Install Info
@@ -88,6 +118,22 @@ export const ServerModal: React.FC<ServerModalProps> = ({
     setTimeout(() => setCopiedType(null), 2500);
   };
 
+  const handleAutoCalculateExpires = () => {
+    if (!billingStartAt) {
+      setErrorMsg('请先选择计费起始日期再进行自动推算');
+      return;
+    }
+    const calculated = calculateNextDueDate(billingStartAt, billingCycle);
+    if (calculated) {
+      setExpiresAt(calculated);
+      setErrorMsg('');
+    } else {
+      setErrorMsg('无法根据当前周期推算到期时间');
+    }
+  };
+
+  const renewalInfo = expiresAt ? getRenewalInfo(expiresAt) : null;
+
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!initialServer) return;
@@ -109,6 +155,12 @@ export const ServerModal: React.FC<ServerModalProps> = ({
         name: name.trim(),
         network_type: networkType,
         nat_port_range: natPortRange.trim(),
+        provider: provider.trim(),
+        billing_price: billingPrice.trim() ? parseFloat(billingPrice) : 0,
+        billing_currency: billingCurrency.trim().toUpperCase(),
+        billing_cycle: billingCycle,
+        billing_start_at: billingStartAt ? `${billingStartAt}T00:00:00Z` : null,
+        expires_at: expiresAt ? `${expiresAt}T00:00:00Z` : null,
       };
 
       const res = await apiFetch(`/api/v1/servers/${initialServer.id}`, {
@@ -133,7 +185,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-xl w-full p-6 relative overflow-hidden shadow-lg">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-xl w-full max-h-[92vh] flex flex-col p-6 relative overflow-hidden shadow-lg">
         {/* Header */}
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center space-x-2.5">
@@ -298,7 +350,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
           </div>
         ) : (
           /* 2. 编辑模式：仅修改名称与网络配置 */
-          <form onSubmit={handleEditSubmit} className="space-y-3.5 text-xs">
+          <form onSubmit={handleEditSubmit} className="space-y-3.5 text-xs overflow-y-auto pr-1">
             <div>
               <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">服务器别名</label>
               <input
@@ -366,6 +418,174 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 </p>
               </div>
             )}
+
+            {/* VPS 商家与账单续费管理 */}
+            <div className="bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-3">
+              <div className="flex items-center justify-between pb-1 border-b border-slate-200/80 dark:border-slate-800/60">
+                <div className="flex items-center space-x-1.5 font-semibold text-slate-800 dark:text-slate-200">
+                  <Store size={14} className="text-sky-500 dark:text-sky-400" />
+                  <span>VPS 商家与账单续费</span>
+                </div>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                  到期前 7 天自动亮起预警提醒
+                </span>
+              </div>
+
+              {/* 商家 Provider */}
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                  服务商 / 商家名称
+                </label>
+                <input
+                  type="text"
+                  list="vps-provider-list"
+                  placeholder="如: 搬瓦工 BandwagonHost, RackNerd, DMIT..."
+                  value={provider}
+                  onChange={(e) => setProvider(e.target.value)}
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+                />
+                <datalist id="vps-provider-list">
+                  {COMMON_PROVIDERS.map((p) => (
+                    <option key={p} value={p} />
+                  ))}
+                </datalist>
+              </div>
+
+              {/* 价格与币种 & 账单周期 */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                    续费价格与币种
+                  </label>
+                  <div className="flex rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900 focus-within:border-sky-500">
+                    <select
+                      value={billingCurrency}
+                      onChange={(e) => setBillingCurrency(e.target.value)}
+                      className="bg-slate-100 dark:bg-slate-800 px-2 py-1.5 text-slate-700 dark:text-slate-300 border-r border-slate-200 dark:border-slate-800 font-medium text-xs focus:outline-none"
+                    >
+                      {COMMON_CURRENCIES.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.code} ({c.symbol})
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      placeholder="0.00"
+                      value={billingPrice}
+                      onChange={(e) => setBillingPrice(e.target.value)}
+                      className="w-full bg-transparent px-2.5 py-1.5 text-slate-900 dark:text-white font-mono text-xs focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                    账单周期
+                  </label>
+                  <select
+                    value={billingCycle}
+                    onChange={(e) => {
+                      const nextCycle = e.target.value;
+                      setBillingCycle(nextCycle);
+                      if (billingStartAt && nextCycle !== 'once') {
+                        const nextDue = calculateNextDueDate(billingStartAt, nextCycle);
+                        if (nextDue) setExpiresAt(nextDue);
+                      }
+                    }}
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+                  >
+                    {BILLING_CYCLES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* 起算日期 & 到期时间 */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                    计费起算 / 上次续费日
+                  </label>
+                  <input
+                    type="date"
+                    value={billingStartAt}
+                    onChange={(e) => {
+                      const nextStart = e.target.value;
+                      setBillingStartAt(nextStart);
+                      if (nextStart && billingCycle && billingCycle !== 'once') {
+                        const nextDue = calculateNextDueDate(nextStart, billingCycle);
+                        if (nextDue) setExpiresAt(nextDue);
+                      }
+                    }}
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-slate-700 dark:text-slate-300 font-medium">
+                      到期时间 (下次续费)
+                    </label>
+                    {billingStartAt && billingCycle !== 'once' && (
+                      <button
+                        type="button"
+                        onClick={handleAutoCalculateExpires}
+                        className="text-[11px] text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-0.5 cursor-pointer"
+                        title="按起算日期与周期自动顺推计算"
+                      >
+                        <Sparkles size={11} />
+                        <span>自动顺推</span>
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="date"
+                    value={expiresAt}
+                    onChange={(e) => setExpiresAt(e.target.value)}
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+              </div>
+
+              {/* 续费状态实时预览反馈 */}
+              {renewalInfo && renewalInfo.hasExpiry && (
+                <div
+                  className={`p-2.5 rounded-lg border text-xs flex items-center justify-between ${
+                    renewalInfo.status === 'expired'
+                      ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-900/60'
+                      : renewalInfo.isWarning
+                      ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/60'
+                      : 'bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/40'
+                  }`}
+                >
+                  <div className="flex items-center space-x-1.5">
+                    {renewalInfo.isWarning ? (
+                      <AlertTriangle size={13} className="shrink-0 text-amber-600 dark:text-amber-400" />
+                    ) : (
+                      <Calendar size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    )}
+                    <span>
+                      {renewalInfo.status === 'expired' && <strong>已逾期：</strong>}
+                      {renewalInfo.status === 'today' && <strong>续费提醒：</strong>}
+                      {renewalInfo.status === 'warning' && <strong>提前7天预警生效：</strong>}
+                      {renewalInfo.status === 'normal' && <span>续费状态正常：</span>}
+                      {renewalInfo.badgeText} ({renewalInfo.dateFormatted})
+                    </span>
+                  </div>
+                  {renewalInfo.isWarning && (
+                    <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-200/60 dark:bg-amber-800/50">
+                      需续费
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
 
             <div className="flex justify-end space-x-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
               <button

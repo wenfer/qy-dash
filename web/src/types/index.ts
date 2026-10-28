@@ -17,6 +17,13 @@ export interface Server {
   country_name?: string;
   geo_resolved_at?: string;
   geo_resolved_ip?: string;
+  // VPS 商家与账单续费
+  provider?: string;            // 商家/服务商 (如 搬瓦工, RackNerd 等)
+  billing_price?: number;       // 续费价格
+  billing_currency?: string;    // 货币代码 (USD, CNY, EUR 等，默认 USD)
+  billing_cycle?: string;       // 账单周期 (monthly, quarterly, semi_annually, annually 等)
+  billing_start_at?: string;    // 计费起算日期 (YYYY-MM-DD 或 ISO 字符串)
+  expires_at?: string;          // 到期时间 (YYYY-MM-DD 或 ISO 字符串)
   has_credential?: boolean;
   status: 'online' | 'offline' | 'unknown' | 'unreachable';
   ping_latency_ms: number;
@@ -103,6 +110,8 @@ export interface GlobalOverview {
   total_download_speed: number;
   total_sent: number;
   total_recv: number;
+  expiring_servers?: number;    // 7天内即将到期服务器数量
+  expired_servers?: number;     // 已过期服务器数量
   timestamp: number;
 }
 

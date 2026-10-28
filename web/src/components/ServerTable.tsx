@@ -26,7 +26,9 @@ import {
   Copy,
   Check,
   WifiOff,
+  AlertTriangle,
 } from 'lucide-react';
+import { formatPrice, getRenewalInfo } from '../utils/billing';
 
 interface ServerTableProps {
   items: ServerWithStats[];
@@ -65,6 +67,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
           <thead className="bg-slate-100/90 dark:bg-slate-950/80 border-b border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-semibold">
             <tr>
               <th className="py-2.5 px-3">节点</th>
+              <th className="py-2.5 px-3">商家 / 续费到期</th>
               <th className="py-2.5 px-3">主机地址</th>
               <th className="py-2.5 px-3">系统</th>
               <th className="py-2.5 px-3">状态 / 延迟</th>
@@ -88,6 +91,8 @@ export const ServerTable: React.FC<ServerTableProps> = ({
               const osFull = `${stats?.os || 'Linux'} (${stats?.arch || '-'})`;
               const ips = getServerIPs(s);
               const canUpgrade = isAgentUpgradable(APP_VERSION, stats?.agent_version);
+              const renewal = getRenewalInfo(s.expires_at);
+              const priceLabel = formatPrice(s.billing_price, s.billing_currency, s.billing_cycle);
 
               return (
                 <tr
@@ -146,6 +151,48 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         )}
                       </span>
                     </div>
+                  </td>
+
+                  {/* 商家与续费到期 */}
+                  <td className="py-2 px-3">
+                    {s.provider || priceLabel || renewal.hasExpiry ? (
+                      <div className="flex flex-col space-y-0.5">
+                        <div className="flex items-center space-x-1.5">
+                          <span
+                            className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[110px]"
+                            title={s.provider || '未注明'}
+                          >
+                            {s.provider || 'VPS'}
+                          </span>
+                          {priceLabel && (
+                            <span className="text-[10px] text-slate-500 font-mono font-medium shrink-0">
+                              {priceLabel}
+                            </span>
+                          )}
+                        </div>
+                        {renewal.hasExpiry && (
+                          <div className="flex items-center space-x-1">
+                            {renewal.isWarning && (
+                              <AlertTriangle size={10} className="text-amber-500 animate-pulse shrink-0" />
+                            )}
+                            <span
+                              className={`text-[10px] font-mono font-medium ${
+                                renewal.status === 'expired'
+                                  ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                                  : renewal.isWarning
+                                  ? 'text-amber-600 dark:text-amber-400 font-semibold'
+                                  : 'text-slate-500 dark:text-slate-400'
+                              }`}
+                              title={`到期时间: ${renewal.dateFormatted}`}
+                            >
+                              {renewal.badgeText}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-slate-400 dark:text-slate-600 text-[11px]">—</span>
+                    )}
                   </td>
 
                   <td className="py-2 px-3 font-mono text-slate-700 dark:text-slate-300">

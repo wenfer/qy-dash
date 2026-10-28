@@ -61,5 +61,7 @@ type GlobalOverview struct {
 	TotalDownSpeed   uint64 `json:"total_download_speed"` // Total current download B/s
 	TotalSent        uint64 `json:"total_sent"`           // Total cumulative bytes sent
 	TotalRecv        uint64 `json:"total_recv"`           // Total cumulative bytes recv
+	ExpiringServers  int    `json:"expiring_servers"`     // 7天内即将到期服务器数量
+	ExpiredServers   int    `json:"expired_servers"`      // 已过期服务器数量
 	Timestamp        int64  `json:"timestamp"`
 }
