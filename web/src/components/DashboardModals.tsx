@@ -187,7 +187,6 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         onClose={modals.closeDrawer}
         item={getFreshServer(modals.drawerItem)}
         onRefresh={fetchAllData}
-        onOpenTTY={modals.openTerminalModal}
         onCheckIPQuality={modals.openIpQualityModal}
         onTestRoute={modals.openRouteTestModal}
         onCheckPortConnectivity={modals.openPortCheckModal}
