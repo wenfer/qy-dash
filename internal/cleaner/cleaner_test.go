@@ -2,6 +2,7 @@ package cleaner
 
 import (
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -67,5 +68,29 @@ func TestExecCleanup(t *testing.T) {
 
 	if res.FreedBytes != 400000 {
 		t.Fatalf("expected FreedBytes 400000, got %d", res.FreedBytes)
+	}
+}
+
+// TestDiskCleanupScriptCoversVarLog guards the /var/log coverage of the cleanup script:
+// it must generically truncate any oversized log (not a fixed whitelist), skip the
+// systemd journal binary store (managed by journalctl vacuum), and handle Docker json logs.
+func TestDiskCleanupScriptCoversVarLog(t *testing.T) {
+	script := DiskCleanupScript
+	cases := []struct {
+		name string
+		frag string
+		want bool
+	}{
+		{"generic var/log scan (top-level and one level deep)", "for f in /var/log/* /var/log/*/*; do", true},
+		{"journal binary store excluded", "/var/log/journal/*) continue", true},
+		{"docker container json log truncation", "/var/lib/docker/containers/*/*-json.log", true},
+		{"dangling docker images pruned", "docker image prune -f", true},
+		{"journal vacuum retained", "journalctl --vacuum-size", true},
+		{"rotated archive deletion retained", "find /var/log -type f", true},
+	}
+	for _, c := range cases {
+		if got := strings.Contains(script, c.frag); got != c.want {
+			t.Errorf("script %s: contains(%q) = %v, want %v", c.name, c.frag, got, c.want)
+		}
 	}
 }

@@ -73,19 +73,42 @@ fi
 # 4. Clean compressed and rotated log archives in /var/log
 find /var/log -type f \( -name "*.gz" -o -name "*.[0-9]" -o -name "*.old" -o -name "*.xz" -o -name "*.1" \) -delete 2>/dev/null || true
 
-# 5. Truncate oversized brute-force auth & service logs (>10MB) heavily targeted on NAT VPS
-for f in /var/log/btmp /var/log/wtmp /var/log/lastlog /var/log/syslog /var/log/messages /var/log/auth.log /var/log/daemon.log /var/log/mail.log /var/log/xray.log /var/log/qy-agent.log; do
-    if [ -f "$f" ]; then
-        sz=$(wc -c < "$f" 2>/dev/null || echo 0)
-        if [ "$sz" -gt 10485760 ] 2>/dev/null; then
-            if command -v truncate >/dev/null 2>&1; then
-                truncate -s 1M "$f" 2>/dev/null || true
-            else
-                tail -n 2000 "$f" > "${f}.tmp" 2>/dev/null && mv "${f}.tmp" "$f" 2>/dev/null || true
-            fi
+# 5. Truncate oversized active logs (all top-level and one-level-deep files in /var/log
+#    larger than 10MB: syslog, auth.log, secure, kern.log, maillog, btmp, nginx, audit, etc.)
+#    systemd journal binaries are excluded -- they are managed by journalctl vacuum above,
+#    truncating them corrupts the journal store.
+for f in /var/log/* /var/log/*/*; do
+    case "$f" in
+        /var/log/journal/*) continue ;;
+        /var/log/journal) continue ;;
+    esac
+    [ -f "$f" ] || continue
+    sz=$(wc -c < "$f" 2>/dev/null || echo 0)
+    if [ "$sz" -gt 10485760 ] 2>/dev/null; then
+        if command -v truncate >/dev/null 2>&1; then
+            truncate -s 1M "$f" 2>/dev/null || true
+        else
+            tail -n 2000 "$f" > "${f}.tmp" 2>/dev/null && mv "${f}.tmp" "$f" 2>/dev/null || true
         fi
     fi
 done
+
+# 5b. Docker: truncate oversized container json logs (grow unbounded without a log driver)
+#     and drop dangling images. Never touches running containers or tagged images.
+for f in /var/lib/docker/containers/*/*-json.log; do
+    [ -f "$f" ] || continue
+    sz=$(wc -c < "$f" 2>/dev/null || echo 0)
+    if [ "$sz" -gt 10485760 ] 2>/dev/null; then
+        if command -v truncate >/dev/null 2>&1; then
+            truncate -s 1M "$f" 2>/dev/null || true
+        else
+            : > "$f" 2>/dev/null || true
+        fi
+    fi
+done
+if command -v docker >/dev/null 2>&1; then
+    docker image prune -f >/dev/null 2>&1 || true
+fi
 
 # 6. Clean temporary files older than 2 days in /tmp and /var/tmp
 find /tmp -type f -mtime +2 -delete 2>/dev/null || true
