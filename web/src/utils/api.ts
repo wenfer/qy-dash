@@ -210,6 +210,35 @@ export const setServerLocationShield = (
   return requestPostJson(`/api/v1/servers/${serverId}/location-shield`, { action }, '配置防送中熔断规则失败');
 };
 
+export interface ServerNic {
+  name: string;
+  state: 'up' | 'down';
+}
+
+export interface ServerNicsResponse {
+  server_id: string;
+  nics: ServerNic[];
+}
+
+export interface ServerNicToggleResult {
+  server_id: string;
+  iface: string;
+  state: 'up' | 'down';
+  message: string;
+}
+
+export const getServerNics = (serverId: string): Promise<ServerNicsResponse> => {
+  return requestJson(`/api/v1/servers/${serverId}/nics`, undefined, '获取网卡列表失败');
+};
+
+export const setServerNicState = (
+  serverId: string,
+  iface: string,
+  action: 'down' | 'up'
+): Promise<ServerNicToggleResult> => {
+  return requestPostJson(`/api/v1/servers/${serverId}/nics`, { iface, action }, '切换网卡状态失败');
+};
+
 export interface SongzhongInjectResult {
   success: boolean;
   server_id: string;

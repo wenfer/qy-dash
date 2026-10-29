@@ -125,6 +125,12 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Route: GET & POST /api/v1/servers/:id/nics
+	if len(parts) >= 2 && parts[1] == "nics" {
+		s.handleServerNics(w, r, serverID)
+		return
+	}
+
 	// Route: /api/v1/servers/:id/xray/*
 	if len(parts) >= 2 && parts[1] == "xray" {
 		if len(parts) >= 3 {

@@ -101,6 +101,33 @@ IP_API_RAW={"status":"success","country":"United States","countryCode":"US","reg
 	}
 }
 
+// YouTube 区域缺失时，结论不得声称"YouTube 识别正常"。
+func TestParseOutputMissingYouTubeRegionReason(t *testing.T) {
+	tester := NewIPQualityTester()
+	server := &model.Server{ID: "srv-4", Name: "JP-Node", Host: "198.51.100.5"}
+
+	stdout := `===BEGIN_RESULT===
+DEFAULT_STACK=ipv4
+V4_IP=198.51.100.5
+V4_LOC=JP
+V4_YT_GL=
+V4_YT_NOT_AVAIL=0
+IP_API_RAW={"status":"success","country":"Japan","countryCode":"JP","query":"198.51.100.5","hosting":true}
+===END_RESULT===
+`
+
+	res := tester.parseOutput(stdout, server)
+	if res.IPv4IsSongzhong {
+		t.Fatalf("expected IPv4IsSongzhong=false")
+	}
+	if !strings.Contains(res.IPv4SongzhongReason, "未获取") {
+		t.Fatalf("YouTube 缺失时结论应注明未获取, got: %s", res.IPv4SongzhongReason)
+	}
+	if strings.Contains(res.IPv4SongzhongReason, "识别正常") {
+		t.Fatalf("YouTube 缺失时不得声称识别正常, got: %s", res.IPv4SongzhongReason)
+	}
+}
+
 func TestRunTestWithRunner(t *testing.T) {
 	tester := NewIPQualityTester()
 	server := &model.Server{

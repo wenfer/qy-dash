@@ -57,9 +57,10 @@ case "$DEF_IP" in
     *)   DEFAULT_STACK="ipv4" ;;
 esac
 
-# 解析本地网卡
-LOCAL_IFACES=$(ip -o link show 2>/dev/null | awk -F': ' '{print $2}' | grep -v '^lo$' | tr '\n' ',' | sed 's/,$//')
-[ -z "$LOCAL_IFACES" ] && LOCAL_IFACES=$(ifconfig 2>/dev/null | grep '^[a-zA-Z0-9]' | awk '{print $1}' | tr -d ':' | grep -v '^lo' | tr '\n' ',' | sed 's/,$//')
+# 解析本地网卡（仅保留真实出口可达的物理/上行网卡；
+# docker 网桥、veth、libvirt 等虚拟接口不可能是公网出口，列出只会误导）
+LOCAL_IFACES=$(ip -o link show 2>/dev/null | awk -F': ' '{print $2}' | grep -vE '^(lo|docker[0-9]*|br-[0-9a-f]+|veth.*|virbr[0-9]*|vnet[0-9]*|podman[0-9]*|cni.*|cali.*|flannel.*|kube-ipvs.*|lxdbr[0-9]*|dummy.*)$' | tr '\n' ',' | sed 's/,$//')
+[ -z "$LOCAL_IFACES" ] && LOCAL_IFACES=$(ifconfig 2>/dev/null | grep '^[a-zA-Z0-9]' | awk '{print $1}' | tr -d ':' | grep -vE '^(lo|docker[0-9]*|br-[0-9a-f]+|veth.*|virbr[0-9]*|vnet[0-9]*|podman[0-9]*)' | tr '\n' ',' | sed 's/,$//')
 
 # 解析 IPv4
 CF_TRACE_V4=$(cat "$TMPDIR/cf_trace_v4" 2>/dev/null)
@@ -371,7 +372,12 @@ func (t *IPQualityTester) parseOutput(stdout string, server *model.Server) *mode
 			res.IPv4GoogleRegion = "CN"
 		} else {
 			v4Songzhong = false
-			v4Reason = fmt.Sprintf("IPv4 出口未送中，Google 与 YouTube 识别正常 (%s)", v4Region)
+			if v4YtGL != "" {
+				v4Reason = fmt.Sprintf("IPv4 出口未送中，Google 与 YouTube 识别正常 (%s)", v4Region)
+			} else {
+				// YouTube 区域未获取时不可断言"识别正常"，如实说明数据缺失
+				v4Reason = fmt.Sprintf("IPv4 出口未送中（Google 识别: %s；YouTube 区域未获取，不参与判定）", v4Region)
+			}
 		}
 	} else {
 		v4Reason = "未检测到公网 IPv4 出口"
@@ -413,7 +419,12 @@ func (t *IPQualityTester) parseOutput(stdout string, server *model.Server) *mode
 			res.IPv6GoogleRegion = "CN"
 		} else {
 			v6Songzhong = false
-			v6Reason = fmt.Sprintf("IPv6 出口未送中，Google 与 YouTube 识别正常 (%s)", v6Region)
+			if v6YtGL != "" {
+				v6Reason = fmt.Sprintf("IPv6 出口未送中，Google 与 YouTube 识别正常 (%s)", v6Region)
+			} else {
+				// YouTube 区域未获取时不可断言"识别正常"，如实说明数据缺失
+				v6Reason = fmt.Sprintf("IPv6 出口未送中（Google 识别: %s；YouTube 区域未获取，不参与判定）", v6Region)
+			}
 		}
 	} else {
 		v6Reason = "未检测到公网 IPv6 出口或网络未分配 IPv6"

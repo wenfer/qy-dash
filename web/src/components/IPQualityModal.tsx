@@ -18,8 +18,8 @@ import {
   Network,
 } from 'lucide-react';
 import { ServerWithStats, IPQualityResult } from '../types';
-import { getServerIPQuality, runServerIPQualityTest, getServerLocationShield, setServerLocationShield, runSongzhongInject } from '../utils/api';
-import type { LocationShieldStatus } from '../utils/api';
+import { getServerIPQuality, runServerIPQualityTest, getServerLocationShield, setServerLocationShield, runSongzhongInject, getServerNics, setServerNicState } from '../utils/api';
+import type { LocationShieldStatus, ServerNic } from '../utils/api';
 import { flagOf } from '../utils/geo';
 
 interface IPQualityModalProps {
@@ -39,6 +39,10 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
   const [shieldBusy, setShieldBusy] = useState(false);
   const [shieldStatus, setShieldStatus] = useState<LocationShieldStatus | null>(null);
   const [shieldStatusLoading, setShieldStatusLoading] = useState(false);
+  const [nics, setNics] = useState<ServerNic[] | null>(null);
+  const [nicsLoading, setNicsLoading] = useState(false);
+  const [nicBusy, setNicBusy] = useState<string | null>(null);
+  const [nicFeedback, setNicFeedback] = useState<string | null>(null);
   const [injectBusy, setInjectBusy] = useState(false);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const activeServerIdRef = useRef<string | null>(null);
@@ -49,6 +53,8 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
       setError(null);
       setActionFeedback(null);
       setShieldStatus(null);
+      setNics(null);
+      setNicFeedback(null);
       activeServerIdRef.current = null;
       return;
     }
@@ -59,8 +65,11 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
       setError(null);
       setActionFeedback(null);
       setShieldStatus(null);
+      setNics(null);
+      setNicFeedback(null);
       loadExistingOrRun(serverItem.server.id);
       fetchShieldStatus(serverItem.server.id);
+      fetchNics(serverItem.server.id);
     }
   }, [isOpen, serverItem]);
 
@@ -79,6 +88,50 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
       if (activeServerIdRef.current === serverId) {
         setShieldStatusLoading(false);
       }
+    }
+  };
+
+  // 网卡列表同样依赖主机执行通道，后台静默加载（已过滤 docker 网桥等虚拟接口）
+  const fetchNics = async (serverId: string) => {
+    setNicsLoading(true);
+    try {
+      const data = await getServerNics(serverId);
+      if (activeServerIdRef.current === serverId) {
+        setNics(data.nics || []);
+      }
+    } catch {
+      if (activeServerIdRef.current === serverId) {
+        setNics([]);
+      }
+    } finally {
+      if (activeServerIdRef.current === serverId) {
+        setNicsLoading(false);
+      }
+    }
+  };
+
+  const handleToggleNic = async (nic: ServerNic) => {
+    if (!serverItem || nicBusy) return;
+    const action = nic.state === 'up' ? 'down' : 'up';
+    if (action === 'down' && !window.confirm(
+      `确认禁用网卡 ${nic.name}？\n\n` +
+      '禁用后该网卡上的出口 IP（如被送中的 IPv6）将不可达。\n' +
+      '⚠️ 若主机当前连接正好经过该网卡，可能导致面板失联，届时需通过主机商 VNC/控制台恢复。'
+    )) {
+      return;
+    }
+    setNicBusy(nic.name);
+    setNicFeedback(null);
+    try {
+      const res = await setServerNicState(serverItem.server.id, nic.name, action);
+      if (activeServerIdRef.current === serverItem.server.id) {
+        setNics(prev => prev ? prev.map(n => n.name === nic.name ? { ...n, state: res.state } : n) : prev);
+        setNicFeedback(res.message);
+      }
+    } catch (err: any) {
+      setNicFeedback(err.message || '切换网卡状态失败');
+    } finally {
+      setNicBusy(null);
     }
   };
 
@@ -347,13 +400,14 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                       <div className="flex justify-between">
                         <span className="text-slate-500 dark:text-slate-400">Google 识别:</span>
                         <span className="font-mono text-slate-700 dark:text-slate-300">
-                          {result.ipv4_google_region || result.google_region || '未知'}
+                          {result.ipv4_google_region || '未获取'}
                         </span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-slate-500 dark:text-slate-400">YouTube 地区:</span>
                         <span className="font-mono text-slate-700 dark:text-slate-300">
-                          {result.ipv4_youtube_region || result.youtube_region || '未知'}
+                          {/* 不回退到综合 youtube_region：那是另一栈（或综合判定）的结果，混用会造成"表格与结论矛盾" */}
+                          {result.ipv4_youtube_region || '未获取'}
                         </span>
                       </div>
                     </div>
@@ -410,6 +464,66 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                       </p>
                     )}
                   </div>
+                </div>
+
+                {/* 网卡管理：禁用指定网卡可从源头屏蔽对应出口（如被送中的 IPv6） */}
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center space-x-1.5">
+                      <ServerIcon size={13} className="text-sky-500 dark:text-sky-400" />
+                      <span>网卡管理</span>
+                    </span>
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500 text-right">
+                      禁用指定网卡可屏蔽其出口 IP（docker 网桥等虚拟接口已隐藏）
+                    </span>
+                  </div>
+                  {nicsLoading && (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center space-x-1.5">
+                      <RotateCw size={11} className="animate-spin" />
+                      <span>正在读取主机网卡列表...</span>
+                    </p>
+                  )}
+                  {!nicsLoading && nics && nics.length === 0 && (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      未获取到网卡列表（主机离线或缺少执行通道）
+                    </p>
+                  )}
+                  {!nicsLoading && nics && nics.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {nics.map(nic => (
+                        <div
+                          key={nic.name}
+                          className="flex items-center gap-2 pl-2.5 pr-1.5 py-1 rounded-md bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800/60 shadow-sm"
+                        >
+                          <span
+                            className={`inline-block w-1.5 h-1.5 rounded-full ${nic.state === 'up' ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-slate-300 dark:bg-slate-600'}`}
+                          />
+                          <span className="font-mono text-[11px] font-medium text-slate-800 dark:text-slate-200">
+                            {nic.name}
+                          </span>
+                          <span className={`text-[10px] ${nic.state === 'up' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>
+                            {nic.state === 'up' ? '启用中' : '已禁用'}
+                          </span>
+                          <button
+                            onClick={() => handleToggleNic(nic)}
+                            disabled={nicBusy !== null}
+                            className={`px-2 py-0.5 rounded text-[10px] font-medium border transition cursor-pointer disabled:opacity-50 ${
+                              nic.state === 'up'
+                                ? 'bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-300 border-rose-200 dark:border-slate-700'
+                                : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                            }`}
+                          >
+                            {nicBusy === nic.name ? '处理中...' : nic.state === 'up' ? '禁用' : '启用'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {nicFeedback && (
+                    <div className="text-[11px] text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1.5 leading-relaxed">
+                      {nicFeedback}
+                    </div>
+                  )}
                 </div>
               </div>
 
