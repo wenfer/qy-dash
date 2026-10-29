@@ -37,7 +37,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: 20
+          # Keep in sync with the local dev Node (v22); Node 20 is EOL since 2026-04
+          node-version: 22
           cache: 'npm'
           cache-dependency-path: web/package-lock.json
 
