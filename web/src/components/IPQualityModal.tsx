@@ -18,7 +18,8 @@ import {
   Network,
 } from 'lucide-react';
 import { ServerWithStats, IPQualityResult } from '../types';
-import { getServerIPQuality, runServerIPQualityTest, setServerLocationShield, runSongzhongInject } from '../utils/api';
+import { getServerIPQuality, runServerIPQualityTest, getServerLocationShield, setServerLocationShield, runSongzhongInject } from '../utils/api';
+import type { LocationShieldStatus } from '../utils/api';
 import { flagOf } from '../utils/geo';
 
 interface IPQualityModalProps {
@@ -36,6 +37,8 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
   const [result, setResult] = useState<IPQualityResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [shieldBusy, setShieldBusy] = useState(false);
+  const [shieldStatus, setShieldStatus] = useState<LocationShieldStatus | null>(null);
+  const [shieldStatusLoading, setShieldStatusLoading] = useState(false);
   const [injectBusy, setInjectBusy] = useState(false);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const activeServerIdRef = useRef<string | null>(null);
@@ -45,6 +48,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
       setResult(null);
       setError(null);
       setActionFeedback(null);
+      setShieldStatus(null);
       activeServerIdRef.current = null;
       return;
     }
@@ -54,9 +58,29 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
       activeServerIdRef.current = serverItem.server.id;
       setError(null);
       setActionFeedback(null);
+      setShieldStatus(null);
       loadExistingOrRun(serverItem.server.id);
+      fetchShieldStatus(serverItem.server.id);
     }
   }, [isOpen, serverItem]);
+
+  // 熔断状态需要通过 SSH/Agent 通道在主机上实时检查 iptables，可能较慢，故后台静默加载
+  const fetchShieldStatus = async (serverId: string) => {
+    setShieldStatusLoading(true);
+    try {
+      const status = await getServerLocationShield(serverId);
+      // 慢查询返回时可能已切换服务器，仅回填当前正在查看的服务器
+      if (activeServerIdRef.current === serverId) {
+        setShieldStatus(status);
+      }
+    } catch {
+      // 主机离线或无执行通道时静默失败，不阻塞检测结果展示
+    } finally {
+      if (activeServerIdRef.current === serverId) {
+        setShieldStatusLoading(false);
+      }
+    }
+  };
 
   const loadExistingOrRun = async (serverId: string) => {
     setLoading(true);
@@ -93,13 +117,15 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
 
   const handleTriggerShield = async () => {
     if (!serverItem || shieldBusy) return;
+    const targetAction = shieldStatus?.enabled ? 'disable' : 'enable';
     setShieldBusy(true);
     setActionFeedback(null);
     try {
-      const res = await setServerLocationShield(serverItem.server.id, 'enable');
-      setActionFeedback(`已开启防送中定位熔断：${res.message}`);
+      const res = await setServerLocationShield(serverItem.server.id, targetAction);
+      setShieldStatus(res);
+      setActionFeedback(res.message);
     } catch (err: any) {
-      setActionFeedback(`开启定位熔断失败: ${err.message}`);
+      setActionFeedback(`${targetAction === 'enable' ? '开启' : '关闭'}定位熔断失败: ${err.message}`);
     } finally {
       setShieldBusy(false);
     }
@@ -180,9 +206,25 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                     <span className={`font-semibold text-sm ${result.is_songzhong ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
                       {result.is_songzhong ? '该 IP 已被 Google 判定送中' : '未被送中 (正常)'}
                     </span>
-                    <span className="text-[11px] font-mono px-2 py-0.5 rounded-md font-medium border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
-                      Google 定位: {result.google_region || '未知'}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {shieldStatusLoading && !shieldStatus && (
+                        <span className="text-[10px] px-2 py-0.5 rounded-md border bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700">
+                          熔断查询中...
+                        </span>
+                      )}
+                      {shieldStatus && (
+                        <span className={`text-[10px] px-2 py-0.5 rounded-md font-medium border bg-slate-100 dark:bg-slate-800 ${
+                          shieldStatus.enabled
+                            ? 'text-emerald-600 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
+                            : 'text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                        }`}>
+                          {shieldStatus.enabled ? '定位熔断·保护中' : shieldStatus.supported ? '定位熔断·未开启' : '定位熔断·环境不支持'}
+                        </span>
+                      )}
+                      <span className="text-[11px] font-mono px-2 py-0.5 rounded-md font-medium border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
+                        Google 定位: {result.google_region || '未知'}
+                      </span>
+                    </div>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                     {result.songzhong_reason}
@@ -193,10 +235,18 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                       <button
                         onClick={handleTriggerShield}
                         disabled={shieldBusy}
-                        className="px-2.5 py-1 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-emerald-700 dark:text-emerald-300 border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-sm"
+                        className={`px-2.5 py-1 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-sm border border-slate-200 dark:border-slate-700/80 ${
+                          shieldStatus?.enabled
+                            ? 'text-rose-700 dark:text-rose-300'
+                            : 'text-emerald-700 dark:text-emerald-300'
+                        }`}
                       >
-                        <ShieldAlert size={12} className="text-emerald-500 dark:text-emerald-400" />
-                        <span>{shieldBusy ? '正在开启...' : '开启定位熔断保护'}</span>
+                        <ShieldAlert size={12} className={shieldStatus?.enabled ? 'text-rose-500 dark:text-rose-400' : 'text-emerald-500 dark:text-emerald-400'} />
+                        <span>
+                          {shieldBusy
+                            ? (shieldStatus?.enabled ? '正在关闭...' : '正在开启...')
+                            : shieldStatus?.enabled ? '关闭定位熔断' : '开启定位熔断保护'}
+                        </span>
                       </button>
                       <button
                         onClick={handleRunInject}
