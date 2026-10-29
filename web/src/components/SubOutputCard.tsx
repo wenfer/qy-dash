@@ -122,16 +122,16 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 shadow-sm">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 shadow-xs">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{output.name}</span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
+            <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
               {FORMAT_LABELS[output.format] || output.format}
             </span>
             {!output.enabled && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-medium shrink-0">
+              <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-medium shrink-0">
                 已停用
               </span>
             )}
@@ -144,7 +144,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
               {sourceIssues && (
                 <span
                   title={sourceIssues.text}
-                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium border ${
+                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm text-[10px] font-medium border ${
                     sourceIssues.type === 'error'
                       ? 'text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border-rose-200 dark:border-rose-900/40'
                       : 'text-amber-600 dark:text-amber-400 bg-slate-50 dark:bg-slate-900 border-amber-200 dark:border-amber-800/40'
@@ -225,7 +225,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
           onClick={handleCopy}
           disabled={!url}
           title="复制订阅链接"
-          className={`px-3 py-2 rounded-lg text-xs font-medium transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shadow-sm ${
+          className={`px-3 py-2 rounded-lg text-xs font-medium transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shadow-xs ${
             copied ? 'bg-emerald-600 text-white' : 'bg-sky-500 hover:bg-sky-600 text-white'
           }`}
         >
@@ -235,14 +235,14 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
         <button
           onClick={() => setShowQR((v) => !v)}
           title="显示二维码"
-          className="p-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-sm"
+          className="p-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
         >
           <QrCode size={13} />
         </button>
       </div>
 
       {showQR && url && (
-        <div className="bg-white p-3.5 rounded-lg inline-block my-1 border border-slate-200 shadow-sm">
+        <div className="bg-white p-3.5 rounded-lg inline-block my-1 border border-slate-200 shadow-xs">
           <QRCodeSVG value={url} size={180} level="M" />
         </div>
       )}
@@ -251,15 +251,15 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
         <TriangleAlert size={11} className="mt-0.5 shrink-0 text-amber-500 dark:text-amber-400" />
         <span>
           链接即凭据，任何人拿到都可拉取。客户端按 User-Agent 自动适配格式，也可追加
-          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.5 mx-0.5 rounded border border-slate-200 dark:border-slate-700">/clash</code>、
-          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.5 mx-0.5 rounded border border-slate-200 dark:border-slate-700">/singbox</code>、
-          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.5 mx-0.5 rounded border border-slate-200 dark:border-slate-700">/shoes</code> 或
-          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.5 mx-0.5 rounded border border-slate-200 dark:border-slate-700">?format=clash</code> 强制指定。
+          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">/clash</code>、
+          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">/singbox</code>、
+          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">/shoes</code> 或
+          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">?format=clash</code> 强制指定。
         </span>
       </p>
 
       {error && (
-        <div className="text-[11px] text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1.5 font-medium">
+        <div className="text-[11px] text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 font-medium">
           {error}
         </div>
       )}

@@ -210,7 +210,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
             <div>
               <h3 className="font-semibold text-slate-900 dark:text-slate-100 flex items-center space-x-2">
                 <span>IP 质量与送中检测</span>
-                <span className="text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                <span className="text-xs px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                   {serverItem.server.name}
                 </span>
               </h3>
@@ -288,7 +288,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                       <button
                         onClick={handleTriggerShield}
                         disabled={shieldBusy}
-                        className={`px-2.5 py-1 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-sm border border-slate-200 dark:border-slate-700/80 ${
+                        className={`px-2.5 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-xs border border-slate-200 dark:border-slate-700/80 ${
                           shieldStatus?.enabled
                             ? 'text-rose-700 dark:text-rose-300'
                             : 'text-emerald-700 dark:text-emerald-300'
@@ -304,7 +304,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                       <button
                         onClick={handleRunInject}
                         disabled={injectBusy}
-                        className="px-2.5 py-1 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-sky-700 dark:text-sky-300 border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-sm"
+                        className="px-2.5 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-sky-700 dark:text-sky-300 border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
                       >
                         <RefreshCw size={12} className={`text-sky-500 dark:text-sky-400 ${injectBusy ? 'animate-spin' : ''}`} />
                         <span>{injectBusy ? '正在矫正...' : '发起本土定位矫正'}</span>
@@ -313,7 +313,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                         href="https://support.google.com/websearch/workflow/9308722"
                         target="_blank"
                         rel="noreferrer"
-                        className="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer"
+                        className="px-2.5 py-1 rounded-sm bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer"
                         title="打开 Google 官方 IP 纠错表单"
                       >
                         <ExternalLink size={12} className="text-slate-400" />
@@ -323,7 +323,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   )}
 
                   {actionFeedback && (
-                    <div className="mt-2.5 text-[11px] text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1.5 leading-relaxed">
+                    <div className="mt-2.5 text-[11px] text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 leading-relaxed">
                       {actionFeedback}
                     </div>
                   )}
@@ -339,7 +339,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   </div>
                   <div className="flex items-center space-x-2">
                     {result.default_stack && (
-                      <span className="text-[10px] px-2 py-0.5 rounded font-mono font-medium border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700">
+                      <span className="text-[10px] px-2 py-0.5 rounded-sm font-mono font-medium border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700">
                         优先出口: {result.default_stack.toUpperCase()}
                       </span>
                     )}
@@ -377,7 +377,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                         IPv4 出口通道
                       </span>
                       {result.has_ipv4 ? (
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium border ${
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-sm font-medium border ${
                           result.ipv4_is_songzhong
                             ? 'bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
                             : 'bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
@@ -385,7 +385,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                           {result.ipv4_is_songzhong ? '已送中' : '未送中'}
                         </span>
                       ) : (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700">
                           未分配
                         </span>
                       )}
@@ -425,7 +425,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                         IPv6 出口通道
                       </span>
                       {result.has_ipv6 ? (
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium border ${
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-sm font-medium border ${
                           result.ipv6_is_songzhong
                             ? 'bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
                             : 'bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
@@ -433,7 +433,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                           {result.ipv6_is_songzhong ? '已送中' : '未送中'}
                         </span>
                       ) : (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700">
                           未分配/不支持
                         </span>
                       )}
@@ -493,7 +493,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                       {nics.map(nic => (
                         <div
                           key={nic.name}
-                          className="flex items-center gap-2 pl-2.5 pr-1.5 py-1 rounded-md bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800/60 shadow-sm"
+                          className="flex items-center gap-2 pl-2.5 pr-1.5 py-1 rounded-md bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800/60 shadow-xs"
                         >
                           <span
                             className={`inline-block w-1.5 h-1.5 rounded-full ${nic.state === 'up' ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-slate-300 dark:bg-slate-600'}`}
@@ -507,7 +507,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                           <button
                             onClick={() => handleToggleNic(nic)}
                             disabled={nicBusy !== null}
-                            className={`px-2 py-0.5 rounded text-[10px] font-medium border transition cursor-pointer disabled:opacity-50 ${
+                            className={`px-2 py-0.5 rounded-sm text-[10px] font-medium border transition cursor-pointer disabled:opacity-50 ${
                               nic.state === 'up'
                                 ? 'bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-300 border-rose-200 dark:border-slate-700'
                                 : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
@@ -520,7 +520,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                     </div>
                   )}
                   {nicFeedback && (
-                    <div className="text-[11px] text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1.5 leading-relaxed">
+                    <div className="text-[11px] text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 leading-relaxed">
                       {nicFeedback}
                     </div>
                   )}
@@ -594,12 +594,12 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                     </div>
                     <div>
                       {result.youtube_premium ? (
-                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                           <CheckCircle2 size={12} className="text-emerald-500 dark:text-emerald-400" />
                           <span>解锁支持</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
                           <XCircle size={12} className="text-slate-400 dark:text-slate-500" />
                           <span>不支持</span>
                         </span>
@@ -618,12 +618,12 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                     </div>
                     <div>
                       {result.openai_status.includes('支持') || result.openai_status.includes('Unlocked') ? (
-                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                           <CheckCircle2 size={12} className="text-emerald-500 dark:text-emerald-400" />
                           <span>原生支持</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                           <HelpCircle size={12} className="text-amber-500 dark:text-amber-400" />
                           <span>{result.openai_status}</span>
                         </span>
@@ -639,17 +639,17 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                     </div>
                     <div>
                       {result.netflix_status.includes('完整') ? (
-                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                           <CheckCircle2 size={12} className="text-emerald-500 dark:text-emerald-400" />
                           <span>全部片库</span>
                         </span>
                       ) : result.netflix_status.includes('自制') ? (
-                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                           <Zap size={12} className="text-amber-500 dark:text-amber-400" />
                           <span>仅自制剧</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
                           <XCircle size={12} className="text-slate-400 dark:text-slate-500" />
                           <span>不支持</span>
                         </span>
@@ -665,12 +665,12 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                     </div>
                     <div>
                       {result.disney_status.includes('支持') ? (
-                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                           <CheckCircle2 size={12} className="text-emerald-500 dark:text-emerald-400" />
                           <span>支持解锁</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
                           <XCircle size={12} className="text-slate-400 dark:text-slate-500" />
                           <span>不支持</span>
                         </span>
@@ -699,7 +699,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-sm"
+              className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
             >
               关闭
             </button>
@@ -707,7 +707,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
               type="button"
               onClick={handleRunTest}
               disabled={loading}
-              className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-500 hover:bg-sky-600 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+              className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-500 hover:bg-sky-600 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
             >
               <RotateCw size={12} className={loading ? 'animate-spin' : ''} />
               <span>{loading ? '正在检测中...' : result ? '重新检测' : '开始检测'}</span>

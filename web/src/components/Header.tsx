@@ -39,7 +39,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div>
             <div className="flex items-center space-x-2">
               <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight font-sans">QY-XRAY</h1>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded font-semibold bg-slate-100 dark:bg-slate-800/90 text-sky-700 dark:text-sky-400 border border-slate-300/80 dark:border-slate-700/80" title={`控制台版本: v${APP_VERSION}`}>
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-sm font-semibold bg-slate-100 dark:bg-slate-800/90 text-sky-700 dark:text-sky-400 border border-slate-300/80 dark:border-slate-700/80" title={`控制台版本: v${APP_VERSION}`}>
                 v{APP_VERSION}
               </span>
             </div>
@@ -135,7 +135,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Add VPS Node */}
           <button
             onClick={onAddServer}
-            className="px-3 sm:px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 text-xs font-semibold text-white transition flex items-center space-x-1.5 shadow-sm shadow-sky-600/20 cursor-pointer whitespace-nowrap shrink-0"
+            className="px-3 sm:px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 text-xs font-semibold text-white transition flex items-center space-x-1.5 shadow-xs shadow-sky-600/20 cursor-pointer whitespace-nowrap shrink-0"
             title="添加主机"
             aria-label="添加主机"
           >

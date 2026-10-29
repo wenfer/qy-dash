@@ -43,14 +43,14 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* QR Code Container */}
-        <div className="bg-white p-3.5 rounded-md inline-block mx-auto my-1 border border-slate-200 dark:border-transparent shadow-sm">
+        <div className="bg-white p-3.5 rounded-md inline-block mx-auto my-1 border border-slate-200 dark:border-transparent shadow-xs">
           <QRCodeSVG value={link} size={200} level="M" />
         </div>
 
@@ -94,7 +94,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
 
         <button
           onClick={handleCopy}
-          className={`w-full py-2.5 rounded-lg text-xs font-medium transition flex items-center justify-center space-x-1.5 cursor-pointer shadow-sm ${
+          className={`w-full py-2.5 rounded-lg text-xs font-medium transition flex items-center justify-center space-x-1.5 cursor-pointer shadow-xs ${
             copied
               ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
               : 'bg-sky-500 hover:bg-sky-600 text-white'

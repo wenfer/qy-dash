@@ -90,7 +90,7 @@ export const PurgeReportModal: React.FC<PurgeReportModalProps> = ({ report, onCl
         <div className="flex justify-end pt-2 border-t border-slate-200 dark:border-slate-800">
           <button
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-sm"
+            className="px-3.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
           >
             知道了
           </button>

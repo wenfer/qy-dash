@@ -359,7 +359,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                           className="px-4 py-3 flex items-center justify-between gap-3 cursor-pointer select-none"
                         >
                           <div className="flex items-center space-x-3 min-w-0">
-                            <span className="text-[10px] px-1.5 py-0.5 rounded font-medium shrink-0 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-sm font-medium shrink-0 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                               {target.carrier_name}
                             </span>
                             <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
@@ -373,7 +373,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                           <div className="flex items-center space-x-3 shrink-0">
                             {/* Line Badge */}
                             <span
-                              className={`text-xs px-2 py-0.5 rounded font-medium border ${
+                              className={`text-xs px-2 py-0.5 rounded-sm font-medium border ${
                                 target.is_premium
                                   ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
                                   : target.line_code.includes('4837') || target.line_code.includes('163') || target.line_code.includes('cmi')
@@ -415,7 +415,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                                   return (
                                     <div
                                       key={h.hop}
-                                      className={`flex items-center justify-between py-1 px-2.5 rounded border ${
+                                      className={`flex items-center justify-between py-1 px-2.5 rounded-sm border ${
                                         isIdentified
                                           ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
                                           : 'bg-transparent border-transparent'
@@ -429,7 +429,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                                           {h.ip === '*' ? '* * *' : h.ip}
                                         </span>
                                         {h.asn && (
-                                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shrink-0">
+                                          <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shrink-0">
                                             {h.asn}
                                           </span>
                                         )}

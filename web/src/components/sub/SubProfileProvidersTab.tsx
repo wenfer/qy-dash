@@ -122,7 +122,7 @@ export const SubProfileProvidersTab: React.FC<SubProfileProvidersTabProps> = ({
                       type="checkbox"
                       checked={p.lazy ?? true}
                       onChange={(e) => onPatchProvider(i, { lazy: e.target.checked })}
-                      className="accent-sky-500 rounded"
+                      className="accent-sky-500 rounded-sm"
                     />
                     <span>懒加载 (lazy)</span>
                   </label>
@@ -132,7 +132,7 @@ export const SubProfileProvidersTab: React.FC<SubProfileProvidersTabProps> = ({
                   <button
                     type="button"
                     onClick={() => onRemoveProvider(i)}
-                    className="p-1 rounded text-slate-400 hover:text-rose-500 transition cursor-pointer"
+                    className="p-1 rounded-sm text-slate-400 hover:text-rose-500 transition cursor-pointer"
                   >
                     <Trash2 size={13} />
                   </button>

@@ -462,7 +462,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
                       : `${syntax},example.com,${selectedQuickTarget}`
                   )
                 }
-                className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition cursor-pointer"
+                className="px-1.5 py-0.5 rounded-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition cursor-pointer"
               >
                 {syntax}
               </button>

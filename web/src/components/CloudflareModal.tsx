@@ -239,7 +239,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -273,7 +273,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                 type="button"
                 onClick={handleVerify}
                 disabled={verifying}
-                className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 disabled:opacity-50 transition border border-slate-300 dark:border-slate-700/80 cursor-pointer shadow-xs"
+                className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 disabled:opacity-50 transition border border-slate-300 dark:border-slate-700/80 cursor-pointer shadow-xs"
                 title="向 Cloudflare API 发起鉴权以验证有效性"
               >
                 {verifying ? (
@@ -365,7 +365,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                               setDomain(z.name);
                               setZoneId(z.id);
                             }}
-                            className={`px-2 py-0.5 rounded text-[11px] font-mono border transition cursor-pointer ${
+                            className={`px-2 py-0.5 rounded-sm text-[11px] font-mono border transition cursor-pointer ${
                               domain === z.name
                                 ? 'bg-sky-50 dark:bg-sky-500/20 border-sky-300 dark:border-sky-500 text-sky-700 dark:text-sky-300 font-semibold shadow-xs'
                                 : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-500 hover:text-slate-900 dark:hover:text-white shadow-xs'
@@ -471,7 +471,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                 title={ddnsEnabled ? '点击关闭自动维护' : '点击开启自动维护'}
               >
                 <span
-                  className={`absolute top-0.5 w-5 h-5 bg-white rounded-full transition-[left] shadow-sm ${
+                  className={`absolute top-0.5 w-5 h-5 bg-white rounded-full transition-[left] shadow-xs ${
                     ddnsEnabled ? 'left-[22px]' : 'left-0.5'
                   }`}
                 />
@@ -493,7 +493,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                     value={ddnsInterval}
                     onChange={(e) => setDdnsInterval(Number(e.target.value))}
                     disabled={!ddnsEnabled || ddnsLoading}
-                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2 py-0.5 text-slate-900 dark:text-slate-200 text-[11px] focus:outline-none focus:border-sky-500 disabled:opacity-50 cursor-pointer shadow-xs"
+                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2 py-0.5 text-slate-900 dark:text-slate-200 text-[11px] focus:outline-none focus:border-sky-500 disabled:opacity-50 cursor-pointer shadow-xs"
                   >
                     {INTERVAL_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -557,14 +557,14 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent font-medium transition cursor-pointer shadow-sm"
+              className="px-4 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent font-medium transition cursor-pointer shadow-xs"
             >
               取消
             </button>
             <button
               type="submit"
               disabled={saving || verifying}
-              className="px-5 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-medium transition cursor-pointer shadow-sm"
+              className="px-5 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-medium transition cursor-pointer shadow-xs"
             >
               {saving ? '正在保存...' : '保存配置'}
             </button>

@@ -395,14 +395,14 @@ export const SubNodesManager: React.FC = () => {
 
         {/* 提示信息 */}
         {detectMessage && (
-          <div className="flex items-center gap-2 text-[11px] text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/80 rounded px-2.5 py-1.5">
+          <div className="flex items-center gap-2 text-[11px] text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/80 rounded-sm px-2.5 py-1.5">
             <Loader2 size={12} className="animate-spin text-sky-500 shrink-0" />
             <span>{detectMessage}</span>
           </div>
         )}
 
         {error && (
-          <div className="flex items-center gap-2 text-[11px] text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1.5">
+          <div className="flex items-center gap-2 text-[11px] text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5">
             <AlertCircle size={12} className="text-rose-500 shrink-0" />
             <span className="font-medium text-rose-600 dark:text-rose-400">{error}</span>
           </div>
@@ -463,7 +463,7 @@ export const SubNodesManager: React.FC = () => {
                       {/* 协议 */}
                       <td className="py-2 px-2.5">
                         <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold uppercase border ${protoBadgeStyle()}`}
+                          className={`px-1.5 py-0.5 rounded-sm text-[10px] font-mono font-semibold uppercase border ${protoBadgeStyle()}`}
                         >
                           {n.protocol}
                         </span>
@@ -488,12 +488,12 @@ export const SubNodesManager: React.FC = () => {
                         {n.is_alive === false ? (
                           <span
                             title={n.check_error || '连接超时或主机不可达'}
-                            className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700"
+                            className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700"
                           >
                             离线
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700">
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700">
                             存活
                           </span>
                         )}
@@ -518,7 +518,7 @@ export const SubNodesManager: React.FC = () => {
                           <span className="text-slate-400 dark:text-slate-600 font-normal">0 分</span>
                         ) : typeof n.weight === 'number' && n.weight > 0 ? (
                           <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
+                            className={`px-1.5 py-0.5 rounded-sm text-[10px] font-semibold border ${
                               n.weight >= 80
                                 ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
                                 : n.weight >= 50
@@ -539,7 +539,7 @@ export const SubNodesManager: React.FC = () => {
                         {n.is_songzhong ? (
                           <span
                             title={n.songzhong_reason || '送中节点：被识别为中国大陆'}
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 cursor-help"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 cursor-help"
                           >
                             <ShieldAlert size={10} />
                             <span>送中</span>
@@ -547,7 +547,7 @@ export const SubNodesManager: React.FC = () => {
                         ) : (
                           <span
                             title={n.songzhong_reason || 'Google/YouTube 判定正常'}
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
                           >
                             <Check size={10} className="text-emerald-500" />
                             <span>正常</span>
@@ -559,7 +559,7 @@ export const SubNodesManager: React.FC = () => {
                       <td className="py-2 px-2.5 text-center">
                         <button
                           onClick={() => handleCopyHost(n.host, n.port, nodeKey)}
-                          className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                          className="p-1 rounded-sm text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                           title="复制服务器主机与端口"
                         >
                           {isCopied ? (

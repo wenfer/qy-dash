@@ -655,7 +655,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                   >
                     <span>{n.flag}</span>
                     <span className="font-medium">{n.name}</span>
-                    <span className="text-[9px] px-1 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                    <span className="text-[9px] px-1 rounded-sm bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
                       自建
                     </span>
                   </span>

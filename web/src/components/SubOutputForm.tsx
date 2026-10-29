@@ -142,7 +142,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                 <span>本系统自建节点 ({selfBuiltNodes.length} 个运行就绪)</span>
               </div>
               <span
-                className={`inline-flex items-center space-x-1 text-[10px] font-medium px-2 py-0.5 rounded ${
+                className={`inline-flex items-center space-x-1 text-[10px] font-medium px-2 py-0.5 rounded-sm ${
                   hasEmbedRule
                     ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
                     : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
@@ -185,7 +185,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                       type="checkbox"
                       checked={sourceIds.includes(s.id)}
                       onChange={() => toggleSource(s.id)}
-                      className="accent-sky-500 w-3.5 h-3.5 cursor-pointer rounded"
+                      className="accent-sky-500 w-3.5 h-3.5 cursor-pointer rounded-sm"
                     />
                     <span className="truncate">{s.name}</span>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 shrink-0">
@@ -217,7 +217,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                       type="checkbox"
                       checked={ruleIds.includes(r.id)}
                       onChange={() => toggleRule(r.id)}
-                      className="accent-sky-500 w-3.5 h-3.5 cursor-pointer rounded"
+                      className="accent-sky-500 w-3.5 h-3.5 cursor-pointer rounded-sm"
                     />
                     <span className="truncate">{r.name}</span>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 shrink-0">顺序 {r.sort_order}</span>
@@ -325,7 +325,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
           <button
             onClick={handleSubmit}
             disabled={saving}
-            className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+            className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
           >
             {saving && <Loader2 size={12} className="animate-spin" />}
             <span>{saving ? '保存中...' : '保存'}</span>

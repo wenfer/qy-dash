@@ -219,7 +219,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
                 <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight truncate">
                   节点运行与部署日志
                 </h3>
-                <span className="text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-300 border border-slate-200 dark:border-slate-700 truncate">
+                <span className="text-xs px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-300 border border-slate-200 dark:border-slate-700 truncate">
                   {item.server.name}
                 </span>
                 <span className="hidden sm:inline-block text-[11px] font-mono text-slate-500 dark:text-slate-400">

@@ -1,6 +1,34 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+/* Tailwind v4: class-based dark mode (was darkMode:'class' in the v3 config) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* v3 tailwind.config.js theme.extend, migrated to v4 CSS-first config */
+@theme {
+  --color-brand-50: #f0f9ff;
+  --color-brand-100: #e0f2fe;
+  --color-brand-400: #38bdf8;
+  --color-brand-500: #0ea5e9;
+  --color-brand-600: #0284c7;
+  --color-brand-700: #0369a1;
+
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #f1f5fa;
+  --color-slate-200: #e2ebf4;
+  --color-slate-300: #c8d6e7;
+  --color-slate-400: #9eb2cb;
+  --color-slate-500: #748cae;
+  --color-slate-600: #506997;
+  --color-slate-700: #394f79;
+  --color-slate-750: #2d4063;
+  --color-slate-800: #22314e;
+  --color-slate-850: #1a263d;
+  --color-slate-900: #141d30;
+  --color-slate-950: #0d1322;
+
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
 
 @layer base {
   body {

@@ -79,7 +79,7 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
   const isBuiltin = source.source_type === 'builtin_xray';
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 shadow-sm">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 shadow-xs">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2.5 min-w-0">
           {/* 状态由颜色 + 文字共同表达；刷新中另有明确文案，无需脉冲动效 */}
@@ -90,11 +90,11 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{source.name}</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 font-medium">
+              <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 font-medium">
                 {isBuiltin ? '内置' : source.format}
               </span>
               {!source.enabled && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 shrink-0 font-medium">
+                <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 shrink-0 font-medium">
                   已停用
                 </span>
               )}
@@ -152,14 +152,14 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
       </div>
 
       {source.last_status === 'error' && source.last_error && (
-        <div className="flex items-start gap-1.5 text-[11px] text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1.5 font-medium">
+        <div className="flex items-start gap-1.5 text-[11px] text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 font-medium">
           <AlertCircle size={12} className="mt-0.5 shrink-0 text-rose-500" />
           <span className="break-all">{source.last_error}</span>
         </div>
       )}
 
       {error && (
-        <div className="flex items-start gap-1.5 text-[11px] text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1.5 font-medium">
+        <div className="flex items-start gap-1.5 text-[11px] text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 font-medium">
           <AlertCircle size={12} className="mt-0.5 shrink-0 text-rose-500" />
           <span className="break-all">{error}</span>
         </div>

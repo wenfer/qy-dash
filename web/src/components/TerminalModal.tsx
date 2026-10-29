@@ -233,7 +233,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
               </button>
             </div>
 
-            <div className="hidden sm:inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            <div className="hidden sm:inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
               <Radio size={10} className="text-emerald-500 dark:text-emerald-400" />
               <span>多路复用安全直连</span>
             </div>

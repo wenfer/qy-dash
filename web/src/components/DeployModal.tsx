@@ -241,7 +241,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -286,7 +286,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setPort(generateRandomPort())}
-                    className="absolute right-1.5 px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer flex items-center space-x-1"
+                    className="absolute right-1.5 px-2 py-1 rounded-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer flex items-center space-x-1"
                     title="重新生成随机端口"
                   >
                     <Shuffle size={10} />
@@ -308,7 +308,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   <button
                     type="button"
                     onClick={pickRandomSNI}
-                    className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer flex items-center space-x-1"
+                    className="px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer flex items-center space-x-1"
                     title="从推荐大厂域名中随机选择"
                   >
                     <Shuffle size={10} />
@@ -331,7 +331,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                         key={item.domain}
                         type="button"
                         onClick={() => setSni(item.domain)}
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono border transition cursor-pointer ${
+                        className={`px-1.5 py-0.5 rounded-sm text-[10px] font-mono border transition cursor-pointer ${
                           sni.trim() === item.domain
                             ? 'bg-sky-50 dark:bg-sky-500/20 border-sky-400 dark:border-sky-500 text-sky-700 dark:text-sky-300 font-medium'
                             : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700'
@@ -349,7 +349,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                         setSni(e.target.value);
                       }
                     }}
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2 py-1 text-[11px] text-slate-700 dark:text-slate-300 focus:outline-none focus:border-sky-500 cursor-pointer"
+                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2 py-1 text-[11px] text-slate-700 dark:text-slate-300 focus:outline-none focus:border-sky-500 cursor-pointer"
                   >
                     <option value="custom" disabled>
                       从精选分类中选择 ({REALITY_SNI_PRESETS.length} 款优质大厂域名)...
@@ -398,7 +398,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   id="autoCF"
                   checked={autoCF}
                   onChange={(e) => setAutoCF(e.target.checked)}
-                  className="w-4 h-4 rounded text-sky-500 bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-800 focus:ring-0"
+                  className="w-4 h-4 rounded-sm text-sky-500 bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-800 focus:ring-0"
                 />
                 <label htmlFor="autoCF" className="text-slate-700 dark:text-slate-300 text-xs cursor-pointer">
                   自动在 Cloudflare 同步解析记录 (A / AAAA 直连)
@@ -418,7 +418,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
 
             <button
               onClick={handleStartDeploy}
-              className="w-full py-2.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white font-medium text-xs transition flex items-center justify-center space-x-1.5 mt-2 cursor-pointer shadow-sm"
+              className="w-full py-2.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white font-medium text-xs transition flex items-center justify-center space-x-1.5 mt-2 cursor-pointer shadow-xs"
             >
               <Play size={14} />
               <span>开始部署</span>
@@ -438,7 +438,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                 <button
                   type="button"
                   onClick={handleCopyLogs}
-                  className="px-2 py-0.5 rounded text-[11px] bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer"
+                  className="px-2 py-0.5 rounded-sm text-[11px] bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer"
                   title="复制当前日志"
                 >
                   {copiedLogs ? <Check size={11} className="text-emerald-500 dark:text-emerald-400" /> : <Copy size={11} />}
@@ -451,7 +451,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                       onClose();
                       onOpenLogs(item, deploySuccess ? 'xray' : 'deploy');
                     }}
-                    className="px-2 py-0.5 rounded text-[11px] bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 hover:text-sky-500 dark:hover:text-sky-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer"
+                    className="px-2 py-0.5 rounded-sm text-[11px] bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 hover:text-sky-500 dark:hover:text-sky-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer"
                     title="在日志中心打开"
                   >
                     <FileText size={11} />
@@ -511,7 +511,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                             onClose();
                             onOpenLogs(item, 'deploy');
                           }}
-                          className="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition flex items-center space-x-1 cursor-pointer"
+                          className="px-2.5 py-1 rounded-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition flex items-center space-x-1 cursor-pointer"
                         >
                           <FileText size={12} />
                           <span>检查完整日志</span>
@@ -528,7 +528,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                         onClose();
                         onOpenLogs(item, 'xray');
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent text-xs font-medium transition flex items-center space-x-1 cursor-pointer shadow-sm"
+                      className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent text-xs font-medium transition flex items-center space-x-1 cursor-pointer shadow-xs"
                     >
                       <Activity size={13} className="text-emerald-500 dark:text-emerald-400" />
                       <span>查看服务运行日志</span>
@@ -536,7 +536,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   )}
                   <button
                     onClick={onClose}
-                    className="px-4 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-medium cursor-pointer transition shadow-sm"
+                    className="px-4 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-medium cursor-pointer transition shadow-xs"
                   >
                     完成
                   </button>

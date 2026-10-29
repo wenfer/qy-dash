@@ -199,13 +199,13 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
             {/* Current Updated Summary */}
             <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-2 text-xs">
               <div className="grid grid-cols-2 gap-2">
-                <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/60">
+                <div className="p-2 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/60">
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 block">新监听端口</span>
                   <span className="font-mono text-slate-900 dark:text-white font-semibold">
                     :{successResult.node.listen_port}
                   </span>
                 </div>
-                <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/60">
+                <div className="p-2 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/60">
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 block">伪装 SNI</span>
                   <span className="font-mono text-sky-600 dark:text-sky-400 truncate block">
                     {successResult.node.server_name}
@@ -214,7 +214,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
               </div>
 
               {successResult.node.domain && (
-                <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/60 font-mono truncate">
+                <div className="p-2 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/60 font-mono truncate">
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 block">连接域名</span>
                   <span className="text-slate-800 dark:text-slate-200">{successResult.node.domain}</span>
                 </div>
@@ -241,7 +241,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="px-3.5 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+                className="px-3.5 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
               >
                 {copiedLink ? (
                   <>
@@ -262,7 +262,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
                   onClick={() => {
                     onShowQR(successResult.shareLink, `${s.name} - ${successResult.node.server_name}`);
                   }}
-                  className="px-3.5 py-2 rounded-lg bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/80 border border-sky-300 dark:border-sky-800/60 text-xs font-semibold text-sky-700 dark:text-sky-300 transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+                  className="px-3.5 py-2 rounded-lg bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/80 border border-sky-300 dark:border-sky-800/60 text-xs font-semibold text-sky-700 dark:text-sky-300 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
                 >
                   <QrCode size={13} />
                   <span>扫码连接</span>
@@ -272,7 +272,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-xs font-semibold text-white transition cursor-pointer shadow-sm"
+                className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-xs font-semibold text-white transition cursor-pointer shadow-xs"
               >
                 完成
               </button>
@@ -360,7 +360,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
                       type="button"
                       disabled={saving}
                       onClick={() => setSni(p.domain)}
-                      className={`px-2 py-0.5 rounded text-[10px] font-medium border transition cursor-pointer ${
+                      className={`px-2 py-0.5 rounded-sm text-[10px] font-medium border transition cursor-pointer ${
                         sni === p.domain
                           ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-400 dark:border-sky-700 font-medium'
                           : 'bg-slate-100 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:text-slate-900 dark:hover:text-slate-300'
@@ -394,7 +394,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
                   </span>
                 </div>
                 <span
-                  className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
+                  className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-sm border ${
                     !regenerateKeys
                       ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
                       : 'bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border-slate-200 dark:border-slate-700'
@@ -410,7 +410,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
                   checked={!regenerateKeys}
                   onChange={(e) => setRegenerateKeys(!e.target.checked)}
                   disabled={saving}
-                  className="mt-0.5 rounded bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-sky-500 focus:ring-0 focus:ring-offset-0"
+                  className="mt-0.5 rounded-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-sky-500 focus:ring-0 focus:ring-offset-0"
                 />
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                   <strong className="text-slate-800 dark:text-slate-200">保留现有 UUID、ShortID 与 x25519 密钥对 (强烈推荐)</strong>
@@ -426,14 +426,14 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
                 type="button"
                 onClick={onClose}
                 disabled={saving}
-                className="px-4 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-sm"
+                className="px-4 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
               >
                 取消
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-xs font-semibold text-white transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+                className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-xs font-semibold text-white transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
               >
                 {saving ? (
                   <>

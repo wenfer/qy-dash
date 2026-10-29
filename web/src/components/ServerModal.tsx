@@ -233,11 +233,11 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                     <Terminal size={13} className="text-sky-500 dark:text-sky-400" />
                     <span>Linux 一键安装</span>
                   </span>
-                  <div className="flex items-center bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded p-0.5 text-[10px]">
+                  <div className="flex items-center bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm p-0.5 text-[10px]">
                     <button
                       type="button"
                       onClick={() => setShTool('curl')}
-                      className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
+                      className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer ${
                         shTool === 'curl'
                           ? 'bg-sky-500/10 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400 font-medium'
                           : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -248,7 +248,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setShTool('wget')}
-                      className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
+                      className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer ${
                         shTool === 'wget'
                           ? 'bg-sky-500/10 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400 font-medium'
                           : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -323,7 +323,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   onSuccess();
                   onClose();
                 }}
-                className="px-3 py-1 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-xs font-medium transition cursor-pointer shadow-sm"
+                className="px-3 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-xs font-medium transition cursor-pointer shadow-xs"
               >
                 完成
               </button>
@@ -519,7 +519,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                     </span>
                   </div>
                   {renewalInfo.isWarning && (
-                    <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-200/60 dark:bg-amber-800/50">
+                    <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-sm bg-amber-200/60 dark:bg-amber-800/50">
                       需续费
                     </span>
                   )}
@@ -531,14 +531,14 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent font-medium transition cursor-pointer shadow-sm"
+                className="px-4 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent font-medium transition cursor-pointer shadow-xs"
               >
                 取消
               </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="px-5 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-medium transition cursor-pointer shadow-sm"
+                className="px-5 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-medium transition cursor-pointer shadow-xs"
               >
                 {loading ? '正在保存...' : '确认保存'}
               </button>

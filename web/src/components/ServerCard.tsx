@@ -98,7 +98,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
   return (
     <div
-      className={`rounded-lg p-3 flex flex-col justify-between transition-[border-color,box-shadow] duration-150 group relative shadow-xs hover:shadow-sm ${
+      className={`rounded-lg p-3 flex flex-col justify-between transition-[border-color,box-shadow-sm] duration-150 group relative shadow-xs hover:shadow-xs ${
         isOnline
           ? 'bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90'
           : 'bg-white dark:bg-slate-900 border border-slate-300/80 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-700'
@@ -130,7 +130,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </span>
             {!isOnline && (
               <span
-                className="inline-flex items-center space-x-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shrink-0"
+                className="inline-flex items-center space-x-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shrink-0"
                 title={`主机已离线，最后上报时间: ${lastReport.full}`}
               >
                 <WifiOff size={10} />
@@ -142,13 +142,13 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           <div className="flex items-center space-x-1 shrink-0">
             {isOnline && (
               <span
-                className={`text-[10px] font-mono font-medium px-1.5 py-0.5 rounded border ${latencyBadge.className}`}
+                className={`text-[10px] font-mono font-medium px-1.5 py-0.5 rounded-sm border ${latencyBadge.className}`}
               >
                 {latencyBadge.text}
               </span>
             )}
             <span
-              className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-850 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-750"
+              className="text-[10px] font-medium px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-850 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-750"
               title={`网络类型: ${s.network_type}`}
             >
               {netTypeLabel}
@@ -157,7 +157,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               {canUpgrade && (
                 <button
                   onClick={() => onUpgradeAgent(item)}
-                  className="p-1 text-amber-500 dark:text-amber-400 hover:text-amber-600 dark:hover:text-amber-300 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                  className="p-1 text-amber-500 dark:text-amber-400 hover:text-amber-600 dark:hover:text-amber-300 rounded-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                   title={`发现新版本 Agent (当前: v${stats?.agent_version} ➔ 最新: v${APP_VERSION})`}
                 >
                   <ArrowUpCircle size={11} />
@@ -165,7 +165,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               )}
               <button
                 onClick={() => onEdit(item)}
-                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                 title="编辑主机"
               >
                 <Edit2 size={11} />
@@ -173,7 +173,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <button
                 onClick={() => onDelete(item)}
                 disabled={purgingId === s.id}
-                className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 title="卸载并删除主机（清理 Xray、Agent 探针与 DNS 解析）"
               >
                 {purgingId === s.id ? (
@@ -254,7 +254,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.ipv4 && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-1.5 min-w-0">
-                <span className="text-[9px] px-1.5 py-0.5 rounded font-semibold bg-white dark:bg-slate-800 text-slate-750 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0">
+                <span className="text-[9px] px-1.5 py-0.5 rounded-sm font-semibold bg-white dark:bg-slate-800 text-slate-750 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0">
                   IPv4
                 </span>
                 <span className="font-mono text-slate-900 dark:text-slate-100 truncate select-all text-[11px] font-medium" title={ips.ipv4}>
@@ -264,7 +264,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <button
                 type="button"
                 onClick={(e) => handleCopy(e, 'ipv4', ips.ipv4)}
-                className="ml-1 p-0.5 rounded text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer"
+                className="ml-1 p-0.5 rounded-sm text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer"
                 title="复制 IPv4 地址"
               >
                 {copiedField === 'ipv4' ? (
@@ -280,7 +280,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.ipv6 && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-1.5 min-w-0">
-                <span className="text-[9px] px-1.5 py-0.5 rounded font-semibold bg-white dark:bg-slate-800 text-slate-750 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0">
+                <span className="text-[9px] px-1.5 py-0.5 rounded-sm font-semibold bg-white dark:bg-slate-800 text-slate-750 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0">
                   IPv6
                 </span>
                 <span className="font-mono text-slate-900 dark:text-slate-100 truncate select-all text-[10px] font-medium" title={ips.ipv6}>
@@ -290,7 +290,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <button
                 type="button"
                 onClick={(e) => handleCopy(e, 'ipv6', ips.ipv6)}
-                className="ml-1 p-0.5 rounded text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer"
+                className="ml-1 p-0.5 rounded-sm text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer"
                 title="复制 IPv6 地址"
               >
                 {copiedField === 'ipv6' ? (
@@ -306,7 +306,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.domain && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-1.5 min-w-0">
-                <span className="text-[9px] px-1.5 py-0.5 rounded font-semibold bg-white dark:bg-slate-800 text-slate-750 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0">
+                <span className="text-[9px] px-1.5 py-0.5 rounded-sm font-semibold bg-white dark:bg-slate-800 text-slate-750 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0">
                   域名
                 </span>
                 <span className="font-mono text-slate-900 dark:text-slate-100 truncate select-all text-[11px] font-medium" title={ips.domain}>
@@ -316,7 +316,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <button
                 type="button"
                 onClick={(e) => handleCopy(e, 'domain', ips.domain)}
-                className="ml-1 p-0.5 rounded text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer"
+                className="ml-1 p-0.5 rounded-sm text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer"
                 title="复制域名"
               >
                 {copiedField === 'domain' ? (
@@ -343,7 +343,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </span>
             <div className="flex items-center space-x-1.5 shrink-0 text-slate-500 dark:text-slate-400">
               <span
-                className={`text-[9px] font-mono px-1 py-0.5 rounded ${
+                className={`text-[9px] font-mono px-1 py-0.5 rounded-sm ${
                   canUpgrade
                     ? 'bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 border border-slate-300 dark:border-slate-700 font-semibold'
                     : 'bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-750'
@@ -379,9 +379,9 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   {cpuPercent.toFixed(0)}%
                 </span>
               </div>
-              <div className="w-full bg-slate-200/90 dark:bg-slate-800/90 rounded-sm h-1 overflow-hidden">
+              <div className="w-full bg-slate-200/90 dark:bg-slate-800/90 rounded-xs h-1 overflow-hidden">
                 <div
-                  className={`h-1 rounded-sm transition-[width] duration-150 ease-out ${isOnline ? cpuBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
+                  className={`h-1 rounded-xs transition-[width] duration-150 ease-out ${isOnline ? cpuBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
                   style={{ width: `${Math.min(100, Math.max(0, cpuPercent))}%` }}
                 />
               </div>
@@ -398,9 +398,9 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   {(stats?.mem_percent ?? 0).toFixed(0)}%
                 </span>
               </div>
-              <div className="w-full bg-slate-200/90 dark:bg-slate-800/90 rounded-sm h-1 overflow-hidden">
+              <div className="w-full bg-slate-200/90 dark:bg-slate-800/90 rounded-xs h-1 overflow-hidden">
                 <div
-                  className={`h-1 rounded-sm transition-[width] duration-150 ease-out ${isOnline ? memBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
+                  className={`h-1 rounded-xs transition-[width] duration-150 ease-out ${isOnline ? memBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
                   style={{ width: `${Math.min(100, Math.max(0, stats?.mem_percent ?? 0))}%` }}
                 />
               </div>
@@ -420,9 +420,9 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   {(stats?.disk_percent ?? 0).toFixed(0)}%
                 </span>
               </div>
-              <div className="w-full bg-slate-200/90 dark:bg-slate-800/90 rounded-sm h-1 overflow-hidden">
+              <div className="w-full bg-slate-200/90 dark:bg-slate-800/90 rounded-xs h-1 overflow-hidden">
                 <div
-                  className={`h-1 rounded-sm transition-[width] duration-150 ease-out ${isOnline ? diskBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
+                  className={`h-1 rounded-xs transition-[width] duration-150 ease-out ${isOnline ? diskBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
                   style={{ width: `${Math.min(100, Math.max(0, stats?.disk_percent ?? 0))}%` }}
                 />
               </div>

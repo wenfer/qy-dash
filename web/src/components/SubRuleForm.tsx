@@ -187,7 +187,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                         setExcludeKeywords([...cur, kw].join(','));
                       }
                     }}
-                    className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
+                    className="px-1.5 py-0.5 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
                   >
                     + {kw}
                   </button>
@@ -206,7 +206,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                       key={proto}
                       type="button"
                       onClick={() => toggleProtocol(proto)}
-                      className={`px-2 py-0.5 rounded text-[10px] font-medium border transition cursor-pointer ${
+                      className={`px-2 py-0.5 rounded-sm text-[10px] font-medium border transition cursor-pointer ${
                         on
                           ? 'border-sky-300 dark:border-sky-500/40 bg-sky-50 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-semibold'
                           : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -280,7 +280,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                   type="button"
                   disabled={keepOriginalName}
                   onClick={() => insertPlaceholder(tag)}
-                  className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 text-[10px] font-mono text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-300 hover:border-slate-300 dark:hover:border-slate-700 disabled:opacity-30 transition cursor-pointer shadow-xs"
+                  className="px-1.5 py-0.5 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 text-[10px] font-mono text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-300 hover:border-slate-300 dark:hover:border-slate-700 disabled:opacity-30 transition cursor-pointer shadow-xs"
                 >
                   {tag}
                 </button>
@@ -295,7 +295,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 type="checkbox"
                 checked={embedLocalNodes}
                 onChange={(e) => setEmbedLocalNodes(e.target.checked)}
-                className="accent-sky-500 w-3.5 h-3.5 rounded"
+                className="accent-sky-500 w-3.5 h-3.5 rounded-sm"
               />
               <span>并入自建节点</span>
             </label>
@@ -308,7 +308,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 type="checkbox"
                 checked={filterExpired}
                 onChange={(e) => setFilterExpired(e.target.checked)}
-                className="accent-sky-500 w-3.5 h-3.5 rounded"
+                className="accent-sky-500 w-3.5 h-3.5 rounded-sm"
               />
               <span>剔除过期引流</span>
             </label>
@@ -318,7 +318,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 type="checkbox"
                 checked={filterInvalid}
                 onChange={(e) => setFilterInvalid(e.target.checked)}
-                className="accent-sky-500 w-3.5 h-3.5 rounded"
+                className="accent-sky-500 w-3.5 h-3.5 rounded-sm"
               />
               <span>剔除离线无效</span>
             </label>
@@ -328,7 +328,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 type="checkbox"
                 checked={keepOriginalName}
                 onChange={(e) => setKeepOriginalName(e.target.checked)}
-                className="accent-sky-500 w-3.5 h-3.5 rounded"
+                className="accent-sky-500 w-3.5 h-3.5 rounded-sm"
               />
               <span>保留节点原名</span>
             </label>
@@ -345,7 +345,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 <Sliders size={13} className="text-slate-500" />
                 <span>高级控制 (节点数上限与串联执行顺序)</span>
                 {(maxNodes > 0 || sortOrder > 0) && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400 border border-sky-200 dark:border-sky-500/20 font-semibold">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400 border border-sky-200 dark:border-sky-500/20 font-semibold">
                     已设参数
                   </span>
                 )}
@@ -365,7 +365,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                     min={0}
                     value={maxNodes}
                     onChange={(e) => setMaxNodes(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
                   />
                 </div>
                 <div>
@@ -377,7 +377,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                     type="number"
                     value={sortOrder}
                     onChange={(e) => setSortOrder(Number(e.target.value) || 0)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
                   />
                 </div>
               </div>
@@ -395,7 +395,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 <Code2 size={13} className="text-slate-500" />
                 <span>自定义 JavaScript 脚本 (进阶)</span>
                 {script.trim() && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 font-semibold">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 font-semibold">
                     已编写脚本
                   </span>
                 )}
@@ -431,14 +431,14 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
         <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/90">
           <button
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-sm"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
           >
             取消
           </button>
           <button
             onClick={handleSubmit}
             disabled={saving}
-            className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-500 hover:bg-sky-600 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+            className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-500 hover:bg-sky-600 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
           >
             {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
             <span>{saving ? '保存中...' : '保存'}</span>

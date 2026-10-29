@@ -67,7 +67,7 @@ export const AgentUpgradeModal: React.FC<AgentUpgradeModalProps> = ({
           {upgradeInfo.command && (
             <button
               onClick={handleCopy}
-              className="px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-xs font-semibold text-white transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+              className="px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-xs font-semibold text-white transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
             >
               {copied ? (
                 <>
@@ -84,7 +84,7 @@ export const AgentUpgradeModal: React.FC<AgentUpgradeModalProps> = ({
           )}
           <button
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-sm"
+            className="px-3.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
           >
             关闭
           </button>

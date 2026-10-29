@@ -537,7 +537,7 @@ export const App: React.FC = () => {
           </div>
         ) : servers.length === 0 ? (
           /* Empty State: No servers registered yet */
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-8 sm:p-10 text-center max-w-xl mx-auto my-8 shadow-sm dark:shadow-none">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-8 sm:p-10 text-center max-w-xl mx-auto my-8 shadow-xs dark:shadow-none">
             <Server size={32} className="text-slate-400 mx-auto mb-4" />
             <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-2">暂无已接入的主机节点</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto mb-6 leading-relaxed">
@@ -546,7 +546,7 @@ export const App: React.FC = () => {
             <div className="flex items-center justify-center">
               <button
                 onClick={() => modals.openServerModal(null)}
-                className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition inline-flex items-center space-x-2 shadow-sm cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition inline-flex items-center space-x-2 shadow-xs cursor-pointer"
               >
                 <Plus size={14} />
                 <span>添加主机</span>
@@ -555,7 +555,7 @@ export const App: React.FC = () => {
           </div>
         ) : filteredServers.length === 0 ? (
           /* Empty State: Search or filter has no results */
-          <div className="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800/70 rounded-lg p-10 text-center my-6 shadow-sm dark:shadow-none">
+          <div className="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800/70 rounded-lg p-10 text-center my-6 shadow-xs dark:shadow-none">
             <div className="text-sm font-semibold text-slate-800 dark:text-slate-300 mb-1">未找到匹配的主机节点</div>
             <p className="text-xs text-slate-500 mb-4">
               未找到与当前搜索关键字或状态筛选相符的主机，您可以尝试重置筛选条件。

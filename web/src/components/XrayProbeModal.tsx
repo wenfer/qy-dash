@@ -211,7 +211,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                 <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
                   Xray 节点连通性诊断
                 </h3>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-400 border border-slate-200 dark:border-slate-700">
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-400 border border-slate-200 dark:border-slate-700">
                   :{listenPort}
                 </span>
               </div>
@@ -225,7 +225,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
             <button
               onClick={runAllProbes}
               disabled={serverProbeLoading || browserProbeLoading}
-              className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-sm"
+              className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
               title="重新测试节点"
             >
               <RotateCw
@@ -256,7 +256,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                       setSelectedTargetHost(t.host);
                       runBrowserProbe(t.host);
                     }}
-                    className={`px-2.5 py-1 rounded text-xs transition cursor-pointer border shadow-xs ${
+                    className={`px-2.5 py-1 rounded-sm text-xs transition cursor-pointer border shadow-xs ${
                       selectedTargetHost === t.host
                         ? 'bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-300 dark:border-sky-500/30 font-semibold'
                         : 'bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-400 border-slate-200 dark:border-slate-700/60 hover:text-slate-900 dark:hover:text-slate-200'
@@ -268,7 +268,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                 ))}
               </div>
             ) : (
-              <span className="font-mono text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 font-semibold shadow-xs">
+              <span className="font-mono text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 px-2 py-0.5 rounded-sm border border-slate-200 dark:border-slate-700 font-semibold shadow-xs">
                 {selectedTargetHost}:{listenPort}
               </span>
             )}
@@ -301,12 +301,12 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                       <span>正在测试出网...</span>
                     </span>
                   ) : serverProbeResult?.success ? (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-xs">
                       <CheckCircle2 size={12} className="text-emerald-500" />
                       <span>出网正常 (代理可用)</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shadow-xs">
                       <XCircle size={12} className="text-rose-500" />
                       <span>出网失败 (代理异常)</span>
                     </span>
@@ -359,7 +359,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                 </div>
 
                 {serverProbeResult?.http_status && (
-                  <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center justify-between px-2.5 py-1.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 mb-3 shadow-xs">
+                  <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center justify-between px-2.5 py-1.5 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 mb-3 shadow-xs">
                     <span>外网 HTTP 状态码:</span>
                     <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">
                       HTTP {serverProbeResult.http_status} No Content
@@ -395,17 +395,17 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                       <span>正在测试直连...</span>
                     </span>
                   ) : browserProbeResult?.status === 'reachable' ? (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-xs">
                       <CheckCircle2 size={12} className="text-emerald-500" />
                       <span>直连通畅 (未被阻断)</span>
                     </span>
                   ) : browserProbeResult?.status === 'timeout' ? (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shadow-xs">
                       <XCircle size={12} className="text-rose-500" />
                       <span>连接超时 (可能被阻断)</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shadow-xs">
                       <AlertTriangle size={12} className="text-slate-500" />
                       <span>未测试</span>
                     </span>
@@ -457,7 +457,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                   </div>
                 </div>
 
-                <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center justify-between px-2.5 py-1.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 mb-3 truncate shadow-xs">
+                <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center justify-between px-2.5 py-1.5 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 mb-3 truncate shadow-xs">
                   <span>测试地址:</span>
                   <span className="font-mono text-slate-800 dark:text-slate-300 font-semibold truncate" title={`${selectedTargetHost}:${listenPort}`}>
                     {selectedTargetHost}:{listenPort}
@@ -516,7 +516,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
           <div className="flex items-center space-x-2">
             <button
               onClick={handleCopyReport}
-              className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+              className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
             >
               {copiedReport ? (
                 <>
@@ -537,7 +537,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                   onClose();
                   onOpenLogs(serverItem, 'xray');
                 }}
-                className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+                className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
               >
                 <FileText size={13} className="text-sky-500" />
                 <span>服务日志</span>
@@ -550,7 +550,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                   onClose();
                   onCheckPortConnectivity(serverItem);
                 }}
-                className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+                className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
               >
                 <Activity size={13} />
                 <span>TCPing 端口检查</span>
@@ -563,7 +563,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                   onClose();
                   onManageXrayConfig(serverItem);
                 }}
-                className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-sm"
+                className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
               >
                 <Settings size={13} />
                 <span>查看配置</span>
@@ -573,7 +573,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
 
           <button
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-sm"
+            className="px-4 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
           >
             关闭
           </button>
