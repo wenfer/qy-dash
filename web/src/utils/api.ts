@@ -210,33 +210,38 @@ export const setServerLocationShield = (
   return requestPostJson(`/api/v1/servers/${serverId}/location-shield`, { action }, '配置防送中熔断规则失败');
 };
 
-export interface ServerNic {
-  name: string;
-  state: 'up' | 'down';
+export interface IPStackState {
+  /** 该协议族当前是否可以正常出网 */
+  enabled: boolean;
+  /** 主机环境是否支持对该协议族做此操作 */
+  supported: boolean;
+  /** 该协议族是否承载着面板与主机的管理通道，禁用它会切断连接 */
+  control_channel: boolean;
+  /** 补充说明（探测失败原因等） */
+  detail?: string;
 }
 
-export interface ServerNicsResponse {
+export interface ServerIPStackStatus {
   server_id: string;
-  nics: ServerNic[];
-}
-
-export interface ServerNicToggleResult {
-  server_id: string;
-  iface: string;
-  state: 'up' | 'down';
+  ipv4: IPStackState;
+  ipv6: IPStackState;
   message: string;
 }
 
-export const getServerNics = (serverId: string): Promise<ServerNicsResponse> => {
-  return requestJson(`/api/v1/servers/${serverId}/nics`, undefined, '获取网卡列表失败');
+export const getServerIPStack = (serverId: string): Promise<ServerIPStackStatus> => {
+  return requestJson(`/api/v1/servers/${serverId}/ip-stack`, undefined, '获取协议栈出口状态失败');
 };
 
-export const setServerNicState = (
+export const setServerIPStack = (
   serverId: string,
-  iface: string,
-  action: 'down' | 'up'
-): Promise<ServerNicToggleResult> => {
-  return requestPostJson(`/api/v1/servers/${serverId}/nics`, { iface, action }, '切换网卡状态失败');
+  family: 'ipv4' | 'ipv6',
+  action: 'enable' | 'disable'
+): Promise<ServerIPStackStatus> => {
+  return requestPostJson(
+    `/api/v1/servers/${serverId}/ip-stack`,
+    { family, action },
+    '配置协议栈出口开关失败'
+  );
 };
 
 export interface SongzhongInjectResult {

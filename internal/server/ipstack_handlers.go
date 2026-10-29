@@ -1,0 +1,411 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"strings"
+	"time"
+
+	"qy-xray/internal/model"
+)
+
+// IPv4 / IPv6 出口协议栈开关。
+//
+// 为什么不用 sysctl disable_ipv6 / disable_ipv4：
+//
+//   - net.ipv6.conf.<iface>.disable_ipv6 是内核真实存在的开关（见
+//     net/ipv6/addrconf.c 的 ipv6_devconf 表、Documentation/networking/ipv6.rst）；
+//   - 但 IPv4 侧内核并没有对应的 disable_ipv4 开关（net/ipv4/sysctl_ipv4.c 的
+//     ipv4_conf 表里没有该项），网上流传的
+//     `sysctl net.ipv4.conf.all.disable_ipv4=1` 实际会报
+//     "sysctl: cannot stat /proc/sys/net/ipv4/conf/all/disable_ipv4"。
+//
+// 两个协议族的内核能力不对等，无法用同一套 sysctl 对称实现，因此这里对两者
+// 统一使用策略路由（ip rule + 专用路由表 + unreachable default）：
+//
+//	ip -4 route add unreachable default table 60912
+//	ip -4 rule add pref 100 lookup 60912
+//
+// 效果是该协议族的所有出向流量立即被内核判为 unreachable（发送端立刻收到
+// EHOSTUNREACH，而不是静默超时），并且完全可逆：删掉本功能加的规则与路由即恢复。
+//
+// 与旧的「禁用网卡」相比：
+//   - 不触碰网卡 link 状态，网卡始终保持 UP；
+//   - 只影响出站，入站连接不受影响（local 表优先级更高）；
+//   - 另一个协议族完全不受影响；
+//   - 不会误伤 docker0 / veth 等虚拟接口。
+
+const (
+	// ipStackRuleTable 是本功能专用的策略路由表 ID。
+	// 取一个常规环境不会用到的值，避免与用户自建的策略路由表冲突。
+	ipStackRuleTable = 60912
+	// ipStackRulePref 是策略路由规则的优先级，数值越小越先匹配。
+	// 必须小于 main 表默认的 32766，否则永远轮不到本规则生效。
+	ipStackRulePref = 100
+)
+
+// IPStackState 描述某个主机某个协议族的出口开关状态。
+type IPStackState struct {
+	// Enabled 表示该协议族当前是否可以正常出网。
+	Enabled bool `json:"enabled"`
+	// Supported 表示内核/工具链是否支持对该协议族做此操作。
+	Supported bool `json:"supported"`
+	// ControlChannel 表示该协议族是否承载着面板与主机的管理通道。
+	// 为 true 时禁用它会切断面板与该主机的连接。
+	ControlChannel bool `json:"control_channel"`
+	// Detail 为人类可读的补充说明（探测失败原因等）。
+	Detail string `json:"detail,omitempty"`
+}
+
+// ServerIPStackStatus 是 /api/v1/servers/:id/ip-stack 的返回体。
+type ServerIPStackStatus struct {
+	ServerID string       `json:"server_id"`
+	IPv4     IPStackState `json:"ipv4"`
+	IPv6     IPStackState `json:"ipv6"`
+	Message  string       `json:"message"`
+}
+
+// ipStackDetectShell 是探测/切换脚本共用的判定片段。
+//
+// 判定依据是内核策略路由本身，而不是「能不能 ping 通」——后者受目标站点、
+// 防火墙与代理影响，不能作为开关是否生效的依据。
+const ipStackDetectShell = `
+has_rule() {
+	# 规则以 "<pref>:" 开头打印，且必须指向本功能专用表；
+	# 只比对 pref 会误判用户自建的同优先级规则。
+	# 注意 $1 是 "ip -4" 这样的整体，必须拆成两个词执行，故此处用 $1 $2 形式。
+	$1 $2 rule show 2>/dev/null | awk -v p="$3:" -v t="$4" \
+		'$1 == p && index($0, "lookup " t) { found = 1 } END { exit !found }'
+}
+
+has_block() {
+	# 专用表里存在 unreachable 默认路由才说明阻断真的生效；
+	# 仅有规则而没有路由条目时，流量仍会落到 main 表，等于没拦住。
+	$1 $2 route show table "$3" 2>/dev/null | grep -q "unreachable"
+}
+`
+
+// checkIPStackScript 探测主机当前的协议栈出口状态。
+const checkIPStackScript = `#!/bin/sh
+echo "===IPSTACK_RESULT==="
+
+if ! command -v ip >/dev/null 2>&1; then
+	echo "IPV4_SUPPORTED=0"
+	echo "IPV6_SUPPORTED=0"
+	echo "IPV4_ENABLED=0"
+	echo "IPV6_ENABLED=0"
+	echo "IPV4_DETAIL=主机缺少 ip 命令，无法管理策略路由"
+	echo "IPV6_DETAIL=主机缺少 ip 命令，无法管理策略路由"
+	echo "===END_IPSTACK==="
+	exit 0
+fi
+` + ipStackDetectShell + `
+if has_rule ip -4 100 60912 && has_block ip -4 60912; then
+	echo "IPV4_SUPPORTED=1"
+	echo "IPV4_ENABLED=0"
+else
+	echo "IPV4_SUPPORTED=1"
+	echo "IPV4_ENABLED=1"
+fi
+
+if has_rule ip -6 100 60912 && has_block ip -6 60912; then
+	echo "IPV6_SUPPORTED=1"
+	echo "IPV6_ENABLED=0"
+else
+	echo "IPV6_SUPPORTED=1"
+	echo "IPV6_ENABLED=1"
+fi
+
+echo "===END_IPSTACK==="
+`
+
+// buildToggleIPStackScript 构造启用/禁用某一协议族出口的脚本。
+//
+// family 取 "ipv4" / "ipv6"；action 取 "disable" / "enable"。
+// family 与 action 都只允许固定字面量进入脚本，不做任何字符串拼接，
+// 因此不存在命令注入面。
+func buildToggleIPStackScript(family, action string) string {
+	if family != "ipv4" && family != "ipv6" {
+		return ""
+	}
+	if action != "disable" && action != "enable" {
+		return ""
+	}
+	// ipFamilyFlag 是 "ip" 命令的地址族参数：-4 / -6。
+	ipFamilyFlag := "-4"
+	if family == "ipv6" {
+		ipFamilyFlag = "-6"
+	}
+
+	// 启停动作直接固化进脚本，不在 shell 里做运行时分支：
+	// Go 侧已经完成白名单校验，生成的脚本只包含本动作真正要执行的命令，
+	// 便于逐条审阅，也不会出现「分支走错」这类隐患。
+	//
+	// 注意：ip 的地址族参数必须与 ip 命令分开成两个词（ip -4 ...），
+	// 因此统一用 $IPBIN $IPFAM 的写法，不能把 "-4" 塞进带引号的单个变量里。
+	disableBody := fmt.Sprintf(`
+# 先建路由再建规则：路由不存在时规则不会误判为已阻断
+$IPBIN $IPFAM route add unreachable default table %[2]d 2>/dev/null || {
+	echo "ERROR=route_add_failed"
+	echo "===END_IPSTACK==="
+	exit 0
+}
+$IPBIN $IPFAM rule add pref %[1]d lookup %[2]d 2>/dev/null || {
+	echo "ERROR=rule_add_failed"
+	echo "===END_IPSTACK==="
+	exit 0
+}
+`, ipStackRulePref, ipStackRuleTable)
+
+	body := ""
+	if action == "disable" {
+		body = disableBody
+	}
+
+	return `#!/bin/sh
+echo "===IPSTACK_RESULT==="
+
+if ! command -v ip >/dev/null 2>&1; then
+	echo "ERROR=no_ip_command"
+	echo "===END_IPSTACK==="
+	exit 0
+fi
+` + ipStackDetectShell + fmt.Sprintf(`
+IPBIN="ip"
+IPFAM="%s"
+
+# 清理本功能可能残留的规则与路由（两个动作都要清理，重复执行保持幂等）
+while has_rule $IPBIN $IPFAM %[2]d %[3]d; do
+	$IPBIN $IPFAM rule del pref %[2]d lookup %[3]d 2>/dev/null || break
+done
+# 该表专属于本功能，直接整表清空即可（IPv4/IPv6 各有独立的路由表空间）
+$IPBIN $IPFAM route flush table %[3]d 2>/dev/null || true
+`, ipFamilyFlag, ipStackRulePref, ipStackRuleTable) + body + fmt.Sprintf(`
+# 读回真实状态
+if has_rule $IPBIN $IPFAM %[2]d %[3]d && has_block $IPBIN $IPFAM %[3]d; then
+	echo "IP_ENABLED=0"
+else
+	echo "IP_ENABLED=1"
+fi
+
+echo "===END_IPSTACK==="
+`, ipFamilyFlag, ipStackRulePref, ipStackRuleTable)
+}
+
+// parseIPStackOutput 解析探测脚本输出。
+//
+// 不支持（缺少 ip 命令）时 Enabled 保持 false，但 Supported 同样为 false，
+// 调用方据此展示「不支持」而不是「已禁用」，避免误导用户。
+func parseIPStackOutput(out string) (ipv4, ipv6 IPStackState) {
+	kv := parseIPStackBlock(out)
+
+	ipv4.Supported = kv["IPV4_SUPPORTED"] == "1"
+	ipv4.Enabled = kv["IPV4_ENABLED"] == "1"
+	ipv4.Detail = kv["IPV4_DETAIL"]
+
+	ipv6.Supported = kv["IPV6_SUPPORTED"] == "1"
+	ipv6.Enabled = kv["IPV6_ENABLED"] == "1"
+	ipv6.Detail = kv["IPV6_DETAIL"]
+
+	return ipv4, ipv6
+}
+
+// parseIPStackBlock 提取两个标记之间的 KEY=VALUE 行。
+func parseIPStackBlock(out string) map[string]string {
+	kv := make(map[string]string)
+	in := false
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "===IPSTACK_RESULT===" {
+			in = true
+			continue
+		}
+		if line == "===END_IPSTACK===" {
+			break
+		}
+		if !in {
+			continue
+		}
+		parts := strings.SplitN(line, "=", 2)
+		if len(parts) == 2 {
+			kv[parts[0]] = parts[1]
+		}
+	}
+	return kv
+}
+
+// handleIPStack GET & POST /api/v1/servers/:id/ip-stack
+//
+// GET  返回该主机 IPv4 / IPv6 的出口开关状态（读自主机真实策略路由）。
+// POST 启用/禁用某一协议族的出口。
+func (s *Server) handleIPStack(w http.ResponseWriter, r *http.Request, serverID string) {
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "目标服务器不存在")
+		return
+	}
+
+	// POST 的参数先于执行通道校验：参数非法时应当直接 400，
+	// 不该先花时间（甚至失败于）建立主机连接。
+	var req struct {
+		Family string `json:"family"` // "ipv4" | "ipv6"
+		Action string `json:"action"` // "enable" | "disable"
+	}
+	if r.Method == http.MethodPost {
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			s.writeError(w, http.StatusBadRequest, "请求参数解析失败: "+err.Error())
+			return
+		}
+		if req.Family != "ipv4" && req.Family != "ipv6" {
+			s.writeError(w, http.StatusBadRequest, "family 仅支持 ipv4/ipv6")
+			return
+		}
+		if req.Action != "enable" && req.Action != "disable" {
+			s.writeError(w, http.StatusBadRequest, "action 仅支持 enable/disable")
+			return
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
+	defer cancel()
+
+	runner, cleanup, err := s.getHostRunner(ctx, srv)
+	if err != nil {
+		s.writeError(w, http.StatusBadGateway, "无法建立与主机的执行通道: "+err.Error())
+		return
+	}
+	defer cleanup()
+
+	switch r.Method {
+	case http.MethodGet:
+		out, runErr := runner(checkIPStackScript)
+		if runErr != nil {
+			s.writeError(w, http.StatusInternalServerError, "检测协议栈出口状态失败: "+runErr.Error())
+			return
+		}
+		ipv4, ipv6 := parseIPStackOutput(out)
+		s.markControlChannel(srv, &ipv4, &ipv6)
+		s.writeJSON(w, http.StatusOK, ServerIPStackStatus{
+			ServerID: serverID,
+			IPv4:     ipv4,
+			IPv6:     ipv6,
+			Message:  ipStackSummary(ipv4, ipv6),
+		})
+
+	case http.MethodPost:
+		script := buildToggleIPStackScript(req.Family, req.Action)
+		if script == "" {
+			s.writeError(w, http.StatusBadRequest, "参数非法")
+			return
+		}
+
+		out, runErr := runner(script)
+		if runErr != nil {
+			s.writeError(w, http.StatusInternalServerError, "配置协议栈出口开关失败: "+runErr.Error())
+			return
+		}
+		kv := parseIPStackBlock(out)
+		if errMsg := kv["ERROR"]; errMsg != "" {
+			s.writeError(w, http.StatusInternalServerError, "配置协议栈出口开关失败: "+errMsg)
+			return
+		}
+
+		// 以主机读回的真实状态为准，不臆断操作结果
+		stateOut, stateErr := runner(checkIPStackScript)
+		if stateErr != nil {
+			s.writeError(w, http.StatusInternalServerError, "回读协议栈出口状态失败: "+stateErr.Error())
+			return
+		}
+		ipv4, ipv6 := parseIPStackOutput(stateOut)
+		s.markControlChannel(srv, &ipv4, &ipv6)
+
+		familyName := "IPv4"
+		if req.Family == "ipv6" {
+			familyName = "IPv6"
+		}
+		msg := fmt.Sprintf("%s 出口已启用", familyName)
+		if req.Action == "disable" {
+			msg = fmt.Sprintf("%s 出口已禁用（该协议族出站流量将立即失败）", familyName)
+		}
+
+		s.writeJSON(w, http.StatusOK, ServerIPStackStatus{
+			ServerID: serverID,
+			IPv4:     ipv4,
+			IPv6:     ipv6,
+			Message:  msg,
+		})
+
+	default:
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+// markControlChannel 标注哪个协议族承载着面板与该主机的管理通道。
+//
+// Agent 通道由主机主动向面板发起（出站），SSH 通道由面板连主机、主机回包（出站）。
+// 两种情况下禁用承载通道的协议族都会让面板失去对该主机的控制，必须提前告知用户。
+func (s *Server) markControlChannel(srv *model.Server, ipv4, ipv6 *IPStackState) {
+	family := s.controlChannelFamily(srv)
+	switch family {
+	case "ipv4":
+		ipv4.ControlChannel = true
+	case "ipv6":
+		ipv6.ControlChannel = true
+	}
+}
+
+// controlChannelFamily 推断面板与该主机通信所用的地址族。
+func (s *Server) controlChannelFamily(srv *model.Server) string {
+	// Agent 在线时优先用 Agent 通道：它的远端地址就是主机侧发起连接用的地址族。
+	if s.agentHub != nil && s.agentHub.IsAgentOnline(srv.ID) {
+		if agent := s.agentHub.GetAgent(srv.ID); agent != nil && agent.Conn != nil {
+			if host, _, err := net.SplitHostPort(agent.Conn.RemoteAddr().String()); err == nil {
+				if ip := net.ParseIP(host); ip != nil {
+					if ip.To4() != nil {
+						return "ipv4"
+					}
+					return "ipv6"
+				}
+			}
+		}
+	}
+	// 退化为 SSH 通道：面板连主机时用的目标地址即主机侧回包所用的地址族。
+	if ip := net.ParseIP(strings.TrimSpace(srv.Host)); ip != nil {
+		if ip.To4() != nil {
+			return "ipv4"
+		}
+		return "ipv6"
+	}
+	return ""
+}
+
+// ipStackSummary 生成一句人类可读的状态摘要。
+func ipStackSummary(ipv4, ipv6 IPStackState) string {
+	switch {
+	case !ipv4.Supported && !ipv6.Supported:
+		return "主机环境不支持协议栈出口管理"
+	case !ipv4.Supported:
+		return "IPv4 不支持管理，" + familyStateText("IPv6", ipv6)
+	case !ipv6.Supported:
+		return "IPv6 不支持管理，" + familyStateText("IPv4", ipv4)
+	case ipv4.Enabled && ipv6.Enabled:
+		return "IPv4 / IPv6 出口均正常"
+	case !ipv4.Enabled && !ipv6.Enabled:
+		return "IPv4 / IPv6 出口均已禁用"
+	case !ipv4.Enabled:
+		return "IPv4 出口已禁用，IPv6 出口正常"
+	default:
+		return "IPv6 出口已禁用，IPv4 出口正常"
+	}
+}
+
+// familyStateText 描述单个协议族的出口状态。
+func familyStateText(label string, st IPStackState) string {
+	if st.Enabled {
+		return label + " 出口正常"
+	}
+	return label + " 出口已禁用"
+}

@@ -125,9 +125,9 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Route: GET & POST /api/v1/servers/:id/nics
-	if len(parts) >= 2 && parts[1] == "nics" {
-		s.handleServerNics(w, r, serverID)
+	// Route: GET & POST /api/v1/servers/:id/ip-stack
+	if len(parts) >= 2 && parts[1] == "ip-stack" {
+		s.handleIPStack(w, r, serverID)
 		return
 	}
 
