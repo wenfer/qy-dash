@@ -9,6 +9,7 @@ import {
   COMMON_PROVIDERS,
   getRenewalInfo,
 } from '../utils/billing';
+import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
 interface ServerModalProps {
   isOpen: boolean;
@@ -164,8 +165,13 @@ export const ServerModal: React.FC<ServerModalProps> = ({
     }
   };
 
+  const backdropProps = useModalBackdrop(onClose);
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4">
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
+      {...backdropProps}
+    >
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-xl w-full max-h-[92vh] flex flex-col p-6 relative overflow-hidden shadow-lg">
         {/* Header */}
         <div className="flex justify-between items-center mb-4">

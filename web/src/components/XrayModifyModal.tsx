@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { modifyXrayNode } from '../utils/api';
 import { REALITY_SNI_PRESETS, DEFAULT_REALITY_SNI } from './DeployModal';
+import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
 interface XrayModifyModalProps {
   isOpen: boolean;
@@ -158,8 +159,13 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
+  const backdropProps = useModalBackdrop(onClose);
+
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4">
+    <div
+      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4"
+      {...backdropProps}
+    >
       <div className="relative w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150 shadow-lg">
         {/* Header */}
         <div className="p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex items-center justify-between">

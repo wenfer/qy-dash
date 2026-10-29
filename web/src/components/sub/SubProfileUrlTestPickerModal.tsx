@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { X, Search, Globe, Check, ArrowRight } from 'lucide-react';
 import { TEST_URL_PRESETS, type TestUrlPreset } from '../../constants/subPresets';
+import { useModalBackdrop } from '../../hooks/useModalBackdrop';
 
 export interface SubProfileUrlTestPickerModalProps {
   isOpen: boolean;
@@ -40,10 +41,15 @@ export const SubProfileUrlTestPickerModal: React.FC<SubProfileUrlTestPickerModal
     });
   }, [selectedCategory, search]);
 
+  const backdropProps = useModalBackdrop(onClose);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[70] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150">
+    <div
+      className="fixed inset-0 z-[70] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150"
+      {...backdropProps}
+    >
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-lg">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40">

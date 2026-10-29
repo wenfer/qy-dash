@@ -3,6 +3,7 @@ import { ServerWithStats } from '../types';
 import { QRCodeSVG } from 'qrcode.react';
 import { X, Copy, Check } from 'lucide-react';
 import { formatNodeName } from '../utils/format';
+import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
 interface QRCodeModalProps {
   isOpen: boolean;
@@ -21,6 +22,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
 
+  const backdropProps = useModalBackdrop(onClose);
   const link = customLink || item?.node?.share_link || '';
   if (!isOpen || !link) return null;
 
@@ -34,7 +36,10 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4">
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
+      {...backdropProps}
+    >
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-6 relative text-center shadow-lg">
         <div className="flex justify-between items-center mb-4 text-left">
           <div>

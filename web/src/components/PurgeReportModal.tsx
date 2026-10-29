@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle, Check, Minus, X } from 'lucide-react';
 import { PurgeResult } from '../types';
+import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
 export interface PurgeReportData {
   name: string;
@@ -20,12 +21,16 @@ const STAGE_LABELS: Record<string, string> = {
 };
 
 export const PurgeReportModal: React.FC<PurgeReportModalProps> = ({ report, onClose }) => {
+  const backdropProps = useModalBackdrop(onClose);
   if (!report) return null;
 
   const hasWarnings = Boolean(report.result.warnings?.length);
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4">
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
+      {...backdropProps}
+    >
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-5 shadow-lg animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center space-x-2.5 mb-4">
           <div

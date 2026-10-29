@@ -19,6 +19,7 @@ import {
 import { ServerWithStats, ServerRouteTestResult, RouteTargetResult, RouteCarrier } from '../types';
 import { getServerRouteTest, runServerRouteTest } from '../utils/api';
 import { flagOf } from '../utils/geo';
+import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
 interface RouteTestModalProps {
   isOpen: boolean;
@@ -95,6 +96,8 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
     }));
   };
 
+  const backdropProps = useModalBackdrop(onClose);
+
   if (!isOpen || !serverItem) return null;
 
   const srv = serverItem.server;
@@ -104,7 +107,10 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
   }) || [];
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+      {...backdropProps}
+    >
       <div className="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-lg shadow-lg border border-slate-200 dark:border-slate-800 flex flex-col max-h-[92vh] overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
         
         {/* Header */}

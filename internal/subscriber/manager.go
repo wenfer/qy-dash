@@ -669,6 +669,21 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 		}
 	}
 
+	// 从源头直接过滤无效与离线节点，不参与后续任何条件与分流计算
+	var validNodes []model.ProxyNode
+	var offlineCount int
+	for _, n := range nodes {
+		if !n.IsAlive || strings.TrimSpace(n.Host) == "" || n.Port <= 0 || n.Port > 65535 {
+			offlineCount++
+			continue
+		}
+		validNodes = append(validNodes, n)
+	}
+	if offlineCount > 0 {
+		warnings = append(warnings, fmt.Sprintf("已从源头自动过滤 %d 个无效或离线节点（不参与任何后续条件计算）", offlineCount))
+	}
+	nodes = validNodes
+
 	beforeRulesCount := len(nodes)
 	ruleProcessedNodes, ruleWarnings := ApplyRulesWithWarnings(nodes, rules, out.StripPrefix)
 	warnings = append(warnings, ruleWarnings...)

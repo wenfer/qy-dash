@@ -16,6 +16,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { apiFetch } from '../utils/api';
+import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
 /** 巡检间隔可选项（秒）。值受后端 min/max 约束。 */
 const INTERVAL_OPTIONS = [
@@ -91,6 +92,8 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
     setStatusMsg(null);
     setDdnsSyncMsg(null);
   }, [initialConfig, isOpen]);
+
+  const backdropProps = useModalBackdrop(onClose);
 
   if (!isOpen) return null;
 
@@ -231,7 +234,10 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4">
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
+      {...backdropProps}
+    >
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full p-6 relative shadow-lg animate-in fade-in zoom-in-95 duration-150">
         <div className="flex justify-between items-center mb-4">
           <div>

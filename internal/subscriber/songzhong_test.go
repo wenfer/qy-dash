@@ -369,48 +369,38 @@ func TestFilterInvalidInPipelineAndProfile(t *testing.T) {
 		{Host: "live2.com", Port: 8443, Name: "日本 01", Protocol: "trojan", IsAlive: true},
 	}
 
-	// 1. Pipeline filterNodes 测试
-	ruleNoFilter := &model.ConversionRule{FilterInvalid: false}
-	outAll := filterNodes(nodes, ruleNoFilter)
-	if len(outAll) != 5 {
-		t.Fatalf("未开启 filter_invalid 时应保留全量节点, got %d", len(outAll))
-	}
-
-	ruleFilter := &model.ConversionRule{FilterInvalid: true}
-	outFiltered := filterNodes(nodes, ruleFilter)
+	// 1. Pipeline filterNodes 测试（FilterInvalid 为 true 时过滤死节点与坏节点）
+	rule := &model.ConversionRule{FilterInvalid: true}
+	outFiltered := filterNodes(nodes, rule)
 	if len(outFiltered) != 2 {
-		t.Fatalf("开启 filter_invalid 时应过滤死节点与坏节点, got %d", len(outFiltered))
+		t.Fatalf("应过滤死节点与坏节点, got %d", len(outFiltered))
 	}
 	if outFiltered[0].Name != "香港 01" || outFiltered[1].Name != "日本 01" {
 		t.Fatalf("过滤后保留的节点不符合预期: %+v", outFiltered)
 	}
 
 	// 2. Profile NodeSelector ExcludeInvalid 测试
-	selExclude := &NodeSelector{ExcludeInvalid: true}
-	selInclude := &NodeSelector{ExcludeInvalid: false}
+	sel := &NodeSelector{ExcludeInvalid: true}
 
 	// Clash
 	clashLive := clashProxy{Name: "HK 01", Server: "live.com", Port: 443, IsAlive: true}
 	clashDead := clashProxy{Name: "HK 02", Server: "dead.com", Port: 443, IsAlive: false}
-	if !selExclude.matches(clashLive) || selExclude.matches(clashDead) {
-		t.Fatalf("Clash ExcludeInvalid 匹配行为异常")
-	}
-	if !selInclude.matches(clashDead) {
-		t.Fatalf("未开启 ExcludeInvalid 时 Clash 应当匹配")
+	if !sel.matches(clashLive) || sel.matches(clashDead) {
+		t.Fatalf("Clash 应当默认排除离线与无效节点")
 	}
 
 	// Sing-box
 	sbLive := sbOutbound{Tag: "HK 01", Server: "live.com", ServerPort: 443, IsAlive: true}
 	sbDead := sbOutbound{Tag: "HK 02", Server: "dead.com", ServerPort: 443, IsAlive: false}
-	if !selExclude.matchesSingbox(sbLive) || selExclude.matchesSingbox(sbDead) {
-		t.Fatalf("Singbox ExcludeInvalid 匹配行为异常")
+	if !sel.matchesSingbox(sbLive) || sel.matchesSingbox(sbDead) {
+		t.Fatalf("Singbox 应当默认排除离线与无效节点")
 	}
 
 	// Shoes
 	shoesLive := shoesNode{Name: "HK 01", Address: "live.com:443", IsAlive: true}
 	shoesDead := shoesNode{Name: "HK 02", Address: "dead.com:443", IsAlive: false}
-	if !selExclude.matchesShoes(shoesLive) || selExclude.matchesShoes(shoesDead) {
-		t.Fatalf("Shoes ExcludeInvalid 匹配行为异常")
+	if !sel.matchesShoes(shoesLive) || sel.matchesShoes(shoesDead) {
+		t.Fatalf("Shoes 应当默认排除离线与无效节点")
 	}
 }
 

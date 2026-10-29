@@ -19,6 +19,7 @@ import {
   apiFetch,
 } from '../utils/api';
 import { flagWithFallback } from '../utils/geo';
+import { useModalBackdrop } from '../hooks/useModalBackdrop';
 import type {
   ProxyGroupDef,
   RuleProviderDef,
@@ -606,8 +607,13 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     }
   };
 
+  const backdropProps = useModalBackdrop(onClose);
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150">
+    <div
+      className="fixed inset-0 z-[60] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
+      {...backdropProps}
+    >
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-4xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-lg">
         {/* 顶部标题与基础信息 */}
         <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex flex-wrap items-center justify-between gap-3">

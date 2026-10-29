@@ -29,8 +29,9 @@ import {
 } from 'lucide-react';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
-import { cleanServerDisk, getServerLocationShield, setServerLocationShield, LocationShieldStatus, controlServerPower, getServerRouteTest } from '../utils/api';
+import { cleanServerDisk, controlServerPower, getServerRouteTest } from '../utils/api';
 import { formatPrice, getRenewalInfo, BILLING_CYCLES } from '../utils/billing';
+import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
 interface ServerDrawerProps {
   isOpen: boolean;
@@ -75,9 +76,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 }) => {
   const [cleaningDisk, setCleaningDisk] = React.useState(false);
   const [cleanFeedback, setCleanFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
-  const [shieldStatus, setShieldStatus] = React.useState<LocationShieldStatus | null>(null);
-  const [shieldLoading, setShieldLoading] = React.useState(false);
-  const [shieldFeedback, setShieldFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
   const [powerLoading, setPowerLoading] = React.useState<'reboot' | 'shutdown' | null>(null);
   const [powerFeedback, setPowerFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
   const [powerConfirmAction, setPowerConfirmAction] = React.useState<'reboot' | 'shutdown' | null>(null);
@@ -85,10 +83,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
   useEffect(() => {
     if (isOpen && item?.server.id) {
-      getServerLocationShield(item.server.id)
-        .then(setShieldStatus)
-        .catch(() => setShieldStatus(null));
-
       getServerRouteTest(item.server.id)
         .then((res: any) => {
           if (res && res.overall_summary) {
@@ -99,8 +93,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
         })
         .catch(() => setRouteSummary(null));
     } else {
-      setShieldStatus(null);
-      setShieldFeedback(null);
       setPowerFeedback(null);
       setPowerConfirmAction(null);
       setRouteSummary(null);
@@ -148,24 +140,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     }
   };
 
-  const handleToggleShield = async () => {
-    if (!item?.server.id || shieldLoading) return;
-    const targetAction = shieldStatus?.enabled ? 'disable' : 'enable';
-    setShieldLoading(true);
-    setShieldFeedback(null);
-    try {
-      const res = await setServerLocationShield(item.server.id, targetAction);
-      setShieldStatus(res);
-      setShieldFeedback({ text: res.message });
-      setTimeout(() => setShieldFeedback(null), 5000);
-    } catch (err: any) {
-      setShieldFeedback({ text: err.message || '配置防送中定位熔断失败', isError: true });
-      setTimeout(() => setShieldFeedback(null), 6000);
-    } finally {
-      setShieldLoading(false);
-    }
-  };
-
   const handleExecutePower = async (action: 'reboot' | 'shutdown') => {
     if (!item?.server.id || powerLoading) return;
     setPowerLoading(action);
@@ -190,12 +164,14 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     }
   };
 
+  const backdropProps = useModalBackdrop(onClose);
+
   return (
     <div className="fixed inset-0 z-[45] overflow-hidden">
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-slate-950/60 dark:bg-slate-950/75 transition-opacity"
-        onClick={onClose}
+        {...backdropProps}
       />
 
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
@@ -319,9 +295,14 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 {/* IP Quality & Songzhong Probe */}
                 {onCheckIPQuality && (
                   <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between hover:border-slate-300 dark:hover:border-slate-700 transition">
-                    <div className="flex items-center space-x-2.5">
+                    <div className="flex items-center space-x-2.5 min-w-0 pr-2">
                       <Globe size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
-                      <div className="text-xs font-medium text-slate-800 dark:text-white">IP 质量与送中检测</div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-slate-800 dark:text-white">IP 质量与送中检测</div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          双栈送中诊断、流媒体解锁及防送中定位熔断
+                        </div>
+                      </div>
                     </div>
                     <button
                       onClick={() => onCheckIPQuality(item)}
@@ -398,59 +379,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         : 'text-emerald-700 dark:text-emerald-400 font-medium'
                     }`}>
                       {cleanFeedback.text}
-                    </div>
-                  )}
-                </div>
-
-                {/* Anti-Songzhong Location Shield (iptables SNI mitigation) */}
-                <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-col space-y-2 hover:border-slate-300 dark:hover:border-slate-700 transition">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2.5 min-w-0 pr-2">
-                      <ShieldAlert size={16} className={shieldStatus?.enabled ? 'text-emerald-500 dark:text-emerald-400 shrink-0' : 'text-slate-400 shrink-0'} />
-                      <div className="min-w-0">
-                        <div className="text-xs font-medium text-slate-800 dark:text-white flex items-center space-x-1.5">
-                          <span>防送中定位熔断</span>
-                          {shieldStatus && (
-                            <span className={`text-2xs px-1.5 py-0.5 rounded-sm border ${
-                              shieldStatus.enabled 
-                                ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700 font-medium' 
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
-                            }`}>
-                              {shieldStatus.enabled ? '保护中' : '未开启'}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                          阻断客户端向 Google 定位接口回传 Wi-Fi/基站，防止 IP 送中
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      disabled={shieldLoading || !isOnline}
-                      onClick={handleToggleShield}
-                      className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer shrink-0 disabled:opacity-50 flex items-center gap-1.5 shadow-xs ${
-                        shieldStatus?.enabled
-                          ? 'bg-rose-50 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-slate-700 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-slate-700'
-                          : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'
-                      }`}
-                    >
-                      {shieldLoading ? (
-                        <>
-                          <Loader2 size={13} className="animate-spin text-slate-700 dark:text-white" />
-                          <span>处理中...</span>
-                        </>
-                      ) : (
-                        <span>{shieldStatus?.enabled ? '关闭熔断' : '开启熔断'}</span>
-                      )}
-                    </button>
-                  </div>
-                  {shieldFeedback && (
-                    <div className={`text-xs px-2.5 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 ${
-                      shieldFeedback.isError
-                        ? 'text-rose-600 dark:text-rose-400 font-medium'
-                        : 'text-emerald-700 dark:text-emerald-400 font-medium'
-                    }`}>
-                      {shieldFeedback.text}
                     </div>
                   )}
                 </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ServerWithStats, CloudflareConfig } from '../types';
 import { X, Play, Terminal, CheckCircle2, AlertCircle, Shuffle, FileText, Copy, Check, Activity, Loader2 } from 'lucide-react';
 import { apiFetch } from '../utils/api';
+import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
 export interface SNIOption {
   domain: string;
@@ -225,9 +226,13 @@ export const DeployModal: React.FC<DeployModalProps> = ({
   };
 
   const isNAT = item.server.network_type === 'ipv4_nat';
+  const backdropProps = useModalBackdrop(onClose);
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4">
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
+      {...backdropProps}
+    >
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-xl w-full p-6 flex flex-col max-h-[90vh] shadow-lg">
         <div className="flex justify-between items-center mb-4">
           <div>

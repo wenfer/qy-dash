@@ -21,6 +21,7 @@ import { ServerWithStats, IPQualityResult } from '../types';
 import { getServerIPQuality, runServerIPQualityTest, getServerLocationShield, setServerLocationShield, runSongzhongInject, getServerIPStack, setServerIPStack } from '../utils/api';
 import type { LocationShieldStatus, ServerIPStackStatus } from '../utils/api';
 import { flagOf } from '../utils/geo';
+import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
 interface IPQualityModalProps {
   isOpen: boolean;
@@ -119,10 +120,9 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
 
     if (action === 'disable') {
       const warning = state.control_channel
-        ? `⚠️ ${label} 正是面板与该主机之间的管理通道，禁用后面板将立即失去对该主机的控制，` +
-          '且无法再从面板恢复，需通过主机商 VNC/控制台处理。\n'
-        : `⚠️ 禁用后主机经 ${label} 的出站流量将立即失败（IPv6 送中等场景可用），` +
-          '入站连接不受影响。\n';
+        ? `${label} 承载着面板管理通道，系统将自动配置管理通道豁免规则（保障面板与主机通信不中断）。\n` +
+          `但禁用后主机向外访问互联网的 ${label} 出站流量将被全面阻断（用于解决 IPv6 送中等场景）。\n`
+        : `禁用后主机经 ${label} 的出站流量将被全面阻断（用于解决 IPv6 送中等场景），入站连接与管理通道不受影响。\n`;
       if (!window.confirm(`确认禁用 ${label} 出口？\n\n${warning}`)) {
         return;
       }
@@ -206,10 +206,15 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
     }
   };
 
+  const backdropProps = useModalBackdrop(onClose);
+
   if (!isOpen || !serverItem) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80 animate-in fade-in duration-150">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80 animate-in fade-in duration-150"
+      {...backdropProps}
+    >
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-lg">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80">
@@ -268,20 +273,6 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                       {result.is_songzhong ? '该 IP 已被 Google 判定送中' : '未被送中 (正常)'}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      {shieldStatusLoading && !shieldStatus && (
-                        <span className="text-2xs px-2 py-0.5 rounded-md border bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700">
-                          熔断查询中...
-                        </span>
-                      )}
-                      {shieldStatus && (
-                        <span className={`text-2xs px-2 py-0.5 rounded-md font-medium border bg-slate-100 dark:bg-slate-800 ${
-                          shieldStatus.enabled
-                            ? 'text-emerald-600 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
-                            : 'text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
-                        }`}>
-                          {shieldStatus.enabled ? '定位熔断·保护中' : shieldStatus.supported ? '定位熔断·未开启' : '定位熔断·环境不支持'}
-                        </span>
-                      )}
                       <span className="text-xs font-mono px-2 py-0.5 rounded-md font-medium border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
                         Google 定位: {result.google_region || '未知'}
                       </span>
@@ -291,44 +282,75 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                     {result.songzhong_reason}
                   </p>
 
-                  {result.is_songzhong && (
-                    <div className="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-800/80 flex flex-wrap items-center gap-2">
+                  {/* 防送中定位熔断与救砖操作区 */}
+                  <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center space-x-2.5 min-w-0 pr-2">
+                      <ShieldAlert size={16} className={shieldStatus?.enabled ? 'text-emerald-500 dark:text-emerald-400 shrink-0' : 'text-slate-400 shrink-0'} />
+                      <div className="min-w-0">
+                        <div className="flex items-center space-x-1.5">
+                          <span className="text-xs font-medium text-slate-800 dark:text-white">防送中定位熔断</span>
+                          {shieldStatusLoading && !shieldStatus ? (
+                            <span className="text-2xs px-1.5 py-0.5 rounded-sm border bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700">
+                              查询中...
+                            </span>
+                          ) : shieldStatus ? (
+                            <span className={`text-2xs px-1.5 py-0.5 rounded-sm font-medium border ${
+                              shieldStatus.enabled
+                                ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                            }`}>
+                              {shieldStatus.enabled ? '保护中' : shieldStatus.supported ? '未开启' : '环境不支持'}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          阻断客户端向 Google 定位接口回传 Wi-Fi/基站，防止 IP 送中
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
                       <button
                         onClick={handleTriggerShield}
-                        disabled={shieldBusy}
-                        className={`px-2.5 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-xs border border-slate-200 dark:border-slate-700/80 ${
+                        disabled={shieldBusy || (shieldStatus !== null && !shieldStatus.supported)}
+                        className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-xs border ${
                           shieldStatus?.enabled
-                            ? 'text-rose-700 dark:text-rose-300'
-                            : 'text-emerald-700 dark:text-emerald-300'
+                            ? 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
+                            : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border-slate-200 dark:border-slate-700'
                         }`}
                       >
                         <ShieldAlert size={12} className={shieldStatus?.enabled ? 'text-rose-500 dark:text-rose-400' : 'text-emerald-500 dark:text-emerald-400'} />
                         <span>
                           {shieldBusy
                             ? (shieldStatus?.enabled ? '正在关闭...' : '正在开启...')
-                            : shieldStatus?.enabled ? '关闭定位熔断' : '开启定位熔断保护'}
+                            : shieldStatus?.enabled ? '关闭定位熔断' : '开启定位熔断'}
                         </span>
                       </button>
-                      <button
-                        onClick={handleRunInject}
-                        disabled={injectBusy}
-                        className="px-2.5 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-sky-700 dark:text-sky-300 border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
-                      >
-                        <RefreshCw size={12} className={`text-sky-500 dark:text-sky-400 ${injectBusy ? 'animate-spin' : ''}`} />
-                        <span>{injectBusy ? '正在矫正...' : '发起本土定位矫正'}</span>
-                      </button>
-                      <a
-                        href="https://support.google.com/websearch/workflow/9308722"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-2.5 py-1 rounded-sm bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer"
-                        title="打开 Google 官方 IP 纠错表单"
-                      >
-                        <ExternalLink size={12} className="text-slate-400" />
-                        <span>Google 官方申诉</span>
-                      </a>
+
+                      {result.is_songzhong && (
+                        <>
+                          <button
+                            onClick={handleRunInject}
+                            disabled={injectBusy}
+                            className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-sky-700 dark:text-sky-300 border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
+                          >
+                            <RefreshCw size={12} className={`text-sky-500 dark:text-sky-400 ${injectBusy ? 'animate-spin' : ''}`} />
+                            <span>{injectBusy ? '正在矫正...' : '本土定位矫正'}</span>
+                          </button>
+                          <a
+                            href="https://support.google.com/websearch/workflow/9308722"
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-2.5 py-1.5 rounded-md bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer"
+                            title="打开 Google 官方 IP 纠错表单"
+                          >
+                            <ExternalLink size={12} className="text-slate-400" />
+                            <span>官方申诉</span>
+                          </a>
+                        </>
+                      )}
                     </div>
-                  )}
+                  </div>
 
                   {actionFeedback && (
                     <div className="mt-2.5 text-xs text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 leading-relaxed">
@@ -530,7 +552,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                             {!state.supported ? '不支持' : state.enabled ? '出口正常' : '已禁用'}
                           </span>
                           {state.control_channel && (
-                            <span className="text-2xs px-1 py-0.5 rounded-sm bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+                            <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 font-medium">
                               管理通道
                             </span>
                           )}
@@ -539,7 +561,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                             disabled={ipStackBusy !== null || !state.supported}
                             className={`ml-auto px-2 py-0.5 rounded-sm text-2xs font-medium border transition cursor-pointer disabled:opacity-50 ${
                               state.enabled
-                                ? 'bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-300 border-rose-200 dark:border-slate-700'
+                                ? 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
                                 : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
                             }`}
                           >
@@ -564,21 +586,21 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   <span>IP 属性与地理归属</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                  <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-md border border-slate-200 dark:border-slate-800/60">
+                  <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-md border border-slate-200 dark:border-slate-800/60 min-w-0">
                     <span className="text-slate-500 dark:text-slate-400 block text-xs">公网出口 IP</span>
-                    <span className="font-mono text-slate-800 dark:text-slate-100 font-medium select-all">
+                    <span className="font-mono text-slate-800 dark:text-slate-100 font-medium select-all break-all block" title={result.public_ip}>
                       {result.public_ip || '未知'}
                     </span>
                   </div>
-                  <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-md border border-slate-200 dark:border-slate-800/60">
+                  <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-md border border-slate-200 dark:border-slate-800/60 min-w-0">
                     <span className="text-slate-500 dark:text-slate-400 block text-xs">IP 类型</span>
-                    <span className="text-slate-800 dark:text-slate-100 font-medium">
+                    <span className="text-slate-800 dark:text-slate-100 font-medium truncate block" title={result.ip_type || '标准网络'}>
                       {result.ip_type || '标准网络'}
                     </span>
                   </div>
-                  <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-md border border-slate-200 dark:border-slate-800/60">
+                  <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-md border border-slate-200 dark:border-slate-800/60 min-w-0">
                     <span className="text-slate-500 dark:text-slate-400 block text-xs">归属地</span>
-                    <span className="text-slate-800 dark:text-slate-100 font-medium">
+                    <span className="text-slate-800 dark:text-slate-100 font-medium truncate block" title={[result.country, result.city].filter(Boolean).join(' · ') || '未知'}>
                       {/* 此处已有国名文本，国旗对读屏是冗余信息，故 aria-hidden */}
                       <span aria-hidden="true" className="mr-1">
                         {flagOf(result.country_code)}
@@ -586,21 +608,21 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                       {[result.country, result.city].filter(Boolean).join(' · ') || '未知'}
                     </span>
                   </div>
-                  <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-md border border-slate-200 dark:border-slate-800/60">
+                  <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-md border border-slate-200 dark:border-slate-800/60 min-w-0">
                     <span className="text-slate-500 dark:text-slate-400 block text-xs">运营商 / ISP</span>
                     <span className="text-slate-800 dark:text-slate-100 font-medium truncate block" title={result.isp}>
                       {result.isp || '未知'}
                     </span>
                   </div>
-                  <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-md border border-slate-200 dark:border-slate-800/60">
+                  <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-md border border-slate-200 dark:border-slate-800/60 min-w-0">
                     <span className="text-slate-500 dark:text-slate-400 block text-xs">自治域 ASN</span>
                     <span className="font-mono text-slate-800 dark:text-slate-100 font-medium truncate block" title={result.asn}>
                       {result.asn || '未知'}
                     </span>
                   </div>
-                  <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-md border border-slate-200 dark:border-slate-800/60">
+                  <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-md border border-slate-200 dark:border-slate-800/60 min-w-0">
                     <span className="text-slate-500 dark:text-slate-400 block text-xs">Cloudflare 节点 / WARP</span>
-                    <span className="font-mono text-slate-800 dark:text-slate-100 font-medium">
+                    <span className="font-mono text-slate-800 dark:text-slate-100 font-medium truncate block" title={`${result.cf_colo || 'None'} / ${result.cf_warp || 'off'}`}>
                       {result.cf_colo || 'None'} / {result.cf_warp || 'off'}
                     </span>
                   </div>

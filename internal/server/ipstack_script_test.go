@@ -230,3 +230,50 @@ func TestIPStackDetectScriptIgnoresForeignRule(t *testing.T) {
 		t.Fatal("用户自建规则不应被误判为本功能的阻断")
 	}
 }
+
+// TestIPStackScriptDisableExemptsControlIPs 确认禁用动作会把下发的面板与控制端 IP
+// 添加到 pref 90 的豁免规则中，直查 main 表保证管理通道不被阻断。
+func TestIPStackScriptDisableExemptsControlIPs(t *testing.T) {
+	binDir, logPath := fakeIPBin(t, "", "")
+
+	panelIPv6 := "2400:8902::f03c:93ff:fee3:d4a1"
+	script := buildToggleIPStackScript("ipv6", "disable", panelIPv6, "invalid IP ignored")
+
+	_, ipLog := runShellScript(t, binDir, logPath, script)
+
+	// 应针对该 IPv6 添加 pref 90 to <IP> lookup main
+	foundExempt := false
+	for _, block := range strings.Split(ipLog, "---\n") {
+		lines := strings.Split(strings.TrimSpace(block), "\n")
+		joined := strings.Join(lines, " ")
+		if strings.Contains(joined, "pref 90") && strings.Contains(joined, "to "+panelIPv6) && strings.Contains(joined, "lookup main") {
+			foundExempt = true
+			break
+		}
+	}
+	if !foundExempt {
+		t.Fatalf("未针对面板 IPv6 添加豁免规则 (pref 90 lookup main):\n%s", ipLog)
+	}
+}
+
+// TestIPStackScriptDisableExemptsLoopbackAndPrivateRanges 确认禁用动作会自动豁免环回与私网地址。
+func TestIPStackScriptDisableExemptsLoopbackAndPrivateRanges(t *testing.T) {
+	binDir, logPath := fakeIPBin(t, "", "")
+
+	script := buildToggleIPStackScript("ipv4", "disable")
+	_, ipLog := runShellScript(t, binDir, logPath, script)
+
+	// 应针对 127.0.0.0/8 添加豁免
+	foundLoopback := false
+	for _, block := range strings.Split(ipLog, "---\n") {
+		lines := strings.Split(strings.TrimSpace(block), "\n")
+		joined := strings.Join(lines, " ")
+		if strings.Contains(joined, "pref 90") && strings.Contains(joined, "to 127.0.0.0/8") && strings.Contains(joined, "lookup main") {
+			foundLoopback = true
+			break
+		}
+	}
+	if !foundLoopback {
+		t.Fatalf("未针对 IPv4 环回网段添加豁免规则:\n%s", ipLog)
+	}
+}

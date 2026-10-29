@@ -17,6 +17,7 @@ import {
 import { exportSubscriptions, importSubscriptions } from '../utils/api';
 import { APP_VERSION } from '../utils/version';
 import type { ConversionRule, SubProfile } from '../types';
+import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
 interface SubImportExportModalProps {
   isOpen: boolean;
@@ -323,10 +324,15 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
     }
   };
 
+  const backdropProps = useModalBackdrop(onClose);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[70] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150">
+    <div
+      className="fixed inset-0 z-[70] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150"
+      {...backdropProps}
+    >
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-lg">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">

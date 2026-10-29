@@ -267,14 +267,13 @@ func buildRenderProfile(profile *model.SubProfile) (RenderProfile, error) {
 	groups := make([]model.ProxyGroupDef, len(profile.Groups))
 	copy(groups, profile.Groups)
 
-	// 针对 Google 专属组规范化：
-	// 仅 Google 规则无需选择节点组，强制单选底层具体物理节点列表，且自动排除送中和离线节点
+	// 针对策略组规范化：所有策略组默认开启存活与有效性过滤，无效与离线节点不参与任何策略计算
 	for i := range groups {
+		groups[i].ExcludeInvalid = true
 		if isGoogleGroup(groups[i].Name) {
 			groups[i].Type = model.GroupTypeSelect
 			groups[i].Includes = nil
 			groups[i].ExcludeSongzhong = true
-			groups[i].ExcludeInvalid = true
 		}
 	}
 
@@ -429,7 +428,7 @@ func sanitizeFilterRegex(pattern string) string {
 func compileSelector(g model.ProxyGroupDef) (*NodeSelector, error) {
 	hasCriteria := g.Filter != "" || g.Exclude != "" ||
 		len(g.Protocols) > 0 || len(g.Regions) > 0 ||
-		g.ExcludeSongzhong || g.ExcludeInvalid
+		g.ExcludeSongzhong
 
 	// 既没有筛选条件、又有显式成员（Includes）→
 	// 视为「纯组合组」，不直接纳入底层节点（避免组内被全订阅底层节点灌爆）。

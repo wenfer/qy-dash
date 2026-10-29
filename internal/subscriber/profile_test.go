@@ -381,10 +381,14 @@ func TestBuildRenderProfile(t *testing.T) {
 			t.Errorf("延迟优先组未能正确继承联动送中与存活过滤: %+v", latencySpec.Selector)
 		}
 
-		// 验证未被引用的台湾节点保持原始设置，不被误传播
+		// 验证未被引用的台湾节点保持原始设置，不被误传播送中设置
 		twSpec := specMap["台湾节点"]
-		if twSpec.Selector == nil || twSpec.Selector.ExcludeSongzhong || twSpec.Selector.ExcludeInvalid {
-			t.Errorf("未被引用的台湾节点不应被误染: %+v", twSpec.Selector)
+		if twSpec.Selector == nil || twSpec.Selector.ExcludeSongzhong {
+			t.Errorf("未被引用的台湾节点不应被误染送中设置: %+v", twSpec.Selector)
+		}
+		// 但根据新规范，存活与有效性过滤对全部策略组默认生效
+		if !twSpec.Selector.ExcludeInvalid {
+			t.Errorf("台湾节点应默认开启存活与有效性过滤")
 		}
 	})
 

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ChevronDown, ChevronRight, Code2, Loader2, Save, Sliders, X } from 'lucide-react';
 import { createSubRule, updateSubRule } from '../utils/api';
 import type { ConversionRule } from '../types';
+import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
 /* ============================================================
  * 转换规则表单：高聚合、紧凑型布局
@@ -55,7 +56,6 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
     (rule?.protocols || '').split(',').map((p) => p.trim()).filter(Boolean)
   );
   const [filterExpired, setFilterExpired] = useState(rule?.filter_expired ?? true);
-  const [filterInvalid, setFilterInvalid] = useState(rule?.filter_invalid ?? false);
   const [dedupBy, setDedupBy] = useState<ConversionRule['dedup_by']>(rule?.dedup_by || 'full_link');
   const [renameTemplate, setRenameTemplate] = useState(rule?.rename_template || '');
   const [script, setScript] = useState(rule?.script || '');
@@ -97,7 +97,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
         exclude_keywords: excludeKeywords,
         protocols: protocols.join(','),
         filter_expired: filterExpired,
-        filter_invalid: filterInvalid,
+        filter_invalid: true,
         dedup_by: dedupBy,
         rename_template: renameTemplate.trim(),
         script: script.trim(),
@@ -120,8 +120,13 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
     }
   };
 
+  const backdropProps = useModalBackdrop(onClose);
+
   return (
-    <div className="fixed inset-0 z-[60] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150">
+    <div
+      className="fixed inset-0 z-[60] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
+      {...backdropProps}
+    >
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-lg">
         {/* 标题栏 */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90">
@@ -311,16 +316,6 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 className="accent-sky-500 w-3.5 h-3.5 rounded-sm"
               />
               <span>剔除过期引流</span>
-            </label>
-
-            <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none" title="慎用：若服务端与境外节点连通受限可能误剔存活节点，建议交由客户端本地测速">
-              <input
-                type="checkbox"
-                checked={filterInvalid}
-                onChange={(e) => setFilterInvalid(e.target.checked)}
-                className="accent-sky-500 w-3.5 h-3.5 rounded-sm"
-              />
-              <span>剔除离线无效</span>
             </label>
 
             <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none">

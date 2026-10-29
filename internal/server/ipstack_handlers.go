@@ -42,7 +42,10 @@ const (
 	// ipStackRuleTable 是本功能专用的策略路由表 ID。
 	// 取一个常规环境不会用到的值，避免与用户自建的策略路由表冲突。
 	ipStackRuleTable = 60912
-	// ipStackRulePref 是策略路由规则的优先级，数值越小越先匹配。
+	// ipStackExemptPref 是管理通道豁免规则的优先级（数值更小，优先匹配）。
+	// 用于保证面板管理通道、SSH 会话与本地/私网通信畅通，不被阻断规则拦截。
+	ipStackExemptPref = 90
+	// ipStackRulePref 是策略路由阻断规则的优先级，数值越小越先匹配。
 	// 必须小于 main 表默认的 32766，否则永远轮不到本规则生效。
 	ipStackRulePref = 100
 )
@@ -125,9 +128,9 @@ echo "===END_IPSTACK==="
 // buildToggleIPStackScript 构造启用/禁用某一协议族出口的脚本。
 //
 // family 取 "ipv4" / "ipv6"；action 取 "disable" / "enable"。
-// family 与 action 都只允许固定字面量进入脚本，不做任何字符串拼接，
-// 因此不存在命令注入面。
-func buildToggleIPStackScript(family, action string) string {
+// exemptIPs 传入需要豁免的 IP / CIDR（如面板地址），保证管理与运维通道不被策略路由拦截。
+// 所有外部传入的参数均经白名单/格式校验，绝不直接拼接未知字符串进脚本。
+func buildToggleIPStackScript(family, action string, exemptIPs ...string) string {
 	if family != "ipv4" && family != "ipv6" {
 		return ""
 	}
@@ -140,6 +143,20 @@ func buildToggleIPStackScript(family, action string) string {
 		ipFamilyFlag = "-6"
 	}
 
+	var cleanExempt []string
+	for _, raw := range exemptIPs {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			continue
+		}
+		if net.ParseIP(raw) != nil {
+			cleanExempt = append(cleanExempt, raw)
+		} else if _, _, err := net.ParseCIDR(raw); err == nil {
+			cleanExempt = append(cleanExempt, raw)
+		}
+	}
+	exemptLiteral := strings.Join(cleanExempt, " ")
+
 	// 启停动作直接固化进脚本，不在 shell 里做运行时分支：
 	// Go 侧已经完成白名单校验，生成的脚本只包含本动作真正要执行的命令，
 	// 便于逐条审阅，也不会出现「分支走错」这类隐患。
@@ -147,18 +164,80 @@ func buildToggleIPStackScript(family, action string) string {
 	// 注意：ip 的地址族参数必须与 ip 命令分开成两个词（ip -4 ...），
 	// 因此统一用 $IPBIN $IPFAM 的写法，不能把 "-4" 塞进带引号的单个变量里。
 	disableBody := fmt.Sprintf(`
-# 先建路由再建规则：路由不存在时规则不会误判为已阻断
+# 1. 准备豁免目标列表（私网/环回 + 服务端下发 IP + 运行时自发现 IP）
+EXEMPT_TARGETS=""
+if [ "$IPFAM" = "-6" ]; then
+	EXEMPT_TARGETS="::1/128 fe80::/10 fc00::/7"
+else
+	EXEMPT_TARGETS="127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16"
+fi
+
+# 注入服务端识别到的面板/管理对端 IP
+for ip in %[4]s; do
+	[ -n "$ip" ] && EXEMPT_TARGETS="$EXEMPT_TARGETS $ip"
+done
+
+# 运行时自发现：Agent 环境变量中的面板 IP
+if [ -n "$QY_PANEL_IP" ]; then
+	EXEMPT_TARGETS="$EXEMPT_TARGETS $QY_PANEL_IP"
+fi
+
+# 运行时自发现：SSH 客户端 IP
+if [ -n "$SSH_CLIENT" ]; then
+	ssh_ip=$(echo "$SSH_CLIENT" | awk '{print $1}')
+	[ -n "$ssh_ip" ] && EXEMPT_TARGETS="$EXEMPT_TARGETS $ssh_ip"
+fi
+
+# 运行时自发现：通过 ss 探测 qy-agent 进程当前活跃的对端 IP
+if command -v ss >/dev/null 2>&1; then
+	active_peers=$(ss -ntH -p 2>/dev/null | awk -v ppid="$PPID" -v pid="$$" '
+		$0 ~ "pid=" ppid "," || $0 ~ "pid=" pid "," || $0 ~ "qy-agent" {
+			split($5, a, "]")
+			if (length(a) > 1) {
+				sub(/^\[/, "", a[1])
+				print a[1]
+			} else {
+				split($5, b, ":")
+				if (b[1] != "" && b[1] != "*" && b[1] != "0.0.0.0") print b[1]
+			}
+		}
+	')
+	for peer in $active_peers; do
+		[ -n "$peer" ] && EXEMPT_TARGETS="$EXEMPT_TARGETS $peer"
+	done
+fi
+
+# 2. 先建专用路由表的 unreachable 默认路由
 $IPBIN $IPFAM route add unreachable default table %[2]d 2>/dev/null || {
 	echo "ERROR=route_add_failed"
 	echo "===END_IPSTACK==="
 	exit 0
 }
-$IPBIN $IPFAM rule add pref %[1]d lookup %[2]d 2>/dev/null || {
+
+# 3. 逐一添加管理通道豁免规则（优先级高于阻断规则，直查 main 表保证面板与运维连接不中断）
+for target in $EXEMPT_TARGETS; do
+	case "$IPFAM" in
+		-6)
+			case "$target" in
+				*:*) $IPBIN -6 rule add pref %[1]d to "$target" lookup main 2>/dev/null || true ;;
+			esac
+			;;
+		-4)
+			case "$target" in
+				*:*) ;;
+				*.*) $IPBIN -4 rule add pref %[1]d to "$target" lookup main 2>/dev/null || true ;;
+			esac
+			;;
+	esac
+done
+
+# 4. 最后添加阻断规则（所有未被豁免的公网出站流量匹配到专用表，立即返回 unreachable）
+$IPBIN $IPFAM rule add pref %[3]d lookup %[2]d 2>/dev/null || {
 	echo "ERROR=rule_add_failed"
 	echo "===END_IPSTACK==="
 	exit 0
 }
-`, ipStackRulePref, ipStackRuleTable)
+`, ipStackExemptPref, ipStackRuleTable, ipStackRulePref, exemptLiteral)
 
 	body := ""
 	if action == "disable" {
@@ -175,24 +254,33 @@ if ! command -v ip >/dev/null 2>&1; then
 fi
 ` + ipStackDetectShell + fmt.Sprintf(`
 IPBIN="ip"
-IPFAM="%s"
+IPFAM="%[1]s"
 
-# 清理本功能可能残留的规则与路由（两个动作都要清理，重复执行保持幂等）
-while has_rule $IPBIN $IPFAM %[2]d %[3]d; do
-	$IPBIN $IPFAM rule del pref %[2]d lookup %[3]d 2>/dev/null || break
+# 清理本功能可能残留的豁免与阻断规则及路由（两个动作都要清理，重复执行保持幂等；带计数上限防止死循环）
+clean_count=0
+while has_rule $IPBIN $IPFAM %[2]d main && [ $clean_count -lt 30 ]; do
+	$IPBIN $IPFAM rule del pref %[2]d 2>/dev/null || break
+	clean_count=$((clean_count + 1))
 done
+
+clean_count=0
+while has_rule $IPBIN $IPFAM %[3]d %[4]d && [ $clean_count -lt 30 ]; do
+	$IPBIN $IPFAM rule del pref %[3]d lookup %[4]d 2>/dev/null || break
+	clean_count=$((clean_count + 1))
+done
+
 # 该表专属于本功能，直接整表清空即可（IPv4/IPv6 各有独立的路由表空间）
-$IPBIN $IPFAM route flush table %[3]d 2>/dev/null || true
-`, ipFamilyFlag, ipStackRulePref, ipStackRuleTable) + body + fmt.Sprintf(`
+$IPBIN $IPFAM route flush table %[4]d 2>/dev/null || true
+`, ipFamilyFlag, ipStackExemptPref, ipStackRulePref, ipStackRuleTable) + body + fmt.Sprintf(`
 # 读回真实状态
-if has_rule $IPBIN $IPFAM %[2]d %[3]d && has_block $IPBIN $IPFAM %[3]d; then
+if has_rule $IPBIN $IPFAM %[1]d %[2]d && has_block $IPBIN $IPFAM %[2]d; then
 	echo "IP_ENABLED=0"
 else
 	echo "IP_ENABLED=1"
 fi
 
 echo "===END_IPSTACK==="
-`, ipFamilyFlag, ipStackRulePref, ipStackRuleTable)
+`, ipStackRulePref, ipStackRuleTable)
 }
 
 // parseIPStackOutput 解析探测脚本输出。
@@ -296,7 +384,8 @@ func (s *Server) handleIPStack(w http.ResponseWriter, r *http.Request, serverID 
 		})
 
 	case http.MethodPost:
-		script := buildToggleIPStackScript(req.Family, req.Action)
+		exemptIPs := s.resolveExemptIPs(r, srv)
+		script := buildToggleIPStackScript(req.Family, req.Action, exemptIPs...)
 		if script == "" {
 			s.writeError(w, http.StatusBadRequest, "参数非法")
 			return
@@ -341,6 +430,52 @@ func (s *Server) handleIPStack(w http.ResponseWriter, r *http.Request, serverID 
 	default:
 		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 	}
+}
+
+// resolveExemptIPs 收集当前需要豁免的面板与控制端 IP，避免策略路由阻断管理通道。
+func (s *Server) resolveExemptIPs(r *http.Request, srv *model.Server) []string {
+	var ips []string
+	seen := make(map[string]bool)
+
+	addIP := func(ipStr string) {
+		ipStr = strings.TrimSpace(ipStr)
+		if ipStr == "" || seen[ipStr] {
+			return
+		}
+		if ip := net.ParseIP(ipStr); ip != nil {
+			seen[ipStr] = true
+			ips = append(ips, ipStr)
+		}
+	}
+
+	// 1. 从当前请求的 Host 头解析（前端访问面板所用的主机名/IP）
+	if r != nil && r.Host != "" {
+		host, _, err := net.SplitHostPort(r.Host)
+		if err != nil {
+			host = r.Host
+		}
+		if ip := net.ParseIP(host); ip != nil {
+			addIP(host)
+		} else {
+			// 解析域名对应的所有 A 与 AAAA 记录
+			if resolved, err := net.LookupIP(host); err == nil {
+				for _, rip := range resolved {
+					addIP(rip.String())
+				}
+			}
+		}
+	}
+
+	// 2. 从 Agent WebSocket 连接的本端地址推导
+	if srv != nil && s.agentHub != nil && s.agentHub.IsAgentOnline(srv.ID) {
+		if agent := s.agentHub.GetAgent(srv.ID); agent != nil && agent.Conn != nil {
+			if lHost, _, err := net.SplitHostPort(agent.Conn.LocalAddr().String()); err == nil {
+				addIP(lHost)
+			}
+		}
+	}
+
+	return ips
 }
 
 // markControlChannel 标注哪个协议族承载着面板与该主机的管理通道。

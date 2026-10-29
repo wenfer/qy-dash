@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, Loader2, Timer, X } from 'lucide-react';
 import type { SubOutputPreview, SubPreviewNode, SubSourcePreview } from '../types';
+import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
 interface SubPreviewModalProps {
   isOpen: boolean;
@@ -83,6 +84,7 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
   loading,
   onClose,
 }) => {
+  const backdropProps = useModalBackdrop(onClose);
   if (!isOpen) return null;
 
   const preview = sourcePreview || outputPreview;
@@ -91,7 +93,10 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
   const nodeCount = preview?.node_count ?? 0;
 
   return (
-    <div className="fixed inset-0 z-[70] bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4 animate-in fade-in duration-150">
+    <div
+      className="fixed inset-0 z-[70] bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4 animate-in fade-in duration-150"
+      {...backdropProps}
+    >
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-lg">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90">
           <div>

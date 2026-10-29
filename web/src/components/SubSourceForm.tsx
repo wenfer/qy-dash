@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Loader2, Save, X } from 'lucide-react';
 import { createSubSource, updateSubSource } from '../utils/api';
 import type { SubscriptionSource } from '../types';
+import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
 interface SubSourceFormProps {
   /** 编辑时传入；新增时为 null */
@@ -92,8 +93,13 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
     }
   };
 
+  const backdropProps = useModalBackdrop(onClose);
+
   return (
-    <div className="fixed inset-0 z-[60] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150">
+    <div
+      className="fixed inset-0 z-[60] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150"
+      {...backdropProps}
+    >
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-lg">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40">
           <div>

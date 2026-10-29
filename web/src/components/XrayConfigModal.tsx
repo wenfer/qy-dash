@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ServerWithStats, XrayServerInfo } from '../types';
 import { apiFetch } from '../utils/api';
 import { formatNodeName } from '../utils/format';
+import { useModalBackdrop } from '../hooks/useModalBackdrop';
 import {
   X,
   Radio,
@@ -158,8 +159,13 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
     }
   };
 
+  const backdropProps = useModalBackdrop(onClose);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80"
+      {...backdropProps}
+    >
       <div className="w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">

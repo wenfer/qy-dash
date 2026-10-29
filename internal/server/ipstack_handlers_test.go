@@ -271,3 +271,33 @@ func TestServerIPStackStatusJSONShape(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveExemptIPs(t *testing.T) {
+	srv := &Server{}
+
+	// Host 包含 IPv4
+	req := httptest.NewRequest(http.MethodPost, "http://1.2.3.4:2026/api/v1/servers/x/ip-stack", nil)
+	ips := srv.resolveExemptIPs(req, nil)
+	foundV4 := false
+	for _, ip := range ips {
+		if ip == "1.2.3.4" {
+			foundV4 = true
+		}
+	}
+	if !foundV4 {
+		t.Fatalf("未能从 Host 解析出 IPv4: %v", ips)
+	}
+
+	// Host 包含 IPv6
+	req6 := httptest.NewRequest(http.MethodPost, "http://[2001:db8::1]:2026/api/v1/servers/x/ip-stack", nil)
+	ips6 := srv.resolveExemptIPs(req6, nil)
+	foundV6 := false
+	for _, ip := range ips6 {
+		if ip == "2001:db8::1" {
+			foundV6 = true
+		}
+	}
+	if !foundV6 {
+		t.Fatalf("未能从 Host 解析出 IPv6: %v", ips6)
+	}
+}

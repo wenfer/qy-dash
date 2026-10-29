@@ -728,6 +728,21 @@ func (c *Client) handleExecCommand(sessionID uint32, script string) {
 		shell = "bash"
 	}
 	cmd := exec.CommandContext(ctx, shell, "-c", script)
+
+	// 注入面板连接上下文（用于策略路由豁免等场景，避免管理隧道被误断）
+	env := os.Environ()
+	c.wsSendMu.Lock()
+	wsConn := c.wsConn
+	c.wsSendMu.Unlock()
+	if wsConn != nil {
+		if rAddr := wsConn.RemoteAddr(); rAddr != nil {
+			if rHost, _, err := net.SplitHostPort(rAddr.String()); err == nil && rHost != "" {
+				env = append(env, "QY_PANEL_IP="+rHost)
+			}
+		}
+	}
+	cmd.Env = env
+
 	out, err := cmd.CombinedOutput()
 
 	var exitCode byte = 0
