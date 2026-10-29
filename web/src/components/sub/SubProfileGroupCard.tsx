@@ -100,7 +100,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
             {g.name || <span className="text-rose-500 italic font-normal">未命名的策略组 (必填)</span>}
           </div>
           <span
-            className={`text-[10px] px-1.5 py-0.5 rounded-sm border shrink-0 whitespace-nowrap font-mono ${
+            className={`text-2xs px-1.5 py-0.5 rounded-sm border shrink-0 whitespace-nowrap font-mono ${
               GROUP_TYPE_COLORS[g.type]
             }`}
           >
@@ -110,7 +110,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           {/* 自建节点命中徽标 */}
           {hasSelfNodes && (
             <span
-              className="inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
+              className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
               title={`已包含 ${matchedSelfNodes.length} 个自建节点`}
             >
               <ServerIcon size={10} className="text-slate-500 shrink-0" />
@@ -121,7 +121,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           {/* Google 专属防送中纯节点单选徽标 */}
           {isGoogle && (
             <span
-              className="inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400 border border-sky-200 dark:border-sky-800/80 font-medium shrink-0 whitespace-nowrap"
+              className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400 border border-sky-200 dark:border-sky-800/80 font-medium shrink-0 whitespace-nowrap"
               title="Google 防送中专属组：按规范强制单选底层物理节点列表，不包含任何中间节点组"
             >
               <ShieldAlert size={10} className="text-sky-600 dark:text-sky-400 shrink-0" />
@@ -132,7 +132,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           {/* 过滤送中徽标 */}
           {!isGoogle && g.exclude_songzhong && (
             <span
-              className="inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
+              className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
               title="已启用送中过滤：排除被 Google / YouTube 识别为中国大陆的受限节点"
             >
               <ShieldAlert size={10} className="text-amber-600 dark:text-amber-400 shrink-0" />
@@ -143,7 +143,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           {/* 过滤离线无效徽标 */}
           {g.exclude_invalid && (
             <span
-              className="inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
+              className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
               title="已启用离线过滤：排除无法连通或超时的节点"
             >
               <WifiOff size={10} className="text-slate-500 shrink-0" />
@@ -154,7 +154,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           {/* 测速目标徽标（折叠时展示） */}
           {!isExpanded && LATENCY_TYPES.includes(g.type) && (
             <span
-              className="hidden md:inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0 whitespace-nowrap"
+              className="hidden md:inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0 whitespace-nowrap"
               title={`测速预设: ${matchedTestPreset?.label || '专属测速'}`}
             >
               <Gauge size={10} className="text-slate-500 shrink-0" />
@@ -164,7 +164,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
 
           {/* 摘要指示器 */}
           {!isExpanded && (
-            <div className="hidden sm:flex items-center space-x-1.5 text-[11px] text-slate-500 dark:text-slate-400 min-w-0 flex-1 overflow-hidden">
+            <div className="hidden sm:flex items-center space-x-1.5 text-xs text-slate-500 dark:text-slate-400 min-w-0 flex-1 overflow-hidden">
               <span className="shrink-0">•</span>
               <span className="shrink-0 whitespace-nowrap">
                 {isAllScope
@@ -226,7 +226,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <div className="sm:col-span-6 space-y-1">
               <div className="flex items-center justify-between">
-                <label className="block text-[11px] font-semibold text-slate-800 dark:text-slate-300">
+                <label className="block text-xs font-semibold text-slate-800 dark:text-slate-300">
                   策略组名称 *
                 </label>
                 {/* 模板快捷选择器 */}
@@ -236,7 +236,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                     const tmpl = GROUP_TEMPLATES.find((t) => t.name === e.target.value);
                     if (tmpl) onApplyTemplate(i, tmpl);
                   }}
-                  className="text-[10px] px-2 py-0.5 rounded-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer"
+                  className="text-2xs px-2 py-0.5 rounded-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer"
                 >
                   <option value="">载入预设模板...</option>
                   <optgroup label="网站专属 URL-TEST 测速组">
@@ -274,7 +274,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                 }`}
               />
               {nameError && (
-                <p className="text-[10px] text-rose-600 dark:text-rose-400 flex items-center space-x-1 font-medium">
+                <p className="text-2xs text-rose-600 dark:text-rose-400 flex items-center space-x-1 font-medium">
                   <AlertCircle size={11} />
                   <span>{nameError}</span>
                 </p>
@@ -282,13 +282,13 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
             </div>
 
             <div className="sm:col-span-6 space-y-1">
-              <label className="block text-[11px] font-semibold text-slate-800 dark:text-slate-300">
+              <label className="block text-xs font-semibold text-slate-800 dark:text-slate-300">
                 策略组模式 (Type)
               </label>
               {isGoogle ? (
                 <div className="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300 font-medium flex items-center justify-between">
                   <span>手动单选 (select) - 强制锁定</span>
-                  <span className="text-[10px] text-sky-600 dark:text-sky-400 font-medium">规范要求</span>
+                  <span className="text-2xs text-sky-600 dark:text-sky-400 font-medium">规范要求</span>
                 </div>
               ) : (
                 <select
@@ -309,7 +309,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                   ))}
                 </select>
               )}
-              <p className="text-[10px] text-slate-500 dark:text-slate-400">
+              <p className="text-2xs text-slate-500 dark:text-slate-400">
                 {isGoogle
                   ? 'Google 专属组强制单选模式，由用户手动指定具体的物理落地节点，防止测速漂移导致送中'
                   : g.type === 'url-test'
@@ -334,7 +334,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                 <button
                   type="button"
                   onClick={() => onPatchGroup(i, { includes: [] })}
-                  className="px-2 py-0.5 rounded-sm bg-sky-600 hover:bg-sky-500 text-white text-[11px] shrink-0 font-medium cursor-pointer"
+                  className="px-2 py-0.5 rounded-sm bg-sky-600 hover:bg-sky-500 text-white text-xs shrink-0 font-medium cursor-pointer"
                 >
                   清除历史包含组
                 </button>
@@ -343,9 +343,9 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           ) : (
             <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <label className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
+                <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
                   <span>首选固定选项与联动组 (排在普通筛选节点之前)</span>
-                  <span className="text-[10px] text-slate-500 font-normal">
+                  <span className="text-2xs text-slate-500 font-normal">
                     （例如将 DIRECT、其它策略组、或特定自建节点置顶）
                   </span>
                 </label>
@@ -359,7 +359,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                       onPatchGroup(i, { includes: [...(g.includes || []), val] });
                     }
                   }}
-                  className="text-[11px] px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer font-medium"
+                  className="text-xs px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer font-medium"
                 >
                   <option value="">+ 从列表添加置顶项...</option>
                   <optgroup label="核心动作">
@@ -405,7 +405,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
               {/* 已选成员标签列表 */}
               <div className="flex flex-wrap items-center gap-1.5 min-h-[30px] p-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 {(g.includes || []).length === 0 ? (
-                  <span className="text-[11px] text-slate-400 dark:text-slate-500 italic pl-1">
+                  <span className="text-xs text-slate-400 dark:text-slate-500 italic pl-1">
                     无固定置顶成员（全部节点按下方范围自动筛选）
                   </span>
                 ) : (
@@ -433,7 +433,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                   <button
                     type="button"
                     onClick={() => onPatchGroup(i, { includes: [] })}
-                    className="text-[10px] text-slate-400 hover:text-rose-500 ml-auto px-1 cursor-pointer"
+                    className="text-2xs text-slate-400 hover:text-rose-500 ml-auto px-1 cursor-pointer"
                   >
                     清空
                   </button>
@@ -445,14 +445,14 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           {/* 第三部分：节点筛选与包含范围 */}
           <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <label className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+              <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                 节点包含范围 (筛选进入此组的节点)
               </label>
 
               <button
                 type="button"
                 onClick={() => onToggleAdvanced(i)}
-                className="text-[10px] text-sky-600 dark:text-sky-400 hover:underline flex items-center space-x-1 cursor-pointer font-medium"
+                className="text-2xs text-sky-600 dark:text-sky-400 hover:underline flex items-center space-x-1 cursor-pointer font-medium"
               >
                 <SlidersHorizontal size={11} />
                 <span>{isAdvancedOpen ? '收起高级正则' : '高级正则 / 排除规则'}</span>
@@ -511,7 +511,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
             </div>
 
             {/* 当前节点命中实时反馈条 */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">
                   实时自建节点匹配状态:
@@ -521,13 +521,13 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                     {matchedSelfNodes.map((sn) => (
                       <span
                         key={sn.id}
-                        className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] shrink-0 whitespace-nowrap"
+                        className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-2xs shrink-0 whitespace-nowrap"
                       >
                         <span>{sn.flag}</span>
                         <span>{sn.name}</span>
                       </span>
                     ))}
-                    <span className="text-slate-600 dark:text-slate-400 font-semibold text-[10px] shrink-0">
+                    <span className="text-slate-600 dark:text-slate-400 font-semibold text-2xs shrink-0">
                       (已命中 {matchedSelfNodes.length} 个)
                     </span>
                   </div>
@@ -538,7 +538,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                 )}
               </div>
 
-              <span className="text-[10px] text-slate-400">
+              <span className="text-2xs text-slate-400">
                 提示：外部机场节点将在订阅拉取时自动按相同规则筛选
               </span>
             </div>
@@ -555,15 +555,15 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                 <div className="space-y-0.5 flex-1">
                   <div className="flex items-center space-x-2">
                     <span className="font-semibold text-xs text-slate-800 dark:text-slate-200">
-                      过滤送中节点 (Exclude Songzhong)
+                      过滤送中节点
                     </span>
                     {g.exclude_songzhong && (
-                      <span className="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 shrink-0">
+                      <span className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 shrink-0">
                         已排除送中
                       </span>
                     )}
                   </div>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-2xs text-slate-500 dark:text-slate-400 leading-relaxed">
                     自动剔除被 Google / YouTube 识别为中国大陆的节点，专门用于 Google 国际搜索、YouTube Premium、OpenAI/ChatGPT 等防封控规则组
                   </p>
                 </div>
@@ -582,15 +582,15 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                 <div className="space-y-0.5 flex-1">
                   <div className="flex items-center space-x-2">
                     <span className="font-semibold text-xs text-slate-800 dark:text-slate-200">
-                      过滤无效与离线节点 (Exclude Inactive / Dead Nodes)
+                      过滤无效与离线节点
                     </span>
                     {g.exclude_invalid && (
-                      <span className="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                      <span className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
                         已过滤离线
                       </span>
                     )}
                   </div>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-2xs text-slate-500 dark:text-slate-400 leading-relaxed">
                     自动剔除端口超时、连接拒绝或域名解析失败的故障节点，确保分流策略组内均为可用存活节点
                   </p>
                 </div>
@@ -602,8 +602,8 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
               <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80 space-y-2">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-700 dark:text-slate-400 mb-1">
-                      底层纳入正则 (Filter Regex)
+                    <label className="block text-2xs font-semibold text-slate-700 dark:text-slate-400 mb-1">
+                      底层纳入正则
                     </label>
                     <input
                       value={g.filter || ''}
@@ -613,8 +613,8 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-700 dark:text-slate-400 mb-1">
-                      底层排除正则 (Exclude Regex)
+                    <label className="block text-2xs font-semibold text-slate-700 dark:text-slate-400 mb-1">
+                      底层排除正则
                     </label>
                     <input
                       value={g.exclude || ''}
@@ -632,7 +632,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           {LATENCY_TYPES.includes(g.type) && (
             <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <label className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
+                <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
                   <Gauge size={13} className="text-slate-500" />
                   <span>针对性测速探针配置 (按目标配置专属探针，优选可用节点)</span>
                 </label>
@@ -642,7 +642,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenUrlTestPicker(i)}
-                      className="text-[10px] px-2 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 font-medium hover:bg-sky-100 transition cursor-pointer"
+                      className="text-2xs px-2 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 font-medium hover:bg-sky-100 transition cursor-pointer"
                     >
                       浏览探针库...
                     </button>
@@ -655,7 +655,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                         onPatchGroup(i, { url: e.target.value });
                       }
                     }}
-                    className="text-[11px] px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium outline-none cursor-pointer"
+                    className="text-xs px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium outline-none cursor-pointer"
                   >
                     <option value="custom">选择针对性测速目标...</option>
                     <optgroup label="AI 智能服务专测 (测活/防风控)">
@@ -692,7 +692,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                 <div className="sm:col-span-7 space-y-1">
-                  <label className="block text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+                  <label className="block text-2xs font-semibold text-slate-700 dark:text-slate-300">
                     测速 URL 探针地址
                   </label>
                   <input
@@ -706,14 +706,14 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                     }`}
                   />
                   {g.url && !g.url.startsWith('http://') && !g.url.startsWith('https://') && (
-                    <p className="text-[10px] text-rose-500 font-medium">
+                    <p className="text-2xs text-rose-500 font-medium">
                       测速 URL 必须以 http:// 或 https:// 开头
                     </p>
                   )}
                 </div>
 
                 <div className="sm:col-span-2 space-y-1">
-                  <label className="block text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+                  <label className="block text-2xs font-semibold text-slate-700 dark:text-slate-300">
                     测速间隔 (秒)
                   </label>
                   <input
@@ -730,7 +730,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                 </div>
 
                 <div className="sm:col-span-3 space-y-1">
-                  <label className="block text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+                  <label className="block text-2xs font-semibold text-slate-700 dark:text-slate-300">
                     延迟容差 (ms)
                   </label>
                   <input
@@ -749,7 +749,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
 
               {/* 探针说明提示 */}
               {matchedTestPreset && (
-                <div className="p-2 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 flex items-center space-x-1.5">
+                <div className="p-2 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 flex items-center space-x-1.5">
                   <span className="font-medium text-slate-700 dark:text-slate-300">探针目标:</span>
                   <span>{matchedTestPreset.desc}</span>
                 </div>

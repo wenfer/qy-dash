@@ -209,11 +209,11 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     isOnline ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-rose-500'
                   }`}
                 />
-                <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight truncate" title={s.name}>
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight truncate" title={s.name}>
                   {s.name}
                 </h2>
                 <span
-                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-sm border inline-flex items-center gap-1 ${
+                  className={`text-2xs font-semibold px-2 py-0.5 rounded-sm border inline-flex items-center gap-1 ${
                     isOnline
                       ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                       : 'bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
@@ -247,7 +247,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               <div className="flex items-center justify-between pb-2 border-b border-slate-200/80 dark:border-slate-800/60">
                 <div className="flex items-center space-x-2">
                   <Store size={15} className="text-sky-500 dark:text-sky-400 shrink-0" />
-                  <span className="text-xs font-semibold text-slate-800 dark:text-white">
+                  <span className="text-sm font-semibold text-slate-800 dark:text-white">
                     VPS 商家与续费账单
                   </span>
                 </div>
@@ -256,21 +256,21 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               {/* 商家与资费网格 */}
               <div className="grid grid-cols-3 gap-2 text-xs">
                 <div className="p-2 rounded-sm bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400">服务商 / 商家</div>
+                  <div className="text-2xs text-slate-500 dark:text-slate-400">服务商 / 商家</div>
                   <div className="font-medium text-slate-900 dark:text-slate-100 mt-0.5 truncate" title={s.provider}>
                     {s.provider || '未注明'}
                   </div>
                 </div>
 
                 <div className="p-2 rounded-sm bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400">续费周期及资费</div>
+                  <div className="text-2xs text-slate-500 dark:text-slate-400">续费周期及资费</div>
                   <div className="font-mono font-medium text-slate-900 dark:text-slate-100 mt-0.5 truncate">
                     {formatPrice(s.billing_price, s.billing_currency, s.billing_cycle) || '未设置'}
                   </div>
                 </div>
 
                 <div className="p-2 rounded-sm bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400">到期时间</div>
+                  <div className="text-2xs text-slate-500 dark:text-slate-400">到期时间</div>
                   <div className="font-mono text-slate-700 dark:text-slate-300 mt-0.5 truncate">
                     {s.expires_at ? s.expires_at.slice(0, 10) : '未设置'}
                   </div>
@@ -296,15 +296,12 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                           ? 'text-amber-700 dark:text-amber-400 font-semibold'
                           : 'text-slate-700 dark:text-slate-300'
                       }>
-                        {renewal.status === 'expired' && <strong>主机已逾期：</strong>}
-                        {renewal.status === 'today' && <strong>今日到期提醒：</strong>}
-                        {renewal.status === 'warning' && <strong>7天续费提醒生效中：</strong>}
-                        {renewal.status === 'normal' && <span>续费状态正常：</span>}
+                        {renewal.statusLabel && <strong>{renewal.statusLabel}</strong>}
                         {renewal.badgeText} ({renewal.dateFormatted})
                       </span>
                     </div>
                     {renewal.isWarning && (
-                      <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-sm bg-slate-200 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-300/80 dark:border-slate-700">
+                      <span className="text-2xs font-semibold px-1.5 py-0.5 rounded-sm bg-slate-200 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-300/80 dark:border-slate-700">
                         待续费
                       </span>
                     )}
@@ -315,7 +312,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
             {/* 1. Network & System Diagnostic Tools */}
             <div>
-              <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
+              <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
                 网络与运维诊断
               </div>
               <div className="grid grid-cols-1 gap-2.5">
@@ -374,7 +371,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       <HardDrive size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
                       <div className="min-w-0">
                         <div className="text-xs font-medium text-slate-800 dark:text-white">磁盘空间清理</div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                           已用 {formatBytes(stats?.disk_used ?? 0)} / {formatBytes(stats?.disk_total ?? 0)} ({(stats?.disk_percent ?? 0).toFixed(1)}%) &bull; 自动守护已就绪
                         </div>
                       </div>
@@ -395,7 +392,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </button>
                   </div>
                   {cleanFeedback && (
-                    <div className={`text-[11px] px-2.5 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 ${
+                    <div className={`text-xs px-2.5 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 ${
                       cleanFeedback.isError
                         ? 'text-rose-600 dark:text-rose-400 font-medium'
                         : 'text-emerald-700 dark:text-emerald-400 font-medium'
@@ -414,7 +411,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         <div className="text-xs font-medium text-slate-800 dark:text-white flex items-center space-x-1.5">
                           <span>防送中定位熔断</span>
                           {shieldStatus && (
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded-sm border ${
+                            <span className={`text-2xs px-1.5 py-0.5 rounded-sm border ${
                               shieldStatus.enabled 
                                 ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700 font-medium' 
                                 : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
@@ -423,7 +420,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                           阻断客户端向 Google 定位接口回传 Wi-Fi/基站，防止 IP 送中
                         </div>
                       </div>
@@ -448,7 +445,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </button>
                   </div>
                   {shieldFeedback && (
-                    <div className={`text-[11px] px-2.5 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 ${
+                    <div className={`text-xs px-2.5 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 ${
                       shieldFeedback.isError
                         ? 'text-rose-600 dark:text-rose-400 font-medium'
                         : 'text-emerald-700 dark:text-emerald-400 font-medium'
@@ -467,7 +464,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         <div className="text-xs font-medium text-slate-800 dark:text-white flex items-center space-x-1.5">
                           <span>三网回程线路测试</span>
                           {routeSummary && (
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded-sm border font-medium ${
+                            <span className={`text-2xs px-1.5 py-0.5 rounded-sm border font-medium ${
                               routeSummary.includes('9929') || routeSummary.includes('CN2') || routeSummary.includes('CMIN2')
                                 ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
                                 : 'bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-300 border-slate-200 dark:border-slate-700'
@@ -476,7 +473,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                           自动嗅探机器到电信、联通、移动的骨干线路（9929 / 4837 / CN2 等）
                         </div>
                       </div>
@@ -494,10 +491,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
             {/* 2. Xray Service Section */}
             <div>
-              <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2 flex items-center justify-between">
+              <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2 flex items-center justify-between">
                 <span>Xray 节点服务</span>
                 {node && (
-                  <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                  <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
                         node.is_running ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-slate-400 dark:bg-slate-500'
@@ -513,20 +510,20 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   {/* Service Meta Details */}
                   <div className="space-y-2 text-xs">
                     <div className="p-2 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/70">
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">节点名称</div>
+                      <div className="text-2xs text-slate-500 dark:text-slate-400">节点名称</div>
                       <div className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5 truncate" title={formatNodeName(s.country_code, s.name)}>
                         {formatNodeName(s.country_code, s.name)}
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div className="p-2 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/70">
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400">监听端口</div>
+                        <div className="text-2xs text-slate-500 dark:text-slate-400">监听端口</div>
                         <div className="font-mono text-slate-800 dark:text-slate-200 font-semibold mt-0.5">
                           :{node.listen_port}
                         </div>
                       </div>
                       <div className="p-2 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/70">
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400">协议与传输</div>
+                        <div className="text-2xs text-slate-500 dark:text-slate-400">协议与传输</div>
                         <div className="font-mono text-slate-800 dark:text-slate-200 font-semibold mt-0.5 truncate">
                           VLESS-Reality
                         </div>
@@ -536,7 +533,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
                   {node.server_name && (
                     <div className="text-xs p-2 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/70">
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">伪装域名 (Reality SNI)</div>
+                      <div className="text-2xs text-slate-500 dark:text-slate-400">伪装域名 (Reality SNI)</div>
                       <div className="font-mono text-sky-600 dark:text-sky-400 truncate mt-0.5">
                         {node.server_name}
                       </div>
@@ -682,7 +679,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
             {/* 3. Agent Maintenance & Host Controls */}
             <div className="space-y-2.5">
-              <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <div className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                 探针维护与系统管理
               </div>
               <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
@@ -690,7 +687,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   <div className="text-xs font-medium text-slate-900 dark:text-white flex items-center space-x-1.5">
                     <span>QY-Agent 客户端</span>
                     <span
-                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded-sm ${
+                      className={`text-2xs font-mono px-1.5 py-0.5 rounded-sm ${
                         canUpgrade
                           ? 'bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 border border-slate-300 dark:border-slate-700 font-semibold'
                           : 'bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-400 border border-slate-200 dark:border-transparent'
@@ -700,7 +697,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       v{stats?.agent_version || '--'}
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 space-y-0.5">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 space-y-0.5">
                     <div>运行时间: {formatUptime(stats?.uptime_seconds ?? 0)}</div>
                     <div className="text-slate-500" title={`最后上报时间: ${lastReport.full}`}>
                       最后上报: <span className="text-slate-700 dark:text-slate-300 font-mono">{lastReport.full}</span> ({lastReport.relative})
@@ -741,7 +738,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       <Power size={13} className="text-slate-500 dark:text-slate-400" />
                       <span>主机电源管理</span>
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       向操作系统下发内核级安全重启或关机指令
                     </div>
                   </div>
@@ -785,14 +782,14 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         {powerConfirmAction === 'reboot' ? (
                           <>
                             确定要<span className="font-semibold text-amber-700 dark:text-amber-400">重启</span>主机「{s.name}」吗？
-                            <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            <span className="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                               重启过程中网络通信、SSH 以及 Xray 节点服务将短暂中断。
                             </span>
                           </>
                         ) : (
                           <>
                             确定要<span className="font-semibold text-rose-700 dark:text-rose-400">关闭</span>主机「{s.name}」吗？
-                            <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            <span className="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                               关机后系统将完全下电停止运行，可能需要前往云服务商控制台手动开机。
                             </span>
                           </>
@@ -803,7 +800,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       <button
                         type="button"
                         onClick={() => setPowerConfirmAction(null)}
-                        className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-medium transition cursor-pointer"
+                        className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium transition cursor-pointer"
                       >
                         取消
                       </button>
@@ -811,7 +808,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         type="button"
                         disabled={powerLoading !== null}
                         onClick={() => handleExecutePower(powerConfirmAction)}
-                        className={`px-3 py-1 rounded-md text-[11px] font-medium text-white transition cursor-pointer flex items-center space-x-1 shadow-xs ${
+                        className={`px-3 py-1 rounded-md text-xs font-medium text-white transition cursor-pointer flex items-center space-x-1 shadow-xs ${
                           powerConfirmAction === 'reboot'
                             ? 'bg-amber-600 hover:bg-amber-500'
                             : 'bg-rose-600 hover:bg-rose-500'
@@ -833,7 +830,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 {/* Feedback Notification */}
                 {powerFeedback && (
                   <div
-                    className={`text-[11px] px-2.5 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 ${
+                    className={`text-xs px-2.5 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 ${
                       powerFeedback.isError
                         ? 'text-rose-600 dark:text-rose-400 font-medium'
                         : 'text-emerald-700 dark:text-emerald-400 font-medium'

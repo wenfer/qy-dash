@@ -333,7 +333,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
           <div className="flex items-center space-x-2.5">
             <ArrowDownUp size={18} className="text-sky-500 shrink-0" />
             <div>
-              <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">订阅规则导入与导出</h3>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">订阅规则导入与导出</h3>
             </div>
           </div>
           <button
@@ -395,18 +395,18 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
 
                 {showAIAssistant && (
                   <div className="px-3.5 pb-3.5 pt-1 border-t border-slate-200 dark:border-slate-800/80 space-y-2.5 text-slate-600 dark:text-slate-300">
-                    <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                       你可以将你现有的 Sub-Store JS 脚本或 Clash/Surge 分流配置与下方预设的 Prompt
                       一同发给 ChatGPT、Claude 或 Gemini，AI 会自动输出本系统可直接导入的 JSON 数据：
                     </p>
                     <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-3 py-2">
-                      <span className="text-[11px] text-slate-600 dark:text-slate-400">
+                      <span className="text-xs text-slate-600 dark:text-slate-400">
                         包含 Schema 规范、转换规则与分流规则格式的完整提示词
                       </span>
                       <button
                         type="button"
                         onClick={handleCopyPrompt}
-                        className="px-2.5 py-1 rounded-sm bg-sky-500 hover:bg-sky-600 text-white font-medium text-[11px] transition flex items-center space-x-1 cursor-pointer shadow-xs"
+                        className="px-2.5 py-1 rounded-sm bg-sky-500 hover:bg-sky-600 text-white font-medium text-xs transition flex items-center space-x-1 cursor-pointer shadow-xs"
                       >
                         {copiedPrompt ? <Check size={12} /> : <Copy size={12} />}
                         <span>{copiedPrompt ? '已复制' : '复制转换提示词'}</span>
@@ -419,7 +419,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
               {/* 工具条与操作 */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
-                  <label className="px-2.5 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent font-medium text-[11px] transition flex items-center space-x-1 cursor-pointer shadow-xs">
+                  <label className="px-2.5 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent font-medium text-xs transition flex items-center space-x-1 cursor-pointer shadow-xs">
                     <Upload size={12} />
                     <span>上传 JSON 文件</span>
                     <input
@@ -435,7 +435,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                       setImportText(SAMPLE_RULE_JSON);
                       setImportError('');
                     }}
-                    className="px-2.5 py-1 rounded-sm bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border border-slate-200 dark:border-transparent text-[11px] font-medium transition cursor-pointer shadow-xs"
+                    className="px-2.5 py-1 rounded-sm bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border border-slate-200 dark:border-transparent text-xs font-medium transition cursor-pointer shadow-xs"
                   >
                     载入转换规则示例
                   </button>
@@ -445,7 +445,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                       setImportText(SAMPLE_PROFILE_JSON);
                       setImportError('');
                     }}
-                    className="px-2.5 py-1 rounded-sm bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border border-slate-200 dark:border-transparent text-[11px] font-medium transition cursor-pointer shadow-xs"
+                    className="px-2.5 py-1 rounded-sm bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border border-slate-200 dark:border-transparent text-xs font-medium transition cursor-pointer shadow-xs"
                   >
                     载入分流规则示例
                   </button>
@@ -458,7 +458,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                       setImportError('');
                       setImportSuccessMsg('');
                     }}
-                    className="text-[11px] text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition cursor-pointer"
+                    className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition cursor-pointer"
                   >
                     清空输入
                   </button>
@@ -514,7 +514,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                     <div className="space-y-2">
                       {parsedPreview.rules.length > 0 && (
                         <div>
-                          <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-1 mb-1 font-medium">
+                          <div className="text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1 mb-1 font-medium">
                             <Filter size={11} className="text-sky-500" />
                             <span>转换规则 ({parsedPreview.rules.length} 条):</span>
                           </div>
@@ -522,7 +522,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                             {parsedPreview.rules.map((r, i) => (
                               <span
                                 key={i}
-                                className="px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-[11px] border border-slate-200 dark:border-slate-700/80 font-medium shadow-xs"
+                                className="px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs border border-slate-200 dark:border-slate-700/80 font-medium shadow-xs"
                               >
                                 {r.name || `未命名规则 ${i + 1}`}
                                 {r.script ? ' (带 JS 脚本)' : ''}
@@ -534,7 +534,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
 
                       {parsedPreview.profiles.length > 0 && (
                         <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80">
-                          <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-1 mb-1 font-medium">
+                          <div className="text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1 mb-1 font-medium">
                             <Layers size={11} className="text-sky-500" />
                             <span>分流规则 ({parsedPreview.profiles.length} 条):</span>
                           </div>
@@ -542,7 +542,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                             {parsedPreview.profiles.map((p, i) => (
                               <span
                                 key={i}
-                                className="px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-[11px] border border-slate-200 dark:border-slate-700/80 font-medium shadow-xs"
+                                className="px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs border border-slate-200 dark:border-slate-700/80 font-medium shadow-xs"
                               >
                                 {p.name || `未命名分流 ${i + 1}`} (
                                 {p.groups?.length || 0} 组 · {p.rules?.length || 0} 规则)

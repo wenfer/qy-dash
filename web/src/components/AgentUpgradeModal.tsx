@@ -54,10 +54,10 @@ export const AgentUpgradeModal: React.FC<AgentUpgradeModalProps> = ({
             <label className="text-xs text-slate-700 dark:text-slate-400 font-semibold block">
               一键安装与升级命令:
             </label>
-            <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 font-mono text-[11px] text-slate-900 dark:text-slate-200 break-all select-all relative group shadow-inner">
+            <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 font-mono text-xs text-slate-900 dark:text-slate-200 break-all select-all relative group shadow-inner">
               {upgradeInfo.command}
             </div>
-            <p className="text-[11px] text-slate-500 leading-relaxed">
+            <p className="text-xs text-slate-500 leading-relaxed">
               提示：若在线更新未生效，可登录主机执行上方命令平滑覆盖并重新加载守护进程。
             </p>
           </div>

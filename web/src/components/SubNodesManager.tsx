@@ -219,7 +219,7 @@ export const SubNodesManager: React.FC = () => {
       {/* 顶部指标统计条 */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
-          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
             <span>总节点数</span>
             <Server size={13} className="text-sky-600 dark:text-sky-400" />
           </div>
@@ -229,7 +229,7 @@ export const SubNodesManager: React.FC = () => {
         </div>
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
-          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
             <span>正常存活</span>
             <CheckCircle2 size={13} className="text-emerald-500" />
           </div>
@@ -239,7 +239,7 @@ export const SubNodesManager: React.FC = () => {
         </div>
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
-          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
             <span>离线/不可达</span>
             <AlertCircle size={13} className="text-rose-500" />
           </div>
@@ -249,7 +249,7 @@ export const SubNodesManager: React.FC = () => {
         </div>
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
-          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
             <span>判定送中</span>
             <ShieldAlert size={13} className="text-amber-500" />
           </div>
@@ -259,7 +259,7 @@ export const SubNodesManager: React.FC = () => {
         </div>
 
         <div className="col-span-2 sm:col-span-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
-          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
             <span>平均延迟</span>
             <Activity size={13} className="text-slate-500 dark:text-slate-400" />
           </div>
@@ -332,7 +332,7 @@ export const SubNodesManager: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80 text-xs">
           <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
             <Filter size={12} />
-            <span className="font-medium text-[11px]">筛选:</span>
+            <span className="font-medium text-xs">筛选:</span>
           </div>
 
           {/* 来源筛选 */}
@@ -378,7 +378,7 @@ export const SubNodesManager: React.FC = () => {
 
           {/* 排序方式 */}
           <div className="ml-auto flex items-center gap-1.5">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">排序:</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">排序:</span>
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
@@ -395,14 +395,14 @@ export const SubNodesManager: React.FC = () => {
 
         {/* 提示信息 */}
         {detectMessage && (
-          <div className="flex items-center gap-2 text-[11px] text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/80 rounded-sm px-2.5 py-1.5">
+          <div className="flex items-center gap-2 text-xs text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/80 rounded-sm px-2.5 py-1.5">
             <Loader2 size={12} className="animate-spin text-sky-500 shrink-0" />
             <span>{detectMessage}</span>
           </div>
         )}
 
         {error && (
-          <div className="flex items-center gap-2 text-[11px] text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5">
+          <div className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5">
             <AlertCircle size={12} className="text-rose-500 shrink-0" />
             <span className="font-medium text-rose-600 dark:text-rose-400">{error}</span>
           </div>
@@ -424,7 +424,7 @@ export const SubNodesManager: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-950/50 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-950/50 text-xs font-semibold text-slate-600 dark:text-slate-400">
                   <th className="py-2.5 px-3">节点名称</th>
                   <th className="py-2.5 px-2.5">协议</th>
                   <th className="py-2.5 px-2.5">来源</th>
@@ -463,7 +463,7 @@ export const SubNodesManager: React.FC = () => {
                       {/* 协议 */}
                       <td className="py-2 px-2.5">
                         <span
-                          className={`px-1.5 py-0.5 rounded-sm text-[10px] font-mono font-semibold uppercase border ${protoBadgeStyle()}`}
+                          className={`px-1.5 py-0.5 rounded-sm text-2xs font-mono font-semibold uppercase border ${protoBadgeStyle()}`}
                         >
                           {n.protocol}
                         </span>
@@ -471,14 +471,14 @@ export const SubNodesManager: React.FC = () => {
 
                       {/* 来源 */}
                       <td className="py-2 px-2.5">
-                        <span className="text-[11px] text-slate-600 dark:text-slate-400 truncate max-w-[120px] inline-block font-sans">
+                        <span className="text-xs text-slate-600 dark:text-slate-400 truncate max-w-[120px] inline-block font-sans">
                           {n.source_name || '订阅源'}
                         </span>
                       </td>
 
                       {/* 地址与端口 */}
                       <td className="py-2 px-3">
-                        <div className="font-mono text-slate-700 dark:text-slate-300 text-[11px] truncate max-w-[160px] sm:max-w-[200px]">
+                        <div className="font-mono text-slate-700 dark:text-slate-300 text-xs truncate max-w-[160px] sm:max-w-[200px]">
                           {n.host}:{n.port}
                         </div>
                       </td>
@@ -488,19 +488,19 @@ export const SubNodesManager: React.FC = () => {
                         {n.is_alive === false ? (
                           <span
                             title={n.check_error || '连接超时或主机不可达'}
-                            className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700"
+                            className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-2xs font-semibold bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700"
                           >
                             离线
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700">
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-2xs font-semibold bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700">
                             存活
                           </span>
                         )}
                       </td>
 
                       {/* 延迟 */}
-                      <td className="py-2 px-2.5 text-right font-mono text-[11px] font-semibold tabular-nums">
+                      <td className="py-2 px-2.5 text-right font-mono text-xs font-semibold tabular-nums">
                         {n.is_alive === false ? (
                           <span className="text-slate-400 dark:text-slate-600">—</span>
                         ) : typeof n.latency_ms === 'number' && n.latency_ms > 0 ? (
@@ -513,12 +513,12 @@ export const SubNodesManager: React.FC = () => {
                       </td>
 
                       {/* 权重 */}
-                      <td className="py-2 px-2.5 text-center font-mono text-[11px] tabular-nums">
+                      <td className="py-2 px-2.5 text-center font-mono text-xs tabular-nums">
                         {n.is_alive === false ? (
                           <span className="text-slate-400 dark:text-slate-600 font-normal">0 分</span>
                         ) : typeof n.weight === 'number' && n.weight > 0 ? (
                           <span
-                            className={`px-1.5 py-0.5 rounded-sm text-[10px] font-semibold border ${
+                            className={`px-1.5 py-0.5 rounded-sm text-2xs font-semibold border ${
                               n.weight >= 80
                                 ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
                                 : n.weight >= 50
@@ -539,7 +539,7 @@ export const SubNodesManager: React.FC = () => {
                         {n.is_songzhong ? (
                           <span
                             title={n.songzhong_reason || '送中节点：被识别为中国大陆'}
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 cursor-help"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-2xs font-semibold bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 cursor-help"
                           >
                             <ShieldAlert size={10} />
                             <span>送中</span>
@@ -547,7 +547,7 @@ export const SubNodesManager: React.FC = () => {
                         ) : (
                           <span
                             title={n.songzhong_reason || 'Google/YouTube 判定正常'}
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-2xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
                           >
                             <Check size={10} className="text-emerald-500" />
                             <span>正常</span>
@@ -578,14 +578,14 @@ export const SubNodesManager: React.FC = () => {
         )}
 
         {/* 底部数量提示 */}
-        <div className="px-4 py-2 bg-slate-50/60 dark:bg-slate-950/30 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
+        <div className="px-4 py-2 bg-slate-50/60 dark:bg-slate-950/30 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
           <span>
             共 <span className="font-semibold text-slate-800 dark:text-slate-200">{nodes.length}</span> 个节点
             {filteredNodes.length !== nodes.length && (
               <>（当前筛选展示 <span className="font-semibold text-slate-800 dark:text-slate-200">{filteredNodes.length}</span> 个）</>
             )}
           </span>
-          <span className="text-[10px] text-slate-400 dark:text-slate-500">
+          <span className="text-2xs text-slate-400 dark:text-slate-500">
             * 存活状态与送中判定由后台异步任务定期维护
           </span>
         </div>

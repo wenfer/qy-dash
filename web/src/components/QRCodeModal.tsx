@@ -39,7 +39,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
         <div className="flex justify-between items-center mb-4 text-left">
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-white">客户端连接与二维码</h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">{title}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{title}</p>
           </div>
           <button
             onClick={onClose}
@@ -81,14 +81,14 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
 
         {/* Link Textarea */}
         <div className="text-left mb-3">
-          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-            分享导入链接 (URI)
+          <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+            分享导入链接
           </label>
           <textarea
             readOnly
             rows={2}
             value={link}
-            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-2 text-[11px] text-slate-800 dark:text-slate-300 font-mono select-all focus:outline-none"
+            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-2 text-xs text-slate-800 dark:text-slate-300 font-mono select-all focus:outline-none"
           />
         </div>
 

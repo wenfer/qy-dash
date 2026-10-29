@@ -416,7 +416,7 @@ export const App: React.FC = () => {
               }`}
             >
               <span>全部主机</span>
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
+              <span className={`text-2xs px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
                 statusFilter === 'all'
                   ? 'bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
                   : 'bg-slate-200/80 dark:bg-slate-950/80 text-slate-700 dark:text-slate-400'
@@ -435,7 +435,7 @@ export const App: React.FC = () => {
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               <span>在线</span>
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
+              <span className={`text-2xs px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
                 statusFilter === 'online'
                   ? 'bg-slate-100 dark:bg-slate-950 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-800'
                   : 'bg-slate-200/80 dark:bg-slate-950/80 text-emerald-700 dark:text-emerald-400'
@@ -455,7 +455,7 @@ export const App: React.FC = () => {
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                 <span>离线</span>
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
+                <span className={`text-2xs px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
                   statusFilter === 'offline'
                     ? 'bg-slate-100 dark:bg-slate-950 text-rose-700 dark:text-rose-400 border border-slate-200 dark:border-slate-800'
                     : 'bg-slate-200/80 dark:bg-slate-950/80 text-rose-700 dark:text-rose-400'
@@ -475,7 +475,7 @@ export const App: React.FC = () => {
             >
               <ShieldCheck size={12} className="text-sky-600 dark:text-sky-400" />
               <span>Xray 节点</span>
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
+              <span className={`text-2xs px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
                 statusFilter === 'xray'
                   ? 'bg-slate-100 dark:bg-slate-950 text-sky-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
                   : 'bg-slate-200/80 dark:bg-slate-950/80 text-sky-700 dark:text-slate-400'
@@ -495,7 +495,7 @@ export const App: React.FC = () => {
               >
                 <AlertTriangle size={12} className="text-amber-500" />
                 <span>待续费提醒</span>
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
+                <span className={`text-2xs px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
                   statusFilter === 'expiring'
                     ? 'bg-slate-100 dark:bg-slate-950 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-800'
                     : 'bg-slate-200/80 dark:bg-slate-950/80 text-amber-700 dark:text-amber-400'
@@ -539,7 +539,7 @@ export const App: React.FC = () => {
           /* Empty State: No servers registered yet */
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-8 sm:p-10 text-center max-w-xl mx-auto my-8 shadow-xs dark:shadow-none">
             <Server size={32} className="text-slate-400 mx-auto mb-4" />
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-2">暂无已接入的主机节点</h3>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white mb-2">暂无已接入的主机节点</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto mb-6 leading-relaxed">
               在目标 VPS 执行安装命令即可接入。
             </p>

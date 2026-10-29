@@ -38,7 +38,7 @@ export const PurgeReportModal: React.FC<PurgeReportModalProps> = ({ report, onCl
             {hasWarnings ? <AlertTriangle size={18} /> : <Check size={18} />}
           </div>
           <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
               卸载报告 - [{report.name}]
             </h3>
           </div>
@@ -53,7 +53,7 @@ export const PurgeReportModal: React.FC<PurgeReportModalProps> = ({ report, onCl
                 ? 'text-rose-600 dark:text-rose-400'
                 : 'text-slate-400 dark:text-slate-500';
             return (
-              <div key={i} className="flex items-start gap-2 text-[11px]">
+              <div key={i} className="flex items-start gap-2 text-xs">
                 <span className={`shrink-0 mt-0.5 ${tone}`}>
                   {step.status === 'done' ? (
                     <Check size={12} />
@@ -79,7 +79,7 @@ export const PurgeReportModal: React.FC<PurgeReportModalProps> = ({ report, onCl
             {report.result.warnings.map((w, i) => (
               <p
                 key={i}
-                className="text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed font-medium"
+                className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed font-medium"
               >
                 • {w}
               </p>

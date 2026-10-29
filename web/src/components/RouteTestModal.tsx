@@ -115,11 +115,11 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
             </div>
             <div className="min-w-0">
               <div className="flex items-center space-x-2">
-                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate">
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
                   三网回程线路测试
                 </h3>
                 {result?.tested_at && (
-                  <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 font-normal">
+                  <span className="hidden sm:inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 font-normal">
                     <Clock size={12} />
                     {new Date(result.tested_at).toLocaleTimeString()} 测试
                   </span>
@@ -194,7 +194,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                     <div className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 mt-0.5 flex items-center gap-2">
                       <span>{result.overall_summary || '普通公网 / 国际绕路'}</span>
                       {result.overall_summary && (result.overall_summary.includes('9929') || result.overall_summary.includes('CN2') || result.overall_summary.includes('CMIN2')) && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 font-medium">
+                        <span className="text-2xs px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 font-medium">
                           优质网络
                         </span>
                       )}
@@ -240,7 +240,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                           </span>
                         </div>
                         {c.avg_latency > 0 && (
-                          <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                          <div className="text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
                             均延 <span className="font-semibold text-slate-700 dark:text-slate-300">{c.avg_latency}</span> ms
                           </div>
                         )}
@@ -260,7 +260,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                             {c.line_name}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
                           {c.line_code === 'cu_9929' && '联通 A 网 / VIP 优质骨干网，晚高峰低延迟高稳定'}
                           {c.line_code === 'cu_10099' && '中国联通国际 CUG 精品专线，跨境低损耗'}
                           {c.line_code === 'cu_4837' && '中国联通 169 骨干网直连，高性价比大带宽'}
@@ -325,7 +325,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                     </button>
                   </div>
 
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
                     点击目标卡片可展开逐跳路由详情
                   </span>
                 </div>
@@ -359,7 +359,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                           className="px-4 py-3 flex items-center justify-between gap-3 cursor-pointer select-none"
                         >
                           <div className="flex items-center space-x-3 min-w-0">
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-sm font-medium shrink-0 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            <span className="text-2xs px-1.5 py-0.5 rounded-sm font-medium shrink-0 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                               {target.carrier_name}
                             </span>
                             <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
@@ -394,7 +394,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
 
                             {/* Hop Count & Chevron */}
                             <div className="flex items-center space-x-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
-                              <span className="text-[11px] font-mono">{target.hop_count} 跳</span>
+                              <span className="text-xs font-mono">{target.hop_count} 跳</span>
                               {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                             </div>
                           </div>
@@ -403,7 +403,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                         {/* Expanded Hops Trace */}
                         {isExpanded && (
                           <div className="px-4 pb-3.5 pt-1 bg-slate-50/90 dark:bg-slate-950/60 border-t border-slate-100 dark:border-slate-800/80">
-                            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
+                            <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
                               <Layers size={13} />
                               <span>路由跳点详情 ({target.city} - {target.target_ip}):</span>
                             </div>
@@ -422,26 +422,26 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                                       }`}
                                     >
                                       <div className="flex items-center space-x-2.5 min-w-0">
-                                        <span className="w-5 text-slate-400 dark:text-slate-500 text-[11px] text-right shrink-0">
+                                        <span className="w-5 text-slate-400 dark:text-slate-500 text-xs text-right shrink-0">
                                           #{h.hop}
                                         </span>
                                         <span className="text-slate-700 dark:text-slate-300 shrink-0 font-medium">
                                           {h.ip === '*' ? '* * *' : h.ip}
                                         </span>
                                         {h.asn && (
-                                          <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shrink-0">
+                                          <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shrink-0">
                                             {h.asn}
                                           </span>
                                         )}
                                         {h.isp && (
-                                          <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                          <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
                                             {h.isp}
                                           </span>
                                         )}
                                       </div>
 
                                       {h.latency_ms > 0 && (
-                                        <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums shrink-0 ml-2">
+                                        <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0 ml-2">
                                           {h.latency_ms.toFixed(1)} ms
                                         </div>
                                       )}

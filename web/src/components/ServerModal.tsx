@@ -233,7 +233,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                     <Terminal size={13} className="text-sky-500 dark:text-sky-400" />
                     <span>Linux 一键安装</span>
                   </span>
-                  <div className="flex items-center bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm p-0.5 text-[10px]">
+                  <div className="flex items-center bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm p-0.5 text-2xs">
                     <button
                       type="button"
                       onClick={() => setShTool('curl')}
@@ -261,7 +261,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 <button
                   type="button"
                   onClick={() => copyToClipboard(activeShellCommand, 'sh')}
-                  className="text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 flex items-center space-x-1 text-[11px] cursor-pointer"
+                  className="text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 flex items-center space-x-1 text-xs cursor-pointer"
                 >
                   {copiedType === 'sh' ? (
                     <>
@@ -276,7 +276,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   )}
                 </button>
               </div>
-              <div className="bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-md p-2.5 font-mono text-[11px] text-slate-800 dark:text-slate-300 break-all select-all leading-relaxed">
+              <div className="bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-md p-2.5 font-mono text-xs text-slate-800 dark:text-slate-300 break-all select-all leading-relaxed">
                 {activeShellCommand}
               </div>
             </div>
@@ -291,7 +291,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 <button
                   type="button"
                   onClick={() => copyToClipboard(dockerCommand, 'docker')}
-                  className="text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 flex items-center space-x-1 text-[11px] cursor-pointer"
+                  className="text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 flex items-center space-x-1 text-xs cursor-pointer"
                 >
                   {copiedType === 'docker' ? (
                     <>
@@ -306,7 +306,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   )}
                 </button>
               </div>
-              <div className="bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-md p-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-400 break-all select-all leading-relaxed">
+              <div className="bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-md p-2.5 font-mono text-xs text-slate-600 dark:text-slate-400 break-all select-all leading-relaxed">
                 {dockerCommand}
               </div>
             </div>
@@ -360,7 +360,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               <div className="w-full bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 rounded-lg px-3 py-2 text-slate-700 dark:text-slate-300 font-mono text-xs flex items-center justify-between">
                 <span>{initialServer.last_reported_at ? formatDateTime(initialServer.last_reported_at) : '从未上报'}</span>
                 {initialServer.last_reported_at && (
-                  <span className="text-slate-500 dark:text-slate-400 text-[11px]">
+                  <span className="text-slate-500 dark:text-slate-400 text-xs">
                     ({formatRelativeTime(initialServer.last_reported_at)})
                   </span>
                 )}
@@ -374,10 +374,10 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 onChange={(e) => setNetworkType(e.target.value as NetworkType)}
                 className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
               >
-                <option value="ipv4_only">仅 IPv4 (IPv4 Only)</option>
-                <option value="dual_stack">IPv4 & IPv6 双栈 (Dual-Stack)</option>
+                <option value="ipv4_only">仅 IPv4</option>
+                <option value="dual_stack">双栈</option>
                 <option value="ipv4_nat">IPv4 NAT (共享IP/端口映射)</option>
-                <option value="ipv6_only">仅 IPv6 (IPv6 Only / 自动NAT64)</option>
+                <option value="ipv6_only">仅 IPv6 (NAT64)</option>
               </select>
             </div>
 
@@ -394,7 +394,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   onChange={(e) => setNatPortRange(e.target.value)}
                   className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500"
                 />
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   部署 Xray 节点时将强制限制端口必须在上述端口段内。
                 </p>
               </div>
@@ -407,7 +407,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   <Store size={14} className="text-sky-500 dark:text-sky-400" />
                   <span>VPS 商家与账单续费</span>
                 </div>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                <span className="text-2xs text-slate-500 dark:text-slate-400">
                   到期前 7 天自动亮起预警提醒
                 </span>
               </div>
@@ -511,16 +511,13 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                       <Calendar size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
                     )}
                     <span>
-                      {renewalInfo.status === 'expired' && <strong>已逾期：</strong>}
-                      {renewalInfo.status === 'today' && <strong>续费提醒：</strong>}
-                      {renewalInfo.status === 'warning' && <strong>提前7天预警生效：</strong>}
-                      {renewalInfo.status === 'normal' && <span>续费状态正常：</span>}
+                      {renewalInfo.statusLabel && <strong>{renewalInfo.statusLabel}</strong>}
                       {renewalInfo.badgeText} ({renewalInfo.dateFormatted})
                     </span>
                   </div>
                   {renewalInfo.isWarning && (
-                    <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-sm bg-amber-200/60 dark:bg-amber-800/50">
-                      需续费
+                    <span className="text-2xs font-semibold px-1.5 py-0.5 rounded-sm bg-amber-200/60 dark:bg-amber-800/50">
+                      待续费
                     </span>
                   )}
                 </div>

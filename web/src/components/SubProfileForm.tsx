@@ -650,19 +650,19 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                 {selfBuiltNodes.map((n) => (
                   <span
                     key={n.id}
-                    className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[11px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200"
+                    className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200"
                     title={`主机: ${n.host} · 端口: ${n.port || '-'} · 状态: ${n.isRunning ? '运行中' : '未运行'}`}
                   >
                     <span>{n.flag}</span>
                     <span className="font-medium">{n.name}</span>
-                    <span className="text-[9px] px-1 rounded-sm bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                    <span className="text-2xs px-1 rounded-sm bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
                       自建
                     </span>
                   </span>
                 ))}
               </div>
             ) : (
-              <span className="text-slate-500 dark:text-slate-400 text-[11px]">
+              <span className="text-slate-500 dark:text-slate-400 text-xs">
                 暂无运行中的 Xray 节点（部署节点后将自动识别展示）
               </span>
             )}
@@ -670,13 +670,13 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
           {/* 一键快捷方案助手 */}
           <div className="flex items-center space-x-1.5 shrink-0">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 hidden md:inline">
+            <span className="text-xs text-slate-500 dark:text-slate-400 hidden md:inline">
               一键生成方案:
             </span>
             <button
               type="button"
               onClick={loadStandardPreset}
-              className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-[11px] transition cursor-pointer flex items-center space-x-1.5"
+              className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1.5"
               title="一键装载全套标准分流：OpenAI/流媒体/TG 专属测速组 + 各地区组 + 完整分流规则"
             >
               <Sparkles size={12} className="text-sky-500" />
@@ -685,7 +685,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             <button
               type="button"
               onClick={loadFallbackPreset}
-              className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-[11px] transition cursor-pointer flex items-center space-x-1.5"
+              className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1.5"
               title="一键生成自建 VPS 为主力、机场备用的故障转移方案"
             >
               <ShieldCheck size={12} className="text-slate-500" />
@@ -740,13 +740,13 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                     ? () => setExpandedGroupIndices(new Set())
                     : () => setExpandedGroupIndices(new Set(groups.map((_, i) => i)))
                 }
-                className="text-[11px] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-2 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+                className="text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-2 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
               >
                 {expandedGroupIndices.size === groups.length ? '全部折叠' : '全部展开'}
               </button>
               <button
                 onClick={() => addGroup()}
-                className="text-[11px] px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white transition flex items-center space-x-1 cursor-pointer font-medium"
+                className="text-xs px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white transition flex items-center space-x-1 cursor-pointer font-medium"
               >
                 <Plus size={12} />
                 <span>添加策略组</span>
@@ -757,7 +757,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           {activeTab === 'providers' && (
             <button
               onClick={() => setProviders((prev) => [...prev, emptyProvider()])}
-              className="text-[11px] px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white transition flex items-center space-x-1 cursor-pointer my-1.5 font-medium"
+              className="text-xs px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white transition flex items-center space-x-1 cursor-pointer my-1.5 font-medium"
             >
               <Plus size={12} />
               <span>添加规则集</span>
@@ -829,14 +829,14 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
           {warnings.length > 0 && (
             <div className="space-y-1">
-              <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-400">
+              <div className="text-xs font-semibold text-slate-700 dark:text-slate-400">
                 校验提示（{warnings.length}）
               </div>
               <div className="max-h-28 overflow-y-auto space-y-1 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-2">
                 {warnings.map((w, idx) => (
                   <div
                     key={idx}
-                    className="text-[11px] text-slate-700 dark:text-slate-300 break-all font-medium flex items-start space-x-1"
+                    className="text-xs text-slate-700 dark:text-slate-300 break-all font-medium flex items-start space-x-1"
                   >
                     <span className="text-amber-500 font-bold shrink-0">•</span>
                     <span>{w}</span>

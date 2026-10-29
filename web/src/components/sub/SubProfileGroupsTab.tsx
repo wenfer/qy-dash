@@ -114,7 +114,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
                 exclude_invalid: true,
               })
             }
-            className="px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900 border border-sky-300 dark:border-sky-800 text-sky-800 dark:text-sky-300 text-[11px] font-semibold transition cursor-pointer"
+            className="px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900 border border-sky-300 dark:border-sky-800 text-sky-800 dark:text-sky-300 text-xs font-semibold transition cursor-pointer"
             title="添加 Google 防送中专属纯节点单选组（强制单选，不嵌套任何节点组）"
           >
             + Google 专属单选组
@@ -134,7 +134,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
                 tolerance: 50,
               })
             }
-            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
+            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition cursor-pointer"
           >
             + OpenAI 测速组
           </button>
@@ -153,7 +153,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
                 tolerance: 50,
               })
             }
-            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
+            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition cursor-pointer"
           >
             + 流媒体测速组
           </button>
@@ -171,7 +171,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
                 tolerance: 50,
               })
             }
-            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
+            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition cursor-pointer"
           >
             + Telegram 测速组
           </button>
@@ -185,7 +185,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
                 filter: selfBuiltRegex,
               })
             }
-            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
+            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition cursor-pointer"
           >
             + 自建专属组
           </button>
@@ -202,7 +202,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
                 tolerance: 100,
               })
             }
-            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
+            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition cursor-pointer"
           >
             + 故障转移组
           </button>
@@ -219,7 +219,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
                 tolerance: 50,
               })
             }
-            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
+            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition cursor-pointer"
           >
             + 全节点测速
           </button>
@@ -236,7 +236,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
                 tolerance: 50,
               })
             }
-            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
+            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition cursor-pointer"
           >
             + 香港组
           </button>
@@ -253,7 +253,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
                 tolerance: 50,
               })
             }
-            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
+            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition cursor-pointer"
           >
             + 日本组
           </button>
@@ -270,7 +270,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
                 tolerance: 50,
               })
             }
-            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
+            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition cursor-pointer"
           >
             + 美国组
           </button>
@@ -287,7 +287,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
                 tolerance: 50,
               })
             }
-            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
+            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition cursor-pointer"
           >
             + 台湾组
           </button>
@@ -304,7 +304,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
                 tolerance: 50,
               })
             }
-            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition cursor-pointer"
+            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition cursor-pointer"
           >
             + 韩国组
           </button>

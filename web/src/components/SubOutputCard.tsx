@@ -127,16 +127,16 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{output.name}</span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
+            <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
               {FORMAT_LABELS[output.format] || output.format}
             </span>
             {!output.enabled && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-medium shrink-0">
+              <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-medium shrink-0">
                 已停用
               </span>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400 mt-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400 mt-1">
             <span className="tabular-nums flex items-center gap-1.5">
               <span>
                 源 <span className="text-slate-900 dark:text-slate-200 font-semibold">{output.source_ids?.length ?? 0}</span> 个
@@ -144,7 +144,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
               {sourceIssues && (
                 <span
                   title={sourceIssues.text}
-                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm text-[10px] font-medium border ${
+                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm text-2xs font-medium border ${
                     sourceIssues.type === 'error'
                       ? 'text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border-rose-200 dark:border-rose-900/40'
                       : 'text-amber-600 dark:text-amber-400 bg-slate-50 dark:bg-slate-900 border-amber-200 dark:border-amber-800/40'
@@ -217,7 +217,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
 
       <div className="flex items-center gap-2">
         <div className="flex-1 min-w-0 bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2">
-          <code className="text-[11px] font-mono text-sky-700 dark:text-sky-400 font-medium truncate block select-all" title={url}>
+          <code className="text-xs font-mono text-sky-700 dark:text-sky-400 font-medium truncate block select-all" title={url}>
             {url || '链接生成中...'}
           </code>
         </div>
@@ -247,7 +247,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
         </div>
       )}
 
-      <p className="text-[10px] text-slate-600 dark:text-slate-400 flex items-start gap-1">
+      <p className="text-2xs text-slate-600 dark:text-slate-400 flex items-start gap-1">
         <TriangleAlert size={11} className="mt-0.5 shrink-0 text-amber-500 dark:text-amber-400" />
         <span>
           链接即凭据，任何人拿到都可拉取。客户端按 User-Agent 自动适配格式，也可追加
@@ -259,7 +259,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
       </p>
 
       {error && (
-        <div className="text-[11px] text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 font-medium">
+        <div className="text-xs text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 font-medium">
           {error}
         </div>
       )}

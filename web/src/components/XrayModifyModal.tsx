@@ -166,7 +166,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
           <div className="flex items-center space-x-2.5">
             <SlidersHorizontal size={20} className="text-sky-500 dark:text-sky-400 shrink-0" />
             <div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white">修改 Xray 节点配置</h3>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">修改 Xray 节点配置</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {s.name} (<span className="font-mono text-slate-700 dark:text-slate-300">{s.host}</span>)
               </p>
@@ -200,13 +200,13 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
             <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-2 text-xs">
               <div className="grid grid-cols-2 gap-2">
                 <div className="p-2 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/60">
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">新监听端口</span>
+                  <span className="text-2xs text-slate-500 dark:text-slate-400 block">新监听端口</span>
                   <span className="font-mono text-slate-900 dark:text-white font-semibold">
                     :{successResult.node.listen_port}
                   </span>
                 </div>
                 <div className="p-2 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/60">
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">伪装 SNI</span>
+                  <span className="text-2xs text-slate-500 dark:text-slate-400 block">伪装 SNI</span>
                   <span className="font-mono text-sky-600 dark:text-sky-400 truncate block">
                     {successResult.node.server_name}
                   </span>
@@ -215,7 +215,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
 
               {successResult.node.domain && (
                 <div className="p-2 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/60 font-mono truncate">
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">连接域名</span>
+                  <span className="text-2xs text-slate-500 dark:text-slate-400 block">连接域名</span>
                   <span className="text-slate-800 dark:text-slate-200">{successResult.node.domain}</span>
                 </div>
               )}
@@ -226,12 +226,12 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
               <label className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center justify-between">
                 <span>更新后的客户端连接链接 (VLESS-Reality):</span>
                 {regenerateKeys ? (
-                  <span className="text-[10px] text-amber-600 dark:text-amber-400">UUID 与密钥已重新生成，需重新导入客户端</span>
+                  <span className="text-2xs text-amber-600 dark:text-amber-400">UUID 与密钥已重新生成，需重新导入客户端</span>
                 ) : (
-                  <span className="text-[10px] text-emerald-600 dark:text-emerald-400">已保留原有 UUID 与私钥</span>
+                  <span className="text-2xs text-emerald-600 dark:text-emerald-400">已保留原有 UUID 与私钥</span>
                 )}
               </label>
-              <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg font-mono text-[11px] text-sky-700 dark:text-sky-400 break-all select-all max-h-24 overflow-y-auto shadow-inner">
+              <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg font-mono text-xs text-sky-700 dark:text-sky-400 break-all select-all max-h-24 overflow-y-auto shadow-inner">
                 {successResult.shareLink}
               </div>
             </div>
@@ -292,13 +292,13 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  监听端口 (Listen Port)
+                  监听端口
                 </label>
                 <button
                   type="button"
                   onClick={() => setPort(generateRandomPort())}
                   disabled={saving}
-                  className="text-[11px] text-sky-600 dark:text-sky-400 hover:text-sky-500 dark:hover:text-sky-300 flex items-center space-x-1 cursor-pointer transition"
+                  className="text-xs text-sky-600 dark:text-sky-400 hover:text-sky-500 dark:hover:text-sky-300 flex items-center space-x-1 cursor-pointer transition"
                 >
                   <Shuffle size={11} />
                   <span>随机推荐端口</span>
@@ -315,11 +315,11 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
                 max={65535}
               />
               {isNAT ? (
-                <p className="text-[11px] text-amber-600 dark:text-amber-400/90 leading-tight">
+                <p className="text-xs text-amber-600 dark:text-amber-400/90 leading-tight">
                   当前为 NAT 主机，必须输入服务商分配的端口 (允许范围: {s.nat_port_range || '未配置'})
                 </p>
               ) : (
-                <p className="text-[11px] text-slate-500 leading-tight">
+                <p className="text-xs text-slate-500 leading-tight">
                   修改端口后，系统会自动更新远端 UFW/Firewalld/iptables 防火墙规则并重载服务。
                 </p>
               )}
@@ -335,7 +335,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
                   type="button"
                   onClick={pickRandomSNI}
                   disabled={saving}
-                  className="text-[11px] text-sky-600 dark:text-sky-400 hover:text-sky-500 dark:hover:text-sky-300 flex items-center space-x-1 cursor-pointer transition"
+                  className="text-xs text-sky-600 dark:text-sky-400 hover:text-sky-500 dark:hover:text-sky-300 flex items-center space-x-1 cursor-pointer transition"
                 >
                   <Shuffle size={11} />
                   <span>换一个 SNI</span>
@@ -352,7 +352,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
 
               {/* Quick Preset Tags */}
               <div className="pt-1">
-                <div className="text-[11px] text-slate-500 mb-1.5">常用优质预设:</div>
+                <div className="text-xs text-slate-500 mb-1.5">常用优质预设:</div>
                 <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
                   {REALITY_SNI_PRESETS.map((p) => (
                     <button
@@ -360,7 +360,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
                       type="button"
                       disabled={saving}
                       onClick={() => setSni(p.domain)}
-                      className={`px-2 py-0.5 rounded-sm text-[10px] font-medium border transition cursor-pointer ${
+                      className={`px-2 py-0.5 rounded-sm text-2xs font-medium border transition cursor-pointer ${
                         sni === p.domain
                           ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-400 dark:border-sky-700 font-medium'
                           : 'bg-slate-100 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:text-slate-900 dark:hover:text-slate-300'
@@ -394,7 +394,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
                   </span>
                 </div>
                 <span
-                  className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-sm border ${
+                  className={`text-2xs font-semibold px-1.5 py-0.5 rounded-sm border ${
                     !regenerateKeys
                       ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
                       : 'bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border-slate-200 dark:border-slate-700'
@@ -412,7 +412,7 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
                   disabled={saving}
                   className="mt-0.5 rounded-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-sky-500 focus:ring-0 focus:ring-offset-0"
                 />
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                <span className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                   <strong className="text-slate-800 dark:text-slate-200">保留现有 UUID、ShortID 与 x25519 密钥对 (强烈推荐)</strong>
                   <br />
                   仅热更新监听端口或伪装 SNI，已导入的客户端（Shadowrocket/Clash/v2rayN）无需重新导入或扫码。若取消勾选，将重新生成密钥并使既有客户端失效。

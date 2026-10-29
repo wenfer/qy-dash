@@ -10,13 +10,13 @@ export interface BillingCycleOption {
 }
 
 export const BILLING_CYCLES: BillingCycleOption[] = [
-  { value: 'monthly', label: '月付 (Monthly)', shortLabel: '月', months: 1 },
-  { value: 'quarterly', label: '季付 (Quarterly)', shortLabel: '季', months: 3 },
-  { value: 'semi_annually', label: '半年付 (Semi-Annually)', shortLabel: '半年', months: 6 },
-  { value: 'annually', label: '年付 (Annually)', shortLabel: '年', months: 12 },
-  { value: 'biennially', label: '两年付 (Biennially)', shortLabel: '2年', months: 24 },
-  { value: 'triennially', label: '三年付 (Triennially)', shortLabel: '3年', months: 36 },
-  { value: 'once', label: '一次性 / 永久 (Permanent)', shortLabel: '永久', months: 0 },
+  { value: 'monthly', label: '月付', shortLabel: '月', months: 1 },
+  { value: 'quarterly', label: '季付', shortLabel: '季', months: 3 },
+  { value: 'semi_annually', label: '半年付', shortLabel: '半年', months: 6 },
+  { value: 'annually', label: '年付', shortLabel: '年', months: 12 },
+  { value: 'biennially', label: '两年付', shortLabel: '2年', months: 24 },
+  { value: 'triennially', label: '三年付', shortLabel: '3年', months: 36 },
+  { value: 'once', label: '一次性 / 永久', shortLabel: '永久', months: 0 },
 ];
 
 export const COMMON_CURRENCIES = [
@@ -29,7 +29,7 @@ export const COMMON_CURRENCIES = [
 ];
 
 export const COMMON_PROVIDERS = [
-  '搬瓦工 BandwagonHost',
+  '搬瓦工 (BandwagonHost)',
   'RackNerd',
   'DMIT',
   'Cloudflare',
@@ -40,7 +40,7 @@ export const COMMON_PROVIDERS = [
   '阿里云 (Alibaba Cloud)',
   '腾讯云 (Tencent Cloud)',
   '甲骨文 (Oracle Cloud)',
-  'AWS (亚马逊云)',
+  '亚马逊云 (AWS)',
   'OVHcloud',
   'Contabo',
 ];
@@ -116,6 +116,11 @@ export interface RenewalInfo {
   daysLeft: number;
   status: 'expired' | 'today' | 'warning' | 'normal' | 'permanent';
   badgeText: string;
+  /**
+   * 状态前缀标签（含中文冒号），用于在 badgeText 之前点明状态。
+   * badgeText 本身已含状态语义时（如「已逾期 41 天」），此处留空避免重复。
+   */
+  statusLabel: string;
   dateFormatted: string;
   isWarning: boolean; // 是否处于提前 7 天提醒窗口（包含已逾期与今日到期）
 }
@@ -130,6 +135,7 @@ export function getRenewalInfo(expiresAt?: string | null, now = new Date()): Ren
       daysLeft: 0,
       status: 'permanent',
       badgeText: '未设到期日',
+      statusLabel: '',
       dateFormatted: '',
       isWarning: false,
     };
@@ -142,6 +148,7 @@ export function getRenewalInfo(expiresAt?: string | null, now = new Date()): Ren
       daysLeft: 0,
       status: 'permanent',
       badgeText: '未设到期日',
+      statusLabel: '',
       dateFormatted: '',
       isWarning: false,
     };
@@ -162,6 +169,7 @@ export function getRenewalInfo(expiresAt?: string | null, now = new Date()): Ren
       daysLeft,
       status: 'expired',
       badgeText: `已逾期 ${overdueDays} 天`,
+      statusLabel: '',
       dateFormatted,
       isWarning: true,
     };
@@ -173,6 +181,7 @@ export function getRenewalInfo(expiresAt?: string | null, now = new Date()): Ren
       daysLeft: 0,
       status: 'today',
       badgeText: '今日到期',
+      statusLabel: '',
       dateFormatted,
       isWarning: true,
     };
@@ -184,6 +193,7 @@ export function getRenewalInfo(expiresAt?: string | null, now = new Date()): Ren
       daysLeft,
       status: 'warning',
       badgeText: `剩余 ${daysLeft} 天到期`,
+      statusLabel: '7天续费提醒生效中：',
       dateFormatted,
       isWarning: true,
     };
@@ -194,6 +204,7 @@ export function getRenewalInfo(expiresAt?: string | null, now = new Date()): Ren
     daysLeft,
     status: 'normal',
     badgeText: `${daysLeft} 天后到期`,
+    statusLabel: '续费状态正常：',
     dateFormatted,
     isWarning: false,
   };

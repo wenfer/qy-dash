@@ -93,7 +93,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-lg">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80">
           <div>
-            <h3 className="font-semibold text-slate-900 dark:text-white text-sm">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
               {isEdit ? '编辑输出订阅' : '新建输出订阅'}
             </h3>
           </div>
@@ -129,7 +129,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                 </option>
               ))}
             </select>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
               这是默认格式；客户端仍可通过 /clash、/singbox、/shoes 或 ?format= 覆盖
             </p>
           </div>
@@ -142,7 +142,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                 <span>本系统自建节点 ({selfBuiltNodes.length} 个运行就绪)</span>
               </div>
               <span
-                className={`inline-flex items-center space-x-1 text-[10px] font-medium px-2 py-0.5 rounded-sm ${
+                className={`inline-flex items-center space-x-1 text-2xs font-medium px-2 py-0.5 rounded-sm ${
                   hasEmbedRule
                     ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
                     : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
@@ -161,7 +161,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                 )}
               </span>
             </div>
-            <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               {selfBuiltNodes.length > 0
                 ? '自建节点由 QY-Xray 统一纳管。只要下方勾选了带有「含自建」的转换规则，所有自建节点就会自动进入该订阅及对应策略组中。'
                 : '当前系统暂未部署或运行 Xray 节点。'}
@@ -171,7 +171,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">引用外部机场源</label>
             {sources.length === 0 ? (
-              <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/30 text-[11px] text-slate-600 dark:text-slate-400">
+              <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/30 text-xs text-slate-600 dark:text-slate-400">
                 未配置外部机场源（若勾选了含自建规则，此输出订阅将作为纯自建 VPS 节点专线使用）。
               </div>
             ) : (
@@ -188,7 +188,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                       className="accent-sky-500 w-3.5 h-3.5 cursor-pointer rounded-sm"
                     />
                     <span className="truncate">{s.name}</span>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400 shrink-0">
+                    <span className="text-2xs text-slate-500 dark:text-slate-400 shrink-0">
                       {s.node_count > 0 ? `${s.node_count} 节点` : '未拉取'}
                     </span>
                   </label>
@@ -203,7 +203,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               <span className="text-slate-500 dark:text-slate-400 font-normal ml-1">可多选，按执行顺序串行生效</span>
             </label>
             {rules.length === 0 ? (
-              <p className="text-[11px] text-amber-600 dark:text-amber-400">
+              <p className="text-xs text-amber-600 dark:text-amber-400">
                 还没有转换规则。不挂规则时仅做合并与前缀剔除，也不会并入自建节点。
               </p>
             ) : (
@@ -220,15 +220,15 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                       className="accent-sky-500 w-3.5 h-3.5 cursor-pointer rounded-sm"
                     />
                     <span className="truncate">{r.name}</span>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400 shrink-0">顺序 {r.sort_order}</span>
+                    <span className="text-2xs text-slate-500 dark:text-slate-400 shrink-0">顺序 {r.sort_order}</span>
                     {r.embed_local_nodes && (
-                      <span className="text-[10px] text-sky-600 dark:text-sky-400 font-medium shrink-0">含自建</span>
+                      <span className="text-2xs text-sky-600 dark:text-sky-400 font-medium shrink-0">含自建</span>
                     )}
                   </label>
                 ))}
               </div>
             )}
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
               规则按各自「执行顺序」升序串联：过滤 → 去重 → 重命名 → 排序 → 截断
             </p>
           </div>
@@ -249,7 +249,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                 />
                 <span>
                   内置默认规则
-                  <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+                  <span className="block text-2xs text-slate-500 dark:text-slate-400">
                     一个手动主组 + 一个自动测速组 + 一条 MATCH 兜底
                   </span>
                 </span>
@@ -268,7 +268,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                   />
                   <span className="min-w-0">
                     <span className="truncate block font-medium">{p.name}</span>
-                    <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+                    <span className="block text-2xs text-slate-500 dark:text-slate-400">
                       {p.groups?.length || 0} 组 · {p.rules?.length || 0} 规则
                       {p.rule_providers?.length ? ` · ${p.rule_providers.length} 规则集` : ''}
                     </span>
@@ -277,7 +277,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               ))}
             </div>
             {profiles.length === 0 && (
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
                 可在「分流规则」页签自定义策略组与路由分流
               </p>
             )}
@@ -291,7 +291,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               placeholder="【精品】"
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs"
             />
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">用于消除机场在节点名前拼接的广告位</p>
+            <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">用于消除机场在节点名前拼接的广告位</p>
           </div>
 
           <div>
@@ -303,7 +303,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               onChange={(e) => setCacheTtl(Math.max(0, Number(e.target.value) || 0))}
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition tabular-nums shadow-xs"
             />
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
               缓存用于承接客户端高频拉取，0 表示按服务端默认 300 秒
             </p>
           </div>

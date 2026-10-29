@@ -16,14 +16,14 @@ interface SubPreviewModalProps {
 function ProtocolBreakdown({ breakdown }: { breakdown: Record<string, number> }) {
   const entries = Object.entries(breakdown || {}).sort((a, b) => b[1] - a[1]);
   if (entries.length === 0) {
-    return <span className="text-[11px] text-slate-500">无协议数据</span>;
+    return <span className="text-xs text-slate-500">无协议数据</span>;
   }
   return (
     <div className="flex flex-wrap gap-1.5">
       {entries.map(([proto, count]) => (
         <span
           key={proto}
-          className="text-[11px] px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-mono tabular-nums font-semibold"
+          className="text-xs px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-mono tabular-nums font-semibold"
         >
           {proto} {count}
         </span>
@@ -34,33 +34,33 @@ function ProtocolBreakdown({ breakdown }: { breakdown: Record<string, number> })
 
 function NodeList({ nodes, truncatedNote }: { nodes: SubPreviewNode[]; truncatedNote?: string }) {
   if (!nodes || nodes.length === 0) {
-    return <div className="text-[11px] text-slate-500">没有可展示的节点</div>;
+    return <div className="text-xs text-slate-500">没有可展示的节点</div>;
   }
   return (
     <div className="space-y-1 max-h-64 overflow-y-auto pr-1">
       {nodes.map((n, idx) => (
         <div
           key={`${n.protocol}-${n.host}-${n.port}-${idx}`}
-          className="flex items-center gap-2 text-[11px] bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5"
+          className="flex items-center gap-2 text-xs bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5"
         >
           <span className="font-mono text-sky-700 dark:text-sky-400 font-semibold w-16 shrink-0 truncate">{n.protocol}</span>
           <span className="text-slate-900 dark:text-slate-200 font-medium flex-1 min-w-0 truncate">{n.name || '(无名称)'}</span>
           {n.is_alive === false ? (
             <span
               title={n.check_error || '节点不可达或连接超时'}
-              className="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shrink-0"
+              className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shrink-0"
             >
               离线
             </span>
           ) : typeof n.latency_ms === 'number' && n.latency_ms > 0 ? (
-            <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400 shrink-0">
+            <span className="font-mono text-2xs text-emerald-600 dark:text-emerald-400 shrink-0">
               {Math.round(n.latency_ms)}ms
             </span>
           ) : null}
           {n.is_songzhong && (
             <span
               title={n.songzhong_reason || '被 Google/YouTube 识别为中国大陆'}
-              className="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 border border-slate-200 dark:border-slate-700 shrink-0"
+              className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 border border-slate-200 dark:border-slate-700 shrink-0"
             >
               送中
             </span>
@@ -70,7 +70,7 @@ function NodeList({ nodes, truncatedNote }: { nodes: SubPreviewNode[]; truncated
           </span>
         </div>
       ))}
-      {truncatedNote && <div className="text-[10px] text-amber-600 dark:text-amber-400/90 pt-1 font-medium">{truncatedNote}</div>}
+      {truncatedNote && <div className="text-2xs text-amber-600 dark:text-amber-400/90 pt-1 font-medium">{truncatedNote}</div>}
     </div>
   );
 }
@@ -95,7 +95,7 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-lg">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90">
           <div>
-            <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">{title}</h3>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{title}</h3>
           </div>
           <button
             onClick={onClose}
@@ -134,21 +134,21 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
                 <>
                   <div className="grid grid-cols-3 gap-3">
                     <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5">
-                      <div className="text-[10px] text-slate-600 dark:text-slate-400 font-semibold">节点总数</div>
+                      <div className="text-2xs text-slate-600 dark:text-slate-400 font-semibold">节点总数</div>
                       <div className="text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                         {nodeCount}
                       </div>
                     </div>
                     <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5">
-                      <div className="text-[10px] text-slate-600 dark:text-slate-400 font-semibold">耗时</div>
+                      <div className="text-2xs text-slate-600 dark:text-slate-400 font-semibold">耗时</div>
                       <div className="text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums flex items-center gap-1">
                         <Timer size={13} className="text-slate-500 dark:text-slate-400" />
                         {elapsed}
-                        <span className="text-[10px] text-slate-500 font-normal">ms</span>
+                        <span className="text-2xs text-slate-500 font-normal">ms</span>
                       </div>
                     </div>
                     <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5">
-                      <div className="text-[10px] text-slate-600 dark:text-slate-400 font-semibold">
+                      <div className="text-2xs text-slate-600 dark:text-slate-400 font-semibold">
                         {sourcePreview ? '识别格式' : '输出格式'}
                       </div>
                       <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-mono mt-1 truncate">
@@ -158,16 +158,16 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
                   </div>
 
                   <div className="space-y-2">
-                    <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-400">协议分布</div>
+                    <div className="text-xs font-semibold text-slate-700 dark:text-slate-400">协议分布</div>
                     <ProtocolBreakdown breakdown={preview.protocol_breakdown || {}} />
                   </div>
 
                   {outputPreview?.source_breakdown && outputPreview.source_breakdown.length > 0 && (
                     <div className="space-y-2">
-                      <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-400 flex items-center justify-between">
+                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-400 flex items-center justify-between">
                         <span>引用订阅源状态（{outputPreview.source_breakdown.length} 个源）</span>
                         {outputPreview.source_breakdown.some((s) => s.status === 'error' || s.status === 'cached_fallback') && (
-                          <span className="text-[10px] text-amber-700 dark:text-amber-400 font-normal">
+                          <span className="text-2xs text-amber-700 dark:text-amber-400 font-normal">
                             存在异常或降级源
                           </span>
                         )}
@@ -195,7 +195,7 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
                                   {s.name}
                                 </span>
                                 {s.type === 'builtin_xray' && (
-                                  <span className="text-[10px] px-1 py-0.5 rounded-sm bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                                  <span className="text-2xs px-1 py-0.5 rounded-sm bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                                     自建
                                   </span>
                                 )}
@@ -206,7 +206,7 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
                                   {s.node_count ?? 0} 节点
                                 </span>
                                 <span
-                                  className={`text-[10px] px-1.5 py-0.5 rounded-sm font-medium border ${
+                                  className={`text-2xs px-1.5 py-0.5 rounded-sm font-medium border ${
                                     s.status === 'ok'
                                       ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
                                       : s.status === 'cached_fallback'
@@ -226,7 +226,7 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
                             </div>
 
                             {s.error && (
-                              <div className="mt-1.5 pt-1.5 border-t border-slate-200 dark:border-slate-800 text-[11px] text-rose-600 dark:text-rose-400 flex items-start gap-1 break-all">
+                              <div className="mt-1.5 pt-1.5 border-t border-slate-200 dark:border-slate-800 text-xs text-rose-600 dark:text-rose-400 flex items-start gap-1 break-all">
                                 <AlertCircle size={12} className="shrink-0 mt-0.5 text-rose-500" />
                                 <span>{s.error}</span>
                               </div>
@@ -239,15 +239,15 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
 
                   {sourcePreview?.userinfo && (
                     <div className="space-y-1">
-                      <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-400">上游流量信息</div>
-                      <code className="text-[11px] font-mono text-slate-800 dark:text-slate-300 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 block break-all">
+                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-400">上游流量信息</div>
+                      <code className="text-xs font-mono text-slate-800 dark:text-slate-300 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 block break-all">
                         {sourcePreview.userinfo}
                       </code>
                     </div>
                   )}
 
                   {outputPreview && outputPreview.skipped ? (
-                    <div className="text-[11px] text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 font-medium flex items-center space-x-1.5">
+                    <div className="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 font-medium flex items-center space-x-1.5">
                       <AlertTriangle size={13} className="text-amber-500 shrink-0" />
                       <span>已跳过 {outputPreview.skipped} 个节点：当前格式（{outputPreview.format}）不支持 REALITY / Hysteria2 / TUIC 等特性</span>
                     </div>
@@ -255,12 +255,12 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
 
                   {outputPreview && outputPreview.warnings && outputPreview.warnings.length > 0 ? (
                     <div className="space-y-1">
-                      <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-400">
+                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-400">
                         转换告警（{outputPreview.warnings.length}）
                       </div>
                       <div className="max-h-40 overflow-y-auto space-y-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5">
                         {outputPreview.warnings.map((w, i) => (
-                          <div key={i} className="text-[11px] text-slate-700 dark:text-slate-300 break-all flex items-start space-x-1">
+                          <div key={i} className="text-xs text-slate-700 dark:text-slate-300 break-all flex items-start space-x-1">
                             <span className="text-amber-500 font-bold shrink-0">•</span>
                             <span>{w}</span>
                           </div>
@@ -270,7 +270,7 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
                   ) : null}
 
                   <div className="space-y-2">
-                    <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-400">
+                    <div className="text-xs font-semibold text-slate-700 dark:text-slate-400">
                       节点样例{sourcePreview?.truncated ? '（仅显示前若干条）' : ''}
                     </div>
                     {/* 这里的 ?. 必须逐层写：sourcePreview?.samples?.length

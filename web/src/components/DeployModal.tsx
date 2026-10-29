@@ -158,10 +158,10 @@ export const DeployModal: React.FC<DeployModalProps> = ({
     setDeploying(true);
     const netStackDesc =
       item.server.detected_ipv4 && item.server.detected_ipv6
-        ? '双栈 (dual_stack)'
+        ? '双栈'
         : item.server.detected_ipv6
-        ? '纯 IPv6 (ipv6_only)'
-        : '纯 IPv4 (ipv4_only)';
+        ? '仅 IPv6'
+        : '仅 IPv4';
 
     setLogs([
       `[1/6] 准备启动部署任务: ${item.server.name} (${item.server.host})...`,
@@ -235,7 +235,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
               <Terminal size={18} className="text-sky-500 dark:text-sky-400" />
               <span>部署 Xray 协议扩展 - [{item.server.name}]</span>
             </h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               目标主机: <span className="font-mono">{item.server.host}</span> &bull; 网络类型: {item.server.network_type}
             </p>
           </div>
@@ -264,7 +264,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setPort(generateRandomPort())}
-                    className="text-[11px] text-sky-600 dark:text-sky-400 hover:text-sky-500 dark:hover:text-sky-300 flex items-center space-x-1 cursor-pointer transition"
+                    className="text-xs text-sky-600 dark:text-sky-400 hover:text-sky-500 dark:hover:text-sky-300 flex items-center space-x-1 cursor-pointer transition"
                     title="生成随机高位端口"
                   >
                     <Shuffle size={11} />
@@ -286,14 +286,14 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setPort(generateRandomPort())}
-                    className="absolute right-1.5 px-2 py-1 rounded-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer flex items-center space-x-1"
+                    className="absolute right-1.5 px-2 py-1 rounded-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer flex items-center space-x-1"
                     title="重新生成随机端口"
                   >
                     <Shuffle size={10} />
                     <span>随机</span>
                   </button>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   {isNAT
                     ? `必须在 NAT 端口段内: ${item.server.nat_port_range}`
                     : '推荐使用 10000-65535 随机高位端口，降低阻断风险'}
@@ -308,7 +308,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   <button
                     type="button"
                     onClick={pickRandomSNI}
-                    className="px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer flex items-center space-x-1"
+                    className="px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer flex items-center space-x-1"
                     title="从推荐大厂域名中随机选择"
                   >
                     <Shuffle size={10} />
@@ -331,7 +331,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                         key={item.domain}
                         type="button"
                         onClick={() => setSni(item.domain)}
-                        className={`px-1.5 py-0.5 rounded-sm text-[10px] font-mono border transition cursor-pointer ${
+                        className={`px-1.5 py-0.5 rounded-sm text-2xs font-mono border transition cursor-pointer ${
                           sni.trim() === item.domain
                             ? 'bg-sky-50 dark:bg-sky-500/20 border-sky-400 dark:border-sky-500 text-sky-700 dark:text-sky-300 font-medium'
                             : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700'
@@ -349,7 +349,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                         setSni(e.target.value);
                       }
                     }}
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2 py-1 text-[11px] text-slate-700 dark:text-slate-300 focus:outline-none focus:border-sky-500 cursor-pointer"
+                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2 py-1 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-sky-500 cursor-pointer"
                   >
                     <option value="custom" disabled>
                       从精选分类中选择 ({REALITY_SNI_PRESETS.length} 款优质大厂域名)...
@@ -405,12 +405,12 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                 </label>
               </div>
               {autoCF && !cfConfig?.domain && (
-                <p className="text-[11px] text-amber-600 dark:text-amber-400/90 pl-6">
+                <p className="text-xs text-amber-600 dark:text-amber-400/90 pl-6">
                   未检测到全局 Cloudflare 凭证。若需自动同步解析，请先在控制台右上角完成 Cloudflare 配置，或取消勾选后手动解析。
                 </p>
               )}
               {autoCF && cfConfig?.domain && (
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 pl-6">
+                <p className="text-xs text-slate-500 dark:text-slate-400 pl-6">
                   已关联 Cloudflare 域名: <span className="font-mono text-slate-700 dark:text-slate-300">{cfConfig.domain}</span>，部署时将自动同步 A / AAAA 记录。
                 </p>
               )}
@@ -438,7 +438,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                 <button
                   type="button"
                   onClick={handleCopyLogs}
-                  className="px-2 py-0.5 rounded-sm text-[11px] bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer"
+                  className="px-2 py-0.5 rounded-sm text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer"
                   title="复制当前日志"
                 >
                   {copiedLogs ? <Check size={11} className="text-emerald-500 dark:text-emerald-400" /> : <Copy size={11} />}
@@ -451,7 +451,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                       onClose();
                       onOpenLogs(item, deploySuccess ? 'xray' : 'deploy');
                     }}
-                    className="px-2 py-0.5 rounded-sm text-[11px] bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 hover:text-sky-500 dark:hover:text-sky-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer"
+                    className="px-2 py-0.5 rounded-sm text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 hover:text-sky-500 dark:hover:text-sky-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer"
                     title="在日志中心打开"
                   >
                     <FileText size={11} />
@@ -461,7 +461,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
               </div>
             </div>
 
-            <div className="bg-slate-950 rounded-lg p-3.5 font-mono text-[11px] text-emerald-400 flex-1 overflow-y-auto border border-slate-800 space-y-1 terminal-scroll">
+            <div className="bg-slate-950 rounded-lg p-3.5 font-mono text-xs text-emerald-400 flex-1 overflow-y-auto border border-slate-800 space-y-1 terminal-scroll">
               {logs.map((line, idx) => (
                 <div
                   key={idx}

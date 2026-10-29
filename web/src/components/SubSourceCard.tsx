@@ -90,16 +90,16 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{source.name}</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 font-medium">
+              <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 font-medium">
                 {isBuiltin ? '内置' : source.format}
               </span>
               {!source.enabled && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 shrink-0 font-medium">
+                <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 shrink-0 font-medium">
                   已停用
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1.5 mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+            <div className="flex items-center gap-1.5 mt-1 text-xs text-slate-600 dark:text-slate-400">
               {isBuiltin ? <Database size={11} /> : <Globe size={11} />}
               <span className="font-mono text-slate-800 dark:text-slate-300 truncate">
                 {isBuiltin ? 'xray_nodes.share_link' : source.url_masked || '未配置 URL'}
@@ -142,7 +142,7 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center gap-4 text-[11px] text-slate-600 dark:text-slate-400 pl-4">
+      <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400 pl-4">
         <span className="tabular-nums">
           节点 <span className="text-slate-900 dark:text-slate-100 font-bold">{source.node_count}</span>
         </span>
@@ -152,14 +152,14 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
       </div>
 
       {source.last_status === 'error' && source.last_error && (
-        <div className="flex items-start gap-1.5 text-[11px] text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 font-medium">
+        <div className="flex items-start gap-1.5 text-xs text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 font-medium">
           <AlertCircle size={12} className="mt-0.5 shrink-0 text-rose-500" />
           <span className="break-all">{source.last_error}</span>
         </div>
       )}
 
       {error && (
-        <div className="flex items-start gap-1.5 text-[11px] text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 font-medium">
+        <div className="flex items-start gap-1.5 text-xs text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 font-medium">
           <AlertCircle size={12} className="mt-0.5 shrink-0 text-rose-500" />
           <span className="break-all">{error}</span>
         </div>

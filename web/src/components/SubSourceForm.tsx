@@ -97,8 +97,8 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-lg">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40">
           <div>
-            <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">{isEdit ? '编辑订阅源' : '新增订阅源'}</h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{isEdit ? '编辑订阅源' : '新增订阅源'}</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               {isEdit ? 'URL 留空表示保持原有地址不变' : '上游 URL 含凭据，服务端加密存储且仅脱敏展示'}
             </p>
           </div>
@@ -126,7 +126,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
             <div className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 text-xs text-slate-700 dark:text-slate-400 font-medium">
               {sourceType === 'builtin_xray' ? '本系统自建节点（历史源）' : '远端订阅'}
             </div>
-            <p className="text-[10px] text-slate-500 mt-1.5">
+            <p className="text-2xs text-slate-500 mt-1.5">
               {sourceType === 'builtin_xray'
                 ? '该源为旧版冗余入口，已不建议使用。建议改由「转换规则」的「并入本系统自建节点」控制'
                 : '自建节点请在「转换规则」中勾选「并入本系统自建节点」，无需单独建源'}
@@ -145,7 +145,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
                 className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
               />
               {isEdit && source?.url_masked && (
-                <p className="text-[10px] text-slate-500 mt-1 font-mono">当前：{source.url_masked}</p>
+                <p className="text-2xs text-slate-500 mt-1 font-mono">当前：{source.url_masked}</p>
               )}
             </div>
           )}

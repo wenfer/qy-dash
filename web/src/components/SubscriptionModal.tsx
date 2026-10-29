@@ -232,7 +232,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
             <div className="flex items-center space-x-3">
               <Share2 size={20} className="text-sky-500 dark:text-sky-400 shrink-0" />
               <div>
-                <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">订阅转换</h3>
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">订阅转换</h3>
               </div>
             </div>
             <div className="flex items-center gap-1.5">
@@ -391,22 +391,22 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                         <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                           {rule.name}
                         </span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
+                        <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
                           {rule.dedup_by}
                         </span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium shrink-0">
+                        <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium shrink-0">
                           顺序 {rule.sort_order}
                         </span>
                         {rule.embed_local_nodes && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/30 text-sky-700 dark:text-sky-300 font-medium shrink-0">
+                          <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/30 text-sky-700 dark:text-sky-300 font-medium shrink-0">
                             含自建
                           </span>
                         )}
                       </div>
                       {rule.description && (
-                        <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">{rule.description}</p>
+                        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">{rule.description}</p>
                       )}
-                      <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] text-slate-600 dark:text-slate-400">
+                      <div className="flex flex-wrap gap-1.5 mt-2 text-2xs text-slate-600 dark:text-slate-400">
                         {rule.protocols && <span>协议: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.protocols}</span></span>}
                         {rule.include_keywords && (
                           <span>包含: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.include_keywords}</span></span>
@@ -426,7 +426,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                       <button
                         onClick={() => handleExportSingleRule(rule)}
                         title="复制该规则 JSON"
-                        className="text-[11px] px-2 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer flex items-center gap-1 font-medium"
+                        className="text-xs px-2 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer flex items-center gap-1 font-medium"
                       >
                         {exportedId === rule.id ? <Check size={11} className="text-emerald-500 dark:text-emerald-400" /> : <Download size={11} />}
                         <span>{exportedId === rule.id ? '已复制' : '导出'}</span>
@@ -436,7 +436,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                           setEditingRule(rule);
                           setRuleFormOpen(true);
                         }}
-                        className="text-[11px] px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer font-medium"
+                        className="text-xs px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer font-medium"
                       >
                         编辑
                       </button>
@@ -467,7 +467,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                       还没有分流规则。不配置时使用内置默认规则：一个手动主组 + 一个自动测速组 +
                       一条 MATCH 兜底规则。
                     </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-slate-500">
                       需要自定义策略组（如「香港专线」「广告拦截」）或路由分流时再新建。
                     </p>
                   </div>
@@ -482,36 +482,36 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                         <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                           {profile.name}
                         </span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
+                        <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
                           {profile.groups?.length || 0} 组
                         </span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
+                        <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
                           {profile.rules?.length || 0} 规则
                         </span>
                         {profile.rule_providers?.length > 0 && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium shrink-0">
+                          <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium shrink-0">
                             {profile.rule_providers.length} 规则集
                           </span>
                         )}
                       </div>
                       {profile.description && (
-                        <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">{profile.description}</p>
+                        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">{profile.description}</p>
                       )}
                       {profile.groups && profile.groups.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 mt-2 text-[10px]">
+                        <div className="flex flex-wrap gap-1.5 mt-2 text-2xs">
                           {profile.groups.slice(0, 6).map((g, i) => (
                             <span
                               key={i}
-                              className="inline-flex items-center gap-1 font-mono text-slate-800 dark:text-slate-200 font-medium bg-slate-100 dark:bg-slate-800/70 px-1.5 py-0.5 rounded-sm border border-slate-200 dark:border-slate-700 text-[10px] shadow-xs"
+                              className="inline-flex items-center gap-1 font-mono text-slate-800 dark:text-slate-200 font-medium bg-slate-100 dark:bg-slate-800/70 px-1.5 py-0.5 rounded-sm border border-slate-200 dark:border-slate-700 text-2xs shadow-xs"
                             >
                               <span>{g.name}</span>
-                              <span className="text-sky-600 dark:text-sky-400 font-semibold text-[9px]">
+                              <span className="text-sky-600 dark:text-sky-400 font-semibold text-2xs">
                                 ({g.type})
                               </span>
                             </span>
                           ))}
                           {profile.groups.length > 6 && (
-                            <span className="text-slate-500 dark:text-slate-400 font-medium text-[10px] self-center">
+                            <span className="text-slate-500 dark:text-slate-400 font-medium text-2xs self-center">
                               +{profile.groups.length - 6}
                             </span>
                           )}
@@ -522,7 +522,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                       <button
                         onClick={() => handleExportSingleProfile(profile)}
                         title="复制该分流规则 JSON"
-                        className="text-[11px] px-2 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer flex items-center gap-1 font-medium"
+                        className="text-xs px-2 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer flex items-center gap-1 font-medium"
                       >
                         {exportedId === profile.id ? <Check size={11} className="text-emerald-500 dark:text-emerald-400" /> : <Download size={11} />}
                         <span>{exportedId === profile.id ? '已复制' : '导出'}</span>
@@ -532,7 +532,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                           setEditingProfile(profile);
                           setProfileFormOpen(true);
                         }}
-                        className="text-[11px] px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer font-medium"
+                        className="text-xs px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer font-medium"
                       >
                         编辑
                       </button>
@@ -601,7 +601,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
 
           {/* 底部操作栏 */}
           <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 flex items-center justify-between">
-            <p className="text-[11px] text-slate-600 dark:text-slate-400">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               订阅链接含凭据，请勿公开分享；发现泄漏可重置 Token
             </p>
             <div className="flex items-center gap-2">

@@ -63,7 +63,7 @@ export function getLatencyBadge(ms: number, isOnline: boolean = true) {
 export function formatNetworkType(netType?: string, natRange?: string): string {
   switch (netType) {
     case 'dual_stack':
-      return '双栈 Dual';
+      return '双栈';
     case 'ipv4_nat':
       return natRange ? `NAT (${natRange})` : 'IPv4 NAT';
     case 'ipv6_only':

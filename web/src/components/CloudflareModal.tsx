@@ -273,7 +273,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                 type="button"
                 onClick={handleVerify}
                 disabled={verifying}
-                className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 disabled:opacity-50 transition border border-slate-300 dark:border-slate-700/80 cursor-pointer shadow-xs"
+                className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 disabled:opacity-50 transition border border-slate-300 dark:border-slate-700/80 cursor-pointer shadow-xs"
                 title="向 Cloudflare API 发起鉴权以验证有效性"
               >
                 {verifying ? (
@@ -300,7 +300,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
               }}
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500 shadow-xs"
             />
-            <p className="text-[10px] text-slate-500 mt-1">
+            <p className="text-2xs text-slate-500 mt-1">
               权限建议: 账户资源 &gt; 区域 (Zone) &gt; DNS &gt; 编辑 (Edit)
             </p>
           </div>
@@ -336,14 +336,14 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                   )}
                 </div>
                 {verifyResult.id && (
-                  <span className="text-[10px] font-mono text-slate-500">
+                  <span className="text-2xs font-mono text-slate-500">
                     ID: {verifyResult.id}
                   </span>
                 )}
               </div>
 
               {!verifyResult.valid && (
-                <div className="text-[11px] text-rose-700 dark:text-slate-400 break-all mt-1">
+                <div className="text-xs text-rose-700 dark:text-slate-400 break-all mt-1">
                   {verifyResult.message}
                 </div>
               )}
@@ -352,7 +352,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                 <>
                   {verifyResult.zones && verifyResult.zones.length > 0 ? (
                     <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80">
-                      <div className="text-[11px] text-slate-600 dark:text-slate-400 mb-1 flex items-center space-x-1 font-medium">
+                      <div className="text-xs text-slate-600 dark:text-slate-400 mb-1 flex items-center space-x-1 font-medium">
                         <Globe size={12} className="text-slate-500 shrink-0" />
                         <span>检测到授权托管域名 (点击直接填入):</span>
                       </div>
@@ -365,7 +365,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                               setDomain(z.name);
                               setZoneId(z.id);
                             }}
-                            className={`px-2 py-0.5 rounded-sm text-[11px] font-mono border transition cursor-pointer ${
+                            className={`px-2 py-0.5 rounded-sm text-xs font-mono border transition cursor-pointer ${
                               domain === z.name
                                 ? 'bg-sky-50 dark:bg-sky-500/20 border-sky-300 dark:border-sky-500 text-sky-700 dark:text-sky-300 font-semibold shadow-xs'
                                 : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-500 hover:text-slate-900 dark:hover:text-white shadow-xs'
@@ -378,13 +378,13 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                       </div>
                     </div>
                   ) : (
-                    <div className="text-[10px] text-slate-500 pt-1">
+                    <div className="text-2xs text-slate-500 pt-1">
                       提示: Token 鉴权正常；该 Token 权限已收敛，未开启全局 Zone 列表读取权限。
                     </div>
                   )}
 
                   {domain.trim() && (
-                    <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80 text-[11px]">
+                    <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80 text-xs">
                       {verifyResult.domain_matched ? (
                         <div className="text-emerald-700 dark:text-emerald-400 flex items-center space-x-1.5 font-medium">
                           <CheckCircle2 size={13} className="shrink-0" />
@@ -420,7 +420,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
               onChange={(e) => setDomain(e.target.value)}
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500 shadow-xs"
             />
-            <p className="text-[10px] text-slate-500 mt-1">
+            <p className="text-2xs text-slate-500 mt-1">
               用于节点自动生成解析并绑定子域名 (Proxied=false)
             </p>
           </div>
@@ -431,7 +431,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
               <label className="block text-slate-700 dark:text-slate-300 font-semibold">
                 Zone ID (区域 ID)
               </label>
-              <span className="text-[10px] text-slate-500 font-medium">
+              <span className="text-2xs text-slate-500 font-medium">
                 {zoneId ? '已自动获取 / 填充' : '选填，系统通常自动检索'}
               </span>
             </div>
@@ -442,7 +442,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
               onChange={(e) => setZoneId(e.target.value)}
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500 text-xs shadow-xs"
             />
-            <p className="text-[10px] text-slate-500 mt-1">
+            <p className="text-2xs text-slate-500 mt-1">
               若 Token 仅具备 DNS 编辑而未开放全局区域读取权限，可在此直接填入对应域名的 Zone ID
             </p>
           </div>
@@ -455,7 +455,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                   <RefreshCw size={13} className={ddnsEnabled ? 'text-emerald-500' : 'text-slate-400'} />
                   <span>IP 自动维护</span>
                 </div>
-                <p className="text-[10px] text-slate-500 mt-0.5">
+                <p className="text-2xs text-slate-500 mt-0.5">
                   VPS / 容器更换公网 IP 后，自动改写 Cloudflare 解析记录
                 </p>
               </div>
@@ -479,7 +479,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
             </div>
 
             {ddnsStatus && (
-              <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2.5 text-[11px] shadow-xs">
+              <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2.5 text-xs shadow-xs">
                 <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 font-medium">
                   <span>纳入维护的节点</span>
                   <span className="tabular-nums text-slate-900 dark:text-slate-200 font-semibold">
@@ -493,7 +493,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                     value={ddnsInterval}
                     onChange={(e) => setDdnsInterval(Number(e.target.value))}
                     disabled={!ddnsEnabled || ddnsLoading}
-                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2 py-0.5 text-slate-900 dark:text-slate-200 text-[11px] focus:outline-none focus:border-sky-500 disabled:opacity-50 cursor-pointer shadow-xs"
+                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2 py-0.5 text-slate-900 dark:text-slate-200 text-xs focus:outline-none focus:border-sky-500 disabled:opacity-50 cursor-pointer shadow-xs"
                   >
                     {INTERVAL_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -541,7 +541,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
 
             {ddnsSyncMsg && (
               <div
-                className={`mt-2 text-[11px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 ${
+                className={`mt-2 text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 ${
                   ddnsSyncMsg.type === 'success'
                     ? 'text-emerald-700 dark:text-emerald-400 font-medium'
                     : 'text-rose-600 dark:text-rose-400 font-medium'

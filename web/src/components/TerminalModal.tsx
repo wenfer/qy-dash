@@ -233,12 +233,12 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
               </button>
             </div>
 
-            <div className="hidden sm:inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            <div className="hidden sm:inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
               <Radio size={10} className="text-emerald-500 dark:text-emerald-400" />
               <span>多路复用安全直连</span>
             </div>
 
-            <span className="text-[10px] text-slate-500 shrink-0">
+            <span className="text-2xs text-slate-500 shrink-0">
               ({status === 'connected' ? '在线已连接' : status === 'connecting' ? '正在建立通道...' : '已断开'})
             </span>
           </div>
@@ -288,16 +288,16 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
         </div>
 
         {/* Terminal Footer info bar */}
-        <div className="bg-slate-950/90 border-t border-slate-800/80 px-3 py-1.5 flex items-center justify-between text-[11px] text-slate-500 select-none">
+        <div className="bg-slate-950/90 border-t border-slate-800/80 px-3 py-1.5 flex items-center justify-between text-xs text-slate-500 select-none">
           <div className="flex items-center space-x-2">
             <span className="flex items-center space-x-1 font-mono text-slate-400">
               <span>模式:</span>
-              <span className="text-emerald-400 font-semibold">单连接多路复用 (Multiplexed Tunnel)</span>
+              <span className="text-emerald-400 font-semibold">单连接多路复用</span>
             </span>
             <span>&bull;</span>
             <span>极速直连 • 服务端免密码凭证</span>
           </div>
-          <div className="flex items-center space-x-3 text-slate-400 font-mono text-[10px]">
+          <div className="flex items-center space-x-3 text-slate-400 font-mono text-2xs">
             <span>Ctrl+C 中断 / exit 退出</span>
           </div>
         </div>

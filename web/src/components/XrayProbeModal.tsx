@@ -211,7 +211,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                 <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
                   Xray 节点连通性诊断
                 </h3>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-400 border border-slate-200 dark:border-slate-700">
+                <span className="text-xs font-mono px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-400 border border-slate-200 dark:border-slate-700">
                   :{listenPort}
                 </span>
               </div>
@@ -275,7 +275,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
           </div>
 
           <div className="flex items-center space-x-2 shrink-0">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
               协议: VLESS-Reality
             </span>
           </div>
@@ -296,31 +296,31 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                     </span>
                   </div>
                   {serverProbeLoading ? (
-                    <span className="inline-flex items-center space-x-1 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                    <span className="inline-flex items-center space-x-1 text-xs text-slate-500 dark:text-slate-400 font-medium">
                       <Loader2 size={12} className="animate-spin text-sky-500" />
                       <span>正在测试出网...</span>
                     </span>
                   ) : serverProbeResult?.success ? (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-xs">
                       <CheckCircle2 size={12} className="text-emerald-500" />
                       <span>出网正常 (代理可用)</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shadow-xs">
                       <XCircle size={12} className="text-rose-500" />
                       <span>出网失败 (代理异常)</span>
                     </span>
                   )}
                 </div>
 
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 mb-3 leading-relaxed">
+                <p className="text-xs text-slate-600 dark:text-slate-400 mb-3 leading-relaxed">
                   由 VPS 模拟客户端建立 VLESS 代理连接并抓取外网测试页，验证节点是否具备真正的翻墙出网能力。
                 </p>
 
                 {/* Metrics */}
                 <div className="grid grid-cols-2 gap-2 mb-3">
                   <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 rounded-lg p-2.5 shadow-xs">
-                    <div className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">TLS 握手耗时</div>
+                    <div className="text-2xs font-semibold text-slate-600 dark:text-slate-400">TLS 握手耗时</div>
                     <div className="text-sm font-bold font-mono text-slate-900 dark:text-slate-200 mt-0.5">
                       {serverProbeLoading ? (
                         '--'
@@ -335,7 +335,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                   </div>
 
                   <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 rounded-lg p-2.5 shadow-xs">
-                    <div className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">代理出网延迟</div>
+                    <div className="text-2xs font-semibold text-slate-600 dark:text-slate-400">代理出网延迟</div>
                     <div className="text-sm font-bold font-mono text-slate-900 dark:text-slate-200 mt-0.5">
                       {serverProbeLoading ? (
                         '--'
@@ -359,7 +359,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                 </div>
 
                 {serverProbeResult?.http_status && (
-                  <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center justify-between px-2.5 py-1.5 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 mb-3 shadow-xs">
+                  <div className="text-xs text-slate-600 dark:text-slate-400 flex items-center justify-between px-2.5 py-1.5 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 mb-3 shadow-xs">
                     <span>外网 HTTP 状态码:</span>
                     <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">
                       HTTP {serverProbeResult.http_status} No Content
@@ -370,8 +370,8 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
 
               {/* Server Diagnosis Detail */}
               <div className="p-3 rounded-lg text-xs leading-relaxed border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 shadow-xs">
-                <div className="font-semibold text-slate-900 dark:text-slate-200 text-[11px] mb-1">出网分析：</div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                <div className="font-semibold text-slate-900 dark:text-slate-200 text-xs mb-1">出网分析：</div>
+                <div className="text-xs text-slate-600 dark:text-slate-400">
                   {serverProbeLoading
                     ? '正在向目标端口发起连接并测试访问外网...'
                     : serverProbeResult?.diagnosis || serverProbeError || '暂无诊断数据'}
@@ -390,36 +390,36 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                     </span>
                   </div>
                   {browserProbeLoading ? (
-                    <span className="inline-flex items-center space-x-1 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                    <span className="inline-flex items-center space-x-1 text-xs text-slate-500 dark:text-slate-400 font-medium">
                       <Loader2 size={12} className="animate-spin text-sky-500" />
                       <span>正在测试直连...</span>
                     </span>
                   ) : browserProbeResult?.status === 'reachable' ? (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-xs">
                       <CheckCircle2 size={12} className="text-emerald-500" />
                       <span>直连通畅 (未被阻断)</span>
                     </span>
                   ) : browserProbeResult?.status === 'timeout' ? (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shadow-xs">
                       <XCircle size={12} className="text-rose-500" />
                       <span>连接超时 (可能被阻断)</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shadow-xs">
                       <AlertTriangle size={12} className="text-slate-500" />
                       <span>未测试</span>
                     </span>
                   )}
                 </div>
 
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 mb-3 leading-relaxed">
+                <p className="text-xs text-slate-600 dark:text-slate-400 mb-3 leading-relaxed">
                   从你当前所在的设备直接向节点端口发起连接，测试你当下的网络或宽带是否阻断了该端口。
                 </p>
 
                 {/* Metrics */}
                 <div className="grid grid-cols-2 gap-2 mb-3">
                   <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 rounded-lg p-2.5 shadow-xs">
-                    <div className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">本地直连延迟</div>
+                    <div className="text-2xs font-semibold text-slate-600 dark:text-slate-400">本地直连延迟</div>
                     <div className="text-sm font-bold font-mono text-slate-900 dark:text-slate-200 mt-0.5">
                       {browserProbeLoading ? (
                         '--'
@@ -444,7 +444,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                   </div>
 
                   <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 rounded-lg p-2.5 shadow-xs">
-                    <div className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">本地连接状态</div>
+                    <div className="text-2xs font-semibold text-slate-600 dark:text-slate-400">本地连接状态</div>
                     <div className="text-sm font-bold mt-0.5 truncate">
                       {browserProbeLoading ? (
                         '--'
@@ -457,7 +457,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                   </div>
                 </div>
 
-                <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center justify-between px-2.5 py-1.5 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 mb-3 truncate shadow-xs">
+                <div className="text-xs text-slate-600 dark:text-slate-400 flex items-center justify-between px-2.5 py-1.5 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 mb-3 truncate shadow-xs">
                   <span>测试地址:</span>
                   <span className="font-mono text-slate-800 dark:text-slate-300 font-semibold truncate" title={`${selectedTargetHost}:${listenPort}`}>
                     {selectedTargetHost}:{listenPort}
@@ -467,8 +467,8 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
 
               {/* Browser Diagnosis Detail */}
               <div className="p-3 rounded-lg text-xs leading-relaxed border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 shadow-xs">
-                <div className="font-semibold text-slate-900 dark:text-slate-200 text-[11px] mb-1">直连分析：</div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                <div className="font-semibold text-slate-900 dark:text-slate-200 text-xs mb-1">直连分析：</div>
+                <div className="text-xs text-slate-600 dark:text-slate-400">
                   {browserProbeLoading
                     ? '正在从本地网络向目标端口建立连接测试...'
                     : browserProbeResult?.diagnosis || '暂无诊断数据'}

@@ -170,11 +170,11 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                 <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
                   Xray 配置与连接管理
                 </h3>
-                <span className="text-[11px] px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+                <span className="text-xs px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
                   {item.server.name}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 主机地址: <span className="font-mono">{item.server.host}</span>
               </p>
             </div>
@@ -326,7 +326,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                               {ib.protocol}
                             </span>
                             {ib.security !== 'none' && (
-                              <span className="text-[11px] px-1.5 py-0.5 rounded-sm bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
+                              <span className="text-xs px-1.5 py-0.5 rounded-sm bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
                                 {ib.security}
                               </span>
                             )}
@@ -341,7 +341,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                         </div>
 
                         {/* Details grid */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] pt-1 border-t border-slate-200 dark:border-slate-900">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-200 dark:border-slate-900">
                           {ib.sni && (
                             <div>
                               <span className="text-slate-500">SNI / 域名: </span>
@@ -372,11 +372,11 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                         {ib.share_link && (
                           <div className="pt-2 border-t border-slate-200 dark:border-slate-900">
                             <div className="flex items-center justify-between mb-1.5">
-                              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">客户端连接链接</span>
+                              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">客户端连接链接</span>
                               <div className="flex space-x-2">
                                 <button
                                   onClick={() => handleCopy(ib.share_link!, idx)}
-                                  className="px-2 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-[11px] transition flex items-center space-x-1 cursor-pointer shadow-xs"
+                                  className="px-2 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-xs transition flex items-center space-x-1 cursor-pointer shadow-xs"
                                 >
                                   {copiedLinkIndex === idx ? (
                                     <>
@@ -392,14 +392,14 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                                 </button>
                                 <button
                                   onClick={() => onShowQR(ib.share_link!, `${formatNodeName(item.server.country_code, item.server.name)} - ${ib.protocol.toUpperCase()}`)}
-                                  className="px-2 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-[11px] transition flex items-center space-x-1 cursor-pointer shadow-xs"
+                                  className="px-2 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-xs transition flex items-center space-x-1 cursor-pointer shadow-xs"
                                 >
                                   <QrCode size={12} />
                                   <span>二维码</span>
                                 </button>
                               </div>
                             </div>
-                            <div className="p-2 rounded-sm bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-[11px] text-sky-700 dark:text-sky-400 break-all select-all shadow-inner">
+                            <div className="p-2 rounded-sm bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs text-sky-700 dark:text-sky-400 break-all select-all shadow-inner">
                               {ib.share_link}
                             </div>
                           </div>
@@ -416,7 +416,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                   <div className="flex items-center justify-between text-xs">
                     <div className="text-slate-500 dark:text-slate-400 flex items-center space-x-1.5 truncate">
                       <span>远端路径:</span>
-                      <code className="text-slate-700 dark:text-slate-300 font-mono text-[11px] bg-slate-100 dark:bg-slate-950 px-2 py-0.5 rounded-sm border border-slate-200 dark:border-slate-800">
+                      <code className="text-slate-700 dark:text-slate-300 font-mono text-xs bg-slate-100 dark:bg-slate-950 px-2 py-0.5 rounded-sm border border-slate-200 dark:border-slate-800">
                         {info.config_path || '/usr/local/etc/xray/config.json'}
                       </code>
                     </div>
@@ -424,13 +424,13 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                     <div className="flex items-center space-x-2 shrink-0">
                       <button
                         onClick={handleFormatJSON}
-                        className="px-2.5 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-[11px] transition cursor-pointer shadow-xs"
+                        className="px-2.5 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-xs transition cursor-pointer shadow-xs"
                       >
                         格式化 JSON
                       </button>
                       <button
                         onClick={fetchConfig}
-                        className="px-2.5 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-[11px] transition flex items-center space-x-1 cursor-pointer shadow-xs"
+                        className="px-2.5 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-xs transition flex items-center space-x-1 cursor-pointer shadow-xs"
                       >
                         <RefreshCw size={11} />
                         <span>刷新配置</span>
@@ -486,7 +486,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="bg-slate-50/60 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-1">
-                      <div className="text-[11px] text-slate-500">服务运行状态</div>
+                      <div className="text-xs text-slate-500">服务运行状态</div>
                       <div className="flex items-center space-x-2 pt-0.5">
                         <span
                           className={`w-2 h-2 rounded-full ${
@@ -500,21 +500,21 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                     </div>
 
                     <div className="bg-slate-50/60 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-1">
-                      <div className="text-[11px] text-slate-500">核心版本号</div>
+                      <div className="text-xs text-slate-500">核心版本号</div>
                       <div className="text-xs font-mono font-medium text-slate-700 dark:text-slate-200 pt-0.5">
                         {info.version || '未知版本'}
                       </div>
                     </div>
 
                     <div className="bg-slate-50/60 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-1">
-                      <div className="text-[11px] text-slate-500">二进制路径</div>
+                      <div className="text-xs text-slate-500">二进制路径</div>
                       <div className="text-xs font-mono text-slate-600 dark:text-slate-300 truncate pt-0.5">
                         {info.binary_path || '未检测到可执行文件'}
                       </div>
                     </div>
 
                     <div className="bg-slate-50/60 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-1">
-                      <div className="text-[11px] text-slate-500">配置文件路径</div>
+                      <div className="text-xs text-slate-500">配置文件路径</div>
                       <div className="text-xs font-mono text-slate-600 dark:text-slate-300 truncate pt-0.5">
                         {info.config_path || '未定位配置文件'}
                       </div>

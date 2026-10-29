@@ -39,11 +39,11 @@ export const Header: React.FC<HeaderProps> = ({
           <div>
             <div className="flex items-center space-x-2">
               <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight font-sans">QY-XRAY</h1>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-sm font-semibold bg-slate-100 dark:bg-slate-800/90 text-sky-700 dark:text-sky-400 border border-slate-300/80 dark:border-slate-700/80" title={`控制台版本: v${APP_VERSION}`}>
+              <span className="text-2xs font-mono px-1.5 py-0.5 rounded-sm font-semibold bg-slate-100 dark:bg-slate-800/90 text-sky-700 dark:text-sky-400 border border-slate-300/80 dark:border-slate-700/80" title={`控制台版本: v${APP_VERSION}`}>
                 v{APP_VERSION}
               </span>
             </div>
-            <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center space-x-1.5">
+            <div className="text-xs text-slate-600 dark:text-slate-400 flex items-center space-x-1.5">
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
                   wsConnected ? 'bg-emerald-500' : 'bg-amber-400'

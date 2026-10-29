@@ -3,14 +3,18 @@
 /* Tailwind v4: class-based dark mode (was darkMode:'class' in the v3 config) */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* web/dist 是提交进仓库的前端构建产物（Go 端 embed 用）。Tailwind v4 默认
+   会自动扫描整个项目目录，若不排除 dist，上一轮构建产物里的类名会被当成
+   仍在使用，导致已从源码删除的样式继续留在产物中（例如失效的
+   transition-[border-color,box-shadow-sm]）。 */
+@source not "../dist";
+
 /* v3 tailwind.config.js theme.extend, migrated to v4 CSS-first config */
 @theme {
-  --color-brand-50: #f0f9ff;
-  --color-brand-100: #e0f2fe;
-  --color-brand-400: #38bdf8;
-  --color-brand-500: #0ea5e9;
-  --color-brand-600: #0284c7;
-  --color-brand-700: #0369a1;
+  /* 字号梯度：10px 是密集元信息（徽章、表格副标注）的下限，
+     正文从 12px 起，标题在其上逐级放大。 */
+  --text-2xs: 0.625rem;
+  --text-2xs--line-height: 1.5;
 
   --color-slate-50: #f8fafc;
   --color-slate-100: #f1f5fa;
@@ -26,8 +30,14 @@
   --color-slate-900: #141d30;
   --color-slate-950: #0d1322;
 
-  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* 系统字体栈：本项目不内嵌任何 webfont 资源（构建产物中无 woff2），
+     此处只声明实际会命中的系统字体，避免“声明了却加载不到”的假象。
+     中文优先：显式列出 CJK 字体，避免各平台回退结果不一致。 */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans", Roboto,
+    Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Noto Sans Mono CJK SC", monospace;
 }
 
 @layer base {

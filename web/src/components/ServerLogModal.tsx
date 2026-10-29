@@ -194,8 +194,8 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
     }
 
     return (
-      <div key={index} className={`flex items-start font-mono text-[12px] py-0.5 px-2 hover:bg-slate-900/60 transition-colors ${textColor}`}>
-        <span className="w-10 select-none text-right pr-3 text-slate-600 shrink-0 font-mono text-[11px]">
+      <div key={index} className={`flex items-start font-mono text-xs py-0.5 px-2 hover:bg-slate-900/60 transition-colors ${textColor}`}>
+        <span className="w-10 select-none text-right pr-3 text-slate-600 shrink-0 font-mono text-xs">
           {index + 1}
         </span>
         <span className="whitespace-pre-wrap break-all flex-1">{line}</span>
@@ -216,17 +216,17 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
             <FileText size={20} className="text-sky-500 dark:text-sky-400 shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center space-x-2">
-                <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight truncate">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight truncate">
                   节点运行与部署日志
                 </h3>
                 <span className="text-xs px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-300 border border-slate-200 dark:border-slate-700 truncate">
                   {item.server.name}
                 </span>
-                <span className="hidden sm:inline-block text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                <span className="hidden sm:inline-block text-xs font-mono text-slate-500 dark:text-slate-400">
                   ({item.server.host})
                 </span>
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center space-x-2 mt-0.5">
+              <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center space-x-2 mt-0.5">
                 <span>实时日志流与检索</span>
                 {autoRefresh && (
                   <span className="flex items-center space-x-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
@@ -443,7 +443,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
         </div>
 
         {/* Footer Info */}
-        <div className="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400 shrink-0">
+        <div className="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 shrink-0">
           <div className="flex items-center space-x-3">
             <span>
               总计: <span className="text-slate-900 dark:text-slate-200 font-mono font-medium">{filteredLines.length}</span> 行

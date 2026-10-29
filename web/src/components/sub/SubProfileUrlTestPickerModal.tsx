@@ -49,7 +49,7 @@ export const SubProfileUrlTestPickerModal: React.FC<SubProfileUrlTestPickerModal
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40">
           <div className="flex items-center space-x-2">
             <Globe size={16} className="text-sky-500" />
-            <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
               选择 URL-TEST 测速与测活探针
             </h3>
           </div>
@@ -80,7 +80,7 @@ export const SubProfileUrlTestPickerModal: React.FC<SubProfileUrlTestPickerModal
                 key={c.key}
                 type="button"
                 onClick={() => setSelectedCategory(c.key)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
                   selectedCategory === c.key
                     ? 'bg-sky-600 text-white shadow-xs'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -114,20 +114,20 @@ export const SubProfileUrlTestPickerModal: React.FC<SubProfileUrlTestPickerModal
                     <span className="font-semibold text-xs text-slate-900 dark:text-slate-100">
                       {preset.label}
                     </span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-medium">
+                    <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-medium">
                       {preset.categoryLabel}
                     </span>
                     {isCurrent && (
-                      <span className="inline-flex items-center space-x-0.5 text-[10px] text-sky-600 dark:text-sky-400 font-medium">
+                      <span className="inline-flex items-center space-x-0.5 text-2xs text-sky-600 dark:text-sky-400 font-medium">
                         <Check size={11} />
                         <span>当前使用</span>
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                     {preset.desc}
                   </p>
-                  <p className="text-[10px] font-mono text-slate-400 dark:text-slate-500 truncate">
+                  <p className="text-2xs font-mono text-slate-400 dark:text-slate-500 truncate">
                     {preset.url}
                   </p>
                 </div>
@@ -135,7 +135,7 @@ export const SubProfileUrlTestPickerModal: React.FC<SubProfileUrlTestPickerModal
                 <div className="shrink-0 flex items-center justify-end">
                   <button
                     type="button"
-                    className="px-2.5 py-1 rounded-md text-[11px] font-medium text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/50 flex items-center space-x-1 transition"
+                    className="px-2.5 py-1 rounded-md text-xs font-medium text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/50 flex items-center space-x-1 transition"
                   >
                     <span>应用</span>
                     <ArrowRight size={12} />

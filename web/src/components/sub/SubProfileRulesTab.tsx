@@ -140,7 +140,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
             <button
               type="button"
               onClick={onAutoSetupWebsiteUrlTest}
-              className="px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white font-medium text-[11px] transition cursor-pointer flex items-center space-x-1"
+              className="px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs transition cursor-pointer flex items-center space-x-1"
               title="自动创建 OpenAI/流媒体/TG 的 URL-TEST 策略组并配置好对应的分流规则"
             >
               <Sparkles size={12} />
@@ -148,7 +148,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
             </button>
 
             <div className="flex items-center space-x-1 text-xs">
-              <span className="text-slate-500 dark:text-slate-400 text-[11px]">目标策略组:</span>
+              <span className="text-slate-500 dark:text-slate-400 text-xs">目标策略组:</span>
               <select
                 value={selectedQuickTarget}
                 onChange={(e) => setSelectedQuickTarget(e.target.value)}
@@ -187,7 +187,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
               <Bot size={13} className="text-slate-500" />
               <span>AI (ChatGPT / Claude)</span>
             </span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+            <span className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
               → 流向: {selectedQuickTarget}
             </span>
           </button>
@@ -209,7 +209,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
               <Tv size={13} className="text-slate-500" />
               <span>海外流媒体 (YouTube/NF)</span>
             </span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+            <span className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
               → 流向: {selectedQuickTarget}
             </span>
           </button>
@@ -230,7 +230,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
               <Send size={13} className="text-slate-500" />
               <span>Telegram 消息</span>
             </span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+            <span className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
               → 流向: {selectedQuickTarget}
             </span>
           </button>
@@ -249,7 +249,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
               <Radio size={13} className="text-slate-500" />
               <span>大陆流量直连 (DIRECT)</span>
             </span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+            <span className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
               → 流向: DIRECT 直连
             </span>
           </button>
@@ -269,7 +269,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
               <ShieldCheck size={13} className="text-slate-500" />
               <span>广告过滤拦截 (REJECT)</span>
             </span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+            <span className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
               → 流向: REJECT 拒绝
             </span>
           </button>
@@ -288,7 +288,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
             <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
               <span>Apple 国际服务</span>
             </span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+            <span className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
               → 流向: {selectedQuickTarget}
             </span>
           </button>
@@ -301,7 +301,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
             <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
               <span>兜底规则 (MATCH)</span>
             </span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+            <span className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
               → 流向: {selectedQuickTarget}
             </span>
           </button>
@@ -315,14 +315,14 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
               <Trash2 size={12} />
               <span>清空所有规则</span>
             </span>
-            <span className="text-[10px] text-slate-400 mt-1">重新编写</span>
+            <span className="text-2xs text-slate-400 mt-1">重新编写</span>
           </button>
         </div>
       </div>
 
       {/* 单条规则可视化防呆添加器 */}
       <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/50 space-y-2">
-        <div className="flex items-center space-x-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+        <div className="flex items-center space-x-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
           <Plus size={13} className="text-sky-500" />
           <span>单条规则添加</span>
         </div>
@@ -416,7 +416,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
                 <button
                   type="button"
                   onClick={() => onAutoCreateMissingGroup(issue.target)}
-                  className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-[11px] font-medium transition cursor-pointer flex items-center space-x-1"
+                  className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition cursor-pointer flex items-center space-x-1"
                 >
                   <Plus size={11} />
                   <span>一键创建「{issue.target}」策略组</span>
@@ -435,13 +435,13 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
             <span className="font-bold text-slate-800 dark:text-slate-200">
               分流规则代码区 (按顺序匹配)
             </span>
-            <span className="text-[11px] text-slate-500">
+            <span className="text-xs text-slate-500">
               ({parsedRules.length} 行)
             </span>
           </div>
 
           {/* 语法快捷插入按钮 */}
-          <div className="flex flex-wrap items-center gap-1 text-[10px] font-mono">
+          <div className="flex flex-wrap items-center gap-1 text-2xs font-mono">
             <span className="text-slate-400 font-sans">插入语法:</span>
             {[
               'DOMAIN-SUFFIX',
@@ -478,7 +478,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
           className="w-full min-h-[360px] bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md p-3 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition resize-y leading-relaxed"
         />
 
-        <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center justify-between px-1">
+        <div className="text-2xs text-slate-500 dark:text-slate-400 flex items-center justify-between px-1">
           <span>
             标准格式：类型,载荷,目标策略组（目标必须与上面策略组名称或 DIRECT / REJECT 一致）
           </span>

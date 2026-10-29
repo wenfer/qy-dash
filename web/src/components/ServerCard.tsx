@@ -98,7 +98,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
   return (
     <div
-      className={`rounded-lg p-3 flex flex-col justify-between transition-[border-color,box-shadow-sm] duration-150 group relative shadow-xs hover:shadow-xs ${
+      className={`rounded-lg p-3 flex flex-col justify-between transition-[border-color,box-shadow] duration-150 group relative shadow-xs hover:shadow-sm ${
         isOnline
           ? 'bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90'
           : 'bg-white dark:bg-slate-900 border border-slate-300/80 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-700'
@@ -130,7 +130,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </span>
             {!isOnline && (
               <span
-                className="inline-flex items-center space-x-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shrink-0"
+                className="inline-flex items-center space-x-1 text-2xs font-semibold px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shrink-0"
                 title={`主机已离线，最后上报时间: ${lastReport.full}`}
               >
                 <WifiOff size={10} />
@@ -142,13 +142,13 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           <div className="flex items-center space-x-1 shrink-0">
             {isOnline && (
               <span
-                className={`text-[10px] font-mono font-medium px-1.5 py-0.5 rounded-sm border ${latencyBadge.className}`}
+                className={`text-2xs font-mono font-medium px-1.5 py-0.5 rounded-sm border ${latencyBadge.className}`}
               >
                 {latencyBadge.text}
               </span>
             )}
             <span
-              className="text-[10px] font-medium px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-850 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-750"
+              className="text-2xs font-medium px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-850 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-750"
               title={`网络类型: ${s.network_type}`}
             >
               {netTypeLabel}
@@ -191,10 +191,10 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           <div className="bg-slate-100/90 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 flex items-center justify-between text-xs mb-2">
             <div className="flex items-center space-x-1 min-w-0">
               <WifiOff size={11} className="text-rose-500 dark:text-rose-400 shrink-0" />
-              <span className="font-semibold text-rose-600 dark:text-rose-400 text-[11px]">主机已失联</span>
+              <span className="font-semibold text-rose-600 dark:text-rose-400 text-xs">主机已失联</span>
             </div>
             <div
-              className="text-[10px] text-slate-500 dark:text-slate-400 font-mono flex items-center space-x-1 shrink-0 ml-1"
+              className="text-2xs text-slate-500 dark:text-slate-400 font-mono flex items-center space-x-1 shrink-0 ml-1"
               title={`离线前最后上报时间: ${lastReport.full}`}
             >
               <Clock size={10} className="text-slate-400 dark:text-slate-500 shrink-0" />
@@ -216,13 +216,13 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 }
               />
               <span
-                className="font-medium text-slate-800 dark:text-slate-200 truncate text-[11px]"
+                className="font-medium text-slate-800 dark:text-slate-200 truncate text-xs"
                 title={`服务商: ${s.provider || '未注明'}`}
               >
                 {s.provider || 'VPS 节点'}
               </span>
               {priceLabel && (
-                <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 font-semibold shrink-0">
+                <span className="font-mono text-2xs text-slate-500 dark:text-slate-400 font-semibold shrink-0">
                   {priceLabel}
                 </span>
               )}
@@ -230,7 +230,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
             {renewal.hasExpiry && (
               <div
-                className={`flex items-center space-x-1 text-[10px] font-semibold shrink-0 ${
+                className={`flex items-center space-x-1 text-2xs font-semibold shrink-0 ${
                   renewal.status === 'expired'
                     ? 'text-rose-600 dark:text-rose-400'
                     : renewal.isWarning
@@ -254,10 +254,10 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.ipv4 && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-1.5 min-w-0">
-                <span className="text-[9px] px-1.5 py-0.5 rounded-sm font-semibold bg-white dark:bg-slate-800 text-slate-750 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0">
+                <span className="text-2xs px-1.5 py-0.5 rounded-sm font-semibold bg-white dark:bg-slate-800 text-slate-750 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0">
                   IPv4
                 </span>
-                <span className="font-mono text-slate-900 dark:text-slate-100 truncate select-all text-[11px] font-medium" title={ips.ipv4}>
+                <span className="font-mono text-slate-900 dark:text-slate-100 truncate select-all text-xs font-medium" title={ips.ipv4}>
                   {ips.ipv4}
                 </span>
               </div>
@@ -280,10 +280,10 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.ipv6 && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-1.5 min-w-0">
-                <span className="text-[9px] px-1.5 py-0.5 rounded-sm font-semibold bg-white dark:bg-slate-800 text-slate-750 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0">
+                <span className="text-2xs px-1.5 py-0.5 rounded-sm font-semibold bg-white dark:bg-slate-800 text-slate-750 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0">
                   IPv6
                 </span>
-                <span className="font-mono text-slate-900 dark:text-slate-100 truncate select-all text-[10px] font-medium" title={ips.ipv6}>
+                <span className="font-mono text-slate-900 dark:text-slate-100 truncate select-all text-2xs font-medium" title={ips.ipv6}>
                   {ips.ipv6}
                 </span>
               </div>
@@ -306,10 +306,10 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.domain && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-1.5 min-w-0">
-                <span className="text-[9px] px-1.5 py-0.5 rounded-sm font-semibold bg-white dark:bg-slate-800 text-slate-750 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0">
+                <span className="text-2xs px-1.5 py-0.5 rounded-sm font-semibold bg-white dark:bg-slate-800 text-slate-750 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 shrink-0">
                   域名
                 </span>
-                <span className="font-mono text-slate-900 dark:text-slate-100 truncate select-all text-[11px] font-medium" title={ips.domain}>
+                <span className="font-mono text-slate-900 dark:text-slate-100 truncate select-all text-xs font-medium" title={ips.domain}>
                   {ips.domain}
                 </span>
               </div>
@@ -329,7 +329,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           )}
 
           {/* Hardware Specs & Uptime Row */}
-          <div className="flex items-center justify-between text-[10px] text-slate-600 dark:text-slate-400 pt-1 mt-0.5 border-t border-slate-200 dark:border-slate-800/60 font-medium">
+          <div className="flex items-center justify-between text-2xs text-slate-600 dark:text-slate-400 pt-1 mt-0.5 border-t border-slate-200 dark:border-slate-800/60 font-medium">
             <span
               className="truncate min-w-0 flex-1 mr-1"
               title={`${stats?.os || 'Linux'}${stats?.arch ? ` (${stats.arch})` : ''}${stats?.cpu_model ? ` | ${stats.cpu_model}` : ''}${stats?.cpu_cores ? ` (${stats.cpu_cores}C)` : ''}`}
@@ -343,7 +343,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </span>
             <div className="flex items-center space-x-1.5 shrink-0 text-slate-500 dark:text-slate-400">
               <span
-                className={`text-[9px] font-mono px-1 py-0.5 rounded-sm ${
+                className={`text-2xs font-mono px-1 py-0.5 rounded-sm ${
                   canUpgrade
                     ? 'bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 border border-slate-300 dark:border-slate-700 font-semibold'
                     : 'bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-750'
@@ -357,7 +357,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   {formatUptime(stats?.uptime_seconds ?? 0)}
                 </span>
               ) : (
-                <span className="text-rose-500 dark:text-rose-400 text-[9px]" title={`离线前最后上报: ${lastReport.full}`}>
+                <span className="text-rose-500 dark:text-rose-400 text-2xs" title={`离线前最后上报: ${lastReport.full}`}>
                   {lastReport.relative}
                 </span>
               )}
@@ -370,12 +370,12 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           <div className="grid grid-cols-3 gap-2">
             {/* CPU */}
             <div className="text-left">
-              <div className="flex items-center justify-between text-[10px] text-slate-700 dark:text-slate-300 font-semibold mb-0.5">
+              <div className="flex items-center justify-between text-2xs text-slate-700 dark:text-slate-300 font-semibold mb-0.5">
                 <span className="flex items-center space-x-1">
                   <Cpu size={10} className={isOnline ? "text-sky-600 dark:text-sky-400" : "text-slate-400 dark:text-slate-500"} />
                   <span>CPU</span>
                 </span>
-                <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100 text-[10px]">
+                <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100 text-2xs">
                   {cpuPercent.toFixed(0)}%
                 </span>
               </div>
@@ -389,12 +389,12 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
             {/* Memory */}
             <div className="text-left" title={`内存: ${formatBytes(stats?.mem_used ?? 0)} / ${formatBytes(stats?.mem_total ?? 0)}`}>
-              <div className="flex items-center justify-between text-[10px] text-slate-700 dark:text-slate-300 font-semibold mb-0.5">
+              <div className="flex items-center justify-between text-2xs text-slate-700 dark:text-slate-300 font-semibold mb-0.5">
                 <span className="flex items-center space-x-1">
                   <Layers size={10} className={isOnline ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500"} />
                   <span>内存</span>
                 </span>
-                <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100 text-[10px]">
+                <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100 text-2xs">
                   {(stats?.mem_percent ?? 0).toFixed(0)}%
                 </span>
               </div>
@@ -404,19 +404,19 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   style={{ width: `${Math.min(100, Math.max(0, stats?.mem_percent ?? 0))}%` }}
                 />
               </div>
-              <div className="text-[9px] text-slate-600 dark:text-slate-400 font-mono font-medium truncate mt-0.5">
+              <div className="text-2xs text-slate-600 dark:text-slate-400 font-mono font-medium truncate mt-0.5">
                 {formatBytes(stats?.mem_used ?? 0)}
               </div>
             </div>
 
             {/* Disk */}
             <div className="text-left" title={`磁盘: ${formatBytes(stats?.disk_used ?? 0)} / ${formatBytes(stats?.disk_total ?? 0)}`}>
-              <div className="flex items-center justify-between text-[10px] text-slate-700 dark:text-slate-300 font-semibold mb-0.5">
+              <div className="flex items-center justify-between text-2xs text-slate-700 dark:text-slate-300 font-semibold mb-0.5">
                 <span className="flex items-center space-x-1">
                   <HardDrive size={10} className="text-slate-500 dark:text-slate-400" />
                   <span>磁盘</span>
                 </span>
-                <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100 text-[10px]">
+                <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100 text-2xs">
                   {(stats?.disk_percent ?? 0).toFixed(0)}%
                 </span>
               </div>
@@ -426,10 +426,10 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   style={{ width: `${Math.min(100, Math.max(0, stats?.disk_percent ?? 0))}%` }}
                 />
               </div>
-              <div className="text-[9px] text-slate-600 dark:text-slate-400 font-mono font-medium truncate mt-0.5 flex items-center justify-between">
+              <div className="text-2xs text-slate-600 dark:text-slate-400 font-mono font-medium truncate mt-0.5 flex items-center justify-between">
                 <span>{formatBytes(stats?.disk_used ?? 0)}</span>
                 {s.network_type === 'ipv4_nat' && (
-                  <span className="text-[8px] text-slate-500 dark:text-slate-400 font-sans font-medium" title="NAT 小盘自动守护">
+                  <span className="text-2xs text-slate-500 dark:text-slate-400 font-sans font-medium" title="NAT 小盘自动守护">
                     瘦身
                   </span>
                 )}
@@ -441,20 +441,20 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         {/* Real-time Network Rates */}
         <div className={`grid grid-cols-2 gap-1.5 text-xs bg-slate-50/90 dark:bg-slate-950/40 p-2 rounded-md border border-slate-200/90 dark:border-slate-800/60 mb-2 ${isOnline ? '' : 'opacity-65'}`}>
           <div>
-            <div className={`${isOnline ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-500'} flex items-center text-[11px] font-bold`}>
+            <div className={`${isOnline ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-500'} flex items-center text-xs font-bold`}>
               <span className="mr-0.5">↑</span>
               <span className="font-mono tabular-nums">{formatSpeed(isOnline ? (stats?.net_upload_speed ?? 0) : 0)}</span>
             </div>
-            <div className="text-[9px] text-slate-600 dark:text-slate-400 mt-0.5 truncate font-medium">
+            <div className="text-2xs text-slate-600 dark:text-slate-400 mt-0.5 truncate font-medium">
               出: <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-200">{formatBytes(stats?.net_total_sent ?? 0)}</span>
             </div>
           </div>
           <div>
-            <div className={`${isOnline ? 'text-sky-700 dark:text-sky-400' : 'text-slate-500 dark:text-slate-500'} flex items-center text-[11px] font-bold`}>
+            <div className={`${isOnline ? 'text-sky-700 dark:text-sky-400' : 'text-slate-500 dark:text-slate-500'} flex items-center text-xs font-bold`}>
               <span className="mr-0.5">↓</span>
               <span className="font-mono tabular-nums">{formatSpeed(isOnline ? (stats?.net_download_speed ?? 0) : 0)}</span>
             </div>
-            <div className="text-[9px] text-slate-600 dark:text-slate-400 mt-0.5 truncate font-medium">
+            <div className="text-2xs text-slate-600 dark:text-slate-400 mt-0.5 truncate font-medium">
               入: <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-200">{formatBytes(stats?.net_total_recv ?? 0)}</span>
             </div>
           </div>
@@ -491,7 +491,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {node && (
             <button
               onClick={() => (onProbeXray ? onProbeXray(item) : onOpenDrawer(item))}
-              className={`inline-flex items-center space-x-1 px-1.5 py-1 rounded-md text-[10px] font-mono border transition cursor-pointer truncate shrink-0 ${
+              className={`inline-flex items-center space-x-1 px-1.5 py-1 rounded-md text-2xs font-mono border transition cursor-pointer truncate shrink-0 ${
                 isOnline && node.is_running
                   ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-750 font-medium'
                   : 'bg-slate-100 dark:bg-slate-850 text-slate-700 dark:text-slate-400 border-slate-300/80 dark:border-slate-750 hover:bg-slate-200 dark:hover:bg-slate-800 font-medium'
