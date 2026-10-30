@@ -140,6 +140,8 @@ export const DeployModal: React.FC<DeployModalProps> = ({
     }
   }, [isOpen, item?.server.id]);
 
+  const backdropProps = useModalBackdrop(onClose);
+
   if (!isOpen || !item) return null;
 
   const handleCopyLogs = () => {
@@ -226,7 +228,6 @@ export const DeployModal: React.FC<DeployModalProps> = ({
   };
 
   const isNAT = item.server.network_type === 'ipv4_nat';
-  const backdropProps = useModalBackdrop(onClose);
 
   return (
     <div

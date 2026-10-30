@@ -163,6 +163,8 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
     }
   }, [isOpen, loadData]);
 
+  const backdropProps = useModalBackdrop(onClose);
+
   if (!isOpen) return null;
 
   const handleSourcePreview = async (source: SubscriptionSource) => {
@@ -223,8 +225,6 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
       });
     }
   };
-
-  const backdropProps = useModalBackdrop(onClose);
 
   return (
     <>

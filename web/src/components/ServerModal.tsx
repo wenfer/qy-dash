@@ -97,6 +97,8 @@ export const ServerModal: React.FC<ServerModalProps> = ({
     setErrorMsg('');
   }, [initialServer, isOpen]);
 
+  const backdropProps = useModalBackdrop(onClose);
+
   if (!isOpen) return null;
 
   // Build real-time install command based on user inputs
@@ -164,8 +166,6 @@ export const ServerModal: React.FC<ServerModalProps> = ({
       setLoading(false);
     }
   };
-
-  const backdropProps = useModalBackdrop(onClose);
 
   return (
     <div

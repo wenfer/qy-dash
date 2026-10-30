@@ -88,6 +88,8 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
     }
   }, [isOpen, item?.server.id]);
 
+  const backdropProps = useModalBackdrop(onClose);
+
   if (!isOpen || !item) return null;
 
   const handleCopy = (text: string, index: number) => {
@@ -158,8 +160,6 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
       setActionLoading(false);
     }
   };
-
-  const backdropProps = useModalBackdrop(onClose);
 
   return (
     <div

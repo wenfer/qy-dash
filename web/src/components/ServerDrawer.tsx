@@ -110,6 +110,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  const backdropProps = useModalBackdrop(onClose);
+
   if (!isOpen || !item) return null;
 
   const { server: s, node, stats } = item;
@@ -163,8 +165,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
       setPowerLoading(null);
     }
   };
-
-  const backdropProps = useModalBackdrop(onClose);
 
   return (
     <div className="fixed inset-0 z-[45] overflow-hidden">

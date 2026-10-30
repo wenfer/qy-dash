@@ -97,6 +97,8 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
     }
   }, [isOpen, item]);
 
+  const backdropProps = useModalBackdrop(onClose);
+
   if (!isOpen || !item) return null;
 
   const { server: s, node } = item;
@@ -158,8 +160,6 @@ export const XrayModifyModal: React.FC<XrayModifyModalProps> = ({
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
   };
-
-  const backdropProps = useModalBackdrop(onClose);
 
   return (
     <div

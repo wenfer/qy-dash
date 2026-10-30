@@ -181,6 +181,8 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
     }
   }, [isMaximized]);
 
+  const backdropProps = useModalBackdrop(onClose);
+
   if (!isOpen || !item) return null;
 
   const ips = getServerIPs(item.server);
@@ -196,8 +198,6 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
   const handleClear = () => {
     termInstance.current?.clear();
   };
-
-  const backdropProps = useModalBackdrop(onClose);
 
   return (
     <div

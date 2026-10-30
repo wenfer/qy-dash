@@ -123,6 +123,8 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
     }
   }, [logText, stickToBottom]);
 
+  const backdropProps = useModalBackdrop(onClose);
+
   if (!isOpen || !item) return null;
 
   const handleCopy = () => {
@@ -203,8 +205,6 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
       </div>
     );
   };
-
-  const backdropProps = useModalBackdrop(onClose);
 
   return (
     <div
