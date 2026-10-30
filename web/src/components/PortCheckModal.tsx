@@ -255,7 +255,7 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({
           <div className="flex items-center space-x-3">
             <Activity size={20} className="text-sky-500 dark:text-sky-400 shrink-0" />
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center space-x-2">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center space-x-2">
                 <span>IP 端口连通性检查</span>
                 {serverItem && (
                   <span className="text-xs px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">

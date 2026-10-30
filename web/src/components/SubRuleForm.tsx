@@ -131,7 +131,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
         {/* 标题栏 */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90">
           <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
               {isEdit ? '编辑转换规则' : '新增转换规则'}
             </h3>
           </div>

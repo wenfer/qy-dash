@@ -3,7 +3,6 @@ import { ServerWithStats, CloudflareConfig } from '../types';
 import { DashboardModalsState } from '../hooks/useDashboardModals';
 import { ServerModal } from './ServerModal';
 import { DeployModal } from './DeployModal';
-import { XrayModifyModal } from './XrayModifyModal';
 import { QRCodeModal } from './QRCodeModal';
 import { CloudflareModal } from './CloudflareModal';
 import { LoginModal } from './LoginModal';
@@ -30,10 +29,11 @@ interface DashboardModalsProps {
   fetchAllData: () => void;
   isAuthenticated: boolean | null;
   onLoginSuccess: (user: string) => void;
-  onToggleXray: (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => void;
+  onToggleXray: (item: ServerWithStats, action: 'start' | 'stop') => void;
   onUninstallXray: (item: ServerWithStats) => void;
   onUpgradeAgent: (item: ServerWithStats) => void;
   onDeleteServer: (item: ServerWithStats) => void;
+  purgingId: string | null;
 }
 
 export const DashboardModals: React.FC<DashboardModalsProps> = ({
@@ -48,6 +48,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
   onUninstallXray,
   onUpgradeAgent,
   onDeleteServer,
+  purgingId,
 }) => {
   // Find fresh server reference for modals that need live status
   const getFreshServer = (item: ServerWithStats | null) => {
@@ -78,16 +79,6 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         onSuccess={fetchAllData}
         item={modals.deployingItem}
         cfConfig={cfConfig}
-        onOpenLogs={modals.openLogModal}
-      />
-
-      {/* Node Inbound Modify */}
-      <XrayModifyModal
-        isOpen={modals.modifyModalOpen}
-        onClose={modals.closeModifyModal}
-        onSuccess={fetchAllData}
-        item={getFreshServer(modals.modifyItem)}
-        onShowQR={modals.openCustomQR}
       />
 
       {/* Inbound & Link QR Code */}
@@ -105,8 +96,6 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         onClose={modals.closeXrayConfigModal}
         onSuccess={fetchAllData}
         onShowQR={modals.openCustomQR}
-        onProbeXray={modals.openProbeModal}
-        onModifyXray={modals.openModifyModal}
         item={modals.xrayConfigItem}
       />
 
@@ -163,9 +152,6 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         isOpen={modals.probeModalOpen}
         onClose={modals.closeProbeModal}
         serverItem={getFreshServer(modals.probeItem)}
-        onOpenLogs={modals.openLogModal}
-        onManageXrayConfig={modals.openXrayConfigModal}
-        onCheckPortConnectivity={modals.openPortCheckModal}
       />
 
       {/* Agent Upgrade / Overwrite Modal */}
@@ -192,8 +178,6 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         onCheckPortConnectivity={modals.openPortCheckModal}
         onProbeXray={modals.openProbeModal}
         onDeploy={modals.openDeployModal}
-        onModifyXray={modals.openModifyModal}
-        onShowQR={modals.openQrModal}
         onManageXrayConfig={modals.openXrayConfigModal}
         onToggleXray={onToggleXray}
         onUninstallXray={onUninstallXray}
@@ -201,9 +185,10 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         onOpenLogs={modals.openLogModal}
         onEdit={modals.openServerModal}
         onDelete={onDeleteServer}
+        isDeleting={purgingId === modals.drawerItem?.server.id}
       />
 
-      {/* Node Service & Deployment Logs Modal */}
+      {/* Node Runtime Logs Modal */}
       <ServerLogModal
         isOpen={modals.logModalOpen}
         onClose={modals.closeLogModal}

@@ -24,6 +24,9 @@ type DeployOptions struct {
 	CryptoService   *config.CryptoService
 	LogFunc         func(string)
 	Runner          func(string) (string, error)
+	// Preserve existing client identities during core migration and edits.
+	ExistingReality  *model.XrayNode
+	ExistingHysteria *model.XrayNode
 }
 
 type DeployResult struct {
@@ -88,22 +91,50 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 	var realityPrivate, realityPublic, uuid, shortID, hyPassword string
 	var err error
 	if opts.RealityEnabled {
-		kp, keyErr := xray.GenerateRealityKeyPair()
-		if keyErr != nil {
-			return nil, keyErr
-		}
-		realityPrivate, realityPublic = kp.PrivateKey, kp.PublicKey
-		uuid = xray.GenerateUUID()
-		shortID, err = xray.GenerateShortID()
-		if err != nil {
-			return nil, err
+		if existing := opts.ExistingReality; existing != nil {
+			if existing.UUID == "" || existing.PublicKey == "" || existing.ShortID == "" || len(existing.PrivateKeyEncrypted) == 0 {
+				return nil, fmt.Errorf("现有 Reality 节点缺少可迁移的身份凭据，已拒绝静默轮换客户端密钥")
+			}
+			realityPrivate, err = opts.CryptoService.DecryptString(existing.PrivateKeyEncrypted)
+			if err != nil {
+				return nil, fmt.Errorf("无法解密现有 Reality 私钥，已保留原代理服务: %w", err)
+			}
+			if strings.TrimSpace(realityPrivate) == "" {
+				return nil, fmt.Errorf("现有 Reality 私钥为空，已保留原代理服务")
+			}
+			realityPublic, uuid, shortID = existing.PublicKey, existing.UUID, existing.ShortID
+			log("[1/7] 已读取现有 Reality 身份，将保留 UUID、密钥与客户端身份")
+		} else {
+			kp, keyErr := xray.GenerateRealityKeyPair()
+			if keyErr != nil {
+				return nil, keyErr
+			}
+			realityPrivate, realityPublic = kp.PrivateKey, kp.PublicKey
+			uuid = xray.GenerateUUID()
+			shortID, err = xray.GenerateShortID()
+			if err != nil {
+				return nil, err
+			}
 		}
 		realityCfg = &RealityInboundOptions{Port: opts.RealityPort, UUID: uuid, Flow: "xtls-rprx-vision", ServerName: opts.DestSNI, PrivateKey: realityPrivate, ShortID: shortID}
 	}
 	if opts.HysteriaEnabled {
-		hyPassword, err = GeneratePassword()
-		if err != nil {
-			return nil, err
+		if existing := opts.ExistingHysteria; existing != nil {
+			if len(existing.CredentialEncrypted) == 0 {
+				return nil, fmt.Errorf("现有 Hysteria2 节点缺少加密凭据，已拒绝轮换客户端密码")
+			}
+			hyPassword, err = opts.CryptoService.DecryptString(existing.CredentialEncrypted)
+			if err != nil {
+				return nil, fmt.Errorf("无法解密现有 Hysteria2 密码: %w", err)
+			}
+			if strings.TrimSpace(hyPassword) == "" {
+				return nil, fmt.Errorf("现有 Hysteria2 密码为空，已拒绝轮换客户端密码")
+			}
+		} else {
+			hyPassword, err = GeneratePassword()
+			if err != nil {
+				return nil, err
+			}
 		}
 		hysteriaCfg = &Hysteria2InboundOptions{Port: opts.HysteriaPort, Password: hyPassword, ServerName: tlsName, CertificatePath: "/usr/local/etc/sing-box/tls.crt", KeyPath: "/usr/local/etc/sing-box/tls.key"}
 	}
@@ -232,6 +263,10 @@ if command -v ip6tables >/dev/null 2>&1; then
 fi
 
 if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+  XRAY_WAS_ACTIVE=0
+  XRAY_WAS_ENABLED=0
+  systemctl is-active --quiet xray && XRAY_WAS_ACTIVE=1 || true
+  systemctl is-enabled --quiet xray && XRAY_WAS_ENABLED=1 || true
   systemctl stop xray >/dev/null 2>&1 || true
   systemctl disable xray >/dev/null 2>&1 || true
   cat << 'QY_SYSTEMD' > /etc/systemd/system/sing-box.service
@@ -252,8 +287,19 @@ WantedBy=multi-user.target
 QY_SYSTEMD
   systemctl daemon-reload
   systemctl enable sing-box >/dev/null 2>&1
-  systemctl restart sing-box
+  if ! systemctl restart sing-box || ! systemctl is-active --quiet sing-box; then
+    systemctl stop sing-box >/dev/null 2>&1 || true
+    if [ -f /usr/local/etc/sing-box/config.json.qy-bak ]; then
+      mv -f /usr/local/etc/sing-box/config.json.qy-bak /usr/local/etc/sing-box/config.json
+    fi
+    [ "$XRAY_WAS_ENABLED" -eq 0 ] || systemctl enable xray >/dev/null 2>&1 || true
+    [ "$XRAY_WAS_ACTIVE" -eq 0 ] || systemctl start xray >/dev/null 2>&1 || true
+    echo "sing-box 启动失败，已恢复原 Xray 服务" >&2
+    exit 1
+  fi
 elif command -v rc-service >/dev/null 2>&1; then
+  XRAY_WAS_ACTIVE=0
+  rc-service xray status >/dev/null 2>&1 && XRAY_WAS_ACTIVE=1 || true
   rc-service xray stop >/dev/null 2>&1 || true
   cat << 'QY_OPENRC' > /etc/init.d/sing-box
 #!/sbin/openrc-run
@@ -268,20 +314,47 @@ depend() { need net; }
 QY_OPENRC
   chmod 755 /etc/init.d/sing-box
   rc-update add sing-box default >/dev/null 2>&1 || true
-  rc-service sing-box restart >/dev/null 2>&1 || rc-service sing-box start
+  if ! (rc-service sing-box restart >/dev/null 2>&1 || rc-service sing-box start); then
+    [ "$XRAY_WAS_ACTIVE" -eq 0 ] || rc-service xray start >/dev/null 2>&1 || true
+    echo "sing-box 启动失败，已恢复原 Xray 服务" >&2
+    exit 1
+  fi
 else
+  XRAY_WAS_ACTIVE=0
+  pgrep -x xray >/dev/null 2>&1 && XRAY_WAS_ACTIVE=1 || true
   pkill -x xray >/dev/null 2>&1 || true
   pkill -x sing-box >/dev/null 2>&1 || true
   nohup /usr/local/bin/sing-box run -c /usr/local/etc/sing-box/config.json >/var/log/sing-box.log 2>&1 &
+  sleep 1
+  if ! pgrep -x sing-box >/dev/null 2>&1; then
+    if [ "$XRAY_WAS_ACTIVE" -eq 1 ] && [ -x /usr/local/bin/xray ]; then
+      nohup /usr/local/bin/xray run -config /usr/local/etc/xray/config.json >/var/log/xray.log 2>&1 &
+    fi
+    echo "sing-box 启动失败，已尝试恢复原 Xray 服务" >&2
+    exit 1
+  fi
 fi
 `, cfgJSON, certScript, tcpPort, udpPort)
 	if out, runErr := opts.Runner(serviceScript); runErr != nil {
-		_, _ = opts.Runner(`
+		if opts.ExistingReality != nil && opts.ExistingReality.Core == model.ProxyCoreXray {
+			_, _ = opts.Runner(`
+if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+  systemctl stop sing-box >/dev/null 2>&1 || true
+  systemctl disable sing-box >/dev/null 2>&1 || true
+  systemctl enable xray >/dev/null 2>&1 || true
+  systemctl start xray >/dev/null 2>&1 || true
+elif command -v rc-service >/dev/null 2>&1; then
+  rc-service sing-box stop >/dev/null 2>&1 || true
+  rc-service xray start >/dev/null 2>&1 || true
+fi`)
+		} else {
+			_, _ = opts.Runner(`
 if [ -f /usr/local/etc/sing-box/config.json.qy-bak ]; then
   mv -f /usr/local/etc/sing-box/config.json.qy-bak /usr/local/etc/sing-box/config.json
   if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then systemctl restart sing-box >/dev/null 2>&1 || true; fi
   if command -v rc-service >/dev/null 2>&1; then rc-service sing-box restart >/dev/null 2>&1 || true; fi
 fi`)
+		}
 		return nil, fmt.Errorf("应用 sing-box 配置失败: %w\n%s", runErr, strings.TrimSpace(out))
 	}
 
@@ -313,7 +386,15 @@ fi`)
 		name := baseName + " [VLESS-REALITY]"
 		link := BuildRealityShareLink(RealityLinkOptions{UUID: uuid, Host: connHost, Port: opts.RealityPort, PublicKey: realityPublic, ShortID: shortID, ServerName: opts.DestSNI, NodeName: name})
 		privateEnc, _ := opts.CryptoService.EncryptString(realityPrivate)
-		result.Nodes = append(result.Nodes, &model.XrayNode{ServerID: opts.Server.ID, Protocol: model.ProtocolVLESSReality, Core: model.ProxyCoreSingBox, Transport: "tcp", ListenPort: opts.RealityPort, UUID: uuid, Flow: "xtls-rprx-vision", ServerName: opts.DestSNI, PublicKey: realityPublic, PrivateKeyEncrypted: privateEnc, ShortID: shortID, Domain: opts.Subdomain, ShareLink: link, TLSMode: "reality", IsRunning: true, InstalledVersion: "v" + opts.Version, LastDeployedAt: &now})
+		node := &model.XrayNode{ServerID: opts.Server.ID, Protocol: model.ProtocolVLESSReality, Core: model.ProxyCoreSingBox, Transport: "tcp", ListenPort: opts.RealityPort, UUID: uuid, Flow: "xtls-rprx-vision", ServerName: opts.DestSNI, PublicKey: realityPublic, PrivateKeyEncrypted: privateEnc, ShortID: shortID, Domain: opts.Subdomain, ShareLink: link, TLSMode: "reality", IsRunning: true, InstalledVersion: "v" + opts.Version, LastDeployedAt: &now}
+		if existing := opts.ExistingReality; existing != nil {
+			node.ID = existing.ID
+			if strings.EqualFold(opts.Subdomain, existing.Domain) {
+				node.CFRecordIDV4 = existing.CFRecordIDV4
+				node.CFRecordIDV6 = existing.CFRecordIDV6
+			}
+		}
+		result.Nodes = append(result.Nodes, node)
 		result.Links = append(result.Links, link)
 	}
 	if opts.HysteriaEnabled {
@@ -324,7 +405,11 @@ fi`)
 		if !opts.RealityEnabled {
 			domain = opts.Subdomain
 		}
-		result.Nodes = append(result.Nodes, &model.XrayNode{ServerID: opts.Server.ID, Protocol: model.ProtocolHysteria2, Core: model.ProxyCoreSingBox, Transport: "udp-quic", ListenPort: opts.HysteriaPort, ServerName: tlsName, PrivateKeyEncrypted: []byte{}, CredentialEncrypted: credentialEnc, Domain: domain, ShareLink: link, TLSMode: "self_signed", IsRunning: true, InstalledVersion: "v" + opts.Version, LastDeployedAt: &now})
+		node := &model.XrayNode{ServerID: opts.Server.ID, Protocol: model.ProtocolHysteria2, Core: model.ProxyCoreSingBox, Transport: "udp-quic", ListenPort: opts.HysteriaPort, ServerName: tlsName, PrivateKeyEncrypted: []byte{}, CredentialEncrypted: credentialEnc, Domain: domain, ShareLink: link, TLSMode: "self_signed", IsRunning: true, InstalledVersion: "v" + opts.Version, LastDeployedAt: &now}
+		if existing := opts.ExistingHysteria; existing != nil {
+			node.ID = existing.ID
+		}
+		result.Nodes = append(result.Nodes, node)
 		result.Links = append(result.Links, link)
 	}
 	log("[7/7] 已生成 %d 个带协议后缀的客户端节点", len(result.Nodes))

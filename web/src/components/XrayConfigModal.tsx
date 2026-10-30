@@ -12,14 +12,9 @@ import {
   Check,
   QrCode,
   RefreshCw,
-  Play,
-  Square,
-  RotateCw,
   AlertCircle,
   CheckCircle2,
   Loader2,
-  Zap,
-  SlidersHorizontal,
 } from 'lucide-react';
 
 interface XrayConfigModalProps {
@@ -27,8 +22,6 @@ interface XrayConfigModalProps {
   onClose: () => void;
   onSuccess: () => void;
   onShowQR: (link: string, title: string) => void;
-  onProbeXray?: (item: ServerWithStats) => void;
-  onModifyXray?: (item: ServerWithStats) => void;
   item: ServerWithStats | null;
 }
 
@@ -37,14 +30,11 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
   onClose,
   onSuccess,
   onShowQR,
-  onProbeXray,
-  onModifyXray,
   item,
 }) => {
   const [activeTab, setActiveTab] = useState<'inbounds' | 'editor' | 'status'>('inbounds');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [actionLoading, setActionLoading] = useState(false);
   const [info, setInfo] = useState<XrayServerInfo | null>(null);
   const [rawConfigInput, setRawConfigInput] = useState('');
   const [autoRestart, setAutoRestart] = useState(true);
@@ -138,29 +128,6 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
     }
   };
 
-  const handleServiceAction = async (action: 'start' | 'stop' | 'restart') => {
-    setActionLoading(true);
-    setFeedback(null);
-    try {
-      const res = await apiFetch(`/api/v1/servers/${item.server.id}/xray/action`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || '执行操作失败');
-      }
-      setFeedback({ type: 'success', message: `操作 [${action}] 执行成功` });
-      await fetchConfig();
-      onSuccess();
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || '操作失败' });
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80"
@@ -173,7 +140,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
             <Radio size={20} className="text-sky-500 dark:text-sky-400 shrink-0" />
             <div>
               <div className="flex items-center space-x-2">
-                <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                   Xray 配置与连接管理
                 </h3>
                 <span className="text-xs px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
@@ -280,32 +247,6 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                       检测到 <span className="text-slate-900 dark:text-white font-bold">{info.inbounds?.length || 0}</span> 个入站连接通道
                     </div>
                     <div className="flex items-center space-x-2">
-                      {onProbeXray && (
-                        <button
-                          onClick={() => {
-                            onClose();
-                            onProbeXray(item);
-                          }}
-                          className="px-2.5 py-1 rounded-sm border border-sky-300 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 transition flex items-center space-x-1 cursor-pointer font-medium"
-                          title="测试当前节点代理连通性与本地直连延迟"
-                        >
-                          <Zap size={12} className="text-sky-500 dark:text-sky-400" />
-                          <span>连通性测试</span>
-                        </button>
-                      )}
-                      {onModifyXray && (
-                        <button
-                          onClick={() => {
-                            onClose();
-                            onModifyXray(item);
-                          }}
-                          className="px-2.5 py-1 rounded-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition flex items-center space-x-1 cursor-pointer font-medium shadow-xs"
-                          title="快捷热更新端口、SNI 或域名，免重新下载部署"
-                        >
-                          <SlidersHorizontal size={12} className="text-sky-500 dark:text-sky-400" />
-                          <span>修改参数</span>
-                        </button>
-                      )}
                       <button
                         onClick={fetchConfig}
                         className="px-2.5 py-1 rounded-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-transparent hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition flex items-center space-x-1 cursor-pointer shadow-xs"
@@ -527,38 +468,6 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Actions */}
-                  <div className="bg-slate-50/60 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3">
-                    <div className="text-xs font-bold text-slate-900 dark:text-white">远程系统服务控制</div>
-                    <div className="flex flex-wrap gap-2.5">
-                      <button
-                        onClick={() => handleServiceAction('start')}
-                        disabled={actionLoading || info.is_running}
-                        className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed shadow-xs"
-                      >
-                        <Play size={13} />
-                        <span>启动服务</span>
-                      </button>
-
-                      <button
-                        onClick={() => handleServiceAction('stop')}
-                        disabled={actionLoading || !info.is_running}
-                        className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed shadow-xs"
-                      >
-                        <Square size={13} />
-                        <span>停止服务</span>
-                      </button>
-
-                      <button
-                        onClick={() => handleServiceAction('restart')}
-                        disabled={actionLoading}
-                        className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 text-slate-700 dark:text-white text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed shadow-xs"
-                      >
-                        <RotateCw size={13} className={actionLoading ? 'animate-spin' : ''} />
-                        <span>重启服务</span>
-                      </button>
-                    </div>
-                  </div>
                 </div>
               )}
             </>

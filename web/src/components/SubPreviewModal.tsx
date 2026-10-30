@@ -100,7 +100,7 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-lg">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90">
           <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{title}</h3>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">{title}</h3>
           </div>
           <button
             onClick={onClose}

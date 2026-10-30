@@ -264,7 +264,7 @@ func (m *Manager) NotifyServerIP(serverID string) {
 	}
 }
 
-// Sweep checks every domain-bound node and repairs drifted records.
+// Sweep checks Cloudflare-managed nodes and repairs drifted records.
 func (m *Manager) Sweep(ctx context.Context) ([]SyncOutcome, error) {
 	nodes, err := m.nodeRepo.ListWithDomain()
 	if err != nil {
@@ -300,8 +300,8 @@ func (m *Manager) SyncServer(ctx context.Context, serverID string) (*SyncOutcome
 	if err != nil {
 		return nil, err
 	}
-	if node == nil || strings.TrimSpace(node.Domain) == "" {
-		// Nothing bound: not an error, just not DDNS-managed.
+	if !node.IsCloudflareManaged() {
+		// Direct IP and manually managed domains never trigger Cloudflare writes.
 		return nil, nil
 	}
 

@@ -45,7 +45,7 @@ export const AgentUpgradeModal: React.FC<AgentUpgradeModalProps> = ({
             <ArrowUpCircle size={18} />
           </div>
           <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">
               探针 Agent 升级与维护 - [{upgradeInfo.serverName}]
             </h3>
           </div>

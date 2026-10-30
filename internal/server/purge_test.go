@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"qy-xray/internal/model"
@@ -133,6 +134,7 @@ func TestPurgeReportsDNSFailureWithoutBlockingDeletion(t *testing.T) {
 		Protocol:            model.ProtocolVLESSReality,
 		ListenPort:          443,
 		Domain:              "dns-fail.example.com",
+		CFRecordIDV4:        "managed-a-record",
 		PrivateKeyEncrypted: []byte("test-privkey"),
 	}
 	if err := s.nodeRepo.Create(node); err != nil {
@@ -157,6 +159,32 @@ func TestPurgeReportsDNSFailureWithoutBlockingDeletion(t *testing.T) {
 	// trusting ON DELETE CASCADE, which depends on a per-connection pragma.
 	if remaining, _ := s.nodeRepo.GetByServerID(srv.ID); remaining != nil {
 		t.Errorf("删除主机后节点记录应被清理，实际仍存在（可能残留 share link 凭据）")
+	}
+}
+
+func TestPurgePreservesUserManagedDNS(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	handler := s.Router()
+	token := loginForPurge(t, handler)
+	srv := &model.Server{ID: "srv-manual-dns", Name: "Manual DNS", Host: "203.0.113.20", AuthType: model.AuthTypeAgent}
+	if err := s.serverRepo.Create(srv); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.nodeRepo.Create(&model.XrayNode{
+		ServerID: srv.ID, Protocol: model.ProtocolVLESSReality, ListenPort: 443,
+		Domain: "manual.example.net", PrivateKeyEncrypted: []byte("test-key"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	w, report := authedDelete(t, s, handler, token, srv.ID, "uninstall_agent=false")
+	if w.Code != http.StatusOK || stepByStage(report)["dns"].Status != "skipped" {
+		t.Fatalf("manual DNS must be left intact during deletion: HTTP %d, %+v", w.Code, report)
+	}
+	for _, warning := range report.Warnings {
+		if strings.Contains(warning, "Cloudflare") || strings.Contains(warning, "解析记录") {
+			t.Fatalf("manual DNS must not produce a DNS cleanup failure: %s", warning)
+		}
 	}
 }
 

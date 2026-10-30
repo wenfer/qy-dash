@@ -43,7 +43,7 @@ export const PurgeReportModal: React.FC<PurgeReportModalProps> = ({ report, onCl
             {hasWarnings ? <AlertTriangle size={18} /> : <Check size={18} />}
           </div>
           <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">
               卸载报告 - [{report.name}]
             </h3>
           </div>

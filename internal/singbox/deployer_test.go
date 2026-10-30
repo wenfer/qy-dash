@@ -1,0 +1,155 @@
+package singbox
+
+import (
+	"context"
+	"errors"
+	"net/url"
+	"strings"
+	"testing"
+
+	"qy-xray/internal/config"
+	"qy-xray/internal/model"
+)
+
+func TestDeployPreservesExistingRealityAndHysteriaCredentials(t *testing.T) {
+	cryptoService, err := config.NewCryptoService("singbox-preserve-test", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	privateEncrypted, _ := cryptoService.EncryptString("existing-private-key")
+	passwordEncrypted, _ := cryptoService.EncryptString("existing-hy-password")
+	reality := &model.XrayNode{
+		ID: "reality-id", ServerID: "server-1", Protocol: model.ProtocolVLESSReality,
+		Core: model.ProxyCoreXray, ListenPort: 24443, UUID: "existing-uuid",
+		PublicKey: "existing-public-key", PrivateKeyEncrypted: privateEncrypted,
+		ShortID: "abcd1234", ServerName: "www.yahoo.com", Domain: "node.example.com",
+		CFRecordIDV4: "cf-v4", CFRecordIDV6: "cf-v6",
+	}
+	hysteria := &model.XrayNode{
+		ID: "hysteria-id", ServerID: "server-1", Protocol: model.ProtocolHysteria2,
+		Core: model.ProxyCoreSingBox, ListenPort: 34443, CredentialEncrypted: passwordEncrypted,
+	}
+
+	var scripts []string
+	runner := func(script string) (string, error) {
+		scripts = append(scripts, script)
+		if strings.TrimSpace(script) == "uname -m" {
+			return "x86_64", nil
+		}
+		if strings.Contains(script, "systemctl is-active sing-box") {
+			return "active", nil
+		}
+		return "ok", nil
+	}
+
+	result, err := NewDeployOrchestrator().Deploy(context.Background(), DeployOptions{
+		Server:         &model.Server{ID: "server-1", Name: "Tokyo", Host: "203.0.113.8"},
+		RealityEnabled: true, HysteriaEnabled: true,
+		RealityPort: 24443, HysteriaPort: 34443, DestSNI: "www.yahoo.com",
+		Subdomain: "node.example.com", CryptoService: cryptoService, Runner: runner,
+		ExistingReality: reality, ExistingHysteria: hysteria,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Nodes) != 2 {
+		t.Fatalf("expected two nodes, got %d", len(result.Nodes))
+	}
+	gotReality, gotHysteria := result.Nodes[0], result.Nodes[1]
+	if gotReality.ID != reality.ID || gotReality.UUID != reality.UUID || gotReality.PublicKey != reality.PublicKey || gotReality.ShortID != reality.ShortID {
+		t.Fatalf("Reality identity changed during migration: %#v", gotReality)
+	}
+	if gotReality.CFRecordIDV4 != "cf-v4" || gotReality.CFRecordIDV6 != "cf-v6" {
+		t.Fatalf("Cloudflare pointers were not preserved: %#v", gotReality)
+	}
+	if gotHysteria.ID != hysteria.ID {
+		t.Fatalf("Hysteria identity changed during edit: %#v", gotHysteria)
+	}
+	password, err := cryptoService.DecryptString(gotHysteria.CredentialEncrypted)
+	if err != nil || password != "existing-hy-password" {
+		t.Fatalf("Hysteria password changed: %q, %v", password, err)
+	}
+	joined := strings.Join(scripts, "\n")
+	if !strings.Contains(joined, "sing-box 启动失败，已恢复原 Xray 服务") {
+		t.Fatal("service switch script does not contain Xray rollback")
+	}
+	for _, domain := range []string{"manual.example.net", ""} {
+		t.Run("connection-domain-"+domain, func(t *testing.T) {
+			result, err := NewDeployOrchestrator().Deploy(context.Background(), DeployOptions{
+				Server:         &model.Server{ID: "server-1", Name: "Tokyo", Host: "203.0.113.8"},
+				RealityEnabled: true, HysteriaEnabled: true, RealityPort: 24443, HysteriaPort: 34443,
+				DestSNI: "www.yahoo.com", Subdomain: domain, CryptoService: cryptoService, Runner: runner,
+				ExistingReality: reality, ExistingHysteria: hysteria,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantHost := domain
+			if wantHost == "" {
+				wantHost = "203.0.113.8"
+			}
+			for _, link := range result.Links {
+				u, err := url.Parse(link)
+				if err != nil || u.Hostname() != wantHost {
+					t.Fatalf("wrong connection host in %q: %v", link, err)
+				}
+			}
+			if node := result.Nodes[0]; node.Domain != domain || node.CFRecordIDV4 != "" || node.CFRecordIDV6 != "" || node.ServerName != "www.yahoo.com" {
+				t.Fatalf("connection domain must be independent from old DNS records and Reality SNI: %+v", node)
+			}
+		})
+	}
+}
+
+func TestDeployRejectsSilentRealityCredentialRotation(t *testing.T) {
+	cryptoService, err := config.NewCryptoService("singbox-invalid-existing", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = NewDeployOrchestrator().Deploy(context.Background(), DeployOptions{
+		Server:         &model.Server{ID: "server-1", Host: "203.0.113.8"},
+		RealityEnabled: true, RealityPort: 24443, DestSNI: "www.yahoo.com",
+		CryptoService: cryptoService, Runner: func(string) (string, error) { return "", nil },
+		ExistingReality: &model.XrayNode{UUID: "uuid-without-private-key"},
+	})
+	if err == nil || !strings.Contains(err.Error(), "拒绝静默轮换") {
+		t.Fatalf("expected credential preservation failure, got %v", err)
+	}
+}
+
+func TestMigrationFailureRestartsOriginalXray(t *testing.T) {
+	cryptoService, err := config.NewCryptoService("singbox-rollback-test", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	privateEncrypted, _ := cryptoService.EncryptString("existing-private-key")
+	existing := &model.XrayNode{
+		ServerID: "server-1", Protocol: model.ProtocolVLESSReality, Core: model.ProxyCoreXray,
+		UUID: "existing-uuid", PublicKey: "existing-public-key", PrivateKeyEncrypted: privateEncrypted,
+		ShortID: "abcd1234", ServerName: "www.yahoo.com",
+	}
+	var recoveryCalled bool
+	runner := func(script string) (string, error) {
+		if strings.TrimSpace(script) == "uname -m" {
+			return "x86_64", nil
+		}
+		if strings.Contains(script, "QY_SYSTEMD") {
+			return "simulated switch failure", errors.New("switch failed")
+		}
+		if strings.Contains(script, "systemctl enable xray") && strings.Contains(script, "systemctl start xray") {
+			recoveryCalled = true
+		}
+		return "ok", nil
+	}
+	_, err = NewDeployOrchestrator().Deploy(context.Background(), DeployOptions{
+		Server:         &model.Server{ID: "server-1", Host: "203.0.113.8"},
+		RealityEnabled: true, HysteriaEnabled: true, RealityPort: 24443, HysteriaPort: 34443,
+		DestSNI: "www.yahoo.com", CryptoService: cryptoService, Runner: runner, ExistingReality: existing,
+	})
+	if err == nil {
+		t.Fatal("expected migration failure")
+	}
+	if !recoveryCalled {
+		t.Fatal("migration failure did not invoke original Xray recovery")
+	}
+}

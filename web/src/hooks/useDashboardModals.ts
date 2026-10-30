@@ -3,7 +3,7 @@ import { ServerWithStats } from '../types';
 import { UpgradeInfo } from '../components/AgentUpgradeModal';
 import { PurgeReportData } from '../components/PurgeReportModal';
 
-export type LogTab = 'xray' | 'deploy' | 'agent' | 'system';
+export type LogTab = 'xray' | 'agent' | 'system';
 
 export function useDashboardModals() {
   // Server add/edit modal
@@ -30,20 +30,6 @@ export function useDashboardModals() {
 
   const closeDeployModal = useCallback(() => {
     setDeployModalOpen(false);
-  }, []);
-
-  // Xray node modify modal
-  const [modifyModalOpen, setModifyModalOpen] = useState(false);
-  const [modifyItem, setModifyItem] = useState<ServerWithStats | null>(null);
-
-  const openModifyModal = useCallback((item: ServerWithStats) => {
-    setModifyItem(item);
-    setModifyModalOpen(true);
-  }, []);
-
-  const closeModifyModal = useCallback(() => {
-    setModifyModalOpen(false);
-    setModifyItem(null);
   }, []);
 
   // QR code modal
@@ -218,12 +204,6 @@ export function useDashboardModals() {
     deployingItem,
     openDeployModal,
     closeDeployModal,
-
-    // Modify modal
-    modifyModalOpen,
-    modifyItem,
-    openModifyModal,
-    closeModifyModal,
 
     // QR modal
     qrModalOpen,

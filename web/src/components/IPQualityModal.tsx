@@ -74,7 +74,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
     }
   }, [isOpen, serverItem]);
 
-  // 熔断状态需要通过 SSH/Agent 通道在主机上实时检查 iptables，可能较慢，故后台静默加载
+  // 定位保护状态需要通过 SSH/Agent 在主机上检查 iptables，后台加载以免阻塞结果展示
   const fetchShieldStatus = async (serverId: string) => {
     setShieldStatusLoading(true);
     try {
@@ -186,7 +186,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
       setShieldStatus(res);
       setActionFeedback(res.message);
     } catch (err: any) {
-      setActionFeedback(`${targetAction === 'enable' ? '开启' : '关闭'}定位熔断失败: ${err.message}`);
+      setActionFeedback(`${targetAction === 'enable' ? '开启' : '关闭'}定位保护失败: ${err.message}`);
     } finally {
       setShieldBusy(false);
     }
@@ -221,7 +221,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
           <div className="flex items-center space-x-3">
             <Globe size={20} className="text-slate-500 dark:text-slate-300 shrink-0" />
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center space-x-2">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center space-x-2">
                 <span>IP 质量与送中检测</span>
                 <span className="text-xs px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                   {serverItem.server.name}
@@ -282,13 +282,13 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                     {result.songzhong_reason}
                   </p>
 
-                  {/* 防送中定位熔断与救砖操作区 */}
+                  {/* Google 定位回传保护 */}
                   <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center space-x-2.5 min-w-0 pr-2">
                       <ShieldAlert size={16} className={shieldStatus?.enabled ? 'text-emerald-500 dark:text-emerald-400 shrink-0' : 'text-slate-400 shrink-0'} />
                       <div className="min-w-0">
                         <div className="flex items-center space-x-1.5">
-                          <span className="text-xs font-medium text-slate-800 dark:text-white">防送中定位熔断</span>
+                          <span className="text-xs font-medium text-slate-800 dark:text-white">Google 定位保护</span>
                           {shieldStatusLoading && !shieldStatus ? (
                             <span className="text-2xs px-1.5 py-0.5 rounded-sm border bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700">
                               查询中...
@@ -323,7 +323,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                         <span>
                           {shieldBusy
                             ? (shieldStatus?.enabled ? '正在关闭...' : '正在开启...')
-                            : shieldStatus?.enabled ? '关闭定位熔断' : '开启定位熔断'}
+                            : shieldStatus?.enabled ? '关闭定位保护' : '开启定位保护'}
                         </span>
                       </button>
 

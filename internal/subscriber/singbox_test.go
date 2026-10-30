@@ -298,35 +298,26 @@ func TestSingboxNoMatchFallback(t *testing.T) {
 	}
 }
 
-func TestSingboxEmptyGroupGetsDirect(t *testing.T) {
+func TestSingboxEmptyRegionGroupIsOmitted(t *testing.T) {
 	profile := &RenderProfile{
 		Groups: []ProxyGroupSpec{
-			{Name: "🚀 主组", Type: "select", Members: []string{"空洞组"}},
-			// 这个组筛一个不存在的地区 → 必然为空
+			{Name: "主组", Type: "select", Members: []string{"空洞组"}, Selector: allNodesSelector()},
 			{Name: "空洞组", Type: "select", Selector: regionSelector("ZZ")},
-		},
-		Rules: []string{"MATCH,🚀 主组"},
+		}, Rules: []string{"DOMAIN-SUFFIX,missing.example,空洞组", "MATCH,主组"},
 	}
 	out, parsed := renderSingboxForTest(t, profile)
-
-	var hollow []string
 	for _, ob := range parsed.Outbounds {
 		if ob.Tag == "空洞组" {
-			hollow = ob.Outbounds
+			t.Fatal("empty region group must be omitted")
+		}
+		for _, member := range ob.Outbounds {
+			if member == "空洞组" {
+				t.Fatal("dangling region member")
+			}
 		}
 	}
-	if len(hollow) != 1 || hollow[0] != sbDirectTag {
-		t.Errorf("空组应填入 %s 兜底，实际 %v", sbDirectTag, hollow)
-	}
-	// 兜底注入必须告警
-	warned := false
-	for _, w := range out.Warnings {
-		if strings.Contains(w, "空洞组") && strings.Contains(w, sbDirectTag) {
-			warned = true
-		}
-	}
-	if !warned {
-		t.Errorf("空组兜底必须告警，实际 %v", out.Warnings)
+	if strings.Contains(out.Content, "missing.example") || !warningsContain(out.Warnings, "已省略") {
+		t.Fatalf("empty region rule was not omitted: %s, %v", out.Content, out.Warnings)
 	}
 }
 

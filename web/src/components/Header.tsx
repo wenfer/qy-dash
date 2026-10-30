@@ -32,7 +32,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   return (
     <header className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-40 transition-colors shadow-[0_1px_3px_0_rgba(15,23,42,0.05)]">
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-3 flex flex-wrap items-center justify-between gap-3">
         {/* Brand Title & Real-time Stream Status */}
         <div className="flex items-center space-x-2.5">
           <Activity size={20} className="text-sky-600 dark:text-sky-400 shrink-0" />
@@ -55,7 +55,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Global Action Controls */}
-        <div className="flex items-center space-x-2 sm:space-x-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {/* Theme Switcher (Light / Dark) */}
           <button
             onClick={onToggleTheme}

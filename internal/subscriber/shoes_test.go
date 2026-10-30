@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"qy-xray/internal/model"
 	"gopkg.in/yaml.v3"
+	"qy-xray/internal/model"
 )
 
 // ============================================================
@@ -156,12 +156,12 @@ func TestShoesDefaultShape(t *testing.T) {
 
 	// 确认包含 proxy 与 auto 组，以及 5 个节点
 	expectedGroups := map[string]bool{
-		"proxy": false,
-		"auto":  false,
-		"🇭🇰 香港 01": false,
-		"🇭🇰 香港 02": false,
-		"🇯🇵 日本 03": false,
-		"🇺🇸 美国 04": false,
+		"proxy":     false,
+		"auto":      false,
+		"🇭🇰 香港 01":  false,
+		"🇭🇰 香港 02":  false,
+		"🇯🇵 日本 03":  false,
+		"🇺🇸 美国 04":  false,
 		"🇸🇬 新加坡 05": false,
 	}
 	for _, cg := range clientGroups {
@@ -237,40 +237,18 @@ func TestShoesCustomGroupsAndTypes(t *testing.T) {
 	}
 }
 
-func TestShoesEmptyGroupDirectFallback(t *testing.T) {
-	profile := &RenderProfile{
-		Groups: []ProxyGroupSpec{
-			{Name: "空组", Type: "select", Selector: regionSelector("NONE")},
-		},
-		Rules: []string{"MATCH,空组"},
-	}
-
+func TestShoesEmptyRegionGroupIsOmitted(t *testing.T) {
+	profile := &RenderProfile{Groups: []ProxyGroupSpec{
+		{Name: "空组", Type: "select", Selector: regionSelector("NONE")},
+	}, Rules: []string{"DOMAIN-SUFFIX,missing.example,空组", "MATCH,空组"}}
 	out, parsed := renderShoesForTest(t, profile)
-
-	var emptyGroup map[string]any
 	for _, item := range parsed {
 		if item["client_group"] == "空组" {
-			emptyGroup = item
-			break
+			t.Fatal("empty region group must be omitted")
 		}
 	}
-	if emptyGroup == nil {
-		t.Fatalf("未找到空组")
-	}
-	proxies, ok := emptyGroup["client_proxies"].([]any)
-	if !ok || len(proxies) != 1 || proxies[0] != "direct" {
-		t.Errorf("空组应自动填入 direct 兜底，实际 %v", emptyGroup["client_proxies"])
-	}
-
-	hasWarning := false
-	for _, w := range out.Warnings {
-		if strings.Contains(w, "空组") && strings.Contains(w, "direct 兜底") {
-			hasWarning = true
-			break
-		}
-	}
-	if !hasWarning {
-		t.Errorf("空组兜底未发出告警，warnings=%v", out.Warnings)
+	if strings.Contains(out.Content, "missing.example") || !warningsContain(out.Warnings, "已省略") {
+		t.Fatalf("empty region rule was not omitted: %s, %v", out.Content, out.Warnings)
 	}
 }
 
@@ -293,11 +271,11 @@ func TestShoesRuleTranslation(t *testing.T) {
 			"DST-PORT,8000-9000,🚀 代理",
 			"RULE-SET,reject-list,REJECT",
 			"RULE-SET,unknown-provider,REJECT", // 未声明，应被忽略
-			"GEOIP,CN,DIRECT",                 // 无规则集，应被忽略并告警
+			"GEOIP,CN,DIRECT",                  // 无规则集，应被忽略并告警
 			"GEOSITE,category-ads-all,REJECT",  // 无规则集，应被忽略并告警
-			"SRC-IP-CIDR,10.0.0.0/8,DIRECT",   // 不支持，应被忽略并告警
+			"SRC-IP-CIDR,10.0.0.0/8,DIRECT",    // 不支持，应被忽略并告警
 			"MATCH,🚀 代理",
-			"DOMAIN,dead.com,🚀 代理",           // MATCH 之后，应被忽略并告警
+			"DOMAIN,dead.com,🚀 代理", // MATCH 之后，应被忽略并告警
 		},
 	}
 

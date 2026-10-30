@@ -1,7 +1,6 @@
 import {
   XrayProbeResult,
   BrowserProbeResult,
-  XrayNode,
   SubscriptionSource,
   SubSourcePreview,
   ConversionRule,
@@ -356,17 +355,6 @@ export const probeBrowserToNode = async (
       tested_at: testedAt,
     };
   }
-};
-
-export const modifyXrayNode = (
-  serverId: string,
-  params: {
-    port?: number;
-    dest_sni?: string;
-    regenerate_keys?: boolean;
-  }
-): Promise<{ message: string; node: XrayNode; share_link: string }> => {
-  return requestPostJson(`/api/v1/servers/${serverId}/xray/modify`, params, '修改节点配置失败');
 };
 
 /* ============================================================

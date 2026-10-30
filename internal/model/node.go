@@ -1,6 +1,9 @@
 package model
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // ProtocolType represents the proxy protocol configured on the server
 type ProtocolType string
@@ -43,7 +46,7 @@ type XrayNode struct {
 	CredentialEncrypted []byte       `json:"-"`                  // Hysteria2 password 等协议凭据
 	TLSMode             string       `json:"tls_mode,omitempty"` // reality / self_signed / acme
 	ShortID             string       `json:"short_id"`           // Reality short ID
-	Domain              string       `json:"domain"`             // Cloudflare bound domain
+	Domain              string       `json:"domain"`             // Client connection domain, manually or Cloudflare managed
 	CFRecordIDV4        string       `json:"cf_record_id_v4"`    // Cloudflare DNS A Record ID
 	CFRecordIDV6        string       `json:"cf_record_id_v6"`    // Cloudflare DNS AAAA Record ID
 	ShareLink           string       `json:"share_link"`         // Client link: vless://...
@@ -52,6 +55,12 @@ type XrayNode struct {
 	LastDeployedAt      *time.Time   `json:"last_deployed_at,omitempty"`
 	CreatedAt           time.Time    `json:"created_at"`
 	UpdatedAt           time.Time    `json:"updated_at"`
+}
+
+// IsCloudflareManaged distinguishes records owned by the panel from user-managed DNS.
+func (n *XrayNode) IsCloudflareManaged() bool {
+	return n != nil && strings.TrimSpace(n.Domain) != "" &&
+		(strings.TrimSpace(n.CFRecordIDV4) != "" || strings.TrimSpace(n.CFRecordIDV6) != "")
 }
 
 // XrayInboundDetail represents a parsed inbound connection method from the server

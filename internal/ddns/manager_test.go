@@ -103,12 +103,13 @@ func TestListWithDomainOnlyReturnsBoundNodes(t *testing.T) {
 		t.Fatalf("创建服务器失败: %v", err)
 	}
 
-	// 节点 A：绑定了域名，应被纳入维护
+	// 节点 A：由面板创建了 Cloudflare 记录，应纳入维护
 	bound := &model.XrayNode{
 		ServerID:            "srv-1",
 		Protocol:            model.ProtocolVLESSReality,
 		ListenPort:          443,
 		Domain:              "hk-01.example.com",
+		CFRecordIDV4:        "managed-a-record",
 		PrivateKeyEncrypted: []byte("test-privkey"),
 	}
 	if err := nodeRepo.Create(bound); err != nil {
@@ -136,6 +137,15 @@ func TestListWithDomainOnlyReturnsBoundNodes(t *testing.T) {
 	if err := nodeRepo.Create(unbound); err != nil {
 		t.Fatalf("创建未绑定节点失败: %v", err)
 	}
+	if err := serverRepo.Create(&model.Server{ID: "srv-manual", Name: "Manual DNS", Host: "203.0.113.10"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := nodeRepo.Create(&model.XrayNode{
+		ServerID: "srv-manual", Protocol: model.ProtocolVLESSReality,
+		Domain: "manual.example.net", PrivateKeyEncrypted: []byte("test-privkey"),
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	nodes, err := mgr.nodeRepo.ListWithDomain()
 	if err != nil {
@@ -146,6 +156,9 @@ func TestListWithDomainOnlyReturnsBoundNodes(t *testing.T) {
 	}
 	if nodes[0].Domain != "hk-01.example.com" {
 		t.Fatalf("期望域名 hk-01.example.com，实际得到 %q", nodes[0].Domain)
+	}
+	if outcome, err := mgr.SyncServer(context.Background(), "srv-manual"); err != nil || outcome != nil {
+		t.Fatalf("manual DNS must not require Cloudflare credentials or trigger synchronization: %+v, %v", outcome, err)
 	}
 }
 
@@ -246,6 +259,7 @@ func TestSweepWithoutCloudflareTokenFails(t *testing.T) {
 		Protocol:            model.ProtocolVLESSReality,
 		ListenPort:          443,
 		Domain:              "cf.example.com",
+		CFRecordIDV4:        "managed-a-record",
 		PrivateKeyEncrypted: []byte("test-privkey"),
 	}); err != nil {
 		t.Fatalf("创建节点失败: %v", err)

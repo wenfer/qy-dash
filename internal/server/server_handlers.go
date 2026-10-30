@@ -390,8 +390,8 @@ func (s *Server) purgeServer(r *http.Request, serverID string) *PurgeResult {
 	switch {
 	case !cleanDNS:
 		result.Steps = append(result.Steps, PurgeStep{"dns", "skipped", "调用方选择保留解析记录"})
-	case node == nil || node.Domain == "":
-		result.Steps = append(result.Steps, PurgeStep{"dns", "skipped", "该主机未绑定子域名"})
+	case !node.IsCloudflareManaged():
+		result.Steps = append(result.Steps, PurgeStep{"dns", "skipped", "未由面板管理 DNS，保留用户解析记录"})
 	default:
 		detail, err := s.deleteNodeDNSRecords(node)
 		if err != nil {
@@ -420,7 +420,6 @@ func (s *Server) purgeServer(r *http.Request, serverID string) *PurgeResult {
 	// Release runtime state so a deleted host leaves no residue behind.
 	s.probeManager.ForgetServer(serverID)
 	s.qualityCache.Delete(serverID)
-	s.lastDeployLogs.Delete(serverID)
 	s.lastUpgradeAttempt.Delete(serverID)
 	s.agentHub.CloseAllAgentSessions(serverID, "主机已被系统移除")
 
@@ -431,9 +430,11 @@ func (s *Server) purgeServer(r *http.Request, serverID string) *PurgeResult {
 	return result
 }
 
-// deleteNodeDNSRecords removes the A/AAAA records bound to a node, falling back
-// to a lookup by record name when the stored IDs are missing.
+// deleteNodeDNSRecords only removes records for Cloudflare-managed nodes.
 func (s *Server) deleteNodeDNSRecords(node *model.XrayNode) (string, error) {
+	if !node.IsCloudflareManaged() {
+		return "用户自行管理的解析记录，未作修改", nil
+	}
 	cf, err := s.settingsRepo.GetCloudflare(s.crypto)
 	if err != nil {
 		return "", fmt.Errorf("读取 Cloudflare 配置失败: %w", err)
@@ -567,7 +568,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		EnableReality   *bool           `json:"enable_reality"`
 		EnableHysteria2 *bool           `json:"enable_hysteria2"`
 		DestSNI         string          `json:"dest_sni"`
-		Subdomain       string          `json:"subdomain"`
+		Subdomain       *string         `json:"subdomain"`
 		AutoBindCF      bool            `json:"auto_bind_cf"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -593,6 +594,39 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 			req.Hysteria2Port = req.RealityPort - 1
 		}
 	}
+
+	existingNodes, _ := s.nodeRepo.ListByServerID(serverID)
+	var existingReality, existingHysteria *model.XrayNode
+	for _, existing := range existingNodes {
+		switch existing.Protocol {
+		case model.ProtocolVLESSReality:
+			existingReality = existing
+		case model.ProtocolHysteria2:
+			existingHysteria = existing
+		}
+	}
+	if req.Core == model.ProxyCoreSingBox && existingReality != nil {
+		if strings.TrimSpace(req.DestSNI) == "" {
+			req.DestSNI = existingReality.ServerName
+		}
+	}
+	domain, err := resolveDeploymentDomain(req.Subdomain, existingReality, existingHysteria)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if req.AutoBindCF {
+		if domain == "" {
+			s.writeError(w, http.StatusBadRequest, "Cloudflare 自动配置 DNS 需要填写节点连接域名")
+			return
+		}
+		cf, err := s.settingsRepo.GetCloudflare(s.crypto)
+		if err != nil || cf == nil || strings.TrimSpace(cf.APIToken) == "" {
+			s.writeError(w, http.StatusBadRequest, "请先配置 Cloudflare，或关闭自动配置 DNS 后使用自定义域名")
+			return
+		}
+	}
+	wasXray := existingReality != nil && existingReality.Core != model.ProxyCoreSingBox
 
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
 	defer cancel()
@@ -629,8 +663,9 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		result, deployErr := s.singboxDeployer.Deploy(ctx, singbox.DeployOptions{
 			Server: srv, RealityEnabled: reality, HysteriaEnabled: hysteria,
 			RealityPort: req.RealityPort, HysteriaPort: req.Hysteria2Port,
-			DestSNI: req.DestSNI, Subdomain: req.Subdomain,
+			DestSNI: req.DestSNI, Subdomain: domain,
 			CryptoService: s.crypto, Runner: agentRunner, LogFunc: logFunc,
+			ExistingReality: existingReality, ExistingHysteria: existingHysteria,
 		})
 		err = deployErr
 		if result != nil {
@@ -641,7 +676,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 			Server:        srv,
 			RawCredential: rawCred,
 			Port:          req.Port,
-			Subdomain:     req.Subdomain,
+			Subdomain:     domain,
 			DestSNI:       req.DestSNI,
 			CryptoService: s.crypto,
 			AgentRunner:   agentRunner,
@@ -654,9 +689,6 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		}
 	}
 
-	// Cache last deployment logs
-	s.lastDeployLogs.Store(serverID, deployLogs)
-
 	if err != nil {
 		s.writeJSON(w, http.StatusInternalServerError, map[string]any{
 			"error": "部署失败: " + err.Error(),
@@ -668,8 +700,8 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 	var cfV4, cfV6 string
 	dnsOK := true
 	var dnsErr string
-	if req.AutoBindCF && req.Subdomain != "" {
-		v4, v6, err := s.syncCloudflareDNS(ctx, srv, req.Subdomain, logFunc)
+	if req.AutoBindCF && domain != "" {
+		v4, v6, err := s.syncCloudflareDNS(ctx, srv, domain, logFunc)
 		if err != nil {
 			dnsOK = false
 			dnsErr = err.Error()
@@ -681,10 +713,43 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 	}
 
 	if len(nodes) > 0 {
+		if !req.AutoBindCF {
+			// Manual DNS must remain outside DDNS and DNS cleanup, even when
+			// an existing Cloudflare-managed node is being reinstalled.
+			for _, node := range nodes {
+				node.CFRecordIDV4, node.CFRecordIDV6 = "", ""
+			}
+		}
 		// DNS belongs to the primary node only; this prevents duplicate DDNS jobs.
-		nodes[0].CFRecordIDV4 = cfV4
-		nodes[0].CFRecordIDV6 = cfV6
+		if cfV4 != "" || cfV6 != "" {
+			nodes[0].CFRecordIDV4 = cfV4
+			nodes[0].CFRecordIDV6 = cfV6
+		}
 		if err := s.nodeRepo.ReplaceServerNodes(serverID, nodes); err != nil {
+			if req.Core == model.ProxyCoreSingBox && agentRunner != nil {
+				if wasXray {
+					_, _ = agentRunner(`
+if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+  systemctl stop sing-box >/dev/null 2>&1 || true
+  systemctl disable sing-box >/dev/null 2>&1 || true
+  systemctl enable xray >/dev/null 2>&1 || true
+  systemctl start xray >/dev/null 2>&1 || true
+elif command -v rc-service >/dev/null 2>&1; then
+  rc-service sing-box stop >/dev/null 2>&1 || true
+  rc-service xray start >/dev/null 2>&1 || true
+else
+  pkill -x sing-box >/dev/null 2>&1 || true
+  nohup /usr/local/bin/xray run -config /usr/local/etc/xray/config.json >/var/log/xray.log 2>&1 &
+fi`)
+				} else {
+					_, _ = agentRunner(`
+if [ -f /usr/local/etc/sing-box/config.json.qy-bak ]; then
+  mv -f /usr/local/etc/sing-box/config.json.qy-bak /usr/local/etc/sing-box/config.json
+fi
+if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then systemctl restart sing-box >/dev/null 2>&1 || true; fi
+if command -v rc-service >/dev/null 2>&1; then rc-service sing-box restart >/dev/null 2>&1 || true; fi`)
+				}
+			}
 			s.writeError(w, http.StatusInternalServerError, "代理服务已部署，但保存节点数据失败: "+err.Error())
 			return
 		}
@@ -699,13 +764,15 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		primaryLink = links[0]
 	}
 	resp := map[string]any{
-		"message":     "代理核心部署成功！",
-		"core":        req.Core,
-		"node":        primary,
-		"nodes":       nodes,
-		"share_link":  primaryLink,
-		"share_links": links,
-		"logs":        deployLogs,
+		"message":            "代理核心部署成功！",
+		"core":               req.Core,
+		"node":               primary,
+		"nodes":              nodes,
+		"share_link":         primaryLink,
+		"share_links":        links,
+		"logs":               deployLogs,
+		"migrated":           wasXray && req.Core == model.ProxyCoreSingBox,
+		"identity_preserved": existingReality != nil && req.Core == model.ProxyCoreSingBox,
 	}
 	if !dnsOK {
 		resp["message"] = "代理核心部署成功，但域名绑定失败，请检查 Cloudflare 配置后重试绑定"
@@ -738,20 +805,6 @@ func (s *Server) handleServerLogs(w http.ResponseWriter, r *http.Request, server
 		if n, err := strconv.Atoi(lStr); err == nil && n > 0 && n <= 1000 {
 			lines = n
 		}
-	}
-
-	// Deploy logs cached from last deployment run
-	if serviceType == "deploy" {
-		var logs []string
-		if val, ok := s.lastDeployLogs.Load(serverID); ok {
-			logs = val.([]string)
-		}
-		s.writeJSON(w, http.StatusOK, map[string]any{
-			"service":   "deploy",
-			"server_id": serverID,
-			"logs":      logs,
-		})
-		return
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)

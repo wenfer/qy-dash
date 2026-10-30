@@ -878,26 +878,7 @@ func TestServerLogs(t *testing.T) {
 	}
 	_ = srv.serverRepo.Create(serverRecord)
 
-	// 1. Test cached deploy logs
-	srv.lastDeployLogs.Store("srv-logs-test", []string{"[1/6] init deploy", "[2/6] done"})
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/servers/srv-logs-test/logs?service=deploy", nil)
-	req.Header.Set("Authorization", "Bearer "+token)
-	w = httptest.NewRecorder()
-	handler.ServeHTTP(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200 OK for deploy logs, got %d", w.Code)
-	}
-	var deployLogResp struct {
-		Service string   `json:"service"`
-		Logs    []string `json:"logs"`
-	}
-	_ = json.Unmarshal(w.Body.Bytes(), &deployLogResp)
-	if len(deployLogResp.Logs) != 2 || deployLogResp.Logs[0] != "[1/6] init deploy" {
-		t.Fatalf("unexpected deploy logs: %+v", deployLogResp)
-	}
-
-	// 2. Test live service log when agent offline and no credentials -> returns 400
+	// Test live service log when agent offline and no credentials -> returns 400
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/servers/srv-logs-test/logs?service=xray", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	w = httptest.NewRecorder()

@@ -467,8 +467,21 @@ func renderSingboxWithProfile(nodes []model.ProxyNode, profile *RenderProfile) (
 		groupTags = append(groupTags, g.Name)
 	}
 	renamed := uniquifyOutboundTags(nodeOutbounds, groupTags...)
+	nodeTags := make([]string, 0, len(nodeOutbounds))
+	for _, outbound := range nodeOutbounds {
+		nodeTags = append(nodeTags, outbound.Tag)
+	}
+	prunedProfile, regionWarnings := pruneEmptyRegionGroups(*profile, nodeTags, func(selector *NodeSelector) bool {
+		for _, outbound := range nodeOutbounds {
+			if selector.matchesSingbox(outbound) {
+				return true
+			}
+		}
+		return false
+	})
+	profile = &prunedProfile
 
-	var warnings []string
+	warnings := regionWarnings
 	groupOutbounds, needsDirect, needsReject, groupWarnings := expandSingboxGroups(profile.Groups, nodeOutbounds)
 	warnings = append(warnings, groupWarnings...)
 

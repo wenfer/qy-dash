@@ -339,7 +339,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
           <div className="flex items-center space-x-2.5">
             <ArrowDownUp size={18} className="text-sky-500 shrink-0" />
             <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">订阅规则导入与导出</h3>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">订阅规则导入与导出</h3>
             </div>
           </div>
           <button

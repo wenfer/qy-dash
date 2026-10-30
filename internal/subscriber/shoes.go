@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"qy-xray/internal/model"
 	"gopkg.in/yaml.v3"
+	"qy-xray/internal/model"
 )
 
 // ============================================================
@@ -920,8 +920,21 @@ func renderShoesWithProfile(nodes []model.ProxyNode, profile *RenderProfile) (*R
 		groupNamesList = append(groupNamesList, g.Name)
 	}
 	renamed := uniquifyShoesNodeNames(shoesNodes, groupNamesList...)
+	nodeNames := make([]string, 0, len(shoesNodes))
+	for _, node := range shoesNodes {
+		nodeNames = append(nodeNames, node.Name)
+	}
+	prunedProfile, regionWarnings := pruneEmptyRegionGroups(*profile, nodeNames, func(selector *NodeSelector) bool {
+		for _, node := range shoesNodes {
+			if selector.matchesShoes(node) {
+				return true
+			}
+		}
+		return false
+	})
+	profile = &prunedProfile
 
-	var warnings []string
+	warnings := regionWarnings
 	groups, groupWarnings := expandShoesGroups(profile.Groups, shoesNodes)
 	warnings = append(warnings, groupWarnings...)
 

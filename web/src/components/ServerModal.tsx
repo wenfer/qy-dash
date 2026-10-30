@@ -178,7 +178,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
           <div className="flex items-center space-x-2.5">
             <Terminal size={20} className="text-sky-500 dark:text-sky-400 shrink-0" />
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                 {initialServer ? '编辑主机' : '添加主机'}
               </h3>
             </div>
@@ -502,19 +502,13 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               {/* 续费状态实时预览反馈 */}
               {renewalInfo && renewalInfo.hasExpiry && (
                 <div
-                  className={`p-2.5 rounded-lg border text-xs flex items-center justify-between ${
-                    renewalInfo.status === 'expired'
-                      ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-900/60'
-                      : renewalInfo.isWarning
-                      ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/60'
-                      : 'bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/40'
-                  }`}
+                  className="p-2.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 text-xs text-slate-700 dark:text-slate-300 flex items-center justify-between"
                 >
                   <div className="flex items-center space-x-1.5">
                     {renewalInfo.isWarning ? (
                       <AlertTriangle size={13} className="shrink-0 text-amber-600 dark:text-amber-400" />
                     ) : (
-                      <Calendar size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <Calendar size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />
                     )}
                     <span>
                       {renewalInfo.statusLabel && <strong>{renewalInfo.statusLabel}</strong>}
@@ -522,7 +516,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                     </span>
                   </div>
                   {renewalInfo.isWarning && (
-                    <span className="text-2xs font-semibold px-1.5 py-0.5 rounded-sm bg-amber-200/60 dark:bg-amber-800/50">
+                    <span className="text-2xs font-semibold text-amber-700 dark:text-amber-400">
                       待续费
                     </span>
                   )}

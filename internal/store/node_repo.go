@@ -261,7 +261,8 @@ const nodeColumns = `id, server_id, protocol, core, transport, listen_port, uuid
 func (r *NodeRepository) ListWithDomain() ([]*model.XrayNode, error) {
 	query := `SELECT ` + nodeColumns + `
 	FROM xray_nodes
-	WHERE domain IS NOT NULL AND TRIM(domain) != ''`
+	WHERE domain IS NOT NULL AND TRIM(domain) != ''
+	AND (TRIM(COALESCE(cf_record_id_v4, '')) != '' OR TRIM(COALESCE(cf_record_id_v6, '')) != '')`
 
 	rows, err := r.db.Query(query)
 	if err != nil {
@@ -369,7 +370,7 @@ func (r *NodeRepository) UpdateCFPointer(nodeID, recordIDV4, recordIDV6 string) 
 // 若用全字段 Update 会把这些字段的零值覆盖回去，后果是：
 //   - Reality 私钥被清空 → 下次热修改判定私钥为空而静默轮换密钥对，
 //     所有已分发的订阅链接立即失效且用户无感知
-//   - domain 被清空 → 节点退出 DDNS 管理（ListWithDomain 按 domain 非空过滤），
+//   - domain 或 CF 记录 ID 被清空 → 节点退出 DDNS 管理，
 //     IP 漂移不再修复
 //   - cf_record_id 被清空 → 卸载时只能退化为按记录名扫描兜底
 func (r *NodeRepository) UpdateRuntimeState(id string, port int, uuid, flow, serverName,

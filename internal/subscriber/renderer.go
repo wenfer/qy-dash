@@ -464,12 +464,25 @@ func renderClash(nodes []model.ProxyNode, meta bool, profile RenderProfile) (*Re
 		groupNames = append(groupNames, g.Name)
 	}
 	renamed := uniquifyProxyNames(proxies, groupNames...)
+	proxyNames := make([]string, 0, len(proxies))
+	for _, proxy := range proxies {
+		proxyNames = append(proxyNames, proxy.Name)
+	}
+	profile, regionWarnings := pruneEmptyRegionGroups(profile, proxyNames, func(selector *NodeSelector) bool {
+		for _, proxy := range proxies {
+			if selector.matches(proxy) {
+				return true
+			}
+		}
+		return false
+	})
 
 	groups := expandClashGroups(profile.Groups, proxies)
 
 	// 调和：节点集合在渲染期才确定，保存时合法的组可能此刻已是空组。
 	// 必须在校验之前做，否则一个「上游临时少了几个节点」就会让整份订阅报错。
 	groups, warnings := reconcileGroups(groups, profile.Rules)
+	warnings = append(regionWarnings, warnings...)
 
 	// 规则可能指向被整组删掉的组，改指到第一个存活的组。
 	// 顺序：先调和组，再修规则——规则要知道最终还剩哪些组。

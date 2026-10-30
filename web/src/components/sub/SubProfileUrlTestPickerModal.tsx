@@ -55,7 +55,7 @@ export const SubProfileUrlTestPickerModal: React.FC<SubProfileUrlTestPickerModal
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40">
           <div className="flex items-center space-x-2">
             <Globe size={16} className="text-sky-500" />
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
               选择 URL-TEST 测速与测活探针
             </h3>
           </div>

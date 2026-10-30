@@ -20,6 +20,24 @@
 
 若候选解析地址与节点公网地址属于相同 IPv4 `/24`、`/16` 或 IPv6 `/48`、`/32` 前缀，会优先排序；否则按节点实测建连延迟排序。地址前缀相近不等同于同 ASN，因此界面不会将普通低延迟候选标成“同 ASN 邻居”。Apple 域名仅保留为手动备用，不参与随机选择，默认回退目标为 `www.yahoo.com`。
 
+同一套实测控件也用于已部署节点的“重新安装”表单。Xray-core 与 sing-box 的 Reality 实例都可以重新实测、选择候选并应用 SNI。
+
+## 从 Xray-core 切换到 sing-box
+
+已部署的 Xray Reality 节点可从管理抽屉选择“重新安装”，再选择 sing-box 和所需协议。表单会回填现有 Reality 端口、SNI 和连接域名；切换时保留 UUID、x25519 密钥对和 ShortID，为新增的 Hysteria2 实例生成独立密码和 UDP 端口。保持原连接参数时，已有 VLESS 客户端链接继续适用。
+
+远端先下载 sing-box、生成候选配置并执行 `sing-box check`，通过后才停止 Xray 并切换服务。若 sing-box 启动失败，会重新启用并启动原 Xray；若远端切换成功但数据库事务失败，也会恢复旧服务或旧 sing-box 配置，避免控制面记录与实际运行状态分叉。
+
+sing-box 部署后仍可通过“重新安装”同时管理 Reality TCP、Hysteria2 UDP、SNI 和协议开关。修改会保留仍然启用的协议凭据；关闭某协议会从订阅中移除对应节点，之后重新启用时会生成新凭据。
+
+## 节点连接域名与 DNS
+
+“节点连接域名”可填写由任意 DNS 服务商管理的完整域名，无需 Cloudflare 账号或凭证；留空使用 VPS 地址。连接域名用于客户端分享链接，与 Reality 目标伪装域名（SNI）独立。TCP 与 UDP 两条分享链接使用同一个连接域名及各自的端口。
+
+新部署默认不启用 Cloudflare 自动配置。使用自定义域名时，请自行将 A / AAAA 记录解析到 VPS 对应的公网 IP，使用仅 DNS 解析模式。面板不会同步或清理用户自行管理的解析记录；填写域名也不会自动申请公共 CA 证书，Hysteria2 仍使用下述自签名证书方案。
+
+已配置 Cloudflare 时，可勾选“通过 Cloudflare 自动配置并维护 DNS”，由面板同步 A / AAAA 记录。后台 DDNS 只维护带 Cloudflare 记录 ID 的节点。重新安装时关闭该选项，会解除面板的 DNS 管理关系并保留已有远端 DNS 记录；清空连接域名则改回 VPS 地址。
+
 ## 远端布局
 
 - 核心：`/usr/local/bin/sing-box`
@@ -45,3 +63,5 @@
 ## API 兼容
 
 `POST /api/v1/servers/:id/deploy` 新增 `core`、`reality_port`、`hysteria2_port`、`enable_reality` 和 `enable_hysteria2`。响应同时返回 `nodes`/`share_links`，并保留旧版 `node`/`share_link` 字段，主节点优先选择 VLESS Reality。
+
+`subdomain` 是可选的节点连接域名，`auto_bind_cf=false` 时不依赖 Cloudflare。省略 `subdomain` 保留已有连接域名；显式传空字符串恢复 VPS 地址。`auto_bind_cf=true` 要求有效的连接域名和 Cloudflare 凭证，部署前校验。

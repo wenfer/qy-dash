@@ -121,7 +121,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
             </div>
             <div className="min-w-0">
               <div className="flex items-center space-x-2">
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
                   三网回程线路测试
                 </h3>
                 {result?.tested_at && (

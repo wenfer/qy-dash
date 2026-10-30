@@ -15,14 +15,8 @@ import {
 } from '../utils/format';
 import { flagWithFallback } from '../utils/geo';
 import {
-  Play,
-  Pause,
-  RotateCw,
   SquareTerminal,
-  Plus,
-  ArrowUpCircle,
   SlidersHorizontal,
-  Trash2,
   Copy,
   Check,
   WifiOff,
@@ -32,25 +26,14 @@ import { formatPrice, getRenewalInfo } from '../utils/billing';
 
 interface ServerTableProps {
   items: ServerWithStats[];
-  onDeploy: (item: ServerWithStats) => void;
-  onDelete: (item: ServerWithStats) => void;
   onOpenTTY: (item: ServerWithStats) => void;
-  onToggleXray: (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => void;
-  onUpgradeAgent: (item: ServerWithStats) => void;
   onOpenDrawer: (item: ServerWithStats) => void;
-  /** serverID currently being torn down; its delete button shows a spinner. */
-  purgingId?: string | null;
 }
 
 export const ServerTable: React.FC<ServerTableProps> = ({
   items,
-  onDeploy,
-  onDelete,
   onOpenTTY,
-  onToggleXray,
-  onUpgradeAgent,
   onOpenDrawer,
-  purgingId,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -138,18 +121,13 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                       >
                         {netShort}
                       </span>
-                      <span className="text-2xs text-slate-400 dark:text-slate-500 font-mono font-normal shrink-0 flex items-center">
+                      <span
+                        className={`text-2xs font-mono font-normal shrink-0 ${
+                          canUpgrade ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-400 dark:text-slate-500'
+                        }`}
+                        title={canUpgrade ? `Agent 可更新至 v${APP_VERSION}` : `Agent v${stats?.agent_version || '未知'}`}
+                      >
                         v{stats?.agent_version || '--'}
-                        {canUpgrade && (
-                          <button
-                            type="button"
-                            onClick={() => onUpgradeAgent(item)}
-                            className="text-amber-500 dark:text-amber-400 hover:text-amber-600 dark:hover:text-amber-300 transition cursor-pointer ml-0.5"
-                            title={`发现新版本 Agent (可更新至 v${APP_VERSION})`}
-                          >
-                            <ArrowUpCircle size={10} />
-                          </button>
-                        )}
                       </span>
                     </div>
                   </td>
@@ -347,53 +325,15 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         <SquareTerminal size={14} className={isOnline ? "" : "text-slate-400 dark:text-slate-600"} />
                       </button>
 
-                      {/* xray 启停：无节点时为部署 */}
-                      {node ? (
-                        <button
-                          onClick={() =>
-                            onToggleXray(item, node.is_running ? 'stop' : 'start')
-                          }
-                          className={`p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer ${
-                            node.is_running
-                              ? 'text-amber-500 dark:text-amber-400 hover:text-amber-600 dark:hover:text-amber-300'
-                              : 'text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300'
-                          }`}
-                          title={node.is_running ? '停止服务' : '启动服务'}
-                        >
-                          {node.is_running ? <Pause size={14} /> : <Play size={14} />}
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => onDeploy(item)}
-                          className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                          title="部署 Xray 协议扩展"
-                        >
-                          <Plus size={14} />
-                        </button>
-                      )}
-
-                      {/* 扩展管理抽屉：日志 / 配置 / 分享 / 连通性测试 / IP 质量 / 端口检测 */}
+                      {/* 扩展管理抽屉：日志 / 配置 / 节点连通性 / IP 质量 */}
                       <button
                         onClick={() => onOpenDrawer(item)}
                         className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                        title="更多操作（日志、配置、连通性测试、IP 质量、升级 Agent）"
+                        title="更多操作（日志、配置、节点连通性、IP 质量、升级 Agent）"
                       >
                         <SlidersHorizontal size={14} />
                       </button>
 
-                      {/* 删除 */}
-                      <button
-                        onClick={() => onDelete(item)}
-                        disabled={purgingId === s.id}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                        title="卸载并删除主机"
-                      >
-                        {purgingId === s.id ? (
-                          <RotateCw size={13} className="animate-spin" />
-                        ) : (
-                          <Trash2 size={13} />
-                        )}
-                      </button>
                     </div>
                   </td>
                 </tr>

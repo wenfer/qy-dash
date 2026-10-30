@@ -16,20 +16,13 @@ import {
 } from '../utils/format';
 import { flagWithFallback } from '../utils/geo';
 import {
-  Edit2,
-  Trash2,
-  RotateCw,
   SquareTerminal,
-  Plus,
   Copy,
   Check,
   Cpu,
   HardDrive,
   Layers,
-  ArrowUpCircle,
   SlidersHorizontal,
-  FileText,
-  Zap,
   WifiOff,
   Clock,
   Store,
@@ -39,29 +32,14 @@ import { formatPrice, getRenewalInfo } from '../utils/billing';
 
 interface ServerCardProps {
   item: ServerWithStats;
-  onDeploy: (item: ServerWithStats) => void;
-  onEdit: (item: ServerWithStats) => void;
-  onDelete: (item: ServerWithStats) => void;
   onOpenTTY: (item: ServerWithStats) => void;
-  onUpgradeAgent: (item: ServerWithStats) => void;
-  onProbeXray?: (item: ServerWithStats) => void;
-  onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'deploy' | 'agent' | 'system') => void;
   onOpenDrawer: (item: ServerWithStats) => void;
-  /** serverID currently being torn down; its delete button shows a spinner. */
-  purgingId?: string | null;
 }
 
 export const ServerCard: React.FC<ServerCardProps> = ({
   item,
-  onDeploy,
-  onEdit,
-  onDelete,
   onOpenTTY,
-  onUpgradeAgent,
-  onProbeXray,
-  onOpenLogs,
   onOpenDrawer,
-  purgingId,
 }) => {
   const { server: s, stats, node } = item;
   const proxyNodes = item.nodes?.length ? item.nodes : node ? [node] : [];
@@ -154,36 +132,6 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             >
               {netTypeLabel}
             </span>
-            <div className="flex items-center space-x-0.5 ml-0.5 pl-1 border-l border-slate-200 dark:border-slate-800">
-              {canUpgrade && (
-                <button
-                  onClick={() => onUpgradeAgent(item)}
-                  className="p-1 text-amber-500 dark:text-amber-400 hover:text-amber-600 dark:hover:text-amber-300 rounded-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                  title={`发现新版本 Agent (当前: v${stats?.agent_version} ➔ 最新: v${APP_VERSION})`}
-                >
-                  <ArrowUpCircle size={11} />
-                </button>
-              )}
-              <button
-                onClick={() => onEdit(item)}
-                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                title="编辑主机"
-              >
-                <Edit2 size={11} />
-              </button>
-              <button
-                onClick={() => onDelete(item)}
-                disabled={purgingId === s.id}
-                className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                title="卸载并删除主机（清理 Xray、Agent 探针与 DNS 解析）"
-              >
-                {purgingId === s.id ? (
-                  <RotateCw size={11} className="animate-spin" />
-                ) : (
-                  <Trash2 size={11} />
-                )}
-              </button>
-            </div>
           </div>
         </div>
 
@@ -476,55 +424,30 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             <span>终端</span>
           </button>
 
-          {/* Logs Trigger */}
-          {onOpenLogs && (
-            <button
-              onClick={() => onOpenLogs(item, node ? 'xray' : 'deploy')}
-              className="px-1.5 py-1 text-xs rounded-md bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white border border-slate-300/90 dark:border-slate-750 hover:border-slate-400 dark:hover:border-slate-700 transition flex items-center space-x-1 cursor-pointer shrink-0 font-medium"
-              title="查看节点服务与部署日志"
-            >
-              <FileText size={12} className="text-sky-600 dark:text-sky-400" />
-              <span>日志</span>
-            </button>
-          )}
-
-          {/* Quick Xray status indicator */}
+          {/* Proxy status is informational; management actions live in the drawer. */}
           {node && (
-            <button
-              onClick={() => (node.core !== 'sing-box' && onProbeXray ? onProbeXray(item) : onOpenDrawer(item))}
-              className={`inline-flex items-center space-x-1 px-1.5 py-1 rounded-md text-2xs font-mono border transition cursor-pointer truncate shrink-0 ${
+            <div
+              className={`inline-flex items-center space-x-1 px-1.5 py-1 rounded-md text-2xs font-mono border truncate shrink-0 ${
                 isOnline && node.is_running
-                  ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-750 font-medium'
-                  : 'bg-slate-100 dark:bg-slate-850 text-slate-700 dark:text-slate-400 border-slate-300/80 dark:border-slate-750 hover:bg-slate-200 dark:hover:bg-slate-800 font-medium'
+                  ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 font-medium'
+                  : 'bg-slate-100 dark:bg-slate-850 text-slate-700 dark:text-slate-400 border-slate-300/80 dark:border-slate-750 font-medium'
               }`}
               title={
                 !isOnline
                   ? '服务器离线（代理核心不可达）'
                   : node.is_running
                   ? `${node.core === 'sing-box' ? 'sing-box' : 'Xray-core'} [${formatNodeName(s.country_code, s.name)}] 运行中`
-                  : `${node.core === 'sing-box' ? 'sing-box' : 'Xray-core'} 已停止 - 点击管理`
+                  : `${node.core === 'sing-box' ? 'sing-box' : 'Xray-core'} 已停止`
               }
             >
               <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isOnline && node.is_running ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-slate-400 dark:bg-slate-500'}`} />
               <span>{proxyNodes.map((n) => `${n.protocol === 'hysteria2' ? 'HY2/UDP' : 'VLESS/TCP'}:${n.listen_port}`).join(' · ')}</span>
-              <Zap size={10} className="text-sky-600 dark:text-sky-400 shrink-0" />
-            </button>
+            </div>
           )}
         </div>
 
         {/* Extensions Drawer Trigger */}
         <div className="flex items-center space-x-1.5 shrink-0 ml-1">
-          {!node && (
-            <button
-              onClick={() => onDeploy(item)}
-              className="px-2 py-1 text-xs rounded-md bg-sky-600 hover:bg-sky-500 text-white transition flex items-center space-x-1 cursor-pointer font-semibold shrink-0"
-              title="部署代理核心与协议"
-            >
-              <Plus size={12} />
-              <span>部署</span>
-            </button>
-          )}
-
           <button
             onClick={() => onOpenDrawer(item)}
             className="px-2.5 py-1 text-xs rounded-md bg-sky-50 dark:bg-sky-500/10 hover:bg-sky-100 dark:hover:bg-sky-500/20 text-sky-800 dark:text-sky-300 hover:text-sky-950 dark:hover:text-white border border-sky-300/90 dark:border-sky-500/30 transition flex items-center space-x-1 cursor-pointer font-semibold shrink-0"

@@ -121,7 +121,6 @@ type Server struct {
 	routeCache         sync.Map // serverID -> *model.ServerRouteTestResult
 	portChecker        *probe.PortChecker
 	lastUpgradeAttempt sync.Map // serverID -> time.Time
-	lastDeployLogs     sync.Map // serverID -> []string
 	lastAutoDiskClean  sync.Map // serverID -> time.Time
 }
 

@@ -285,7 +285,7 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleToggleXray = async (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => {
+  const handleToggleXray = async (item: ServerWithStats, action: 'start' | 'stop') => {
     try {
       const res = await apiFetch(`/api/v1/servers/${item.server.id}/xray/action`, {
         method: 'POST',
@@ -394,12 +394,6 @@ export const App: React.FC = () => {
                 检测到 <strong className="text-amber-600 dark:text-amber-400 font-bold">{expiringServers.length}</strong> 台 VPS 账单即将在 7 天内到期或已过期，请及时处理续费以避免服务中断。
               </span>
             </div>
-            <button
-              onClick={() => setStatusFilter(statusFilter === 'expiring' ? 'all' : 'expiring')}
-              className="px-3 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-800 dark:text-slate-200 border border-slate-300/80 dark:border-slate-700 rounded-lg font-medium text-xs transition shrink-0 cursor-pointer self-start sm:self-auto"
-            >
-              {statusFilter === 'expiring' ? '返回全部主机' : '查看待续费主机'}
-            </button>
           </div>
         )}
 
@@ -549,28 +543,16 @@ export const App: React.FC = () => {
               <ServerCard
                 key={item.server.id}
                 item={item}
-                onDeploy={modals.openDeployModal}
-                onEdit={modals.openServerModal}
-                onDelete={handleDelete}
                 onOpenTTY={modals.openTerminalModal}
-                onUpgradeAgent={handleUpgradeAgent}
-                onProbeXray={modals.openProbeModal}
-                onOpenLogs={modals.openLogModal}
                 onOpenDrawer={modals.openDrawer}
-                purgingId={purgingId}
               />
             ))}
           </div>
         ) : (
           <ServerTable
             items={filteredServers}
-            onDeploy={modals.openDeployModal}
-            onDelete={handleDelete}
             onOpenTTY={modals.openTerminalModal}
-            onToggleXray={handleToggleXray}
-            onUpgradeAgent={handleUpgradeAgent}
             onOpenDrawer={modals.openDrawer}
-            purgingId={purgingId}
           />
         )}
       </main>
@@ -591,6 +573,7 @@ export const App: React.FC = () => {
         onUninstallXray={handleUninstallXray}
         onUpgradeAgent={handleUpgradeAgent}
         onDeleteServer={handleDelete}
+        purgingId={purgingId}
       />
     </div>
   );

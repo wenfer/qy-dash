@@ -13,7 +13,6 @@ import {
   Server,
   Share2,
   Trash2,
-  Upload,
   X,
 } from 'lucide-react';
 import {
@@ -238,7 +237,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
             <div className="flex items-center space-x-3">
               <Share2 size={20} className="text-sky-500 dark:text-sky-400 shrink-0" />
               <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">订阅转换</h3>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">订阅转换</h3>
               </div>
             </div>
             <div className="flex items-center gap-1.5">
@@ -620,14 +619,6 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
               {activeTab === 'sources' && (
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => setActiveTab('nodes')}
-                    className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-                    title="切换至节点管理查看所有底层节点与延迟"
-                  >
-                    <Radio size={12} className="text-sky-600 dark:text-sky-400" />
-                    <span>查看全部节点</span>
-                  </button>
-                  <button
                     onClick={() => {
                       setEditingSource(null);
                       setSourceFormOpen(true);
@@ -643,16 +634,6 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => {
-                      setImportExportTab('import');
-                      setImportExportOpen(true);
-                    }}
-                    className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-                  >
-                    <Upload size={12} />
-                    <span>导入规则</span>
-                  </button>
-                  <button
-                    onClick={() => {
                       setEditingRule(null);
                       setRuleFormOpen(true);
                     }}
@@ -665,16 +646,6 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
               )}
               {activeTab === 'profiles' && (
                 <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      setImportExportTab('import');
-                      setImportExportOpen(true);
-                    }}
-                    className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-                  >
-                    <Upload size={12} />
-                    <span>导入规则</span>
-                  </button>
                   <button
                     onClick={() => {
                       setEditingProfile(null);
