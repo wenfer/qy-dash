@@ -80,12 +80,15 @@ export interface XrayNode {
   id: string;
   server_id: string;
   protocol: string;
+  core?: 'xray' | 'sing-box';
+  transport?: 'tcp' | 'udp-quic' | string;
   listen_port: number;
   uuid: string;
   flow: string;
   server_name: string;
   public_key: string;
   short_id: string;
+  tls_mode?: 'reality' | 'self_signed' | 'acme' | string;
   domain?: string;
   cf_record_id_v4?: string;
   cf_record_id_v6?: string;
@@ -99,6 +102,7 @@ export interface ServerWithStats {
   server: Server;
   stats?: ProbeStats;
   node?: XrayNode;
+  nodes?: XrayNode[];
 }
 
 export interface GlobalOverview {

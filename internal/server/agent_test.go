@@ -138,6 +138,118 @@ func TestAgentReportAndAutoRegister(t *testing.T) {
 	}
 }
 
+func TestAgentReportDoesNotPersistDockerBridgeAddress(t *testing.T) {
+	srv, serverRepo := setupAgentTestServer(t)
+	const nodeID = "docker-bridge-node"
+
+	// 首次心跳通常早于 Agent 的异步公网 IP 探测。Docker 端口转发下，
+	// 服务端看到的对端是网桥网关；它不是 VPS 地址，应暂时留空。
+	first := &model.AgentReport{
+		ClientID: nodeID,
+		Secret:   "test-agent-secret",
+		Name:     "Bridge Test",
+		Stats:    &model.ProbeStats{HostName: "bridge-test"},
+	}
+	if _, err := srv.processAgentReport(first, "172.19.0.1"); err != nil {
+		t.Fatalf("首次上报失败: %v", err)
+	}
+
+	stored, err := serverRepo.GetByID(nodeID)
+	if err != nil || stored == nil {
+		t.Fatalf("读取节点失败: %v", err)
+	}
+	if stored.Host != "" || stored.DetectedIPv4 != "" {
+		t.Fatalf("Docker 网桥地址不应入库: host=%q detected_ipv4=%q", stored.Host, stored.DetectedIPv4)
+	}
+
+	// 公网探测完成后的下一次心跳应自动补全正确地址。
+	second := &model.AgentReport{
+		ClientID: nodeID,
+		Secret:   "test-agent-secret",
+		Name:     "Bridge Test",
+		IPv4:     "8.8.8.8",
+		Stats:    &model.ProbeStats{HostName: "bridge-test"},
+	}
+	if _, err := srv.processAgentReport(second, "172.19.0.1"); err != nil {
+		t.Fatalf("第二次上报失败: %v", err)
+	}
+
+	stored, err = serverRepo.GetByID(nodeID)
+	if err != nil || stored == nil {
+		t.Fatalf("读取节点失败: %v", err)
+	}
+	if stored.Host != "8.8.8.8" || stored.DetectedIPv4 != "8.8.8.8" {
+		t.Fatalf("应采用 Agent 自报公网 IP: host=%q detected_ipv4=%q", stored.Host, stored.DetectedIPv4)
+	}
+	if stored.NetworkType != model.NetworkTypeIPv4Only {
+		t.Fatalf("公网探测完成后应推断为 IPv4-only，实际为 %q", stored.NetworkType)
+	}
+}
+
+func TestAgentHeartbeatRepairsPersistedDockerBridgeAddress(t *testing.T) {
+	srv, serverRepo := setupAgentTestServer(t)
+	const nodeID = "polluted-bridge-node"
+
+	if err := serverRepo.Create(&model.Server{
+		ID:           nodeID,
+		Name:         "Polluted Node",
+		Host:         "172.19.0.1",
+		SSHPort:      22,
+		AuthType:     model.AuthTypeAgent,
+		SSHUser:      "root",
+		NetworkType:  model.NetworkTypeDualStack,
+		DetectedIPv4: "172.19.0.1",
+		Status:       model.ServerStatusOnline,
+	}); err != nil {
+		t.Fatalf("预置脏节点失败: %v", err)
+	}
+
+	report := &model.AgentReport{
+		ClientID: nodeID,
+		Secret:   "test-agent-secret",
+		Name:     "Polluted Node",
+		IPv4:     "1.1.1.1",
+		Stats:    &model.ProbeStats{HostName: "polluted-node"},
+	}
+	if _, err := srv.processAgentReport(report, "172.19.0.1"); err != nil {
+		t.Fatalf("修复心跳失败: %v", err)
+	}
+
+	stored, err := serverRepo.GetByID(nodeID)
+	if err != nil || stored == nil {
+		t.Fatalf("读取节点失败: %v", err)
+	}
+	if stored.Host != "1.1.1.1" || stored.DetectedIPv4 != "1.1.1.1" {
+		t.Fatalf("存量 Docker 网桥地址未被纠正: host=%q detected_ipv4=%q", stored.Host, stored.DetectedIPv4)
+	}
+}
+
+func TestNormalizeAgentIPRejectsNonPublicAddresses(t *testing.T) {
+	tests := []struct {
+		raw      string
+		wantIPv4 bool
+		want     string
+	}{
+		{"8.8.8.8", true, "8.8.8.8"},
+		{"2001:4860:4860::8888", false, "2001:4860:4860::8888"},
+		{"172.19.0.1", true, ""},
+		{"10.0.0.1", true, ""},
+		{"192.168.1.1", true, ""},
+		{"100.64.0.1", true, ""},
+		{"127.0.0.1", true, ""},
+		{"169.254.1.1", true, ""},
+		{"fd00::1", false, ""},
+		{"fe80::1", false, ""},
+		{"not-an-ip", true, ""},
+		{"8.8.8.8", false, ""},
+	}
+	for _, tt := range tests {
+		if got := normalizeAgentIP(tt.raw, tt.wantIPv4); got != tt.want {
+			t.Errorf("normalizeAgentIP(%q, %v) = %q, want %q", tt.raw, tt.wantIPv4, got, tt.want)
+		}
+	}
+}
+
 func TestAgentHubPassiveTerminal(t *testing.T) {
 	srv, _ := setupAgentTestServer(t)
 

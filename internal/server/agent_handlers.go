@@ -38,6 +38,28 @@ func (s *Server) getAgentSecret() string {
 // 区分开：前者应回 401，后者才是 400。
 var ErrAgentAuthFailed = errors.New("Agent 密钥验证失败")
 
+// normalizeAgentIP 只接受可作为公网节点地址使用的 IP，并返回标准文本形式。
+// net.IP.IsGlobalUnicast 会把 RFC1918 私网也判为 true，因此必须额外排除
+// IsPrivate；100.64.0.0/10 是运营商级 NAT 地址，也不能作为公网连接目标。
+func normalizeAgentIP(raw string, wantIPv4 bool) string {
+	ip := net.ParseIP(strings.TrimSpace(raw))
+	if ip == nil || !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+		return ""
+	}
+	isIPv4 := ip.To4() != nil
+	if isIPv4 != wantIPv4 {
+		return ""
+	}
+	if isIPv4 {
+		v4 := ip.To4()
+		if v4[0] == 100 && v4[1]&0xc0 == 0x40 { // 100.64.0.0/10
+			return ""
+		}
+		return v4.String()
+	}
+	return ip.String()
+}
+
 // verifyAgentSecret 校验 Agent 携带的密钥是否有效。
 //
 // 两个可接受来源：
@@ -83,6 +105,17 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		return nil, ErrAgentAuthFailed
 	}
 
+	// Agent 自报的公网地址才是节点身份的权威来源。面板运行在 Docker 中时，
+	// HTTP 对端经常是 172.16.0.0/12 内的网桥网关；它只描述连接经过哪里，
+	// 不是 VPS 地址，绝不能写进 Host / DetectedIP。
+	rawRemoteIP := strings.TrimSpace(remoteIP)
+	report.IPv4 = normalizeAgentIP(report.IPv4, true)
+	report.IPv6 = normalizeAgentIP(report.IPv6, false)
+	remoteIP = ""
+	if peerIP := net.ParseIP(rawRemoteIP); peerIP != nil {
+		remoteIP = normalizeAgentIP(rawRemoteIP, peerIP.To4() != nil)
+	}
+
 	// 1. Check if the server is already a registered node in the database
 	srv, err := s.serverRepo.GetByID(report.ClientID)
 	if err != nil {
@@ -101,14 +134,24 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 			nodeName = "Node-" + report.ClientID[:8]
 		}
 
+		host := report.IPv4
+		if host == "" {
+			host = report.IPv6
+		}
+		if host == "" {
+			host = remoteIP
+		}
+
 		srv = &model.Server{
-			ID:          report.ClientID,
-			Name:        nodeName,
-			Host:        remoteIP,
-			SSHPort:     22,
-			AuthType:    model.AuthTypeAgent,
-			SSHUser:     "root",
-			NetworkType: model.NetworkTypeDualStack,
+			ID:       report.ClientID,
+			Name:     nodeName,
+			Host:     host,
+			SSHPort:  22,
+			AuthType: model.AuthTypeAgent,
+			SSHUser:  "root",
+			// 首个心跳可能早于异步公网 IP 探测。此时先留空，后续心跳
+			// 再按真实地址推断，不能把“尚未探测”误判为双栈。
+			NetworkType: "",
 			Status:      model.ServerStatusOnline,
 		}
 
@@ -148,6 +191,23 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		if report.Name != "" && srv.Name != report.Name {
 			srv.Name = report.Name
 			changed = true
+		}
+
+		// 清理由旧版本写入的 Docker 网桥地址。只清理与本次私网 TCP 对端
+		// 完全相同的值，避免误删用户有意配置的内网管理地址。
+		if remoteIP == "" && rawRemoteIP != "" {
+			if strings.TrimSpace(srv.Host) == rawRemoteIP {
+				srv.Host = ""
+				changed = true
+			}
+			if strings.TrimSpace(srv.DetectedIPv4) == rawRemoteIP {
+				srv.DetectedIPv4 = ""
+				changed = true
+			}
+			if strings.TrimSpace(srv.DetectedIPv6) == rawRemoteIP {
+				srv.DetectedIPv6 = ""
+				changed = true
+			}
 		}
 
 		if srv.NetworkType == model.NetworkTypeIPv6Only {
@@ -192,10 +252,6 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 			}
 		} else {
 			// Dual-stack 或未定类型：允许上报双栈
-			if remoteIP != "" && srv.Host != remoteIP {
-				srv.Host = remoteIP
-				changed = true
-			}
 			if report.IPv4 != "" && srv.DetectedIPv4 != report.IPv4 {
 				srv.DetectedIPv4 = report.IPv4
 				changed = true
@@ -221,6 +277,26 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 					srv.DetectedIPv6 = srv.Host
 					changed = true
 				}
+			}
+
+			// 优先使用 Agent 在 VPS 本机探测到的公网地址。只有旧版 Agent
+			// 未上报地址时，才回退到已确认可公网路由的连接来源。
+			preferredHost := report.IPv4
+			if preferredHost == "" {
+				preferredHost = report.IPv6
+			}
+			if preferredHost == "" {
+				preferredHost = remoteIP
+			}
+			if preferredHost == "" {
+				preferredHost = srv.DetectedIPv4
+			}
+			if preferredHost == "" {
+				preferredHost = srv.DetectedIPv6
+			}
+			if preferredHost != "" && srv.Host != preferredHost {
+				srv.Host = preferredHost
+				changed = true
 			}
 		}
 

@@ -257,7 +257,7 @@ export const App: React.FC = () => {
     const confirmed = window.confirm(
       `确定要删除主机 [${item.server.name}] 吗？\n\n` +
         `此操作将执行「双端卸载」：\n` +
-        `  1. 远程停止并清除 Xray 服务${hasNode ? '' : '（该主机未部署 Xray，将跳过）'}\n` +
+        `  1. 远程停止并清除代理核心服务${hasNode ? '' : '（该主机未部署代理核心，将跳过）'}\n` +
         `  2. 远程停止并清除 qy-agent 探针\n` +
         `  3. 删除 Cloudflare 上关联的 DNS 解析记录\n` +
         `  4. 清除控制台内的主机与节点记录\n\n` +
@@ -298,14 +298,14 @@ export const App: React.FC = () => {
       }
       fetchAllData();
     } catch (err: any) {
-      alert(`Xray 服务操作 [${action}] 失败: ${err.message}`);
+      alert(`代理核心服务操作 [${action}] 失败: ${err.message}`);
     }
   };
 
   const handleUninstallXray = async (item: ServerWithStats) => {
     if (
       !confirm(
-        `确定要彻底卸载主机 [${item.server.name}] 上的 Xray 扩展服务吗？\n\n此操作将远程停止并清除 Xray 服务、删除配置文件，并同步清理关联的 Cloudflare DNS 解析。主机将恢复为纯探针监控状态。`
+        `确定要彻底卸载主机 [${item.server.name}] 上的代理核心服务吗？\n\n此操作将远程停止并清除代理核心、删除配置文件，并同步清理关联的 Cloudflare DNS 解析。主机将恢复为纯探针监控状态。`
       )
     ) {
       return;
@@ -320,7 +320,7 @@ export const App: React.FC = () => {
       }
       fetchAllData();
     } catch (err: any) {
-      alert(`卸载 Xray 扩展失败: ${err.message}`);
+      alert(`卸载代理核心失败: ${err.message}`);
     }
   };
 
@@ -416,13 +416,7 @@ export const App: React.FC = () => {
               }`}
             >
               <span>全部主机</span>
-              <span className={`text-2xs px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
-                statusFilter === 'all'
-                  ? 'bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
-                  : 'bg-slate-200/80 dark:bg-slate-950/80 text-slate-700 dark:text-slate-400'
-              }`}>
-                {servers.length}
-              </span>
+              <span className="tabular-nums text-slate-500 dark:text-slate-400">{servers.length}</span>
             </button>
 
             <button
@@ -435,13 +429,7 @@ export const App: React.FC = () => {
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               <span>在线</span>
-              <span className={`text-2xs px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
-                statusFilter === 'online'
-                  ? 'bg-slate-100 dark:bg-slate-950 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-800'
-                  : 'bg-slate-200/80 dark:bg-slate-950/80 text-emerald-700 dark:text-emerald-400'
-              }`}>
-                {onlineCount}
-              </span>
+              <span className="tabular-nums text-slate-500 dark:text-slate-400">{onlineCount}</span>
             </button>
 
             {offlineCount > 0 && (
@@ -455,13 +443,7 @@ export const App: React.FC = () => {
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                 <span>离线</span>
-                <span className={`text-2xs px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
-                  statusFilter === 'offline'
-                    ? 'bg-slate-100 dark:bg-slate-950 text-rose-700 dark:text-rose-400 border border-slate-200 dark:border-slate-800'
-                    : 'bg-slate-200/80 dark:bg-slate-950/80 text-rose-700 dark:text-rose-400'
-                }`}>
-                  {offlineCount}
-                </span>
+                <span className="tabular-nums text-slate-500 dark:text-slate-400">{offlineCount}</span>
               </button>
             )}
 
@@ -474,14 +456,8 @@ export const App: React.FC = () => {
               }`}
             >
               <ShieldCheck size={12} className="text-sky-600 dark:text-sky-400" />
-              <span>Xray 节点</span>
-              <span className={`text-2xs px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
-                statusFilter === 'xray'
-                  ? 'bg-slate-100 dark:bg-slate-950 text-sky-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
-                  : 'bg-slate-200/80 dark:bg-slate-950/80 text-sky-700 dark:text-slate-400'
-              }`}>
-                {xrayCount}
-              </span>
+              <span>代理节点</span>
+              <span className="tabular-nums text-slate-500 dark:text-slate-400">{xrayCount}</span>
             </button>
 
             {expiringServers.length > 0 && (
@@ -495,13 +471,7 @@ export const App: React.FC = () => {
               >
                 <AlertTriangle size={12} className="text-amber-500" />
                 <span>待续费提醒</span>
-                <span className={`text-2xs px-1.5 py-0.5 rounded-md tabular-nums font-semibold ${
-                  statusFilter === 'expiring'
-                    ? 'bg-slate-100 dark:bg-slate-950 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-800'
-                    : 'bg-slate-200/80 dark:bg-slate-950/80 text-amber-700 dark:text-amber-400'
-                }`}>
-                  {expiringServers.length}
-                </span>
+                <span className="tabular-nums text-slate-500 dark:text-slate-400">{expiringServers.length}</span>
               </button>
             )}
           </div>
@@ -513,6 +483,7 @@ export const App: React.FC = () => {
             </div>
             <input
               type="text"
+              aria-label="搜索主机"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="搜索别名、IP 或系统..."
@@ -520,6 +491,8 @@ export const App: React.FC = () => {
             />
             {searchQuery && (
               <button
+                type="button"
+                aria-label="清空主机搜索"
                 onClick={() => setSearchQuery('')}
                 className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
               >

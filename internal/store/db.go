@@ -95,12 +95,16 @@ func migrateSchema(db *sql.DB) error {
 		id TEXT PRIMARY KEY,
 		server_id TEXT NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
 		protocol TEXT NOT NULL DEFAULT 'vless_reality',
+		core TEXT NOT NULL DEFAULT 'xray',
+		transport TEXT NOT NULL DEFAULT 'tcp',
 		listen_port INTEGER NOT NULL,
 		uuid TEXT NOT NULL,
 		flow TEXT DEFAULT 'xtls-rprx-vision',
 		server_name TEXT NOT NULL,
 		public_key TEXT NOT NULL,
 		private_key_encrypted BLOB NOT NULL,
+		credential_encrypted BLOB,
+		tls_mode TEXT NOT NULL DEFAULT 'reality',
 		short_id TEXT NOT NULL,
 		domain TEXT,
 		cf_record_id_v4 TEXT,
@@ -242,7 +246,36 @@ func migrateSchema(db *sql.DB) error {
 	if err := migrateBillingSchema(db); err != nil {
 		return err
 	}
+	if err := migrateProxyNodeSchema(db); err != nil {
+		return err
+	}
 	return migrateNodeCountryPrefix(db)
+}
+
+var proxyNodeColumns = []struct{ name, ddl string }{
+	{"core", "ALTER TABLE xray_nodes ADD COLUMN core TEXT NOT NULL DEFAULT 'xray'"},
+	{"transport", "ALTER TABLE xray_nodes ADD COLUMN transport TEXT NOT NULL DEFAULT 'tcp'"},
+	{"credential_encrypted", "ALTER TABLE xray_nodes ADD COLUMN credential_encrypted BLOB"},
+	{"tls_mode", "ALTER TABLE xray_nodes ADD COLUMN tls_mode TEXT NOT NULL DEFAULT 'reality'"},
+}
+
+// migrateProxyNodeSchema 将历史上的单 Xray 节点表平滑扩展为多核心、多协议节点表。
+// 表名暂不重命名，避免破坏存量订阅与第三方只读集成。
+func migrateProxyNodeSchema(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("开启代理节点字段迁移事务失败: %w", err)
+	}
+	defer tx.Rollback()
+	for _, col := range proxyNodeColumns {
+		if hasColumn(tx, "xray_nodes", col.name) {
+			continue
+		}
+		if _, err := tx.Exec(col.ddl); err != nil {
+			return fmt.Errorf("迁移 xray_nodes.%s 失败: %w", col.name, err)
+		}
+	}
+	return tx.Commit()
 }
 
 // migrateNodeCountryPrefix 自动扫描存量 xray_nodes 记录，

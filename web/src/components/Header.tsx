@@ -102,7 +102,7 @@ export const Header: React.FC<HeaderProps> = ({
           {onOpenPortCheck && (
             <button
               onClick={onOpenPortCheck}
-              className="px-3 py-1.5 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-750 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition flex items-center space-x-1.5 cursor-pointer"
+              className="hidden sm:flex px-3 py-1.5 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-750 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition items-center space-x-1.5 cursor-pointer"
               title="端口连通性检查 (TCPing)"
             >
               <Network size={14} className="text-sky-600 dark:text-sky-400" />
@@ -114,7 +114,7 @@ export const Header: React.FC<HeaderProps> = ({
           {onOpenSubscription && (
             <button
               onClick={onOpenSubscription}
-              className="px-3 py-1.5 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-750 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition flex items-center space-x-1.5 cursor-pointer"
+              className="hidden sm:flex px-3 py-1.5 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-750 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition items-center space-x-1.5 cursor-pointer"
               title="订阅转换：合并多来源节点生成订阅链接"
             >
               <Share2 size={14} className="text-sky-600 dark:text-sky-400" />
@@ -125,7 +125,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Cloudflare Integration */}
           <button
             onClick={onOpenCloudflare}
-            className="px-3 py-1.5 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-750 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition flex items-center space-x-1.5 cursor-pointer"
+            className="hidden sm:flex px-3 py-1.5 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-750 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition items-center space-x-1.5 cursor-pointer"
             title="Cloudflare DNS 自动化配置"
           >
             <Settings size={14} className="text-slate-600 dark:text-slate-400" />

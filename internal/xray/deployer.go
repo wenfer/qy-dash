@@ -272,6 +272,8 @@ fi
 
 # 识别系统守护类型 (Systemd vs OpenRC)
 if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+	 systemctl stop sing-box >/dev/null 2>&1 || true
+	 systemctl disable sing-box >/dev/null 2>&1 || true
     mkdir -p /etc/systemd/system
     cat << 'EOF' > /etc/systemd/system/xray.service
 [Unit]
@@ -299,6 +301,7 @@ EOF
     systemctl restart xray
 
 elif [ -f /sbin/openrc-run ] || command -v rc-service >/dev/null 2>&1; then
+	 rc-service sing-box stop >/dev/null 2>&1 || true
     mkdir -p /etc/init.d /var/log
     if [ -x /sbin/supervise-daemon ] || command -v supervise-daemon >/dev/null 2>&1; then
         cat << 'EOF' > /etc/init.d/xray
@@ -342,6 +345,7 @@ EOF
 
 else
     mkdir -p /var/log
+	pkill -x sing-box >/dev/null 2>&1 || true
     pkill -x xray >/dev/null 2>&1 || true
     nohup /usr/local/bin/xray run -config /usr/local/etc/xray/config.json >/var/log/xray.log 2>&1 &
 fi

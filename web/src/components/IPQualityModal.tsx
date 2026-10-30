@@ -585,20 +585,20 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   <ServerIcon size={14} className="text-sky-500 dark:text-sky-400" />
                   <span>IP 属性与地理归属</span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                  <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-md border border-slate-200 dark:border-slate-800/60 min-w-0">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-2 text-xs border-y border-slate-200 dark:border-slate-800 py-2">
+                  <div className="min-w-0">
                     <span className="text-slate-500 dark:text-slate-400 block text-xs">公网出口 IP</span>
                     <span className="font-mono text-slate-800 dark:text-slate-100 font-medium select-all break-all block" title={result.public_ip}>
                       {result.public_ip || '未知'}
                     </span>
                   </div>
-                  <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-md border border-slate-200 dark:border-slate-800/60 min-w-0">
+                  <div className="min-w-0">
                     <span className="text-slate-500 dark:text-slate-400 block text-xs">IP 类型</span>
                     <span className="text-slate-800 dark:text-slate-100 font-medium truncate block" title={result.ip_type || '标准网络'}>
                       {result.ip_type || '标准网络'}
                     </span>
                   </div>
-                  <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-md border border-slate-200 dark:border-slate-800/60 min-w-0">
+                  <div className="min-w-0">
                     <span className="text-slate-500 dark:text-slate-400 block text-xs">归属地</span>
                     <span className="text-slate-800 dark:text-slate-100 font-medium truncate block" title={[result.country, result.city].filter(Boolean).join(' · ') || '未知'}>
                       {/* 此处已有国名文本，国旗对读屏是冗余信息，故 aria-hidden */}
@@ -608,19 +608,19 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                       {[result.country, result.city].filter(Boolean).join(' · ') || '未知'}
                     </span>
                   </div>
-                  <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-md border border-slate-200 dark:border-slate-800/60 min-w-0">
+                  <div className="min-w-0">
                     <span className="text-slate-500 dark:text-slate-400 block text-xs">运营商 / ISP</span>
                     <span className="text-slate-800 dark:text-slate-100 font-medium truncate block" title={result.isp}>
                       {result.isp || '未知'}
                     </span>
                   </div>
-                  <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-md border border-slate-200 dark:border-slate-800/60 min-w-0">
+                  <div className="min-w-0">
                     <span className="text-slate-500 dark:text-slate-400 block text-xs">自治域 ASN</span>
                     <span className="font-mono text-slate-800 dark:text-slate-100 font-medium truncate block" title={result.asn}>
                       {result.asn || '未知'}
                     </span>
                   </div>
-                  <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-md border border-slate-200 dark:border-slate-800/60 min-w-0">
+                  <div className="min-w-0">
                     <span className="text-slate-500 dark:text-slate-400 block text-xs">Cloudflare 节点 / WARP</span>
                     <span className="font-mono text-slate-800 dark:text-slate-100 font-medium truncate block" title={`${result.cf_colo || 'None'} / ${result.cf_warp || 'off'}`}>
                       {result.cf_colo || 'None'} / {result.cf_warp || 'off'}

@@ -1,0 +1,81 @@
+package singbox
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// Set SING_BOX_BINARY to validate the generated schema with the real core.
+// CI without a downloaded core still runs the structural JSON tests above.
+func TestGeneratedConfigAcceptedBySingBox(t *testing.T) {
+	binary := os.Getenv("SING_BOX_BINARY")
+	if binary == "" {
+		t.Skip("SING_BOX_BINARY 未设置")
+	}
+	keyOutput, err := exec.Command(binary, "generate", "reality-keypair").CombinedOutput()
+	if err != nil {
+		t.Fatalf("生成 Reality 密钥失败: %v: %s", err, keyOutput)
+	}
+	match := regexp.MustCompile(`PrivateKey:\s*(\S+)`).FindStringSubmatch(string(keyOutput))
+	if len(match) != 2 {
+		t.Fatalf("无法解析 Reality 私钥: %s", keyOutput)
+	}
+	dir := t.TempDir()
+	cert, key := filepath.Join(dir, "tls.crt"), filepath.Join(dir, "tls.key")
+	certOutput, err := exec.Command("openssl", "req", "-x509", "-nodes", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-keyout", key, "-out", cert, "-days", "1", "-subj", "/CN=node.example.com", "-addext", "subjectAltName=DNS:node.example.com").CombinedOutput()
+	if err != nil {
+		t.Fatalf("生成测试证书失败: %v: %s", err, certOutput)
+	}
+	cfg, err := GenerateConfig(ConfigOptions{
+		Reality:  &RealityInboundOptions{Port: 24443, UUID: "7a15bca8-b647-4b4c-a761-bfdbfbc0710a", ServerName: "www.apple.com", PrivateKey: match[1], ShortID: "1234abcd"},
+		Hysteria: &Hysteria2InboundOptions{Port: 34443, Password: "strong-password", ServerName: "node.example.com", CertificatePath: cert, KeyPath: key},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	configPath := filepath.Join(dir, "config.json")
+	if err := os.WriteFile(configPath, []byte(cfg), 0600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(binary, "check", "-c", configPath).CombinedOutput()
+	if err != nil {
+		t.Fatalf("sing-box 拒绝生成的配置: %v\n%s\n%s", err, out, cfg)
+	}
+}
+
+func TestGenerateDualProtocolConfig(t *testing.T) {
+	cfg, err := GenerateConfig(ConfigOptions{
+		Reality:  &RealityInboundOptions{Port: 24443, UUID: "7a15bca8-b647-4b4c-a761-bfdbfbc0710a", Flow: "xtls-rprx-vision", ServerName: "www.apple.com", PrivateKey: "private-key", ShortID: "1234abcd"},
+		Hysteria: &Hysteria2InboundOptions{Port: 34443, Password: "strong-password", ServerName: "node.example.com", CertificatePath: "/etc/sing-box/tls.crt", KeyPath: "/etc/sing-box/tls.key"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal([]byte(cfg), &decoded); err != nil {
+		t.Fatalf("配置不是合法 JSON: %v", err)
+	}
+	inbounds := decoded["inbounds"].([]any)
+	if len(inbounds) != 2 {
+		t.Fatalf("期望两个入站，实际 %d", len(inbounds))
+	}
+	if !strings.Contains(cfg, `"type": "vless"`) || !strings.Contains(cfg, `"type": "hysteria2"`) {
+		t.Fatalf("双协议配置缺失入站: %s", cfg)
+	}
+}
+
+func TestShareLinksCarryProtocolNames(t *testing.T) {
+	vless := BuildRealityShareLink(RealityLinkOptions{UUID: "u", Host: "2001:4860::1", Port: 443, PublicKey: "p", ShortID: "s", ServerName: "www.apple.com", NodeName: "JP-Node [VLESS-REALITY]"})
+	hy2 := BuildHysteria2ShareLink(Hysteria2LinkOptions{Password: "p@ss", Host: "node.example.com", Port: 8443, ServerName: "node.example.com", NodeName: "JP-Node [HYSTERIA2]", Insecure: true})
+	if !strings.Contains(vless, "security=reality") || !strings.Contains(vless, "[2001:4860::1]:443") {
+		t.Fatalf("Reality 分享链接错误: %s", vless)
+	}
+	if !strings.Contains(hy2, "insecure=1") || !strings.Contains(hy2, "HYSTERIA2") {
+		t.Fatalf("Hysteria2 分享链接错误: %s", hy2)
+	}
+}

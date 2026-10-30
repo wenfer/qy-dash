@@ -14,17 +14,17 @@ type BroadcastListener chan *model.ServerWithStats
 
 // Manager periodically probes all servers and maintains in-memory real-time metrics
 type Manager struct {
-	mu         sync.RWMutex
-	collector  *Collector
-	serverRepo *store.ServerRepository
-	nodeRepo   *store.NodeRepository
-	crypto     *config.CryptoService
+	mu              sync.RWMutex
+	collector       *Collector
+	serverRepo      *store.ServerRepository
+	nodeRepo        *store.NodeRepository
+	crypto          *config.CryptoService
 	interval        time.Duration
 	statsMap        map[string]*model.ProbeStats // serverID -> ProbeStats
-	lastReportedMap map[string]time.Time        // serverID -> LastReportedAt（纯内存维护，避免高频写入 SQLite）
+	lastReportedMap map[string]time.Time         // serverID -> LastReportedAt（纯内存维护，避免高频写入 SQLite）
 	listeners       map[BroadcastListener]struct{}
-	listenerMu sync.RWMutex
-	stopChan   chan struct{}
+	listenerMu      sync.RWMutex
+	stopChan        chan struct{}
 }
 
 func NewManager(
@@ -37,11 +37,11 @@ func NewManager(
 		interval = 3 * time.Second
 	}
 	return &Manager{
-		collector:  NewCollector(),
-		serverRepo: serverRepo,
-		nodeRepo:   nodeRepo,
-		crypto:     crypto,
-		interval:   interval,
+		collector:       NewCollector(),
+		serverRepo:      serverRepo,
+		nodeRepo:        nodeRepo,
+		crypto:          crypto,
+		interval:        interval,
 		statsMap:        make(map[string]*model.ProbeStats),
 		lastReportedMap: make(map[string]time.Time),
 		listeners:       make(map[BroadcastListener]struct{}),
@@ -304,7 +304,7 @@ func (m *Manager) GetAllServersWithStats() ([]*model.ServerWithStats, error) {
 	// 空列表必须是 [] 而非 null：前端拿到 null 后遍历即崩
 	result := []*model.ServerWithStats{}
 	// 一次性取出全部节点，避免对每个 server 各查一次（N+1）
-	nodesByServer, err := m.nodeRepo.NodesByServerID()
+	nodesByServer, err := m.nodeRepo.NodeListsByServerID()
 	if err != nil {
 		return nil, err
 	}
@@ -332,10 +332,16 @@ func (m *Manager) GetAllServersWithStats() ([]*model.ServerWithStats, error) {
 				s.PingLatencyMs = -1
 			}
 		}
+		nodes := nodesByServer[s.ID]
+		var primary *model.XrayNode
+		if len(nodes) > 0 {
+			primary = nodes[0]
+		}
 		result = append(result, &model.ServerWithStats{
 			Server: *s,
 			Stats:  stats,
-			Node:   nodesByServer[s.ID],
+			Node:   primary,
+			Nodes:  nodes,
 		})
 	}
 	return result, nil
@@ -383,9 +389,9 @@ func (m *Manager) GetGlobalOverview() (*model.GlobalOverview, error) {
 				overview.TotalRecv += item.Stats.NetTotalRecv
 			}
 		}
-		if item.Node != nil {
+		for _, node := range item.Nodes {
 			overview.TotalXrayNodes++
-			if isOnline && item.Node.IsRunning {
+			if isOnline && node.IsRunning {
 				overview.ActiveXrayNodes++
 			}
 		}

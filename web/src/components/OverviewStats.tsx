@@ -18,12 +18,12 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 mb-6">
       {/* 1. Host Health Overview */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-lg p-4 transition shadow-xs hover:shadow-sm flex flex-col justify-between group">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between">
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-semibold text-slate-750 dark:text-slate-300">
             主机集群状态
           </span>
-          <Server size={16} className="text-slate-500 group-hover:text-sky-600 dark:text-slate-400 dark:group-hover:text-sky-400 transition-colors" />
+          <Server size={16} className="text-slate-500 dark:text-slate-400" />
         </div>
         <div className="mt-1">
           <div className="flex items-baseline space-x-2">
@@ -47,17 +47,17 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
       </div>
 
       {/* 2. Bandwidth Rates */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-lg p-4 transition shadow-xs hover:shadow-sm flex flex-col justify-between group">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between">
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-semibold text-slate-750 dark:text-slate-300">
             实时总带宽吞吐
           </span>
-          <Activity size={16} className="text-slate-500 group-hover:text-sky-600 dark:text-slate-400 dark:group-hover:text-sky-400 transition-colors" />
+          <Activity size={16} className="text-slate-500 dark:text-slate-400" />
         </div>
         <div className="grid grid-cols-2 gap-3 mt-1">
           <div>
             <div className="text-2xs text-slate-500 dark:text-slate-400 font-medium flex items-center space-x-1 mb-0.5">
-              <ArrowUp size={11} className="text-emerald-600 dark:text-emerald-400" />
+              <ArrowUp size={11} className="text-slate-500 dark:text-slate-400" />
               <span>上传</span>
             </div>
             <div className="text-sm font-mono font-bold text-slate-900 dark:text-white truncate tabular-nums">
@@ -66,7 +66,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
           </div>
           <div>
             <div className="text-2xs text-slate-500 dark:text-slate-400 font-medium flex items-center space-x-1 mb-0.5">
-              <ArrowDown size={11} className="text-sky-600 dark:text-sky-400" />
+              <ArrowDown size={11} className="text-slate-500 dark:text-slate-400" />
               <span>下载</span>
             </div>
             <div className="text-sm font-mono font-bold text-slate-900 dark:text-white truncate tabular-nums">
@@ -77,12 +77,12 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
       </div>
 
       {/* 3. Cumulative Traffic */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-lg p-4 transition shadow-xs hover:shadow-sm flex flex-col justify-between group">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between">
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-semibold text-slate-750 dark:text-slate-300">
             历史累计流量
           </span>
-          <Zap size={16} className="text-slate-500 group-hover:text-sky-600 dark:text-slate-400 dark:group-hover:text-sky-400 transition-colors" />
+          <Zap size={16} className="text-slate-500 dark:text-slate-400" />
         </div>
         <div className="mt-1 space-y-1.5">
           <div className="flex justify-between items-center text-xs">
@@ -105,12 +105,12 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
       </div>
 
       {/* 4. Protocol Service Overview */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90 rounded-lg p-4 transition shadow-xs hover:shadow-sm flex flex-col justify-between group">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between">
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-semibold text-slate-750 dark:text-slate-300">
-            Xray 扩展服务
+            代理核心服务
           </span>
-          <ShieldCheck size={16} className="text-slate-500 group-hover:text-sky-600 dark:text-slate-400 dark:group-hover:text-sky-400 transition-colors" />
+          <ShieldCheck size={16} className="text-slate-500 dark:text-slate-400" />
         </div>
         <div className="mt-1">
           {totalNodes > 0 ? (

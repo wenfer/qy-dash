@@ -74,13 +74,14 @@ export const ServerTable: React.FC<ServerTableProps> = ({
               <th className="py-2.5 px-3">CPU</th>
               <th className="py-2.5 px-3">内存</th>
               <th className="py-2.5 px-3">带宽 ↑/↓</th>
-              <th className="py-2.5 px-3">xray</th>
+              <th className="py-2.5 px-3">代理核心</th>
               <th className="py-2.5 px-3 text-right">操作</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/50">
             {items.map((item) => {
               const { server: s, stats, node } = item;
+              const proxyNodes = item.nodes?.length ? item.nodes : node ? [node] : [];
               const isOnline = isServerOnline(s, stats);
               const lastReport = getLastReportInfo(s, stats);
               const latencyBadge = getLatencyBadge(stats?.ping_latency_ms ?? -1, isOnline);
@@ -313,7 +314,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     {node ? (
                       <div
                         className="flex items-center gap-1.5 whitespace-nowrap"
-                        title={`Xray 节点: ${formatNodeName(s.country_code, s.name)} (端口 :${node.listen_port})`}
+                        title={`${node.core === 'sing-box' ? 'sing-box' : 'Xray-core'}: ${formatNodeName(s.country_code, s.name)}`}
                       >
                         <span
                           className={`w-1.5 h-1.5 rounded-full shrink-0 ${
@@ -327,9 +328,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         >
                           {!isOnline ? 'offline' : node.is_running ? 'running' : 'stopped'}
                         </span>
-                        <span className="text-2xs font-mono text-slate-400 dark:text-slate-500">
-                          :{node.listen_port}
-                        </span>
+                        <span className="text-2xs font-mono text-slate-400 dark:text-slate-500">{proxyNodes.map((n) => `${n.protocol === 'hysteria2' ? 'HY2/U' : 'VL/T'}:${n.listen_port}`).join(' ')}</span>
                       </div>
                     ) : (
                       <span className="text-slate-400 dark:text-slate-500 text-xs">—</span>

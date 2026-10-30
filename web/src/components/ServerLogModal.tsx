@@ -275,7 +275,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
               }`}
             >
               <Activity size={13} />
-              <span>Xray 服务日志</span>
+              <span>代理核心日志</span>
             </button>
             <button
               onClick={() => setActiveTab('deploy')}

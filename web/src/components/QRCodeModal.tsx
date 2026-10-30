@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ServerWithStats } from '../types';
 import { QRCodeSVG } from 'qrcode.react';
 import { X, Copy, Check } from 'lucide-react';
@@ -21,9 +21,20 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
   customTitle,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [selectedNodeIndex, setSelectedNodeIndex] = useState(0);
 
   const backdropProps = useModalBackdrop(onClose);
-  const link = customLink || item?.node?.share_link || '';
+  const nodes = item?.nodes?.length ? item.nodes : item?.node ? [item.node] : [];
+  const selectedNode = nodes[selectedNodeIndex] || nodes[0];
+  const link = customLink || selectedNode?.share_link || '';
+
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedNodeIndex(0);
+      setCopied(false);
+    }
+  }, [isOpen, item?.server.id]);
+
   if (!isOpen || !link) return null;
 
   const nodeName = item ? formatNodeName(item.server.country_code, item.server.name) : '';
@@ -54,13 +65,31 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
           </button>
         </div>
 
+        {!customLink && nodes.length > 1 && (
+          <div className="grid grid-cols-2 gap-2 mb-3" role="tablist" aria-label="选择协议节点">
+            {nodes.map((node, index) => (
+              <button
+                key={node.id || `${node.protocol}-${node.listen_port}`}
+                type="button"
+                role="tab"
+                aria-selected={selectedNodeIndex === index}
+                onClick={() => { setSelectedNodeIndex(index); setCopied(false); }}
+                className={`rounded-md border px-3 py-2 text-xs text-left transition ${selectedNodeIndex === index ? 'border-sky-500 bg-sky-50 text-sky-800 dark:bg-sky-950/30 dark:text-sky-300' : 'border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400'}`}
+              >
+                <span className="block font-medium">{node.protocol === 'hysteria2' ? 'Hysteria2' : 'VLESS Reality'}</span>
+                <span className="font-mono">{node.transport === 'udp-quic' ? 'UDP/QUIC' : 'TCP'} : {node.listen_port}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* QR Code Container */}
         <div className="bg-white p-3.5 rounded-md inline-block mx-auto my-1 border border-slate-200 dark:border-transparent shadow-xs">
           <QRCodeSVG value={link} size={200} level="M" />
         </div>
 
         {/* Node Specs breakdown if item has node */}
-        {item?.node && (
+        {selectedNode && (
           <div className="text-left text-xs bg-slate-50 dark:bg-slate-950 p-3 rounded-lg border border-slate-200 dark:border-slate-800/80 my-3 font-mono space-y-1 text-slate-700 dark:text-slate-300">
             {nodeName && (
               <div>
@@ -68,17 +97,17 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
               </div>
             )}
             <div>
-              <span className="text-slate-500">连接地址:</span> {item.node.domain || item.server.host}
+              <span className="text-slate-500">连接地址:</span> {selectedNode.domain || item?.server.host}
             </div>
             <div>
-              <span className="text-slate-500">监听端口:</span> {item.node.listen_port}
+              <span className="text-slate-500">监听端口:</span> {selectedNode.listen_port} / {selectedNode.transport === 'udp-quic' ? 'UDP' : 'TCP'}
             </div>
             <div>
-              <span className="text-slate-500">协议安全:</span> {item.node.protocol}
+              <span className="text-slate-500">协议安全:</span> {selectedNode.protocol}
             </div>
-            {item.node.server_name && (
+            {selectedNode.server_name && (
               <div>
-                <span className="text-slate-500">伪装域名:</span> {item.node.server_name}
+                <span className="text-slate-500">服务名称:</span> {selectedNode.server_name}
               </div>
             )}
           </div>

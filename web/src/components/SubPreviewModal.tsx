@@ -137,14 +137,14 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
 
               {ok && (
                 <>
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5">
+                  <div className="grid grid-cols-3 border-y border-slate-200 dark:border-slate-800 divide-x divide-slate-200 dark:divide-slate-800">
+                    <div className="py-2.5 pr-3">
                       <div className="text-2xs text-slate-600 dark:text-slate-400 font-semibold">节点总数</div>
                       <div className="text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                         {nodeCount}
                       </div>
                     </div>
-                    <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5">
+                    <div className="px-3 py-2.5">
                       <div className="text-2xs text-slate-600 dark:text-slate-400 font-semibold">耗时</div>
                       <div className="text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums flex items-center gap-1">
                         <Timer size={13} className="text-slate-500 dark:text-slate-400" />
@@ -152,7 +152,7 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
                         <span className="text-2xs text-slate-500 font-normal">ms</span>
                       </div>
                     </div>
-                    <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5">
+                    <div className="py-2.5 pl-3">
                       <div className="text-2xs text-slate-600 dark:text-slate-400 font-semibold">
                         {sourcePreview ? '识别格式' : '输出格式'}
                       </div>

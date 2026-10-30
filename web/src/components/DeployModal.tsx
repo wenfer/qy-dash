@@ -26,8 +26,8 @@ export interface SNIOption {
  */
 export const REALITY_SNI_PRESETS: SNIOption[] = [
   // Apple（Akamai CDN）—— 实测 6/6 边缘节点全部 TLS1.3 + h2，最稳
-  { domain: 'www.apple.com', name: 'Apple 官网 (推荐)', category: 'Apple' },
-  { domain: 'itunes.apple.com', name: 'iTunes CDN (推荐)', category: 'Apple' },
+  { domain: 'www.apple.com', name: 'Apple 官网 (备用)', category: 'Apple' },
+  { domain: 'itunes.apple.com', name: 'iTunes CDN (备用)', category: 'Apple' },
   { domain: 'appldnld.apple.com', name: 'Apple 软件分发', category: 'Apple' },
   { domain: 'updates.cdn-apple.com', name: 'Apple 系统更新', category: 'Apple' },
   { domain: 'swdist.apple.com', name: 'Apple 软件分发节点', category: 'Apple' },
@@ -36,6 +36,7 @@ export const REALITY_SNI_PRESETS: SNIOption[] = [
   { domain: 'xp.apple.com', name: 'Apple 快速恢复', category: 'Apple' },
 
   // 其他全节点支持 h2 的大厂 CDN
+  { domain: 'www.yahoo.com', name: 'Yahoo 全球站 (默认)', category: 'Tech' },
   { domain: 'cdn.jsdelivr.net', name: 'jsDelivr CDN (推荐)', category: 'CDN' },
   { domain: 'www.gstatic.com', name: 'Google 静态资源', category: 'CDN' },
   { domain: 'cp.cloudflare.com', name: 'Cloudflare 边缘节点', category: 'CDN' },
@@ -47,7 +48,16 @@ export const REALITY_SNI_PRESETS: SNIOption[] = [
 ];
 
 /** 与后端 xray.DefaultDestSNI 保持一致 */
-export const DEFAULT_REALITY_SNI = 'itunes.apple.com';
+export const DEFAULT_REALITY_SNI = 'www.yahoo.com';
+
+interface MeasuredSNI {
+  domain: string;
+  name: string;
+  remote_ip: string;
+  connect_ms: number;
+  http_version: string;
+  proximity: 'same_prefix_24' | 'same_prefix_16' | 'same_prefix_48' | 'same_prefix_32' | 'measured';
+}
 
 interface DeployModalProps {
   isOpen: boolean;
@@ -67,6 +77,10 @@ export const DeployModal: React.FC<DeployModalProps> = ({
   onOpenLogs,
 }) => {
   const [port, setPort] = useState(443);
+  const [hysteria2Port, setHysteria2Port] = useState(8443);
+  const [core, setCore] = useState<'xray' | 'sing-box'>('sing-box');
+  const [enableReality, setEnableReality] = useState(true);
+  const [enableHysteria2, setEnableHysteria2] = useState(true);
   const [sni, setSni] = useState(DEFAULT_REALITY_SNI);
   const [subdomain, setSubdomain] = useState('');
   const [autoCF, setAutoCF] = useState(true);
@@ -77,9 +91,13 @@ export const DeployModal: React.FC<DeployModalProps> = ({
   const [logs, setLogs] = useState<string[]>([]);
   const [errorMsg, setErrorMsg] = useState('');
   const [copiedLogs, setCopiedLogs] = useState(false);
+  const [testingSNI, setTestingSNI] = useState(false);
+  const [measuredSNIs, setMeasuredSNIs] = useState<MeasuredSNI[]>([]);
+  const [sniTestError, setSniTestError] = useState('');
 
   // 记录当前弹窗已初始化的服务器 ID，防止 WebSocket 遥测数据更新触发重渲染时冲掉用户正在修改的端口和域名
   const initializedServerIdRef = useRef<string | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const generateRandomPort = () => {
     if (item?.server.network_type === 'ipv4_nat' && item?.server.nat_port_range) {
@@ -97,7 +115,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
   };
 
   const pickRandomSNI = () => {
-    const others = REALITY_SNI_PRESETS.filter((p) => p.domain !== sni.trim());
+    const others = REALITY_SNI_PRESETS.filter((p) => p.category !== 'Apple' && p.domain !== sni.trim());
     if (others.length > 0) {
       const chosen = others[Math.floor(Math.random() * others.length)];
       setSni(chosen.domain);
@@ -122,6 +140,12 @@ export const DeployModal: React.FC<DeployModalProps> = ({
         defaultPort = Math.floor(10000 + Math.random() * 55000);
       }
       setPort(defaultPort);
+      let hyPort = generateRandomPort();
+      while (hyPort === defaultPort) hyPort = generateRandomPort();
+      setHysteria2Port(hyPort);
+      setCore('sing-box');
+      setEnableReality(true);
+      setEnableHysteria2(true);
       setSni(DEFAULT_REALITY_SNI);
 
       if (cfConfig?.domain) {
@@ -137,7 +161,27 @@ export const DeployModal: React.FC<DeployModalProps> = ({
       setLogs([]);
       setErrorMsg('');
       setCopiedLogs(false);
+      setTestingSNI(false);
+      setMeasuredSNIs([]);
+      setSniTestError('');
     }
+  }, [isOpen, item?.server.id]);
+
+  useEffect(() => {
+    if (!isOpen || !item) return;
+
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const focusTimer = window.setTimeout(() => closeButtonRef.current?.focus(), 0);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener('keydown', handleKeyDown);
+      previouslyFocused?.focus();
+    };
   }, [isOpen, item?.server.id]);
 
   const backdropProps = useModalBackdrop(onClose);
@@ -150,11 +194,41 @@ export const DeployModal: React.FC<DeployModalProps> = ({
     setTimeout(() => setCopiedLogs(false), 2000);
   };
 
+  const handleRecommendSNI = async () => {
+    setTestingSNI(true);
+    setSniTestError('');
+    try {
+      const res = await apiFetch(`/api/v1/servers/${item.server.id}/reality-sni`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '节点实测失败');
+      const candidates = Array.isArray(data.candidates) ? data.candidates as MeasuredSNI[] : [];
+      setMeasuredSNIs(candidates.slice(0, 5));
+      if (data.recommended?.domain) setSni(data.recommended.domain);
+    } catch (err: any) {
+      setMeasuredSNIs([]);
+      setSniTestError(err.message || '节点实测失败');
+    } finally {
+      setTestingSNI(false);
+    }
+  };
+
   const handleStartDeploy = async () => {
     setErrorMsg('');
 
-    if (!port || port <= 0 || port > 65535) {
-      setErrorMsg('请输入合法的端口号 (1 - 65535)');
+    if (core === 'sing-box' && !enableReality && !enableHysteria2) {
+      setErrorMsg('至少选择一种部署协议');
+      return;
+    }
+    if ((core === 'xray' || enableReality) && (!port || port <= 0 || port > 65535)) {
+      setErrorMsg('请输入合法的 Reality TCP 端口 (1 - 65535)');
+      return;
+    }
+    if (core === 'sing-box' && enableHysteria2 && (!hysteria2Port || hysteria2Port <= 0 || hysteria2Port > 65535)) {
+      setErrorMsg('请输入合法的 Hysteria2 UDP 端口 (1 - 65535)');
+      return;
+    }
+    if (core === 'sing-box' && enableReality && enableHysteria2 && port === hysteria2Port) {
+      setErrorMsg('双协议需要使用不同端口，便于防火墙配置和故障定位');
       return;
     }
 
@@ -168,7 +242,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
 
     setLogs([
       `[1/6] 准备启动部署任务: ${item.server.name} (${item.server.host})...`,
-      `[2/6] 校验端口 ${port} 与网络栈 (${netStackDesc})...`,
+      `[2/6] 校验 ${core === 'sing-box' ? 'sing-box 多协议端口' : `TCP 端口 ${port}`} 与网络栈 (${netStackDesc})...`,
     ]);
 
     try {
@@ -176,7 +250,12 @@ export const DeployModal: React.FC<DeployModalProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          core,
           port,
+          reality_port: port,
+          hysteria2_port: hysteria2Port,
+          enable_reality: core === 'xray' ? true : enableReality,
+          enable_hysteria2: core === 'sing-box' && enableHysteria2,
           dest_sni: sni.trim(),
           subdomain: subdomain.trim(),
           auto_bind_cf: autoCF,
@@ -188,7 +267,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
         if (data.logs && Array.isArray(data.logs) && data.logs.length > 0) {
           setLogs([
             `[1/6] 准备启动部署任务: ${item.server.name} (${item.server.host})...`,
-            `[2/6] 校验端口 ${port} 与网络栈 (${netStackDesc})...`,
+            `[2/6] 校验代理协议端口与网络栈 (${netStackDesc})...`,
             ...data.logs,
             `[ERROR] 部署失败: ${data.error || '部署任务失败'}`,
           ]);
@@ -209,8 +288,8 @@ export const DeployModal: React.FC<DeployModalProps> = ({
         setLogs((prev) => [
           ...prev,
           `[3/6] 连接节点并检测 Linux 发行版与 CPU 架构...`,
-          `[4/6] 正在下载并解压 Xray-core 二进制...`,
-          `[5/6] 自动生成 x25519 密钥对并写入 Reality 节点配置...`,
+          `[4/6] 正在下载并校验 ${core === 'sing-box' ? 'sing-box' : 'Xray-core'} 二进制...`,
+          `[5/6] 自动生成协议密钥并写入代理核心配置...`,
           `[6/6] 配置 systemd 服务并验证 active (running)...`,
           `[OK] 部署成功！客户端链接已生成。`,
         ]);
@@ -232,22 +311,28 @@ export const DeployModal: React.FC<DeployModalProps> = ({
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="deploy-modal-title"
       {...backdropProps}
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-xl w-full p-6 flex flex-col max-h-[90vh] shadow-lg">
-        <div className="flex justify-between items-center mb-4">
-          <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full p-4 sm:p-6 flex flex-col max-h-[90vh] shadow-lg">
+        <div className="flex justify-between items-start gap-3 mb-4">
+          <div className="min-w-0">
+            <h3 id="deploy-modal-title" className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
               <Terminal size={18} className="text-sky-500 dark:text-sky-400" />
-              <span>部署 Xray 协议扩展 - [{item.server.name}]</span>
+              <span>部署代理核心 - [{item.server.name}]</span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               目标主机: <span className="font-mono">{item.server.host}</span> &bull; 网络类型: {item.server.network_type}
             </p>
           </div>
           <button
+            ref={closeButtonRef}
+            type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            aria-label="关闭部署窗口"
+            className="shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -262,23 +347,49 @@ export const DeployModal: React.FC<DeployModalProps> = ({
 
         {/* Configuration parameters */}
         {!deploying && !deployDone && (
-          <div className="space-y-3.5 text-xs mb-4">
-            <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-3.5 text-xs mb-4 overflow-y-auto pr-1">
+            <fieldset>
+              <legend className="text-slate-700 dark:text-slate-300 font-medium mb-1.5">代理核心</legend>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {([
+                  ['sing-box', 'sing-box', '同时支持 TCP 与 QUIC/UDP'],
+                  ['xray', 'Xray-core', '兼容原有 Reality 部署'],
+                ] as const).map(([value, label, detail]) => (
+                  <label key={value} className={`block border rounded-lg p-2.5 cursor-pointer ${core === value ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/30' : 'border-slate-200 dark:border-slate-800'}`}>
+                    <span className="flex items-center gap-2 font-medium text-slate-800 dark:text-slate-200">
+                      <input type="radio" name="proxy-core" checked={core === value} onChange={() => setCore(value)} />
+                      {label}
+                    </span>
+                    <span className="block mt-1 pl-5 text-slate-500 dark:text-slate-400">{detail}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            {core === 'sing-box' && (
+              <fieldset>
+                <legend className="text-slate-700 dark:text-slate-300 font-medium mb-1.5">协议实例</legend>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label className="flex gap-2 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 cursor-pointer">
+                    <input type="checkbox" checked={enableReality} onChange={(e) => setEnableReality(e.target.checked)} />
+                    <span><span className="block font-medium text-slate-800 dark:text-slate-200">VLESS Reality</span><span className="text-slate-500 dark:text-slate-400">TCP · Vision</span></span>
+                  </label>
+                  <label className="flex gap-2 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 cursor-pointer">
+                    <input type="checkbox" checked={enableHysteria2} onChange={(e) => setEnableHysteria2(e.target.checked)} />
+                    <span><span className="block font-medium text-slate-800 dark:text-slate-200">Hysteria2</span><span className="text-slate-500 dark:text-slate-400">QUIC · UDP</span></span>
+                  </label>
+                </div>
+              </fieldset>
+            )}
+
+            {(core === 'xray' || enableReality) && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-slate-700 dark:text-slate-300 font-medium">监听与连接端口</label>
-                  <button
-                    type="button"
-                    onClick={() => setPort(generateRandomPort())}
-                    className="text-xs text-sky-600 dark:text-sky-400 hover:text-sky-500 dark:hover:text-sky-300 flex items-center space-x-1 cursor-pointer transition"
-                    title="生成随机高位端口"
-                  >
-                    <Shuffle size={11} />
-                    <span>随机端口</span>
-                  </button>
+                  <label htmlFor="reality-port" className="block text-slate-700 dark:text-slate-300 font-medium">Reality TCP 端口</label>
                 </div>
                 <div className="relative flex items-center">
                   <input
+                    id="reality-port"
                     type="number"
                     min={1}
                     max={65535}
@@ -307,21 +418,33 @@ export const DeployModal: React.FC<DeployModalProps> = ({
               </div>
 
               <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+                  <label htmlFor="reality-sni" className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
                     Reality 目标伪装域名 (SNI)
                   </label>
-                  <button
-                    type="button"
-                    onClick={pickRandomSNI}
-                    className="px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer flex items-center space-x-1"
-                    title="从推荐大厂域名中随机选择"
-                  >
-                    <Shuffle size={10} />
-                    <span>随机挑选</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={handleRecommendSNI}
+                      disabled={testingSNI}
+                      className="px-2 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-xs text-sky-700 dark:text-sky-300 transition cursor-pointer disabled:opacity-60 flex items-center gap-1"
+                      title="从当前 VPS 实测 TLS 1.3、HTTP/2、证书与建连延迟"
+                    >
+                      {testingSNI ? <Loader2 size={10} className="animate-spin" /> : <Activity size={10} />}
+                      <span>{testingSNI ? '实测中' : '节点实测推荐'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={pickRandomSNI}
+                      className="px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs text-slate-700 dark:text-slate-300 transition cursor-pointer flex items-center gap-1"
+                      title="从静态候选中随机选择"
+                    >
+                      <Shuffle size={10} /><span>随机</span>
+                    </button>
+                  </div>
                 </div>
                 <input
+                  id="reality-sni"
                   type="text"
                   value={sni}
                   onChange={(e) => setSni(e.target.value)}
@@ -329,26 +452,26 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono text-xs focus:outline-none focus:border-sky-500"
                 />
 
-                {/* 快速推荐胶囊与下拉全集 */}
-                <div className="pt-0.5 space-y-1">
-                  <div className="flex flex-wrap gap-1">
-                    {REALITY_SNI_PRESETS.slice(0, 5).map((item) => (
+                {sniTestError && <p role="alert" className="text-rose-600 dark:text-rose-400">{sniTestError}</p>}
+                {measuredSNIs.length > 0 && (
+                  <div className="border border-slate-200 dark:border-slate-800 rounded-md divide-y divide-slate-200 dark:divide-slate-800" aria-label="节点实测 SNI 候选">
+                    {measuredSNIs.map((candidate, index) => (
                       <button
-                        key={item.domain}
+                        key={candidate.domain}
                         type="button"
-                        onClick={() => setSni(item.domain)}
-                        className={`px-1.5 py-0.5 rounded-sm text-2xs font-mono border transition cursor-pointer ${
-                          sni.trim() === item.domain
-                            ? 'bg-sky-50 dark:bg-sky-500/20 border-sky-400 dark:border-sky-500 text-sky-700 dark:text-sky-300 font-medium'
-                            : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700'
-                        }`}
+                        onClick={() => setSni(candidate.domain)}
+                        className={`w-full px-2 py-1.5 flex items-center justify-between gap-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800 ${sni === candidate.domain ? 'bg-sky-50 dark:bg-sky-950/30' : ''}`}
                       >
-                        {item.domain}
+                        <span className="min-w-0"><span className="font-mono text-slate-800 dark:text-slate-200">{candidate.domain}</span><span className="block text-2xs text-slate-500 truncate">{candidate.name} · {candidate.remote_ip}</span></span>
+                        <span className="shrink-0 text-right"><span className="block font-mono text-slate-700 dark:text-slate-300">{candidate.connect_ms.toFixed(0)} ms</span><span className="text-2xs text-slate-500">{index === 0 ? '推荐 · ' : ''}{candidate.proximity === 'measured' ? '低延迟实测' : '同网段前缀'}</span></span>
                       </button>
                     ))}
                   </div>
+                )}
 
+                <div className="pt-0.5">
                   <select
+                    aria-label="选择 Reality SNI 预设"
                     value={REALITY_SNI_PRESETS.some((item) => item.domain === sni.trim()) ? sni.trim() : 'custom'}
                     onChange={(e) => {
                       if (e.target.value !== 'custom') {
@@ -360,7 +483,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                     <option value="custom" disabled>
                       从精选分类中选择 ({REALITY_SNI_PRESETS.length} 款优质大厂域名)...
                     </option>
-                    <optgroup label="Apple 生态 (Akamai CDN · 全节点 TLS1.3+h2 · 极稳)">
+                    <optgroup label="Apple 生态（仅作备用，不默认推荐）">
                       {REALITY_SNI_PRESETS.filter((p) => p.category === 'Apple').map((p) => (
                         <option key={p.domain} value={p.domain}>
                           {p.domain} - {p.name}
@@ -384,11 +507,48 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   </select>
                 </div>
               </div>
-            </div>
+            </div>}
+
+            {core === 'sing-box' && enableHysteria2 && (
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label htmlFor="hysteria2-port" className="block text-slate-700 dark:text-slate-300 font-medium">Hysteria2 UDP 端口</label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      let next = generateRandomPort();
+                      while (next === port) next = generateRandomPort();
+                      setHysteria2Port(next);
+                    }}
+                    className="text-sky-600 dark:text-sky-400 flex items-center gap-1 cursor-pointer"
+                  >
+                    <Shuffle size={11} />随机端口
+                  </button>
+                </div>
+                <input
+                  id="hysteria2-port"
+                  type="number"
+                  min={1}
+                  max={65535}
+                  value={hysteria2Port || ''}
+                  onChange={(e) => setHysteria2Port(parseInt(e.target.value, 10) || 0)}
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500"
+                />
+                <p className="text-slate-500 dark:text-slate-400 mt-1">需要放行 UDP 入站；与 Reality 使用独立端口。</p>
+              </div>
+            )}
+
+            {core === 'sing-box' && enableHysteria2 && (
+              <div className="rounded-md border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/50 p-3 text-slate-700 dark:text-slate-300 flex items-start gap-2">
+                <AlertCircle size={14} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <p><strong className="text-slate-900 dark:text-slate-100">证书验证方式：</strong>Hysteria2 当前使用自动生成的长期自签名证书，订阅链接会带 <code className="font-mono">insecure=1</code>。传输仍加密，但客户端不会通过公共 CA 验证服务器身份。</p>
+              </div>
+            )}
 
             <div>
-              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">节点绑定的子域名</label>
+              <label htmlFor="node-subdomain" className="block text-slate-700 dark:text-slate-300 font-medium mb-1">节点绑定的子域名</label>
               <input
+                id="node-subdomain"
                 type="text"
                 placeholder="例如: hk.example.com (留空则直连IP)"
                 value={subdomain}
@@ -411,7 +571,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                 </label>
               </div>
               {autoCF && !cfConfig?.domain && (
-                <p className="text-xs text-amber-600 dark:text-amber-400/90 pl-6">
+                <p className="text-xs text-slate-500 dark:text-slate-400 pl-6">
                   未检测到全局 Cloudflare 凭证。若需自动同步解析，请先在控制台右上角完成 Cloudflare 配置，或取消勾选后手动解析。
                 </p>
               )}
@@ -423,6 +583,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
             </div>
 
             <button
+              type="button"
               onClick={handleStartDeploy}
               className="w-full py-2.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white font-medium text-xs transition flex items-center justify-center space-x-1.5 mt-2 cursor-pointer shadow-xs"
             >

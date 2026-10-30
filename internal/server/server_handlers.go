@@ -14,6 +14,7 @@ import (
 
 	"qy-xray/internal/cloudflare"
 	"qy-xray/internal/model"
+	"qy-xray/internal/singbox"
 	"qy-xray/internal/ssh"
 	"qy-xray/internal/xray"
 )
@@ -68,6 +69,12 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 	// Route: POST /api/v1/servers/:id/deploy
 	if len(parts) >= 2 && parts[1] == "deploy" {
 		s.handleDeploy(w, r, serverID)
+		return
+	}
+
+	// Route: POST /api/v1/servers/:id/reality-sni
+	if len(parts) >= 2 && parts[1] == "reality-sni" {
+		s.handleRealitySNIRecommendation(w, r, serverID)
 		return
 	}
 
@@ -177,8 +184,12 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		stats := s.probeManager.GetStats(serverID)
-		node, _ := s.nodeRepo.GetByServerID(serverID)
-		s.writeJSON(w, http.StatusOK, model.ServerWithStats{Server: *srv, Stats: stats, Node: node})
+		nodes, _ := s.nodeRepo.ListByServerID(serverID)
+		var node *model.XrayNode
+		if len(nodes) > 0 {
+			node = nodes[0]
+		}
+		s.writeJSON(w, http.StatusOK, model.ServerWithStats{Server: *srv, Stats: stats, Node: node, Nodes: nodes})
 
 	case http.MethodPut, http.MethodPost:
 		var req struct {
@@ -326,19 +337,25 @@ func (s *Server) purgeServer(r *http.Request, serverID string) *PurgeResult {
 
 	if node != nil {
 		if reachable {
-			if err := s.deployer.Uninstall(ctx, srv, rawCred, runner); err != nil {
-				result.Steps = append(result.Steps, PurgeStep{"xray", "failed", err.Error()})
-				result.Warnings = append(result.Warnings, "Xray 远端卸载失败: "+err.Error())
+			var uninstallErr error
+			if node.Core == model.ProxyCoreSingBox {
+				uninstallErr = s.singboxDeployer.Uninstall(singBoxScriptRunner(ctx, srv, rawCred, runner))
+			} else {
+				uninstallErr = s.deployer.Uninstall(ctx, srv, rawCred, runner)
+			}
+			if uninstallErr != nil {
+				result.Steps = append(result.Steps, PurgeStep{"xray", "failed", uninstallErr.Error()})
+				result.Warnings = append(result.Warnings, "代理核心远端卸载失败: "+uninstallErr.Error())
 			} else {
 				result.Steps = append(result.Steps, PurgeStep{"xray", "done", "服务、配置与二进制已清理"})
 			}
 		} else {
 			result.Steps = append(result.Steps, PurgeStep{"xray", "skipped", "主机失联，无法远程卸载"})
 			result.Warnings = append(result.Warnings,
-				"主机当前失联，Xray 服务与配置可能仍残留在远端，恢复连接后需手动清理")
+				"主机当前失联，代理核心服务与配置可能仍残留在远端，恢复连接后需手动清理")
 		}
 	} else {
-		result.Steps = append(result.Steps, PurgeStep{"xray", "skipped", "该主机未部署 Xray 扩展"})
+		result.Steps = append(result.Steps, PurgeStep{"xray", "skipped", "该主机未部署代理核心"})
 	}
 
 	if uninstallAgent {
@@ -543,17 +560,38 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 	}
 
 	var req struct {
-		Port       int    `json:"port"`
-		DestSNI    string `json:"dest_sni"`
-		Subdomain  string `json:"subdomain"`
-		AutoBindCF bool   `json:"auto_bind_cf"`
+		Core            model.ProxyCore `json:"core"`
+		Port            int             `json:"port"`
+		RealityPort     int             `json:"reality_port"`
+		Hysteria2Port   int             `json:"hysteria2_port"`
+		EnableReality   *bool           `json:"enable_reality"`
+		EnableHysteria2 *bool           `json:"enable_hysteria2"`
+		DestSNI         string          `json:"dest_sni"`
+		Subdomain       string          `json:"subdomain"`
+		AutoBindCF      bool            `json:"auto_bind_cf"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		s.writeError(w, http.StatusBadRequest, "Invalid body: "+err.Error())
 		return
 	}
+	if req.Core == "" {
+		req.Core = model.ProxyCoreXray
+	}
+	if req.Core != model.ProxyCoreXray && req.Core != model.ProxyCoreSingBox {
+		s.writeError(w, http.StatusBadRequest, "不支持的代理核心: "+string(req.Core))
+		return
+	}
 	if req.Port <= 0 {
 		req.Port = 443
+	}
+	if req.RealityPort <= 0 {
+		req.RealityPort = req.Port
+	}
+	if req.Hysteria2Port <= 0 {
+		req.Hysteria2Port = req.RealityPort + 1
+		if req.Hysteria2Port > 65535 {
+			req.Hysteria2Port = req.RealityPort - 1
+		}
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
@@ -573,16 +611,48 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		logMu.Unlock()
 	}
 
-	deployRes, err := s.deployer.Deploy(ctx, xray.DeployOptions{
-		Server:        srv,
-		RawCredential: rawCred,
-		Port:          req.Port,
-		Subdomain:     req.Subdomain,
-		DestSNI:       req.DestSNI,
-		CryptoService: s.crypto,
-		AgentRunner:   agentRunner,
-		LogFunc:       logFunc,
-	})
+	if req.Core == model.ProxyCoreSingBox && agentRunner == nil {
+		s.writeError(w, http.StatusBadRequest, "sing-box 部署当前需要目标主机 Agent 在线")
+		return
+	}
+
+	var nodes []*model.XrayNode
+	var links []string
+	if req.Core == model.ProxyCoreSingBox {
+		reality, hysteria := true, true
+		if req.EnableReality != nil {
+			reality = *req.EnableReality
+		}
+		if req.EnableHysteria2 != nil {
+			hysteria = *req.EnableHysteria2
+		}
+		result, deployErr := s.singboxDeployer.Deploy(ctx, singbox.DeployOptions{
+			Server: srv, RealityEnabled: reality, HysteriaEnabled: hysteria,
+			RealityPort: req.RealityPort, HysteriaPort: req.Hysteria2Port,
+			DestSNI: req.DestSNI, Subdomain: req.Subdomain,
+			CryptoService: s.crypto, Runner: agentRunner, LogFunc: logFunc,
+		})
+		err = deployErr
+		if result != nil {
+			nodes, links = result.Nodes, result.Links
+		}
+	} else {
+		deployRes, deployErr := s.deployer.Deploy(ctx, xray.DeployOptions{
+			Server:        srv,
+			RawCredential: rawCred,
+			Port:          req.Port,
+			Subdomain:     req.Subdomain,
+			DestSNI:       req.DestSNI,
+			CryptoService: s.crypto,
+			AgentRunner:   agentRunner,
+			LogFunc:       logFunc,
+		})
+		err = deployErr
+		if deployRes != nil && deployRes.Node != nil {
+			nodes = []*model.XrayNode{deployRes.Node}
+			links = []string{deployRes.ShareLink}
+		}
+	}
 
 	// Cache last deployment logs
 	s.lastDeployLogs.Store(serverID, deployLogs)
@@ -610,21 +680,35 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		}
 	}
 
-	if deployRes.Node != nil {
-		deployRes.Node.CFRecordIDV4 = cfV4
-		deployRes.Node.CFRecordIDV6 = cfV6
-		_ = s.nodeRepo.DeleteByServerID(serverID)
-		_ = s.nodeRepo.Create(deployRes.Node)
+	if len(nodes) > 0 {
+		// DNS belongs to the primary node only; this prevents duplicate DDNS jobs.
+		nodes[0].CFRecordIDV4 = cfV4
+		nodes[0].CFRecordIDV6 = cfV6
+		if err := s.nodeRepo.ReplaceServerNodes(serverID, nodes); err != nil {
+			s.writeError(w, http.StatusInternalServerError, "代理服务已部署，但保存节点数据失败: "+err.Error())
+			return
+		}
 	}
 
+	var primary *model.XrayNode
+	var primaryLink string
+	if len(nodes) > 0 {
+		primary = nodes[0]
+	}
+	if len(links) > 0 {
+		primaryLink = links[0]
+	}
 	resp := map[string]any{
-		"message":    "Xray 扩展服务部署成功！",
-		"node":       deployRes.Node,
-		"share_link": deployRes.ShareLink,
-		"logs":       deployLogs,
+		"message":     "代理核心部署成功！",
+		"core":        req.Core,
+		"node":        primary,
+		"nodes":       nodes,
+		"share_link":  primaryLink,
+		"share_links": links,
+		"logs":        deployLogs,
 	}
 	if !dnsOK {
-		resp["message"] = "Xray 扩展服务部署成功，但域名绑定失败，请检查 Cloudflare 配置后重试绑定"
+		resp["message"] = "代理核心部署成功，但域名绑定失败，请检查 Cloudflare 配置后重试绑定"
 		resp["dns_error"] = dnsErr
 		resp["deployed"] = true
 	}
@@ -682,7 +766,12 @@ func (s *Server) handleServerLogs(w http.ResponseWriter, r *http.Request, server
 	var cmd string
 	switch serviceType {
 	case "xray":
-		cmd = fmt.Sprintf("(journalctl -u xray -n %d --no-pager 2>/dev/null || tail -n %d /var/log/xray.log 2>/dev/null || cat /var/log/xray/error.log 2>/dev/null || cat /var/log/xray/access.log 2>/dev/null) 2>&1", lines, lines)
+		node, _ := s.nodeRepo.GetByServerID(serverID)
+		if node != nil && node.Core == model.ProxyCoreSingBox {
+			cmd = fmt.Sprintf("(journalctl -u sing-box -n %d --no-pager 2>/dev/null || tail -n %d /var/log/sing-box.log 2>/dev/null) 2>&1", lines, lines)
+		} else {
+			cmd = fmt.Sprintf("(journalctl -u xray -n %d --no-pager 2>/dev/null || tail -n %d /var/log/xray.log 2>/dev/null || cat /var/log/xray/error.log 2>/dev/null || cat /var/log/xray/access.log 2>/dev/null) 2>&1", lines, lines)
+		}
 	case "agent":
 		cmd = fmt.Sprintf("(journalctl -u qy-agent -n %d --no-pager 2>/dev/null || tail -n %d /var/log/qy-agent.log 2>/dev/null) 2>&1", lines, lines)
 	case "system":

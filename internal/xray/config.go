@@ -60,12 +60,13 @@ type OutboundConfig struct {
 }
 
 // DefaultDestSNI is the fallback SNI used when none is specified.
-// itunes.apple.com is served by Akamai with TLS 1.3 + HTTP/2 on every edge node,
-// which is exactly what REALITY requires of a destination.
-const DefaultDestSNI = "itunes.apple.com"
+// Use Yahoo as the compatibility fallback. The web deployment flow can
+// measure and replace it with a destination closer to the actual VPS.
+const DefaultDestSNI = "www.yahoo.com"
 
-// RecommendedSNIList lists public TLS 1.3 / HTTP/2 domains suitable for
-// VLESS-Reality SNI camouflage.
+// RecommendedSNIList is the static compatibility list used by non-web clients.
+// The web deployment flow should prefer RecommendRealitySNI, which measures
+// the path from the actual VPS instead of assuming one global destination.
 //
 // Every entry here was verified by probing *each* resolved edge IP: all of them
 // complete a TLS 1.3 handshake and negotiate ALPN "h2". That consistency matters
@@ -79,7 +80,17 @@ const DefaultDestSNI = "itunes.apple.com"
 // The list also avoids domains that are unreachable or DNS-polluted from
 // mainland China, so a node stays diagnosable even if a client resolves it.
 var RecommendedSNIList = []string{
-	// Apple (Akamai) — best measured consistency: 6/6 edges TLS1.3 + h2.
+	// Non-Apple defaults.
+	"www.yahoo.com",
+	"www.cloudflare.com",
+	"cp.cloudflare.com",
+	"cdn.jsdelivr.net",
+	"www.gstatic.com",
+	"www.nvidia.com",
+	"www.lenovo.com",
+
+	// Legacy Apple fallbacks. They remain selectable but are no longer default
+	// or part of random selection in the web deployment flow.
 	"www.apple.com",
 	"itunes.apple.com",
 	"appldnld.apple.com",
@@ -88,14 +99,6 @@ var RecommendedSNIList = []string{
 	"gateway.icloud.com",
 	"www.icloud.com",
 	"xp.apple.com",
-
-	// Other large CDNs verified TLS1.3 + h2 on every edge tested.
-	"cdn.jsdelivr.net",
-	"www.gstatic.com",
-	"www.cloudflare.com",
-	"cp.cloudflare.com",
-	"www.nvidia.com",
-	"www.lenovo.com",
 }
 
 // GenerateRealityConfig creates an Xray server JSON configuration for VLESS-Reality

@@ -49,6 +49,7 @@ type ServerWithStats struct {
 	Server Server      `json:"server"`
 	Stats  *ProbeStats `json:"stats,omitempty"`
 	Node   *XrayNode   `json:"node,omitempty"`
+	Nodes  []*XrayNode `json:"nodes,omitempty"`
 }
 
 // GlobalOverview represents the aggregated metrics across all monitored servers

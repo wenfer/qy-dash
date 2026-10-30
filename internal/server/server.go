@@ -20,6 +20,7 @@ import (
 	"qy-xray/internal/ddns"
 	"qy-xray/internal/model"
 	"qy-xray/internal/probe"
+	"qy-xray/internal/singbox"
 	"qy-xray/internal/store"
 	"qy-xray/internal/subscriber"
 	"qy-xray/internal/xray"
@@ -93,15 +94,16 @@ type Config struct {
 
 // Server represents the QY-XRAY core backend HTTP/WS service
 type Server struct {
-	cfg          Config
-	version      string
-	serverRepo   *store.ServerRepository
-	nodeRepo     *store.NodeRepository
-	settingsRepo *store.SettingsRepository
-	crypto       *config.CryptoService
-	probeManager *probe.Manager
-	deployer     *xray.DeployOrchestrator
-	ddnsManager  *ddns.Manager
+	cfg                Config
+	version            string
+	serverRepo         *store.ServerRepository
+	nodeRepo           *store.NodeRepository
+	settingsRepo       *store.SettingsRepository
+	crypto             *config.CryptoService
+	probeManager       *probe.Manager
+	deployer           *xray.DeployOrchestrator
+	singboxDeployer    *singbox.DeployOrchestrator
+	ddnsManager        *ddns.Manager
 	subManager         *subscriber.Manager
 	subSourceRepo      *store.SubscriptionSourceRepo
 	subRuleRepo        *store.ConversionRuleRepo
@@ -213,29 +215,30 @@ func NewServer(
 	subMgr := subscriber.NewManager(subSourceRepo, subRuleRepo, subOutputRepo, subCacheRepo, nodeRepo, subProfileRepo)
 
 	srv := &Server{
-		cfg:            cfg,
-		version:        ver,
-		serverRepo:     serverRepo,
-		nodeRepo:       nodeRepo,
-		settingsRepo:   settingsRepo,
-		crypto:         crypto,
-		probeManager:   probeManager,
-		deployer:       xray.NewDeployOrchestrator(),
-		ddnsManager:    dnsMgr,
-		subManager:     subMgr,
-		subSourceRepo:  subSourceRepo,
-		subRuleRepo:    subRuleRepo,
-		subOutputRepo:  subOutputRepo,
-		subCacheRepo:   subCacheRepo,
-		subProfileRepo: subProfileRepo,
-		subRateLimiter: newSubLimiter(),
-		trustedProxies: newProxyTrust(cfg.TrustedProxies),
-		loginGuard:     newLoginGuard(),
-		authKey:        authKey,
-		agentHub:       NewAgentHub(),
-		qualityTester:  probe.NewIPQualityTester(),
-		routeTester:    probe.NewRouteTester(),
-		portChecker:    probe.NewPortChecker(),
+		cfg:             cfg,
+		version:         ver,
+		serverRepo:      serverRepo,
+		nodeRepo:        nodeRepo,
+		settingsRepo:    settingsRepo,
+		crypto:          crypto,
+		probeManager:    probeManager,
+		deployer:        xray.NewDeployOrchestrator(),
+		singboxDeployer: singbox.NewDeployOrchestrator(),
+		ddnsManager:     dnsMgr,
+		subManager:      subMgr,
+		subSourceRepo:   subSourceRepo,
+		subRuleRepo:     subRuleRepo,
+		subOutputRepo:   subOutputRepo,
+		subCacheRepo:    subCacheRepo,
+		subProfileRepo:  subProfileRepo,
+		subRateLimiter:  newSubLimiter(),
+		trustedProxies:  newProxyTrust(cfg.TrustedProxies),
+		loginGuard:      newLoginGuard(),
+		authKey:         authKey,
+		agentHub:        NewAgentHub(),
+		qualityTester:   probe.NewIPQualityTester(),
+		routeTester:     probe.NewRouteTester(),
+		portChecker:     probe.NewPortChecker(),
 	}
 	dnsMgr.SetChangeHook(srv.notifyDDNSChange)
 	subMgr.SetChangeHook(srv.notifySubChange)

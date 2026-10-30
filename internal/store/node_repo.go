@@ -26,14 +26,23 @@ func (r *NodeRepository) Create(n *model.XrayNode) error {
 	now := time.Now().UTC()
 	n.CreatedAt = now
 	n.UpdatedAt = now
+	if n.Core == "" {
+		n.Core = model.ProxyCoreXray
+	}
+	if n.Transport == "" {
+		n.Transport = "tcp"
+	}
+	if n.PrivateKeyEncrypted == nil {
+		n.PrivateKeyEncrypted = []byte{}
+	}
 
 	query := `
 	INSERT INTO xray_nodes (
-		id, server_id, protocol, listen_port, uuid, flow,
-		server_name, public_key, private_key_encrypted, short_id,
+		id, server_id, protocol, core, transport, listen_port, uuid, flow,
+		server_name, public_key, private_key_encrypted, credential_encrypted, tls_mode, short_id,
 		domain, cf_record_id_v4, cf_record_id_v6, share_link,
 		is_running, installed_version, last_deployed_at, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	isRunningInt := 0
 	if n.IsRunning {
@@ -41,8 +50,8 @@ func (r *NodeRepository) Create(n *model.XrayNode) error {
 	}
 
 	_, err := r.db.Exec(query,
-		n.ID, n.ServerID, string(n.Protocol), n.ListenPort, n.UUID, n.Flow,
-		n.ServerName, n.PublicKey, n.PrivateKeyEncrypted, n.ShortID,
+		n.ID, n.ServerID, string(n.Protocol), string(n.Core), n.Transport, n.ListenPort, n.UUID, n.Flow,
+		n.ServerName, n.PublicKey, n.PrivateKeyEncrypted, n.CredentialEncrypted, n.TLSMode, n.ShortID,
 		n.Domain, n.CFRecordIDV4, n.CFRecordIDV6, n.ShareLink,
 		isRunningInt, n.InstalledVersion, n.LastDeployedAt, n.CreatedAt, n.UpdatedAt,
 	)
@@ -53,7 +62,8 @@ func (r *NodeRepository) Create(n *model.XrayNode) error {
 }
 
 func (r *NodeRepository) GetByServerID(serverID string) (*model.XrayNode, error) {
-	query := `SELECT ` + nodeColumns + ` FROM xray_nodes WHERE server_id = ?`
+	query := `SELECT ` + nodeColumns + ` FROM xray_nodes WHERE server_id = ?
+		ORDER BY CASE protocol WHEN 'vless_reality' THEN 0 ELSE 1 END, id ASC LIMIT 1`
 
 	n, err := scanNode(r.db.QueryRow(query, serverID).Scan)
 	if err == sql.ErrNoRows {
@@ -65,12 +75,42 @@ func (r *NodeRepository) GetByServerID(serverID string) (*model.XrayNode, error)
 	return n, nil
 }
 
+func (r *NodeRepository) GetByServerIDAndProtocol(serverID string, protocol model.ProtocolType) (*model.XrayNode, error) {
+	query := `SELECT ` + nodeColumns + ` FROM xray_nodes WHERE server_id = ? AND protocol = ? ORDER BY id ASC LIMIT 1`
+	n, err := scanNode(r.db.QueryRow(query, serverID, string(protocol)).Scan)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("查询协议节点记录失败: %w", err)
+	}
+	return n, nil
+}
+
+func (r *NodeRepository) ListByServerID(serverID string) ([]*model.XrayNode, error) {
+	rows, err := r.db.Query(`SELECT `+nodeColumns+` FROM xray_nodes WHERE server_id = ?
+		ORDER BY CASE protocol WHEN 'vless_reality' THEN 0 ELSE 1 END, id ASC`, serverID)
+	if err != nil {
+		return nil, fmt.Errorf("查询服务器协议节点失败: %w", err)
+	}
+	defer rows.Close()
+	out := []*model.XrayNode{}
+	for rows.Next() {
+		n, err := scanNode(rows.Scan)
+		if err != nil {
+			return nil, fmt.Errorf("读取服务器协议节点失败: %w", err)
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
+}
+
 func (r *NodeRepository) Update(n *model.XrayNode) error {
 	n.UpdatedAt = time.Now().UTC()
 	query := `
 	UPDATE xray_nodes SET
-		protocol = ?, listen_port = ?, uuid = ?, flow = ?,
-		server_name = ?, public_key = ?, private_key_encrypted = ?, short_id = ?,
+		protocol = ?, core = ?, transport = ?, listen_port = ?, uuid = ?, flow = ?,
+		server_name = ?, public_key = ?, private_key_encrypted = ?, credential_encrypted = ?, tls_mode = ?, short_id = ?,
 		domain = ?, cf_record_id_v4 = ?, cf_record_id_v6 = ?, share_link = ?,
 		is_running = ?, installed_version = ?, last_deployed_at = ?, updated_at = ?
 	WHERE id = ?
@@ -81,8 +121,8 @@ func (r *NodeRepository) Update(n *model.XrayNode) error {
 	}
 
 	_, err := r.db.Exec(query,
-		string(n.Protocol), n.ListenPort, n.UUID, n.Flow,
-		n.ServerName, n.PublicKey, n.PrivateKeyEncrypted, n.ShortID,
+		string(n.Protocol), string(n.Core), n.Transport, n.ListenPort, n.UUID, n.Flow,
+		n.ServerName, n.PublicKey, n.PrivateKeyEncrypted, n.CredentialEncrypted, n.TLSMode, n.ShortID,
 		n.Domain, n.CFRecordIDV4, n.CFRecordIDV6, n.ShareLink,
 		isRunningInt, n.InstalledVersion, n.LastDeployedAt, n.UpdatedAt,
 		n.ID,
@@ -98,6 +138,74 @@ func (r *NodeRepository) DeleteByServerID(serverID string) error {
 	return err
 }
 
+// ReplaceServerNodes atomically replaces all protocol instances on one server.
+func (r *NodeRepository) ReplaceServerNodes(serverID string, nodes []*model.XrayNode) error {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return fmt.Errorf("开始替换节点事务失败: %w", err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec("DELETE FROM xray_nodes WHERE server_id = ?", serverID); err != nil {
+		return fmt.Errorf("清理旧节点记录失败: %w", err)
+	}
+	now := time.Now().UTC()
+	query := `INSERT INTO xray_nodes (
+		id, server_id, protocol, core, transport, listen_port, uuid, flow,
+		server_name, public_key, private_key_encrypted, credential_encrypted, tls_mode, short_id,
+		domain, cf_record_id_v4, cf_record_id_v6, share_link,
+		is_running, installed_version, last_deployed_at, created_at, updated_at
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	for _, n := range nodes {
+		if n == nil {
+			continue
+		}
+		if n.ID == "" {
+			n.ID = uuid.NewString()
+		}
+		if n.ServerID == "" {
+			n.ServerID = serverID
+		}
+		if n.ServerID != serverID {
+			return fmt.Errorf("节点 %s 不属于服务器 %s", n.ID, serverID)
+		}
+		if n.Core == "" {
+			n.Core = model.ProxyCoreXray
+		}
+		if n.Transport == "" {
+			n.Transport = "tcp"
+		}
+		if n.PrivateKeyEncrypted == nil {
+			n.PrivateKeyEncrypted = []byte{}
+		}
+		n.CreatedAt, n.UpdatedAt = now, now
+		running := 0
+		if n.IsRunning {
+			running = 1
+		}
+		if _, err := tx.Exec(query,
+			n.ID, n.ServerID, string(n.Protocol), string(n.Core), n.Transport, n.ListenPort, n.UUID, n.Flow,
+			n.ServerName, n.PublicKey, n.PrivateKeyEncrypted, n.CredentialEncrypted, n.TLSMode, n.ShortID,
+			n.Domain, n.CFRecordIDV4, n.CFRecordIDV6, n.ShareLink,
+			running, n.InstalledVersion, n.LastDeployedAt, n.CreatedAt, n.UpdatedAt,
+		); err != nil {
+			return fmt.Errorf("写入协议节点失败: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("提交节点替换事务失败: %w", err)
+	}
+	return nil
+}
+
+func (r *NodeRepository) SetRunningByServerID(serverID string, running bool) error {
+	value := 0
+	if running {
+		value = 1
+	}
+	_, err := r.db.Exec("UPDATE xray_nodes SET is_running = ?, updated_at = ? WHERE server_id = ?", value, time.Now().UTC(), serverID)
+	return err
+}
+
 // scanNode 从一行结果集中组装 XrayNode，处理可空字段
 func scanNode(scan func(dest ...any) error) (*model.XrayNode, error) {
 	var n model.XrayNode
@@ -106,14 +214,21 @@ func scanNode(scan func(dest ...any) error) (*model.XrayNode, error) {
 	var domain, cfV4, cfV6, shareLink, version sql.NullString
 	var lastDeployed sql.NullTime
 
-	if err := scan(&n.ID, &n.ServerID, &protocol, &n.ListenPort, &n.UUID, &n.Flow,
-		&n.ServerName, &n.PublicKey, &n.PrivateKeyEncrypted, &n.ShortID,
+	var core string
+	var credential []byte
+	if err := scan(&n.ID, &n.ServerID, &protocol, &core, &n.Transport, &n.ListenPort, &n.UUID, &n.Flow,
+		&n.ServerName, &n.PublicKey, &n.PrivateKeyEncrypted, &credential, &n.TLSMode, &n.ShortID,
 		&domain, &cfV4, &cfV6, &shareLink,
 		&isRunningInt, &version, &lastDeployed, &n.CreatedAt, &n.UpdatedAt); err != nil {
 		return nil, err
 	}
 
 	n.Protocol = model.ProtocolType(protocol)
+	n.Core = model.ProxyCore(core)
+	if n.Core == "" {
+		n.Core = model.ProxyCoreXray
+	}
+	n.CredentialEncrypted = credential
 	n.IsRunning = isRunningInt == 1
 	if domain.Valid {
 		n.Domain = domain.String
@@ -136,8 +251,8 @@ func scanNode(scan func(dest ...any) error) (*model.XrayNode, error) {
 	return &n, nil
 }
 
-const nodeColumns = `id, server_id, protocol, listen_port, uuid, flow,
-	       server_name, public_key, private_key_encrypted, short_id,
+const nodeColumns = `id, server_id, protocol, core, transport, listen_port, uuid, flow,
+	       server_name, public_key, private_key_encrypted, credential_encrypted, tls_mode, short_id,
 	       domain, cf_record_id_v4, cf_record_id_v6, share_link,
 	       is_running, installed_version, last_deployed_at, created_at, updated_at`
 
@@ -171,7 +286,8 @@ func (r *NodeRepository) ListWithDomain() ([]*model.XrayNode, error) {
 // 面板列表、全局概览、TUI 刷新都是每轮遍历全部 server，
 // 节点数一多就是 N 次全表扫（server_id 虽已加索引，逐次往返的代价仍在）。
 func (r *NodeRepository) NodesByServerID() (map[string]*model.XrayNode, error) {
-	rows, err := r.db.Query(`SELECT ` + nodeColumns + ` FROM xray_nodes ORDER BY id ASC`)
+	rows, err := r.db.Query(`SELECT ` + nodeColumns + ` FROM xray_nodes
+		ORDER BY server_id, CASE protocol WHEN 'vless_reality' THEN 0 ELSE 1 END, id ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("批量查询节点失败: %w", err)
 	}
@@ -183,11 +299,29 @@ func (r *NodeRepository) NodesByServerID() (map[string]*model.XrayNode, error) {
 		if err != nil {
 			return nil, fmt.Errorf("读取节点记录失败: %w", err)
 		}
-		// 理论上 server_id 一对一（Upsert 保证）；若出现重复，保留首条，
-		// 与 GetByServerID 的「取任一条」行为一致且结果确定。
 		if _, exists := out[n.ServerID]; !exists {
 			out[n.ServerID] = n
 		}
+	}
+	return out, rows.Err()
+}
+
+// NodeListsByServerID 返回每台服务器的全部协议节点；切片首项与
+// GetByServerID 的兼容主节点选择规则一致（优先 VLESS Reality）。
+func (r *NodeRepository) NodeListsByServerID() (map[string][]*model.XrayNode, error) {
+	rows, err := r.db.Query(`SELECT ` + nodeColumns + ` FROM xray_nodes
+		ORDER BY server_id, CASE protocol WHEN 'vless_reality' THEN 0 ELSE 1 END, id ASC`)
+	if err != nil {
+		return nil, fmt.Errorf("批量查询多协议节点失败: %w", err)
+	}
+	defer rows.Close()
+	out := make(map[string][]*model.XrayNode)
+	for rows.Next() {
+		n, err := scanNode(rows.Scan)
+		if err != nil {
+			return nil, fmt.Errorf("读取多协议节点失败: %w", err)
+		}
+		out[n.ServerID] = append(out[n.ServerID], n)
 	}
 	return out, rows.Err()
 }
@@ -273,7 +407,7 @@ func (r *NodeRepository) UpsertIfAbsent(n *model.XrayNode) error {
 }
 
 func (r *NodeRepository) Upsert(n *model.XrayNode) error {
-	existing, err := r.GetByServerID(n.ServerID)
+	existing, err := r.GetByServerIDAndProtocol(n.ServerID, n.Protocol)
 	if err != nil {
 		return err
 	}

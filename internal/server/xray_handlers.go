@@ -11,8 +11,29 @@ import (
 	"time"
 
 	"qy-xray/internal/model"
+	"qy-xray/internal/ssh"
 	"qy-xray/internal/xray"
 )
+
+// singBoxScriptRunner adapts either the persistent Agent channel or SSH into
+// the script-only runner used by the sing-box orchestrator.
+func singBoxScriptRunner(ctx context.Context, srv *model.Server, rawCred string, agentRunner func(string) (string, error)) func(string) (string, error) {
+	if agentRunner != nil {
+		return agentRunner
+	}
+	if rawCred == "" {
+		return nil
+	}
+	return func(script string) (string, error) {
+		client, err := ssh.DialContext(ctx, srv, rawCred, 8*time.Second)
+		if err != nil {
+			return "", err
+		}
+		defer client.Close()
+		stdout, stderr, err := client.RunContext(ctx, script)
+		return strings.TrimSpace(stdout + "\n" + stderr), err
+	}
+}
 
 func (s *Server) getRunnerAndCred(ctx context.Context, srv *model.Server) (func(script string) (string, error), string, error) {
 	var agentRunner func(script string) (string, error)
@@ -35,6 +56,37 @@ func (s *Server) getRunnerAndCred(ctx context.Context, srv *model.Server) (func(
 	}
 
 	return agentRunner, rawCred, nil
+}
+
+func (s *Server) handleRealitySNIRecommendation(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodPost && r.Method != http.MethodGet {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "服务器不存在")
+		return
+	}
+	if !s.agentHub.IsAgentOnline(serverID) {
+		s.writeError(w, http.StatusBadRequest, "节点 Agent 当前离线，无法从 VPS 所在线路实测 SNI")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	runner := func(script string) (string, error) {
+		return s.agentHub.ExecScript(ctx, serverID, script)
+	}
+	candidates, err := xray.RecommendRealitySNI(srv.DetectedIPv4, srv.DetectedIPv6, runner)
+	if err != nil {
+		s.writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"recommended": candidates[0],
+		"candidates":  candidates,
+		"method":      "node_tls13_h2_prefix_latency",
+	})
 }
 
 func (s *Server) handleXrayAction(w http.ResponseWriter, r *http.Request, serverID string) {
@@ -76,19 +128,21 @@ func (s *Server) handleXrayAction(w http.ResponseWriter, r *http.Request, server
 		return
 	}
 
-	isActive, err := s.deployer.ControlService(ctx, srv, rawCred, req.Action, agentRunner)
+	var isActive bool
+	if node.Core == model.ProxyCoreSingBox {
+		isActive, err = s.singboxDeployer.ControlService(req.Action, singBoxScriptRunner(ctx, srv, rawCred, agentRunner))
+	} else {
+		isActive, err = s.deployer.ControlService(ctx, srv, rawCred, req.Action, agentRunner)
+	}
 	if err != nil && req.Action != "stop" {
 		s.writeError(w, http.StatusInternalServerError, "执行服务控制失败: "+err.Error())
 		return
 	}
 
-	if node != nil {
-		node.IsRunning = isActive
-		_ = s.nodeRepo.Update(node)
-	}
+	_ = s.nodeRepo.SetRunningByServerID(serverID, isActive)
 
 	s.writeJSON(w, http.StatusOK, map[string]any{
-		"message":    fmt.Sprintf("Xray 扩展服务 [%s] 指令执行完成", req.Action),
+		"message":    fmt.Sprintf("代理核心服务 [%s] 指令执行完成", req.Action),
 		"is_running": isActive,
 	})
 }
@@ -102,6 +156,10 @@ func (s *Server) handleXrayInspect(w http.ResponseWriter, r *http.Request, serve
 	srv, err := s.serverRepo.GetByID(serverID)
 	if err != nil || srv == nil {
 		s.writeError(w, http.StatusNotFound, "服务器不存在")
+		return
+	}
+	if node, _ := s.nodeRepo.GetByServerID(serverID); node != nil && node.Core == model.ProxyCoreSingBox {
+		s.writeError(w, http.StatusBadRequest, "该服务器运行 sing-box；Xray 原始配置检查不适用于此核心")
 		return
 	}
 
@@ -163,6 +221,10 @@ func (s *Server) handleXrayUpdateConfig(w http.ResponseWriter, r *http.Request, 
 	srv, err := s.serverRepo.GetByID(serverID)
 	if err != nil || srv == nil {
 		s.writeError(w, http.StatusNotFound, "服务器不存在")
+		return
+	}
+	if node, _ := s.nodeRepo.GetByServerID(serverID); node != nil && node.Core == model.ProxyCoreSingBox {
+		s.writeError(w, http.StatusBadRequest, "该服务器运行 sing-box，不能通过 Xray 配置编辑器修改")
 		return
 	}
 
@@ -252,6 +314,10 @@ func (s *Server) handleXrayModifyNode(w http.ResponseWriter, r *http.Request, se
 	node, err := s.nodeRepo.GetByServerID(serverID)
 	if err != nil || node == nil {
 		s.writeError(w, http.StatusBadRequest, "该服务器尚未部署 Xray 节点，请先进行部署")
+		return
+	}
+	if node.Core == model.ProxyCoreSingBox {
+		s.writeError(w, http.StatusBadRequest, "sing-box 多协议实例请通过重新部署统一修改，避免只更新一个入站导致配置不一致")
 		return
 	}
 
@@ -434,7 +500,11 @@ func (s *Server) handleXrayUninstall(w http.ResponseWriter, r *http.Request, ser
 
 	runner, rawCred, _ := s.getRunnerAndCred(ctx, srv)
 	if runner != nil || rawCred != "" {
-		_ = s.deployer.Uninstall(ctx, srv, rawCred, runner)
+		if node.Core == model.ProxyCoreSingBox {
+			_ = s.singboxDeployer.Uninstall(singBoxScriptRunner(ctx, srv, rawCred, runner))
+		} else {
+			_ = s.deployer.Uninstall(ctx, srv, rawCred, runner)
+		}
 	}
 
 	// 3. Remove node from database
@@ -444,7 +514,7 @@ func (s *Server) handleXrayUninstall(w http.ResponseWriter, r *http.Request, ser
 	}
 
 	s.writeJSON(w, http.StatusOK, map[string]string{
-		"message": "Xray 扩展服务已彻底卸载并清理远端配置与关联解析",
+		"message": "代理核心服务已彻底卸载，并清理远端配置与关联解析",
 	})
 }
 
@@ -464,6 +534,10 @@ func (s *Server) handleXrayProbe(w http.ResponseWriter, r *http.Request, serverI
 	node, err := s.nodeRepo.GetByServerID(serverID)
 	if err != nil || node == nil {
 		s.writeError(w, http.StatusBadRequest, "该服务器尚未部署 Xray 节点")
+		return
+	}
+	if node.Core == model.ProxyCoreSingBox {
+		s.writeError(w, http.StatusBadRequest, "sing-box 节点暂不支持服务端 Xray 出站探测，请使用端口检测或客户端连通性测试")
 		return
 	}
 
