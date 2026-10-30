@@ -250,7 +250,7 @@ export interface IPQualityResult {
 export interface PortCheckResult {
   port: number;
   protocol: string;
-  status: 'open' | 'closed' | 'timeout' | 'error';
+  status: 'open' | 'closed' | 'timeout' | 'unconfirmed' | 'error';
   latency_ms: number;
   local_listen?: boolean | null;
   diagnosis: string;

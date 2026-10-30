@@ -14,6 +14,7 @@ import (
 
 	"qy-xray/internal/cloudflare"
 	"qy-xray/internal/model"
+	"qy-xray/internal/proxycore"
 	"qy-xray/internal/singbox"
 	"qy-xray/internal/ssh"
 	"qy-xray/internal/xray"
@@ -273,6 +274,11 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		s.writeJSON(w, http.StatusOK, srv)
 
 	case http.MethodDelete:
+		unlock, ok := s.acquireProxyOperation(w, serverID)
+		if !ok {
+			return
+		}
+		defer unlock()
 		result := s.purgeServer(r, serverID)
 		if result.Fatal != "" {
 			s.writeError(w, http.StatusInternalServerError, result.Fatal)
@@ -337,12 +343,8 @@ func (s *Server) purgeServer(r *http.Request, serverID string) *PurgeResult {
 
 	if node != nil {
 		if reachable {
-			var uninstallErr error
-			if node.Core == model.ProxyCoreSingBox {
-				uninstallErr = s.singboxDeployer.Uninstall(singBoxScriptRunner(ctx, srv, rawCred, runner))
-			} else {
-				uninstallErr = s.deployer.Uninstall(ctx, srv, rawCred, runner)
-			}
+			nodes, _ := s.nodeRepo.ListByServerID(serverID)
+			uninstallErr := proxycore.Clean(singBoxScriptRunner(ctx, srv, rawCred, runner), nodes)
 			if uninstallErr != nil {
 				result.Steps = append(result.Steps, PurgeStep{"xray", "failed", uninstallErr.Error()})
 				result.Warnings = append(result.Warnings, "代理核心远端卸载失败: "+uninstallErr.Error())
@@ -554,6 +556,12 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		return
 	}
 
+	unlock, ok := s.acquireProxyOperation(w, serverID)
+	if !ok {
+		return
+	}
+	defer unlock()
+
 	srv, err := s.serverRepo.GetByID(serverID)
 	if err != nil || srv == nil {
 		s.writeError(w, http.StatusNotFound, "Server not found")
@@ -582,20 +590,24 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		s.writeError(w, http.StatusBadRequest, "不支持的代理核心: "+string(req.Core))
 		return
 	}
-	if req.Port <= 0 {
+	if req.Port == 0 {
 		req.Port = 443
 	}
-	if req.RealityPort <= 0 {
+	if req.RealityPort == 0 {
 		req.RealityPort = req.Port
 	}
-	if req.Hysteria2Port <= 0 {
+	if req.Hysteria2Port == 0 {
 		req.Hysteria2Port = req.RealityPort + 1
 		if req.Hysteria2Port > 65535 {
 			req.Hysteria2Port = req.RealityPort - 1
 		}
 	}
 
-	existingNodes, _ := s.nodeRepo.ListByServerID(serverID)
+	existingNodes, err := s.nodeRepo.ListByServerID(serverID)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	var existingReality, existingHysteria *model.XrayNode
 	for _, existing := range existingNodes {
 		switch existing.Protocol {
@@ -645,9 +657,43 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		logMu.Unlock()
 	}
 
-	if req.Core == model.ProxyCoreSingBox && agentRunner == nil {
-		s.writeError(w, http.StatusBadRequest, "sing-box 部署当前需要目标主机 Agent 在线")
-		return
+	remoteRunner := singBoxScriptRunner(ctx, srv, rawCred, agentRunner)
+	cleaned := false
+	beforeInstall := func() error {
+		logFunc("[清理] 停止并卸载旧 Xray / sing-box 核心、配置与端口规则...")
+		if err := proxycore.Clean(remoteRunner, existingNodes); err != nil {
+			return err
+		}
+		cleaned = true
+		_ = s.nodeRepo.SetRunningByServerID(serverID, false)
+		if err := s.nodeRepo.DeleteByServerID(serverID); err != nil {
+			return fmt.Errorf("旧核心已卸载，但清理节点记录失败: %w", err)
+		}
+		logFunc("[清理] 旧核心与节点记录已清理，开始全新安装")
+		return nil
+	}
+
+	cleanupInstallation := func(nodes []*model.XrayNode) error {
+		// Cleanup must still work after a deployment timeout or disconnected browser.
+		cleanupCtx, cancelCleanup := context.WithTimeout(context.WithoutCancel(r.Context()), 45*time.Second)
+		defer cancelCleanup()
+		cleanupAgent, cleanupCred, runnerErr := s.getRunnerAndCred(cleanupCtx, srv)
+		if runnerErr != nil {
+			return runnerErr
+		}
+		return proxycore.Clean(singBoxScriptRunner(cleanupCtx, srv, cleanupCred, cleanupAgent), nodes)
+	}
+
+	attemptedNodes := []*model.XrayNode{}
+	if req.Core == model.ProxyCoreXray || req.EnableReality == nil || *req.EnableReality {
+		port := req.RealityPort
+		if req.Core == model.ProxyCoreXray {
+			port = req.Port
+		}
+		attemptedNodes = append(attemptedNodes, &model.XrayNode{Protocol: model.ProtocolVLESSReality, ListenPort: port})
+	}
+	if req.Core == model.ProxyCoreSingBox && (req.EnableHysteria2 == nil || *req.EnableHysteria2) {
+		attemptedNodes = append(attemptedNodes, &model.XrayNode{Protocol: model.ProtocolHysteria2, ListenPort: req.Hysteria2Port})
 	}
 
 	var nodes []*model.XrayNode
@@ -664,7 +710,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 			Server: srv, RealityEnabled: reality, HysteriaEnabled: hysteria,
 			RealityPort: req.RealityPort, HysteriaPort: req.Hysteria2Port,
 			DestSNI: req.DestSNI, Subdomain: domain,
-			CryptoService: s.crypto, Runner: agentRunner, LogFunc: logFunc,
+			CryptoService: s.crypto, Runner: remoteRunner, LogFunc: logFunc, BeforeInstall: beforeInstall,
 			ExistingReality: existingReality, ExistingHysteria: existingHysteria,
 		})
 		err = deployErr
@@ -680,6 +726,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 			DestSNI:       req.DestSNI,
 			CryptoService: s.crypto,
 			AgentRunner:   agentRunner,
+			BeforeInstall: beforeInstall,
 			LogFunc:       logFunc,
 		})
 		err = deployErr
@@ -690,6 +737,13 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 	}
 
 	if err != nil {
+		if cleaned {
+			if cleanupErr := cleanupInstallation(attemptedNodes); cleanupErr != nil {
+				logFunc("[清理失败] " + cleanupErr.Error())
+			}
+			_ = s.nodeRepo.DeleteByServerID(serverID)
+			logFunc("[失败] 安装未完成；旧核心已卸载，请修正问题后重新安装")
+		}
 		s.writeJSON(w, http.StatusInternalServerError, map[string]any{
 			"error": "部署失败: " + err.Error(),
 			"logs":  deployLogs,
@@ -721,36 +775,27 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 			}
 		}
 		// DNS belongs to the primary node only; this prevents duplicate DDNS jobs.
-		if cfV4 != "" || cfV6 != "" {
-			nodes[0].CFRecordIDV4 = cfV4
-			nodes[0].CFRecordIDV6 = cfV6
-		}
-		if err := s.nodeRepo.ReplaceServerNodes(serverID, nodes); err != nil {
-			if req.Core == model.ProxyCoreSingBox && agentRunner != nil {
-				if wasXray {
-					_, _ = agentRunner(`
-if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
-  systemctl stop sing-box >/dev/null 2>&1 || true
-  systemctl disable sing-box >/dev/null 2>&1 || true
-  systemctl enable xray >/dev/null 2>&1 || true
-  systemctl start xray >/dev/null 2>&1 || true
-elif command -v rc-service >/dev/null 2>&1; then
-  rc-service sing-box stop >/dev/null 2>&1 || true
-  rc-service xray start >/dev/null 2>&1 || true
-else
-  pkill -x sing-box >/dev/null 2>&1 || true
-  nohup /usr/local/bin/xray run -config /usr/local/etc/xray/config.json >/var/log/xray.log 2>&1 &
-fi`)
-				} else {
-					_, _ = agentRunner(`
-if [ -f /usr/local/etc/sing-box/config.json.qy-bak ]; then
-  mv -f /usr/local/etc/sing-box/config.json.qy-bak /usr/local/etc/sing-box/config.json
-fi
-if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then systemctl restart sing-box >/dev/null 2>&1 || true; fi
-if command -v rc-service >/dev/null 2>&1; then rc-service sing-box restart >/dev/null 2>&1 || true; fi`)
+		if req.AutoBindCF {
+			// DNS belongs to the host, even when the former primary protocol is removed.
+			for _, node := range nodes {
+				node.CFRecordIDV4, node.CFRecordIDV6 = "", ""
+			}
+			for _, old := range existingNodes {
+				if strings.EqualFold(old.Domain, domain) && old.IsCloudflareManaged() {
+					nodes[0].CFRecordIDV4, nodes[0].CFRecordIDV6 = old.CFRecordIDV4, old.CFRecordIDV6
+					break
 				}
 			}
-			s.writeError(w, http.StatusInternalServerError, "代理服务已部署，但保存节点数据失败: "+err.Error())
+			if cfV4 != "" || cfV6 != "" {
+				nodes[0].CFRecordIDV4, nodes[0].CFRecordIDV6 = cfV4, cfV6
+			}
+		}
+		if err := s.nodeRepo.ReplaceServerNodes(serverID, nodes); err != nil {
+			if cleanupErr := cleanupInstallation(nodes); cleanupErr != nil {
+				logFunc(cleanupErr.Error())
+			}
+
+			s.writeError(w, http.StatusInternalServerError, "保存节点数据失败，已尝试清理新安装核心，请重新安装: "+err.Error())
 			return
 		}
 	}

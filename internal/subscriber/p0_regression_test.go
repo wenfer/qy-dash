@@ -80,7 +80,11 @@ func TestServeOutputWithETagSource(t *testing.T) {
 // 仍不得因 304 而失败（这是线上稳定 502 的那条路径）。
 func TestServeOutputWithETagAfterCacheExpiry(t *testing.T) {
 	f := newMgrFixture(t)
-	content := base64Encode("vless://u1@a.example.com:443#A")
+	// Keep liveness deterministic: background probes must not depend on
+	// example.com DNS resolving or the CI runner's external network timing.
+	live := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	t.Cleanup(live.Close)
+	content := base64Encode("vless://u1@" + strings.TrimPrefix(live.URL, "http://") + "#A")
 	srv := etagUpstream(t, content, true)
 	f.mgr.fetcher = newTestFetcher()
 

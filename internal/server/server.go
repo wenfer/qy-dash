@@ -94,6 +94,8 @@ type Config struct {
 
 // Server represents the QY-XRAY core backend HTTP/WS service
 type Server struct {
+	runnerProvider     func(context.Context, *model.Server) (func(string) (string, error), string, error)
+	proxyOperations    sync.Map // serverID -> *sync.Mutex; serializes core lifecycle operations
 	cfg                Config
 	version            string
 	serverRepo         *store.ServerRepository

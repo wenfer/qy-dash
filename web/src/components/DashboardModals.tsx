@@ -1,3 +1,4 @@
+import { SingBoxConfigModal } from './SingBoxConfigModal';
 import React from 'react';
 import { ServerWithStats, CloudflareConfig } from '../types';
 import { DashboardModalsState } from '../hooks/useDashboardModals';
@@ -91,13 +92,13 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
       />
 
       {/* Xray Server Config JSON Editor */}
-      <XrayConfigModal
+      {modals.xrayConfigItem?.node?.core === 'sing-box' ? <SingBoxConfigModal isOpen={modals.xrayConfigModalOpen} onClose={modals.closeXrayConfigModal} item={modals.xrayConfigItem} /> : <XrayConfigModal
         isOpen={modals.xrayConfigModalOpen}
         onClose={modals.closeXrayConfigModal}
         onSuccess={fetchAllData}
         onShowQR={modals.openCustomQR}
         item={modals.xrayConfigItem}
-      />
+      />}
 
       {/* Cloudflare DDNS & Global Settings */}
       <CloudflareModal

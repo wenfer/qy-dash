@@ -48,6 +48,8 @@ echo "===UNAME==="
 uname -srm 2>/dev/null || true
 echo "===XRAY==="
 systemctl is-active xray 2>/dev/null || (rc-service xray status >/dev/null 2>&1 && echo "active") || (pgrep -x xray >/dev/null 2>&1 && echo "active") || echo "inactive"
+echo "===SINGBOX==="
+if systemctl is-active --quiet sing-box 2>/dev/null || rc-service sing-box status >/dev/null 2>&1 || pgrep -x sing-box >/dev/null 2>&1; then echo active; else echo inactive; fi
 echo "===TCP==="
 cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | wc -l || echo "0"
 echo "===CPUINFO==="
@@ -262,6 +264,11 @@ func (c *Collector) parseProbeOutput(out string, stats *model.ProbeStats) {
 	// 8. Xray Status
 	if val, ok := sections["XRAY"]; ok {
 		stats.XrayActive = strings.TrimSpace(val) == "active"
+	}
+
+	if val, ok := sections["SINGBOX"]; ok {
+		active := strings.TrimSpace(val) == "active"
+		stats.SingBoxActive = &active
 	}
 
 	// 9. TCP Count

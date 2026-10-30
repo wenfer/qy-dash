@@ -1,16 +1,61 @@
 package model
 
-import "time"
+import (
+	"fmt"
+	"strings"
+	"time"
+)
 
 // PortCheckResult represents the connectivity status of a single port
 type PortCheckResult struct {
 	Port        int     `json:"port"`
-	Protocol    string  `json:"protocol"`     // "tcp"
-	Status      string  `json:"status"`       // "open", "closed", "timeout", "error"
+	Protocol    string  `json:"protocol"`     // "tcp" or "udp"
+	Status      string  `json:"status"`       // "open", "closed", "timeout", "unconfirmed", "error"
 	LatencyMs   float64 `json:"latency_ms"`   // RTT in milliseconds
 	LocalListen *bool   `json:"local_listen"` // true: local process is listening; false: not listening; nil: unknown/not checked
 	Diagnosis   string  `json:"diagnosis"`    // Smart human-readable diagnostic analysis
 	Error       string  `json:"error,omitempty"`
+}
+
+// PortTarget identifies a transport and port; TCP and UDP may share a port.
+type PortTarget struct {
+	Port     int    `json:"port"`
+	Protocol string `json:"protocol"`
+}
+
+// ParseConnectivityPorts keeps bare ports backward compatible with TCP.
+// Mixed examples: "22, tcp:443, udp:8443", "udp:10000-10005".
+func ParseConnectivityPorts(input string) ([]PortTarget, error) {
+	var result []PortTarget
+	seen := make(map[PortTarget]bool)
+	for _, segment := range strings.Split(input, ",") {
+		segment = strings.TrimSpace(segment)
+		if segment == "" {
+			return nil, fmt.Errorf("端口列表不能为空")
+		}
+		protocol, ports := "tcp", segment
+		if before, after, ok := strings.Cut(segment, ":"); ok {
+			protocol, ports = strings.ToLower(strings.TrimSpace(before)), strings.TrimSpace(after)
+		}
+		if protocol != "tcp" && protocol != "udp" {
+			return nil, fmt.Errorf("不支持的传输协议 %q，只支持 tcp 或 udp", protocol)
+		}
+		parsed, err := ParseNATPortRange(ports)
+		if err != nil {
+			return nil, err
+		}
+		for _, port := range parsed {
+			target := PortTarget{Port: port, Protocol: protocol}
+			if !seen[target] {
+				seen[target] = true
+				result = append(result, target)
+			}
+			if len(result) > 128 {
+				return nil, fmt.Errorf("单次最多检测 128 个协议端口")
+			}
+		}
+	}
+	return result, nil
 }
 
 // ConnectivityCheckRequest specifies target and ports to inspect

@@ -1,0 +1,90 @@
+// Package proxycore owns cleanup shared by core replacement and uninstall.
+package proxycore
+
+import (
+	"fmt"
+	"strings"
+
+	"qy-xray/internal/model"
+)
+
+// CleanupScript removes both supported cores, including installations left by a
+// previous core switch. Agent files and unrelated firewall rules are untouched.
+func CleanupScript(nodes []*model.XrayNode) string {
+	script := `
+set -e
+# QY_PROXY_CORE_CLEANUP
+for core in xray sing-box; do
+  if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+    systemctl stop "$core" >/dev/null 2>&1 || true
+    systemctl disable "$core" >/dev/null 2>&1 || true
+  fi
+  if command -v rc-service >/dev/null 2>&1; then
+    rc-service "$core" stop >/dev/null 2>&1 || true
+    rc-update del "$core" default >/dev/null 2>&1 || true
+  fi
+  if command -v pkill >/dev/null 2>&1; then pkill -x "$core" >/dev/null 2>&1 || true; fi
+  if command -v pgrep >/dev/null 2>&1 && pgrep -x "$core" >/dev/null 2>&1; then
+    sleep 1
+    if pgrep -x "$core" >/dev/null 2>&1; then
+      echo "无法停止 $core，已中止清理" >&2
+      exit 1
+    fi
+  fi
+  rm -f "/etc/systemd/system/$core.service" "/usr/lib/systemd/system/$core.service" "/lib/systemd/system/$core.service"
+  rm -rf "/etc/systemd/system/$core.service.d"
+  rm -f "/etc/systemd/system/multi-user.target.wants/$core.service" "/etc/systemd/system/default.target.wants/$core.service"
+  rm -f "/etc/runlevels/default/$core" "/etc/runlevels/boot/$core"
+  rm -f "/etc/init.d/$core" "/etc/conf.d/$core"
+  rm -f "/usr/local/bin/$core" "/usr/bin/$core" "/var/log/$core.log" "/run/$core.pid"
+  rm -rf "/usr/local/etc/$core" "/etc/$core" "/var/log/$core"
+done
+if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+  systemctl daemon-reload
+  systemctl reset-failed xray sing-box >/dev/null 2>&1 || true
+fi
+rm -rf /tmp/qy-sing-box-install /tmp/xray_install
+`
+	seen := make(map[string]bool)
+	for _, node := range nodes {
+		if node == nil || node.ListenPort < 1 || node.ListenPort > 65535 {
+			continue
+		}
+		protocol := "tcp"
+		if node.Protocol == model.ProtocolHysteria2 || strings.HasPrefix(node.Transport, "udp") {
+			protocol = "udp"
+		}
+		key := fmt.Sprintf("%d/%s", node.ListenPort, protocol)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		script += fmt.Sprintf(`
+# Remove only the old node's exact port rules, including duplicate legacy rules.
+if command -v ufw >/dev/null 2>&1; then ufw --force delete allow %s >/dev/null 2>&1 || true; fi
+if command -v firewall-cmd >/dev/null 2>&1; then
+  firewall-cmd --remove-port=%s >/dev/null 2>&1 || true
+  firewall-cmd --permanent --remove-port=%s >/dev/null 2>&1 || true
+fi
+for table in iptables ip6tables; do
+  if command -v "$table" >/dev/null 2>&1; then
+    while "$table" -C INPUT -p %s --dport %d -j ACCEPT >/dev/null 2>&1; do
+      "$table" -D INPUT -p %s --dport %d -j ACCEPT
+    done
+  fi
+done
+`, key, key, key, protocol, node.ListenPort, protocol, node.ListenPort)
+	}
+	return script
+}
+
+func Clean(runner func(string) (string, error), nodes []*model.XrayNode) error {
+	if runner == nil {
+		return fmt.Errorf("清理代理核心需要在线 Agent 或 SSH 执行通道")
+	}
+	out, err := runner(CleanupScript(nodes))
+	if err != nil {
+		return fmt.Errorf("清理旧代理核心失败: %w: %s", err, strings.TrimSpace(out))
+	}
+	return nil
+}

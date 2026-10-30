@@ -22,6 +22,7 @@ type DeployOptions struct {
 	CryptoService *config.CryptoService
 	LogFunc       func(msg string)
 	AgentRunner   func(script string) (string, error)
+	BeforeInstall func() error
 }
 
 // DeployResult holds the outcome of a successful deployment
@@ -52,6 +53,13 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 		opts.DestSNI = DefaultDestSNI
 	}
 
+	if opts.Server == nil || opts.CryptoService == nil {
+		return nil, fmt.Errorf("缺少服务器或加密服务")
+	}
+	if opts.Port < 1 || opts.Port > 65535 {
+		return nil, fmt.Errorf("Reality TCP 端口必须在 1-65535 之间")
+	}
+
 	// 1. Validate NAT Port Range restriction
 	if opts.Server.NetworkType == model.NetworkTypeIPv4NAT {
 		log("[1/6] 正在校验 IPv4 NAT 端口约束...")
@@ -59,6 +67,23 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 			return nil, fmt.Errorf("部署失败: 端口 %d 不在允许的 NAT 端口段 [%s] 内", opts.Port, opts.Server.NATPortRange)
 		}
 		log("✔ 端口 %d 符合 NAT 端口段分配规则", opts.Port)
+	}
+
+	// Validate generated Reality configuration before removing a working core.
+	log("[校验] 正在本地生成 x25519 密钥对与 Reality 配置...")
+	keyPair, err := GenerateRealityKeyPair()
+	if err != nil {
+		return nil, fmt.Errorf("生成 Reality 密钥失败: %w", err)
+	}
+	nodeUUID := GenerateUUID()
+	shortID, err := GenerateShortID()
+	if err != nil {
+		return nil, err
+	}
+
+	cfgJSON, err := GenerateRealityConfig(opts.Port, nodeUUID, opts.DestSNI, keyPair.PrivateKey, shortID)
+	if err != nil {
+		return nil, fmt.Errorf("生成 Xray 配置文件失败: %w", err)
 	}
 
 	var runner func(cmd string) (string, error)
@@ -139,6 +164,11 @@ fi
 		}
 	}
 
+	if opts.BeforeInstall != nil {
+		if err := opts.BeforeInstall(); err != nil {
+			return nil, err
+		}
+	}
 	// 4. Download and Install Xray binary
 	log("[4/6] 正在远端下载并安装 Xray-core (%s)...", opts.XrayVersion)
 	installScript := fmt.Sprintf(`
@@ -226,23 +256,7 @@ echo "✔ Xray-core 二进制已部署至 /usr/local/bin/xray"
 	}
 	log("✔ Xray-core 二进制安装成功并已部署至 /usr/local/bin/xray")
 
-	// 5. Generate Reality Keypair and Configuration
-	log("[5/6] 正在本地生成 x25519 密钥对并下发 Reality 配置...")
-	keyPair, err := GenerateRealityKeyPair()
-	if err != nil {
-		return nil, fmt.Errorf("生成 Reality 密钥失败: %w", err)
-	}
-	nodeUUID := GenerateUUID()
-	shortID, err := GenerateShortID()
-	if err != nil {
-		return nil, err
-	}
-
-	cfgJSON, err := GenerateRealityConfig(opts.Port, nodeUUID, opts.DestSNI, keyPair.PrivateKey, shortID)
-	if err != nil {
-		return nil, fmt.Errorf("生成 Xray 配置文件失败: %w", err)
-	}
-
+	log("[5/6] 下发 Reality 配置并安装服务...")
 	// Write config and service unit file
 	serviceSetupScript := fmt.Sprintf(`
 set -e

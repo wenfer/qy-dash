@@ -1,3 +1,4 @@
+import { getProxyNodes, nodePortLabel } from '../utils/proxyNodes';
 import React, { useState } from 'react';
 import { ServerWithStats } from '../types';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
@@ -64,7 +65,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
           <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/50">
             {items.map((item) => {
               const { server: s, stats, node } = item;
-              const proxyNodes = item.nodes?.length ? item.nodes : node ? [node] : [];
+              const proxyNodes = getProxyNodes(item);
               const isOnline = isServerOnline(s, stats);
               const lastReport = getLastReportInfo(s, stats);
               const latencyBadge = getLatencyBadge(stats?.ping_latency_ms ?? -1, isOnline);
@@ -291,7 +292,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   <td className="py-2 px-3">
                     {node ? (
                       <div
-                        className="flex items-center gap-1.5 whitespace-nowrap"
+                        className="flex flex-wrap items-center gap-1.5"
                         title={`${node.core === 'sing-box' ? 'sing-box' : 'Xray-core'}: ${formatNodeName(s.country_code, s.name)}`}
                       >
                         <span
@@ -306,7 +307,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         >
                           {!isOnline ? 'offline' : node.is_running ? 'running' : 'stopped'}
                         </span>
-                        <span className="text-2xs font-mono text-slate-400 dark:text-slate-500">{proxyNodes.map((n) => `${n.protocol === 'hysteria2' ? 'HY2/U' : 'VL/T'}:${n.listen_port}`).join(' ')}</span>
+                        <div className="basis-full space-y-0.5 text-2xs text-slate-500 dark:text-slate-400">{proxyNodes.map((n) => <div key={n.id || nodePortLabel(n)}>{nodePortLabel(n)}</div>)}</div>
                       </div>
                     ) : (
                       <span className="text-slate-400 dark:text-slate-500 text-xs">—</span>

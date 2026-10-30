@@ -56,11 +56,15 @@ type Collector struct {
 	static     staticInfo
 
 	// xray 运行状态探测。
-	xrayMu         sync.Mutex
-	xrayPID        int       // 已确认存活的 xray 进程号，0 表示未知
-	xrayRunning    bool      // 上一次完整探测的结论
-	xrayLastProbe  time.Time // 上一次完整探测的时间
-	xrayProbedOnce bool
+	xrayMu            sync.Mutex
+	xrayPID           int       // 已确认存活的 xray 进程号，0 表示未知
+	xrayRunning       bool      // 上一次完整探测的结论
+	xrayLastProbe     time.Time // 上一次完整探测的时间
+	xrayProbedOnce    bool
+	singBoxPID        int
+	singBoxRunning    bool
+	singBoxLastProbe  time.Time
+	singBoxProbedOnce bool
 
 	// 以下为可替换的外部依赖，仅测试使用。
 	procRoot      string
@@ -93,6 +97,8 @@ func (c *Collector) Collect(serverID string) *model.ProbeStats {
 	c.collectNetwork(stats, now)
 	c.collectTCPConns(stats)
 	stats.XrayActive = c.xrayActive()
+	singBox := c.singBoxActive()
+	stats.SingBoxActive = &singBox
 
 	return stats
 }
@@ -466,6 +472,41 @@ func (c *Collector) probeXrayViaServiceManager() bool {
 		return true
 	}
 	return false
+}
+
+func (c *Collector) singBoxActive() bool {
+	c.xrayMu.Lock()
+	defer c.xrayMu.Unlock()
+	if c.singBoxPID > 0 {
+		if c.procComm(c.singBoxPID) == "sing-box" {
+			return true
+		}
+		c.singBoxPID = 0
+	} else if c.singBoxProbedOnce && !c.singBoxRunning && time.Since(c.singBoxLastProbe) < xrayProbeInterval {
+		return false
+	}
+	c.singBoxLastProbe, c.singBoxProbedOnce = time.Now(), true
+	c.singBoxRunning = false
+	entries, _ := os.ReadDir(c.procRoot)
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		pid, err := strconv.Atoi(entry.Name())
+		if err == nil && c.procComm(pid) == "sing-box" {
+			c.singBoxPID = pid
+			c.singBoxRunning = true
+			return true
+		}
+	}
+	if out, err := c.run("systemctl", "is-active", "sing-box"); err == nil && strings.TrimSpace(string(out)) == "active" {
+		c.singBoxRunning = true
+	}
+	if !c.singBoxRunning {
+		_, err := c.run("rc-service", "sing-box", "status")
+		c.singBoxRunning = err == nil
+	}
+	return c.singBoxRunning
 }
 
 func (c *Collector) procComm(pid int) string {

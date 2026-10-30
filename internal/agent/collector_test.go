@@ -132,6 +132,7 @@ func TestNoForkWhenXrayRunning(t *testing.T) {
 func TestForkHappensOnlyWhenProcCannotAnswer(t *testing.T) {
 	f := newFakeProc(t)
 	f.addProc(4321, "xray")
+	f.addProc(4322, "sing-box")
 	c := f.collector()
 
 	// /proc 能回答 → 不该 fork
@@ -358,7 +359,7 @@ func TestOpenRCFallback(t *testing.T) {
 	if stats := c.Collect("srv-1"); !stats.XrayActive {
 		t.Fatal("rc-service 成功时也应判定为运行中")
 	}
-	if len(calls) != 2 || calls[0] != "systemctl is-active xray" || calls[1] != "rc-service xray status" {
+	if len(calls) != 4 || calls[0] != "systemctl is-active xray" || calls[1] != "rc-service xray status" || calls[2] != "systemctl is-active sing-box" || calls[3] != "rc-service sing-box status" {
 		t.Fatalf("服务管理器探测顺序/参数不符预期, got %v", calls)
 	}
 }
@@ -424,5 +425,29 @@ func BenchmarkCollectSteadyState(b *testing.B) {
 
 	if forks != 0 {
 		b.Fatalf("常态下仍有 fork: %d 次 / %d 次采集", forks, b.N)
+	}
+}
+
+func TestSingBoxAndXrayStatusAreIndependent(t *testing.T) {
+	f := newFakeProc(t)
+	f.addProc(555, "sing-box")
+	c := f.collector()
+	stats := c.Collect("dual")
+	if stats.XrayActive || stats.SingBoxActive == nil || !*stats.SingBoxActive {
+		t.Fatalf("incorrect core states: %+v", stats)
+	}
+	forkCount := f.forks
+	for i := 0; i < 5; i++ {
+		if stats = c.Collect("dual"); stats.SingBoxActive == nil || !*stats.SingBoxActive {
+			t.Fatal("lost live sing-box process")
+		}
+	}
+	if f.forks != forkCount {
+		t.Fatal("sing-box monitoring forked during cached heartbeats")
+	}
+	f.removeProc(555)
+	stats = c.Collect("dual")
+	if stats.SingBoxActive == nil || *stats.SingBoxActive {
+		t.Fatal("sing-box stop was hidden by cache")
 	}
 }

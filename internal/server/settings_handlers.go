@@ -65,42 +65,47 @@ func (s *Server) handleServerConnectivityCheck(w http.ResponseWriter, r *http.Re
 	}
 
 	var req model.ConnectivityCheckRequest
-	_ = json.NewDecoder(r.Body).Decode(&req)
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "解析参数失败: "+err.Error())
+		return
+	}
 
 	targetHost := strings.TrimSpace(req.TargetHost)
 	if targetHost == "" {
 		targetHost = srv.Host
 	}
 
-	var ports []int
+	var targets []model.PortTarget
 	if strings.TrimSpace(req.Ports) != "" {
-		parsedPorts, err := model.ParseNATPortRange(req.Ports)
+		targets, err = model.ParseConnectivityPorts(req.Ports)
 		if err != nil {
 			s.writeError(w, http.StatusBadRequest, "解析端口失败: "+err.Error())
 			return
 		}
-		ports = parsedPorts
 	} else {
-		portMap := make(map[int]bool)
 		sshPort := srv.SSHPort
 		if sshPort <= 0 {
 			sshPort = 22
 		}
-		portMap[sshPort] = true
-		portMap[80] = true
-		portMap[443] = true
-
-		if node, _ := s.nodeRepo.GetByServerID(serverID); node != nil && node.ListenPort > 0 {
-			portMap[node.ListenPort] = true
+		for _, port := range []int{sshPort, 80, 443} {
+			targets = append(targets, model.PortTarget{Port: port, Protocol: "tcp"})
 		}
-
-		for p := range portMap {
-			ports = append(ports, p)
+		nodes, listErr := s.nodeRepo.ListByServerID(serverID)
+		if listErr != nil {
+			s.writeError(w, http.StatusInternalServerError, listErr.Error())
+			return
+		}
+		for _, node := range nodes {
+			protocol := "tcp"
+			if node.Protocol == model.ProtocolHysteria2 || strings.HasPrefix(node.Transport, "udp") {
+				protocol = "udp"
+			}
+			targets = append(targets, model.PortTarget{Port: node.ListenPort, Protocol: protocol})
 		}
 	}
 
 	timeout := 2500 * time.Millisecond
-	if req.TimeoutMs > 0 {
+	if req.TimeoutMs > 0 && req.TimeoutMs <= 10000 {
 		timeout = time.Duration(req.TimeoutMs) * time.Millisecond
 	}
 
@@ -109,11 +114,11 @@ func (s *Server) handleServerConnectivityCheck(w http.ResponseWriter, r *http.Re
 
 	var runner func(script string) (string, error)
 	if req.CheckLocal {
-		r, _, _ := s.getRunnerAndCred(ctx, srv)
-		runner = r
+		agentRunner, rawCred, _ := s.getRunnerAndCred(ctx, srv)
+		runner = singBoxScriptRunner(ctx, srv, rawCred, agentRunner)
 	}
 
-	resp := s.portChecker.CheckHostPorts(ctx, targetHost, ports, timeout, runner)
+	resp := s.portChecker.CheckHostTargets(ctx, targetHost, targets, timeout, runner)
 	s.writeJSON(w, http.StatusOK, resp)
 }
 
@@ -141,21 +146,21 @@ func (s *Server) handleNetworkConnectivityCheck(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	ports, err := model.ParseNATPortRange(req.Ports)
+	targets, err := model.ParseConnectivityPorts(req.Ports)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, "解析端口定义失败: "+err.Error())
 		return
 	}
 
 	timeout := 2500 * time.Millisecond
-	if req.TimeoutMs > 0 {
+	if req.TimeoutMs > 0 && req.TimeoutMs <= 10000 {
 		timeout = time.Duration(req.TimeoutMs) * time.Millisecond
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 
-	resp := s.portChecker.CheckHostPorts(ctx, targetHost, ports, timeout, nil)
+	resp := s.portChecker.CheckHostTargets(ctx, targetHost, targets, timeout, nil)
 	s.writeJSON(w, http.StatusOK, resp)
 }
 

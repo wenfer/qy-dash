@@ -38,8 +38,9 @@ type ProbeStats struct {
 	TCPConnCount     int    `json:"tcp_conn_count"`
 
 	// Health & Service
-	PingLatencyMs int64  `json:"ping_latency_ms"` // TCP latency
-	XrayActive    bool   `json:"xray_active"`     // systemctl is-active xray
+	PingLatencyMs int64  `json:"ping_latency_ms"`           // TCP latency
+	SingBoxActive *bool  `json:"sing_box_active,omitempty"` // nil for agents predating sing-box monitoring
+	XrayActive    bool   `json:"xray_active"`               // systemctl is-active xray
 	SSHReachable  bool   `json:"ssh_reachable"`
 	AgentVersion  string `json:"agent_version,omitempty"` // e.g. "2.0.0"
 }
@@ -48,8 +49,8 @@ type ProbeStats struct {
 type ServerWithStats struct {
 	Server Server      `json:"server"`
 	Stats  *ProbeStats `json:"stats,omitempty"`
-	Node   *XrayNode   `json:"node,omitempty"`
-	Nodes  []*XrayNode `json:"nodes,omitempty"`
+	Node   *XrayNode   `json:"node"`
+	Nodes  []*XrayNode `json:"nodes"`
 }
 
 // GlobalOverview represents the aggregated metrics across all monitored servers

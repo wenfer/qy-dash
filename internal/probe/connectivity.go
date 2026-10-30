@@ -1,7 +1,11 @@
 package probe
 
 import (
+	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/binary"
+	"errors"
 	"fmt"
 	"net"
 	"sort"
@@ -64,175 +68,223 @@ func (c *PortChecker) CheckPort(ctx context.Context, host string, port int, time
 	return result
 }
 
-// InspectLocalListeningPorts executes a command on the remote host to check which TCP ports are in LISTEN state
-func (c *PortChecker) InspectLocalListeningPorts(runner func(script string) (string, error)) (map[int]bool, error) {
-	if runner == nil {
-		return nil, fmt.Errorf("no runner available")
+// CheckUDPPort requests QUIC version negotiation. A UDP Dial alone never proves reachability.
+// Hysteria2 uses QUIC; an authenticated proxy test is still a separate operation.
+func (c *PortChecker) CheckUDPPort(ctx context.Context, host string, port int, timeout time.Duration) *model.PortCheckResult {
+	result := &model.PortCheckResult{Port: port, Protocol: "udp"}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	start := time.Now()
+	dial := c.DialContext
+	if dial == nil {
+		dial = (&net.Dialer{}).DialContext
 	}
+	conn, err := dial(ctx, "udp", net.JoinHostPort(host, strconv.Itoa(port)))
+	if err == nil {
+		defer conn.Close()
+		deadline, _ := ctx.Deadline()
+		_ = conn.SetDeadline(deadline)
+		stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+		defer stop()
+		packet := make([]byte, 1200)
+		packet[0] = 0xc0
+		binary.BigEndian.PutUint32(packet[1:5], 0x0a0a0a0a) // RFC 9000 reserved version
+		packet[5], packet[22] = 16, 16
+		if _, err = rand.Read(packet[6:22]); err == nil {
+			_, err = rand.Read(packet[23:39])
+		}
+		if err == nil {
+			_, err = conn.Write(packet)
+		}
+		if err == nil {
+			buf := make([]byte, 2048)
+			for err == nil {
+				var n int
+				n, err = conn.Read(buf)
+				// A VN packet swaps connection IDs and contains a nonempty version list.
+				if err == nil && n >= 43 && buf[0]&0x80 != 0 && binary.BigEndian.Uint32(buf[1:5]) == 0 &&
+					buf[5] == 16 && buf[22] == 16 && bytes.Equal(buf[6:22], packet[23:39]) &&
+					bytes.Equal(buf[23:39], packet[6:22]) && (n-39)%4 == 0 {
+					result.Status = "open"
+					result.LatencyMs = float64(time.Since(start).Microseconds()) / 1000
+					return result
+				}
+			}
+		}
+	}
+	result.LatencyMs = float64(time.Since(start).Microseconds()) / 1000
+	result.Status = "error"
+	if err != nil {
+		result.Error = err.Error()
+		var netErr net.Error
+		switch {
+		case strings.Contains(strings.ToLower(err.Error()), "refused"):
+			result.Status = "closed"
+		case errors.As(err, &netErr) && netErr.Timeout(), errors.Is(ctx.Err(), context.DeadlineExceeded):
+			result.Status = "unconfirmed"
+		}
+	}
+	return result
+}
 
-	script := `
-if command -v ss >/dev/null 2>&1; then
-    ss -lnt 2>/dev/null
-elif command -v netstat >/dev/null 2>&1; then
-    netstat -lnt 2>/dev/null
-else
-    cat /proc/net/tcp /proc/net/tcp6 2>/dev/null
-fi
-`
-	out, err := runner(script)
+func (c *PortChecker) InspectLocalListeningPorts(runner func(string) (string, error)) (map[int]bool, error) {
+	all, err := c.inspectListening(runner)
 	if err != nil {
 		return nil, err
 	}
-
-	listening := make(map[int]bool)
-	lines := strings.Split(out, "\n")
-	for _, line := range lines {
-		fields := strings.Fields(line)
-		// Match ss or netstat lines: e.g. "LISTEN 0 128 0.0.0.0:22 ..." or "tcp 0 0 0.0.0.0:22 0.0.0.0:* LISTEN"
-		for _, field := range fields {
-			if strings.Contains(field, ":") {
-				parts := strings.Split(field, ":")
-				portStr := parts[len(parts)-1]
-				if p, parseErr := strconv.Atoi(portStr); parseErr == nil && p > 0 && p <= 65535 {
-					if strings.Contains(line, "LISTEN") || strings.Contains(line, "0A") {
-						listening[p] = true
-					}
-				}
-			}
+	result := make(map[int]bool)
+	for target := range all {
+		if target.Protocol == "tcp" {
+			result[target.Port] = true
 		}
 	}
-
-	return listening, nil
+	return result, nil
 }
 
-// CheckHostPorts inspects multiple ports on targetHost, optionally correlating with remote listening state
-func (c *PortChecker) CheckHostPorts(
-	ctx context.Context,
-	targetHost string,
-	ports []int,
-	timeout time.Duration,
-	runner func(script string) (string, error),
-) *model.ConnectivityCheckResponse {
-	startTime := time.Now()
-
-	resp := &model.ConnectivityCheckResponse{
-		TargetHost: targetHost,
-		TestedAt:   time.Now(),
-		Results:    make([]*model.PortCheckResult, 0, len(ports)),
+func (c *PortChecker) inspectListening(runner func(string) (string, error)) (map[model.PortTarget]bool, error) {
+	if runner == nil {
+		return nil, fmt.Errorf("no runner available")
 	}
+	out, err := runner(`
+set -e
+echo QY_TCP
+if command -v ss >/dev/null 2>&1; then ss -lnt
+elif command -v netstat >/dev/null 2>&1; then netstat -lnt
+else cat /proc/net/tcp /proc/net/tcp6; fi
+echo QY_UDP
+if command -v ss >/dev/null 2>&1; then ss -lnu
+elif command -v netstat >/dev/null 2>&1; then netstat -lnu
+else cat /proc/net/udp /proc/net/udp6; fi
+`)
+	if err != nil {
+		return nil, err
+	}
+	result := make(map[model.PortTarget]bool)
+	protocol := "tcp"
+	for _, line := range strings.Split(out, "\n") {
+		if strings.TrimSpace(line) == "QY_TCP" {
+			protocol = "tcp"
+			continue
+		}
+		if strings.TrimSpace(line) == "QY_UDP" {
+			protocol = "udp"
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) < 4 {
+			continue
+		}
+		address, base := "", 10
+		switch {
+		case fields[0] == "LISTEN" || fields[0] == "UNCONN":
+			address = fields[3]
+		case strings.HasPrefix(fields[0], "tcp") && strings.Contains(line, "LISTEN"), strings.HasPrefix(fields[0], "udp"):
+			address = fields[3]
+		case strings.HasSuffix(fields[0], ":") && (fields[3] == "0A" && protocol == "tcp" || fields[3] == "07" && protocol == "udp"):
+			address, base = fields[1], 16
+		}
+		i := strings.LastIndexByte(address, ':')
+		if i < 0 {
+			continue
+		}
+		if port, err := strconv.ParseInt(address[i+1:], base, 32); err == nil && port > 0 && port <= 65535 {
+			result[model.PortTarget{Port: int(port), Protocol: protocol}] = true
+		}
+	}
+	return result, nil
+}
 
+func (c *PortChecker) CheckHostPorts(ctx context.Context, host string, ports []int, timeout time.Duration, runner func(string) (string, error)) *model.ConnectivityCheckResponse {
+	targets := make([]model.PortTarget, 0, len(ports))
+	for _, port := range ports {
+		targets = append(targets, model.PortTarget{Port: port, Protocol: "tcp"})
+	}
+	return c.CheckHostTargets(ctx, host, targets, timeout, runner)
+}
+
+func (c *PortChecker) CheckHostTargets(ctx context.Context, host string, targets []model.PortTarget, timeout time.Duration, runner func(string) (string, error)) *model.ConnectivityCheckResponse {
+	start := time.Now()
 	if timeout <= 0 {
 		timeout = 2500 * time.Millisecond
 	}
-
-	// 1. Optionally inspect remote local listening state
-	var localListenMap map[int]bool
+	resp := &model.ConnectivityCheckResponse{TargetHost: host, TestedAt: start, Results: []*model.PortCheckResult{}}
+	var listening map[model.PortTarget]bool
 	if runner != nil {
-		listenMap, err := c.InspectLocalListeningPorts(runner)
-		if err == nil {
-			localListenMap = listenMap
+		listening, _ = c.inspectListening(runner)
+	}
+	jobs := make(chan model.PortTarget, len(targets))
+	results := make(chan *model.PortCheckResult, len(targets))
+	seen := make(map[model.PortTarget]bool)
+	for _, target := range targets {
+		if !seen[target] {
+			seen[target] = true
+			jobs <- target
 		}
 	}
-
-	// 2. Perform inbound TCP checks concurrently with a worker pool (up to 8 concurrent)
-	type job struct {
-		port int
-	}
-	type resultItem struct {
-		res *model.PortCheckResult
-	}
-
-	jobs := make(chan job, len(ports))
-	resultsChan := make(chan resultItem, len(ports))
-
-	concurrency := 8
-	if len(ports) < concurrency {
-		concurrency = len(ports)
-	}
-	if concurrency <= 0 {
-		concurrency = 1
-	}
-
+	close(jobs)
 	var wg sync.WaitGroup
-	for w := 0; w < concurrency; w++ {
+	for i := 0; i < 8 && i < len(seen); i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for j := range jobs {
-				select {
-				case <-ctx.Done():
-					resultsChan <- resultItem{
-						res: &model.PortCheckResult{
-							Port:     j.port,
-							Protocol: "tcp",
-							Status:   "error",
-							Error:    "探测已取消",
-						},
-					}
+			for target := range jobs {
+				var result *model.PortCheckResult
+				switch {
+				case ctx.Err() != nil:
+					result = &model.PortCheckResult{Port: target.Port, Protocol: target.Protocol, Status: "error", Error: "探测已取消"}
+				case target.Protocol == "udp":
+					result = c.CheckUDPPort(ctx, host, target.Port, timeout)
 				default:
-					res := c.CheckPort(ctx, targetHost, j.port, timeout)
-					resultsChan <- resultItem{res: res}
+					portCtx, cancel := context.WithTimeout(ctx, timeout)
+					result = c.CheckPort(portCtx, host, target.Port, timeout)
+					cancel()
 				}
+				results <- result
 			}
 		}()
 	}
-
-	for _, p := range ports {
-		jobs <- job{port: p}
-	}
-	close(jobs)
-
 	wg.Wait()
-	close(resultsChan)
-
-	var resultMap = make(map[int]*model.PortCheckResult)
-	for item := range resultsChan {
-		resultMap[item.res.Port] = item.res
+	close(results)
+	counts := make(map[string]int)
+	for result := range results {
+		if listening != nil {
+			value := listening[model.PortTarget{Port: result.Port, Protocol: result.Protocol}]
+			result.LocalListen = &value
+		}
+		result.Diagnosis = c.synthesizeDiagnosis(result)
+		counts[result.Status]++
+		resp.Results = append(resp.Results, result)
 	}
-
-	openCount := 0
-	closedCount := 0
-	timeoutCount := 0
-
-	// 3. Assemble and correlate results in original sorted order
-	sortedPorts := make([]int, len(ports))
-	copy(sortedPorts, ports)
-	sort.Ints(sortedPorts)
-
-	for _, p := range sortedPorts {
-		res := resultMap[p]
-		if res == nil {
-			continue
+	sort.Slice(resp.Results, func(i, j int) bool {
+		if resp.Results[i].Protocol != resp.Results[j].Protocol {
+			return resp.Results[i].Protocol < resp.Results[j].Protocol
 		}
-
-		if localListenMap != nil {
-			isListening := localListenMap[p]
-			res.LocalListen = &isListening
-		}
-
-		// Smart Diagnosis
-		res.Diagnosis = c.synthesizeDiagnosis(res)
-
-		switch res.Status {
-		case "open":
-			openCount++
-		case "closed":
-			closedCount++
-		case "timeout":
-			timeoutCount++
-		}
-
-		resp.Results = append(resp.Results, res)
-	}
-
-	resp.DurationMs = time.Since(startTime).Milliseconds()
-	resp.Summary = fmt.Sprintf("已检测 %d 个端口：开放 %d 个，关闭/拒绝 %d 个，超时/阻断 %d 个（总耗时 %d ms）",
-		len(ports), openCount, closedCount, timeoutCount, resp.DurationMs)
-
+		return resp.Results[i].Port < resp.Results[j].Port
+	})
+	resp.DurationMs = time.Since(start).Milliseconds()
+	resp.Summary = fmt.Sprintf("检测 %d 个协议端口：可达 %d，拒绝 %d，TCP 超时 %d，UDP 未确认 %d，异常 %d", len(resp.Results), counts["open"], counts["closed"], counts["timeout"], counts["unconfirmed"], counts["error"])
 	return resp
 }
 
 func (c *PortChecker) synthesizeDiagnosis(res *model.PortCheckResult) string {
+	if res.Protocol == "udp" {
+		switch res.Status {
+		case "open":
+			return "收到匹配的 QUIC 版本协商响应，公网 UDP 往返可达；尚未验证 Hysteria2 身份或代理出网。"
+		case "closed":
+			return "收到 UDP 端口拒绝，目标端口未监听或被防火墙主动拒绝。"
+		case "unconfirmed":
+			if res.LocalListen != nil && *res.LocalListen {
+				return "VPS 已监听 UDP，但公网未收到 QUIC 响应。请检查 UDP 安全组与防火墙；无响应不能直接判定端口关闭。"
+			}
+			if res.LocalListen != nil {
+				return "VPS 未监听该 UDP 端口，公网也未收到 QUIC 响应。请先检查 Hysteria2 服务。"
+			}
+			return "未收到 QUIC 响应，UDP 可达性未确认；可能为过滤、丢包或目标不支持 QUIC。"
+		default:
+			return "UDP 探测异常: " + res.Error
+		}
+	}
 	switch res.Status {
 	case "open":
 		if res.LocalListen != nil && *res.LocalListen {

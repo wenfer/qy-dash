@@ -360,14 +360,12 @@ func TestXrayExtensionEndpoints(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	w = httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200 OK for uninstall, got %d: %s", w.Code, w.Body.String())
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("unreachable uninstall must fail, got %d: %s", w.Code, w.Body.String())
 	}
-
-	// Verify node was removed from DB
 	nodeAfter, err := srv.nodeRepo.GetByServerID(srvRecord.ID)
-	if err == nil && nodeAfter != nil {
-		t.Fatalf("expected node to be deleted from DB after uninstall")
+	if err != nil || nodeAfter == nil {
+		t.Fatal("failed remote uninstall must retain node records")
 	}
 }
 

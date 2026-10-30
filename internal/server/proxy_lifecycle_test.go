@@ -1,0 +1,363 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"qy-xray/internal/model"
+	"qy-xray/internal/subscriber"
+)
+
+func seedLifecycleServer(t *testing.T, s *Server) *model.Server {
+	t.Helper()
+	srv := &model.Server{Name: "dual-protocol", Host: "203.0.113.10", NetworkType: model.NetworkTypeDualStack, AuthType: model.AuthTypeAgent, SSHPort: 22}
+	if err := s.serverRepo.Create(srv); err != nil {
+		t.Fatal(err)
+	}
+	return srv
+}
+
+func deployRequest(s *Server, id, body string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	s.handleDeploy(w, httptest.NewRequest(http.MethodPost, "/deploy", strings.NewReader(body)), id)
+	return w
+}
+
+func TestCoreReinstallMatrixCleansBeforeEveryInstall(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	srv := seedLifecycleServer(t, s)
+	var scripts []string
+	cleanSeen, installSeen := false, false
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+		return func(script string) (string, error) {
+			scripts = append(scripts, script)
+			if strings.Contains(script, "QY_PROXY_CORE_CLEANUP") {
+				cleanSeen = true
+			}
+			if strings.Contains(script, "VERSION=") {
+				if !cleanSeen {
+					t.Error("installation started before removing both old cores")
+				}
+				if nodes, _ := s.nodeRepo.ListByServerID(srv.ID); len(nodes) != 0 {
+					t.Error("old protocol records survived cleanup")
+				}
+				installSeen = true
+			}
+			if strings.TrimSpace(script) == "uname -m" {
+				return "x86_64", nil
+			}
+			return "active", nil
+		}, "", nil
+	}
+	// Exercise fresh install, both cross-core directions and every sing-box protocol subset.
+	for _, step := range []struct {
+		body  string
+		count int
+		core  model.ProxyCore
+	}{
+		{`{"core":"xray","port":24443}`, 1, model.ProxyCoreXray},
+		{`{"core":"sing-box","reality_port":25443,"hysteria2_port":35443}`, 2, model.ProxyCoreSingBox},
+		{`{"core":"sing-box","reality_port":25444,"hysteria2_port":35444}`, 2, model.ProxyCoreSingBox},
+		{`{"core":"sing-box","enable_reality":false,"hysteria2_port":36443}`, 1, model.ProxyCoreSingBox},
+		{`{"core":"sing-box","enable_hysteria2":false,"reality_port":26443}`, 1, model.ProxyCoreSingBox},
+		{`{"core":"sing-box","reality_port":27443,"hysteria2_port":37443}`, 2, model.ProxyCoreSingBox},
+		{`{"core":"xray","port":28443}`, 1, model.ProxyCoreXray},
+	} {
+		cleanSeen, installSeen = false, false
+		w := deployRequest(s, srv.ID, step.body)
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: %d: %s", step.body, w.Code, w.Body.String())
+		}
+		nodes, err := s.nodeRepo.ListByServerID(srv.ID)
+		if err != nil || len(nodes) != step.count || !cleanSeen || !installSeen {
+			t.Fatalf("wrong replacement: %+v, %v, clean=%v install=%v", nodes, err, cleanSeen, installSeen)
+		}
+		builtin := subscriber.FetchBuiltinNodes(nodes)
+		if len(builtin) != step.count {
+			t.Fatalf("subscription lost a protocol: %+v", builtin)
+		}
+		for _, format := range []model.SubOutputFormat{model.OutputFormatClashMeta, model.OutputFormatSingbox, model.OutputFormatShoes} {
+			output, err := subscriber.Render(builtin, format)
+			want := step.count
+			if format == model.OutputFormatShoes {
+				for _, node := range builtin {
+					if node.Protocol == "hysteria2" {
+						want--
+					}
+				}
+			}
+			if err != nil || output.NodeCount != want {
+				t.Fatalf("%s failed after core replacement: %+v %v", format, output, err)
+			}
+		}
+		for _, node := range nodes {
+			if node.Core != step.core || !node.IsRunning {
+				t.Fatalf("wrong node: %+v", node)
+			}
+		}
+	}
+	if !strings.Contains(strings.Join(scripts, "\n"), "34443/udp") && !strings.Contains(strings.Join(scripts, "\n"), "35443/udp") {
+		t.Fatal("old UDP firewall rules were not cleaned")
+	}
+}
+
+func TestReinstallValidationDoesNotRemoveWorkingCore(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	srv := seedLifecycleServer(t, s)
+	old := &model.XrayNode{ServerID: srv.ID, Protocol: model.ProtocolHysteria2, Core: model.ProxyCoreSingBox, ListenPort: 8443, PrivateKeyEncrypted: []byte{}, IsRunning: true}
+	if err := s.nodeRepo.Create(old); err != nil {
+		t.Fatal(err)
+	}
+	called := false
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+		return func(string) (string, error) { called = true; return "active", nil }, "", nil
+	}
+	for _, body := range []string{`{"core":"sing-box","reality_port":443,"hysteria2_port":443}`, `{"core":"sing-box","enable_reality":false,"enable_hysteria2":false}`, `{"core":"xray","port":65536}`, `{"core":"sing-box","reality_port":-1}`} {
+		w := deployRequest(s, srv.ID, body)
+		if w.Code == http.StatusOK {
+			t.Errorf("accepted invalid deployment %s", body)
+		}
+	}
+	if called {
+		t.Fatal("invalid configuration reached the remote runner")
+	}
+	if node, _ := s.nodeRepo.GetByServerID(srv.ID); node == nil || !node.IsRunning {
+		t.Fatal("validation removed working core")
+	}
+}
+
+func TestReinstallCleanupFailureAbortsAndRetainsOldNodes(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	srv := seedLifecycleServer(t, s)
+	old := &model.XrayNode{ServerID: srv.ID, Protocol: model.ProtocolHysteria2, Core: model.ProxyCoreSingBox, ListenPort: 8443, PrivateKeyEncrypted: []byte{}}
+	if err := s.nodeRepo.Create(old); err != nil {
+		t.Fatal(err)
+	}
+	installed := false
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+		return func(script string) (string, error) {
+			if strings.Contains(script, "QY_PROXY_CORE_CLEANUP") {
+				return "permission denied", errors.New("cleanup failed")
+			}
+			if strings.Contains(script, "VERSION=") {
+				installed = true
+			}
+			return "x86_64", nil
+		}, "", nil
+	}
+	w := deployRequest(s, srv.ID, `{"core":"xray","port":24443}`)
+	if w.Code != http.StatusInternalServerError || installed {
+		t.Fatalf("cleanup failure must abort: %d %s", w.Code, w.Body.String())
+	}
+	if nodes, _ := s.nodeRepo.ListByServerID(srv.ID); len(nodes) != 1 {
+		t.Fatal("cleanup failure erased old records")
+	}
+}
+
+func TestFailedCleanInstallRemovesPartialCoreAndRecords(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	srv := seedLifecycleServer(t, s)
+	cleanCalls := 0
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+		return func(script string) (string, error) {
+			if strings.Contains(script, "QY_PROXY_CORE_CLEANUP") {
+				cleanCalls++
+				if cleanCalls == 2 && (!strings.Contains(script, "24443/tcp") || !strings.Contains(script, "34443/udp")) {
+					t.Error("partial protocol firewall rules were not removed")
+				}
+			}
+			if strings.Contains(script, "VERSION=") {
+				return "download failure", errors.New("download failed")
+			}
+			return "x86_64", nil
+		}, "", nil
+	}
+	w := deployRequest(s, srv.ID, `{"core":"sing-box","reality_port":24443,"hysteria2_port":34443}`)
+	if w.Code != http.StatusInternalServerError || cleanCalls != 2 {
+		t.Fatalf("bad failure cleanup: %d, calls=%d, %s", w.Code, cleanCalls, w.Body.String())
+	}
+	if nodes, _ := s.nodeRepo.ListByServerID(srv.ID); len(nodes) != 0 {
+		t.Fatal("failed install left phantom nodes")
+	}
+}
+
+func TestCanceledInstallStillCleansPartialCore(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	srv := seedLifecycleServer(t, s)
+	requestCtx, cancelRequest := context.WithCancel(context.Background())
+	defer cancelRequest()
+	cleanCalls, runnerCalls := 0, 0
+	s.runnerProvider = func(ctx context.Context, _ *model.Server) (func(string) (string, error), string, error) {
+		runnerCalls++
+		if err := ctx.Err(); err != nil {
+			t.Errorf("runner received canceled context: %v", err)
+			return nil, "", err
+		}
+		return func(script string) (string, error) {
+			if err := ctx.Err(); err != nil {
+				return "", err
+			}
+			if strings.Contains(script, "QY_PROXY_CORE_CLEANUP") {
+				cleanCalls++
+			}
+			if strings.Contains(script, "VERSION=") {
+				cancelRequest()
+				return "browser disconnected", context.Canceled
+			}
+			return "x86_64", nil
+		}, "", nil
+	}
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodPost, "/deploy", strings.NewReader(`{"core":"sing-box","reality_port":24443,"hysteria2_port":34443}`)).WithContext(requestCtx)
+	s.handleDeploy(w, r, srv.ID)
+	if w.Code != http.StatusInternalServerError || cleanCalls != 2 || runnerCalls != 2 {
+		t.Fatalf("canceled install skipped independent cleanup: status=%d clean=%d runners=%d body=%s", w.Code, cleanCalls, runnerCalls, w.Body.String())
+	}
+	if nodes, _ := s.nodeRepo.ListByServerID(srv.ID); len(nodes) != 0 {
+		t.Fatal("canceled install left phantom nodes")
+	}
+}
+
+func TestUninstallBothProtocolsOnlyAfterRemoteSuccess(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	srv := seedLifecycleServer(t, s)
+	nodes := []*model.XrayNode{{ServerID: srv.ID, Core: model.ProxyCoreSingBox, Protocol: model.ProtocolVLESSReality, ListenPort: 443}, {ServerID: srv.ID, Core: model.ProxyCoreSingBox, Protocol: model.ProtocolHysteria2, ListenPort: 8443}}
+	if err := s.nodeRepo.ReplaceServerNodes(srv.ID, nodes); err != nil {
+		t.Fatal(err)
+	}
+	fail := true
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+		return func(script string) (string, error) {
+			if fail {
+				return "offline", errors.New("offline")
+			}
+			if !strings.Contains(script, "443/tcp") || !strings.Contains(script, "8443/udp") {
+				t.Error("missing protocol cleanup")
+			}
+			return "", nil
+		}, "", nil
+	}
+	for _, want := range []int{http.StatusBadGateway, http.StatusOK} {
+		w := httptest.NewRecorder()
+		s.handleXrayUninstall(w, httptest.NewRequest(http.MethodDelete, "/xray", nil), srv.ID)
+		if w.Code != want {
+			t.Fatalf("got %d: %s", w.Code, w.Body.String())
+		}
+		remaining, _ := s.nodeRepo.ListByServerID(srv.ID)
+		if fail && len(remaining) != 2 || !fail && len(remaining) != 0 {
+			t.Fatalf("wrong remaining nodes: %d", len(remaining))
+		}
+		fail = false
+	}
+}
+
+func TestConnectivityDefaultsIncludeBothTransports(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	srv := seedLifecycleServer(t, s)
+	if err := s.nodeRepo.ReplaceServerNodes(srv.ID, []*model.XrayNode{{Protocol: model.ProtocolVLESSReality, ListenPort: 24443}, {Protocol: model.ProtocolHysteria2, Core: model.ProxyCoreSingBox, ListenPort: 34443}}); err != nil {
+		t.Fatal(err)
+	}
+	s.portChecker.DialContext = func(context.Context, string, string) (net.Conn, error) { return nil, errors.New("connection refused") }
+	w := httptest.NewRecorder()
+	s.handleServerConnectivityCheck(w, httptest.NewRequest(http.MethodPost, "/connectivity", strings.NewReader(`{}`)), srv.ID)
+	var response model.ConnectivityCheckResponse
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &response) != nil {
+		t.Fatalf("bad connectivity result: %d %s", w.Code, w.Body.String())
+	}
+	seen := map[string]bool{}
+	for _, result := range response.Results {
+		seen[fmt.Sprintf("%s:%d", result.Protocol, result.Port)] = true
+	}
+	if !seen["tcp:24443"] || !seen["udp:34443"] || seen["tcp:34443"] {
+		t.Fatalf("wrong default protocols: %v", seen)
+	}
+}
+
+func TestConcurrentProxyLifecycleIsRejected(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	unlock, ok := s.acquireProxyOperation(httptest.NewRecorder(), "busy")
+	if !ok {
+		t.Fatal("lock failed")
+	}
+	defer unlock()
+	w := deployRequest(s, "busy", `{"core":"xray"}`)
+	if w.Code != http.StatusConflict {
+		t.Fatalf("expected conflict, got %d", w.Code)
+	}
+}
+
+func TestSingBoxControlUpdatesBothProtocolsAndRejectsFalseStop(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	srv := seedLifecycleServer(t, s)
+	if err := s.nodeRepo.ReplaceServerNodes(srv.ID, []*model.XrayNode{{Core: model.ProxyCoreSingBox, Protocol: model.ProtocolVLESSReality, ListenPort: 443, IsRunning: true}, {Core: model.ProxyCoreSingBox, Protocol: model.ProtocolHysteria2, ListenPort: 8443, IsRunning: true}}); err != nil {
+		t.Fatal(err)
+	}
+	status := "inactive"
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+		return func(string) (string, error) { return status, nil }, "", nil
+	}
+	for _, action := range []string{"stop", "start"} {
+		if action == "start" {
+			status = "active"
+		}
+		w := httptest.NewRecorder()
+		s.handleXrayAction(w, httptest.NewRequest(http.MethodPost, "/xray/action", strings.NewReader(`{"action":"`+action+`"}`)), srv.ID)
+		if w.Code != 200 {
+			t.Fatalf("action failed: %s", w.Body.String())
+		}
+		nodes, _ := s.nodeRepo.ListByServerID(srv.ID)
+		for _, node := range nodes {
+			if node.IsRunning != (action == "start") {
+				t.Fatalf("diverged core instance: %+v", node)
+			}
+		}
+	}
+	w := httptest.NewRecorder()
+	s.handleXrayAction(w, httptest.NewRequest(http.MethodPost, "/xray/action", strings.NewReader(`{"action":"stop"}`)), srv.ID)
+	if w.Code != http.StatusInternalServerError {
+		t.Fatal("reported successful stop while core remained active")
+	}
+}
+
+func TestSingBoxConfigDisplaysAllProtocols(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	srv := seedLifecycleServer(t, s)
+	if err := s.nodeRepo.ReplaceServerNodes(srv.ID, []*model.XrayNode{{Core: model.ProxyCoreSingBox, Protocol: model.ProtocolVLESSReality, ListenPort: 443}, {Core: model.ProxyCoreSingBox, Protocol: model.ProtocolHysteria2, ListenPort: 8443}}); err != nil {
+		t.Fatal(err)
+	}
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+		return func(script string) (string, error) {
+			if script != "cat /usr/local/etc/sing-box/config.json" {
+				t.Errorf("used Xray inspection for sing-box: %s", script)
+			}
+			return `{"inbounds":[{"type":"vless"},{"type":"hysteria2"}]}`, nil
+		}, "", nil
+	}
+	w := httptest.NewRecorder()
+	s.handleXrayInspect(w, httptest.NewRequest(http.MethodGet, "/xray/config", nil), srv.ID)
+	var data struct {
+		Core  string            `json:"core"`
+		Nodes []*model.XrayNode `json:"nodes"`
+		Raw   string            `json:"raw_config"`
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &data) != nil || len(data.Nodes) != 2 || data.Core != "sing-box" || !json.Valid([]byte(data.Raw)) {
+		t.Fatalf("incomplete sing-box config: %s", w.Body.String())
+	}
+}

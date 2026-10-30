@@ -24,6 +24,7 @@ type DeployOptions struct {
 	CryptoService   *config.CryptoService
 	LogFunc         func(string)
 	Runner          func(string) (string, error)
+	BeforeInstall   func() error
 	// Preserve existing client identities during core migration and edits.
 	ExistingReality  *model.XrayNode
 	ExistingHysteria *model.XrayNode
@@ -157,6 +158,11 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 		arch = "armv7"
 	}
 
+	if opts.BeforeInstall != nil {
+		if err := opts.BeforeInstall(); err != nil {
+			return nil, err
+		}
+	}
 	log("[3/7] 下载并校验 sing-box 核心...")
 	installScript := fmt.Sprintf(`
 set -e
@@ -228,9 +234,6 @@ chmod 600 /usr/local/etc/sing-box/tls.key /usr/local/etc/sing-box/tls.crt
 	serviceScript := fmt.Sprintf(`
 set -e
 mkdir -p /usr/local/etc/sing-box
-if [ -f /usr/local/etc/sing-box/config.json ]; then
-  cp -p /usr/local/etc/sing-box/config.json /usr/local/etc/sing-box/config.json.qy-bak
-fi
 cat << 'QY_SING_BOX_CONFIG' > /usr/local/etc/sing-box/config.json
 %s
 QY_SING_BOX_CONFIG
@@ -263,12 +266,6 @@ if command -v ip6tables >/dev/null 2>&1; then
 fi
 
 if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
-  XRAY_WAS_ACTIVE=0
-  XRAY_WAS_ENABLED=0
-  systemctl is-active --quiet xray && XRAY_WAS_ACTIVE=1 || true
-  systemctl is-enabled --quiet xray && XRAY_WAS_ENABLED=1 || true
-  systemctl stop xray >/dev/null 2>&1 || true
-  systemctl disable xray >/dev/null 2>&1 || true
   cat << 'QY_SYSTEMD' > /etc/systemd/system/sing-box.service
 [Unit]
 Description=sing-box managed proxy service
@@ -287,20 +284,9 @@ WantedBy=multi-user.target
 QY_SYSTEMD
   systemctl daemon-reload
   systemctl enable sing-box >/dev/null 2>&1
-  if ! systemctl restart sing-box || ! systemctl is-active --quiet sing-box; then
-    systemctl stop sing-box >/dev/null 2>&1 || true
-    if [ -f /usr/local/etc/sing-box/config.json.qy-bak ]; then
-      mv -f /usr/local/etc/sing-box/config.json.qy-bak /usr/local/etc/sing-box/config.json
-    fi
-    [ "$XRAY_WAS_ENABLED" -eq 0 ] || systemctl enable xray >/dev/null 2>&1 || true
-    [ "$XRAY_WAS_ACTIVE" -eq 0 ] || systemctl start xray >/dev/null 2>&1 || true
-    echo "sing-box 启动失败，已恢复原 Xray 服务" >&2
-    exit 1
-  fi
+  systemctl restart sing-box
+  systemctl is-active --quiet sing-box
 elif command -v rc-service >/dev/null 2>&1; then
-  XRAY_WAS_ACTIVE=0
-  rc-service xray status >/dev/null 2>&1 && XRAY_WAS_ACTIVE=1 || true
-  rc-service xray stop >/dev/null 2>&1 || true
   cat << 'QY_OPENRC' > /etc/init.d/sing-box
 #!/sbin/openrc-run
 name="sing-box"
@@ -314,47 +300,15 @@ depend() { need net; }
 QY_OPENRC
   chmod 755 /etc/init.d/sing-box
   rc-update add sing-box default >/dev/null 2>&1 || true
-  if ! (rc-service sing-box restart >/dev/null 2>&1 || rc-service sing-box start); then
-    [ "$XRAY_WAS_ACTIVE" -eq 0 ] || rc-service xray start >/dev/null 2>&1 || true
-    echo "sing-box 启动失败，已恢复原 Xray 服务" >&2
-    exit 1
-  fi
+  rc-service sing-box start
+  rc-service sing-box status
 else
-  XRAY_WAS_ACTIVE=0
-  pgrep -x xray >/dev/null 2>&1 && XRAY_WAS_ACTIVE=1 || true
-  pkill -x xray >/dev/null 2>&1 || true
-  pkill -x sing-box >/dev/null 2>&1 || true
   nohup /usr/local/bin/sing-box run -c /usr/local/etc/sing-box/config.json >/var/log/sing-box.log 2>&1 &
   sleep 1
-  if ! pgrep -x sing-box >/dev/null 2>&1; then
-    if [ "$XRAY_WAS_ACTIVE" -eq 1 ] && [ -x /usr/local/bin/xray ]; then
-      nohup /usr/local/bin/xray run -config /usr/local/etc/xray/config.json >/var/log/xray.log 2>&1 &
-    fi
-    echo "sing-box 启动失败，已尝试恢复原 Xray 服务" >&2
-    exit 1
-  fi
+  pgrep -x sing-box >/dev/null 2>&1
 fi
 `, cfgJSON, certScript, tcpPort, udpPort)
 	if out, runErr := opts.Runner(serviceScript); runErr != nil {
-		if opts.ExistingReality != nil && opts.ExistingReality.Core == model.ProxyCoreXray {
-			_, _ = opts.Runner(`
-if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
-  systemctl stop sing-box >/dev/null 2>&1 || true
-  systemctl disable sing-box >/dev/null 2>&1 || true
-  systemctl enable xray >/dev/null 2>&1 || true
-  systemctl start xray >/dev/null 2>&1 || true
-elif command -v rc-service >/dev/null 2>&1; then
-  rc-service sing-box stop >/dev/null 2>&1 || true
-  rc-service xray start >/dev/null 2>&1 || true
-fi`)
-		} else {
-			_, _ = opts.Runner(`
-if [ -f /usr/local/etc/sing-box/config.json.qy-bak ]; then
-  mv -f /usr/local/etc/sing-box/config.json.qy-bak /usr/local/etc/sing-box/config.json
-  if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then systemctl restart sing-box >/dev/null 2>&1 || true; fi
-  if command -v rc-service >/dev/null 2>&1; then rc-service sing-box restart >/dev/null 2>&1 || true; fi
-fi`)
-		}
 		return nil, fmt.Errorf("应用 sing-box 配置失败: %w\n%s", runErr, strings.TrimSpace(out))
 	}
 
@@ -369,12 +323,6 @@ else
 fi`)
 	if strings.TrimSpace(statusOut) != "active" {
 		dump, _ := opts.Runner(`(journalctl -u sing-box -n 40 --no-pager 2>/dev/null || tail -n 40 /var/log/sing-box.log 2>/dev/null) 2>&1`)
-		_, _ = opts.Runner(`
-if [ -f /usr/local/etc/sing-box/config.json.qy-bak ]; then
-  mv -f /usr/local/etc/sing-box/config.json.qy-bak /usr/local/etc/sing-box/config.json
-  if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then systemctl restart sing-box >/dev/null 2>&1 || true; fi
-  if command -v rc-service >/dev/null 2>&1; then rc-service sing-box restart >/dev/null 2>&1 || true; fi
-fi`)
 		return nil, fmt.Errorf("sing-box 启动失败:\n%s", strings.TrimSpace(dump))
 	}
 	log("[6/7] 校验 sing-box 服务状态: active (running)")
@@ -401,10 +349,7 @@ fi`)
 		name := baseName + " [HYSTERIA2]"
 		link := BuildHysteria2ShareLink(Hysteria2LinkOptions{Password: hyPassword, Host: connHost, Port: opts.HysteriaPort, ServerName: tlsName, NodeName: name, Insecure: true})
 		credentialEnc, _ := opts.CryptoService.EncryptString(hyPassword)
-		domain := ""
-		if !opts.RealityEnabled {
-			domain = opts.Subdomain
-		}
+		domain := opts.Subdomain
 		node := &model.XrayNode{ServerID: opts.Server.ID, Protocol: model.ProtocolHysteria2, Core: model.ProxyCoreSingBox, Transport: "udp-quic", ListenPort: opts.HysteriaPort, ServerName: tlsName, PrivateKeyEncrypted: []byte{}, CredentialEncrypted: credentialEnc, Domain: domain, ShareLink: link, TLSMode: "self_signed", IsRunning: true, InstalledVersion: "v" + opts.Version, LastDeployedAt: &now}
 		if existing := opts.ExistingHysteria; existing != nil {
 			node.ID = existing.ID
@@ -424,23 +369,34 @@ func (d *DeployOrchestrator) ControlService(action string, runner func(string) (
 		return false, fmt.Errorf("不支持的 sing-box 服务操作: %s", action)
 	}
 	script := fmt.Sprintf(`
+set -e
+ACTION=%s
 if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
-  systemctl %s sing-box
-  systemctl is-active sing-box 2>/dev/null || true
+  systemctl "$ACTION" sing-box
+  if systemctl is-active --quiet sing-box; then echo active; else echo inactive; fi
 elif command -v rc-service >/dev/null 2>&1; then
-  rc-service sing-box %s >/dev/null 2>&1 || true
-  rc-service sing-box status >/dev/null 2>&1 && echo active || echo inactive
+  rc-service sing-box "$ACTION" >/dev/null 2>&1
+  if rc-service sing-box status >/dev/null 2>&1; then echo active; else echo inactive; fi
 else
-  [ "%s" = stop ] && pkill -x sing-box >/dev/null 2>&1 || true
-  if [ "%s" != stop ]; then
-    pkill -x sing-box >/dev/null 2>&1 || true
-    nohup /usr/local/bin/sing-box run -c /usr/local/etc/sing-box/config.json >/var/log/sing-box.log 2>&1 &
-    sleep 1
+  if [ "$ACTION" = stop ] || [ "$ACTION" = restart ]; then pkill -x sing-box >/dev/null 2>&1 || true; fi
+  if [ "$ACTION" != stop ]; then
+    if ! pgrep -x sing-box >/dev/null 2>&1; then
+      nohup /usr/local/bin/sing-box run -c /usr/local/etc/sing-box/config.json >/var/log/sing-box.log 2>&1 &
+      sleep 1
+    fi
   fi
-  pgrep -x sing-box >/dev/null 2>&1 && echo active || echo inactive
-fi`, action, action, action, action)
+  if pgrep -x sing-box >/dev/null 2>&1; then echo active; else echo inactive; fi
+fi
+`, action)
 	out, err := runner(script)
-	return strings.TrimSpace(out) == "active", err
+	if err != nil {
+		return false, err
+	}
+	active := strings.TrimSpace(out) == "active"
+	if action == "stop" && active || action != "stop" && !active {
+		return active, fmt.Errorf("sing-box %s 后服务状态不符合预期: %s", action, strings.TrimSpace(out))
+	}
+	return active, nil
 }
 
 func (d *DeployOrchestrator) Uninstall(runner func(string) (string, error)) error {

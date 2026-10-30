@@ -117,7 +117,7 @@ func (m *Manager) pollServer(server *model.Server) {
 					stats.SSHReachable = false
 				}
 				_ = m.serverRepo.UpdateStatus(server.ID, model.ServerStatusOffline, -1)
-				node, _ := m.nodeRepo.GetByServerID(server.ID)
+				node, nodes := m.nodesWithServiceState(server.ID, nil)
 				m.mu.RLock()
 				if t, ok := m.lastReportedMap[server.ID]; ok && !t.IsZero() {
 					ts := t.UTC()
@@ -128,6 +128,7 @@ func (m *Manager) pollServer(server *model.Server) {
 					Server: *server,
 					Stats:  stats,
 					Node:   node,
+					Nodes:  nodes,
 				})
 			}
 		}
@@ -172,20 +173,9 @@ func (m *Manager) pollServer(server *model.Server) {
 	}
 	server.PingLatencyMs = stats.PingLatencyMs
 
-	// Fetch node info
-	node, _ := m.nodeRepo.GetByServerID(server.ID)
-	if node != nil && stats.SSHReachable {
-		if node.IsRunning != stats.XrayActive {
-			node.IsRunning = stats.XrayActive
-			_ = m.nodeRepo.Update(node)
-		}
-	}
-
-	sws := &model.ServerWithStats{
-		Server: *server,
-		Stats:  stats,
-		Node:   node,
-	}
+	// Report every protocol instance, with service state from its own core.
+	node, nodes := m.nodesWithServiceState(server.ID, stats)
+	sws := &model.ServerWithStats{Server: *server, Stats: stats, Node: node, Nodes: nodes}
 
 	// Broadcast to WebSocket listeners
 	m.broadcast(sws)
@@ -228,23 +218,34 @@ func (m *Manager) UpdateAgentStats(server *model.Server, stats *model.ProbeStats
 		server.Name = stats.HostName
 	}
 
-	// Fetch node info
-	node, _ := m.nodeRepo.GetByServerID(server.ID)
-	if node != nil && stats != nil {
-		if node.IsRunning != stats.XrayActive {
-			node.IsRunning = stats.XrayActive
-			_ = m.nodeRepo.Update(node)
-		}
-	}
-
-	sws := &model.ServerWithStats{
-		Server: *server,
-		Stats:  stats,
-		Node:   node,
-	}
+	node, nodes := m.nodesWithServiceState(server.ID, stats)
+	sws := &model.ServerWithStats{Server: *server, Stats: stats, Node: node, Nodes: nodes}
 
 	// Broadcast to WebSocket listeners
 	m.broadcast(sws)
+}
+
+func (m *Manager) nodesWithServiceState(serverID string, stats *model.ProbeStats) (*model.XrayNode, []*model.XrayNode) {
+	nodes, _ := m.nodeRepo.ListByServerID(serverID)
+	if stats != nil && stats.SSHReachable {
+		for _, node := range nodes {
+			active := stats.XrayActive
+			if node.Core == model.ProxyCoreSingBox {
+				if stats.SingBoxActive == nil {
+					continue
+				} // old agents cannot report this core
+				active = *stats.SingBoxActive
+			}
+			if node.IsRunning != active {
+				node.IsRunning = active
+				_ = m.nodeRepo.Update(node)
+			}
+		}
+	}
+	if len(nodes) == 0 {
+		return nil, nodes
+	}
+	return nodes[0], nodes
 }
 
 func (m *Manager) broadcast(sws *model.ServerWithStats) {

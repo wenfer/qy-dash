@@ -70,8 +70,8 @@ func TestDeployPreservesExistingRealityAndHysteriaCredentials(t *testing.T) {
 		t.Fatalf("Hysteria password changed: %q, %v", password, err)
 	}
 	joined := strings.Join(scripts, "\n")
-	if !strings.Contains(joined, "sing-box 启动失败，已恢复原 Xray 服务") {
-		t.Fatal("service switch script does not contain Xray rollback")
+	if strings.Contains(joined, "systemctl start xray") {
+		t.Fatal("clean installation must not restore a removed core")
 	}
 	for _, domain := range []string{"manual.example.net", ""} {
 		t.Run("connection-domain-"+domain, func(t *testing.T) {
@@ -117,7 +117,7 @@ func TestDeployRejectsSilentRealityCredentialRotation(t *testing.T) {
 	}
 }
 
-func TestMigrationFailureRestartsOriginalXray(t *testing.T) {
+func TestCleanInstallFailureDoesNotRestoreRemovedXray(t *testing.T) {
 	cryptoService, err := config.NewCryptoService("singbox-rollback-test", t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -149,7 +149,7 @@ func TestMigrationFailureRestartsOriginalXray(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected migration failure")
 	}
-	if !recoveryCalled {
-		t.Fatal("migration failure did not invoke original Xray recovery")
+	if recoveryCalled {
+		t.Fatal("failed clean installation must not restart the removed Xray core")
 	}
 }

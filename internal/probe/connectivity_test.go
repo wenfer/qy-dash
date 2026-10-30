@@ -140,3 +140,75 @@ func TestCheckHostPortsSynthesis(t *testing.T) {
 		t.Fatalf("expected diagnosis to mention firewall/security group, got: %s", res8080.Diagnosis)
 	}
 }
+
+func TestQUICUDPResponseAndSilence(t *testing.T) {
+	for _, mode := range []string{"version-negotiation", "wrong-connection-id", "silence"} {
+		t.Run(mode, func(t *testing.T) {
+			conn, err := net.ListenPacket("udp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				request := make([]byte, 2048)
+				n, addr, err := conn.ReadFrom(request)
+				if err != nil || n != 1200 || mode == "silence" {
+					return
+				}
+				response := make([]byte, 43)
+				response[0], response[5], response[22], response[42] = 0x80, 16, 16, 1
+				copy(response[6:22], request[23:39])
+				copy(response[23:39], request[6:22])
+				if mode == "wrong-connection-id" {
+					response[6] ^= 1
+				}
+				_, _ = conn.WriteTo(response, addr)
+			}()
+			port := conn.LocalAddr().(*net.UDPAddr).Port
+			result := NewPortChecker().CheckUDPPort(t.Context(), "127.0.0.1", port, 80*time.Millisecond)
+			<-done
+			want := "unconfirmed"
+			if mode == "version-negotiation" {
+				want = "open"
+			}
+			if result.Protocol != "udp" || result.Status != want {
+				t.Fatalf("got %+v, want %s", result, want)
+			}
+		})
+	}
+}
+
+func TestListeningIsTransportAwareAndParsesProcHex(t *testing.T) {
+	for _, output := range []string{
+		"QY_TCP\nLISTEN 0 128 [::]:443 [::]:*\nQY_UDP\nUNCONN 0 0 0.0.0.0:8443 0.0.0.0:*",
+		"QY_TCP\ntcp6 0 0 :::443 :::* LISTEN\nQY_UDP\nudp 0 0 0.0.0.0:8443 0.0.0.0:*",
+		"QY_TCP\n0: 00000000:01BB 00000000:0000 0A\nQY_UDP\n1: 00000000:20FB 00000000:0000 07",
+	} {
+		got, err := NewPortChecker().inspectListening(func(string) (string, error) { return output, nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got[model.PortTarget{Protocol: "tcp", Port: 443}] || !got[model.PortTarget{Protocol: "udp", Port: 8443}] || len(got) != 2 {
+			t.Fatalf("wrong endpoints: %v", got)
+		}
+	}
+}
+
+func TestSameNumberTCPAndUDPRemainSeparate(t *testing.T) {
+	// A failed TCP dial must not suppress the UDP result for the same port.
+	checker := NewPortChecker()
+	checker.DialContext = func(_ context.Context, network, address string) (net.Conn, error) {
+		return nil, errors.New("connection refused")
+	}
+	resp := checker.CheckHostTargets(t.Context(), "127.0.0.1", []model.PortTarget{{Protocol: "tcp", Port: 443}, {Protocol: "udp", Port: 443}}, time.Second, func(string) (string, error) { return "QY_TCP\nQY_UDP\nUNCONN 0 0 [::]:443 [::]:*", nil })
+	if len(resp.Results) != 2 {
+		t.Fatalf("lost transport: %+v", resp.Results)
+	}
+	for _, result := range resp.Results {
+		if result.LocalListen == nil || *result.LocalListen != (result.Protocol == "udp") {
+			t.Fatalf("crossed local listening status: %+v", result)
+		}
+	}
+}

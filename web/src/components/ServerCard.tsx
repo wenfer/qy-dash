@@ -1,3 +1,4 @@
+import { getProxyNodes, nodePortLabel } from '../utils/proxyNodes';
 import React, { useState } from 'react';
 import { ServerWithStats } from '../types';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
@@ -10,7 +11,6 @@ import {
   getServerIPs,
   isServerOnline,
   getLastReportInfo,
-  formatNodeName,
   formatOS,
   formatArch,
 } from '../utils/format';
@@ -42,7 +42,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   onOpenDrawer,
 }) => {
   const { server: s, stats, node } = item;
-  const proxyNodes = item.nodes?.length ? item.nodes : node ? [node] : [];
+  const proxyNodes = getProxyNodes(item);
   const isOnline = isServerOnline(s, stats);
   const lastReport = getLastReportInfo(s, stats);
   const latencyBadge = getLatencyBadge(stats?.ping_latency_ms ?? -1, isOnline);
@@ -77,7 +77,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
   return (
     <div
-      className={`rounded-lg p-3 flex flex-col justify-between transition-[border-color,box-shadow] duration-150 group relative shadow-xs hover:shadow-sm ${
+      className={`min-w-0 rounded-lg p-3 flex flex-col justify-between transition-[border-color,box-shadow] duration-150 group relative shadow-xs hover:shadow-sm ${
         isOnline
           ? 'bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/90'
           : 'bg-white dark:bg-slate-900 border border-slate-300/80 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-700'
@@ -410,53 +410,23 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         </div>
       </div>
 
-      {/* Unified Action Deck: Web TTY & Extensions Drawer */}
-      <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-xs">
-        <div className="flex items-center space-x-1.5 min-w-0">
-          {/* TTY Terminal Trigger */}
-          <button
-            onClick={() => onOpenTTY(item)}
-            disabled={!isOnline}
-            className="px-2 py-1 text-xs rounded-md bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-750 dark:text-slate-200 border border-slate-300/90 dark:border-slate-750 hover:border-slate-400 dark:hover:border-slate-700 transition flex items-center space-x-1 cursor-pointer hover:text-slate-950 dark:hover:text-white disabled:opacity-40 disabled:cursor-not-allowed shrink-0 font-medium"
-            title={isOnline ? "打开 Web TTY 交互终端" : "主机已离线，无法建立交互终端"}
-          >
-            <SquareTerminal size={12} className={isOnline ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500"} />
-            <span>终端</span>
-          </button>
-
-          {/* Proxy status is informational; management actions live in the drawer. */}
-          {node && (
-            <div
-              className={`inline-flex items-center space-x-1 px-1.5 py-1 rounded-md text-2xs font-mono border truncate shrink-0 ${
-                isOnline && node.is_running
-                  ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 font-medium'
-                  : 'bg-slate-100 dark:bg-slate-850 text-slate-700 dark:text-slate-400 border-slate-300/80 dark:border-slate-750 font-medium'
-              }`}
-              title={
-                !isOnline
-                  ? '服务器离线（代理核心不可达）'
-                  : node.is_running
-                  ? `${node.core === 'sing-box' ? 'sing-box' : 'Xray-core'} [${formatNodeName(s.country_code, s.name)}] 运行中`
-                  : `${node.core === 'sing-box' ? 'sing-box' : 'Xray-core'} 已停止`
-              }
-            >
-              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isOnline && node.is_running ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-slate-400 dark:bg-slate-500'}`} />
-              <span>{proxyNodes.map((n) => `${n.protocol === 'hysteria2' ? 'HY2/UDP' : 'VLESS/TCP'}:${n.listen_port}`).join(' · ')}</span>
-            </div>
-          )}
-        </div>
-
-        {/* Extensions Drawer Trigger */}
-        <div className="flex items-center space-x-1.5 shrink-0 ml-1">
-          <button
-            onClick={() => onOpenDrawer(item)}
-            className="px-2.5 py-1 text-xs rounded-md bg-sky-50 dark:bg-sky-500/10 hover:bg-sky-100 dark:hover:bg-sky-500/20 text-sky-800 dark:text-sky-300 hover:text-sky-950 dark:hover:text-white border border-sky-300/90 dark:border-sky-500/30 transition flex items-center space-x-1 cursor-pointer font-semibold shrink-0"
-            title="打开节点扩展与管理抽屉"
-          >
-            <SlidersHorizontal size={12} className="text-sky-600 dark:text-sky-400" />
-            <span>管理</span>
-          </button>
-        </div>
+      {proxyNodes.length > 0 && (
+        <ul aria-label="代理协议与端口" className="mt-2 border-t border-slate-200 dark:border-slate-800 pt-2 space-y-1 text-2xs text-slate-600 dark:text-slate-300">
+          {proxyNodes.map((proxyNode) => (
+            <li key={proxyNode.id || nodePortLabel(proxyNode)} className="flex items-start gap-1.5 min-w-0">
+              <span aria-label={isOnline && proxyNode.is_running ? '运行中' : '已停止或离线'} className={`mt-1 w-1.5 h-1.5 rounded-full shrink-0 ${isOnline && proxyNode.is_running ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+              <span className="min-w-0 break-words">{nodePortLabel(proxyNode)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-2 pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <button onClick={() => onOpenTTY(item)} disabled={!isOnline} className="px-2 py-1 rounded-md border border-slate-300 dark:border-slate-700 flex items-center gap-1 disabled:opacity-40 cursor-pointer">
+          <SquareTerminal size={12} /><span>终端</span>
+        </button>
+        <button onClick={() => onOpenDrawer(item)} className="px-2.5 py-1 rounded-md bg-sky-50 dark:bg-sky-500/10 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-500/30 flex items-center gap-1 cursor-pointer font-semibold">
+          <SlidersHorizontal size={12} /><span>管理</span>
+        </button>
       </div>
     </div>
   );

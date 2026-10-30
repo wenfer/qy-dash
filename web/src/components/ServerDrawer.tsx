@@ -1,3 +1,4 @@
+import { getProxyNodes, nodeProtocolLabel, nodeTransport } from '../utils/proxyNodes';
 import React, { useEffect } from 'react';
 import { ServerWithStats } from '../types';
 import {
@@ -121,7 +122,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   if (!isOpen || !item) return null;
 
   const { server: s, node, stats } = item;
-  const proxyNodes = item.nodes?.length ? item.nodes : node ? [node] : [];
+  const proxyNodes = getProxyNodes(item);
   const isOnline = isServerOnline(s, stats);
   const lastReport = getLastReportInfo(s, stats);
   const canUpgrade = isAgentUpgradable(APP_VERSION, stats?.agent_version);
@@ -340,7 +341,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                           {useProtocolProbe
                             ? '验证 Reality 代理出网与当前网络直连'
-                            : '检查公网 TCP 端口、防火墙与安全组放行'}
+                            : '检查 TCP 与 QUIC/UDP 端口及 VPS 本地监听'}
                         </div>
                       </div>
                     </div>
@@ -458,7 +459,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 border-y border-slate-200 dark:border-slate-800 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
                       {proxyNodes.map((proxyNode) => (
                         <div key={proxyNode.id || `${proxyNode.protocol}-${proxyNode.listen_port}`} className="py-2 sm:px-3 first:pl-0 last:pr-0">
-                          <div className="text-2xs text-slate-500 dark:text-slate-400">{proxyNode.protocol === 'hysteria2' ? 'Hysteria2 · QUIC/UDP' : 'VLESS Reality · TCP'}</div>
+                          <div className="text-2xs text-slate-500 dark:text-slate-400">{nodeProtocolLabel(proxyNode)} · {nodeTransport(proxyNode).toUpperCase()}</div>
                           <div className="font-mono text-slate-800 dark:text-slate-200 font-semibold mt-0.5">:{proxyNode.listen_port}</div>
                         </div>
                       ))}
@@ -477,7 +478,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
                   {/* Actions Deck */}
                   <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800/60 flex flex-wrap gap-2">
-                    {node.core !== 'sing-box' && <button
+                    <button
                       type="button"
                       onClick={() => onToggleXray(item, node.is_running ? 'stop' : 'start')}
                       className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-xs ${
@@ -497,7 +498,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                           <span>启动服务</span>
                         </>
                       )}
-                    </button>}
+                    </button>
 
                     <button
                       type="button"
