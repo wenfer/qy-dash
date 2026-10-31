@@ -44,7 +44,10 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
   const [error, setError] = useState('');
 
   const selfBuiltNodes = useMemo(() => {
-    return (servers || []).filter((s) => s.node && s.node.share_link);
+    return (servers || []).flatMap((s) => {
+      const pNodes = s.nodes && s.nodes.length > 0 ? s.nodes : s.node ? [s.node] : [];
+      return pNodes.filter((n) => n && n.share_link);
+    });
   }, [servers]);
 
   const hasEmbedRule = useMemo(() => {

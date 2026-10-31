@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -266,5 +267,46 @@ func TestFetcherBuildRequestFailsOnBadURL(t *testing.T) {
 	f := newTestFetcher()
 	if _, err := f.Fetch(context.Background(), "http://", nil, "", 5); err == nil {
 		t.Fatalf("缺少主机名应报错")
+	}
+}
+
+func TestFetchBuiltinDualProtocolNodesWithoutCollision(t *testing.T) {
+	// 模拟单台 VPS 上部署了 TCP (VLESS-Reality) 与 UDP (Hysteria2) 双协议节点，
+	// 且即使历史原因 link 中的名字重名（未携带协议后缀），FetchBuiltinNodes 也能自动补齐后缀防止去重丢失。
+	nodes := []*model.XrayNode{
+		{
+			Protocol:  model.ProtocolVLESSReality,
+			Transport: "tcp",
+			ShareLink: "vless://uuid-1@us.example.com:443?security=reality#US-dedirock",
+			Domain:    "us.example.com",
+		},
+		{
+			Protocol:  model.ProtocolHysteria2,
+			Transport: "udp-quic",
+			ShareLink: "hysteria2://pass-1@us.example.com:8443?sni=us.example.com&insecure=1#US-dedirock",
+			Domain:    "us.example.com",
+		},
+	}
+	out := FetchBuiltinNodes(nodes)
+	if len(out) != 2 {
+		t.Fatalf("应包含 2 个自建节点, got %d", len(out))
+	}
+	if !strings.Contains(out[0].Name, "[VLESS-REALITY]") {
+		t.Errorf("TCP 节点应自动追加 [VLESS-REALITY] 后缀, got: %s", out[0].Name)
+	}
+	if !strings.Contains(out[1].Name, "[HYSTERIA2]") {
+		t.Errorf("UDP 节点应自动追加 [HYSTERIA2] 后缀, got: %s", out[1].Name)
+	}
+	if out[0].Name == out[1].Name {
+		t.Errorf("双协议节点名称不应重名冲突: %s vs %s", out[0].Name, out[1].Name)
+	}
+
+	// 验证按名称去重规则下不会误杀其中任一协议节点
+	rule := &model.ConversionRule{
+		DedupBy: model.DedupByName,
+	}
+	processed := ApplyRules(out, []*model.ConversionRule{rule}, "")
+	if len(processed) != 2 {
+		t.Fatalf("双协议节点按名称去重时不应被误删, 期望 2 个, 实际 %d 个", len(processed))
 	}
 }

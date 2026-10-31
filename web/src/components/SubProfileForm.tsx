@@ -58,6 +58,40 @@ const emptyGroup = (): ProxyGroupDef => ({
   tolerance: 50,
 });
 
+const defaultGroups = (): ProxyGroupDef[] => [
+  {
+    name: '节点选择',
+    type: 'select',
+    includes: ['自动测速', '自建节点', 'DIRECT'],
+    filter: '',
+    exclude: '',
+    protocols: [],
+    regions: [],
+  },
+  {
+    name: '自建节点',
+    type: 'select',
+    only_self_built: true,
+    includes: [],
+    filter: '',
+    exclude: '',
+    protocols: [],
+    regions: [],
+  },
+  {
+    name: '自动测速',
+    type: 'url-test',
+    url: 'http://www.gstatic.com/generate_204',
+    includes: [],
+    filter: '',
+    exclude: '',
+    protocols: [],
+    regions: [],
+    interval: 300,
+    tolerance: 50,
+  },
+];
+
 const emptyProvider = (): RuleProviderDef => ({
   name: '',
   type: 'http',
@@ -80,7 +114,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   const [name, setName] = useState(profile?.name || '');
   const [description, setDescription] = useState(profile?.description || '');
   const [groups, setGroups] = useState<ProxyGroupDef[]>(
-    profile?.groups?.length ? profile.groups : [emptyGroup()]
+    profile?.groups?.length ? profile.groups : defaultGroups()
   );
   const [providers, setProviders] = useState<RuleProviderDef[]>(profile?.rule_providers || []);
   const [rulesText, setRulesText] = useState((profile?.rules || []).join('\n'));
@@ -101,35 +135,66 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   }, [servers]);
 
   const selfBuiltNodes = useMemo(() => {
-    return loadedServers
-      .filter((s) => s.node && s.node.share_link)
-      .map((s) => {
-        const cc = (s.server.country_code || '').toUpperCase();
-        return {
-          id: s.server.id,
-          name: s.server.name,
-          host: s.server.host,
-          countryCode: cc,
-          flag: flagWithFallback(cc),
-          port: s.node?.listen_port,
-          isRunning: s.node?.is_running,
-          formattedNames: [
-            `[${cc || 'XX'}] ${s.server.name}`,
-            s.server.name,
-            s.server.host,
-          ],
-        };
-      });
+    return loadedServers.flatMap((s) => {
+      const proxyNodes = s.nodes && s.nodes.length > 0 ? s.nodes : s.node ? [s.node] : [];
+      const cc = (s.server.country_code || '').toUpperCase();
+      return proxyNodes
+        .filter((n) => n && n.share_link)
+        .map((n) => {
+          const protoSuffix =
+            n.protocol === 'vless_reality'
+              ? '[VLESS-REALITY]'
+              : n.protocol === 'hysteria2'
+              ? '[HYSTERIA2]'
+              : n.protocol
+              ? `[${n.protocol.toUpperCase()}]`
+              : '';
+
+          let linkName = '';
+          if (n.share_link && n.share_link.includes('#')) {
+            try {
+              linkName = decodeURIComponent(n.share_link.split('#')[1].replace(/\+/g, ' ')).trim();
+            } catch {
+              linkName = n.share_link.split('#')[1].replace(/\+/g, ' ').trim();
+            }
+          }
+          const standardPrefixName = cc ? `${cc}-${s.server.name}` : s.server.name;
+          const backendNodeName =
+            linkName ||
+            (protoSuffix && !standardPrefixName.includes(protoSuffix)
+              ? `${standardPrefixName} ${protoSuffix}`
+              : standardPrefixName);
+          const bracketName = `[${cc || 'XX'}] ${s.server.name}${protoSuffix ? ' ' + protoSuffix : ''}`;
+
+          return {
+            id: `${s.server.id}-${n.id || n.protocol}`,
+            name: backendNodeName,
+            host: s.server.host,
+            countryCode: cc,
+            flag: flagWithFallback(cc),
+            port: n.listen_port,
+            protocol: n.protocol,
+            isRunning: n.is_running,
+            formattedNames: [
+              backendNodeName,
+              bracketName,
+              standardPrefixName,
+              s.server.name,
+              s.server.host,
+            ],
+          };
+        });
+    });
   }, [loadedServers]);
 
   // 生成精确匹配所有自建节点的组合正则
   const selfBuiltRegex = useMemo(() => {
-    if (selfBuiltNodes.length === 0) return '(?i)自建|vless';
+    if (selfBuiltNodes.length === 0) return '(?i)自建|vless|hysteria2|hy2';
     const escapedNames = selfBuiltNodes
       .map((n) => n.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
       .concat(selfBuiltNodes.map((n) => n.host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
       .filter(Boolean);
-    return `(?i)(${escapedNames.join('|')}|自建|VLESS)`;
+    return `(?i)(${escapedNames.join('|')}|自建|VLESS|HYSTERIA2|HY2)`;
   }, [selfBuiltNodes]);
 
   // 策略组展开与高级设置状态
@@ -207,11 +272,17 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   };
 
   const applyTemplateToGroup = (index: number, tmpl: GroupTemplate) => {
+    const isSelfBuilt =
+      tmpl.only_self_built ||
+      tmpl.name === '自建节点' ||
+      tmpl.name === '自建专属组' ||
+      tmpl.filter === '__SELF_BUILT__';
     patchGroup(index, {
       name: tmpl.name,
       type: tmpl.type,
+      only_self_built: isSelfBuilt,
       url: tmpl.url || 'http://www.gstatic.com/generate_204',
-      filter: tmpl.filter === '__SELF_BUILT__' ? selfBuiltRegex : tmpl.filter || '',
+      filter: isSelfBuilt ? '' : (tmpl.filter || ''),
       includes: tmpl.includes || [],
       exclude_songzhong: tmpl.exclude_songzhong ?? false,
       exclude_invalid: tmpl.exclude_invalid ?? false,
@@ -244,8 +315,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       {
         name: '自建节点',
         type: 'select',
+        only_self_built: true,
         includes: [],
-        filter: selfBuiltRegex,
+        filter: '',
       },
       {
         name: 'Google',
@@ -377,8 +449,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       {
         name: '自建节点',
         type: 'select',
+        only_self_built: true,
         includes: [],
-        filter: selfBuiltRegex,
+        filter: '',
       },
       {
         name: '自动测速',
@@ -413,7 +486,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         name: 'OpenAI/AI',
         type: 'url-test',
         url: 'https://chatgpt.com/cdn-cgi/trace',
-        includes: ['自建专属组'],
+        includes: ['自建节点'],
         filter: '(?i)美|US|United States|日本|JP|Singapore|SG|狮城',
         exclude_songzhong: true,
         exclude_invalid: true,

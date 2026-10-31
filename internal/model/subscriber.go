@@ -219,6 +219,8 @@ type ProxyGroupDef struct {
 	ExcludeSongzhong bool `json:"exclude_songzhong,omitempty"`
 	// ExcludeInvalid 是否排除无法连通或无效的节点
 	ExcludeInvalid bool `json:"exclude_invalid,omitempty"`
+	// OnlySelfBuilt 是否仅包含本系统自建节点
+	OnlySelfBuilt bool `json:"only_self_built,omitempty"`
 
 	// Includes 显式纳入的成员：别的组名，或内置策略 DIRECT / REJECT。
 	// 排在选择器筛出的节点之前——Clash 默认选中策略组首项，顺序即默认出口。
@@ -297,6 +299,7 @@ type ProxyNode struct {
 	SourceID    string `json:"source_id,omitempty"`
 	SourceName  string `json:"source_name,omitempty"`
 	SourceOrder int    `json:"source_order,omitempty"`
+	IsBuiltin   bool   `json:"is_builtin,omitempty"`
 
 	// 存活与送中判定状态（由后台任务异步检测打标）
 	IsAlive         bool    `json:"is_alive"`

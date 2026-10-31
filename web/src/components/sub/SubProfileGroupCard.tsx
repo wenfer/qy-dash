@@ -66,8 +66,12 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
 }) => {
   const hasSelfNodes = matchedSelfNodes.length > 0;
   const isGoogle = g.name.toLowerCase().includes('google');
-  const isAllScope = !g.filter && !g.exclude;
-  const isSelfOnlyScope = g.filter === selfBuiltRegex;
+  const isSelfOnlyScope =
+    !!g.only_self_built ||
+    g.filter === '__SELF_BUILT__' ||
+    ['自建节点', '自建专属组', '🏠 自建节点', '自建'].includes(g.name?.trim()) ||
+    (!!selfBuiltRegex && g.filter === selfBuiltRegex);
+  const isAllScope = !isSelfOnlyScope && !g.filter && !g.exclude;
   const matchedRegion = QUICK_REGION_PRESETS.find((r) => r.regex === g.filter);
   const matchedTestPreset = TEST_URL_PRESETS.find(
     (p) => p.url.trim() === (g.url || '').trim()
@@ -451,7 +455,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => onPatchGroup(i, { filter: '', exclude: '' })}
+                onClick={() => onPatchGroup(i, { filter: '', exclude: '', only_self_built: false })}
                 className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1 ${
                   isAllScope
                     ? 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-800 dark:border-slate-100'
@@ -463,18 +467,19 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
 
               <button
                 type="button"
-                onClick={() => onPatchGroup(i, { filter: selfBuiltRegex, exclude: '' })}
+                onClick={() => onPatchGroup(i, { filter: '', exclude: '', only_self_built: true })}
                 className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1 ${
                   isSelfOnlyScope
                     ? 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-800 dark:border-slate-100'
                     : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
                 }`}
+                title="自动汇集系统内所有自建 VPS 节点，排除外部机场节点"
               >
-                <span>仅自建节点</span>
+                <span>仅自建节点 (系统全量自建)</span>
               </button>
 
               {QUICK_REGION_PRESETS.map((rp) => {
-                const isSelected = g.filter === rp.regex;
+                const isSelected = !isSelfOnlyScope && g.filter === rp.regex;
                 return (
                   <button
                     key={rp.code}
@@ -483,6 +488,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                       onPatchGroup(i, {
                         filter: rp.regex,
                         exclude: g.exclude || '',
+                        only_self_built: false,
                       })
                     }
                     className={`px-2 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1 ${
@@ -502,7 +508,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">
-                  实时自建节点匹配状态:
+                  {isSelfOnlyScope ? '自建专属模式 (汇集系统内全部自建节点):' : '实时自建节点匹配状态:'}
                 </span>
                 {hasSelfNodes ? (
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -516,18 +522,20 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                       </span>
                     ))}
                     <span className="text-slate-600 dark:text-slate-400 font-semibold text-2xs shrink-0">
-                      (已命中 {matchedSelfNodes.length} 个)
+                      ({isSelfOnlyScope ? `全量纳入 ${matchedSelfNodes.length} 个自建` : `已命中 ${matchedSelfNodes.length} 个`})
                     </span>
                   </div>
                 ) : (
                   <span className="text-slate-400 dark:text-slate-500 italic">
-                    （当前条件未圈选自建节点，将仅匹配外部订阅节点）
+                    {isSelfOnlyScope ? '（当前系统内暂无自建节点）' : '（当前条件未圈选自建节点，将仅匹配外部订阅节点）'}
                   </span>
                 )}
               </div>
 
               <span className="text-2xs text-slate-400">
-                提示：外部机场节点将在订阅拉取时自动按相同规则筛选
+                {isSelfOnlyScope
+                  ? '注意：仅自建模式下将隔离外部机场节点'
+                  : '提示：外部机场节点将在订阅拉取时自动按相同规则筛选'}
               </span>
             </div>
 
@@ -568,7 +576,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                     </label>
                     <input
                       value={g.filter || ''}
-                      onChange={(e) => onPatchGroup(i, { filter: e.target.value })}
+                      onChange={(e) => onPatchGroup(i, { filter: e.target.value, only_self_built: false })}
                       placeholder="留空匹配全量；或输入正则如 (?i)HK|香港|Premium"
                       className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500"
                     />

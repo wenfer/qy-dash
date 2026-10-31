@@ -1,6 +1,7 @@
 package model
 
 import (
+	"net/url"
 	"strings"
 	"time"
 )
@@ -61,6 +62,93 @@ type XrayNode struct {
 func (n *XrayNode) IsCloudflareManaged() bool {
 	return n != nil && strings.TrimSpace(n.Domain) != "" &&
 		(strings.TrimSpace(n.CFRecordIDV4) != "" || strings.TrimSpace(n.CFRecordIDV6) != "")
+}
+
+// ProtocolSuffix returns the uppercase tag suffix for a protocol instance,
+// e.g. "[VLESS-REALITY]", "[HYSTERIA2]", "[VMess]", etc.
+func ProtocolSuffix(protocol ProtocolType) string {
+	p := strings.ToLower(strings.TrimSpace(string(protocol)))
+	switch p {
+	case "vless_reality":
+		return "[VLESS-REALITY]"
+	case "hysteria2", "hy2":
+		return "[HYSTERIA2]"
+	case "vless":
+		return "[VLESS]"
+	case "vmess":
+		return "[VMess]"
+	case "trojan":
+		return "[Trojan]"
+	case "ss", "shadowsocks":
+		return "[Shadowsocks]"
+	case "hysteria", "hy":
+		return "[Hysteria]"
+	case "tuic":
+		return "[TUIC]"
+	case "anytls":
+		return "[AnyTLS]"
+	case "socks", "socks5":
+		return "[SOCKS5]"
+	case "http", "https":
+		return "[HTTP]"
+	case "wireguard", "wg":
+		return "[WireGuard]"
+	default:
+		if p != "" {
+			return "[" + strings.ToUpper(p) + "]"
+		}
+		return ""
+	}
+}
+
+// ExtractNodeSuffix extracts trailing bracket tag like "[VLESS-REALITY]" from a node name.
+func ExtractNodeSuffix(name string) string {
+	name = strings.TrimSpace(name)
+	if strings.HasSuffix(name, "]") {
+		idx := strings.LastIndex(name, "[")
+		if idx >= 0 && idx < len(name)-1 {
+			return name[idx:]
+		}
+	}
+	return ""
+}
+
+// FormatNodeNameForNode formats a node name with country code, while preserving any existing protocol suffix,
+// or appending the protocol suffix if it's Hysteria2 or a dual-protocol server.
+func FormatNodeNameForNode(countryCode, serverName string, protocol ProtocolType, existingShareLink string, multiNode bool) string {
+	base := FormatNodeName(countryCode, serverName)
+	if existingShareLink != "" {
+		if idx := strings.Index(existingShareLink, "#"); idx >= 0 {
+			frag := existingShareLink[idx+1:]
+			if unescaped, err := url.QueryUnescape(frag); err == nil {
+				if s := ExtractNodeSuffix(unescaped); s != "" {
+					return base + " " + s
+				}
+			} else {
+				if s := ExtractNodeSuffix(frag); s != "" {
+					return base + " " + s
+				}
+			}
+		}
+	}
+	if protocol == ProtocolHysteria2 || multiNode {
+		suffix := ProtocolSuffix(protocol)
+		if suffix != "" && !strings.Contains(base, suffix) {
+			return base + " " + suffix
+		}
+	}
+	return base
+}
+
+// FormatNodeNameWithProtocol returns the formatted node name including country code and protocol suffix,
+// e.g. "[US] dedirock [VLESS-REALITY]".
+func FormatNodeNameWithProtocol(countryCode, serverName string, protocol ProtocolType) string {
+	base := FormatNodeName(countryCode, serverName)
+	suffix := ProtocolSuffix(protocol)
+	if suffix != "" && !strings.Contains(base, suffix) {
+		return base + " " + suffix
+	}
+	return base
 }
 
 // XrayInboundDetail represents a parsed inbound connection method from the server

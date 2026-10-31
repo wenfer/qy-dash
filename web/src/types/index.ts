@@ -403,6 +403,8 @@ export interface ProxyGroupDef {
   type: SubProxyGroupType;
   /** 显式成员：其它组名或内置策略（DIRECT / REJECT），排在筛选出的节点之前 */
   includes: string[];
+  /** 仅匹配系统内全部自建节点（完全隔离机场节点） */
+  only_self_built?: boolean;
   /** 名称筛选正则（对重命名后的节点名求值） */
   filter?: string;
   /** 名称排除正则，优先级高于 filter */
@@ -468,6 +470,7 @@ export interface SubPreviewNode {
   is_songzhong?: boolean;
   songzhong_reason?: string;
   weight?: number;
+  is_builtin?: boolean;
 }
 
 /** GET /api/v1/subscriptions/nodes 响应 */

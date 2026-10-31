@@ -828,3 +828,44 @@ func TestChineseNodeAliasMatchingInOtherRules(t *testing.T) {
 		}
 	}
 }
+
+func TestSelfBuiltGroupSelector(t *testing.T) {
+	proxies := []clashProxy{
+		{Name: "香港机场 01", Type: "vless", IsAlive: true, IsBuiltin: false},
+		{Name: "日本机场 02", Type: "trojan", IsAlive: true, IsBuiltin: false},
+		{Name: "US-racknerd [VLESS-REALITY]", Type: "vless", IsAlive: true, IsBuiltin: true},
+		{Name: "JP-sakura [HYSTERIA2]", Type: "hysteria2", IsAlive: true, IsBuiltin: true},
+	}
+
+	// 1. 显式设置 OnlySelfBuilt
+	sel1, err := compileSelector(model.ProxyGroupDef{Name: "任意自定义名称", OnlySelfBuilt: true})
+	if err != nil {
+		t.Fatalf("compile failed: %v", err)
+	}
+	var matched1 []string
+	for _, p := range proxies {
+		if sel1.matches(p) {
+			matched1 = append(matched1, p.Name)
+		}
+	}
+	if len(matched1) != 2 || matched1[0] != "US-racknerd [VLESS-REALITY]" || matched1[1] != "JP-sakura [HYSTERIA2]" {
+		t.Errorf("OnlySelfBuilt 应只匹配自建节点，实际匹配: %v", matched1)
+	}
+
+	// 2. 组名命名为「自建节点」或「自建专属组」自动识别
+	for _, groupName := range []string{"自建节点", "自建专属组", "🏠 自建节点", "自建"} {
+		sel2, err := compileSelector(model.ProxyGroupDef{Name: groupName})
+		if err != nil {
+			t.Fatalf("compile failed for %s: %v", groupName, err)
+		}
+		var matched2 []string
+		for _, p := range proxies {
+			if sel2.matches(p) {
+				matched2 = append(matched2, p.Name)
+			}
+		}
+		if len(matched2) != 2 || matched2[0] != "US-racknerd [VLESS-REALITY]" || matched2[1] != "JP-sakura [HYSTERIA2]" {
+			t.Errorf("组名 %s 应自动匹配所有自建节点，实际匹配: %v", groupName, matched2)
+		}
+	}
+}

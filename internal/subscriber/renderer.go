@@ -369,6 +369,7 @@ type clashProxy struct {
 	PluginOpts           map[string]any
 	IsSongzhong          bool
 	IsAlive              bool
+	IsBuiltin            bool
 }
 
 type clashReality struct {
@@ -550,6 +551,7 @@ func nodeToClashProxy(n model.ProxyNode) (clashProxy, bool) {
 		UDP:         true,
 		IsSongzhong: n.IsSongzhong,
 		IsAlive:     n.IsAlive,
+		IsBuiltin:   n.IsBuiltin || n.SourceID == "builtin_xray" || n.SourceName == "本系统自建节点",
 	}
 
 	proto := CanonicalProtocol(n.Protocol)
@@ -680,6 +682,9 @@ func nodeToClashProxy(n model.ProxyNode) (clashProxy, bool) {
 	if v := n.Params["allow_insecure"]; v == "1" || v == "true" {
 		p.SkipCertVerify = true
 	}
+	if v := n.Params["insecure"]; v == "1" || v == "true" {
+		p.SkipCertVerify = true
+	}
 	if flow := n.Params["flow"]; flow != "" {
 		p.Flow = flow
 	}
@@ -738,6 +743,8 @@ type sbOutbound struct {
 	IsSongzhong bool `json:"-"`
 	// 存活标记（仅内部筛选使用，不序列化）
 	IsAlive bool `json:"-"`
+	// 自建节点标记（仅内部筛选使用，不序列化）
+	IsBuiltin bool `json:"-"`
 }
 
 type sbTLS struct {
@@ -798,6 +805,7 @@ func nodeToSingboxOutbound(n model.ProxyNode) (sbOutbound, bool) {
 		ServerPort:  n.Port,
 		IsSongzhong: n.IsSongzhong,
 		IsAlive:     n.IsAlive,
+		IsBuiltin:   n.IsBuiltin || n.SourceID == "builtin_xray" || n.SourceName == "本系统自建节点",
 	}
 
 	proto := CanonicalProtocol(n.Protocol)

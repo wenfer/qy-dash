@@ -37,6 +37,8 @@ type NodeSelector struct {
 	ExcludeSongzhong bool
 	// ExcludeInvalid 是否排除未存活或无效节点
 	ExcludeInvalid bool
+	// OnlySelfBuilt 仅纳入本系统自建节点
+	OnlySelfBuilt bool
 }
 
 // isGoogleGroup 判断一个策略组是否为 Google 专属组（如 Google, Google 国际, Google 搜索等）。
@@ -53,6 +55,9 @@ func isGoogleGroup(name string) bool {
 // 对 ProxyNode 求值会选出 proxies 段里并不存在的名字，让 Clash 拒绝整份配置。
 func (s *NodeSelector) matches(p clashProxy) bool {
 	if s == nil {
+		return false
+	}
+	if s.OnlySelfBuilt && !p.IsBuiltin {
 		return false
 	}
 	if s.ExcludeSongzhong && p.IsSongzhong {
@@ -101,6 +106,9 @@ func (s *NodeSelector) matchesSingbox(ob sbOutbound) bool {
 	if s == nil {
 		return false
 	}
+	if s.OnlySelfBuilt && !ob.IsBuiltin {
+		return false
+	}
 	if s.ExcludeSongzhong && ob.IsSongzhong {
 		return false
 	}
@@ -141,6 +149,9 @@ func (s *NodeSelector) matchesSingbox(ob sbOutbound) bool {
 // matchesShoes 判断一个已渲染的 shoes 节点是否入选。
 func (s *NodeSelector) matchesShoes(n shoesNode) bool {
 	if s == nil {
+		return false
+	}
+	if s.OnlySelfBuilt && !n.IsBuiltin {
 		return false
 	}
 	if s.ExcludeSongzhong && n.IsSongzhong {
@@ -426,7 +437,12 @@ func sanitizeFilterRegex(pattern string) string {
 // 返回 nil 表示该组完全不从节点里选人（只靠 Includes 组合别的组），
 // 这是合法配置：典型如一个只含 DIRECT / REJECT / 其它组的「总开关」或「节点选择」组。
 func compileSelector(g model.ProxyGroupDef) (*NodeSelector, error) {
-	hasCriteria := g.Filter != "" || g.Exclude != "" ||
+	trimmedName := strings.TrimSpace(g.Name)
+	isSelfBuilt := g.OnlySelfBuilt || g.Filter == "__SELF_BUILT__" ||
+		trimmedName == "自建节点" || trimmedName == "自建专属组" ||
+		trimmedName == "🏠 自建节点" || trimmedName == "自建"
+
+	hasCriteria := isSelfBuilt || g.Filter != "" || g.Exclude != "" ||
 		len(g.Protocols) > 0 || len(g.Regions) > 0 ||
 		g.ExcludeSongzhong
 
@@ -443,9 +459,17 @@ func compileSelector(g model.ProxyGroupDef) (*NodeSelector, error) {
 	sel := &NodeSelector{
 		ExcludeSongzhong: g.ExcludeSongzhong,
 		ExcludeInvalid:   g.ExcludeInvalid,
+		OnlySelfBuilt:    isSelfBuilt,
 	}
-	if g.Filter != "" {
-		filter := sanitizeFilterRegex(g.Filter)
+
+	filterStr := g.Filter
+	// 若是自建节点专属组，且 Filter 为模板占位符或默认旧正则，清除 Filter 正则，无遗漏纳入系统内所有自建节点
+	if isSelfBuilt && (filterStr == "__SELF_BUILT__" || strings.Contains(filterStr, "自建|vless") || strings.Contains(filterStr, "自建|VLESS")) {
+		filterStr = ""
+	}
+
+	if filterStr != "" {
+		filter := sanitizeFilterRegex(filterStr)
 		re, err := regexp.Compile(filter)
 		if err != nil {
 			return nil, fmt.Errorf("策略组 %q 的筛选正则无法编译: %w", g.Name, err)

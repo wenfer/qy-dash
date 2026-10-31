@@ -392,8 +392,14 @@ func FetchBuiltinNodes(nodes []*model.XrayNode) []model.ProxyNode {
 		if node.Name == "" {
 			node.Name = n.Domain
 		}
+		// 确保自建节点携带协议类型后缀（防止同主机多协议如 TCP/UDP 节点在重命名或去重时发生重名冲突）
+		suffix := model.ProtocolSuffix(n.Protocol)
+		if suffix != "" && !strings.Contains(node.Name, suffix) {
+			node.Name = strings.TrimSpace(node.Name) + " " + suffix
+		}
 		node.SourceID = "builtin_xray"
 		node.SourceName = "本系统自建节点"
+		node.IsBuiltin = true
 		out = append(out, node)
 	}
 	return out

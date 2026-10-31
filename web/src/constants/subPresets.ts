@@ -150,6 +150,7 @@ export interface GroupTemplate {
   type: SubProxyGroupType;
   url?: string;
   filter?: string;
+  only_self_built?: boolean;
   includes?: string[];
   exclude_songzhong?: boolean;
   exclude_invalid?: boolean;
@@ -242,9 +243,18 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     category: 'website',
   },
   {
+    name: '自建节点',
+    type: 'select',
+    only_self_built: true,
+    filter: '',
+    desc: '系统内全部自建节点汇集组（自动匹配全部 VPS 节点）',
+    category: 'system',
+  },
+  {
     name: '自建专属组',
     type: 'select',
-    filter: '__SELF_BUILT__',
+    only_self_built: true,
+    filter: '',
     desc: '纯自建 VPS 节点专线',
     category: 'system',
   },
@@ -252,7 +262,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     name: '自建优先(故障转移)',
     type: 'fallback',
     url: 'http://www.gstatic.com/generate_204',
-    includes: ['自建专属组', '自动测速', 'DIRECT'],
+    includes: ['自建节点', '自动测速', 'DIRECT'],
     interval: 180,
     tolerance: 100,
     desc: '首选自建节点，故障自动切换至机场自动测速',

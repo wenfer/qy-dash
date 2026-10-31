@@ -285,10 +285,10 @@ func migrateProxyNodeSchema(db *sql.DB) error {
 }
 
 // migrateNodeCountryPrefix 自动扫描存量 xray_nodes 记录，
-// 为已有国家代码的服务器自动补全或规范化节点的国家前缀（如 US-dedirock）。
+// 为已有国家代码的服务器自动补全或规范化节点的国家前缀与协议类型后缀（双协议时补全后缀，单节点保留简洁前缀）。
 func migrateNodeCountryPrefix(db *sql.DB) error {
 	rows, err := db.Query(`
-		SELECT n.id, n.share_link, s.country_code, s.name
+		SELECT n.id, n.server_id, n.share_link, n.protocol, s.country_code, s.name
 		FROM xray_nodes n
 		JOIN servers s ON n.server_id = s.id
 		WHERE s.country_code IS NOT NULL AND s.country_code != '' AND n.share_link IS NOT NULL AND n.share_link != ''
@@ -298,21 +298,38 @@ func migrateNodeCountryPrefix(db *sql.DB) error {
 	}
 	defer rows.Close()
 
+	type nodeRow struct {
+		id       string
+		serverID string
+		link     string
+		proto    string
+		cc       string
+		name     string
+	}
+	var nodeRows []nodeRow
+	serverCounts := make(map[string]int)
+
+	for rows.Next() {
+		var r nodeRow
+		if err := rows.Scan(&r.id, &r.serverID, &r.link, &r.proto, &r.cc, &r.name); err != nil {
+			continue
+		}
+		nodeRows = append(nodeRows, r)
+		serverCounts[r.serverID]++
+	}
+
 	type pendingUpdate struct {
 		id   string
 		link string
 	}
 	var updates []pendingUpdate
 
-	for rows.Next() {
-		var id, link, cc, name string
-		if err := rows.Scan(&id, &link, &cc, &name); err != nil {
-			continue
-		}
-		expectedName := model.FormatNodeName(cc, name)
-		updatedLink := model.UpdateShareLinkNodeName(link, expectedName)
-		if updatedLink != link {
-			updates = append(updates, pendingUpdate{id: id, link: updatedLink})
+	for _, r := range nodeRows {
+		multiNode := serverCounts[r.serverID] > 1
+		expectedName := model.FormatNodeNameForNode(r.cc, r.name, model.ProtocolType(r.proto), r.link, multiNode)
+		updatedLink := model.UpdateShareLinkNodeName(r.link, expectedName)
+		if updatedLink != r.link {
+			updates = append(updates, pendingUpdate{id: r.id, link: updatedLink})
 		}
 	}
 

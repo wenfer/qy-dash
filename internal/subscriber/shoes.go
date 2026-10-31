@@ -37,6 +37,7 @@ type shoesNode struct {
 	Protocol     map[string]any
 	IsSongzhong  bool
 	IsAlive      bool
+	IsBuiltin    bool
 }
 
 type shoesGroup struct {
@@ -903,6 +904,7 @@ func renderShoesWithProfile(nodes []model.ProxyNode, profile *RenderProfile) (*R
 		}
 		sn.IsSongzhong = n.IsSongzhong
 		sn.IsAlive = n.IsAlive
+		sn.IsBuiltin = n.IsBuiltin || n.SourceID == "builtin_xray" || n.SourceName == "本系统自建节点"
 		shoesNodes = append(shoesNodes, *sn)
 	}
 
