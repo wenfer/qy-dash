@@ -1025,18 +1025,22 @@ func (s *Server) handleServerGFWCheck(w http.ResponseWriter, r *http.Request, se
 
 	resp := s.gfwChecker.CheckServer(ctx, srv, nodes, req.CustomProbeURL)
 
-	// Update DB if statuses determined
-	v4Status := srv.GFWStatusV4
-	v6Status := srv.GFWStatusV6
-	if resp.V4Result != nil {
-		v4Status = resp.V4Result.Status
-	}
-	if resp.V6Result != nil {
-		v6Status = resp.V6Result.Status
-	}
+	// 若提供了国内探测接口 (custom_probe_url)，说明服务端已完成双向完整测试，直接更新 DB 并广播
+	if strings.TrimSpace(req.CustomProbeURL) != "" {
+		v4Status := srv.GFWStatusV4
+		v6Status := srv.GFWStatusV6
+		if resp.V4Result != nil {
+			v4Status = resp.V4Result.Status
+		}
+		if resp.V6Result != nil {
+			v6Status = resp.V6Result.Status
+		}
 
-	if err := s.serverRepo.UpdateGFWStatus(serverID, v4Status, v6Status, resp.CheckedAt); err != nil {
-		log.Printf("更新服务器 %s GFW 状态失败: %v", serverID, err)
+		if err := s.serverRepo.UpdateGFWStatus(serverID, v4Status, v6Status, resp.CheckedAt); err != nil {
+			log.Printf("更新服务器 %s GFW 状态失败: %v", serverID, err)
+		} else if updated, err := s.serverRepo.GetByID(serverID); err == nil && updated != nil {
+			s.probeManager.BroadcastServer(updated)
+		}
 	}
 
 	s.writeJSON(w, http.StatusOK, resp)
@@ -1085,6 +1089,9 @@ func (s *Server) handleServerGFWStatus(w http.ResponseWriter, r *http.Request, s
 		s.writeError(w, http.StatusInternalServerError, "读取更新后服务器失败: "+err.Error())
 		return
 	}
+
+	// 实时广播给所有 WebSocket 连接，消除延迟与状态闪动
+	s.probeManager.BroadcastServer(updated)
 
 	s.writeJSON(w, http.StatusOK, map[string]any{
 		"success": true,

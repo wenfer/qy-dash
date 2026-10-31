@@ -248,6 +248,19 @@ func (m *Manager) nodesWithServiceState(serverID string, stats *model.ProbeStats
 	return nodes[0], nodes
 }
 
+// BroadcastServer broadcasts a server update to all active WebSocket listeners
+func (m *Manager) BroadcastServer(server *model.Server) {
+	if server == nil {
+		return
+	}
+	m.mu.RLock()
+	stats := m.statsMap[server.ID]
+	m.mu.RUnlock()
+	node, nodes := m.nodesWithServiceState(server.ID, stats)
+	sws := &model.ServerWithStats{Server: *server, Stats: stats, Node: node, Nodes: nodes}
+	m.broadcast(sws)
+}
+
 func (m *Manager) broadcast(sws *model.ServerWithStats) {
 	m.listenerMu.RLock()
 	defer m.listenerMu.RUnlock()

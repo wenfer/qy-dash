@@ -156,10 +156,26 @@ export const App: React.FC = () => {
           setServers((prev) => {
             const index = prev.findIndex((s) => s.server.id === sws.server.id);
             if (index !== -1) {
+              const prevItem = prev[index];
+              const updatedServer = {
+                ...prevItem.server,
+                ...sws.server,
+                // 保障已确认的 GFW 状态不会被未同步心跳的空值或未知状态冲掉
+                gfw_status_v4:
+                  sws.server.gfw_status_v4 && sws.server.gfw_status_v4 !== 'unknown'
+                    ? sws.server.gfw_status_v4
+                    : prevItem.server.gfw_status_v4 || sws.server.gfw_status_v4,
+                gfw_status_v6:
+                  sws.server.gfw_status_v6 && sws.server.gfw_status_v6 !== 'unknown'
+                    ? sws.server.gfw_status_v6
+                    : prevItem.server.gfw_status_v6 || sws.server.gfw_status_v6,
+                gfw_checked_at: sws.server.gfw_checked_at || prevItem.server.gfw_checked_at,
+              };
               const updated = [...prev];
               updated[index] = {
                 ...updated[index],
                 ...sws,
+                server: updatedServer,
                 stats: sws.stats ? { ...sws.stats } : updated[index].stats,
               };
               return updated;

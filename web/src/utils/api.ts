@@ -396,71 +396,108 @@ export const runFullGFWDetection = async (
 
   // 2. Perform client browser probe for domestic reachability
   const primaryPort = serverRes.ports_checked?.[0] || item.node?.listen_port || 443;
-  const v4 = item.server.detected_ipv4?.trim();
-  const v6 = item.server.detected_ipv6?.trim();
+  const v4 = item.server.detected_ipv4?.trim() || (!item.server.host.includes(':') ? item.server.host.trim() : '');
+  const v6 = item.server.detected_ipv6?.trim() || (item.server.host.includes(':') ? item.server.host.trim() : '');
+
+  const netType = item.server.network_type;
+  const hasV4 = netType !== 'ipv6_only' && !!v4;
+  const hasV6 = netType !== 'ipv4_only' && netType !== 'ipv4_nat' && !!v6;
 
   let v4Status: GFWStatus = serverRes.v4_result?.status || 'unknown';
   let v6Status: GFWStatus = serverRes.v6_result?.status || 'unknown';
-  let updatedByBrowser = false;
 
-  if (v4 && serverRes.v4_result?.overseas_open) {
+  if (hasV4 && v4) {
     try {
       const probeRes = await probeBrowserToNode(v4, primaryPort, 3500);
       if (probeRes.status === 'reachable') {
         v4Status = 'normal';
-        if (serverRes.v4_result) {
-          serverRes.v4_result.status = 'normal';
-          serverRes.v4_result.diagnosis = '本地浏览器直连通畅 (端口正常响应)';
-        }
-        updatedByBrowser = true;
+        serverRes.v4_result = {
+          ip: v4,
+          ip_version: 'v4',
+          overseas_open: serverRes.v4_result?.overseas_open ?? true,
+          status: 'normal',
+          diagnosis: '本地网络直连通畅 (未被 GFW 阻断)',
+        };
       } else if (probeRes.status === 'timeout' || probeRes.status === 'blocked') {
-        v4Status = 'blocked';
-        if (serverRes.v4_result) {
+        if (serverRes.v4_result?.overseas_open) {
+          v4Status = 'blocked';
           serverRes.v4_result.status = 'blocked';
-          serverRes.v4_result.diagnosis = '⚠️ 海外连接正常但本地直连握手超时，已被 GFW 阻断';
+          serverRes.v4_result.diagnosis = '海外连接正常但本地直连握手超时，已被 GFW 阻断';
+        } else {
+          v4Status = 'unknown';
+          serverRes.v4_result = {
+            ip: v4,
+            ip_version: 'v4',
+            overseas_open: false,
+            status: 'unknown',
+            diagnosis: '海外与本地均无法连通端口，服务可能未运行或安全组拦截',
+          };
         }
-        updatedByBrowser = true;
       }
     } catch {
       // Keep server response
     }
+  } else {
+    v4Status = 'unknown';
+    serverRes.v4_result = undefined;
   }
 
-  if (v6 && serverRes.v6_result?.overseas_open) {
+  if (hasV6 && v6) {
     try {
       const probeRes = await probeBrowserToNode(v6, primaryPort, 3500);
       if (probeRes.status === 'reachable') {
         v6Status = 'normal';
-        if (serverRes.v6_result) {
-          serverRes.v6_result.status = 'normal';
-          serverRes.v6_result.diagnosis = '本地浏览器直连通畅 (端口正常响应)';
-        }
-        updatedByBrowser = true;
+        serverRes.v6_result = {
+          ip: v6,
+          ip_version: 'v6',
+          overseas_open: serverRes.v6_result?.overseas_open ?? false,
+          status: 'normal',
+          diagnosis: '本地网络 IPv6 直连通畅 (未被 GFW 阻断)',
+        };
       } else if (probeRes.status === 'timeout' || probeRes.status === 'blocked') {
-        v6Status = 'blocked';
-        if (serverRes.v6_result) {
+        if (serverRes.v6_result?.overseas_open) {
+          v6Status = 'blocked';
           serverRes.v6_result.status = 'blocked';
-          serverRes.v6_result.diagnosis = '⚠️ 海外连接正常但本地直连握手超时，已被 GFW 阻断';
+          serverRes.v6_result.diagnosis = '海外 IPv6 连接正常但本地直连握手超时，已被 GFW 阻断';
+        } else {
+          v6Status = 'unknown';
+          serverRes.v6_result = {
+            ip: v6,
+            ip_version: 'v6',
+            overseas_open: false,
+            status: 'unknown',
+            diagnosis: '海外与本地均未连通 IPv6 端口 (可能未监听 IPv6 或无 IPv6 路由)',
+          };
         }
-        updatedByBrowser = true;
       }
     } catch {
       // Keep server response
     }
+  } else {
+    v6Status = 'unknown';
+    serverRes.v6_result = undefined;
   }
 
-  // 3. Sync browser reachability findings back to server if browser probed
-  if (updatedByBrowser) {
-    try {
-      await reportServerGFWStatus(item.server.id, {
-        ipv4_status: v4Status,
-        ipv6_status: v6Status,
-        reason: '本地浏览器客户端主动探测上报',
-      });
-    } catch {
-      // ignore sync error
-    }
+  // 3. Sync authoritative reachability findings back to server
+  try {
+    await reportServerGFWStatus(item.server.id, {
+      ipv4_status: hasV4 ? v4Status : 'unknown',
+      ipv6_status: hasV6 ? v6Status : 'unknown',
+      reason: '客户端完成双向 GFW 阻断探测',
+    });
+  } catch {
+    // ignore sync error
   }
+
+  // 4. Build clear, natural summary
+  const summaries: string[] = [];
+  if (hasV4 && serverRes.v4_result) {
+    summaries.push(`IPv4: ${serverRes.v4_result.status === 'blocked' ? '被墙阻断' : serverRes.v4_result.status === 'normal' ? '通畅' : '未连通'}`);
+  }
+  if (hasV6 && serverRes.v6_result) {
+    summaries.push(`IPv6: ${serverRes.v6_result.status === 'blocked' ? '被墙阻断' : serverRes.v6_result.status === 'normal' ? '通畅' : '未连通'}`);
+  }
+  serverRes.summary = summaries.join('；') || '检测完成';
 
   return serverRes;
 };

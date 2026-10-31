@@ -25,7 +25,7 @@ import {
   Store,
   Calendar,
 } from 'lucide-react';
-import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch } from '../utils/format';
+import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch, getServerIPs } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
 import { cleanServerDisk, controlServerPower, getServerRouteTest, runFullGFWDetection } from '../utils/api';
 import { formatPrice, getRenewalInfo, BILLING_CYCLES } from '../utils/billing';
@@ -83,16 +83,28 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   const handleCheckGFW = async () => {
     if (!item) return;
     setCheckingGFW(true);
-    setGfwFeedback(null);
+    setGfwFeedback('正在进行双向探测 (海外连通性 + 本地直连握手)...');
     try {
       const res = await runFullGFWDetection(item);
+      const ips = getServerIPs(item.server);
+      const hasV4 = !!ips.ipv4;
+      const hasV6 = !!ips.ipv6;
+
       const parts: string[] = [];
-      if (res.v4_result) {
-        const v4Label = res.v4_result.status === 'blocked' ? 'IPv4 被墙阻断' : res.v4_result.status === 'normal' ? 'IPv4 通畅' : 'IPv4 状态未决';
+      if (hasV4 && res.v4_result) {
+        const v4Label = res.v4_result.status === 'blocked'
+          ? 'IPv4 被墙阻断'
+          : res.v4_result.status === 'normal'
+          ? 'IPv4 通畅'
+          : 'IPv4 未连通';
         parts.push(v4Label);
       }
-      if (res.v6_result) {
-        const v6Label = res.v6_result.status === 'blocked' ? 'IPv6 被墙阻断' : res.v6_result.status === 'normal' ? 'IPv6 通畅' : 'IPv6 状态未决';
+      if (hasV6 && res.v6_result) {
+        const v6Label = res.v6_result.status === 'blocked'
+          ? 'IPv6 被墙阻断'
+          : res.v6_result.status === 'normal'
+          ? 'IPv6 通畅'
+          : 'IPv6 未连通';
         parts.push(v6Label);
       }
       setGfwFeedback(parts.join('；') || res.summary || '检测完成');
@@ -393,32 +405,46 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       <div className="min-w-0">
                         <div className="flex items-center space-x-2">
                           <span className="text-xs font-medium text-slate-800 dark:text-white">GFW 阻断检测</span>
-                          {item.server.detected_ipv4 && (
-                            <span
-                              className={`text-2xs font-semibold px-1.5 py-0.2 rounded-xs border shrink-0 ${
-                                item.server.gfw_status_v4 === 'blocked'
-                                  ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-300 dark:border-rose-800'
-                                  : item.server.gfw_status_v4 === 'normal'
-                                  ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800'
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-300 dark:border-slate-700'
-                              }`}
-                            >
-                              v4: {item.server.gfw_status_v4 === 'blocked' ? '被墙' : item.server.gfw_status_v4 === 'normal' ? '通畅' : '未测'}
-                            </span>
-                          )}
-                          {item.server.detected_ipv6 && (
-                            <span
-                              className={`text-2xs font-semibold px-1.5 py-0.2 rounded-xs border shrink-0 ${
-                                item.server.gfw_status_v6 === 'blocked'
-                                  ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-300 dark:border-rose-800'
-                                  : item.server.gfw_status_v6 === 'normal'
-                                  ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800'
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-300 dark:border-slate-700'
-                              }`}
-                            >
-                              v6: {item.server.gfw_status_v6 === 'blocked' ? '被墙' : item.server.gfw_status_v6 === 'normal' ? '通畅' : '未测'}
-                            </span>
-                          )}
+                          {(() => {
+                            const ips = getServerIPs(item.server);
+                            const hasV4 = !!ips.ipv4;
+                            const hasV6 = !!ips.ipv6;
+
+                            return (
+                              <>
+                                {hasV4 && (
+                                  <span
+                                    className={`text-2xs px-1.5 py-0.2 rounded-xs border border-slate-200 dark:border-slate-700/60 bg-slate-100 dark:bg-slate-800/80 shrink-0 ${
+                                      checkingGFW
+                                        ? 'text-sky-600 dark:text-sky-400 font-medium'
+                                        : item.server.gfw_status_v4 === 'blocked'
+                                        ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                                        : item.server.gfw_status_v4 === 'normal'
+                                        ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                                        : 'text-slate-500 dark:text-slate-400'
+                                    }`}
+                                  >
+                                    v4: {checkingGFW ? '检测中...' : item.server.gfw_status_v4 === 'blocked' ? '被墙' : item.server.gfw_status_v4 === 'normal' ? '通畅' : '未检测'}
+                                  </span>
+                                )}
+                                {hasV6 && (
+                                  <span
+                                    className={`text-2xs px-1.5 py-0.2 rounded-xs border border-slate-200 dark:border-slate-700/60 bg-slate-100 dark:bg-slate-800/80 shrink-0 ${
+                                      checkingGFW
+                                        ? 'text-sky-600 dark:text-sky-400 font-medium'
+                                        : item.server.gfw_status_v6 === 'blocked'
+                                        ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                                        : item.server.gfw_status_v6 === 'normal'
+                                        ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                                        : 'text-slate-500 dark:text-slate-400'
+                                    }`}
+                                  >
+                                    v6: {checkingGFW ? '检测中...' : item.server.gfw_status_v6 === 'blocked' ? '被墙' : item.server.gfw_status_v6 === 'normal' ? '通畅' : '未检测'}
+                                  </span>
+                                )}
+                              </>
+                            );
+                          })()}
                         </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                           双向探测海外与国内直连，独立区分 IPv4 与 IPv6 墙状态

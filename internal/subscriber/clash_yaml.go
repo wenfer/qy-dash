@@ -71,12 +71,31 @@ func writeClashYAML(proxies []clashProxy, groups []clashGroup, providers []RuleP
 	w.kvBool(0, "ipv6", false)
 
 	// DNS 配置：OpenClash、Clash Verge 与各类内核的核心校验要求
-	// 缺失 nameserver 会导致 OpenClash 提示「未配置nameserver」或内核拒绝启动
+	// 缺失 nameserver 会导致 OpenClash 提示「未配置nameserver」或内核拒绝启动。
+	// 在 enhanced-mode: fake-ip 模式下，切忌配置国内直连不通的境外 fallback（如 1.1.1.1、dns.google），
+	// 否则 fallback-filter 遇到非 CN IP（如 cloudflare.com）时会强制等待境外 fallback 响应，
+	// 因 GFW 阻断 1.1.1.1:443 导致解析超时崩溃（报错 DNS query error）。
+	// 在 Fake-IP 架构下，代理流量全部交由远端 VPS 节点解析，本地仅需高速稳定的国内 DNS，并配置 fake-ip-filter。
 	w.key(0, "dns")
 	w.kvBool(2, "enable", true)
 	w.kvBool(2, "ipv6", false)
 	w.kvString(2, "enhanced-mode", "fake-ip")
 	w.kvString(2, "fake-ip-range", "198.18.0.1/16")
+	w.key(2, "fake-ip-filter")
+	w.line(4, "- \"*.lan\"")
+	w.line(4, "- \"*.local\"")
+	w.line(4, "- \"*.msftncsi.com\"")
+	w.line(4, "- \"msftconnecttest.com\"")
+	w.line(4, "- \"*.msftconnecttest.com\"")
+	w.line(4, "- \"*.ipv6.microsoft.com\"")
+	w.line(4, "- \"*.stun.*.*\"")
+	w.line(4, "- \"*.stun.*.*.*\"")
+	w.line(4, "- \"*.srv.nintendo.net\"")
+	w.line(4, "- \"*.pool.ntp.org\"")
+	w.line(4, "- \"time.*.com\"")
+	w.line(4, "- \"time.*.apple.com\"")
+	w.line(4, "- \"time1.cloud.tencent.com\"")
+	w.line(4, "- \"*.ntp.org.cn\"")
 	w.key(2, "default-nameserver")
 	w.line(4, "- 223.5.5.5")
 	w.line(4, "- 119.29.29.29")
@@ -85,14 +104,6 @@ func writeClashYAML(proxies []clashProxy, groups []clashGroup, providers []RuleP
 	w.line(4, "- 119.29.29.29")
 	w.line(4, "- https://doh.pub/dns-query")
 	w.line(4, "- https://dns.alidns.com/dns-query")
-	w.key(2, "fallback")
-	w.line(4, "- https://1.1.1.1/dns-query")
-	w.line(4, "- https://dns.google/dns-query")
-	w.key(2, "fallback-filter")
-	w.kvBool(4, "geoip", true)
-	w.kvString(4, "geoip-code", "CN")
-	w.key(4, "ipcidr")
-	w.line(6, "- 240.0.0.0/4")
 
 	w.key(0, "proxies")
 	for _, p := range proxies {
