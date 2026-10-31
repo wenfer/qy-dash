@@ -340,7 +340,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 <Sliders size={13} className="text-slate-500" />
                 <span>高级控制 (节点数上限与串联执行顺序)</span>
                 {(maxNodes > 0 || sortOrder > 0) && (
-                  <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400 border border-sky-200 dark:border-sky-500/20 font-semibold">
+                  <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium">
                     已设参数
                   </span>
                 )}

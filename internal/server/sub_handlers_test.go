@@ -137,6 +137,12 @@ func TestSubSourceCRUDAPI(t *testing.T) {
 		t.Fatalf("未传 URL 时脱敏值不应变化: %q vs %q", masked2, masked)
 	}
 
+	// 获取完整订阅 URL 用于一键复制
+	urlResp := doJSON(t, srv, http.MethodGet, "/api/v1/subscriptions/sources/"+id+"/url", nil, http.StatusOK)
+	if urlResp["url"] != "https://sub.example.com/link/abc?token=secret" {
+		t.Fatalf("获取完整订阅 URL 失败: %v", urlResp)
+	}
+
 	// 删除
 	doJSON(t, srv, http.MethodDelete, "/api/v1/subscriptions/sources/"+id, nil, http.StatusOK)
 	doJSON(t, srv, http.MethodGet, "/api/v1/subscriptions/sources/"+id, nil, http.StatusNotFound)

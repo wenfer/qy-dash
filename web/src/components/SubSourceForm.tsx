@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Loader2, Save, X } from 'lucide-react';
-import { createSubSource, updateSubSource } from '../utils/api';
+import { Check, Copy, Eye, EyeOff, Loader2, Save, X } from 'lucide-react';
+import { createSubSource, getSubSourceURL, updateSubSource } from '../utils/api';
 import type { SubscriptionSource } from '../types';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
@@ -35,6 +35,56 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [plainUrl, setPlainUrl] = useState<string | null>(null);
+  const [showPlain, setShowPlain] = useState(false);
+  const [loadingUrl, setLoadingUrl] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+
+  const fetchCurrentUrl = async (): Promise<string> => {
+    if (plainUrl) return plainUrl;
+    if (!source) return '';
+    setLoadingUrl(true);
+    try {
+      const res = await getSubSourceURL(source.id);
+      setPlainUrl(res.url);
+      return res.url;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '获取完整 URL 失败');
+      return '';
+    } finally {
+      setLoadingUrl(false);
+    }
+  };
+
+  const handleCopyCurrentUrl = async () => {
+    const full = await fetchCurrentUrl();
+    if (!full) return;
+    try {
+      await navigator.clipboard.writeText(full);
+      setCopiedUrl(true);
+      setTimeout(() => setCopiedUrl(false), 2000);
+    } catch {
+      setError('复制到剪贴板失败');
+    }
+  };
+
+  const handleToggleReveal = async () => {
+    if (showPlain) {
+      setShowPlain(false);
+      return;
+    }
+    const full = await fetchCurrentUrl();
+    if (full) {
+      setShowPlain(true);
+    }
+  };
+
+  const handleFillCurrentUrl = async () => {
+    const full = await fetchCurrentUrl();
+    if (full) {
+      setUrl(full);
+    }
+  };
 
   const handleSubmit = async () => {
     if (!name.trim()) {
@@ -141,9 +191,52 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
 
           {sourceType === 'remote' && (
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                上游 URL {isEdit && <span className="text-slate-500 font-normal">（留空则不修改）</span>}
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  上游 URL {isEdit && <span className="text-slate-500 font-normal">（留空则不修改）</span>}
+                </label>
+                {isEdit && source && (
+                  <div className="flex items-center gap-2 text-2xs">
+                    <button
+                      type="button"
+                      onClick={handleCopyCurrentUrl}
+                      disabled={loadingUrl}
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer disabled:opacity-50"
+                      title="一键复制当前配置的完整订阅链接"
+                    >
+                      {copiedUrl ? <Check size={11} className="text-emerald-500" /> : <Copy size={11} />}
+                      <span>{copiedUrl ? '已复制' : '复制原链接'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleToggleReveal}
+                      disabled={loadingUrl}
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer disabled:opacity-50"
+                      title={showPlain ? '隐藏原链接' : '查看原链接'}
+                    >
+                      {loadingUrl ? (
+                        <Loader2 size={11} className="animate-spin" />
+                      ) : showPlain ? (
+                        <EyeOff size={11} />
+                      ) : (
+                        <Eye size={11} />
+                      )}
+                      <span>{showPlain ? '隐藏原链接' : '查看原链接'}</span>
+                    </button>
+                    {!url && (
+                      <button
+                        type="button"
+                        onClick={handleFillCurrentUrl}
+                        disabled={loadingUrl}
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer disabled:opacity-50"
+                        title="将当前完整链接填入输入框，方便修改"
+                      >
+                        填入以编辑
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
               <input
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
@@ -151,7 +244,11 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
                 className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
               />
               {isEdit && source?.url_masked && (
-                <p className="text-2xs text-slate-500 mt-1 font-mono">当前：{source.url_masked}</p>
+                <div className="flex items-center justify-between text-2xs text-slate-500 mt-1 font-mono">
+                  <span className="truncate select-all" title={showPlain && plainUrl ? plainUrl : source.url_masked}>
+                    当前：{showPlain && plainUrl ? plainUrl : source.url_masked}
+                  </span>
+                </div>
               )}
             </div>
           )}

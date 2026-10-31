@@ -135,7 +135,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Add VPS Node */}
           <button
             onClick={onAddServer}
-            className="px-3 sm:px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 text-xs font-semibold text-white transition flex items-center space-x-1.5 shadow-xs shadow-sky-600/20 cursor-pointer whitespace-nowrap shrink-0"
+            className="px-3 sm:px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 text-xs font-semibold text-white transition flex items-center space-x-1.5 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
             title="添加主机"
             aria-label="添加主机"
           >

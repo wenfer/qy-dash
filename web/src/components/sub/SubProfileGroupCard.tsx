@@ -313,16 +313,16 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
 
           {/* 第二部分：首选固定成员与联动组 */}
           {isGoogle ? (
-            <div className="p-3 rounded-lg border border-sky-200 dark:border-sky-800/60 bg-sky-50/60 dark:bg-sky-950/20 text-sky-800 dark:text-sky-300 text-xs flex items-center justify-between gap-2">
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900 text-slate-700 dark:text-slate-300 text-xs flex items-center justify-between gap-2">
               <div className="flex items-center space-x-2">
-                <ShieldAlert size={14} className="text-sky-600 dark:text-sky-400 shrink-0" />
+                <ShieldAlert size={14} className="text-slate-500 dark:text-slate-400 shrink-0" />
                 <span>Google 网站专属防送中组：按规范强制单选物理节点，无需选择任何节点组，已自动禁用中间策略组嵌套。</span>
               </div>
               {(g.includes || []).length > 0 && (
                 <button
                   type="button"
                   onClick={() => onPatchGroup(i, { includes: [] })}
-                  className="px-2 py-0.5 rounded-sm bg-sky-600 hover:bg-sky-500 text-white text-xs shrink-0 font-medium cursor-pointer"
+                  className="px-2 py-0.5 rounded-sm bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs shrink-0 font-medium cursor-pointer transition"
                 >
                   清除历史包含组
                 </button>

@@ -403,7 +403,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                           顺序 {rule.sort_order}
                         </span>
                         {rule.embed_local_nodes && (
-                          <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/30 text-sky-700 dark:text-sky-300 font-medium shrink-0">
+                          <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
                             含自建
                           </span>
                         )}

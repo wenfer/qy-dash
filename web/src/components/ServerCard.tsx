@@ -456,7 +456,10 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         <button onClick={() => onOpenTTY(item)} disabled={!isOnline} className="px-2 py-1 rounded-md border border-slate-300 dark:border-slate-700 flex items-center gap-1 disabled:opacity-40 cursor-pointer">
           <SquareTerminal size={12} /><span>终端</span>
         </button>
-        <button onClick={() => onOpenDrawer(item)} className="px-2.5 py-1 rounded-md bg-sky-50 dark:bg-sky-500/10 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-500/30 flex items-center gap-1 cursor-pointer font-semibold">
+        <button
+          onClick={() => onOpenDrawer(item)}
+          className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-300/80 dark:border-slate-700 text-slate-750 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60 transition flex items-center gap-1 cursor-pointer font-medium"
+        >
           <SlidersHorizontal size={12} /><span>管理</span>
         </button>
       </div>

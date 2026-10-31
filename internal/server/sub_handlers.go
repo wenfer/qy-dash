@@ -119,6 +119,25 @@ func (s *Server) handleSubSourceByID(w http.ResponseWriter, r *http.Request) {
 
 	if len(parts) >= 2 {
 		switch parts[1] {
+		case "url":
+			if r.Method != http.MethodGet {
+				s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+				return
+			}
+			src, err := s.subSourceRepo.GetByID(id)
+			if err != nil {
+				s.writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			if src == nil {
+				s.writeError(w, http.StatusNotFound, "订阅源不存在")
+				return
+			}
+			s.writeJSON(w, http.StatusOK, map[string]string{
+				"id":  src.ID,
+				"url": src.URLPlain,
+			})
+			return
 		case "preview":
 			if r.Method != http.MethodPost {
 				s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")

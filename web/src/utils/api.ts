@@ -543,6 +543,11 @@ export const deleteSubSource = (id: string): Promise<void> => {
   return requestDelete(`/api/v1/subscriptions/sources/${id}`, '删除订阅源失败');
 };
 
+/** 获取订阅源未脱敏的完整 URL（用于一键复制或查看） */
+export const getSubSourceURL = (id: string): Promise<{ id: string; url: string }> => {
+  return requestJson<{ id: string; url: string }>(`/api/v1/subscriptions/sources/${id}/url`, undefined, '获取订阅链接失败');
+};
+
 /** 试拉取 + 解析预览（不入库、不回写状态） */
 export const previewSubSource = (id: string): Promise<SubSourcePreview> => {
   return requestPostJson(`/api/v1/subscriptions/sources/${id}/preview`, undefined, '预览订阅源失败');

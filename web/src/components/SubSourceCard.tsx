@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { AlertCircle, Database, Edit3, Eye, Globe, Loader2, RotateCw, Trash2 } from 'lucide-react';
-import { deleteSubSource, refreshSubSource } from '../utils/api';
+import { AlertCircle, Check, Copy, Database, Edit3, Eye, EyeOff, Globe, Loader2, RotateCw, Trash2 } from 'lucide-react';
+import { deleteSubSource, getSubSourceURL, refreshSubSource } from '../utils/api';
 import type { SubscriptionSource } from '../types';
 
 interface SubSourceCardProps {
@@ -47,7 +47,56 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
   const [deleting, setDeleting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [showPlain, setShowPlain] = useState(false);
+  const [plainUrl, setPlainUrl] = useState<string | null>(null);
+  const [loadingUrl, setLoadingUrl] = useState(false);
   const status = statusMeta(source);
+
+  const isBuiltin = source.source_type === 'builtin_xray';
+
+  const fetchPlainUrl = async (): Promise<string> => {
+    if (plainUrl) return plainUrl;
+    setLoadingUrl(true);
+    try {
+      const res = await getSubSourceURL(source.id);
+      setPlainUrl(res.url);
+      return res.url;
+    } finally {
+      setLoadingUrl(false);
+    }
+  };
+
+  const handleCopyUrl = async () => {
+    if (isBuiltin) return;
+    setError('');
+    try {
+      const urlToCopy = await fetchPlainUrl();
+      if (!urlToCopy) {
+        throw new Error('未配置上游 URL');
+      }
+      await navigator.clipboard.writeText(urlToCopy);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '复制失败');
+    }
+  };
+
+  const handleToggleReveal = async () => {
+    if (isBuiltin) return;
+    if (showPlain) {
+      setShowPlain(false);
+      return;
+    }
+    setError('');
+    try {
+      await fetchPlainUrl();
+      setShowPlain(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '获取完整 URL 失败');
+    }
+  };
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -76,8 +125,6 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
     }
   };
 
-  const isBuiltin = source.source_type === 'builtin_xray';
-
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 shadow-xs">
       <div className="flex items-start justify-between gap-3">
@@ -99,16 +146,67 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1.5 mt-1 text-xs text-slate-600 dark:text-slate-400">
-              {isBuiltin ? <Database size={11} /> : <Globe size={11} />}
-              <span className="font-mono text-slate-800 dark:text-slate-300 truncate">
-                {isBuiltin ? 'xray_nodes.share_link' : source.url_masked || '未配置 URL'}
+            <div className="flex items-center gap-1.5 mt-1 text-xs text-slate-600 dark:text-slate-400 min-w-0">
+              {isBuiltin ? <Database size={11} className="shrink-0" /> : <Globe size={11} className="shrink-0" />}
+              <span
+                className="font-mono text-slate-800 dark:text-slate-300 truncate select-all"
+                title={isBuiltin ? 'xray_nodes.share_link' : (showPlain && plainUrl ? plainUrl : source.url_masked || '未配置 URL')}
+              >
+                {isBuiltin
+                  ? 'xray_nodes.share_link'
+                  : showPlain && plainUrl
+                  ? plainUrl
+                  : source.url_masked || '未配置 URL'}
               </span>
+              {!isBuiltin && (
+                <div className="flex items-center gap-1 shrink-0 ml-1">
+                  <button
+                    type="button"
+                    onClick={handleToggleReveal}
+                    disabled={loadingUrl}
+                    title={showPlain ? '隐藏完整链接' : '查看完整链接'}
+                    className="p-0.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                  >
+                    {loadingUrl ? (
+                      <Loader2 size={11} className="animate-spin" />
+                    ) : showPlain ? (
+                      <EyeOff size={11} />
+                    ) : (
+                      <Eye size={11} />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyUrl}
+                    disabled={loadingUrl}
+                    title={copied ? '已复制' : '复制完整链接'}
+                    className="p-0.5 rounded text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                  >
+                    {copied ? <Check size={11} className="text-emerald-500" /> : <Copy size={11} />}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          {!isBuiltin && (
+            <button
+              onClick={handleCopyUrl}
+              disabled={loadingUrl}
+              title={copied ? '已复制订阅链接' : '一键复制订阅链接'}
+              className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+            >
+              {loadingUrl ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : copied ? (
+                <Check size={13} className="text-emerald-500" />
+              ) : (
+                <Copy size={13} />
+              )}
+            </button>
+          )}
           <button
             onClick={handleRefresh}
             disabled={refreshing}
