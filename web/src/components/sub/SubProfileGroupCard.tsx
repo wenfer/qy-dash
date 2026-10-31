@@ -69,7 +69,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
   const isSelfOnlyScope =
     !!g.only_self_built ||
     g.filter === '__SELF_BUILT__' ||
-    ['自建节点', '自建专属组', '🏠 自建节点', '自建'].includes(g.name?.trim()) ||
+    ['自建节点', '自建专属组', '自建'].includes(g.name?.trim()) ||
     (!!selfBuiltRegex && g.filter === selfBuiltRegex);
   const isAllScope = !isSelfOnlyScope && !g.filter && !g.exclude;
   const matchedRegion = QUICK_REGION_PRESETS.find((r) => r.regex === g.filter);

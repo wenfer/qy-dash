@@ -422,18 +422,18 @@ export const SubNodesManager: React.FC = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-left border-collapse text-xs min-w-[960px]">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-950/50 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                  <th className="py-2.5 px-3">节点名称</th>
-                  <th className="py-2.5 px-2.5">协议</th>
-                  <th className="py-2.5 px-2.5">来源</th>
-                  <th className="py-2.5 px-3">服务器地址</th>
-                  <th className="py-2.5 px-2.5 text-center">状态</th>
-                  <th className="py-2.5 px-2.5 text-right">延迟</th>
-                  <th className="py-2.5 px-2.5 text-center">权重</th>
-                  <th className="py-2.5 px-2.5 text-center">送中判定</th>
-                  <th className="py-2.5 px-2.5 text-center">操作</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap min-w-[200px]">节点名称</th>
+                  <th className="py-2.5 px-2.5 text-center whitespace-nowrap w-[90px] min-w-[90px]">协议</th>
+                  <th className="py-2.5 px-2.5 whitespace-nowrap w-[130px] min-w-[120px]">来源</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap w-[190px] min-w-[170px]">服务器地址</th>
+                  <th className="py-2.5 px-2.5 text-center whitespace-nowrap w-[76px] min-w-[76px]">状态</th>
+                  <th className="py-2.5 px-2.5 text-right whitespace-nowrap w-[88px] min-w-[88px]">延迟</th>
+                  <th className="py-2.5 px-2.5 text-center whitespace-nowrap w-[80px] min-w-[80px]">权重</th>
+                  <th className="py-2.5 px-2.5 text-center whitespace-nowrap w-[100px] min-w-[100px]">送中判定</th>
+                  <th className="py-2.5 px-2.5 text-center whitespace-nowrap w-[60px] min-w-[60px]">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
@@ -449,10 +449,10 @@ export const SubNodesManager: React.FC = () => {
                     >
                       {/* 节点名称 */}
                       <td className="py-2 px-3">
-                        <div className="flex items-center gap-2 max-w-xs sm:max-w-md">
+                        <div className="flex items-center gap-2 min-w-0">
                           {flag && <span className="text-base shrink-0 select-none">{flag}</span>}
                           <span
-                            className="text-slate-900 dark:text-slate-100 font-medium truncate"
+                            className="text-slate-900 dark:text-slate-100 font-medium truncate block"
                             title={n.name}
                           >
                             {n.name || '(无名称)'}
@@ -461,46 +461,52 @@ export const SubNodesManager: React.FC = () => {
                       </td>
 
                       {/* 协议 */}
-                      <td className="py-2 px-2.5">
+                      <td className="py-2 px-2.5 text-center whitespace-nowrap">
                         <span
-                          className={`px-1.5 py-0.5 rounded-sm text-2xs font-mono font-semibold uppercase border ${protoBadgeStyle()}`}
+                          className={`inline-block px-1.5 py-0.5 rounded-sm text-2xs font-mono font-semibold uppercase border whitespace-nowrap ${protoBadgeStyle()}`}
                         >
                           {n.protocol}
                         </span>
                       </td>
 
                       {/* 来源 */}
-                      <td className="py-2 px-2.5">
-                        <span className="text-xs text-slate-600 dark:text-slate-400 truncate max-w-[120px] inline-block font-sans">
+                      <td className="py-2 px-2.5 whitespace-nowrap">
+                        <span
+                          className="text-xs text-slate-600 dark:text-slate-400 truncate max-w-[130px] block font-sans whitespace-nowrap"
+                          title={n.source_name || '订阅源'}
+                        >
                           {n.source_name || '订阅源'}
                         </span>
                       </td>
 
                       {/* 地址与端口 */}
-                      <td className="py-2 px-3">
-                        <div className="font-mono text-slate-700 dark:text-slate-300 text-xs truncate max-w-[160px] sm:max-w-[200px]">
+                      <td className="py-2 px-3 whitespace-nowrap">
+                        <div
+                          className="font-mono text-slate-700 dark:text-slate-300 text-xs truncate max-w-[210px] whitespace-nowrap"
+                          title={`${n.host}:${n.port}`}
+                        >
                           {n.host}:{n.port}
                         </div>
                       </td>
 
                       {/* 存活状态 */}
-                      <td className="py-2 px-2.5 text-center">
+                      <td className="py-2 px-2.5 text-center whitespace-nowrap">
                         {n.is_alive === false ? (
                           <span
                             title={n.check_error || '连接超时或主机不可达'}
-                            className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-2xs font-semibold bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700"
+                            className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-sm text-2xs font-semibold bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 whitespace-nowrap"
                           >
                             离线
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-2xs font-semibold bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700">
+                          <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-sm text-2xs font-semibold bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
                             存活
                           </span>
                         )}
                       </td>
 
                       {/* 延迟 */}
-                      <td className="py-2 px-2.5 text-right font-mono text-xs font-semibold tabular-nums">
+                      <td className="py-2 px-2.5 text-right font-mono text-xs font-semibold tabular-nums whitespace-nowrap">
                         {n.is_alive === false ? (
                           <span className="text-slate-400 dark:text-slate-600">—</span>
                         ) : typeof n.latency_ms === 'number' && n.latency_ms > 0 ? (
@@ -513,12 +519,12 @@ export const SubNodesManager: React.FC = () => {
                       </td>
 
                       {/* 权重 */}
-                      <td className="py-2 px-2.5 text-center font-mono text-xs tabular-nums">
+                      <td className="py-2 px-2.5 text-center font-mono text-xs tabular-nums whitespace-nowrap">
                         {n.is_alive === false ? (
                           <span className="text-slate-400 dark:text-slate-600 font-normal">0 分</span>
                         ) : typeof n.weight === 'number' && n.weight > 0 ? (
                           <span
-                            className={`px-1.5 py-0.5 rounded-sm text-2xs font-semibold border ${
+                            className={`inline-block px-1.5 py-0.5 rounded-sm text-2xs font-semibold border whitespace-nowrap ${
                               n.weight >= 80
                                 ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
                                 : n.weight >= 50
@@ -535,28 +541,28 @@ export const SubNodesManager: React.FC = () => {
                       </td>
 
                       {/* 送中判定 */}
-                      <td className="py-2 px-2.5 text-center">
+                      <td className="py-2 px-2.5 text-center whitespace-nowrap">
                         {n.is_songzhong ? (
                           <span
                             title={n.songzhong_reason || '送中节点：被识别为中国大陆'}
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-2xs font-semibold bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 cursor-help"
+                            className="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-sm text-2xs font-semibold bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 cursor-help whitespace-nowrap"
                           >
-                            <ShieldAlert size={10} />
+                            <ShieldAlert size={10} className="shrink-0" />
                             <span>送中</span>
                           </span>
                         ) : (
                           <span
                             title={n.songzhong_reason || 'Google/YouTube 判定正常'}
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-2xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                            className="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-sm text-2xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap"
                           >
-                            <Check size={10} className="text-emerald-500" />
+                            <Check size={10} className="text-emerald-500 shrink-0" />
                             <span>正常</span>
                           </span>
                         )}
                       </td>
 
                       {/* 操作 */}
-                      <td className="py-2 px-2.5 text-center">
+                      <td className="py-2 px-2.5 text-center whitespace-nowrap">
                         <button
                           onClick={() => handleCopyHost(n.host, n.port, nodeKey)}
                           className="p-1 rounded-sm text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"

@@ -51,7 +51,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
     const isSelfGroup =
       g.only_self_built ||
       g.filter === '__SELF_BUILT__' ||
-      ['自建节点', '自建专属组', '🏠 自建节点', '自建'].includes(g.name?.trim());
+      ['自建节点', '自建专属组', '自建'].includes(g.name?.trim());
     if (isSelfGroup) {
       return selfBuiltNodes;
     }
@@ -193,7 +193,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
                 filter: '',
               })
             }
-            className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-semibold transition cursor-pointer"
+            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition cursor-pointer"
             title="添加汇集系统内所有自建 VPS 节点的独立分组"
           >
             + 自建节点组
