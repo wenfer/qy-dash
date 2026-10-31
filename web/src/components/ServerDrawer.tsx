@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
-import { cleanServerDisk, controlServerPower, getServerRouteTest } from '../utils/api';
+import { cleanServerDisk, controlServerPower, getServerRouteTest, runFullGFWDetection } from '../utils/api';
 import { formatPrice, getRenewalInfo, BILLING_CYCLES } from '../utils/billing';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
@@ -76,7 +76,33 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   const [powerFeedback, setPowerFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
   const [powerConfirmAction, setPowerConfirmAction] = React.useState<'reboot' | 'shutdown' | null>(null);
   const [routeSummary, setRouteSummary] = React.useState<string | null>(null);
+  const [checkingGFW, setCheckingGFW] = React.useState(false);
+  const [gfwFeedback, setGfwFeedback] = React.useState<string | null>(null);
   const closeButtonRef = React.useRef<HTMLButtonElement | null>(null);
+
+  const handleCheckGFW = async () => {
+    if (!item) return;
+    setCheckingGFW(true);
+    setGfwFeedback(null);
+    try {
+      const res = await runFullGFWDetection(item);
+      const parts: string[] = [];
+      if (res.v4_result) {
+        const v4Label = res.v4_result.status === 'blocked' ? 'IPv4 被墙阻断' : res.v4_result.status === 'normal' ? 'IPv4 通畅' : 'IPv4 状态未决';
+        parts.push(v4Label);
+      }
+      if (res.v6_result) {
+        const v6Label = res.v6_result.status === 'blocked' ? 'IPv6 被墙阻断' : res.v6_result.status === 'normal' ? 'IPv6 通畅' : 'IPv6 状态未决';
+        parts.push(v6Label);
+      }
+      setGfwFeedback(parts.join('；') || res.summary || '检测完成');
+      onRefresh?.();
+    } catch (err: any) {
+      setGfwFeedback('检测失败: ' + (err.message || '未知错误'));
+    } finally {
+      setCheckingGFW(false);
+    }
+  };
 
   useEffect(() => {
     if (isOpen && item?.server.id) {
@@ -93,6 +119,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
       setPowerFeedback(null);
       setPowerConfirmAction(null);
       setRouteSummary(null);
+      setGfwFeedback(null);
     }
   }, [isOpen, item?.server.id]);
 
@@ -357,6 +384,69 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </button>
                   </div>
                 )}
+
+                {/* GFW Blocking Detection (Distinguishing IPv4 & IPv6) */}
+                <div className="py-3 flex flex-col space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2.5 min-w-0 pr-2">
+                      <ShieldAlert size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="flex items-center space-x-2">
+                          <span className="text-xs font-medium text-slate-800 dark:text-white">GFW 阻断检测</span>
+                          {item.server.detected_ipv4 && (
+                            <span
+                              className={`text-2xs font-semibold px-1.5 py-0.2 rounded-xs border shrink-0 ${
+                                item.server.gfw_status_v4 === 'blocked'
+                                  ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-300 dark:border-rose-800'
+                                  : item.server.gfw_status_v4 === 'normal'
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-300 dark:border-slate-700'
+                              }`}
+                            >
+                              v4: {item.server.gfw_status_v4 === 'blocked' ? '被墙' : item.server.gfw_status_v4 === 'normal' ? '通畅' : '未测'}
+                            </span>
+                          )}
+                          {item.server.detected_ipv6 && (
+                            <span
+                              className={`text-2xs font-semibold px-1.5 py-0.2 rounded-xs border shrink-0 ${
+                                item.server.gfw_status_v6 === 'blocked'
+                                  ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-300 dark:border-rose-800'
+                                  : item.server.gfw_status_v6 === 'normal'
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-300 dark:border-slate-700'
+                              }`}
+                            >
+                              v6: {item.server.gfw_status_v6 === 'blocked' ? '被墙' : item.server.gfw_status_v6 === 'normal' ? '通畅' : '未测'}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          双向探测海外与国内直连，独立区分 IPv4 与 IPv6 墙状态
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={checkingGFW}
+                      onClick={handleCheckGFW}
+                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 disabled:opacity-50 flex items-center gap-1.5 shadow-xs"
+                    >
+                      {checkingGFW ? (
+                        <>
+                          <Loader2 size={13} className="animate-spin text-sky-500 dark:text-sky-400" />
+                          <span>检测中...</span>
+                        </>
+                      ) : (
+                        <span>开始检测</span>
+                      )}
+                    </button>
+                  </div>
+                  {gfwFeedback && (
+                    <div className="text-xs px-2.5 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-medium">
+                      {gfwFeedback}
+                    </div>
+                  )}
+                </div>
 
                 {/* Disk Space Reclamation & Hygiene */}
                 <div className="py-3 flex flex-col space-y-2">

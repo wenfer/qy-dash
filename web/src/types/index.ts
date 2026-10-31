@@ -1,5 +1,7 @@
 export type NetworkType = 'ipv4_only' | 'dual_stack' | 'ipv4_nat' | 'ipv6_only';
 
+export type GFWStatus = 'normal' | 'blocked' | 'unknown';
+
 export interface Server {
   id: string;
   name: string;
@@ -24,6 +26,10 @@ export interface Server {
   billing_cycle?: string;       // 账单周期 (monthly, quarterly, semi_annually, annually 等)
   billing_start_at?: string;    // 计费起算日期 (YYYY-MM-DD 或 ISO 字符串)
   expires_at?: string;          // 到期时间 (YYYY-MM-DD 或 ISO 字符串)
+  // GFW 阻断检测状态（区分 IPv4 与 IPv6）
+  gfw_status_v4?: GFWStatus;
+  gfw_status_v6?: GFWStatus;
+  gfw_checked_at?: string;
   has_credential?: boolean;
   status: 'online' | 'offline' | 'unknown' | 'unreachable';
   ping_latency_ms: number;
@@ -284,6 +290,25 @@ export interface BrowserProbeResult {
   target_port: number;
   diagnosis: string;
   tested_at: string;
+}
+
+export interface GFWCheckTargetResult {
+  ip: string;
+  ip_version: 'v4' | 'v6';
+  overseas_open: boolean;
+  china_open?: boolean;
+  status: GFWStatus;
+  latency_ms?: number;
+  diagnosis: string;
+}
+
+export interface GFWCheckResponse {
+  server_id: string;
+  checked_at: string;
+  ports_checked: number[];
+  v4_result?: GFWCheckTargetResult;
+  v6_result?: GFWCheckTargetResult;
+  summary: string;
 }
 
 

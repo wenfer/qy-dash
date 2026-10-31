@@ -103,6 +103,18 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Route: POST /api/v1/servers/:id/gfw-check
+	if len(parts) >= 2 && parts[1] == "gfw-check" {
+		s.handleServerGFWCheck(w, r, serverID)
+		return
+	}
+
+	// Route: POST /api/v1/servers/:id/gfw-status
+	if len(parts) >= 2 && parts[1] == "gfw-status" {
+		s.handleServerGFWStatus(w, r, serverID)
+		return
+	}
+
 	// Route: GET /api/v1/servers/:id/logs
 	if len(parts) >= 2 && parts[1] == "logs" {
 		s.handleServerLogs(w, r, serverID)
@@ -981,5 +993,101 @@ func (s *Server) handleServerPower(w http.ResponseWriter, r *http.Request, serve
 		"action":    action,
 		"server_id": serverID,
 		"message":   fmt.Sprintf("服务器%s指令已成功发送，主机正在%s...", actionName, actionName),
+	})
+}
+
+// POST /api/v1/servers/:id/gfw-check
+func (s *Server) handleServerGFWCheck(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "服务器不存在")
+		return
+	}
+
+	nodes, err := s.nodeRepo.ListByServerID(serverID)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "获取节点配置失败: "+err.Error())
+		return
+	}
+
+	var req struct {
+		CustomProbeURL string `json:"custom_probe_url"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+
+	resp := s.gfwChecker.CheckServer(ctx, srv, nodes, req.CustomProbeURL)
+
+	// Update DB if statuses determined
+	v4Status := srv.GFWStatusV4
+	v6Status := srv.GFWStatusV6
+	if resp.V4Result != nil {
+		v4Status = resp.V4Result.Status
+	}
+	if resp.V6Result != nil {
+		v6Status = resp.V6Result.Status
+	}
+
+	if err := s.serverRepo.UpdateGFWStatus(serverID, v4Status, v6Status, resp.CheckedAt); err != nil {
+		log.Printf("更新服务器 %s GFW 状态失败: %v", serverID, err)
+	}
+
+	s.writeJSON(w, http.StatusOK, resp)
+}
+
+// POST /api/v1/servers/:id/gfw-status
+func (s *Server) handleServerGFWStatus(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		s.writeError(w, http.StatusNotFound, "服务器不存在")
+		return
+	}
+
+	var req struct {
+		IPv4Status model.GFWStatus `json:"ipv4_status"`
+		IPv6Status model.GFWStatus `json:"ipv6_status"`
+		Reason     string          `json:"reason"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "解析请求参数失败: "+err.Error())
+		return
+	}
+
+	v4Status := req.IPv4Status
+	if v4Status == "" {
+		v4Status = srv.GFWStatusV4
+	}
+	v6Status := req.IPv6Status
+	if v6Status == "" {
+		v6Status = srv.GFWStatusV6
+	}
+
+	now := time.Now().UTC()
+	if err := s.serverRepo.UpdateGFWStatus(serverID, v4Status, v6Status, now); err != nil {
+		s.writeError(w, http.StatusInternalServerError, "更新 GFW 状态失败: "+err.Error())
+		return
+	}
+
+	updated, err := s.serverRepo.GetByID(serverID)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "读取更新后服务器失败: "+err.Error())
+		return
+	}
+
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"success": true,
+		"server":  updated,
 	})
 }

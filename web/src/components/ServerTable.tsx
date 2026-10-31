@@ -195,6 +195,16 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                               <Copy size={11} className="text-slate-400 hover:text-slate-600 dark:text-slate-600 dark:hover:text-slate-400" />
                             )}
                           </button>
+                          {s.gfw_status_v4 === 'blocked' && (
+                            <span className="text-2xs font-semibold px-1 py-0.2 rounded-xs bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-800 shrink-0" title="IPv4 疑似被 GFW 阻断">
+                              被墙
+                            </span>
+                          )}
+                          {s.gfw_status_v4 === 'normal' && (
+                            <span className="text-2xs font-medium px-1 py-0.2 rounded-xs bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800 shrink-0" title="IPv4 国内通畅">
+                              通畅
+                            </span>
+                          )}
                         </div>
                       )}
 
@@ -216,6 +226,16 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                               <Copy size={11} className="text-slate-400 hover:text-slate-600 dark:text-slate-600 dark:hover:text-slate-400 shrink-0" />
                             )}
                           </button>
+                          {s.gfw_status_v6 === 'blocked' && (
+                            <span className="text-2xs font-semibold px-1 py-0.2 rounded-xs bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-800 shrink-0" title="IPv6 疑似被 GFW 阻断">
+                              被墙
+                            </span>
+                          )}
+                          {s.gfw_status_v6 === 'normal' && (
+                            <span className="text-2xs font-medium px-1 py-0.2 rounded-xs bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800 shrink-0" title="IPv6 国内通畅">
+                              通畅
+                            </span>
+                          )}
                         </div>
                       )}
 

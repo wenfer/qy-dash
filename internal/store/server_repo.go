@@ -29,6 +29,7 @@ const serverSelectColumns = `id, name, host, ssh_port, auth_type, ssh_user,
 	detected_ipv4, detected_ipv6,
 	country_code, country_name, geo_resolved_at, geo_resolved_ip,
 	provider, billing_price, billing_currency, billing_cycle, billing_start_at, expires_at,
+	gfw_status_v4, gfw_status_v6, gfw_checked_at,
 	status, ping_latency_ms, created_at, updated_at`
 
 // scanServer 扫描一行服务器记录。
@@ -42,12 +43,15 @@ func scanServer(rows interface{ Scan(...any) error }) (*model.Server, error) {
 	var provider, billingCurrency, billingCycle sql.NullString
 	var billingPrice sql.NullFloat64
 	var billingStartAt, expiresAt sql.NullTime
+	var gfwStatusV4, gfwStatusV6 sql.NullString
+	var gfwCheckedAt sql.NullTime
 
 	if err := rows.Scan(&s.ID, &s.Name, &s.Host, &s.SSHPort, &authType, &s.SSHUser,
 		&s.SSHCredentialEncrypted, &netType, &natPortRange,
 		&detIPv4, &detIPv6,
 		&countryCode, &countryName, &geoResolvedAt, &geoResolvedIP,
 		&provider, &billingPrice, &billingCurrency, &billingCycle, &billingStartAt, &expiresAt,
+		&gfwStatusV4, &gfwStatusV6, &gfwCheckedAt,
 		&status, &s.PingLatencyMs, &s.CreatedAt, &s.UpdatedAt,
 	); err != nil {
 		return nil, err
@@ -98,6 +102,18 @@ func scanServer(rows interface{ Scan(...any) error }) (*model.Server, error) {
 		t := expiresAt.Time
 		s.ExpiresAt = &t
 	}
+	s.GFWStatusV4 = model.GFWStatusUnknown
+	if gfwStatusV4.Valid && gfwStatusV4.String != "" {
+		s.GFWStatusV4 = model.GFWStatus(gfwStatusV4.String)
+	}
+	s.GFWStatusV6 = model.GFWStatusUnknown
+	if gfwStatusV6.Valid && gfwStatusV6.String != "" {
+		s.GFWStatusV6 = model.GFWStatus(gfwStatusV6.String)
+	}
+	if gfwCheckedAt.Valid {
+		t := gfwCheckedAt.Time
+		s.GFWCheckedAt = &t
+	}
 	s.HasCredential = len(s.SSHCredentialEncrypted) > 0
 	return &s, nil
 }
@@ -120,6 +136,13 @@ func (r *ServerRepository) Create(s *model.Server) error {
 		s.BillingCurrency = "USD"
 	}
 
+	if s.GFWStatusV4 == "" {
+		s.GFWStatusV4 = model.GFWStatusUnknown
+	}
+	if s.GFWStatusV6 == "" {
+		s.GFWStatusV6 = model.GFWStatusUnknown
+	}
+
 	query := `
 	INSERT INTO servers (
 		id, name, host, ssh_port, auth_type, ssh_user,
@@ -127,8 +150,9 @@ func (r *ServerRepository) Create(s *model.Server) error {
 		detected_ipv4, detected_ipv6,
 		country_code, country_name, geo_resolved_at, geo_resolved_ip,
 		provider, billing_price, billing_currency, billing_cycle, billing_start_at, expires_at,
+		gfw_status_v4, gfw_status_v6, gfw_checked_at,
 		status, ping_latency_ms, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err := r.db.Exec(query,
 		s.ID, s.Name, s.Host, s.SSHPort, string(s.AuthType), s.SSHUser,
@@ -136,6 +160,7 @@ func (r *ServerRepository) Create(s *model.Server) error {
 		s.DetectedIPv4, s.DetectedIPv6,
 		nullStr(s.CountryCode), nullStr(s.CountryName), nullTime(s.GeoResolvedAt), nullStr(s.GeoResolvedIP),
 		s.Provider, s.BillingPrice, s.BillingCurrency, s.BillingCycle, nullTime(s.BillingStartAt), nullTime(s.ExpiresAt),
+		string(s.GFWStatusV4), string(s.GFWStatusV6), nullTime(s.GFWCheckedAt),
 		string(s.Status), s.PingLatencyMs, s.CreatedAt, s.UpdatedAt,
 	)
 	if err != nil {
@@ -267,6 +292,25 @@ func (r *ServerRepository) UpdateStatus(id string, status model.ServerStatus, la
 	query := `UPDATE servers SET status = ?, ping_latency_ms = ?, updated_at = ? WHERE id = ?`
 	_, err := r.db.Exec(query, string(status), latencyMs, time.Now().UTC(), id)
 	return err
+}
+
+// UpdateGFWStatus 单独更新 GFW 阻断检测状态及检测时间
+func (r *ServerRepository) UpdateGFWStatus(id string, v4Status, v6Status model.GFWStatus, at time.Time) error {
+	if v4Status == "" {
+		v4Status = model.GFWStatusUnknown
+	}
+	if v6Status == "" {
+		v6Status = model.GFWStatusUnknown
+	}
+	query := `
+	UPDATE servers SET
+		gfw_status_v4 = ?, gfw_status_v6 = ?, gfw_checked_at = ?, updated_at = ?
+	WHERE id = ?`
+	_, err := r.db.Exec(query, string(v4Status), string(v6Status), at.UTC(), time.Now().UTC(), id)
+	if err != nil {
+		return fmt.Errorf("更新 GFW 阻断状态失败: %w", err)
+	}
+	return nil
 }
 
 func (r *ServerRepository) Delete(id string) error {

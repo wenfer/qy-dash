@@ -85,6 +85,9 @@ func migrateSchema(db *sql.DB) error {
 		billing_cycle TEXT DEFAULT '',
 		billing_start_at DATETIME,
 		expires_at DATETIME,
+		gfw_status_v4 TEXT DEFAULT 'unknown',
+		gfw_status_v6 TEXT DEFAULT 'unknown',
+		gfw_checked_at DATETIME,
 		status TEXT NOT NULL DEFAULT 'unknown',
 		ping_latency_ms INTEGER DEFAULT -1,
 		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -246,6 +249,9 @@ func migrateSchema(db *sql.DB) error {
 	if err := migrateBillingSchema(db); err != nil {
 		return err
 	}
+	if err := migrateGFWSchema(db); err != nil {
+		return err
+	}
 	if err := migrateProxyNodeSchema(db); err != nil {
 		return err
 	}
@@ -395,6 +401,39 @@ func migrateBillingSchema(db *sql.DB) error {
 
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("提交账单字段迁移事务失败: %w", err)
+	}
+	return nil
+}
+
+// ============================================================
+// GFW 阻断检测状态字段迁移
+// ============================================================
+
+var gfwColumns = []struct{ name, ddl string }{
+	{"gfw_status_v4", "ALTER TABLE servers ADD COLUMN gfw_status_v4 TEXT DEFAULT 'unknown'"},
+	{"gfw_status_v6", "ALTER TABLE servers ADD COLUMN gfw_status_v6 TEXT DEFAULT 'unknown'"},
+	{"gfw_checked_at", "ALTER TABLE servers ADD COLUMN gfw_checked_at DATETIME"},
+}
+
+// migrateGFWSchema 为 servers 表补充 GFW 阻断检测状态列。
+func migrateGFWSchema(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("开启 GFW 状态字段迁移事务失败: %w", err)
+	}
+	defer tx.Rollback()
+
+	for _, col := range gfwColumns {
+		if hasColumn(tx, "servers", col.name) {
+			continue
+		}
+		if _, err := tx.Exec(col.ddl); err != nil {
+			return fmt.Errorf("迁移 servers.%s 失败: %w", col.name, err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("提交 GFW 状态字段迁移事务失败: %w", err)
 	}
 	return nil
 }

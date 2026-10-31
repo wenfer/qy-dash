@@ -1,4 +1,8 @@
 import {
+  Server,
+  GFWStatus,
+  GFWCheckResponse,
+  ServerWithStats,
   XrayProbeResult,
   BrowserProbeResult,
   SubscriptionSource,
@@ -355,6 +359,110 @@ export const probeBrowserToNode = async (
       tested_at: testedAt,
     };
   }
+};
+
+/* ============================================================
+ * GFW 阻断检测 API
+ * ============================================================ */
+
+export const checkServerGFW = (
+  serverId: string,
+  customProbeUrl?: string
+): Promise<GFWCheckResponse> => {
+  return requestPostJson(
+    `/api/v1/servers/${serverId}/gfw-check`,
+    { custom_probe_url: customProbeUrl },
+    'GFW 阻断检测失败'
+  );
+};
+
+export const reportServerGFWStatus = (
+  serverId: string,
+  data: { ipv4_status?: GFWStatus; ipv6_status?: GFWStatus; reason?: string }
+): Promise<{ success: boolean; server: Server }> => {
+  return requestPostJson(
+    `/api/v1/servers/${serverId}/gfw-status`,
+    data,
+    '同步 GFW 状态失败'
+  );
+};
+
+export const runFullGFWDetection = async (
+  item: ServerWithStats,
+  customProbeUrl?: string
+): Promise<GFWCheckResponse> => {
+  // 1. First trigger server check (overseas verification + optional domestic probe URL)
+  const serverRes = await checkServerGFW(item.server.id, customProbeUrl);
+
+  // 2. Perform client browser probe for domestic reachability
+  const primaryPort = serverRes.ports_checked?.[0] || item.node?.listen_port || 443;
+  const v4 = item.server.detected_ipv4?.trim();
+  const v6 = item.server.detected_ipv6?.trim();
+
+  let v4Status: GFWStatus = serverRes.v4_result?.status || 'unknown';
+  let v6Status: GFWStatus = serverRes.v6_result?.status || 'unknown';
+  let updatedByBrowser = false;
+
+  if (v4 && serverRes.v4_result?.overseas_open) {
+    try {
+      const probeRes = await probeBrowserToNode(v4, primaryPort, 3500);
+      if (probeRes.status === 'reachable') {
+        v4Status = 'normal';
+        if (serverRes.v4_result) {
+          serverRes.v4_result.status = 'normal';
+          serverRes.v4_result.diagnosis = '本地浏览器直连通畅 (端口正常响应)';
+        }
+        updatedByBrowser = true;
+      } else if (probeRes.status === 'timeout' || probeRes.status === 'blocked') {
+        v4Status = 'blocked';
+        if (serverRes.v4_result) {
+          serverRes.v4_result.status = 'blocked';
+          serverRes.v4_result.diagnosis = '⚠️ 海外连接正常但本地直连握手超时，已被 GFW 阻断';
+        }
+        updatedByBrowser = true;
+      }
+    } catch {
+      // Keep server response
+    }
+  }
+
+  if (v6 && serverRes.v6_result?.overseas_open) {
+    try {
+      const probeRes = await probeBrowserToNode(v6, primaryPort, 3500);
+      if (probeRes.status === 'reachable') {
+        v6Status = 'normal';
+        if (serverRes.v6_result) {
+          serverRes.v6_result.status = 'normal';
+          serverRes.v6_result.diagnosis = '本地浏览器直连通畅 (端口正常响应)';
+        }
+        updatedByBrowser = true;
+      } else if (probeRes.status === 'timeout' || probeRes.status === 'blocked') {
+        v6Status = 'blocked';
+        if (serverRes.v6_result) {
+          serverRes.v6_result.status = 'blocked';
+          serverRes.v6_result.diagnosis = '⚠️ 海外连接正常但本地直连握手超时，已被 GFW 阻断';
+        }
+        updatedByBrowser = true;
+      }
+    } catch {
+      // Keep server response
+    }
+  }
+
+  // 3. Sync browser reachability findings back to server if browser probed
+  if (updatedByBrowser) {
+    try {
+      await reportServerGFWStatus(item.server.id, {
+        ipv4_status: v4Status,
+        ipv6_status: v6Status,
+        reason: '本地浏览器客户端主动探测上报',
+      });
+    } catch {
+      // ignore sync error
+    }
+  }
+
+  return serverRes;
 };
 
 /* ============================================================

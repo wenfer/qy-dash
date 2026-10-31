@@ -26,6 +26,15 @@ const (
 	ServerStatusUnreachable ServerStatus = "unreachable"
 )
 
+// GFWStatus represents the reachability of a VPS IP/port from mainland China
+type GFWStatus string
+
+const (
+	GFWStatusUnknown GFWStatus = "unknown"
+	GFWStatusNormal  GFWStatus = "normal"
+	GFWStatusBlocked GFWStatus = "blocked"
+)
+
 // Server represents a VPS machine asset
 type Server struct {
 	ID                     string      `json:"id"`
@@ -56,6 +65,11 @@ type Server struct {
 	BillingCycle    string     `json:"billing_cycle"`              // 账单周期（monthly, quarterly, semi_annually, annually, biennially, triennially, once）
 	BillingStartAt  *time.Time `json:"billing_start_at,omitempty"` // 计费起算日期/上次续费日
 	ExpiresAt       *time.Time `json:"expires_at,omitempty"`       // 到期时间
+
+	// ---- GFW 阻断检测状态（区分 IPv4 与 IPv6） ----
+	GFWStatusV4  GFWStatus  `json:"gfw_status_v4"`             // unknown / normal / blocked
+	GFWStatusV6  GFWStatus  `json:"gfw_status_v6"`             // unknown / normal / blocked
+	GFWCheckedAt *time.Time `json:"gfw_checked_at,omitempty"`  // 上次被墙检测时间
 
 	Status        ServerStatus `json:"status"`          // online / offline / unknown
 	PingLatencyMs int64        `json:"ping_latency_ms"` // Latency in ms (-1 if unreachable)

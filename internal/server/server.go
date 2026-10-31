@@ -122,6 +122,7 @@ type Server struct {
 	routeTester        *probe.RouteTester
 	routeCache         sync.Map // serverID -> *model.ServerRouteTestResult
 	portChecker        *probe.PortChecker
+	gfwChecker         *probe.GFWChecker
 	lastUpgradeAttempt sync.Map // serverID -> time.Time
 	lastAutoDiskClean  sync.Map // serverID -> time.Time
 }
@@ -240,6 +241,7 @@ func NewServer(
 		qualityTester:   probe.NewIPQualityTester(),
 		routeTester:     probe.NewRouteTester(),
 		portChecker:     probe.NewPortChecker(),
+		gfwChecker:      probe.NewGFWChecker(nil),
 	}
 	dnsMgr.SetChangeHook(srv.notifyDDNSChange)
 	subMgr.SetChangeHook(srv.notifySubChange)
