@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlertCircle,
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   ChevronDown,
   ChevronRight,
@@ -64,6 +66,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
   onApplyTemplate,
   onOpenUrlTestPicker,
 }) => {
+  const [showAllMatched, setShowAllMatched] = useState(false);
   const hasSelfNodes = matchedSelfNodes.length > 0;
   const isGoogle = g.name.toLowerCase().includes('google');
   const isSelfOnlyScope =
@@ -83,7 +86,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
         nameError
           ? 'border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900'
           : isExpanded
-          ? 'bg-white dark:bg-slate-900 border-sky-400/80 dark:border-sky-500/60 shadow-xs ring-1 ring-sky-400/20'
+          ? 'bg-white dark:bg-slate-900 border-sky-500 dark:border-sky-400 shadow-xs'
           : 'bg-white dark:bg-slate-950/30 border-slate-200/90 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700'
       }`}
     >
@@ -172,8 +175,11 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
               {g.includes && g.includes.length > 0 && (
                 <>
                   <span className="shrink-0">•</span>
-                  <span className="truncate whitespace-nowrap min-w-0" title={`首选: ${g.includes.join(', ')}`}>
-                    首选: {g.includes.join(', ')}
+                  <span
+                    className="truncate whitespace-nowrap min-w-0"
+                    title={g.type === 'relay' ? `链路: ${g.includes.join(' → ')}` : `首选: ${g.includes.join(', ')}`}
+                  >
+                    {g.type === 'relay' ? `链路: ${g.includes.join(' → ')}` : `首选: ${g.includes.join(', ')}`}
                   </span>
                 </>
               )}
@@ -310,6 +316,8 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                   ? '客户端手动在节点列表中选择使用哪个节点'
                   : g.type === 'fallback'
                   ? '首选第 1 个节点，超时或断开时顺延使用下一个可用节点'
+                  : g.type === 'relay'
+                  ? '流量将按列表顺序依次经过每一个节点进行链式中继传输（入口 → 中转 → 出口落地）'
                   : '多个节点随机轮询分流，均摊网络带宽'}
               </p>
             </div>
@@ -336,9 +344,15 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
             <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                  <span>首选固定选项与联动组 (排在普通筛选节点之前)</span>
+                  <span>
+                    {g.type === 'relay'
+                      ? '中继链路成员 (按从前到后链式中继: 入口 → 中转 → 出口)'
+                      : '首选固定选项与联动组 (排在普通筛选节点之前)'}
+                  </span>
                   <span className="text-2xs text-slate-500 font-normal">
-                    （例如将 DIRECT、其它策略组、或特定自建节点置顶）
+                    {g.type === 'relay'
+                      ? '（流量按顺序穿过节点，relay 组不可含 DIRECT/REJECT）'
+                      : '（例如将 DIRECT、其它策略组、或特定自建节点置顶）'}
                   </span>
                 </label>
 
@@ -353,15 +367,19 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                   }}
                   className="text-xs px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer font-medium"
                 >
-                  <option value="">+ 从列表添加置顶项...</option>
-                  <optgroup label="核心动作">
-                    <option value="DIRECT" disabled={(g.includes || []).includes('DIRECT')}>
-                      DIRECT (直连出网)
-                    </option>
-                    <option value="REJECT" disabled={(g.includes || []).includes('REJECT')}>
-                      REJECT (拒绝/广告拦截)
-                    </option>
-                  </optgroup>
+                  <option value="">
+                    {g.type === 'relay' ? '+ 添加中继链路节点/策略组...' : '+ 从列表添加置顶项...'}
+                  </option>
+                  {g.type !== 'relay' && (
+                    <optgroup label="核心动作">
+                      <option value="DIRECT" disabled={(g.includes || []).includes('DIRECT')}>
+                        DIRECT (直连出网)
+                      </option>
+                      <option value="REJECT" disabled={(g.includes || []).includes('REJECT')}>
+                        REJECT (拒绝/广告拦截)
+                      </option>
+                    </optgroup>
+                  )}
                   <optgroup label="其它可用策略组">
                     {allGroups
                       .filter((otherG, idx) => idx !== i && otherG.name.trim())
@@ -398,7 +416,9 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
               <div className="flex flex-wrap items-center gap-1.5 min-h-[30px] p-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 {(g.includes || []).length === 0 ? (
                   <span className="text-xs text-slate-400 dark:text-slate-500 italic pl-1">
-                    无固定置顶成员（全部节点按下方范围自动筛选）
+                    {g.type === 'relay'
+                      ? '暂未指定中继成员（请从上方添加链式中继的节点或策略组）'
+                      : '无固定置顶成员（全部节点按下方范围自动筛选）'}
                   </span>
                 ) : (
                   g.includes.map((inc, incIdx) => (
@@ -406,7 +426,48 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                       key={incIdx}
                       className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
                     >
+                      {g.type === 'relay' && (
+                        <span className="text-2xs font-mono text-sky-600 dark:text-sky-400 font-bold mr-0.5">
+                          {incIdx === 0
+                            ? '1.入口'
+                            : incIdx === (g.includes || []).length - 1
+                            ? `${incIdx + 1}.落地`
+                            : `${incIdx + 1}.中转`}
+                        </span>
+                      )}
                       <span>{inc}</span>
+                      {g.type === 'relay' && incIdx > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextInc = [...(g.includes || [])];
+                            const tmp = nextInc[incIdx - 1];
+                            nextInc[incIdx - 1] = nextInc[incIdx];
+                            nextInc[incIdx] = tmp;
+                            onPatchGroup(i, { includes: nextInc });
+                          }}
+                          title="前移（向前调整链路次序）"
+                          className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 cursor-pointer"
+                        >
+                          <ArrowLeft size={10} />
+                        </button>
+                      )}
+                      {g.type === 'relay' && incIdx < (g.includes || []).length - 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextInc = [...(g.includes || [])];
+                            const tmp = nextInc[incIdx + 1];
+                            nextInc[incIdx + 1] = nextInc[incIdx];
+                            nextInc[incIdx] = tmp;
+                            onPatchGroup(i, { includes: nextInc });
+                          }}
+                          title="后移（向后调整链路次序）"
+                          className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 cursor-pointer"
+                        >
+                          <ArrowRight size={10} />
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
@@ -512,7 +573,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                 </span>
                 {hasSelfNodes ? (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {matchedSelfNodes.map((sn) => (
+                    {(showAllMatched ? matchedSelfNodes : matchedSelfNodes.slice(0, 3)).map((sn) => (
                       <span
                         key={sn.id}
                         className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-2xs shrink-0 whitespace-nowrap"
@@ -521,6 +582,15 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                         <span>{sn.name}</span>
                       </span>
                     ))}
+                    {matchedSelfNodes.length > 3 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllMatched(!showAllMatched)}
+                        className="text-2xs text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 font-medium px-1 py-0.5 rounded-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
+                      >
+                        {showAllMatched ? '收起 ▲' : `+${matchedSelfNodes.length - 3} 个更多 ▼`}
+                      </button>
+                    )}
                     <span className="text-slate-600 dark:text-slate-400 font-semibold text-2xs shrink-0">
                       ({isSelfOnlyScope ? `全量纳入 ${matchedSelfNodes.length} 个自建` : `已命中 ${matchedSelfNodes.length} 个`})
                     </span>

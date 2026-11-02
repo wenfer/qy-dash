@@ -397,7 +397,7 @@ export interface SubProfile {
   updated_at: string;
 }
 
-export type SubProxyGroupType = 'select' | 'url-test' | 'fallback' | 'load-balance';
+export type SubProxyGroupType = 'select' | 'url-test' | 'fallback' | 'load-balance' | 'relay';
 
 export interface ProxyGroupDef {
   name: string;

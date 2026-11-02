@@ -142,6 +142,11 @@ func expandSingboxGroups(specs []ProxyGroupSpec, nodeOutbounds []sbOutbound) ([]
 						"故障转移与负载均衡的语义会变化，如需原有效果请改用 Clash 格式输出",
 					s.Name, s.Type))
 				typ = "urltest"
+			case "relay":
+				warnings = append(warnings, fmt.Sprintf(
+					"策略组「%s」的 relay 链式代理类型在 sing-box 中没有对应群组类型，已降级为 selector",
+					s.Name))
+				typ = "selector"
 			default:
 				warnings = append(warnings, fmt.Sprintf(
 					"策略组「%s」的类型「%s」在 sing-box 中不受支持，已降级为 selector", s.Name, s.Type))

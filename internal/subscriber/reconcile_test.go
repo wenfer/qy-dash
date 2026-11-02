@@ -48,6 +48,24 @@ func TestReconcileKeepsReferencedEmptyGroupWithFallback(t *testing.T) {
 	}
 }
 
+func TestReconcileEmptyRelayGroupDowngradesToSelect(t *testing.T) {
+	groups := []clashGroup{{Name: "中继", Type: "relay", Proxies: []string{}}}
+	rules := []string{"MATCH,中继"}
+	got, warnings := reconcileGroups(groups, rules)
+	if len(got) != 1 {
+		t.Fatalf("组未保留")
+	}
+	if got[0].Type != "select" {
+		t.Errorf("空的 relay 组填入 DIRECT 兜底时必须降级为 select，实际类型为 %s", got[0].Type)
+	}
+	if len(got[0].Proxies) != 1 || got[0].Proxies[0] != clashFallbackPolicy {
+		t.Errorf("兜底成员应为 DIRECT，实际 %v", got[0].Proxies)
+	}
+	if !warningsContain(warnings, "降级为 select") {
+		t.Errorf("告警应提及降级为 select，实际: %v", warnings)
+	}
+}
+
 func TestReconcileDropsUnreferencedEmptyGroup(t *testing.T) {
 	groups := []clashGroup{
 		reconcileGroup("主组", "节点A"),

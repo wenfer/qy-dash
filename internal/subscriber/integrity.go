@@ -160,6 +160,9 @@ func validateClashConfig(proxies []clashProxy, groups []clashGroup, rules []stri
 			return fmt.Errorf("策略组 %q 的 proxies 为空 —— Clash 拒绝加载空策略组", g.Name)
 		}
 		for _, member := range g.Proxies {
+			if g.Type == "relay" && (member == "DIRECT" || member == "REJECT") {
+				return fmt.Errorf("策略组 %q 为 relay 类型，不能包含内置策略 %q —— Clash/Mihomo 拒绝加载含 DIRECT/REJECT 的 relay 组", g.Name, member)
+			}
 			if _, ok := proxyNames[member]; ok {
 				continue
 			}

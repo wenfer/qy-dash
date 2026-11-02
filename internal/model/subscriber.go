@@ -198,6 +198,7 @@ const (
 	GroupTypeURLTest     SubProxyGroupType = "url-test"
 	GroupTypeFallback    SubProxyGroupType = "fallback"
 	GroupTypeLoadBalance SubProxyGroupType = "load-balance"
+	GroupTypeRelay       SubProxyGroupType = "relay"
 )
 
 // ProxyGroupDef 一个策略组的定义。

@@ -219,6 +219,21 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
             type="button"
             onClick={() =>
               onAddGroup({
+                name: '链式代理',
+                type: 'relay',
+                includes: [],
+                filter: '',
+              })
+            }
+            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition cursor-pointer"
+            title="添加链式代理组，按顺序依次串联中继节点"
+          >
+            + 链式代理组
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onAddGroup({
                 name: '全节点测速',
                 type: 'url-test',
                 url: 'http://www.gstatic.com/generate_204',

@@ -415,6 +415,10 @@ func expandShoesGroups(specs []ProxyGroupSpec, nodes []shoesNode) ([]shoesGroup,
 				warnings = append(warnings, fmt.Sprintf(
 					"策略组「%s」的 fallback 类型在 shoes 中没有对应物，已降级为 url-test（自动选最快）", s.Name))
 				shoesType = "url-test"
+			case "relay":
+				warnings = append(warnings, fmt.Sprintf(
+					"策略组「%s」的 relay 链式代理类型在 shoes 中没有对应物，已降级为 selector", s.Name))
+				shoesType = "selector"
 			default:
 				warnings = append(warnings, fmt.Sprintf(
 					"策略组「%s」的类型「%s」在 shoes 中不受支持，已降级为 selector", s.Name, s.Type))

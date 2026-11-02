@@ -215,7 +215,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                       onClick={() => toggleProtocol(proto)}
                       className={`px-2 py-0.5 rounded-sm text-2xs font-medium border transition cursor-pointer ${
                         on
-                          ? 'border-sky-300 dark:border-sky-500/40 bg-sky-50 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-semibold'
+                          ? 'border-sky-500 dark:border-sky-400 bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-400 font-semibold shadow-xs'
                           : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                       }`}
                     >

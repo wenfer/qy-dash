@@ -288,7 +288,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
           onClick={() => setStatusFilter('all')}
           className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
             statusFilter === 'all'
-              ? 'border-sky-500/80 ring-1 ring-sky-500/20 bg-sky-50/20 dark:bg-sky-950/20'
+              ? 'border-sky-500 dark:border-sky-400'
               : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
           }`}
           title="点击查看全部节点"
@@ -307,7 +307,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
           onClick={() => setStatusFilter(statusFilter === 'alive' ? 'all' : 'alive')}
           className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
             statusFilter === 'alive'
-              ? 'border-emerald-500/80 ring-1 ring-emerald-500/20 bg-emerald-50/20 dark:bg-emerald-950/20'
+              ? 'border-emerald-500 dark:border-emerald-400'
               : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
           }`}
           title="点击筛选存活正常的节点"
@@ -326,7 +326,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
           onClick={() => setStatusFilter(statusFilter === 'dead' ? 'all' : 'dead')}
           className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
             statusFilter === 'dead'
-              ? 'border-rose-500/80 ring-1 ring-rose-500/20 bg-rose-50/20 dark:bg-rose-950/20'
+              ? 'border-rose-500 dark:border-rose-400'
               : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
           }`}
           title="点击筛选离线不可达的节点"
@@ -345,7 +345,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
           onClick={() => setStatusFilter(statusFilter === 'songzhong' ? 'all' : 'songzhong')}
           className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
             statusFilter === 'songzhong'
-              ? 'border-amber-500/80 ring-1 ring-amber-500/20 bg-amber-50/20 dark:bg-amber-950/20'
+              ? 'border-amber-500 dark:border-amber-400'
               : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
           }`}
           title="点击筛选判定送中的节点"
@@ -364,7 +364,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
           onClick={() => setSortBy((prev) => (prev === 'latency_asc' ? 'latency_desc' : 'latency_asc'))}
           className={`col-span-2 sm:col-span-1 text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
             sortBy.startsWith('latency')
-              ? 'border-sky-500/80 ring-1 ring-sky-500/20 bg-sky-50/20 dark:bg-sky-950/20'
+              ? 'border-sky-500 dark:border-sky-400'
               : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
           }`}
           title="点击按延迟升序/降序排列节点"

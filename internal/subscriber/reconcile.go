@@ -108,9 +108,16 @@ func reconcileGroups(groups []clashGroup, rules []string) ([]clashGroup, []strin
 	for i := range kept {
 		if len(kept[i].Proxies) == 0 {
 			kept[i].Proxies = []string{clashFallbackPolicy}
-			warnings = append(warnings,
-				"策略组「"+kept[i].Name+"」没有匹配到任何节点，已填入 "+
-					clashFallbackPolicy+" 兜底（否则客户端会拒绝整份配置）")
+			if kept[i].Type == "relay" {
+				kept[i].Type = "select"
+				warnings = append(warnings,
+					"策略组「"+kept[i].Name+"」为 relay 类型但未匹配到任何节点，已降级为 select 并填入 "+
+						clashFallbackPolicy+" 兜底（relay 组不可包含 DIRECT）")
+			} else {
+				warnings = append(warnings,
+					"策略组「"+kept[i].Name+"」没有匹配到任何节点，已填入 "+
+						clashFallbackPolicy+" 兜底（否则客户端会拒绝整份配置）")
+			}
 		}
 	}
 
@@ -119,6 +126,9 @@ func reconcileGroups(groups []clashGroup, rules []string) ([]clashGroup, []strin
 	if len(kept) == 0 && len(groups) > 0 {
 		g := groups[0]
 		g.Proxies = []string{clashFallbackPolicy}
+		if g.Type == "relay" {
+			g.Type = "select"
+		}
 		kept = []clashGroup{g}
 		warnings = append(warnings,
 			"所有策略组均未匹配到节点，保留首个策略组「"+g.Name+"」并填入 "+

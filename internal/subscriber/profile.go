@@ -512,7 +512,12 @@ func expandClashGroups(specs []ProxyGroupSpec, proxies []clashProxy) []clashGrou
 		members := make([]string, 0, len(s.Members)+len(proxies))
 		// 仅 Google 规则无需选择节点组，强制排除所有下级策略组成员，仅包含底层单选节点
 		if !isGoogleGroup(s.Name) {
-			members = append(members, s.Members...)
+			for _, m := range s.Members {
+				if s.Type == "relay" && (m == "DIRECT" || m == "REJECT") {
+					continue
+				}
+				members = append(members, m)
+			}
 		}
 		for _, p := range proxies {
 			if s.Selector.matches(p) {

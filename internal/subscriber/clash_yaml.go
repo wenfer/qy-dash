@@ -119,14 +119,16 @@ func writeClashYAML(proxies []clashProxy, groups []clashGroup, providers []RuleP
 			for _, name := range g.Proxies {
 				w.line(6, "- "+yamlScalar(name))
 			}
-			if g.URL != "" {
-				w.kvString(4, "url", g.URL)
-			}
-			if g.Interval > 0 {
-				w.kvInt(4, "interval", g.Interval)
-			}
-			if g.Tolerance > 0 {
-				w.kvInt(4, "tolerance", g.Tolerance)
+			if g.Type != "select" && g.Type != "relay" {
+				if g.URL != "" {
+					w.kvString(4, "url", g.URL)
+				}
+				if g.Interval > 0 {
+					w.kvInt(4, "interval", g.Interval)
+				}
+				if g.Tolerance > 0 {
+					w.kvInt(4, "tolerance", g.Tolerance)
+				}
 			}
 		}
 	}

@@ -104,6 +104,53 @@ func TestExpandClashGroups(t *testing.T) {
 	}
 }
 
+func TestRelayGroupSupport(t *testing.T) {
+	proxies := []clashProxy{{Name: "节点A", Type: "vless"}, {Name: "节点B", Type: "trojan"}}
+	specs := []ProxyGroupSpec{
+		{Name: "中继链", Type: "relay", Members: []string{"节点A", "节点B"}, Selector: nil},
+	}
+	groups := expandClashGroups(specs, proxies)
+	if len(groups) != 1 {
+		t.Fatalf("组数不符: %d", len(groups))
+	}
+	if groups[0].Type != "relay" {
+		t.Errorf("组类型应为 relay，实际 %s", groups[0].Type)
+	}
+
+	yaml := writeClashYAML(proxies, groups, nil, []string{"MATCH,中继链"})
+	if !strings.Contains(yaml, "type: relay") {
+		t.Errorf("YAML 必须包含 type: relay，实际: %s", yaml)
+	}
+	if strings.Contains(yaml, "url:") {
+		t.Errorf("relay 组不应包含 url 测速字段，实际: %s", yaml)
+	}
+
+	p := &model.SubProfile{
+		Name: "中继方案",
+		Groups: []model.ProxyGroupDef{
+			{Name: "前置组", Type: model.GroupTypeSelect, Includes: []string{"DIRECT"}},
+			{Name: "中继链", Type: model.GroupTypeRelay, Includes: []string{"前置组"}},
+		},
+		Rules: []string{"MATCH,中继链"},
+	}
+	_, err := ValidateProfile(p)
+	if err != nil {
+		t.Fatalf("验证带有 relay 的方案失败: %v", err)
+	}
+
+	// 验证 relay 组直接包含 DIRECT 时必须被拒绝
+	pBad := &model.SubProfile{
+		Name: "非法中继方案",
+		Groups: []model.ProxyGroupDef{
+			{Name: "中继链", Type: model.GroupTypeRelay, Includes: []string{"DIRECT"}},
+		},
+		Rules: []string{"MATCH,中继链"},
+	}
+	if _, err := ValidateProfile(pBad); err == nil {
+		t.Errorf("relay 策略组直接包含 DIRECT 必须被拦截")
+	}
+}
+
 // TestCompileSelectorSemantics 覆盖「什么时候算全选、什么时候完全不选」。
 //
 // 这两个边界最容易写错，且错了都是静默的：要么组里凭空多出全部节点，

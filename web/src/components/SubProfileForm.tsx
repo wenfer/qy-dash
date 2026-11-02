@@ -120,6 +120,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   const [rulesText, setRulesText] = useState((profile?.rules || []).join('\n'));
 
   // 自建节点探测与列表
+  const [showAllSelfNodes, setShowAllSelfNodes] = useState(false);
   const [loadedServers, setLoadedServers] = useState<ServerWithStats[]>(servers || []);
   useEffect(() => {
     if (!servers || servers.length === 0) {
@@ -687,9 +688,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       className="fixed inset-0 z-[60] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
       {...backdropProps}
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-4xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-lg">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-4xl w-full h-[90vh] max-h-[90vh] flex flex-col overflow-hidden shadow-lg">
         {/* 顶部标题与基础信息 */}
-        <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center space-x-3 min-w-0 flex-1">
             <Layers size={18} className="text-sky-500 dark:text-sky-400 shrink-0" />
             <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
@@ -718,63 +719,93 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           </div>
         </div>
 
-        {/* 自建节点雷达横幅与一键助手 */}
-        <div className="px-5 py-2.5 bg-slate-50/90 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center space-x-2 min-w-0 flex-1">
-            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 shrink-0 flex items-center space-x-1">
-              <span>系统自建 VPS 节点:</span>
-            </span>
-            {selfBuiltNodes.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-1.5 overflow-x-auto py-0.5">
-                {selfBuiltNodes.map((n) => (
-                  <span
-                    key={n.id}
-                    className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200"
-                    title={`主机: ${n.host} · 端口: ${n.port || '-'} · 状态: ${n.isRunning ? '运行中' : '未运行'}`}
-                  >
-                    <span>{n.flag}</span>
-                    <span className="font-medium">{n.name}</span>
-                    <span className="text-2xs px-1 rounded-sm bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
-                      自建
-                    </span>
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <span className="text-slate-500 dark:text-slate-400 text-xs">
-                暂无运行中的 Xray 节点（部署节点后将自动识别展示）
+        {/* 自建节点概览横幅与一键助手（紧凑单行，自适应展开，不挤占主版面） */}
+        <div className="px-5 py-2 bg-slate-50/90 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 shrink-0 space-y-2">
+          <div className="flex items-center justify-between gap-3 min-w-0">
+            <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 shrink-0">
+                自建节点:
               </span>
-            )}
+              {selfBuiltNodes.length > 0 ? (
+                <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                  <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold shrink-0">
+                    {selfBuiltNodes.length} 个运行就绪
+                  </span>
+                  <div className="hidden sm:flex items-center gap-1 overflow-hidden">
+                    {selfBuiltNodes.slice(0, 3).map((n) => (
+                      <span
+                        key={n.id}
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-2xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 truncate max-w-[130px]"
+                        title={`主机: ${n.host} · 端口: ${n.port || '-'} · 状态: ${n.isRunning ? '运行中' : '未运行'}`}
+                      >
+                        <span className="select-none">{n.flag}</span>
+                        <span className="truncate">{n.name}</span>
+                      </span>
+                    ))}
+                  </div>
+                  {selfBuiltNodes.length > 3 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllSelfNodes(!showAllSelfNodes)}
+                      className="text-2xs text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 font-medium px-1.5 py-0.5 rounded-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
+                    >
+                      {showAllSelfNodes ? '收起节点清单 ▲' : `+${selfBuiltNodes.length - 3} 个更多 ▼`}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <span className="text-slate-400 dark:text-slate-500 text-xs truncate">
+                  暂无运行中的自建节点（部署后将自动识别）
+                </span>
+              )}
+            </div>
+
+            {/* 一键快捷方案助手 */}
+            <div className="flex items-center space-x-1.5 shrink-0">
+              <span className="text-xs text-slate-500 dark:text-slate-400 hidden lg:inline">
+                一键预设:
+              </span>
+              <button
+                type="button"
+                onClick={loadStandardPreset}
+                className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1"
+                title="一键装载全套标准分流：OpenAI/流媒体/TG 专属测速组 + 各地区组 + 完整分流规则"
+              >
+                <Sparkles size={11} className="text-sky-500" />
+                <span>双分流预设</span>
+              </button>
+              <button
+                type="button"
+                onClick={loadFallbackPreset}
+                className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1"
+                title="一键生成自建 VPS 为主力、机场备用的故障转移方案"
+              >
+                <ShieldCheck size={11} className="text-slate-500" />
+                <span>自建优先</span>
+              </button>
+            </div>
           </div>
 
-          {/* 一键快捷方案助手 */}
-          <div className="flex items-center space-x-1.5 shrink-0">
-            <span className="text-xs text-slate-500 dark:text-slate-400 hidden md:inline">
-              一键生成方案:
-            </span>
-            <button
-              type="button"
-              onClick={loadStandardPreset}
-              className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1.5"
-              title="一键装载全套标准分流：OpenAI/流媒体/TG 专属测速组 + 各地区组 + 完整分流规则"
-            >
-              <Sparkles size={12} className="text-sky-500" />
-              <span>网站专属 URL-TEST 双分流</span>
-            </button>
-            <button
-              type="button"
-              onClick={loadFallbackPreset}
-              className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1.5"
-              title="一键生成自建 VPS 为主力、机场备用的故障转移方案"
-            >
-              <ShieldCheck size={12} className="text-slate-500" />
-              <span>自建优先专线</span>
-            </button>
-          </div>
+          {/* 展开的全部自建节点清单抽屉（带高度上限与内滚动，不撑爆主版面） */}
+          {showAllSelfNodes && selfBuiltNodes.length > 0 && (
+            <div className="p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md max-h-28 overflow-y-auto flex flex-wrap gap-1.5 animate-in fade-in duration-150">
+              {selfBuiltNodes.map((n) => (
+                <span
+                  key={n.id}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-2xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+                  title={`主机: ${n.host} · 端口: ${n.port || '-'} · 状态: ${n.isRunning ? '运行中' : '未运行'}`}
+                >
+                  <span>{n.flag}</span>
+                  <span className="font-medium">{n.name}</span>
+                  <span className="text-2xs text-slate-400">({n.host})</span>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Tab 导航栏 */}
-        <div className="flex items-center justify-between px-5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-950/40">
+        <div className="flex items-center justify-between px-5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-950/40 shrink-0">
           <div className="flex space-x-1 pt-1.5">
             <button
               onClick={() => setActiveTab('groups')}
@@ -845,7 +876,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         </div>
 
         {/* 主体滚动区 */}
-        <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3.5">
+        <div className="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 space-y-3.5">
           {activeTab === 'groups' && (
             <SubProfileGroupsTab
               groups={groups}
@@ -934,7 +965,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         </div>
 
         {/* 底部按钮栏 */}
-        <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/90">
+        <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/90 shrink-0">
           <button
             onClick={onClose}
             className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer"

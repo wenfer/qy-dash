@@ -269,6 +269,14 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     category: 'system',
   },
   {
+    name: '链式代理',
+    type: 'relay',
+    includes: [],
+    filter: '',
+    desc: '按节点列表顺序链式中继传输流量（入口 → 中间 → 出口落地）',
+    category: 'system',
+  },
+  {
     name: '全节点测速',
     type: 'url-test',
     url: 'http://www.gstatic.com/generate_204',
@@ -399,6 +407,7 @@ export const GROUP_TYPE_OPTIONS: { value: SubProxyGroupType; label: string; desc
   { value: 'select', label: 'select (手动选择)', desc: '客户端手动点选切换节点' },
   { value: 'fallback', label: 'fallback (故障转移)', desc: '按顺序首选第 1 个，故障时自动切备用' },
   { value: 'load-balance', label: 'load-balance (负载均衡)', desc: '多节点轮询分担流量' },
+  { value: 'relay', label: 'relay (链式中继)', desc: '按节点列表顺序链式中继传输流量（入口 → 中间 → 出口）' },
 ];
 
 export const GROUP_TYPE_COLORS: Record<SubProxyGroupType, string> = {
@@ -406,6 +415,7 @@ export const GROUP_TYPE_COLORS: Record<SubProxyGroupType, string> = {
   select: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-medium',
   fallback: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-medium',
   'load-balance': 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-medium',
+  relay: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-medium',
 };
 
 export const LATENCY_TYPES: SubProxyGroupType[] = ['url-test', 'fallback', 'load-balance'];

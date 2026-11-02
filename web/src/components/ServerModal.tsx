@@ -245,7 +245,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                       onClick={() => setShTool('curl')}
                       className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer ${
                         shTool === 'curl'
-                          ? 'bg-sky-500/10 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400 font-medium'
+                          ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-400 font-semibold shadow-xs'
                           : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                       }`}
                     >
@@ -256,7 +256,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                       onClick={() => setShTool('wget')}
                       className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer ${
                         shTool === 'wget'
-                          ? 'bg-sky-500/10 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400 font-medium'
+                          ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-400 font-semibold shadow-xs'
                           : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                       }`}
                     >

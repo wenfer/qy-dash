@@ -27,6 +27,7 @@ var validGroupTypes = map[model.SubProxyGroupType]struct{}{
 	model.GroupTypeURLTest:     {},
 	model.GroupTypeFallback:    {},
 	model.GroupTypeLoadBalance: {},
+	model.GroupTypeRelay:       {},
 }
 
 // latencyGroupTypes 需要测速参数的组类型。
@@ -144,6 +145,11 @@ func validateProfileGroups(groups []model.ProxyGroupDef) (map[string]struct{}, [
 				continue
 			}
 			if _, ok := clashReservedPolicies[strings.ToUpper(inc)]; ok {
+				if g.Type == model.GroupTypeRelay {
+					return nil, warnings, fmt.Errorf(
+						"链式代理组「%s」不能包含内置策略「%s」（Clash/Mihomo 规范要求 relay 组仅能包含节点或代理策略组）",
+						g.Name, inc)
+				}
 				continue
 			}
 			return nil, warnings, fmt.Errorf(

@@ -256,7 +256,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                     }}
                     className={`px-2.5 py-1 rounded-sm text-xs transition cursor-pointer border shadow-xs ${
                       selectedTargetHost === t.host
-                        ? 'bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-300 dark:border-sky-500/30 font-semibold'
+                        ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-400 border-sky-500 dark:border-sky-400 font-semibold'
                         : 'bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-400 border-slate-200 dark:border-slate-700/60 hover:text-slate-900 dark:hover:text-slate-200'
                     }`}
                   >
