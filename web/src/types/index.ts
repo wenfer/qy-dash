@@ -361,6 +361,7 @@ export interface ConversionRule {
   protocols: string;
   filter_expired: boolean;
   filter_invalid?: boolean;
+  filter_emoji?: boolean;
   dedup_by: 'host_port' | 'full_link' | 'name';
   rename_template?: string;
   keep_original_name: boolean;
@@ -445,6 +446,7 @@ export interface SubscriptionOutput {
   /** 引用 sub_profiles.id；空串表示用内置默认方案（主组 + 自动组 + MATCH） */
   profile_id?: string;
   strip_prefix: string;
+  strip_emoji?: boolean;
   cache_ttl_sec: number;
   enabled: boolean;
   hit_count: number;

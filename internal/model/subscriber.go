@@ -110,6 +110,7 @@ type ConversionRule struct {
 	Protocols       string `json:"protocols"`        // 协议白名单 vless,vmess,trojan,ss,shadowsocks,socks5,http,hysteria2,tuic,anytls；空=不限
 	FilterExpired   bool   `json:"filter_expired"`   // 剔除引流/过期特征节点
 	FilterInvalid   bool   `json:"filter_invalid"`   // 剔除无法连通或无效的节点
+	FilterEmoji     bool   `json:"filter_emoji"`     // 过滤节点名称中的 Emoji 表情符号
 
 	// 去重
 	DedupBy SubDedupBy `json:"dedup_by"`
@@ -163,7 +164,9 @@ type SubscriptionOutput struct {
 	ProfileID string `json:"profile_id"`
 	// StripPrefix 剔除名称前缀，用于消除机场广告
 	StripPrefix string `json:"strip_prefix"`
-	CacheTTLSec int    `json:"cache_ttl_sec"`
+	// StripEmoji 剔除名称中的 Emoji 表情
+	StripEmoji bool `json:"strip_emoji"`
+	CacheTTLSec int  `json:"cache_ttl_sec"`
 	Enabled     bool   `json:"enabled"`
 
 	// 运行时统计

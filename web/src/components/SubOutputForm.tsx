@@ -39,6 +39,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
   const [ruleIds, setRuleIds] = useState<string[]>(output?.rule_ids || []);
   const [profileId, setProfileId] = useState(output?.profile_id || '');
   const [stripPrefix, setStripPrefix] = useState(output?.strip_prefix || '');
+  const [stripEmoji, setStripEmoji] = useState(output?.strip_emoji ?? false);
   const [cacheTtl, setCacheTtl] = useState(output?.cache_ttl_sec ?? 300);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -77,6 +78,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
         rule_ids: ruleIds,
         profile_id: profileId,
         strip_prefix: stripPrefix.trim(),
+        strip_emoji: stripEmoji,
         cache_ttl_sec: cacheTtl,
       };
       if (isEdit && output) {
@@ -301,6 +303,24 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs"
             />
             <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">用于消除机场在节点名前拼接的广告位</p>
+          </div>
+
+          <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40">
+            <div>
+              <label htmlFor="output-strip-emoji" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                过滤 Emoji 表情
+              </label>
+              <p className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
+                自动清除节点名称中的 Emoji 表情与国旗图标
+              </p>
+            </div>
+            <input
+              id="output-strip-emoji"
+              type="checkbox"
+              checked={stripEmoji}
+              onChange={(e) => setStripEmoji(e.target.checked)}
+              className="accent-sky-500 w-4 h-4 rounded-sm cursor-pointer"
+            />
           </div>
 
           <div>

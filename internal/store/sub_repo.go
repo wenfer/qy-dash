@@ -458,14 +458,14 @@ func (r *ConversionRuleRepo) Create(rule *model.ConversionRule) error {
 
 	query := `
 	INSERT INTO conversion_rules (
-		id, name, description, include_keywords, exclude_keywords, protocols, filter_expired, filter_invalid,
+		id, name, description, include_keywords, exclude_keywords, protocols, filter_expired, filter_invalid, filter_emoji,
 		dedup_by, rename_template, keep_original_name, sort_by, max_nodes, sort_order,
 		script, embed_local_nodes, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err := r.db.Exec(query,
 		rule.ID, rule.Name, nullStr(rule.Description), rule.IncludeKeywords, rule.ExcludeKeywords,
-		rule.Protocols, boolInt(rule.FilterExpired), boolInt(rule.FilterInvalid),
+		rule.Protocols, boolInt(rule.FilterExpired), boolInt(rule.FilterInvalid), boolInt(rule.FilterEmoji),
 		string(rule.DedupBy), nullStr(rule.RenameTemplate), boolInt(rule.KeepOriginalName),
 		string(rule.SortBy), rule.MaxNodes, rule.SortOrder, nullStr(rule.Script),
 		boolInt(rule.EmbedLocalNodes),
@@ -482,12 +482,12 @@ func (r *ConversionRuleRepo) Update(rule *model.ConversionRule) error {
 	query := `
 	UPDATE conversion_rules SET
 		name = ?, description = ?, include_keywords = ?, exclude_keywords = ?, protocols = ?,
-		filter_expired = ?, filter_invalid = ?, dedup_by = ?, rename_template = ?, keep_original_name = ?,
+		filter_expired = ?, filter_invalid = ?, filter_emoji = ?, dedup_by = ?, rename_template = ?, keep_original_name = ?,
 		sort_by = ?, max_nodes = ?, sort_order = ?, script = ?, embed_local_nodes = ?, updated_at = ?
 	WHERE id = ?`
 	_, err := r.db.Exec(query,
 		rule.Name, nullStr(rule.Description), rule.IncludeKeywords, rule.ExcludeKeywords, rule.Protocols,
-		boolInt(rule.FilterExpired), boolInt(rule.FilterInvalid), string(rule.DedupBy), nullStr(rule.RenameTemplate), boolInt(rule.KeepOriginalName),
+		boolInt(rule.FilterExpired), boolInt(rule.FilterInvalid), boolInt(rule.FilterEmoji), string(rule.DedupBy), nullStr(rule.RenameTemplate), boolInt(rule.KeepOriginalName),
 		string(rule.SortBy), rule.MaxNodes, rule.SortOrder, nullStr(rule.Script),
 		boolInt(rule.EmbedLocalNodes), rule.UpdatedAt,
 		rule.ID,
@@ -596,13 +596,13 @@ func (r *SubscriptionOutputRepo) Create(o *model.SubscriptionOutput) error {
 	query := `
 	INSERT INTO sub_outputs (
 		id, name, token, format, source_ids, rule_ids, profile_id,
-		strip_prefix, cache_ttl_sec, enabled, hit_count, last_access_at,
+		strip_prefix, strip_emoji, cache_ttl_sec, enabled, hit_count, last_access_at,
 		created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err = r.db.Exec(query,
 		o.ID, o.Name, o.Token, string(o.Format), string(sourceIDsJSON), string(ruleIDsJSON), o.ProfileID,
-		nullStr(o.StripPrefix), o.CacheTTLSec, boolInt(o.Enabled), o.HitCount, nullTime(o.LastAccessAt),
+		nullStr(o.StripPrefix), boolInt(o.StripEmoji), o.CacheTTLSec, boolInt(o.Enabled), o.HitCount, nullTime(o.LastAccessAt),
 		o.CreatedAt, o.UpdatedAt,
 	)
 	if err != nil {
@@ -626,12 +626,12 @@ func (r *SubscriptionOutputRepo) Update(o *model.SubscriptionOutput) error {
 	query := `
 	UPDATE sub_outputs SET
 		name = ?, format = ?, source_ids = ?, rule_ids = ?, profile_id = ?,
-		strip_prefix = ?, cache_ttl_sec = ?, enabled = ?, hit_count = ?, last_access_at = ?,
+		strip_prefix = ?, strip_emoji = ?, cache_ttl_sec = ?, enabled = ?, hit_count = ?, last_access_at = ?,
 		updated_at = ?
 	WHERE id = ?`
 	_, err = r.db.Exec(query,
 		o.Name, string(o.Format), string(sourceIDsJSON), string(ruleIDsJSON), o.ProfileID,
-		nullStr(o.StripPrefix), o.CacheTTLSec, boolInt(o.Enabled), o.HitCount, nullTime(o.LastAccessAt),
+		nullStr(o.StripPrefix), boolInt(o.StripEmoji), o.CacheTTLSec, boolInt(o.Enabled), o.HitCount, nullTime(o.LastAccessAt),
 		o.UpdatedAt,
 		o.ID,
 	)
@@ -827,24 +827,25 @@ func scanSubSource(scan func(dest ...any) error) (*model.SubscriptionSource, err
 	return &s, nil
 }
 
-const ruleColumns = `id, name, description, include_keywords, exclude_keywords, protocols, filter_expired, filter_invalid,
+const ruleColumns = `id, name, description, include_keywords, exclude_keywords, protocols, filter_expired, filter_invalid, filter_emoji,
 	       dedup_by, rename_template, keep_original_name, sort_by, max_nodes, sort_order,
 	       script, embed_local_nodes, created_at, updated_at`
 
 func scanRule(scan func(dest ...any) error) (*model.ConversionRule, error) {
 	var r model.ConversionRule
 	var description, renameTemplate, script sql.NullString
-	var filterExpired, filterInvalid, keepOriginal, embedLocal int
+	var filterExpired, filterInvalid, filterEmoji, keepOriginal, embedLocal int
 	var dedupBy, sortBy string
 
 	if err := scan(&r.ID, &r.Name, &description, &r.IncludeKeywords, &r.ExcludeKeywords, &r.Protocols,
-		&filterExpired, &filterInvalid, &dedupBy, &renameTemplate, &keepOriginal, &sortBy, &r.MaxNodes, &r.SortOrder,
+		&filterExpired, &filterInvalid, &filterEmoji, &dedupBy, &renameTemplate, &keepOriginal, &sortBy, &r.MaxNodes, &r.SortOrder,
 		&script, &embedLocal, &r.CreatedAt, &r.UpdatedAt); err != nil {
 		return nil, err
 	}
 
 	r.FilterExpired = filterExpired == 1
 	r.FilterInvalid = filterInvalid == 1
+	r.FilterEmoji = filterEmoji == 1
 	r.KeepOriginalName = keepOriginal == 1
 	r.EmbedLocalNodes = embedLocal == 1
 	r.DedupBy = model.SubDedupBy(dedupBy)
@@ -862,23 +863,24 @@ func scanRule(scan func(dest ...any) error) (*model.ConversionRule, error) {
 }
 
 const outputColumns = `id, name, token, format, source_ids, rule_ids, profile_id,
-	       strip_prefix, cache_ttl_sec, enabled, hit_count, last_access_at, created_at, updated_at`
+	       strip_prefix, strip_emoji, cache_ttl_sec, enabled, hit_count, last_access_at, created_at, updated_at`
 
 func scanOutput(scan func(dest ...any) error) (*model.SubscriptionOutput, error) {
 	var o model.SubscriptionOutput
 	var format string
 	var sourceIDsJSON, ruleIDsJSON string
 	var profileID, stripPrefix sql.NullString
-	var enabled int
+	var stripEmoji, enabled int
 	var lastAccess sql.NullTime
 
 	if err := scan(&o.ID, &o.Name, &o.Token, &format, &sourceIDsJSON, &ruleIDsJSON, &profileID,
-		&stripPrefix, &o.CacheTTLSec, &enabled, &o.HitCount, &lastAccess, &o.CreatedAt, &o.UpdatedAt); err != nil {
+		&stripPrefix, &stripEmoji, &o.CacheTTLSec, &enabled, &o.HitCount, &lastAccess, &o.CreatedAt, &o.UpdatedAt); err != nil {
 		return nil, err
 	}
 
 	o.Format = model.SubOutputFormat(format)
 	o.Enabled = enabled == 1
+	o.StripEmoji = stripEmoji == 1
 	// profile_id 是 ALTER 加的列，存量行为 NULL；空串即「用内置默认方案」
 	if profileID.Valid {
 		o.ProfileID = profileID.String

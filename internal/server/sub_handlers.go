@@ -444,6 +444,7 @@ func (s *Server) createSubOutput(w http.ResponseWriter, r *http.Request) {
 		RuleIDs     []string `json:"rule_ids"`
 		ProfileID   string   `json:"profile_id"`
 		StripPrefix string   `json:"strip_prefix"`
+		StripEmoji  bool     `json:"strip_emoji"`
 		CacheTTLSec int      `json:"cache_ttl_sec"`
 		Enabled     *bool    `json:"enabled"`
 	}
@@ -479,6 +480,7 @@ func (s *Server) createSubOutput(w http.ResponseWriter, r *http.Request) {
 		RuleIDs:     req.RuleIDs,
 		ProfileID:   strings.TrimSpace(req.ProfileID),
 		StripPrefix: strings.TrimSpace(req.StripPrefix),
+		StripEmoji:  req.StripEmoji,
 		CacheTTLSec: normalizeSubCacheTTL(req.CacheTTLSec),
 		Enabled:     true,
 	}
@@ -591,6 +593,7 @@ func (s *Server) updateSubOutput(w http.ResponseWriter, r *http.Request, id stri
 		RuleIDs     *[]string `json:"rule_ids"`
 		ProfileID   *string   `json:"profile_id"`
 		StripPrefix *string   `json:"strip_prefix"`
+		StripEmoji  *bool     `json:"strip_emoji"`
 		CacheTTLSec *int      `json:"cache_ttl_sec"`
 		Enabled     *bool     `json:"enabled"`
 	}
@@ -622,6 +625,9 @@ func (s *Server) updateSubOutput(w http.ResponseWriter, r *http.Request, id stri
 	}
 	if req.StripPrefix != nil {
 		existing.StripPrefix = strings.TrimSpace(*req.StripPrefix)
+	}
+	if req.StripEmoji != nil {
+		existing.StripEmoji = *req.StripEmoji
 	}
 	if req.CacheTTLSec != nil {
 		existing.CacheTTLSec = normalizeSubCacheTTL(*req.CacheTTLSec)

@@ -685,7 +685,7 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 	nodes = validNodes
 
 	beforeRulesCount := len(nodes)
-	ruleProcessedNodes, ruleWarnings := ApplyRulesWithWarnings(nodes, rules, out.StripPrefix)
+	ruleProcessedNodes, ruleWarnings := ApplyRulesWithWarnings(nodes, rules, out.StripPrefix, out.StripEmoji)
 	warnings = append(warnings, ruleWarnings...)
 	if beforeRulesCount > 0 && len(ruleProcessedNodes) == 0 {
 		warnings = append(warnings, fmt.Sprintf("转换规则过滤后所有节点均被剔除（规则前 %d 个节点 -> 规则后 0 个节点），请检查分流与关键词过滤配置", beforeRulesCount))
@@ -1157,8 +1157,8 @@ func (m *Manager) cacheKey(out *model.SubscriptionOutput, rules []*model.Convers
 		h.Write([]byte(":"))
 		h.Write([]byte(s.ContentHash))
 	}
-	// 输出级前缀剔除也会影响内容（自建节点并入与否已由规则 updated_at 体现）
-	h.Write([]byte(fmt.Sprintf("|prefix=%s", out.StripPrefix)))
+	// 输出级前缀与表情剔除也会影响内容（自建节点并入与否已由规则 updated_at 体现）
+	h.Write([]byte(fmt.Sprintf("|prefix=%s|strip_emoji=%t", out.StripPrefix, out.StripEmoji)))
 
 	// 整形方案维度。
 	//

@@ -222,6 +222,44 @@ func TestRenameStripPrefix(t *testing.T) {
 	}
 }
 
+func TestFilterEmojiInPipeline(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{Protocol: "vless", Name: "🇭🇰 香港 01 🚀", Host: "a.com", Port: 443},
+		{Protocol: "trojan", Name: "🇯🇵 Tokyo 02 ⚡ [高速]", Host: "b.com", Port: 443},
+	}
+
+	// 1. 规则级 FilterEmoji
+	rule := &model.ConversionRule{
+		DedupBy:     model.DedupByFullLink,
+		FilterEmoji: true,
+	}
+	out1 := ApplyRules(nodes, []*model.ConversionRule{rule}, "")
+	if out1[0].Name != "香港 01" {
+		t.Fatalf("out1[0] 期望 %q，实际 %q", "香港 01", out1[0].Name)
+	}
+	if out1[1].Name != "Tokyo 02 [高速]" {
+		t.Fatalf("out1[1] 期望 %q，实际 %q", "Tokyo 02 [高速]", out1[1].Name)
+	}
+
+	// 2. 输出级 StripEmoji（即使无规则）
+	out2 := ApplyRules(nodes, nil, "", true)
+	if out2[0].Name != "香港 01" {
+		t.Fatalf("out2[0] 期望 %q，实际 %q", "香港 01", out2[0].Name)
+	}
+	if out2[1].Name != "Tokyo 02 [高速]" {
+		t.Fatalf("out2[1] 期望 %q，实际 %q", "Tokyo 02 [高速]", out2[1].Name)
+	}
+
+	// 3. 结合前缀剔除与重命名模板
+	prefixedNodes := []model.ProxyNode{
+		{Protocol: "vless", Name: "【精品】🇭🇰 香港 01 🚀", Host: "a.com", Port: 443},
+	}
+	out3 := ApplyRules(prefixedNodes, []*model.ConversionRule{rule}, "【精品】")
+	if out3[0].Name != "香港 01" {
+		t.Fatalf("out3[0] 期望 %q，实际 %q", "香港 01", out3[0].Name)
+	}
+}
+
 func TestSortByName(t *testing.T) {
 	rule := &model.ConversionRule{DedupBy: model.DedupByFullLink, SortBy: model.SortByName}
 	out := ApplyRules(testNodes(), []*model.ConversionRule{rule}, "")

@@ -546,6 +546,11 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                             含自建
                           </span>
                         )}
+                        {rule.filter_emoji && (
+                          <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium shrink-0">
+                            过滤Emoji
+                          </span>
+                        )}
                       </div>
                       {rule.description && (
                         <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">{rule.description}</p>

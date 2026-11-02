@@ -27,12 +27,12 @@ import (
 // 字符串已不以 "【精品】" 开头，HasPrefix 必然失配——广告位永远清不掉。
 // 前置剥离同时让关键词过滤与模板都作用在干净名称上，行为才可预期。
 //
-// rules 为空时仅执行 stripPrefix。
+// rules 为空时仅执行 stripPrefix 与 stripEmoji。
 //
 // 本函数丢弃脚本阶段的告警。需要回显（管理端预览、订阅响应头）的调用方
 // 应使用 ApplyRulesWithWarnings。
-func ApplyRules(nodes []model.ProxyNode, rules []*model.ConversionRule, stripPrefix string) []model.ProxyNode {
-	out, _ := ApplyRulesWithWarnings(nodes, rules, stripPrefix)
+func ApplyRules(nodes []model.ProxyNode, rules []*model.ConversionRule, stripPrefix string, stripEmoji ...bool) []model.ProxyNode {
+	out, _ := ApplyRulesWithWarnings(nodes, rules, stripPrefix, stripEmoji...)
 	return out
 }
 
@@ -41,10 +41,11 @@ func ApplyRules(nodes []model.ProxyNode, rules []*model.ConversionRule, stripPre
 // 告警必须回显：脚本超时、抛错、返回垃圾都会让**用户的配置没有按预期生效**，
 // 不说出来他就只能靠猜。而 reconcile / 渲染期降级走的都是同一条原则——
 // 悄悄改变效果是比报错更糟的处理方式。
-func ApplyRulesWithWarnings(nodes []model.ProxyNode, rules []*model.ConversionRule, stripPrefix string) ([]model.ProxyNode, []string) {
+func ApplyRulesWithWarnings(nodes []model.ProxyNode, rules []*model.ConversionRule, stripPrefix string, stripEmoji ...bool) ([]model.ProxyNode, []string) {
 	var warnings []string
-	if stripPrefix != "" {
-		nodes = renameNodes(nodes, nil, stripPrefix)
+	doStripEmoji := len(stripEmoji) > 0 && stripEmoji[0]
+	if stripPrefix != "" || doStripEmoji {
+		nodes = renameNodes(nodes, nil, stripPrefix, doStripEmoji)
 	}
 	if len(rules) == 0 {
 		return nodes, nil
@@ -56,7 +57,7 @@ func ApplyRulesWithWarnings(nodes []model.ProxyNode, rules []*model.ConversionRu
 		}
 		out = filterNodes(out, rule)
 		out = dedupNodes(out, rule.DedupBy)
-		out = renameNodes(out, rule, "")
+		out = renameNodes(out, rule, "", false)
 		out = sortNodes(out, rule.SortBy)
 		out = limitNodes(out, rule.MaxNodes)
 		if strings.TrimSpace(rule.Script) != "" {
@@ -359,14 +360,18 @@ func ValidateRenameTemplate(template string) error {
 		strings.Join(unknown, "、"), strings.Join(templatePlaceholders, " "))
 }
 
-// renameNodes 执行前缀剔除与模板重命名。
-// rule 为 nil 时仅做 stripPrefix。
-func renameNodes(nodes []model.ProxyNode, rule *model.ConversionRule, stripPrefix string) []model.ProxyNode {
+// renameNodes 执行前缀剔除、Emoji 过滤与模板重命名。
+// rule 为 nil 时根据 stripPrefix 与 extraStripEmoji 运作。
+func renameNodes(nodes []model.ProxyNode, rule *model.ConversionRule, stripPrefix string, extraStripEmoji ...bool) []model.ProxyNode {
 	template := ""
 	keepOriginal := false
+	filterEmoji := len(extraStripEmoji) > 0 && extraStripEmoji[0]
 	if rule != nil {
 		template = rule.RenameTemplate
 		keepOriginal = rule.KeepOriginalName
+		if rule.FilterEmoji {
+			filterEmoji = true
+		}
 	}
 
 	out := make([]model.ProxyNode, len(nodes))
@@ -377,9 +382,16 @@ func renameNodes(nodes []model.ProxyNode, rule *model.ConversionRule, stripPrefi
 		if stripPrefix != "" && strings.HasPrefix(name, stripPrefix) {
 			name = strings.TrimPrefix(name, stripPrefix)
 		}
+		// Emoji 过滤
+		if filterEmoji {
+			name = StripEmoji(name)
+		}
 		// 模板重命名
 		if !keepOriginal && template != "" {
 			name = renderTemplate(template, n, name, i+1)
+			if filterEmoji {
+				name = StripEmoji(name)
+			}
 		}
 		n.Name = name
 		out[i] = n

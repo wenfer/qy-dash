@@ -24,6 +24,17 @@ import { flagWithFallback } from '../utils/geo';
 import { QUICK_REGION_PRESETS } from '../constants/subPresets';
 import { safeRegexMatch } from '../utils/regex';
 
+// 过滤 emoji 表情与国旗字符（与后端 StripEmoji 对齐）
+export function stripEmoji(str: string): string {
+  if (!str) return '';
+  const stripped = str
+    .replace(/[\uD83C][\uDDE6-\uDDFF][\uD83C][\uDDE6-\uDDFF]/g, '')
+    .replace(/[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{27BF}]|[\u{FE00}-\u{FE0F}]|[\u{200D}]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return stripped || str;
+}
+
 // 从节点名尝试提取国旗 emoji 或匹配预设地区
 function extractNodeFlag(name: string): string {
   if (!name) return '';
@@ -96,6 +107,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
   const [sourceFilter, setSourceFilter] = useState(initialSourceFilter || 'all');
   const [protoFilter, setProtoFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'alive' | 'dead' | 'songzhong' | 'normal'>('all');
+  const [stripEmojiEnabled, setStripEmojiEnabled] = useState(false);
   const [sortBy, setSortBy] = useState<'default' | 'weight_desc' | 'latency_asc' | 'latency_desc' | 'name'>('default');
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -474,6 +486,23 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
             <option value="normal">仅正常非送中</option>
           </select>
 
+          {/* 实时过滤 Emoji 预览切换 */}
+          <button
+            type="button"
+            onClick={() => setStripEmojiEnabled(!stripEmojiEnabled)}
+            className={`px-2 py-1 text-xs rounded-md border transition cursor-pointer flex items-center gap-1 ${
+              stripEmojiEnabled
+                ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-800 font-semibold'
+                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600'
+            }`}
+            title="实时预览去除 Emoji 表情与国旗后的节点名称"
+          >
+            <span>过滤 Emoji</span>
+            {stripEmojiEnabled && (
+              <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
+            )}
+          </button>
+
           {/* 清除筛选快捷按钮 */}
           {isFiltered && (
             <button
@@ -561,7 +590,9 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
                 {filteredNodes.map((n, idx) => {
                   const nodeKey = `${n.protocol}-${n.host}-${n.port}-${idx}`;
-                  const flag = extractNodeFlag(n.name);
+                  const rawName = n.name || '(无名称)';
+                  const displayName = stripEmojiEnabled ? stripEmoji(rawName) : rawName;
+                  const flag = stripEmojiEnabled ? '' : extractNodeFlag(n.name);
                   const isCopied = copiedKey === nodeKey;
 
                   return (
@@ -577,7 +608,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
                             className="text-slate-900 dark:text-slate-100 font-medium truncate block min-w-0"
                             title={n.name}
                           >
-                            {n.name || '(无名称)'}
+                            {displayName}
                           </span>
                         </div>
                       </td>

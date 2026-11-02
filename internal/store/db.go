@@ -158,6 +158,7 @@ func migrateSchema(db *sql.DB) error {
 		protocols         TEXT DEFAULT '',
 		filter_expired    INTEGER DEFAULT 1,
 		filter_invalid    INTEGER DEFAULT 1,
+		filter_emoji      INTEGER DEFAULT 0,
 		dedup_by          TEXT DEFAULT 'host_port',
 		rename_template   TEXT,
 		keep_original_name INTEGER DEFAULT 0,
@@ -178,6 +179,7 @@ func migrateSchema(db *sql.DB) error {
 		source_ids        TEXT NOT NULL,
 		rule_ids          TEXT NOT NULL DEFAULT '[]',
 		strip_prefix      TEXT DEFAULT '',
+		strip_emoji       INTEGER DEFAULT 0,
 		cache_ttl_sec     INTEGER DEFAULT 300,
 		enabled           INTEGER DEFAULT 1,
 		hit_count         INTEGER DEFAULT 0,
@@ -521,6 +523,16 @@ func migrateSubSchemaTx(q querier) error {
 	if !hasColumn(q, "conversion_rules", "embed_local_nodes") {
 		if _, err := q.Exec("ALTER TABLE conversion_rules ADD COLUMN embed_local_nodes INTEGER DEFAULT 0"); err != nil {
 			return fmt.Errorf("迁移 conversion_rules.embed_local_nodes 失败: %w", err)
+		}
+	}
+	if !hasColumn(q, "conversion_rules", "filter_emoji") {
+		if _, err := q.Exec("ALTER TABLE conversion_rules ADD COLUMN filter_emoji INTEGER DEFAULT 0"); err != nil {
+			return fmt.Errorf("迁移 conversion_rules.filter_emoji 失败: %w", err)
+		}
+	}
+	if !hasColumn(q, "sub_outputs", "strip_emoji") {
+		if _, err := q.Exec("ALTER TABLE sub_outputs ADD COLUMN strip_emoji INTEGER DEFAULT 0"); err != nil {
+			return fmt.Errorf("迁移 sub_outputs.strip_emoji 失败: %w", err)
 		}
 	}
 

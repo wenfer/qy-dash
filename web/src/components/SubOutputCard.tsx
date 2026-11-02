@@ -130,6 +130,11 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
             <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
               {FORMAT_LABELS[output.format] || output.format}
             </span>
+            {output.strip_emoji && (
+              <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium shrink-0">
+                无Emoji
+              </span>
+            )}
             {!output.enabled && (
               <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-medium shrink-0">
                 已停用
