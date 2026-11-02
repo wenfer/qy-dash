@@ -231,7 +231,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80 animate-in fade-in duration-150"
         {...backdropProps}
       >
-        <div className={`bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg ${activeTab === 'nodes' ? 'max-w-6xl' : 'max-w-3xl'} w-full max-h-[92vh] flex flex-col overflow-hidden shadow-lg transition-[max-width] duration-150`}>
+        <div className={`bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg ${activeTab === 'nodes' ? 'max-w-6xl xl:max-w-7xl' : 'max-w-3xl'} w-full max-h-[92vh] flex flex-col overflow-hidden shadow-lg transition-[max-width] duration-150`}>
           {/* 头部 */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90">
             <div className="flex items-center space-x-3">
@@ -328,7 +328,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
           </div>
 
           {/* 主体 */}
-          <div className="p-6 overflow-y-auto space-y-3 flex-1 bg-slate-50 dark:bg-slate-950/30">
+          <div className="p-4 sm:p-6 overflow-y-auto space-y-3 flex-1 bg-slate-50 dark:bg-slate-950/30">
             {error && (
               <div className="flex items-start gap-1.5 text-xs text-rose-600 dark:text-rose-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 font-medium">
                 <AlertCircle size={13} className="mt-0.5 shrink-0 text-rose-500" />
