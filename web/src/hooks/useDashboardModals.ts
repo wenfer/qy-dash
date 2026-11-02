@@ -136,15 +136,6 @@ export function useDashboardModals() {
     setPortCheckModalOpen(false);
   }, []);
 
-  // Subscription modal
-  const [subscriptionModalOpen, setSubscriptionModalOpen] = useState(false);
-  const [subscriptionInitialTab, setSubscriptionInitialTab] = useState<'nodes' | 'sources' | 'rules' | 'profiles' | 'outputs'>('sources');
-  const openSubscriptionModal = useCallback((tab?: 'nodes' | 'sources' | 'rules' | 'profiles' | 'outputs') => {
-    setSubscriptionInitialTab(tab || 'sources');
-    setSubscriptionModalOpen(true);
-  }, []);
-  const closeSubscriptionModal = useCallback(() => setSubscriptionModalOpen(false), []);
-
   // Xray live probe modal
   const [probeModalOpen, setProbeModalOpen] = useState(false);
   const [probeItem, setProbeItem] = useState<ServerWithStats | null>(null);
@@ -253,12 +244,6 @@ export function useDashboardModals() {
     portCheckItem,
     openPortCheckModal,
     closePortCheckModal,
-
-    // Subscription modal
-    subscriptionModalOpen,
-    subscriptionInitialTab,
-    openSubscriptionModal,
-    closeSubscriptionModal,
 
     // Probe modal
     probeModalOpen,

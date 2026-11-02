@@ -67,7 +67,17 @@ function latencyColor(latency?: number, isAlive?: boolean): string {
   return 'text-rose-600 dark:text-rose-400';
 }
 
-export const SubNodesManager: React.FC = () => {
+interface SubNodesManagerProps {
+  initialSourceFilter?: string;
+  refreshTrigger?: number;
+  onNodesLoaded?: (count: number) => void;
+}
+
+export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
+  initialSourceFilter,
+  refreshTrigger,
+  onNodesLoaded,
+}) => {
   const [nodes, setNodes] = useState<SubPreviewNode[]>([]);
   const [loading, setLoading] = useState(true);
   const [detecting, setDetecting] = useState(false);
@@ -83,12 +93,19 @@ export const SubNodesManager: React.FC = () => {
   });
 
   const [search, setSearch] = useState('');
-  const [sourceFilter, setSourceFilter] = useState('all');
+  const [sourceFilter, setSourceFilter] = useState(initialSourceFilter || 'all');
   const [protoFilter, setProtoFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'alive' | 'dead' | 'songzhong' | 'normal'>('all');
   const [sortBy, setSortBy] = useState<'default' | 'weight_desc' | 'latency_asc' | 'latency_desc' | 'name'>('default');
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // 同步外部传入的 initialSourceFilter
+  useEffect(() => {
+    if (initialSourceFilter !== undefined) {
+      setSourceFilter(initialSourceFilter);
+    }
+  }, [initialSourceFilter]);
 
   // 加载节点列表（微秒级只读接口）
   const fetchNodes = useCallback(async (showLoading = true) => {
@@ -96,7 +113,8 @@ export const SubNodesManager: React.FC = () => {
     setError('');
     try {
       const resp: SubNodesResponse = await getSubNodes();
-      setNodes(resp.nodes || []);
+      const loadedNodes = resp.nodes || [];
+      setNodes(loadedNodes);
       setStats({
         total: resp.total || 0,
         alive_count: resp.alive_count || 0,
@@ -104,16 +122,24 @@ export const SubNodesManager: React.FC = () => {
         songzhong_count: resp.songzhong_count || 0,
         avg_latency: resp.avg_latency || 0,
       });
+      onNodesLoaded?.(resp.total || 0);
     } catch (e) {
       setError(e instanceof Error ? e.message : '获取节点列表失败');
     } finally {
       if (showLoading) setLoading(false);
     }
-  }, []);
+  }, [onNodesLoaded]);
 
   useEffect(() => {
     fetchNodes(true);
   }, [fetchNodes]);
+
+  // 监听外部刷新触发器
+  useEffect(() => {
+    if (typeof refreshTrigger === 'number' && refreshTrigger > 0) {
+      fetchNodes(false);
+    }
+  }, [refreshTrigger, fetchNodes]);
 
   // 触发异步存活与延迟检测
   const handleStartDetect = async () => {
@@ -225,11 +251,36 @@ export const SubNodesManager: React.FC = () => {
       });
   }, [nodes, search, sourceFilter, protoFilter, statusFilter, sortBy]);
 
+  // 是否存在激活的筛选/排序条件
+  const isFiltered =
+    search.trim() !== '' ||
+    sourceFilter !== 'all' ||
+    protoFilter !== 'all' ||
+    statusFilter !== 'all' ||
+    sortBy !== 'default';
+
+  const handleResetFilters = () => {
+    setSearch('');
+    setSourceFilter('all');
+    setProtoFilter('all');
+    setStatusFilter('all');
+    setSortBy('default');
+  };
+
   return (
-    <div className="space-y-4">
-      {/* 顶部指标统计条 */}
+    <div className="space-y-3.5">
+      {/* 顶部指标统计条（点击快速筛选与排序） */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setStatusFilter('all')}
+          className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
+            statusFilter === 'all'
+              ? 'border-sky-500/80 ring-1 ring-sky-500/20 bg-sky-50/20 dark:bg-sky-950/20'
+              : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+          }`}
+          title="点击查看全部节点"
+        >
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
             <span>总节点数</span>
             <Server size={13} className="text-sky-600 dark:text-sky-400" />
@@ -237,9 +288,18 @@ export const SubNodesManager: React.FC = () => {
           <div className="text-xl font-bold text-slate-900 dark:text-white mt-1 tabular-nums">
             {stats.total}
           </div>
-        </div>
+        </button>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setStatusFilter(statusFilter === 'alive' ? 'all' : 'alive')}
+          className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
+            statusFilter === 'alive'
+              ? 'border-emerald-500/80 ring-1 ring-emerald-500/20 bg-emerald-50/20 dark:bg-emerald-950/20'
+              : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+          }`}
+          title="点击筛选存活正常的节点"
+        >
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
             <span>正常存活</span>
             <CheckCircle2 size={13} className="text-emerald-500" />
@@ -247,9 +307,18 @@ export const SubNodesManager: React.FC = () => {
           <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
             {stats.alive_count}
           </div>
-        </div>
+        </button>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setStatusFilter(statusFilter === 'dead' ? 'all' : 'dead')}
+          className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
+            statusFilter === 'dead'
+              ? 'border-rose-500/80 ring-1 ring-rose-500/20 bg-rose-50/20 dark:bg-rose-950/20'
+              : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+          }`}
+          title="点击筛选离线不可达的节点"
+        >
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
             <span>离线/不可达</span>
             <AlertCircle size={13} className="text-rose-500" />
@@ -257,9 +326,18 @@ export const SubNodesManager: React.FC = () => {
           <div className="text-xl font-bold text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
             {stats.dead_count}
           </div>
-        </div>
+        </button>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setStatusFilter(statusFilter === 'songzhong' ? 'all' : 'songzhong')}
+          className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
+            statusFilter === 'songzhong'
+              ? 'border-amber-500/80 ring-1 ring-amber-500/20 bg-amber-50/20 dark:bg-amber-950/20'
+              : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+          }`}
+          title="点击筛选判定送中的节点"
+        >
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
             <span>判定送中</span>
             <ShieldAlert size={13} className="text-amber-500" />
@@ -267,17 +345,26 @@ export const SubNodesManager: React.FC = () => {
           <div className="text-xl font-bold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
             {stats.songzhong_count}
           </div>
-        </div>
+        </button>
 
-        <div className="col-span-2 sm:col-span-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setSortBy((prev) => (prev === 'latency_asc' ? 'latency_desc' : 'latency_asc'))}
+          className={`col-span-2 sm:col-span-1 text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
+            sortBy.startsWith('latency')
+              ? 'border-sky-500/80 ring-1 ring-sky-500/20 bg-sky-50/20 dark:bg-sky-950/20'
+              : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+          }`}
+          title="点击按延迟升序/降序排列节点"
+        >
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
-            <span>平均延迟</span>
+            <span>平均延迟 {sortBy === 'latency_asc' ? '↑' : sortBy === 'latency_desc' ? '↓' : ''}</span>
             <Activity size={13} className="text-slate-500 dark:text-slate-400" />
           </div>
           <div className="text-xl font-bold text-slate-900 dark:text-white mt-1 tabular-nums">
             {stats.avg_latency > 0 ? `${Math.round(stats.avg_latency)} ms` : '—'}
           </div>
-        </div>
+        </button>
       </div>
 
       {/* 操作与筛选栏 */}
@@ -387,6 +474,19 @@ export const SubNodesManager: React.FC = () => {
             <option value="normal">仅正常非送中</option>
           </select>
 
+          {/* 清除筛选快捷按钮 */}
+          {isFiltered && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="px-2 py-0.5 text-2xs rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 font-medium transition cursor-pointer flex items-center gap-1 shadow-2xs"
+              title="重置所有搜索与筛选条件"
+            >
+              <X size={11} />
+              <span>重置筛选</span>
+            </button>
+          )}
+
           {/* 排序方式 */}
           <div className="ml-auto flex items-center gap-1.5">
             <span className="text-xs text-slate-500 dark:text-slate-400">排序:</span>
@@ -433,18 +533,29 @@ export const SubNodesManager: React.FC = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs table-fixed min-w-[760px]">
+            <table className="w-full text-left border-collapse text-xs table-fixed min-w-[880px]">
+              <colgroup>
+                <col className="w-[25%]" />
+                <col className="w-[8%]" />
+                <col className="w-[11%]" />
+                <col className="w-[24%]" />
+                <col className="w-[6%]" />
+                <col className="w-[8%]" />
+                <col className="w-[6%]" />
+                <col className="w-[7%]" />
+                <col className="w-[5%]" />
+              </colgroup>
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-950/50 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                  <th className="py-2.5 px-3 whitespace-nowrap min-w-[160px]">节点</th>
-                  <th className="py-2.5 px-1 text-center whitespace-nowrap w-[72px]">协议</th>
-                  <th className="py-2.5 px-2 whitespace-nowrap w-[90px]">来源</th>
-                  <th className="py-2.5 px-2 whitespace-nowrap w-[140px]">地址</th>
-                  <th className="py-2.5 px-1 text-center whitespace-nowrap w-[52px]">状态</th>
-                  <th className="py-2.5 px-1.5 text-right whitespace-nowrap w-[68px]">延迟</th>
-                  <th className="py-2.5 px-1 text-center whitespace-nowrap w-[60px]">权重</th>
-                  <th className="py-2.5 px-1 text-center whitespace-nowrap w-[64px]">送中</th>
-                  <th className="py-2.5 px-1 text-center whitespace-nowrap w-[44px]">操作</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap">节点</th>
+                  <th className="py-2.5 px-1 text-center whitespace-nowrap">协议</th>
+                  <th className="py-2.5 px-2 whitespace-nowrap">来源</th>
+                  <th className="py-2.5 px-2 whitespace-nowrap">地址</th>
+                  <th className="py-2.5 px-1 text-center whitespace-nowrap">状态</th>
+                  <th className="py-2.5 px-1.5 text-right whitespace-nowrap">延迟</th>
+                  <th className="py-2.5 px-1 text-center whitespace-nowrap">权重</th>
+                  <th className="py-2.5 px-1 text-center whitespace-nowrap">送中</th>
+                  <th className="py-2.5 px-1 text-center whitespace-nowrap">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
@@ -473,32 +584,38 @@ export const SubNodesManager: React.FC = () => {
 
                       {/* 协议 */}
                       <td className="py-2 px-1 text-center whitespace-nowrap overflow-hidden">
-                        <span
-                          title={n.protocol}
-                          className={`inline-block px-1.5 py-0.5 rounded-sm text-2xs font-mono font-semibold uppercase border whitespace-nowrap ${protoBadgeStyle()}`}
+                        <button
+                          type="button"
+                          onClick={() => setProtoFilter(n.protocol.toLowerCase())}
+                          title={`点击快速筛选 ${n.protocol.toUpperCase()} 协议`}
+                          className={`inline-block px-1.5 py-0.5 rounded-sm text-2xs font-mono font-semibold uppercase border whitespace-nowrap hover:border-sky-500 hover:text-sky-600 dark:hover:text-sky-400 transition cursor-pointer ${protoBadgeStyle()}`}
                         >
                           {formatProtoBadge(n.protocol)}
-                        </span>
+                        </button>
                       </td>
 
                       {/* 来源 */}
                       <td className="py-2 px-2 whitespace-nowrap overflow-hidden">
-                        <span
-                          className="text-xs text-slate-600 dark:text-slate-400 truncate block font-sans"
-                          title={n.source_name || '订阅源'}
+                        <button
+                          type="button"
+                          onClick={() => n.source_id && setSourceFilter(n.source_id)}
+                          className="text-xs text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 truncate block font-sans text-left transition cursor-pointer hover:underline underline-offset-2"
+                          title={n.source_name ? `点击快速筛选来源: ${n.source_name}` : '订阅源'}
                         >
                           {n.source_name || '订阅源'}
-                        </span>
+                        </button>
                       </td>
 
-                      {/* 地址与端口 */}
+                      {/* 地址与端口（支持点击复制） */}
                       <td className="py-2 px-2 whitespace-nowrap overflow-hidden">
-                        <div
-                          className="font-mono text-slate-700 dark:text-slate-300 text-xs truncate block"
-                          title={`${n.host}:${n.port}`}
+                        <button
+                          type="button"
+                          onClick={() => handleCopyHost(n.host, n.port, nodeKey)}
+                          className="font-mono text-slate-700 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 text-xs truncate block max-w-full text-left transition cursor-pointer group"
+                          title={`点击快速复制 ${n.host}:${n.port}`}
                         >
-                          {n.host}:{n.port}
-                        </div>
+                          <span className="group-hover:underline underline-offset-2">{n.host}:{n.port}</span>
+                        </button>
                       </td>
 
                       {/* 存活状态 */}

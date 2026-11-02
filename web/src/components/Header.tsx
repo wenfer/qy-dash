@@ -1,13 +1,16 @@
 import React from 'react';
-import { Settings, Plus, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Sun, Moon } from 'lucide-react';
+import { Settings, Plus, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Sun, Moon, Server } from 'lucide-react';
 import { APP_VERSION } from '../utils/version';
 import { Theme } from '../utils/theme';
 
+export type NavPage = 'servers' | 'subscriptions';
+
 interface HeaderProps {
+  currentPage: NavPage;
+  onNavigatePage: (page: NavPage) => void;
   onAddServer: () => void;
   onOpenCloudflare: () => void;
   onOpenPortCheck?: () => void;
-  onOpenSubscription?: () => void;
   viewMode: 'grid' | 'table';
   onToggleViewMode: (mode: 'grid' | 'table') => void;
   wsConnected: boolean;
@@ -18,10 +21,11 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({
+  currentPage,
+  onNavigatePage,
   onAddServer,
   onOpenCloudflare,
   onOpenPortCheck,
-  onOpenSubscription,
   viewMode,
   onToggleViewMode,
   wsConnected,
@@ -34,24 +38,54 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-40 transition-colors shadow-[0_1px_3px_0_rgba(15,23,42,0.05)]">
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-3 flex flex-wrap items-center justify-between gap-3">
         {/* Brand Title & Real-time Stream Status */}
-        <div className="flex items-center space-x-2.5">
-          <Activity size={20} className="text-sky-600 dark:text-sky-400 shrink-0" />
-          <div>
-            <div className="flex items-center space-x-2">
-              <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight font-sans">QY-XRAY</h1>
-              <span className="text-2xs font-mono px-1.5 py-0.5 rounded-sm font-semibold bg-slate-100 dark:bg-slate-800/90 text-sky-700 dark:text-sky-400 border border-slate-300/80 dark:border-slate-700/80" title={`控制台版本: v${APP_VERSION}`}>
-                v{APP_VERSION}
-              </span>
-            </div>
-            <div className="text-xs text-slate-600 dark:text-slate-400 flex items-center space-x-1.5">
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  wsConnected ? 'bg-emerald-500' : 'bg-amber-400'
-                }`}
-              />
-              <span className="font-medium text-slate-700 dark:text-slate-300">{wsConnected ? '实时监控已连接' : '正在重新连接...'}</span>
+        <div className="flex items-center space-x-3 sm:space-x-4">
+          <div className="flex items-center space-x-2.5">
+            <Activity size={20} className="text-sky-600 dark:text-sky-400 shrink-0" />
+            <div>
+              <div className="flex items-center space-x-2">
+                <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight font-sans">QY-XRAY</h1>
+                <span className="text-2xs font-mono px-1.5 py-0.5 rounded-sm font-semibold bg-slate-100 dark:bg-slate-800/90 text-sky-700 dark:text-sky-400 border border-slate-300/80 dark:border-slate-700/80" title={`控制台版本: v${APP_VERSION}`}>
+                  v{APP_VERSION}
+                </span>
+              </div>
+              <div className="text-xs text-slate-600 dark:text-slate-400 flex items-center space-x-1.5">
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    wsConnected ? 'bg-emerald-500' : 'bg-amber-400'
+                  }`}
+                />
+                <span className="font-medium text-slate-700 dark:text-slate-300">{wsConnected ? '实时监控已连接' : '正在重新连接...'}</span>
+              </div>
             </div>
           </div>
+
+          <div className="h-6 w-[1px] bg-slate-200 dark:bg-slate-800 hidden sm:block mx-1" />
+
+          {/* Navigation Tabs: 主机监控 & 订阅转换 */}
+          <nav className="flex items-center space-x-1 bg-slate-100 dark:bg-slate-950/60 p-1 rounded-lg border border-slate-300/80 dark:border-slate-800">
+            <button
+              onClick={() => onNavigatePage('servers')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center space-x-1.5 cursor-pointer ${
+                currentPage === 'servers'
+                  ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-400 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              <Server size={14} />
+              <span>主机监控</span>
+            </button>
+            <button
+              onClick={() => onNavigatePage('subscriptions')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center space-x-1.5 cursor-pointer ${
+                currentPage === 'subscriptions'
+                  ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-400 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              <Share2 size={14} />
+              <span>订阅转换</span>
+            </button>
+          </nav>
         </div>
 
         {/* Global Action Controls */}
@@ -70,33 +104,35 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </button>
 
-          {/* Grid / Table View Switcher */}
-          <div className="flex items-center bg-slate-200/90 dark:bg-slate-950/60 p-0.5 rounded-lg border border-slate-300/90 dark:border-slate-800">
-            <button
-              onClick={() => onToggleViewMode('grid')}
-              className={`p-1.5 rounded-md text-xs transition cursor-pointer ${
-                viewMode === 'grid'
-                  ? 'bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-400 shadow-xs font-semibold'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white'
-              }`}
-              title="卡片网格视图"
-              aria-pressed={viewMode === 'grid'}
-            >
-              <LayoutGrid size={15} />
-            </button>
-            <button
-              onClick={() => onToggleViewMode('table')}
-              className={`p-1.5 rounded-md text-xs transition cursor-pointer ${
-                viewMode === 'table'
-                  ? 'bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-400 shadow-xs font-semibold'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white'
-              }`}
-              title="紧凑表格视图"
-              aria-pressed={viewMode === 'table'}
-            >
-              <List size={15} />
-            </button>
-          </div>
+          {/* Grid / Table View Switcher (Only on Servers page) */}
+          {currentPage === 'servers' && (
+            <div className="flex items-center bg-slate-200/90 dark:bg-slate-950/60 p-0.5 rounded-lg border border-slate-300/90 dark:border-slate-800">
+              <button
+                onClick={() => onToggleViewMode('grid')}
+                className={`p-1.5 rounded-md text-xs transition cursor-pointer ${
+                  viewMode === 'grid'
+                    ? 'bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-400 shadow-xs font-semibold'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white'
+                }`}
+                title="卡片网格视图"
+                aria-pressed={viewMode === 'grid'}
+              >
+                <LayoutGrid size={15} />
+              </button>
+              <button
+                onClick={() => onToggleViewMode('table')}
+                className={`p-1.5 rounded-md text-xs transition cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-400 shadow-xs font-semibold'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white'
+                }`}
+                title="紧凑表格视图"
+                aria-pressed={viewMode === 'table'}
+              >
+                <List size={15} />
+              </button>
+            </div>
+          )}
 
           {/* IP Port Connectivity Tool */}
           {onOpenPortCheck && (
@@ -110,18 +146,6 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          {/* Subscription Conversion */}
-          {onOpenSubscription && (
-            <button
-              onClick={onOpenSubscription}
-              className="hidden sm:flex px-3 py-1.5 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-750 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition items-center space-x-1.5 cursor-pointer"
-              title="订阅转换：合并多来源节点生成订阅链接"
-            >
-              <Share2 size={14} className="text-sky-600 dark:text-sky-400" />
-              <span className="hidden sm:inline font-semibold">订阅转换</span>
-            </button>
-          )}
-
           {/* Cloudflare Integration */}
           <button
             onClick={onOpenCloudflare}
@@ -132,16 +156,18 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="hidden sm:inline font-semibold">Cloudflare DNS</span>
           </button>
 
-          {/* Add VPS Node */}
-          <button
-            onClick={onAddServer}
-            className="px-3 sm:px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 text-xs font-semibold text-white transition flex items-center space-x-1.5 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
-            title="添加主机"
-            aria-label="添加主机"
-          >
-            <Plus size={14} />
-            <span className="hidden sm:inline">添加主机</span>
-          </button>
+          {/* Add VPS Node (Only on Servers page) */}
+          {currentPage === 'servers' && (
+            <button
+              onClick={onAddServer}
+              className="px-3 sm:px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 text-xs font-semibold text-white transition flex items-center space-x-1.5 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+              title="添加主机"
+              aria-label="添加主机"
+            >
+              <Plus size={14} />
+              <span className="hidden sm:inline">添加主机</span>
+            </button>
+          )}
 
           {/* User Profile & Logout */}
           <div className="h-5 w-[1px] bg-slate-300/80 dark:bg-slate-800 mx-1 hidden sm:block" />

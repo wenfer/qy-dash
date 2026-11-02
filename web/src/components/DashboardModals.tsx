@@ -11,7 +11,6 @@ import { XrayConfigModal } from './XrayConfigModal';
 import { IPQualityModal } from './IPQualityModal';
 import { RouteTestModal } from './RouteTestModal';
 import { PortCheckModal } from './PortCheckModal';
-import { SubscriptionModal } from './SubscriptionModal';
 import { XrayProbeModal } from './XrayProbeModal';
 import { ServerDrawer } from './ServerDrawer';
 import { ServerLogModal } from './ServerLogModal';
@@ -138,14 +137,6 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         isOpen={modals.portCheckModalOpen}
         onClose={modals.closePortCheckModal}
         serverItem={modals.portCheckItem}
-      />
-
-      {/* Unified Subscription Management */}
-      <SubscriptionModal
-        isOpen={modals.subscriptionModalOpen}
-        initialTab={modals.subscriptionInitialTab}
-        onClose={modals.closeSubscriptionModal}
-        servers={servers}
       />
 
       {/* Realtime Xray Inbound Probe */}

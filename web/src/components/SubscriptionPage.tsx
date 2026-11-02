@@ -13,7 +13,6 @@ import {
   Server,
   Share2,
   Trash2,
-  X,
 } from 'lucide-react';
 import {
   deleteSubProfile,
@@ -25,7 +24,6 @@ import {
   previewSubOutput,
   previewSubSource,
 } from '../utils/api';
-import { useModalBackdrop } from '../hooks/useModalBackdrop';
 import type {
   ConversionRule,
   SubOutputPreview,
@@ -45,17 +43,23 @@ import { SubPreviewModal } from './SubPreviewModal';
 import { SubImportExportModal } from './SubImportExportModal';
 import { SubNodesManager } from './SubNodesManager';
 
-interface SubscriptionModalProps {
-  isOpen: boolean;
-  onClose: () => void;
+interface SubscriptionPageProps {
   servers?: ServerWithStats[];
-  initialTab?: Tab;
+  initialTab?: SubTab;
+  onTabChange?: (tab: SubTab) => void;
 }
 
-type Tab = 'nodes' | 'sources' | 'rules' | 'profiles' | 'outputs';
+export type SubTab = 'nodes' | 'sources' | 'rules' | 'profiles' | 'outputs';
 
-export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, onClose, servers, initialTab }) => {
-  const [activeTab, setActiveTab] = useState<Tab>(initialTab || 'nodes');
+export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
+  servers,
+  initialTab = 'nodes',
+  onTabChange,
+}) => {
+  const [activeTab, setActiveTab] = useState<SubTab>(initialTab);
+  const [nodeTotalCount, setNodeTotalCount] = useState<number>(0);
+  const [selectedSourceFilter, setSelectedSourceFilter] = useState<string>('all');
+  const [nodesRefreshTrigger, setNodesRefreshTrigger] = useState<number>(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -63,6 +67,13 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
   const [rules, setRules] = useState<ConversionRule[]>([]);
   const [outputs, setOutputs] = useState<SubscriptionOutput[]>([]);
   const [profiles, setProfiles] = useState<SubProfile[]>([]);
+
+  // 同步外部 initialTab 变更（如浏览器前进/后退）
+  useEffect(() => {
+    if (initialTab && initialTab !== activeTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
 
   const [sourceFormOpen, setSourceFormOpen] = useState(false);
   const [editingSource, setEditingSource] = useState<SubscriptionSource | null>(null);
@@ -88,6 +99,23 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
   const [importExportOpen, setImportExportOpen] = useState(false);
   const [importExportTab, setImportExportTab] = useState<'import' | 'export'>('import');
   const [exportedId, setExportedId] = useState<string | null>(null);
+
+  const handleTabSwitch = (tab: SubTab) => {
+    setActiveTab(tab);
+    if (onTabChange) {
+      onTabChange(tab);
+    }
+  };
+
+  const handleGlobalRefresh = () => {
+    loadData();
+    setNodesRefreshTrigger((prev) => prev + 1);
+  };
+
+  const handleViewSourceNodes = (sourceId: string) => {
+    setSelectedSourceFilter(sourceId);
+    handleTabSwitch('nodes');
+  };
 
   const handleExportSingleRule = async (rule: ConversionRule) => {
     try {
@@ -127,9 +155,6 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
         getSubOutputs(),
         getSubProfiles(),
       ]);
-      // 三层防护：接口可能返回 null（后端空列表序列化问题），
-      // 也可能返回 undefined（异常响应）。任一为 null 时后续遍历会崩，
-      // 且崩在渲染阶段——整个弹窗白屏，连错误提示都看不到。
       setSources(Array.isArray(s) ? s : []);
       setRules(Array.isArray(r) ? r : []);
       setOutputs(Array.isArray(o) ? o : []);
@@ -142,29 +167,22 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
   }, []);
 
   useEffect(() => {
-    if (isOpen) {
-      if (initialTab) {
-        setActiveTab(initialTab);
-      }
-      loadData();
-    } else {
-      // 关闭时清理子表单状态
-      setSourceFormOpen(false);
-      setEditingSource(null);
-      setRuleFormOpen(false);
-      setEditingRule(null);
-      setOutputFormOpen(false);
-      setEditingOutput(null);
-      setProfileFormOpen(false);
-      setEditingProfile(null);
-      setPreviewState(null);
-      setError('');
+    loadData();
+  }, [loadData]);
+
+  const handleRuleDelete = async (rule: ConversionRule) => {
+    if (!window.confirm(`确定删除规则「${rule.name}」？此操作不可逆。`)) return;
+    setDeletingRuleId(rule.id);
+    setError('');
+    try {
+      await deleteSubRule(rule.id);
+      await loadData();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '删除规则失败');
+    } finally {
+      setDeletingRuleId(null);
     }
-  }, [isOpen, loadData]);
-
-  const backdropProps = useModalBackdrop(onClose);
-
-  if (!isOpen) return null;
+  };
 
   const handleSourcePreview = async (source: SubscriptionSource) => {
     setPreviewState({ title: `预览订阅源 · ${source.name}`, loading: true, source: null });
@@ -185,21 +203,6 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
           error: e instanceof Error ? e.message : '预览失败',
         },
       });
-    }
-  };
-
-  const handleRuleDelete = async (rule: ConversionRule) => {
-    if (!window.confirm(`确定删除转换规则「${rule.name}」？引用它的输出订阅将不再套用该规则。`))
-      return;
-    setDeletingRuleId(rule.id);
-    setError('');
-    try {
-      await deleteSubRule(rule.id);
-      await loadData();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : '删除规则失败');
-    } finally {
-      setDeletingRuleId(null);
     }
   };
 
@@ -226,139 +229,264 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
   };
 
   return (
-    <>
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80 animate-in fade-in duration-150"
-        {...backdropProps}
-      >
-        <div className={`bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg ${activeTab === 'nodes' ? 'max-w-6xl xl:max-w-7xl' : 'max-w-3xl'} w-full max-h-[92vh] flex flex-col overflow-hidden shadow-lg transition-[max-width] duration-150`}>
-          {/* 头部 */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90">
-            <div className="flex items-center space-x-3">
-              <Share2 size={20} className="text-sky-500 dark:text-sky-400 shrink-0" />
-              <div>
-                <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">订阅转换</h3>
-              </div>
+    <div className="space-y-3.5 animate-in fade-in duration-150">
+      {/* 顶部标题与操作卡片 */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 sm:p-5 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center space-x-3">
+            <div className="p-2.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 border border-sky-200/60 dark:border-sky-800/60 text-sky-600 dark:text-sky-400 shrink-0">
+              <Share2 size={22} />
             </div>
-            <div className="flex items-center gap-1.5">
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+                  订阅转换与节点管理
+                </h2>
+                <span className="text-2xs font-semibold px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/80">
+                  SubConverter v2
+                </span>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                汇聚多源机场与自建主机，自定义路由分流与策略组，生成 Clash / Sing-box / V2Ray 客户端订阅
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              onClick={() => {
+                setImportExportTab('import');
+                setImportExportOpen(true);
+              }}
+              title="导入与导出规则配置"
+              className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+            >
+              <ArrowDownUp size={13} />
+              <span>导入 / 导出</span>
+            </button>
+            <button
+              onClick={handleGlobalRefresh}
+              title="刷新全部订阅配置与节点"
+              className="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition cursor-pointer shadow-xs"
+            >
+              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+            </button>
+
+            {/* 根据当前 Tab 显示快捷新建按纽 */}
+            {activeTab === 'sources' && (
               <button
                 onClick={() => {
-                  setImportExportTab('import');
-                  setImportExportOpen(true);
+                  setEditingSource(null);
+                  setSourceFormOpen(true);
                 }}
-                title="导入与导出规则"
-                className="px-2.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5 text-xs cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
               >
-                <ArrowDownUp size={14} />
-                <span className="hidden sm:inline font-medium">导入/导出</span>
+                <Plus size={13} />
+                <span>添加订阅源</span>
               </button>
-              <button
-                onClick={loadData}
-                title="刷新列表"
-                className="p-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-              >
-                <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-              </button>
-              <button
-                onClick={onClose}
-                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-          </div>
+            )}
 
-          {/* Tab 栏 */}
-          <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-950/40 px-6 pt-2">
-            <button
-              onClick={() => setActiveTab('sources')}
-              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
+            {activeTab === 'rules' && (
+              <button
+                onClick={() => {
+                  setEditingRule(null);
+                  setRuleFormOpen(true);
+                }}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+              >
+                <Plus size={13} />
+                <span>新增转换规则</span>
+              </button>
+            )}
+
+            {activeTab === 'profiles' && (
+              <button
+                onClick={() => {
+                  setEditingProfile(null);
+                  setProfileFormOpen(true);
+                }}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+              >
+                <Plus size={13} />
+                <span>新建分流规则</span>
+              </button>
+            )}
+
+            {activeTab === 'outputs' && (
+              <button
+                onClick={() => {
+                  setEditingOutput(null);
+                  setOutputFormOpen(true);
+                }}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+              >
+                <Plus size={13} />
+                <span>新建输出订阅</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Tab 导航栏 */}
+        <div className="flex items-center space-x-1 mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 overflow-x-auto">
+          <button
+            onClick={() => handleTabSwitch('nodes')}
+            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
+              activeTab === 'nodes'
+                ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/80 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+            }`}
+          >
+            <Radio size={13} />
+            <span>节点管理</span>
+            {nodeTotalCount > 0 && (
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-2xs tabular-nums font-normal ${
+                  activeTab === 'nodes'
+                    ? 'bg-sky-200/60 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {nodeTotalCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => handleTabSwitch('sources')}
+            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
+              activeTab === 'sources'
+                ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/80 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+            }`}
+          >
+            <Server size={13} />
+            <span>订阅源</span>
+            <span
+              className={`px-1.5 py-0.2 rounded-full text-2xs tabular-nums font-normal ${
                 activeTab === 'sources'
-                  ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
-                  : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                  ? 'bg-sky-200/60 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
               }`}
             >
-              <Server size={13} />
-              <span>订阅源 ({sources.length})</span>
-            </button>
-            <button
-              onClick={() => setActiveTab('nodes')}
-              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
-                activeTab === 'nodes'
-                  ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
-                  : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
-            >
-              <Radio size={13} />
-              <span>节点管理</span>
-            </button>
-            <button
-              onClick={() => setActiveTab('rules')}
-              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
+              {sources.length}
+            </span>
+          </button>
+
+          <button
+            onClick={() => handleTabSwitch('rules')}
+            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
+              activeTab === 'rules'
+                ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/80 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+            }`}
+          >
+            <Filter size={13} />
+            <span>转换规则</span>
+            <span
+              className={`px-1.5 py-0.2 rounded-full text-2xs tabular-nums font-normal ${
                 activeTab === 'rules'
-                  ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
-                  : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                  ? 'bg-sky-200/60 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
               }`}
             >
-              <Filter size={13} />
-              <span>转换规则 ({rules.length})</span>
-            </button>
-            <button
-              onClick={() => setActiveTab('profiles')}
-              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
+              {rules.length}
+            </span>
+          </button>
+
+          <button
+            onClick={() => handleTabSwitch('profiles')}
+            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
+              activeTab === 'profiles'
+                ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/80 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+            }`}
+          >
+            <Layers size={13} />
+            <span>分流规则</span>
+            <span
+              className={`px-1.5 py-0.2 rounded-full text-2xs tabular-nums font-normal ${
                 activeTab === 'profiles'
-                  ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
-                  : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                  ? 'bg-sky-200/60 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
               }`}
             >
-              <Layers size={13} />
-              <span>分流规则 ({profiles.length})</span>
-            </button>
-            <button
-              onClick={() => setActiveTab('outputs')}
-              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
+              {profiles.length}
+            </span>
+          </button>
+
+          <button
+            onClick={() => handleTabSwitch('outputs')}
+            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
+              activeTab === 'outputs'
+                ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/80 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+            }`}
+          >
+            <Share2 size={13} />
+            <span>输出订阅</span>
+            <span
+              className={`px-1.5 py-0.2 rounded-full text-2xs tabular-nums font-normal ${
                 activeTab === 'outputs'
-                  ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
-                  : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                  ? 'bg-sky-200/60 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
               }`}
             >
-              <Share2 size={13} />
-              <span>输出订阅 ({outputs.length})</span>
-            </button>
+              {outputs.length}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* 错误提示 */}
+      {error && (
+        <div className="flex items-start gap-2 text-xs text-rose-600 dark:text-rose-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 font-medium">
+          <AlertCircle size={14} className="mt-0.5 shrink-0 text-rose-500" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* 主体内容 */}
+      <div>
+        {loading &&
+        sources.length === 0 &&
+        outputs.length === 0 &&
+        rules.length === 0 &&
+        profiles.length === 0 ? (
+          <div className="flex items-center justify-center gap-2 py-20 text-slate-500 dark:text-slate-400 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+            <Loader2 size={18} className="animate-spin text-sky-500" />
+            <span>加载订阅数据中...</span>
           </div>
-
-          {/* 主体 */}
-          <div className="p-4 sm:p-6 overflow-y-auto space-y-3 flex-1 bg-slate-50 dark:bg-slate-950/30">
-            {error && (
-              <div className="flex items-start gap-1.5 text-xs text-rose-600 dark:text-rose-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 font-medium">
-                <AlertCircle size={13} className="mt-0.5 shrink-0 text-rose-500" />
-                <span>{error}</span>
-              </div>
+        ) : (
+          <>
+            {/* 1. 全部节点管理 */}
+            {activeTab === 'nodes' && (
+              <SubNodesManager
+                initialSourceFilter={selectedSourceFilter}
+                refreshTrigger={nodesRefreshTrigger}
+                onNodesLoaded={setNodeTotalCount}
+              />
             )}
 
-            {loading &&
-            sources.length === 0 &&
-            outputs.length === 0 &&
-            rules.length === 0 &&
-            profiles.length === 0 && (
-              <div className="flex items-center justify-center gap-2 py-10 text-slate-500 dark:text-slate-400 text-xs">
-                <Loader2 size={16} className="animate-spin text-sky-500" />
-                加载中...
-              </div>
-            )}
-
-            {/* --- 全部节点管理 --- */}
-            {activeTab === 'nodes' && <SubNodesManager />}
-
-            {/* --- 订阅源 --- */}
+            {/* 2. 订阅源列表 */}
             {activeTab === 'sources' && (
-              <>
+              <div className="space-y-3">
                 {sources.length === 0 && !loading && (
-                  <div className="text-center py-10 space-y-3">
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                  <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg space-y-3">
+                    <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto">
                       还没有订阅源。添加机场订阅链接后，可在「转换规则」中勾选「并入本系统自建节点」，
                       让自建节点一起进入输出订阅。
                     </p>
+                    <button
+                      onClick={() => {
+                        setEditingSource(null);
+                        setSourceFormOpen(true);
+                      }}
+                      className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                    >
+                      <Plus size={13} />
+                      <span>立即添加订阅源</span>
+                    </button>
                   </div>
                 )}
                 {sources.map((source) => (
@@ -371,19 +499,30 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                     }}
                     onChanged={loadData}
                     onPreview={handleSourcePreview}
+                    onViewNodes={handleViewSourceNodes}
                   />
                 ))}
-              </>
+              </div>
             )}
 
-            {/* --- 转换规则 --- */}
+            {/* 3. 转换规则列表 */}
             {activeTab === 'rules' && (
-              <>
+              <div className="space-y-3">
                 {rules.length === 0 && !loading && (
-                  <div className="text-center py-10">
+                  <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg space-y-3">
                     <p className="text-xs text-slate-600 dark:text-slate-400">
                       还没有转换规则。不配置规则时只做合并与前缀剔除。
                     </p>
+                    <button
+                      onClick={() => {
+                        setEditingRule(null);
+                        setRuleFormOpen(true);
+                      }}
+                      className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                    >
+                      <Plus size={13} />
+                      <span>新建转换规则</span>
+                    </button>
                   </div>
                 )}
                 {rules.map((rule) => (
@@ -412,18 +551,30 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                         <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">{rule.description}</p>
                       )}
                       <div className="flex flex-wrap gap-1.5 mt-2 text-2xs text-slate-600 dark:text-slate-400">
-                        {rule.protocols && <span>协议: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.protocols}</span></span>}
+                        {rule.protocols && (
+                          <span>
+                            协议: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.protocols}</span>
+                          </span>
+                        )}
                         {rule.include_keywords && (
-                          <span>包含: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.include_keywords}</span></span>
+                          <span>
+                            包含: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.include_keywords}</span>
+                          </span>
                         )}
                         {rule.exclude_keywords && (
-                          <span>排除: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.exclude_keywords}</span></span>
+                          <span>
+                            排除: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.exclude_keywords}</span>
+                          </span>
                         )}
                         {rule.rename_template && (
-                          <span>模板: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.rename_template}</span></span>
+                          <span>
+                            模板: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.rename_template}</span>
+                          </span>
                         )}
                         {rule.max_nodes > 0 && (
-                          <span>上限: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.max_nodes}</span></span>
+                          <span>
+                            上限: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.max_nodes}</span>
+                          </span>
                         )}
                       </div>
                     </div>
@@ -433,7 +584,11 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                         title="复制该规则 JSON"
                         className="text-xs px-2 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer flex items-center gap-1 font-medium"
                       >
-                        {exportedId === rule.id ? <Check size={11} className="text-emerald-500 dark:text-emerald-400" /> : <Download size={11} />}
+                        {exportedId === rule.id ? (
+                          <Check size={11} className="text-emerald-500 dark:text-emerald-400" />
+                        ) : (
+                          <Download size={11} />
+                        )}
                         <span>{exportedId === rule.id ? '已复制' : '导出'}</span>
                       </button>
                       <button
@@ -460,21 +615,31 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                     </div>
                   </div>
                 ))}
-              </>
+              </div>
             )}
 
-            {/* --- 分流规则 --- */}
+            {/* 4. 分流规则列表 */}
             {activeTab === 'profiles' && (
-              <>
+              <div className="space-y-3">
                 {profiles.length === 0 && !loading && (
-                  <div className="text-center py-10 space-y-2">
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                  <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg space-y-3">
+                    <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto">
                       还没有分流规则。不配置时使用内置默认规则：一个手动主组 + 一个自动测速组 +
                       一条 MATCH 兜底规则。
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-500">
                       需要自定义策略组（如「香港专线」「广告拦截」）或路由分流时再新建。
                     </p>
+                    <button
+                      onClick={() => {
+                        setEditingProfile(null);
+                        setProfileFormOpen(true);
+                      }}
+                      className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                    >
+                      <Plus size={13} />
+                      <span>新建分流规则</span>
+                    </button>
                   </div>
                 )}
                 {profiles.map((profile) => (
@@ -504,7 +669,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                       )}
                       {profile.groups && profile.groups.length > 0 && (
                         <div className="flex flex-wrap gap-1.5 mt-2 text-2xs">
-                          {profile.groups.slice(0, 6).map((g, i) => (
+                          {profile.groups.slice(0, 8).map((g, i) => (
                             <span
                               key={i}
                               className="inline-flex items-center gap-1 font-mono text-slate-800 dark:text-slate-200 font-medium bg-slate-100 dark:bg-slate-800/70 px-1.5 py-0.5 rounded-sm border border-slate-200 dark:border-slate-700 text-2xs shadow-xs"
@@ -515,9 +680,9 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                               </span>
                             </span>
                           ))}
-                          {profile.groups.length > 6 && (
+                          {profile.groups.length > 8 && (
                             <span className="text-slate-500 dark:text-slate-400 font-medium text-2xs self-center">
-                              +{profile.groups.length - 6}
+                              +{profile.groups.length - 8}
                             </span>
                           )}
                         </div>
@@ -529,7 +694,11 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                         title="复制该分流规则 JSON"
                         className="text-xs px-2 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer flex items-center gap-1 font-medium"
                       >
-                        {exportedId === profile.id ? <Check size={11} className="text-emerald-500 dark:text-emerald-400" /> : <Download size={11} />}
+                        {exportedId === profile.id ? (
+                          <Check size={11} className="text-emerald-500 dark:text-emerald-400" />
+                        ) : (
+                          <Download size={11} />
+                        )}
                         <span>{exportedId === profile.id ? '已复制' : '导出'}</span>
                       </button>
                       <button
@@ -573,17 +742,27 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                     </div>
                   </div>
                 ))}
-              </>
+              </div>
             )}
 
-            {/* --- 输出订阅 --- */}
+            {/* 5. 输出订阅列表 */}
             {activeTab === 'outputs' && (
-              <>
+              <div className="space-y-3">
                 {outputs.length === 0 && !loading && (
-                  <div className="text-center py-10">
+                  <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg space-y-3">
                     <p className="text-xs text-slate-600 dark:text-slate-400">
-                      还没有输出订阅。选择源与规则后即可生成一条订阅链接。
+                      还没有输出订阅。选择源与规则后即可生成一条可直接导入客户端的订阅链接。
                     </p>
+                    <button
+                      onClick={() => {
+                        setEditingOutput(null);
+                        setOutputFormOpen(true);
+                      }}
+                      className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                    >
+                      <Plus size={13} />
+                      <span>新建输出订阅</span>
+                    </button>
                   </div>
                 )}
                 {outputs.map((output) => (
@@ -600,82 +779,19 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
                     onPreview={handleOutputPreview}
                   />
                 ))}
-              </>
+              </div>
             )}
-          </div>
-
-          {/* 底部操作栏 */}
-          <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 flex items-center justify-between">
-            <p className="text-xs text-slate-600 dark:text-slate-400">
-              订阅链接含凭据，请勿公开分享；发现泄漏可重置 Token
-            </p>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={onClose}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
-              >
-                关闭
-              </button>
-              {activeTab === 'sources' && (
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      setEditingSource(null);
-                      setSourceFormOpen(true);
-                    }}
-                    className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-500 hover:bg-sky-600 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-                  >
-                    <Plus size={12} />
-                    <span>添加订阅源</span>
-                  </button>
-                </div>
-              )}
-              {activeTab === 'rules' && (
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      setEditingRule(null);
-                      setRuleFormOpen(true);
-                    }}
-                    className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-500 hover:bg-sky-600 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-                  >
-                    <Plus size={12} />
-                    <span>新增规则</span>
-                  </button>
-                </div>
-              )}
-              {activeTab === 'profiles' && (
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      setEditingProfile(null);
-                      setProfileFormOpen(true);
-                    }}
-                    className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-500 hover:bg-sky-600 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-                  >
-                    <Plus size={12} />
-                    <span>新建分流规则</span>
-                  </button>
-                </div>
-              )}
-              {activeTab === 'outputs' && (
-                <button
-                  onClick={() => {
-                    setEditingOutput(null);
-                    setOutputFormOpen(true);
-                  }}
-                  className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-500 hover:bg-sky-600 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-                >
-                  <Plus size={12} />
-                  <span>新建订阅</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
+          </>
+        )}
       </div>
 
-      {/* 子表单与预览 */}
+      {/* 底部安全提示 */}
+      <div className="py-2 px-1 text-2xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/60 dark:border-slate-800/60">
+        <span>* 订阅链接包含专属访问 Token 鉴权凭据，请妥善保管；若发现泄露可随时在对应卡片中一键重置 Token。</span>
+        <span className="font-mono text-slate-400 dark:text-slate-500">SubConverter v2 Engine</span>
+      </div>
+
+      {/* 模态表单与预览子弹窗（轻量挂载） */}
       {sourceFormOpen && (
         <SubSourceForm
           source={editingSource}
@@ -748,6 +864,6 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({ isOpen, on
           initialTab={importExportTab}
         />
       )}
-    </>
+    </div>
   );
 };

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertCircle, Check, Copy, Database, Edit3, Eye, EyeOff, Globe, Loader2, RotateCw, Trash2 } from 'lucide-react';
+import { AlertCircle, Check, Copy, Database, Edit3, ExternalLink, Eye, EyeOff, Globe, Loader2, RotateCw, Trash2 } from 'lucide-react';
 import { deleteSubSource, getSubSourceURL, refreshSubSource } from '../utils/api';
 import type { SubscriptionSource } from '../types';
 
@@ -8,6 +8,7 @@ interface SubSourceCardProps {
   onEdit: (source: SubscriptionSource) => void;
   onChanged: () => void;
   onPreview: (source: SubscriptionSource) => void;
+  onViewNodes?: (sourceId: string) => void;
 }
 
 /** 状态灯语义：绿=正常、琥珀=进行中、灰=从未拉取、红=失败 */
@@ -43,6 +44,7 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
   onEdit,
   onChanged,
   onPreview,
+  onViewNodes,
 }) => {
   const [deleting, setDeleting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -241,9 +243,24 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
       </div>
 
       <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400 pl-4">
-        <span className="tabular-nums">
-          节点 <span className="text-slate-900 dark:text-slate-100 font-bold">{source.node_count}</span>
-        </span>
+        {onViewNodes && !isBuiltin ? (
+          <button
+            type="button"
+            onClick={() => onViewNodes(source.id)}
+            className="tabular-nums hover:text-sky-600 dark:hover:text-sky-400 cursor-pointer flex items-center gap-1 group text-left"
+            title="点击跳转至节点池查看该源所有节点"
+          >
+            <span>节点</span>
+            <span className="text-slate-900 dark:text-slate-100 font-bold group-hover:text-sky-600 dark:group-hover:text-sky-400 underline underline-offset-2">
+              {source.node_count}
+            </span>
+            <ExternalLink size={11} className="text-slate-400 group-hover:text-sky-500 opacity-60 group-hover:opacity-100 transition-opacity" />
+          </button>
+        ) : (
+          <span className="tabular-nums">
+            节点 <span className="text-slate-900 dark:text-slate-100 font-bold">{source.node_count}</span>
+          </span>
+        )}
         <span title={formatTime(source.last_success_at)}>
           上次拉取 {relativeTime(source.last_success_at) || '—'}
         </span>

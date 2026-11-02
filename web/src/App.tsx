@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { ServerWithStats, GlobalOverview, CloudflareConfig, PurgeResult } from './types';
-import { Header } from './components/Header';
+import { Header, NavPage } from './components/Header';
+import { SubscriptionPage, SubTab } from './components/SubscriptionPage';
 import { OverviewStats } from './components/OverviewStats';
 import { ServerCard } from './components/ServerCard';
 import { ServerTable } from './components/ServerTable';
@@ -49,6 +50,49 @@ export const App: React.FC = () => {
 
   // Modal & Drawer State Management Hook
   const modals = useDashboardModals();
+
+  // Top-level Navigation Page State with URL hash sync
+  const [currentPage, setCurrentPage] = useState<NavPage>(() => {
+    const hash = window.location.hash.toLowerCase();
+    if (hash.includes('sub') || hash.includes('node')) return 'subscriptions';
+    return 'servers';
+  });
+
+  const [initialSubTab, setInitialSubTab] = useState<SubTab>(() => {
+    const hash = window.location.hash.toLowerCase();
+    if (hash.includes('source')) return 'sources';
+    if (hash.includes('rule')) return 'rules';
+    if (hash.includes('profile')) return 'profiles';
+    if (hash.includes('output')) return 'outputs';
+    return 'nodes';
+  });
+
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hash = window.location.hash.toLowerCase();
+      if (hash.includes('sub') || hash.includes('node')) {
+        setCurrentPage('subscriptions');
+        if (hash.includes('source')) setInitialSubTab('sources');
+        else if (hash.includes('rule')) setInitialSubTab('rules');
+        else if (hash.includes('profile')) setInitialSubTab('profiles');
+        else if (hash.includes('output')) setInitialSubTab('outputs');
+        else setInitialSubTab('nodes');
+      } else {
+        setCurrentPage('servers');
+      }
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  const handleNavigatePage = (page: NavPage) => {
+    setCurrentPage(page);
+    if (page === 'subscriptions') {
+      window.location.hash = '#/subscriptions';
+    } else {
+      window.location.hash = '#/servers';
+    }
+  };
 
   // Dual-sided purge progress feedback (host ID currently being purged)
   const [purgingId, setPurgingId] = useState<string | null>(null);
@@ -383,10 +427,11 @@ export const App: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-150 selection:bg-sky-500/20 selection:text-sky-700 dark:selection:text-sky-300">
       <Header
+        currentPage={currentPage}
+        onNavigatePage={handleNavigatePage}
         onAddServer={() => modals.openServerModal(null)}
         onOpenCloudflare={modals.openCfModal}
         onOpenPortCheck={() => modals.openPortCheckModal(null)}
-        onOpenSubscription={() => modals.openSubscriptionModal('sources')}
         viewMode={viewMode}
         onToggleViewMode={setViewMode}
         wsConnected={wsConnected}
@@ -397,8 +442,18 @@ export const App: React.FC = () => {
       />
 
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-5 w-full flex-1">
-        {/* Top High-Density Overview Bar */}
-        <OverviewStats overview={overview} />
+        {currentPage === 'subscriptions' ? (
+          <SubscriptionPage
+            servers={servers}
+            initialTab={initialSubTab}
+            onTabChange={(tab) => {
+              window.location.hash = `#/subscriptions/${tab}`;
+            }}
+          />
+        ) : (
+          <>
+            {/* Top High-Density Overview Bar */}
+            <OverviewStats overview={overview} />
 
         {/* VPS 续费到期预警横幅（提前 7 天） */}
         {expiringServers.length > 0 && (
@@ -570,6 +625,8 @@ export const App: React.FC = () => {
             onOpenTTY={modals.openTerminalModal}
             onOpenDrawer={modals.openDrawer}
           />
+        )}
+          </>
         )}
       </main>
 
