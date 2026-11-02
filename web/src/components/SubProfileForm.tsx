@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -109,15 +109,42 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   servers,
 }) => {
   const isEdit = !!profile;
+  const nameInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState<SectionTab>('groups');
+  const [groupSearchQuery, setGroupSearchQuery] = useState('');
 
   const [name, setName] = useState(profile?.name || '');
   const [description, setDescription] = useState(profile?.description || '');
-  const [groups, setGroups] = useState<ProxyGroupDef[]>(
-    profile?.groups?.length ? profile.groups : defaultGroups()
-  );
+  const [groups, setGroups] = useState<ProxyGroupDef[]>(() => {
+    const raw = profile?.groups?.length ? profile.groups : defaultGroups();
+    return raw.map((g) => ({
+      ...g,
+      includes: (g.includes || []).map((inc) =>
+        inc === '直连' ? 'DIRECT' : inc === '拒绝' || inc === '拦截' ? 'REJECT' : inc
+      ),
+    }));
+  });
   const [providers, setProviders] = useState<RuleProviderDef[]>(profile?.rule_providers || []);
-  const [rulesText, setRulesText] = useState((profile?.rules || []).join('\n'));
+  const [rulesText, setRulesText] = useState(() => {
+    const raw = profile?.rules || [];
+    return raw
+      .map((r) => {
+        const parts = r.split(',');
+        if (parts.length >= 2) {
+          const lastIdx = parts.length - 1;
+          const target = parts[lastIdx].trim();
+          if (target === '直连') {
+            parts[lastIdx] = 'DIRECT';
+            return parts.join(',');
+          } else if (target === '拒绝' || target === '拦截') {
+            parts[lastIdx] = 'REJECT';
+            return parts.join(',');
+          }
+        }
+        return r;
+      })
+      .join('\n');
+  });
 
   // 自建节点探测与列表
   const [showAllSelfNodes, setShowAllSelfNodes] = useState(false);
@@ -619,16 +646,191 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         ...g,
         name: g.name.trim(),
         type: isGoogle ? 'select' : g.type,
-        includes: isGoogle ? [] : (g.includes || []).map((s) => s.trim()).filter(Boolean),
+        includes: isGoogle
+          ? []
+          : (g.includes || [])
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .map((s) => (s === '直连' ? 'DIRECT' : s === '拒绝' || s === '拦截' ? 'REJECT' : s)),
         exclude_songzhong: isGoogle ? true : g.exclude_songzhong,
         exclude_invalid: isGoogle ? true : g.exclude_invalid,
         protocols: (g.protocols || []).filter(Boolean),
         regions: (g.regions || []).filter(Boolean),
       };
     }),
-    rules: parsedRules,
+    rules: parsedRules.map((r) => {
+      const parts = r.split(',');
+      if (parts.length >= 2) {
+        const lastIdx = parts.length - 1;
+        const target = parts[lastIdx].trim();
+        if (target === '直连') {
+          parts[lastIdx] = 'DIRECT';
+          return parts.join(',');
+        } else if (target === '拒绝' || target === '拦截') {
+          parts[lastIdx] = 'REJECT';
+          return parts.join(',');
+        }
+      }
+      return r;
+    }),
     rule_providers: providers.map((p) => ({ ...p, name: p.name.trim() })),
   });
+
+  // ---- 智能定位报错项与聚焦 ----
+  const focusErrorItem = (errorMessage: string, localGroupErrors?: Map<number, string>) => {
+    if (!errorMessage) return;
+
+    // 1. 方案名称错误（空名称或后端返回方案名称错误）
+    if (
+      !name.trim() ||
+      errorMessage.includes('方案名称') ||
+      errorMessage.includes('请填写方案名称') ||
+      errorMessage.includes('分流规则名称')
+    ) {
+      setTimeout(() => {
+        nameInputRef.current?.focus();
+        nameInputRef.current?.select();
+        nameInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 50);
+      return;
+    }
+
+    // 2. 分流规则错误（单条规则为空、语法错误、未定义目标策略组、未定义规则集等）
+    const ruleMatch = errorMessage.match(/第\s*(\d+)\s*条(?:分流)?规则/);
+    if (
+      ruleMatch ||
+      errorMessage.includes('分流规则') ||
+      errorMessage.includes('规则「') ||
+      errorMessage.includes('规则语法错误')
+    ) {
+      const ruleNum = ruleMatch ? parseInt(ruleMatch[1], 10) : 1;
+      setActiveTab('rules');
+      setTimeout(() => {
+        const textarea = document.getElementById('sub-profile-rules-textarea') as HTMLTextAreaElement | null;
+        if (!textarea) return;
+
+        textarea.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        textarea.focus();
+
+        const lines = rulesText.split('\n');
+        let nonBlankCount = 0;
+        let targetLineIdx = 0;
+        for (let i = 0; i < lines.length; i++) {
+          if (lines[i].trim() !== '') {
+            nonBlankCount++;
+            if (nonBlankCount === ruleNum) {
+              targetLineIdx = i;
+              break;
+            }
+          }
+        }
+
+        let startOffset = 0;
+        for (let i = 0; i < targetLineIdx; i++) {
+          startOffset += lines[i].length + 1;
+        }
+        const endOffset = startOffset + lines[targetLineIdx].length;
+
+        try {
+          textarea.setSelectionRange(startOffset, endOffset);
+        } catch {}
+
+        const lineHeight = 20;
+        textarea.scrollTop = Math.max(0, targetLineIdx * lineHeight - textarea.clientHeight / 2);
+      }, 80);
+      return;
+    }
+
+    // 3. 远端规则集错误
+    const providerIndexMatch = errorMessage.match(/第\s*(\d+)\s*个规则集/);
+    const providerNameMatch = errorMessage.match(/规则集(?:名)?[「"']([^」"']+)「?/);
+    if (providerIndexMatch || providerNameMatch || errorMessage.includes('规则集')) {
+      let targetProviderIndex = 0;
+      if (providerIndexMatch) {
+        targetProviderIndex = Math.max(0, parseInt(providerIndexMatch[1], 10) - 1);
+      } else if (providerNameMatch) {
+        const pName = providerNameMatch[1].trim();
+        const found = providers.findIndex((p) => p.name.trim() === pName);
+        if (found !== -1) targetProviderIndex = found;
+      }
+
+      if (targetProviderIndex >= providers.length && providers.length > 0) {
+        targetProviderIndex = providers.length - 1;
+      }
+
+      setActiveTab('providers');
+      setTimeout(() => {
+        const cardEl = document.getElementById(`sub-profile-provider-${targetProviderIndex}`);
+        cardEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+        const isUrlErr = errorMessage.includes('URL') || errorMessage.includes('url');
+        const inputId = isUrlErr
+          ? `sub-profile-provider-${targetProviderIndex}-url`
+          : `sub-profile-provider-${targetProviderIndex}-name`;
+        const inputEl = document.getElementById(inputId) as HTMLInputElement | null;
+        inputEl?.focus();
+        inputEl?.select();
+      }, 80);
+      return;
+    }
+
+    // 4. 策略组错误（本地防呆、重复名、内置策略冲突、非法类型、成环、未定义包含等）
+    let targetGroupIndex = -1;
+    if (localGroupErrors && localGroupErrors.size > 0) {
+      targetGroupIndex = Array.from(localGroupErrors.keys())[0];
+    } else {
+      const groupIndexMatch = errorMessage.match(/第\s*(\d+)\s*个策略组/);
+      if (groupIndexMatch) {
+        targetGroupIndex = Math.max(0, parseInt(groupIndexMatch[1], 10) - 1);
+      } else {
+        const groupNameMatch = errorMessage.match(/(?:策略组|链式代理组)(?:名)?[「"']([^」"']+)「?/);
+        if (groupNameMatch) {
+          const gName = groupNameMatch[1].trim();
+          const found = groups.findIndex((g) => g.name.trim() === gName);
+          if (found !== -1) targetGroupIndex = found;
+        } else if (errorMessage.includes('策略组引用成环')) {
+          const cycleMatch = errorMessage.match(/[：:]\s*([^\s->]+)/);
+          if (cycleMatch) {
+            const cycleName = cycleMatch[1].trim();
+            const found = groups.findIndex((g) => g.name.trim() === cycleName);
+            if (found !== -1) targetGroupIndex = found;
+          }
+        }
+
+        // 兜底：如果还没匹配到，检查是否有任一组名直接出现在错误文本中
+        if (targetGroupIndex === -1 && (errorMessage.includes('策略组') || errorMessage.includes('策略'))) {
+          const found = groups.findIndex((g) => g.name && errorMessage.includes(g.name));
+          if (found !== -1) targetGroupIndex = found;
+          else if (groups.length > 0) targetGroupIndex = 0;
+        }
+      }
+    }
+
+    if (targetGroupIndex >= 0 && targetGroupIndex < groups.length) {
+      setGroupSearchQuery('');
+      setActiveTab('groups');
+      setExpandedGroupIndices((prev) => new Set(prev).add(targetGroupIndex));
+
+      const isFilterErr = errorMessage.includes('filter 正则') || errorMessage.includes('filter');
+      const isExcludeErr = errorMessage.includes('exclude 正则') || errorMessage.includes('exclude');
+      if (isFilterErr || isExcludeErr) {
+        setShowAdvancedInGroup((prev) => new Set(prev).add(targetGroupIndex));
+      }
+
+      setTimeout(() => {
+        const cardEl = document.getElementById(`sub-profile-group-${targetGroupIndex}`);
+        cardEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+        let inputId = `sub-profile-group-${targetGroupIndex}-name`;
+        if (isFilterErr) inputId = `sub-profile-group-${targetGroupIndex}-filter`;
+        else if (isExcludeErr) inputId = `sub-profile-group-${targetGroupIndex}-exclude`;
+
+        const inputEl = document.getElementById(inputId) as HTMLInputElement | null;
+        inputEl?.focus();
+        inputEl?.select();
+      }, 80);
+    }
+  };
 
   const handleValidate = async () => {
     setValidating(true);
@@ -639,11 +841,14 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       setWarnings(res.warnings || []);
       if (res.error) {
         setError(res.error);
+        focusErrorItem(res.error);
       } else {
         setError('');
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : '校验失败');
+      const msg = e instanceof Error ? e.message : '校验失败';
+      setError(msg);
+      focusErrorItem(msg);
     } finally {
       setValidating(false);
     }
@@ -652,10 +857,12 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   const handleSubmit = async () => {
     if (!name.trim()) {
       setError('请填写方案名称');
+      focusErrorItem('请填写方案名称');
       return;
     }
     if (groupNameErrors.size > 0) {
       setError('存在策略组名称重复或空白，请修正后提交');
+      focusErrorItem('存在策略组名称重复或空白，请修正后提交', groupNameErrors);
       return;
     }
 
@@ -675,7 +882,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         onSaved(true);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : '保存失败');
+      const msg = e instanceof Error ? e.message : '保存失败';
+      setError(msg);
+      focusErrorItem(msg, groupNameErrors);
     } finally {
       setSaving(false);
     }
@@ -695,6 +904,8 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             <Layers size={18} className="text-sky-500 dark:text-sky-400 shrink-0" />
             <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
               <input
+                ref={nameInputRef}
+                id="sub-profile-name-input"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="方案名称（例如：全功能分流方案）*"
@@ -885,6 +1096,8 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               groupNameErrors={groupNameErrors}
               expandedGroupIndices={expandedGroupIndices}
               showAdvancedInGroup={showAdvancedInGroup}
+              searchQuery={groupSearchQuery}
+              onSearchQueryChange={setGroupSearchQuery}
               onToggleExpand={(idx) => {
                 setExpandedGroupIndices((prev) => {
                   const next = new Set(prev);
@@ -955,14 +1168,51 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               </div>
             </div>
           )}
-
-          {error && (
-            <div className="text-xs text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-3 py-2 flex items-center space-x-2 font-medium">
-              <AlertCircle size={14} className="text-rose-500 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
         </div>
+
+        {/* 悬浮报错气泡提示 (Floating Toast Bubble) */}
+        {error && (
+          <div
+            className="absolute bottom-16 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-lg z-40 bg-slate-900/95 dark:bg-slate-800/95 text-white border border-rose-500/80 rounded-lg p-3 shadow-2xl backdrop-blur-xs flex items-start justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 duration-150"
+            role="alert"
+          >
+            <div
+              className="flex items-start space-x-2.5 min-w-0 flex-1 cursor-pointer select-none"
+              onClick={() => focusErrorItem(error, groupNameErrors)}
+              title="点击定位到报错项"
+            >
+              <AlertCircle size={16} className="text-rose-400 shrink-0 mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold text-rose-300 mb-0.5 flex items-center space-x-1.5">
+                  <span>保存 / 校验发现问题</span>
+                </div>
+                <div className="text-xs text-slate-200 leading-relaxed break-all font-mono">
+                  {error}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center space-x-1.5 shrink-0 self-center">
+              <button
+                type="button"
+                onClick={() => focusErrorItem(error, groupNameErrors)}
+                className="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition cursor-pointer flex items-center space-x-1 shadow-xs"
+                title="自动跳转并聚焦到报错项"
+              >
+                <span>定位</span>
+                <span className="text-2xs">→</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setError('')}
+                className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-700/60 transition cursor-pointer"
+                title="关闭提示"
+              >
+                <X size={15} />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* 底部按钮栏 */}
         <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/90 shrink-0">

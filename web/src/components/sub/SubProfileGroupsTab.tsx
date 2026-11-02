@@ -18,6 +18,8 @@ export interface SubProfileGroupsTabProps {
   groupNameErrors: Map<number, string>;
   expandedGroupIndices: Set<number>;
   showAdvancedInGroup: Set<number>;
+  searchQuery?: string;
+  onSearchQueryChange?: (q: string) => void;
   onToggleExpand: (index: number) => void;
   onToggleAdvanced: (index: number) => void;
   onAddGroup: (initial?: Partial<ProxyGroupDef>) => void;
@@ -35,6 +37,8 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
   groupNameErrors,
   expandedGroupIndices,
   showAdvancedInGroup,
+  searchQuery: externalSearchQuery,
+  onSearchQueryChange,
   onToggleExpand,
   onToggleAdvanced,
   onAddGroup,
@@ -44,7 +48,9 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
   onApplyTemplate,
   onOpenUrlTestPicker,
 }) => {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [internalSearchQuery, setInternalSearchQuery] = useState('');
+  const searchQuery = externalSearchQuery !== undefined ? externalSearchQuery : internalSearchQuery;
+  const setSearchQuery = onSearchQueryChange || setInternalSearchQuery;
 
   // 检查某策略组当前命中了哪些自建节点
   const getMatchingSelfNodes = (g: ProxyGroupDef) => {

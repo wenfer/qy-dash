@@ -89,6 +89,9 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
     const validTargets = new Set(groups.map((g) => g.name.trim()).filter(Boolean));
     validTargets.add('DIRECT');
     validTargets.add('REJECT');
+    validTargets.add('直连');
+    validTargets.add('拒绝');
+    validTargets.add('拦截');
 
     const issues: {
       lineNumber: number;
@@ -471,6 +474,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
         </div>
 
         <textarea
+          id="sub-profile-rules-textarea"
           value={rulesText}
           onChange={(e) => onChangeRulesText(e.target.value)}
           spellCheck={false}

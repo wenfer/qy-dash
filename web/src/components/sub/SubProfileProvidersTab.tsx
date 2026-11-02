@@ -72,11 +72,13 @@ export const SubProfileProvidersTab: React.FC<SubProfileProvidersTabProps> = ({
           {providers.map((p, i) => (
             <div
               key={i}
+              id={`sub-profile-provider-${i}`}
               className="bg-white dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2.5"
             >
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                 <div className="sm:col-span-4">
                   <input
+                    id={`sub-profile-provider-${i}-name`}
                     value={p.name}
                     onChange={(e) => onPatchProvider(i, { name: e.target.value })}
                     placeholder="规则集名称（RULE-SET 引用名）"
@@ -142,6 +144,7 @@ export const SubProfileProvidersTab: React.FC<SubProfileProvidersTabProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                 <div className="sm:col-span-9">
                   <input
+                    id={`sub-profile-provider-${i}-url`}
                     value={p.url || ''}
                     onChange={(e) => onPatchProvider(i, { url: e.target.value })}
                     placeholder="规则集远端下载地址 (https://...)"

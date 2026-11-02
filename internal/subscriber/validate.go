@@ -82,10 +82,17 @@ func ValidateProfile(p *model.SubProfile) ([]string, error) {
 		if perr != nil {
 			continue // 结构性错误上面已拦下
 		}
-		if _, ok := groupNames[r.Target]; ok {
+		target := strings.TrimSpace(r.Target)
+		if _, ok := groupNames[target]; ok {
 			continue
 		}
-		if _, ok := clashReservedPolicies[strings.ToUpper(r.Target)]; ok {
+		normTarget := target
+		if normTarget == "直连" {
+			normTarget = "DIRECT"
+		} else if normTarget == "拒绝" || normTarget == "拦截" {
+			normTarget = "REJECT"
+		}
+		if _, ok := clashReservedPolicies[strings.ToUpper(normTarget)]; ok {
 			continue
 		}
 		return warnings, fmt.Errorf(
@@ -140,20 +147,27 @@ func validateProfileGroups(groups []model.ProxyGroupDef) (map[string]struct{}, [
 
 	// Includes 必须指向已定义的组或内置策略
 	for _, g := range groups {
-		for _, inc := range g.Includes {
+		for _, rawInc := range g.Includes {
+			inc := strings.TrimSpace(rawInc)
 			if _, ok := names[inc]; ok {
 				continue
 			}
-			if _, ok := clashReservedPolicies[strings.ToUpper(inc)]; ok {
+			normInc := inc
+			if normInc == "直连" {
+				normInc = "DIRECT"
+			} else if normInc == "拒绝" || normInc == "拦截" {
+				normInc = "REJECT"
+			}
+			if _, ok := clashReservedPolicies[strings.ToUpper(normInc)]; ok {
 				if g.Type == model.GroupTypeRelay {
 					return nil, warnings, fmt.Errorf(
 						"链式代理组「%s」不能包含内置策略「%s」（Clash/Mihomo 规范要求 relay 组仅能包含节点或代理策略组）",
-						g.Name, inc)
+						g.Name, rawInc)
 				}
 				continue
 			}
 			return nil, warnings, fmt.Errorf(
-				"策略组「%s」纳入了「%s」，但它既不是已定义的策略组也不是内置策略", g.Name, inc)
+				"策略组「%s」纳入了「%s」，但它既不是已定义的策略组也不是内置策略", g.Name, rawInc)
 		}
 	}
 

@@ -82,6 +82,8 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
 
   return (
     <div
+      id={`sub-profile-group-${i}`}
+      data-group-name={g.name}
       className={`border rounded-lg transition-colors duration-150 ${
         nameError
           ? 'border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900'
@@ -262,6 +264,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
               </div>
 
               <input
+                id={`sub-profile-group-${i}-name`}
                 value={g.name}
                 onChange={(e) => onPatchGroup(i, { name: e.target.value })}
                 placeholder="例如：OpenAI/AI / 海外流媒体 / 香港节点"
@@ -435,7 +438,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                             : `${incIdx + 1}.中转`}
                         </span>
                       )}
-                      <span>{inc}</span>
+                      <span>{inc === 'DIRECT' || inc === '直连' ? 'DIRECT (直连)' : inc}</span>
                       {g.type === 'relay' && incIdx > 0 && (
                         <button
                           type="button"
@@ -645,6 +648,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                       底层纳入正则
                     </label>
                     <input
+                      id={`sub-profile-group-${i}-filter`}
                       value={g.filter || ''}
                       onChange={(e) => onPatchGroup(i, { filter: e.target.value, only_self_built: false })}
                       placeholder="留空匹配全量；或输入正则如 (?i)HK|香港|Premium"
@@ -656,6 +660,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                       底层排除正则
                     </label>
                     <input
+                      id={`sub-profile-group-${i}-exclude`}
                       value={g.exclude || ''}
                       onChange={(e) => onPatchGroup(i, { exclude: e.target.value })}
                       placeholder="满足此正则的节点将被过滤，如 (?i)到期|官网|流量"

@@ -194,20 +194,54 @@ func normalizeSubProfile(p *model.SubProfile) {
 	if p.Groups == nil {
 		p.Groups = []model.ProxyGroupDef{}
 	}
+	hasZhiLianGroup := false
+	for _, g := range p.Groups {
+		if strings.TrimSpace(g.Name) == "直连" {
+			hasZhiLianGroup = true
+			break
+		}
+	}
 	for i := range p.Groups {
 		p.Groups[i].Name = strings.TrimSpace(p.Groups[i].Name)
 		p.Groups[i].Filter = strings.TrimSpace(p.Groups[i].Filter)
 		p.Groups[i].Exclude = strings.TrimSpace(p.Groups[i].Exclude)
 		p.Groups[i].URL = strings.TrimSpace(p.Groups[i].URL)
 		p.Groups[i].Icon = strings.TrimSpace(p.Groups[i].Icon)
-		p.Groups[i].Includes = trimmedNonEmpty(p.Groups[i].Includes)
+		includes := trimmedNonEmpty(p.Groups[i].Includes)
+		if !hasZhiLianGroup {
+			for j, inc := range includes {
+				if inc == "直连" {
+					includes[j] = "DIRECT"
+				} else if inc == "拒绝" || inc == "拦截" {
+					includes[j] = "REJECT"
+				}
+			}
+		}
+		p.Groups[i].Includes = includes
 		p.Groups[i].Protocols = trimmedNonEmpty(p.Groups[i].Protocols)
 		p.Groups[i].Regions = trimmedNonEmpty(p.Groups[i].Regions)
 	}
 
 	// 规则逐条裁空白并丢掉纯空行：前端的多行文本框很容易留下尾部空行，
 	// 空行会被解析成「规则为空」而让整份方案校验失败
-	p.Rules = trimmedNonEmpty(p.Rules)
+	rawRules := trimmedNonEmpty(p.Rules)
+	if !hasZhiLianGroup {
+		for i, r := range rawRules {
+			parts := strings.Split(r, ",")
+			if len(parts) >= 2 {
+				lastIdx := len(parts) - 1
+				target := strings.TrimSpace(parts[lastIdx])
+				if target == "直连" {
+					parts[lastIdx] = "DIRECT"
+					rawRules[i] = strings.Join(parts, ",")
+				} else if target == "拒绝" || target == "拦截" {
+					parts[lastIdx] = "REJECT"
+					rawRules[i] = strings.Join(parts, ",")
+				}
+			}
+		}
+	}
+	p.Rules = rawRules
 
 	if p.RuleProviders == nil {
 		p.RuleProviders = []model.RuleProviderDef{}

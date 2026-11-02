@@ -35,6 +35,7 @@ import (
 var clashReservedPolicies = map[string]struct{}{
 	"DIRECT": {}, "REJECT": {}, "REJECT-DROP": {},
 	"PASS": {}, "COMPATIBLE": {}, "GLOBAL": {},
+	"直连": {}, "拒绝": {}, "拦截": {},
 }
 
 // clashRuleModifiers 规则串末尾可能出现的修饰符，取策略目标时需跳过。

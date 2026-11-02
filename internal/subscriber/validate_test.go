@@ -37,6 +37,23 @@ func TestValidateProfileAcceptsValid(t *testing.T) {
 	}
 }
 
+func TestValidateProfileAcceptsZhiLianAlias(t *testing.T) {
+	p := &model.SubProfile{
+		Name: "Apple直连方案",
+		Groups: []model.ProxyGroupDef{
+			{Name: "Apple", Type: model.GroupTypeSelect, Includes: []string{"直连"}},
+		},
+		Rules: []string{"DOMAIN-SUFFIX,apple.com,直连", "MATCH,DIRECT"},
+	}
+	warnings, err := ValidateProfile(p)
+	if err != nil {
+		t.Fatalf("直连作为 DIRECT 别名应被合法接受，实际报错: %v", err)
+	}
+	if len(warnings) != 0 {
+		t.Errorf("合法别名不应产生告警: %v", warnings)
+	}
+}
+
 func TestValidateProfileRejectsBadConfig(t *testing.T) {
 	cases := []struct {
 		name     string

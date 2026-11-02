@@ -74,13 +74,21 @@ func reconcileGroups(groups []clashGroup, rules []string) ([]clashGroup, []strin
 			// 摘掉指向已被删除的组的成员引用
 			members := make([]string, 0, len(g.Proxies))
 			for _, m := range g.Proxies {
-				if _, wasGroup := groupNames[m]; wasGroup {
-					if _, stillAlive := alive[m]; !stillAlive {
+				normM := m
+				if normM == "直连" {
+					normM = "DIRECT"
+					changed = true
+				} else if normM == "拒绝" || normM == "拦截" {
+					normM = "REJECT"
+					changed = true
+				}
+				if _, wasGroup := groupNames[normM]; wasGroup {
+					if _, stillAlive := alive[normM]; !stillAlive {
 						changed = true
 						continue
 					}
 				}
-				members = append(members, m)
+				members = append(members, normM)
 			}
 			g.Proxies = members
 
@@ -162,6 +170,21 @@ func retargetOrphanRules(rules []string, groups []clashGroup, fallback string) (
 			warnings = append(warnings, "规则「"+r+"」解析不出策略目标，已忽略")
 			continue
 		}
+		normTarget := target
+		if normTarget == "直连" {
+			normTarget = "DIRECT"
+		} else if normTarget == "拒绝" || normTarget == "拦截" {
+			normTarget = "REJECT"
+		}
+		if normTarget != target {
+			cr, err := parseClashRule(r)
+			if err == nil {
+				cr.Target = normTarget
+				out = append(out, cr.String())
+				continue
+			}
+		}
+
 		_, isGroup := groupNames[target]
 		_, isReserved := clashReservedPolicies[strings.ToUpper(target)]
 		if isGroup || isReserved {
