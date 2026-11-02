@@ -67,6 +67,7 @@ func newMgrFixture(t *testing.T) *mgrFixture {
 	f.mgr = NewManager(f.sourceRepo, f.ruleRepo, f.outputRepo, f.cacheRepo, f.nodeRepo, f.profileRepo)
 	// 放行 loopback 以驱动 httptest
 	f.mgr.fetcher = newTestFetcher()
+	f.mgr.disableBackgroundProbe = true
 	return f
 }
 

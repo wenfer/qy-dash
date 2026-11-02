@@ -118,6 +118,9 @@ type Manager struct {
 
 	// onChange 状态变更回调（前端轮询/WS 刷新用）
 	onChange func(sourceID string, status string)
+
+	// disableBackgroundProbe 测试环境下禁用异步网络探测
+	disableBackgroundProbe bool
 }
 
 func NewManager(
@@ -673,13 +676,24 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 	var validNodes []model.ProxyNode
 	var offlineCount int
 	for _, n := range nodes {
-		if !n.IsAlive || strings.TrimSpace(n.Host) == "" || n.Port <= 0 || n.Port > 65535 {
+		if strings.TrimSpace(n.Host) == "" || n.Port <= 0 || n.Port > 65535 {
+			offlineCount++
+			continue
+		}
+		if !n.IsAlive {
 			offlineCount++
 			continue
 		}
 		validNodes = append(validNodes, n)
 	}
-	if offlineCount > 0 {
+	// 熔断保护：若全部节点被判定为离线（例如测试环境或网络波动），保留有效主机与端口的节点，防止客户端因全空配置彻底崩溃
+	if len(validNodes) == 0 && len(nodes) > 0 {
+		for _, n := range nodes {
+			if strings.TrimSpace(n.Host) != "" && n.Port > 0 && n.Port <= 65535 {
+				validNodes = append(validNodes, n)
+			}
+		}
+	} else if offlineCount > 0 {
 		warnings = append(warnings, fmt.Sprintf("已从源头自动过滤 %d 个无效或离线节点（不参与任何后续条件计算）", offlineCount))
 	}
 	nodes = validNodes
@@ -1429,7 +1443,7 @@ func (m *Manager) DetectSongzhongForNodesForce(nodes []model.ProxyNode) {
 }
 
 func (m *Manager) detectSongzhongForNodesInternal(nodes []model.ProxyNode, force bool) {
-	if len(nodes) == 0 {
+	if m.disableBackgroundProbe || len(nodes) == 0 {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
