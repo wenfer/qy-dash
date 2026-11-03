@@ -202,7 +202,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
                       onClick={handleCopyCurrentUrl}
                       disabled={loadingUrl}
                       className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer disabled:opacity-50"
-                      title="一键复制当前配置的完整订阅链接"
+                      title="复制完整链接"
                     >
                       {copiedUrl ? <Check size={11} className="text-emerald-500" /> : <Copy size={11} />}
                       <span>{copiedUrl ? '已复制' : '复制原链接'}</span>

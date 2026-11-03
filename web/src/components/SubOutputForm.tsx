@@ -118,7 +118,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="例如：我的全量订阅"
+              placeholder="例如：主力订阅"
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs"
             />
           </div>

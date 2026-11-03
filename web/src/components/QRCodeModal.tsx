@@ -142,7 +142,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
           ) : (
             <>
               <Copy size={14} />
-              <span>一键复制客户端分享链接</span>
+              <span>复制分享链接</span>
             </>
           )}
         </button>

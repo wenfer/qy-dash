@@ -21,8 +21,8 @@ export const SubProfileUrlTestPickerModal: React.FC<SubProfileUrlTestPickerModal
 
   const categories = useMemo(() => [
     { key: 'all', label: '全部探针' },
-    { key: 'ai', label: 'AI 智能专测' },
-    { key: 'media', label: '海外流媒体' },
+    { key: 'ai', label: 'AI 服务' },
+    { key: 'media', label: '流媒体' },
     { key: 'im', label: '社交/通信' },
     { key: 'common', label: '通用基准' },
     { key: 'dev', label: '开发者服务' },

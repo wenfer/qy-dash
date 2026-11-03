@@ -172,9 +172,6 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                 <h3 className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                   编辑策略组 · {draft.name || '未命名'}
                 </h3>
-                <p className="text-2xs text-slate-500 dark:text-slate-400">
-                  配置客户端分流组、测速模式、中继链及节点过滤规则
-                </p>
               </div>
             </div>
 
@@ -196,7 +193,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="网站专属 URL-TEST 测速组">
+                <optgroup label="常用测速组">
                   {GROUP_TEMPLATES.filter((t) => t.category === 'website').map((t) => (
                     <option key={t.name} value={t.name}>
                       {t.name} ({t.type})
@@ -232,7 +229,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                     内核已废弃
                   </span>
                   <span>
-                    新版 Clash / Mihomo 内核已彻底移除 relay 策略组。请切换为 <strong>select</strong> 或 <strong>url-test</strong>。
+                    Clash / Mihomo 已废弃 relay 策略组，请切换为 <strong>select</strong> 或 <strong>url-test</strong>。
                   </span>
                 </div>
                 <button
@@ -324,10 +321,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
                   <LinkIcon size={13} className="text-sky-500" />
-                  <span>链式跳板 / 前置代理 (dialer-proxy)</span>
-                  <span className="text-2xs text-slate-500 font-normal">
-                    （现代内核中继规范：流量经由指定前置节点/策略组建立连接后再发往落地机）
-                  </span>
+                  <span>前置代理 (dialer-proxy)</span>
                 </label>
                 {draft.dialer_proxy && (
                   <button
@@ -344,7 +338,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                   type="text"
                   value={draft.dialer_proxy || ''}
                   onChange={(e) => patchDraft({ dialer_proxy: e.target.value.trim() })}
-                  placeholder="留空表示直连出海；或输入/选择前置节点名或前置策略组名（如：香港前置中转）"
+                  placeholder="直连出海，或输入/选择前置节点或策略组"
                   className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-900 dark:text-white font-mono outline-none focus:border-sky-500 transition"
                 />
               </div>
@@ -397,7 +391,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
               <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950 text-slate-700 dark:text-slate-300 text-xs flex items-center justify-between gap-2">
                 <div className="flex items-center space-x-2">
                   <ShieldAlert size={14} className="text-slate-500 dark:text-slate-400 shrink-0" />
-                  <span>Google 专属防送中组：按规范强制单选物理节点，自动禁用中间策略组嵌套。</span>
+                  <span>Google 防送中组：仅限单选物理节点，不支持嵌套策略组。</span>
                 </div>
                 {(draft.includes || []).length > 0 && (
                   <button
@@ -496,7 +490,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                               nextInc[incIdx] = tmp;
                               patchDraft({ includes: nextInc });
                             }}
-                            title="前移（向前调整次序）"
+                            title="上移"
                             className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 cursor-pointer"
                           >
                             <ArrowLeft size={10} />
@@ -512,7 +506,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                               nextInc[incIdx] = tmp;
                               patchDraft({ includes: nextInc });
                             }}
-                            title="后移（向后调整次序）"
+                            title="下移"
                             className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 cursor-pointer"
                           >
                             <ArrowRight size={10} />
@@ -697,7 +691,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                       <input
                         value={draft.filter || ''}
                         onChange={(e) => patchDraft({ filter: e.target.value, only_self_built: false })}
-                        placeholder="留空匹配全量；或输入正则如 (?i)HK|香港|Premium"
+                        placeholder="留空匹配全部，或输入正则如 (?i)HK|香港"
                         className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500"
                       />
                     </div>
@@ -708,7 +702,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                       <input
                         value={draft.exclude || ''}
                         onChange={(e) => patchDraft({ exclude: e.target.value })}
-                        placeholder="满足此正则的节点将被过滤，如 (?i)到期|官网|流量"
+                        placeholder="匹配正则的节点将被排除，如 (?i)到期|官网"
                         className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500"
                       />
                     </div>
@@ -723,7 +717,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
                     <Gauge size={13} className="text-slate-500" />
-                    <span>针对性测速探针配置</span>
+                    <span>测速探针配置</span>
                   </label>
 
                   <div className="flex items-center space-x-1.5">
@@ -734,7 +728,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                     >
                       浏览探针库...
                     </button>
-                    {/* 专属测速 URL 预设下拉选择框 */}
+                    {/* 测速 URL 预设下拉选择框 */}
                     <select
                       value={matchedTestPreset ? matchedTestPreset.url : 'custom'}
                       onChange={(e) => {
@@ -745,28 +739,28 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                       className="text-xs px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium outline-none cursor-pointer max-w-xs"
                     >
                       <option value="custom">快捷选择预设探针...</option>
-                      <optgroup label="AI 智能专测">
+                      <optgroup label="AI 服务">
                         {TEST_URL_PRESETS.filter((p) => p.category === 'ai').map((p) => (
                           <option key={p.id} value={p.url}>
                             {p.label}
                           </option>
                         ))}
                       </optgroup>
-                      <optgroup label="流媒体专测">
+                      <optgroup label="流媒体">
                         {TEST_URL_PRESETS.filter((p) => p.category === 'media').map((p) => (
                           <option key={p.id} value={p.url}>
                             {p.label}
                           </option>
                         ))}
                       </optgroup>
-                      <optgroup label="即时通信专测">
+                      <optgroup label="社交通信">
                         {TEST_URL_PRESETS.filter((p) => p.category === 'im').map((p) => (
                           <option key={p.id} value={p.url}>
                             {p.label}
                           </option>
                         ))}
                       </optgroup>
-                      <optgroup label="通用基准探针">
+                      <optgroup label="通用基准">
                         {TEST_URL_PRESETS.filter((p) => p.category === 'common' || p.category === 'dev').map((p) => (
                           <option key={p.id} value={p.url}>
                             {p.label}

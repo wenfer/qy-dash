@@ -99,7 +99,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           {g.dialer_proxy && (
             <span
               className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 font-medium shrink-0 whitespace-nowrap"
-              title={`前置跳板代理 (dialer-proxy): ${g.dialer_proxy}`}
+              title={`前置代理 (dialer-proxy): ${g.dialer_proxy}`}
             >
               <LinkIcon size={10} className="text-sky-600 dark:text-sky-400 shrink-0" />
               <span className="whitespace-nowrap">前置: {g.dialer_proxy}</span>
@@ -117,11 +117,11 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
             </span>
           )}
 
-          {/* Google 专属防送中纯节点单选徽标 */}
+          {/* Google 防送中纯节点单选徽标 */}
           {isGoogle && (
             <span
               className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-400 border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
-              title="Google 防送中专属组：单选落地节点，不包含中间策略组"
+              title="Google 防送中组：单选落地节点，不包含中间策略组"
             >
               <ShieldAlert size={10} className="text-sky-600 dark:text-sky-400 shrink-0" />
               <span className="whitespace-nowrap">防送中单选</span>

@@ -188,7 +188,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
               <TagInput
                 value={excludeKeywords}
                 onChange={(_, joined) => setExcludeKeywords(joined)}
-                placeholder="输入关键词（按回车或逗号自动成标签，如：官网，体验，游戏）"
+                placeholder="输入关键词并按回车添加"
               />
             </div>
 
@@ -383,7 +383,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 <div className="col-span-2">
                   <label className="block text-2xs font-semibold text-slate-700 dark:text-slate-400 mb-1">
                     附加前置代理 (dialer-proxy)
-                    <span className="text-slate-500 font-normal ml-1">(留空表示直连出海；若指定，匹配此规则的节点均经由此前置代理转发)</span>
+                    <span className="text-slate-500 font-normal ml-1">(可选，留空为直连)</span>
                   </label>
                   <input
                     type="text"

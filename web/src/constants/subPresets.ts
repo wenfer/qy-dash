@@ -14,14 +14,14 @@ export interface TestUrlPreset {
 }
 
 export const TEST_URL_PRESETS: TestUrlPreset[] = [
-  // 1. AI 智能服务专测
+  // 1. AI 服务
   {
     id: 'openai-trace',
     label: 'OpenAI / ChatGPT 连通性测活',
     url: 'https://chatgpt.com/cdn-cgi/trace',
     category: 'ai',
-    categoryLabel: 'AI 智能服务专测',
-    desc: '直接探测 ChatGPT CDN 节点连通性，防止节点被风控或送中',
+    categoryLabel: 'AI 服务',
+    desc: '探测 ChatGPT CDN 节点连通性，过滤受限与送中节点',
     suggestedGroupName: 'OpenAI/AI',
   },
   {
@@ -29,7 +29,7 @@ export const TEST_URL_PRESETS: TestUrlPreset[] = [
     label: 'OpenAI 官方 API 接口',
     url: 'https://api.openai.com/dashboard/onboarding',
     category: 'ai',
-    categoryLabel: 'AI 智能服务专测',
+    categoryLabel: 'AI 服务',
     desc: '探测 api.openai.com 连通性，适合代码助手与 API 代理',
     suggestedGroupName: 'OpenAI/AI',
   },
@@ -38,19 +38,19 @@ export const TEST_URL_PRESETS: TestUrlPreset[] = [
     label: 'Claude AI / Anthropic 探针',
     url: 'https://claude.ai/login',
     category: 'ai',
-    categoryLabel: 'AI 智能服务专测',
+    categoryLabel: 'AI 服务',
     desc: '探测 Claude Web 登录网关入口',
     suggestedGroupName: 'OpenAI/AI',
   },
 
-  // 2. 海外流媒体专测
+  // 2. 流媒体
   {
     id: 'youtube-generate',
     label: 'YouTube 视频缓冲与调度',
     url: 'https://www.youtube.com/generate_204',
     category: 'media',
-    categoryLabel: '海外流媒体专测',
-    desc: '测试 YouTube 官方视频调度生成延迟，确保 4K 播放无卡顿',
+    categoryLabel: '流媒体',
+    desc: '测试 YouTube 官方视频调度生成延迟',
     suggestedGroupName: '海外流媒体',
   },
   {
@@ -58,7 +58,7 @@ export const TEST_URL_PRESETS: TestUrlPreset[] = [
     label: 'Netflix 官方影片页测活',
     url: 'https://www.netflix.com/title/80018499',
     category: 'media',
-    categoryLabel: '海外流媒体专测',
+    categoryLabel: '流媒体',
     desc: '探测 Netflix 影片页连通性与解锁状态',
     suggestedGroupName: '海外流媒体',
   },
@@ -67,30 +67,30 @@ export const TEST_URL_PRESETS: TestUrlPreset[] = [
     label: 'Spotify 音乐接口',
     url: 'https://spclient.wg.spotify.com/signup/public/v1/account',
     category: 'media',
-    categoryLabel: '海外流媒体专测',
+    categoryLabel: '流媒体',
     desc: '探测 Spotify 客户端接口响应与流媒体传输',
     suggestedGroupName: '海外流媒体',
   },
 
-  // 3. 社交与即时通信专测
+  // 3. 社交通信
   {
     id: 'telegram-web',
     label: 'Telegram Web 消息网关',
     url: 'https://web.telegram.org',
     category: 'im',
-    categoryLabel: '社交与即时通信专测',
-    desc: '探测 Telegram 网页与 API 网关延迟，防止收发消息卡顿',
+    categoryLabel: '社交通信',
+    desc: '探测 Telegram 网页与 API 网关延迟',
     suggestedGroupName: 'Telegram',
   },
 
-  // 4. 通用全局基准探针
+  // 4. 通用基准
   {
     id: 'gstatic-generate',
     label: '通用基准 (Google Gstatic - 默认)',
     url: 'http://www.gstatic.com/generate_204',
     category: 'common',
-    categoryLabel: '通用全局基准探针',
-    desc: '经典 204 低延迟探针，适合全节点通用延迟排序',
+    categoryLabel: '通用基准',
+    desc: '经典 204 低延迟探针，适合通用延迟排序',
     suggestedGroupName: '自动测速',
   },
   {
@@ -98,7 +98,7 @@ export const TEST_URL_PRESETS: TestUrlPreset[] = [
     label: '通用基准 (Cloudflare CDN 全球网络)',
     url: 'https://cp.cloudflare.com/generate_204',
     category: 'common',
-    categoryLabel: '通用全局基准探针',
+    categoryLabel: '通用基准',
     desc: '测试全球 Anycast CDN 网络延迟',
     suggestedGroupName: '自动测速',
   },
@@ -107,7 +107,7 @@ export const TEST_URL_PRESETS: TestUrlPreset[] = [
     label: 'Google 国际搜索',
     url: 'https://www.google.com/generate_204',
     category: 'common',
-    categoryLabel: '通用全局基准探针',
+    categoryLabel: '通用基准',
     desc: '测试 Google 国际服务主干网延迟',
     suggestedGroupName: 'Google',
   },
@@ -116,7 +116,7 @@ export const TEST_URL_PRESETS: TestUrlPreset[] = [
     label: 'Microsoft / 必应网络探针',
     url: 'http://www.msftconnecttest.com/connecttest.txt',
     category: 'common',
-    categoryLabel: '通用全局基准探针',
+    categoryLabel: '通用基准',
     desc: '测试微软云服务连通性',
     suggestedGroupName: 'Microsoft',
   },
@@ -125,18 +125,18 @@ export const TEST_URL_PRESETS: TestUrlPreset[] = [
     label: 'Apple 国际服务 (Captive)',
     url: 'http://captive.apple.com/hotspot-detect.html',
     category: 'common',
-    categoryLabel: '通用全局基准探针',
+    categoryLabel: '通用基准',
     desc: '测试 Apple CDN 服务与 iCloud 延迟',
     suggestedGroupName: 'Apple',
   },
 
-  // 5. 开发者服务专测
+  // 5. 开发者服务
   {
     id: 'github-web',
     label: 'GitHub 国际代码仓库',
     url: 'https://github.com',
     category: 'dev',
-    categoryLabel: '开发者服务专测',
+    categoryLabel: '开发者服务',
     desc: '测试 GitHub 网页与 git clone 连通性',
     suggestedGroupName: 'GitHub',
   },
@@ -172,7 +172,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     exclude_invalid: true,
     interval: 300,
     tolerance: 50,
-    desc: '网站专测：针对 ChatGPT 测活，自动过滤送中与离线，优选美/日/新等支持 AI 的存活节点',
+    desc: '针对 ChatGPT 测活，自动过滤送中与离线，优选可用节点',
     category: 'website',
   },
   {
@@ -185,7 +185,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     exclude_invalid: true,
     interval: 300,
     tolerance: 50,
-    desc: '网站专测：针对 YouTube 测速，自动过滤送中与离线，优选最高速流媒体节点',
+    desc: '针对 YouTube 测速，自动过滤送中与离线节点',
     category: 'website',
   },
   {
@@ -197,7 +197,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     exclude_invalid: true,
     interval: 300,
     tolerance: 50,
-    desc: '网站专测：针对 Netflix 影片页测活，自动过滤离线故障节点',
+    desc: '针对 Netflix 影片页测活，自动过滤离线节点',
     category: 'website',
   },
   {
@@ -209,7 +209,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     exclude_invalid: true,
     interval: 300,
     tolerance: 50,
-    desc: '网站专测：针对 Telegram 网页网关测速，优选低延迟存活节点',
+    desc: '针对 Telegram 网关测速，优选低延迟存活节点',
     category: 'website',
   },
   {
@@ -219,7 +219,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     filter: '',
     exclude_songzhong: true,
     exclude_invalid: true,
-    desc: '全量物理节点强制单选列表，无需选择节点组，自动排除送中与离线',
+    desc: '单选物理节点，自动排除送中与离线',
     category: 'website',
   },
   {
@@ -229,7 +229,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     filter: '',
     exclude_songzhong: true,
     exclude_invalid: true,
-    desc: '全量物理节点强制单选列表，无需选择节点组，自动排除送中与离线',
+    desc: '单选物理节点，自动排除送中与离线',
     category: 'website',
   },
   {
@@ -240,7 +240,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     exclude_invalid: true,
     interval: 300,
     tolerance: 50,
-    desc: '专门针对 GitHub 测速，自动过滤离线故障节点',
+    desc: '针对 GitHub 测速，自动过滤离线节点',
     category: 'website',
   },
   {
@@ -275,7 +275,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     includes: [],
     filter: '',
     dialer_proxy: '',
-    desc: '基于现代内核 dialer-proxy 构建的多跳中继代理组（前置跳板 ➔ 落地出口）',
+    desc: '基于 dialer-proxy 的链式中继代理组（前置跳板 ➔ 落地节点）',
     category: 'system',
   },
   {

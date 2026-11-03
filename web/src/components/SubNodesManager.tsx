@@ -418,7 +418,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
               ) : (
                 <>
                   <Zap size={13} />
-                  <span>一键检测延迟</span>
+                  <span>检测延迟</span>
                 </>
               )}
             </button>

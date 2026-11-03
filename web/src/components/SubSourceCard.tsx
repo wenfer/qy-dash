@@ -197,7 +197,7 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
             <button
               onClick={handleCopyUrl}
               disabled={loadingUrl}
-              title={copied ? '已复制订阅链接' : '一键复制订阅链接'}
+              title={copied ? '已复制订阅链接' : '复制订阅链接'}
               className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
             >
               {loadingUrl ? (

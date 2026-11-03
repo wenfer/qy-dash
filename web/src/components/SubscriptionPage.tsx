@@ -506,7 +506,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
 
       {/* 底部安全提示 */}
       <div className="py-2 px-1 text-2xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/60 dark:border-slate-800/60">
-        <span>* 订阅链接包含专属访问 Token 鉴权凭据，请妥善保管；若发现泄露可随时在对应卡片中一键重置 Token。</span>
+        <span>* 订阅链接包含鉴权 Token，请妥善保管；如泄露可重置 Token。</span>
         <span className="font-mono text-slate-400 dark:text-slate-500">SubConverter v2 Engine</span>
       </div>
 

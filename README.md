@@ -1,7 +1,7 @@
 # QY-XRAY
 
 <p align="center">
-  <strong>现代化 Linux 节点自动化管理 · 探针监控中枢 · 智能订阅分流转换系统</strong>
+  <strong>Linux 节点自动化管理 · 探针监控 · 订阅分流转换系统</strong>
 </p>
 
 <p align="center">
@@ -23,20 +23,20 @@
 
 ---
 
-## 💡 为什么选择 QY-XRAY？
+## 💡 系统特性
 
-传统的代理管理与订阅转换工具往往碎片化严重：探针用一套面板、自建节点管理用脚本、订阅转换又依赖第三方高危服务。`QY-XRAY` 是一个面向 Linux VPS 与代理网络的一体化中枢，具备以下核心特性：
+QY-XRAY 是面向 Linux VPS 的轻量化节点管理与订阅转换系统，单二进制整合探针监控、双代理内核编排与多端订阅分发：
 
-1. **零外部依赖的现代 C/S 架构**：
-   服务端 `qy-core` 采用纯 Go 编写，内嵌 SQLite 与 React 19 SPA 控制台，启动即用；被控端 `qy-agent` 单二进制仅数 MB（常驻内存 < 10MB），无需服务端保存 VPS root 密码，主动出站长连接，彻底穿透复杂 NAT 与防火墙。
+1. **轻量 C/S 架构**：
+   服务端 `qy-core` 采用纯 Go 编写，内嵌 SQLite 与 React 19 SPA 控制台，启动即用；被控端 `qy-agent` 单二进制仅数 MB（常驻内存 < 10MB），无需服务端保存 VPS root 密码，主动出站建立长连接。
 2. **Xray-core 与 Sing-box 双内核编排**：
-   同时支持 **VLESS-Reality**（免证书）、**Hysteria2**（极速 UDP 拥塞控制）与 **TUIC**。单机支持双协议并行托管，全自动规划端口与伪装 SNI。
-3. **多网络栈原生适配**：
-   全方位支持 `仅 IPv4`、`IPv4 & IPv6 双栈`、`IPv4 NAT (端口段白名单)` 以及针对廉价纯 IPv6 VPS 的 `仅 IPv6 (自动化 NAT64 路由与 DNS64 注入)`。
-4. **全套网络诊断矩阵**：
-   内置 Google 送中深度排查、IP 纯净度画像、流媒体（Netflix/Disney+/YouTube）与 AI（OpenAI/Claude）解锁测试、三网回国链路诊断、GFW 阻断侦测以及公网 TCPing 本地交叉排障。
-5. **高性能声明式订阅转换**：
-   聚合外部机场与自建 VPS 节点为单一订阅，支持多级正则清洗与智能重命名；内置全功能弹窗策略组编辑器（全面适配新版 Clash/Mihomo，彻底剔除已废弃的旧版 `relay` 类型），按客户端 User-Agent 自动自适应分发 Clash (Mihomo)、Sing-box、V2Ray 格式。
+   同时支持 **VLESS-Reality**（免证书）、**Hysteria2**（UDP 拥塞控制）与 **TUIC**。单机支持双协议并行托管，自动规划端口与伪装 SNI。
+3. **多网络栈适配**：
+   支持 `仅 IPv4`、`IPv4 & IPv6 双栈`、`IPv4 NAT (端口段白名单)` 以及针对廉价纯 IPv6 VPS 的 `仅 IPv6 (自动化 NAT64 路由与 DNS64 注入)`。
+4. **网络诊断工具**：
+   内置 Google 送中排查、IP 纯净度画像、流媒体与 AI 解锁测试、三网回国链路诊断、GFW 阻断侦测以及公网 TCPing 本地交叉排障。
+5. **声明式订阅转换**：
+   聚合外部机场与自建 VPS 节点为单一订阅，支持多级正则清洗与智能重命名；弹窗可视化编辑策略组与 `dialer-proxy` 前置代理，按客户端 User-Agent 自动自适应分发 Clash (Mihomo)、Sing-box、V2Ray 格式。
 
 ---
 
@@ -160,13 +160,13 @@ docker run -d \
 - **一键磁盘垃圾清理**：安全清理 Docker 悬空层、Systemd 历史日志与 APT/YUM 缓存，自动防范磁盘打满。
 
 ### 2. 双代理内核与多网络栈
-- **Xray-core**：托管 VLESS-Reality 协议，自动生成密钥对与随机 SNI，彻底告别证书申请。
+- **Xray-core**：托管 VLESS-Reality 协议，自动生成密钥对与随机 SNI，无需申请证书。
 - **Sing-box**：支持 Hysteria2 与 TUIC 协议，可与 Xray 在同一 VPS 上并存运行，互不干扰。
-- **网络栈自适应**：原生适配双栈网络与 NAT 主机；独创 NAT64 自动注入机制，让纯 IPv6 小鸡畅行无阻。
+- **网络栈自适应**：原生适配双栈网络与 NAT 主机；自动注入 NAT64 路由与 DNS64，适配纯 IPv6 主机。
 - **Cloudflare 联动**：自动同步创建与清理节点 A / AAAA 域名解析。
 
-### 3. 全能诊断矩阵
-- **Google 送中检测**：深度测试 Google 搜索与 YouTube 重定向，精准识别是否落入受限区。
+### 3. 网络诊断
+- **Google 送中检测**：测试 Google 搜索与 YouTube 区域定位，识别送中状态。
 - **IP 纯净度画像**：出口 IP、国家地区、运营商 ASN、原生家宽（Residential）与机房（Datacenter）属性判别。
 - **流媒体与 AI 解锁**：实测 Netflix、Disney+、YouTube Premium、OpenAI (ChatGPT Web & API) 访问权限。
 - **回国路由与 GFW 阻断检测**：三网（电信/联通/移动）回国路径追踪，独立检测 IPv4 与 IPv6 代理端口在境内的阻断状态。
@@ -174,12 +174,12 @@ docker run -d \
 
 ### 4. 声明式订阅转换与链式代理
 - **多源聚合与容灾降级**：机场外部源（Clash、Sing-box、v2ray、Surge）与自建节点合并输出；上游故障自动降级为最后一次成功缓存。
-- **独立节点管理台**：表格化全局浏览节点，支持一键批量并发延迟与丢包测速，展示 GFW 阻断与送中状态。
-- **声明式清洗与格式化**：过滤过期/引流关键词、去除 Emoji、协议白名单、Host:Port 智能去重、`{region} {index:02d}` 格式化重命名。
+- **独立节点管理台**：表格化浏览全局节点，支持批量并发延迟与丢包测速，展示 GFW 阻断与送中状态。
+- **声明式清洗与格式化**：过滤过期/引流关键词、去除 Emoji、协议白名单、Host:Port 去重、`{region} {index:02d}` 格式化重命名。
 - **弹窗策略组编辑器 (`SubProfileGroupModal`)**：
-  - 原生支持 `select`、`url-test`、`fallback` 与 `load-balance` 标准模式（已彻底剔除与新版 Clash/Mihomo 内核不兼容的废弃 `relay` 类型）。
-  - 内置 URL-TEST 探针库（ChatGPT CDN trace、YouTube 204、Google 204 等）与常用预设模板，支持一键多选常用地区与置顶成员前后顺序拖拽。
-  - **全链路中继兼容 (Dialer-Proxy / Detour)**：策略组弹窗一键配置前置中转跳板，支持规则级批量附加前置代理；双向解析 Clash YAML 的 `dialer-proxy`、Sing-box 的 `detour` 与 URI 的 `dialer_proxy`，彻底对齐新版内核规范。
+  - 支持 `select`、`url-test`、`fallback` 与 `load-balance` 模式（兼容新版 Clash/Mihomo 规范，已移除 relay）。
+  - 内置 URL-TEST 探针库与常用预设模板，支持常用地区快速筛选与置顶成员次序调整。
+  - **链式代理支持 (dialer-proxy / detour)**：策略组弹窗直接配置前置中转跳板，支持规则级批量附加前置代理；双向解析 Clash YAML 的 `dialer-proxy`、Sing-box 的 `detour` 与 URI 的 `dialer_proxy`。
 - **自适应客户端分发**：根据 HTTP `User-Agent` 自动协商返回对应格式（Clash / Sing-box / V2Ray）；支持 256 位熵安全 Token 与一键轮换。
 
 ---

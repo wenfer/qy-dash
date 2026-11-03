@@ -285,10 +285,10 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
               type="button"
               onClick={onAutoSetupWebsiteUrlTest}
               className="px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs transition cursor-pointer flex items-center space-x-1"
-              title="自动创建 OpenAI/流媒体/TG 的 URL-TEST 策略组并配置好对应的分流规则"
+              title="自动添加常用服务 (AI、流媒体、TG) 的测速策略组与规则"
             >
               <Zap size={12} />
-              <span>一键配齐网站专属 URL-TEST 架构</span>
+              <span>载入常用服务规则</span>
             </button>
 
             <div className="flex items-center space-x-1 text-xs">
@@ -556,7 +556,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
         )}
       </div>
 
-      {/* 重复规则防呆检测与一键清理 */}
+      {/* 重复规则检测与清理 */}
       {duplicateRuleIssues.length > 0 && (
         <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -574,7 +574,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
                 className="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-medium transition cursor-pointer flex items-center space-x-1 shadow-xs"
               >
                 <Trash2 size={12} />
-                <span>一键清理完全重复项</span>
+                <span>清理完全重复项</span>
               </button>
             )}
           </div>
@@ -609,7 +609,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
         </div>
       )}
 
-      {/* 实时防呆检测告警条 */}
+      {/* 策略组有效性检测告警条 */}
       {ruleLinterIssues.length > 0 && (
         <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 space-y-2">
           <div className="flex items-center space-x-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
@@ -631,7 +631,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
                   className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition cursor-pointer flex items-center space-x-1"
                 >
                   <Plus size={11} />
-                  <span>一键创建「{issue.target}」策略组</span>
+                  <span>创建「{issue.target}」策略组</span>
                 </button>
               </div>
             ))}

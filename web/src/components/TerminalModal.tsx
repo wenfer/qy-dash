@@ -301,7 +301,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
               <span className="text-emerald-400 font-semibold">单连接多路复用</span>
             </span>
             <span>&bull;</span>
-            <span>极速直连 • 服务端免密码凭证</span>
+            <span>Web 终端 • 免密登录</span>
           </div>
           <div className="flex items-center space-x-3 text-slate-400 font-mono text-2xs">
             <span>Ctrl+C 中断 / exit 退出</span>

@@ -493,13 +493,13 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
     setGroups(newGroups);
     setRulesText(standardRules.join('\n'));
-    if (!name) setName('网站专属 URL-TEST 智能双分流');
+    if (!name) setName('常用服务自动分流');
   };
 
   const loadFallbackPreset = () => {
     if (
       groups.length > 1 &&
-      !window.confirm('一键生成故障转移专线将替换当前的策略组与规则列表，是否继续？')
+      !window.confirm('载入故障转移预设将替换当前的策略组与规则列表，是否继续？')
     ) {
       return;
     }
@@ -540,7 +540,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
     setGroups(newGroups);
     setRulesText(fallbackRules.join('\n'));
-    if (!name) setName('自建 VPS 故障转移专线');
+    if (!name) setName('自建优先 (故障转移)');
   };
 
   // 一键配齐网站专属 URL-TEST 架构
@@ -812,7 +812,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                 id="sub-profile-name-input"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="方案名称（例如：全功能分流方案）*"
+                placeholder="方案名称（例如：基础分流方案）*"
                 className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-sky-500 w-56 sm:w-64"
               />
               <input
@@ -834,7 +834,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           )}
         </div>
 
-        {/* 一键快捷方案助手 */}
+        {/* 快捷方案预设 */}
         <div className="flex items-center space-x-1.5 shrink-0">
           <span className="text-2xs text-slate-400 dark:text-slate-500 hidden md:inline">
             快速预设:
@@ -843,7 +843,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             type="button"
             onClick={loadStandardPreset}
             className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1"
-            title="一键装载全套标准分流：OpenAI/流媒体/TG 专属测速组 + 各地区组 + 完整分流规则"
+            title="载入标准分流预设（含常用服务测速组与地区组）"
           >
             <Layers size={11} className="text-sky-500" />
             <span>双分流预设</span>
@@ -852,7 +852,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             type="button"
             onClick={loadFallbackPreset}
             className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1"
-            title="一键生成自建 VPS 为主力、机场备用的故障转移方案"
+            title="生成自建 VPS 优先、机场备用的故障转移方案"
           >
             <ShieldCheck size={11} className="text-slate-500" />
             <span>自建优先</span>
