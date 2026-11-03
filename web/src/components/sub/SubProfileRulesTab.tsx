@@ -558,9 +558,9 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
 
       {/* 重复规则防呆检测与一键清理 */}
       {duplicateRuleIssues.length > 0 && (
-        <div className="p-3 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 space-y-2">
+        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center space-x-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
+            <div className="flex items-center space-x-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
               <AlertCircle size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
               <span>
                 检测到 {duplicateRuleIssues.length} 处重复规则
@@ -571,7 +571,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
               <button
                 type="button"
                 onClick={handleRemoveDuplicateRules}
-                className="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-500 text-white text-xs font-medium transition cursor-pointer flex items-center space-x-1 shadow-xs"
+                className="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-medium transition cursor-pointer flex items-center space-x-1 shadow-xs"
               >
                 <Trash2 size={12} />
                 <span>一键清理完全重复项</span>
@@ -582,7 +582,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
             {duplicateRuleIssues.map((issue, idx) => (
               <div
                 key={idx}
-                className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-900/60 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs"
               >
                 <div className="flex flex-wrap items-center gap-1.5 font-mono text-slate-700 dark:text-slate-300">
                   <span className="font-semibold text-amber-700 dark:text-amber-400">

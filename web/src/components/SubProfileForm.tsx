@@ -800,11 +800,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               placeholder="方案备注（可选）"
               className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-sky-500 flex-1 min-w-[140px]"
             />
-            {isEmbedded && (
-              <span className="text-2xs font-semibold px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/80 shrink-0">
-                系统全局生效
-              </span>
-            )}
           </div>
         </div>
 
@@ -1064,7 +1059,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         {/* 悬浮报错气泡提示 (Floating Toast Bubble - 2秒自动消失，无定位超链接) */}
         {error && (
           <div
-            className="absolute bottom-16 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-lg z-40 bg-slate-900/95 dark:bg-slate-800/95 text-white border border-rose-500/80 rounded-lg p-3 shadow-2xl backdrop-blur-xs flex items-start justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 duration-150 pointer-events-auto"
+            className="absolute bottom-16 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-lg z-40 bg-slate-900 dark:bg-slate-800 text-white border border-rose-500/80 rounded-lg p-3 shadow-lg flex items-start justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 duration-150 pointer-events-auto"
             role="alert"
           >
             <div className="flex items-start space-x-2.5 min-w-0 flex-1">

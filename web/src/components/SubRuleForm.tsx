@@ -135,16 +135,9 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
       {/* 标题栏 */}
       <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90">
         <div>
-          <div className="flex items-center space-x-2">
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              {isEmbedded ? '全局节点转换规则' : isEdit ? '编辑转换规则' : '新增转换规则'}
-            </h3>
-            {isEmbedded && (
-              <span className="text-2xs font-semibold px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/80">
-                系统全局生效
-              </span>
-            )}
-          </div>
+          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            {isEmbedded ? '全局节点转换规则' : isEdit ? '编辑转换规则' : '新增转换规则'}
+          </h3>
           {isEmbedded && (
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               自动应用于所有输出订阅（节点清洗、去重、重命名与排序，并默认并入自建节点），无需逐个输出订阅繁琐配置。

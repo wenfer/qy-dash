@@ -211,7 +211,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               <span>已自动绑定全局转换规则与全局分流规则</span>
             </div>
             <p className="text-2xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              本订阅将全自动应用系统唯一的「节点转换规则」（节点清洗、过滤、去重、重命名与自建并入）以及「分流规则」（策略组与路由表），无需繁琐多选与关联配置。
+              本订阅自动应用全局节点转换规则（清洗、过滤、去重、重命名与自建并入）及分流规则（策略组与路由表）。
             </p>
           </div>
 
