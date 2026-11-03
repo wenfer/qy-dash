@@ -56,7 +56,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
   }, [rulesText]);
 
   const insertRuleSnippet = (snippet: string) => {
-    onChangeRulesText(rulesText ? `${rulesText}\n${snippet}` : snippet);
+    onChangeRulesText(rulesText ? `${snippet}\n${rulesText}` : snippet);
   };
 
   const handleAddSceneRules = (rulesToAdd: string[]) => {
@@ -66,12 +66,12 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
         .map((l) => l.trim())
         .filter(Boolean)
     );
-    const toAppend: string[] = [];
+    const toPrepend: string[] = [];
     rulesToAdd.forEach((r) => {
-      if (!existing.has(r)) toAppend.push(r);
+      if (!existing.has(r)) toPrepend.push(r);
     });
-    if (toAppend.length > 0) {
-      onChangeRulesText(rulesText ? `${rulesText}\n${toAppend.join('\n')}` : toAppend.join('\n'));
+    if (toPrepend.length > 0) {
+      onChangeRulesText(rulesText ? `${toPrepend.join('\n')}\n${rulesText}` : toPrepend.join('\n'));
     }
   };
 
@@ -82,6 +82,12 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
     const line = newRuleType === 'MATCH' ? `MATCH,${newRuleTarget}` : `${newRuleType},${newRulePayload.trim()},${newRuleTarget}`;
     insertRuleSnippet(line);
     setNewRulePayload('');
+    setTimeout(() => {
+      const textarea = document.getElementById('sub-profile-rules-textarea') as HTMLTextAreaElement | null;
+      if (textarea) {
+        textarea.scrollTop = 0;
+      }
+    }, 10);
   };
 
   // 规则防呆实时检测器（Linter）：检查每行规则的目标策略组是否存在

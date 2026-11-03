@@ -243,6 +243,15 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   const [warnings, setWarnings] = useState<string[]>([]);
   const [savedWithWarnings, setSavedWithWarnings] = useState(false);
 
+  // 报错提示 2 秒自动消失
+  useEffect(() => {
+    if (!error) return;
+    const timer = setTimeout(() => {
+      setError('');
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [error]);
+
   // 防呆校验：策略组名称重复与空白实时检测
   const groupNameErrors = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -271,8 +280,19 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   };
 
   const addGroup = (initial?: Partial<ProxyGroupDef>) => {
-    setGroups((prev) => [...prev, { ...emptyGroup(), ...initial }]);
-    setExpandedGroupIndices((prev) => new Set([...prev, groups.length]));
+    setGroups((prev) => [{ ...emptyGroup(), ...initial }, ...prev]);
+    setExpandedGroupIndices((prev) => {
+      const next = new Set<number>();
+      next.add(0);
+      prev.forEach((i) => next.add(i + 1));
+      return next;
+    });
+    setTimeout(() => {
+      const container = document.getElementById('sub-profile-main-scroll');
+      if (container) {
+        container.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }, 10);
   };
 
   const removeGroup = (index: number) => {
@@ -561,7 +581,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     }
 
     if (groupsToAdd.length > 0) {
-      setGroups((prev) => [...prev, ...groupsToAdd]);
+      setGroups((prev) => [...groupsToAdd, ...prev]);
     }
 
     const googleTarget = existingGroupNames.has('Google 国际') ? 'Google 国际' : 'Google';
@@ -589,7 +609,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       `IP-CIDR,149.154.160.0/20,${tgTarget},no-resolve`,
     ];
 
-    setRulesText((prev) => (prev ? `${prev}\n${rulesToAppend.join('\n')}` : rulesToAppend.join('\n')));
+    setRulesText((prev) => (prev ? `${rulesToAppend.join('\n')}\n${prev}` : rulesToAppend.join('\n')));
   };
 
   // 快捷创建规则中缺失的目标策略组
@@ -676,162 +696,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     rule_providers: providers.map((p) => ({ ...p, name: p.name.trim() })),
   });
 
-  // ---- 智能定位报错项与聚焦 ----
-  const focusErrorItem = (errorMessage: string, localGroupErrors?: Map<number, string>) => {
-    if (!errorMessage) return;
-
-    // 1. 方案名称错误（空名称或后端返回方案名称错误）
-    if (
-      !name.trim() ||
-      errorMessage.includes('方案名称') ||
-      errorMessage.includes('请填写方案名称') ||
-      errorMessage.includes('分流规则名称')
-    ) {
-      setTimeout(() => {
-        nameInputRef.current?.focus();
-        nameInputRef.current?.select();
-        nameInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 50);
-      return;
-    }
-
-    // 2. 分流规则错误（单条规则为空、语法错误、未定义目标策略组、未定义规则集等）
-    const ruleMatch = errorMessage.match(/第\s*(\d+)\s*条(?:分流)?规则/);
-    if (
-      ruleMatch ||
-      errorMessage.includes('分流规则') ||
-      errorMessage.includes('规则「') ||
-      errorMessage.includes('规则语法错误')
-    ) {
-      const ruleNum = ruleMatch ? parseInt(ruleMatch[1], 10) : 1;
-      setActiveTab('rules');
-      setTimeout(() => {
-        const textarea = document.getElementById('sub-profile-rules-textarea') as HTMLTextAreaElement | null;
-        if (!textarea) return;
-
-        textarea.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        textarea.focus();
-
-        const lines = rulesText.split('\n');
-        let nonBlankCount = 0;
-        let targetLineIdx = 0;
-        for (let i = 0; i < lines.length; i++) {
-          if (lines[i].trim() !== '') {
-            nonBlankCount++;
-            if (nonBlankCount === ruleNum) {
-              targetLineIdx = i;
-              break;
-            }
-          }
-        }
-
-        let startOffset = 0;
-        for (let i = 0; i < targetLineIdx; i++) {
-          startOffset += lines[i].length + 1;
-        }
-        const endOffset = startOffset + lines[targetLineIdx].length;
-
-        try {
-          textarea.setSelectionRange(startOffset, endOffset);
-        } catch {}
-
-        const lineHeight = 20;
-        textarea.scrollTop = Math.max(0, targetLineIdx * lineHeight - textarea.clientHeight / 2);
-      }, 80);
-      return;
-    }
-
-    // 3. 远端规则集错误
-    const providerIndexMatch = errorMessage.match(/第\s*(\d+)\s*个规则集/);
-    const providerNameMatch = errorMessage.match(/规则集(?:名)?[「"']([^」"']+)「?/);
-    if (providerIndexMatch || providerNameMatch || errorMessage.includes('规则集')) {
-      let targetProviderIndex = 0;
-      if (providerIndexMatch) {
-        targetProviderIndex = Math.max(0, parseInt(providerIndexMatch[1], 10) - 1);
-      } else if (providerNameMatch) {
-        const pName = providerNameMatch[1].trim();
-        const found = providers.findIndex((p) => p.name.trim() === pName);
-        if (found !== -1) targetProviderIndex = found;
-      }
-
-      if (targetProviderIndex >= providers.length && providers.length > 0) {
-        targetProviderIndex = providers.length - 1;
-      }
-
-      setActiveTab('providers');
-      setTimeout(() => {
-        const cardEl = document.getElementById(`sub-profile-provider-${targetProviderIndex}`);
-        cardEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
-        const isUrlErr = errorMessage.includes('URL') || errorMessage.includes('url');
-        const inputId = isUrlErr
-          ? `sub-profile-provider-${targetProviderIndex}-url`
-          : `sub-profile-provider-${targetProviderIndex}-name`;
-        const inputEl = document.getElementById(inputId) as HTMLInputElement | null;
-        inputEl?.focus();
-        inputEl?.select();
-      }, 80);
-      return;
-    }
-
-    // 4. 策略组错误（本地防呆、重复名、内置策略冲突、非法类型、成环、未定义包含等）
-    let targetGroupIndex = -1;
-    if (localGroupErrors && localGroupErrors.size > 0) {
-      targetGroupIndex = Array.from(localGroupErrors.keys())[0];
-    } else {
-      const groupIndexMatch = errorMessage.match(/第\s*(\d+)\s*个策略组/);
-      if (groupIndexMatch) {
-        targetGroupIndex = Math.max(0, parseInt(groupIndexMatch[1], 10) - 1);
-      } else {
-        const groupNameMatch = errorMessage.match(/(?:策略组|链式代理组)(?:名)?[「"']([^」"']+)「?/);
-        if (groupNameMatch) {
-          const gName = groupNameMatch[1].trim();
-          const found = groups.findIndex((g) => g.name.trim() === gName);
-          if (found !== -1) targetGroupIndex = found;
-        } else if (errorMessage.includes('策略组引用成环')) {
-          const cycleMatch = errorMessage.match(/[：:]\s*([^\s->]+)/);
-          if (cycleMatch) {
-            const cycleName = cycleMatch[1].trim();
-            const found = groups.findIndex((g) => g.name.trim() === cycleName);
-            if (found !== -1) targetGroupIndex = found;
-          }
-        }
-
-        // 兜底：如果还没匹配到，检查是否有任一组名直接出现在错误文本中
-        if (targetGroupIndex === -1 && (errorMessage.includes('策略组') || errorMessage.includes('策略'))) {
-          const found = groups.findIndex((g) => g.name && errorMessage.includes(g.name));
-          if (found !== -1) targetGroupIndex = found;
-          else if (groups.length > 0) targetGroupIndex = 0;
-        }
-      }
-    }
-
-    if (targetGroupIndex >= 0 && targetGroupIndex < groups.length) {
-      setGroupSearchQuery('');
-      setActiveTab('groups');
-      setExpandedGroupIndices((prev) => new Set(prev).add(targetGroupIndex));
-
-      const isFilterErr = errorMessage.includes('filter 正则') || errorMessage.includes('filter');
-      const isExcludeErr = errorMessage.includes('exclude 正则') || errorMessage.includes('exclude');
-      if (isFilterErr || isExcludeErr) {
-        setShowAdvancedInGroup((prev) => new Set(prev).add(targetGroupIndex));
-      }
-
-      setTimeout(() => {
-        const cardEl = document.getElementById(`sub-profile-group-${targetGroupIndex}`);
-        cardEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
-        let inputId = `sub-profile-group-${targetGroupIndex}-name`;
-        if (isFilterErr) inputId = `sub-profile-group-${targetGroupIndex}-filter`;
-        else if (isExcludeErr) inputId = `sub-profile-group-${targetGroupIndex}-exclude`;
-
-        const inputEl = document.getElementById(inputId) as HTMLInputElement | null;
-        inputEl?.focus();
-        inputEl?.select();
-      }, 80);
-    }
-  };
-
   const handleValidate = async () => {
     setValidating(true);
     setError('');
@@ -841,14 +705,12 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       setWarnings(res.warnings || []);
       if (res.error) {
         setError(res.error);
-        focusErrorItem(res.error);
       } else {
         setError('');
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : '校验失败';
       setError(msg);
-      focusErrorItem(msg);
     } finally {
       setValidating(false);
     }
@@ -857,12 +719,10 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   const handleSubmit = async () => {
     if (!name.trim()) {
       setError('请填写方案名称');
-      focusErrorItem('请填写方案名称');
       return;
     }
     if (groupNameErrors.size > 0) {
       setError('存在策略组名称重复或空白，请修正后提交');
-      focusErrorItem('存在策略组名称重复或空白，请修正后提交', groupNameErrors);
       return;
     }
 
@@ -884,7 +744,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     } catch (e) {
       const msg = e instanceof Error ? e.message : '保存失败';
       setError(msg);
-      focusErrorItem(msg, groupNameErrors);
     } finally {
       setSaving(false);
     }
@@ -1077,7 +936,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
           {activeTab === 'providers' && (
             <button
-              onClick={() => setProviders((prev) => [...prev, emptyProvider()])}
+              onClick={() => setProviders((prev) => [emptyProvider(), ...prev])}
               className="text-xs px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white transition flex items-center space-x-1 cursor-pointer my-1.5 font-medium"
             >
               <Plus size={12} />
@@ -1087,7 +946,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         </div>
 
         {/* 主体滚动区 */}
-        <div className="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 space-y-3.5">
+        <div id="sub-profile-main-scroll" className="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 space-y-3.5">
           {activeTab === 'groups' && (
             <SubProfileGroupsTab
               groups={groups}
@@ -1136,7 +995,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           {activeTab === 'providers' && (
             <SubProfileProvidersTab
               providers={providers}
-              onAddProvider={(p) => setProviders((prev) => [...prev, p || emptyProvider()])}
+              onAddProvider={(p) => setProviders((prev) => [p || emptyProvider(), ...prev])}
               onPatchProvider={patchProvider}
               onRemoveProvider={(idx) => setProviders((prev) => prev.filter((_, i) => i !== idx))}
             />
@@ -1170,21 +1029,17 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           )}
         </div>
 
-        {/* 悬浮报错气泡提示 (Floating Toast Bubble) */}
+        {/* 悬浮报错气泡提示 (Floating Toast Bubble - 2秒自动消失，无定位超链接) */}
         {error && (
           <div
-            className="absolute bottom-16 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-lg z-40 bg-slate-900/95 dark:bg-slate-800/95 text-white border border-rose-500/80 rounded-lg p-3 shadow-2xl backdrop-blur-xs flex items-start justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 duration-150"
+            className="absolute bottom-16 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-lg z-40 bg-slate-900/95 dark:bg-slate-800/95 text-white border border-rose-500/80 rounded-lg p-3 shadow-2xl backdrop-blur-xs flex items-start justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 duration-150 pointer-events-auto"
             role="alert"
           >
-            <div
-              className="flex items-start space-x-2.5 min-w-0 flex-1 cursor-pointer select-none"
-              onClick={() => focusErrorItem(error, groupNameErrors)}
-              title="点击定位到报错项"
-            >
+            <div className="flex items-start space-x-2.5 min-w-0 flex-1">
               <AlertCircle size={16} className="text-rose-400 shrink-0 mt-0.5" />
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-rose-300 mb-0.5 flex items-center space-x-1.5">
-                  <span>保存 / 校验发现问题</span>
+                <div className="text-xs font-semibold text-rose-300 mb-0.5">
+                  保存 / 校验发现问题
                 </div>
                 <div className="text-xs text-slate-200 leading-relaxed break-all font-mono">
                   {error}
@@ -1192,25 +1047,14 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center space-x-1.5 shrink-0 self-center">
-              <button
-                type="button"
-                onClick={() => focusErrorItem(error, groupNameErrors)}
-                className="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition cursor-pointer flex items-center space-x-1 shadow-xs"
-                title="自动跳转并聚焦到报错项"
-              >
-                <span>定位</span>
-                <span className="text-2xs">→</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setError('')}
-                className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-700/60 transition cursor-pointer"
-                title="关闭提示"
-              >
-                <X size={15} />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setError('')}
+              className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-700/60 transition cursor-pointer shrink-0"
+              title="关闭提示"
+            >
+              <X size={15} />
+            </button>
           </div>
         )}
 
