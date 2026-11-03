@@ -142,11 +142,6 @@ func validateProfileGroups(groups []model.ProxyGroupDef) (map[string]struct{}, [
 				"策略组「%s」是 %s 类型但未填测速地址，将使用默认地址 %s",
 				name, g.Type, clashSpeedTestURL))
 		}
-		if g.Type == model.GroupTypeRelay {
-			warnings = append(warnings, fmt.Sprintf(
-				"策略组「%s」使用了已废弃的 relay 类型（Mihomo 等现代内核已移除），系统已自动转换为 dialer-proxy 链式节点兼容，建议在配置中改为 select",
-				name))
-		}
 		names[name] = struct{}{}
 	}
 

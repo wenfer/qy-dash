@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronRight,
   Gauge,
+  GitFork,
   Server as ServerIcon,
   ShieldAlert,
   SlidersHorizontal,
@@ -222,23 +223,16 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
       {/* 卡片展开编辑区 */}
       {isExpanded && (
         <div className="px-4 pb-4 pt-2 border-t border-slate-200 dark:border-slate-800/80 space-y-3 text-xs bg-slate-50/40 dark:bg-transparent">
-          {/* 过期 relay 警告与一键修复 */}
+          {/* 链式代理配置指引 */}
           {g.type === 'relay' && (
-            <div className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 flex items-center justify-between gap-2 shadow-xs">
+            <div className="px-3 py-2 rounded-lg bg-sky-50/60 dark:bg-sky-950/30 border border-sky-200/80 dark:border-sky-800/60 text-xs text-sky-900 dark:text-sky-200 flex items-center justify-between gap-2 shadow-2xs">
               <div className="flex items-center space-x-2 min-w-0">
-                <AlertCircle size={14} className="text-amber-500 shrink-0" />
+                <GitFork size={14} className="text-sky-500 shrink-0" />
                 <span>
-                  <strong className="text-slate-900 dark:text-slate-100">relay 警告：</strong>
-                  类型已被现代内核废弃移除。系统已自动通过 dialer-proxy 链式兜底，建议切换为 <strong>select</strong>。
+                  <strong>链式代理模式：</strong>
+                  在下方「首选固定成员」中按顺序添加 <strong>入口前置节点</strong> 与 <strong>出口落地节点</strong>（不可含直连），系统将自动生成现代内核标准 <code>dialer-proxy</code> 链式中继链路。
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => onPatchGroup(i, { type: 'select' })}
-                className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-2xs font-medium cursor-pointer shrink-0 transition shadow-2xs"
-              >
-                转为 select
-              </button>
             </div>
           )}
 
@@ -328,11 +322,6 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                       {opt.label}
                     </option>
                   ))}
-                  {g.type === 'relay' && (
-                    <option value="relay" disabled className="text-amber-600 font-medium">
-                      relay (已废弃内核不支持)
-                    </option>
-                  )}
                 </select>
               )}
               <p className="text-2xs text-slate-500 dark:text-slate-400">
@@ -345,7 +334,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                   : g.type === 'fallback'
                   ? '首选第 1 个节点，超时或断开时顺延使用下一个可用节点'
                   : g.type === 'relay'
-                  ? '内核已废弃 relay 类型，建议切换为 select'
+                  ? '流量将按列表顺序依次经过每一个节点进行链式中继传输（入口 ➔ 中转 ➔ 出口落地，自动生成 dialer-proxy）'
                   : '多个节点随机轮询分流，均摊网络带宽'}
               </p>
             </div>
