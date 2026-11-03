@@ -3,7 +3,6 @@ import { Plus, Search, X } from 'lucide-react';
 import type { ProxyGroupDef } from '../../types';
 import { SubProfileGroupCard } from './SubProfileGroupCard';
 import { safeRegexMatch } from '../../utils/regex';
-import type { GroupTemplate } from '../../constants/subPresets';
 
 export interface SubProfileGroupsTabProps {
   groups: ProxyGroupDef[];
@@ -16,18 +15,12 @@ export interface SubProfileGroupsTabProps {
     formattedNames: string[];
   }[];
   groupNameErrors: Map<number, string>;
-  expandedGroupIndices: Set<number>;
-  showAdvancedInGroup: Set<number>;
   searchQuery?: string;
   onSearchQueryChange?: (q: string) => void;
-  onToggleExpand: (index: number) => void;
-  onToggleAdvanced: (index: number) => void;
+  onEditGroup: (index: number) => void;
   onAddGroup: (initial?: Partial<ProxyGroupDef>) => void;
-  onPatchGroup: (index: number, patch: Partial<ProxyGroupDef>) => void;
   onMoveGroup: (index: number, direction: -1 | 1) => void;
   onRemoveGroup: (index: number) => void;
-  onApplyTemplate: (index: number, template: GroupTemplate) => void;
-  onOpenUrlTestPicker: (index: number) => void;
 }
 
 export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
@@ -35,18 +28,12 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
   selfBuiltRegex,
   selfBuiltNodes,
   groupNameErrors,
-  expandedGroupIndices,
-  showAdvancedInGroup,
   searchQuery: externalSearchQuery,
   onSearchQueryChange,
-  onToggleExpand,
-  onToggleAdvanced,
+  onEditGroup,
   onAddGroup,
-  onPatchGroup,
   onMoveGroup,
   onRemoveGroup,
-  onApplyTemplate,
-  onOpenUrlTestPicker,
 }) => {
   const [internalSearchQuery, setInternalSearchQuery] = useState('');
   const searchQuery = externalSearchQuery !== undefined ? externalSearchQuery : internalSearchQuery;
@@ -105,7 +92,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
   }, [groups, searchQuery]);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {/* 快速搜索栏 */}
       {groups.length > 3 && (
         <div className="relative">
@@ -122,7 +109,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 cursor-pointer"
             >
               <X size={12} />
             </button>
@@ -131,51 +118,43 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
       )}
 
       {groups.length === 0 && (
-        <div className="text-center py-10 bg-slate-50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 rounded-lg">
+        <div className="text-center py-12 bg-slate-50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 rounded-lg">
           <p className="text-xs text-slate-600 dark:text-slate-400 font-medium">
             未配置策略组。不配置时将默认采用系统内置方案（手动主组 + 自动测速组）。
           </p>
           <button
             onClick={() => onAddGroup()}
-            className="mt-3 px-3.5 py-1.5 rounded-md bg-sky-600 text-white text-xs font-medium hover:bg-sky-500 transition inline-flex items-center space-x-1"
+            className="mt-3 px-3.5 py-1.5 rounded-md bg-sky-600 text-white text-xs font-semibold hover:bg-sky-500 transition inline-flex items-center space-x-1 cursor-pointer shadow-xs"
           >
             <Plus size={12} />
-            <span>添加第一组</span>
+            <span>添加第一个策略组</span>
           </button>
         </div>
       )}
 
       {/* 策略组卡片列表 */}
-      {filteredGroups.map(({ g, originalIndex: i }) => {
-        const isExpanded = expandedGroupIndices.has(i);
-        const isAdvancedOpen = showAdvancedInGroup.has(i);
-        const matchedSelfNodes = getMatchingSelfNodes(g);
-        const nameError = groupNameErrors.get(i);
+      <div className="space-y-2">
+        {filteredGroups.map(({ g, originalIndex: i }) => {
+          const matchedSelfNodes = getMatchingSelfNodes(g);
+          const nameError = groupNameErrors.get(i);
 
-        return (
-          <SubProfileGroupCard
-            key={i}
-            index={i}
-            group={g}
-            isExpanded={isExpanded}
-            isAdvancedOpen={isAdvancedOpen}
-            nameError={nameError}
-            matchedSelfNodes={matchedSelfNodes}
-            selfBuiltRegex={selfBuiltRegex}
-            allGroups={groups}
-            selfBuiltNodes={selfBuiltNodes}
-            isFirst={i === 0}
-            isLast={i === groups.length - 1}
-            onToggleExpand={onToggleExpand}
-            onToggleAdvanced={onToggleAdvanced}
-            onPatchGroup={onPatchGroup}
-            onMoveGroup={onMoveGroup}
-            onRemoveGroup={onRemoveGroup}
-            onApplyTemplate={onApplyTemplate}
-            onOpenUrlTestPicker={onOpenUrlTestPicker}
-          />
-        );
-      })}
+          return (
+            <SubProfileGroupCard
+              key={i}
+              index={i}
+              group={g}
+              nameError={nameError}
+              matchedSelfNodes={matchedSelfNodes}
+              selfBuiltRegex={selfBuiltRegex}
+              isFirst={i === 0}
+              isLast={i === groups.length - 1}
+              onEdit={onEditGroup}
+              onMoveGroup={onMoveGroup}
+              onRemoveGroup={onRemoveGroup}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 };

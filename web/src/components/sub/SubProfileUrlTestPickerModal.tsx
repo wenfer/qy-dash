@@ -47,7 +47,7 @@ export const SubProfileUrlTestPickerModal: React.FC<SubProfileUrlTestPickerModal
 
   return (
     <div
-      className="fixed inset-0 z-[70] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-[80] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150"
       {...backdropProps}
     >
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-lg">

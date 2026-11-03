@@ -37,7 +37,7 @@ import {
 import { SubProfileGroupsTab } from './sub/SubProfileGroupsTab';
 import { SubProfileRulesTab } from './sub/SubProfileRulesTab';
 import { SubProfileProvidersTab } from './sub/SubProfileProvidersTab';
-import { SubProfileUrlTestPickerModal } from './sub/SubProfileUrlTestPickerModal';
+import { SubProfileGroupModal } from './sub/SubProfileGroupModal';
 
 interface SubProfileFormProps {
   profile: SubProfile | null;
@@ -229,17 +229,8 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     return `(?i)(${escapedNames.join('|')}|自建|VLESS|HYSTERIA2|HY2)`;
   }, [selfBuiltNodes]);
 
-  // 策略组展开与高级设置状态
-  const [expandedGroupIndices, setExpandedGroupIndices] = useState<Set<number>>(() => {
-    if (!profile?.groups?.length || profile.groups.length <= 3) {
-      return new Set([0, 1, 2]);
-    }
-    return new Set([0]);
-  });
-  const [showAdvancedInGroup, setShowAdvancedInGroup] = useState<Set<number>>(new Set());
-
-  // URL-TEST 探针库选择弹窗状态
-  const [pickerGroupIndex, setPickerGroupIndex] = useState<number | null>(null);
+  // 正在弹窗编辑的策略组索引 (null 表示无弹窗)
+  const [editingGroupIndex, setEditingGroupIndex] = useState<number | null>(null);
 
   // 右侧策略快速定位浮动导航状态
   const [activeNavIndex, setActiveNavIndex] = useState<number | null>(null);
@@ -250,8 +241,8 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       setActiveTab('groups');
     }
 
-    setExpandedGroupIndices((prev) => new Set(prev).add(index));
     setActiveNavIndex(index);
+    setEditingGroupIndex(index);
 
     setTimeout(() => {
       const el = document.getElementById(`sub-profile-group-${index}`);
@@ -315,12 +306,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
   const addGroup = (initial?: Partial<ProxyGroupDef>) => {
     setGroups((prev) => [{ ...emptyGroup(), ...initial }, ...prev]);
-    setExpandedGroupIndices((prev) => {
-      const next = new Set<number>();
-      next.add(0);
-      prev.forEach((i) => next.add(i + 1));
-      return next;
-    });
+    setEditingGroupIndex(0);
     setTimeout(() => {
       const container = document.getElementById('sub-profile-main-scroll');
       if (container) {
@@ -331,14 +317,11 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
   const removeGroup = (index: number) => {
     setGroups((prev) => prev.filter((_, i) => i !== index));
-    setExpandedGroupIndices((prev) => {
-      const next = new Set<number>();
-      prev.forEach((i) => {
-        if (i < index) next.add(i);
-        else if (i > index) next.add(i - 1);
-      });
-      return next;
-    });
+    if (editingGroupIndex === index) {
+      setEditingGroupIndex(null);
+    } else if (editingGroupIndex !== null && editingGroupIndex > index) {
+      setEditingGroupIndex(editingGroupIndex - 1);
+    }
   };
 
   const moveGroup = (index: number, direction: -1 | 1) => {
@@ -351,6 +334,11 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       next[target] = tmp;
       return next;
     });
+    if (editingGroupIndex === index) {
+      setEditingGroupIndex(target);
+    } else if (editingGroupIndex === target) {
+      setEditingGroupIndex(index);
+    }
   };
 
   const applyTemplateToGroup = (index: number, tmpl: GroupTemplate) => {
@@ -506,7 +494,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
     setGroups(newGroups);
     setRulesText(standardRules.join('\n'));
-    setExpandedGroupIndices(new Set([0, 1, 2]));
     if (!name) setName('网站专属 URL-TEST 智能双分流');
   };
 
@@ -554,7 +541,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
     setGroups(newGroups);
     setRulesText(fallbackRules.join('\n'));
-    setExpandedGroupIndices(new Set([0]));
     if (!name) setName('自建 VPS 故障转移专线');
   };
 
@@ -925,16 +911,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           {activeTab === 'groups' && (
             <div className="flex items-center space-x-2 py-1.5">
               <button
-                onClick={
-                  expandedGroupIndices.size === groups.length
-                    ? () => setExpandedGroupIndices(new Set())
-                    : () => setExpandedGroupIndices(new Set(groups.map((_, i) => i)))
-                }
-                className="text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-2 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
-              >
-                {expandedGroupIndices.size === groups.length ? '全部折叠' : '全部展开'}
-              </button>
-              <button
                 type="button"
                 onClick={() =>
                   addGroup({
@@ -979,32 +955,12 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               selfBuiltRegex={selfBuiltRegex}
               selfBuiltNodes={selfBuiltNodes}
               groupNameErrors={groupNameErrors}
-              expandedGroupIndices={expandedGroupIndices}
-              showAdvancedInGroup={showAdvancedInGroup}
               searchQuery={groupSearchQuery}
               onSearchQueryChange={setGroupSearchQuery}
-              onToggleExpand={(idx) => {
-                setExpandedGroupIndices((prev) => {
-                  const next = new Set(prev);
-                  if (next.has(idx)) next.delete(idx);
-                  else next.add(idx);
-                  return next;
-                });
-              }}
-              onToggleAdvanced={(idx) => {
-                setShowAdvancedInGroup((prev) => {
-                  const next = new Set(prev);
-                  if (next.has(idx)) next.delete(idx);
-                  else next.add(idx);
-                  return next;
-                });
-              }}
+              onEditGroup={(idx) => setEditingGroupIndex(idx)}
               onAddGroup={addGroup}
-              onPatchGroup={patchGroup}
               onMoveGroup={moveGroup}
               onRemoveGroup={removeGroup}
-              onApplyTemplate={applyTemplateToGroup}
-              onOpenUrlTestPicker={(idx) => setPickerGroupIndex(idx)}
             />
           )}
 
@@ -1133,16 +1089,20 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           </div>
         </div>
 
-        {/* URL-TEST 探针库选择弹窗 */}
-        <SubProfileUrlTestPickerModal
-          isOpen={pickerGroupIndex !== null}
-          onClose={() => setPickerGroupIndex(null)}
-          currentUrl={pickerGroupIndex !== null ? groups[pickerGroupIndex]?.url : ''}
-          onSelect={(preset) => {
-            if (pickerGroupIndex !== null) {
-              patchGroup(pickerGroupIndex, { url: preset.url });
-            }
+        {/* 策略组配置弹窗 */}
+        <SubProfileGroupModal
+          isOpen={editingGroupIndex !== null}
+          group={editingGroupIndex !== null && groups[editingGroupIndex] ? groups[editingGroupIndex] : null}
+          groupIndex={editingGroupIndex}
+          allGroups={groups}
+          selfBuiltNodes={selfBuiltNodes}
+          nameError={editingGroupIndex !== null ? groupNameErrors.get(editingGroupIndex) : undefined}
+          onClose={() => setEditingGroupIndex(null)}
+          onSave={(idx, updated) => {
+            patchGroup(idx, updated);
+            setEditingGroupIndex(null);
           }}
+          onApplyTemplate={applyTemplateToGroup}
         />
       </div>
   );
@@ -1163,19 +1123,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
       {/* 快捷批量操作与新建 */}
       <div className="flex items-center justify-between gap-1 text-2xs shrink-0">
-        <button
-          type="button"
-          onClick={() =>
-            setExpandedGroupIndices(
-              expandedGroupIndices.size === groups.length
-                ? new Set()
-                : new Set(groups.map((_, idx) => idx))
-            )
-          }
-          className="text-slate-500 hover:text-slate-900 dark:hover:text-slate-200 py-0.5 px-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-        >
-          {expandedGroupIndices.size === groups.length ? '全部折叠' : '全部展开'}
-        </button>
+        <span className="text-slate-500 dark:text-slate-400 text-3xs">
+          点击条目弹窗编辑
+        </span>
         <button
           type="button"
           onClick={() => addGroup()}

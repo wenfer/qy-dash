@@ -122,10 +122,6 @@ func (s *Server) handleSubImport(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, http.StatusBadRequest, fmt.Sprintf("转换规则「%s」的重命名模板错误: %v", rule.Name, err))
 			return
 		}
-		if err := subscriber.CompileConversionScript(rule.Script); err != nil {
-			s.writeError(w, http.StatusBadRequest, fmt.Sprintf("转换规则「%s」的转换脚本错误: %v", rule.Name, err))
-			return
-		}
 	}
 
 	// 3. 预校验所有分流规则

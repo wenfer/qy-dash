@@ -134,13 +134,7 @@ func TestSubImportAPIValidationErrors(t *testing.T) {
 		"rename_template": "{unknown_tag}",
 	}, http.StatusBadRequest)
 
-	// 4. 脚本语法错误
-	doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/import", map[string]any{
-		"name":   "坏脚本",
-		"script": "function convert( {",
-	}, http.StatusBadRequest)
-
-	// 5. 分流规则目标组不存在
+	// 4. 分流规则目标组不存在
 	badProf := validProfileBody()
 	badProf["rules"] = []string{"MATCH,不存在的组"}
 	doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/import", badProf, http.StatusBadRequest)

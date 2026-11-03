@@ -124,16 +124,7 @@ type ConversionRule struct {
 	MaxNodes  int       `json:"max_nodes"` // 0 = 不限
 	SortOrder int       `json:"sort_order"`
 
-	// Script 自定义转换脚本（JavaScript 子集，goja 解释执行）。
-	//
-	// 在规则内置阶段（过滤/去重/重命名/排序/截断）**之后**执行，对节点全集
-	// 做最终整形：过滤、改写、重排、限量都可以，拥有最终发言权。为空表示
-	// 不启用，行为与本字段引入前完全一致。
-	//
-	// 入参是 nodes 数组，每个元素含 name/protocol/host/port/sourceName/
-	// tags[]/regionCode/params{}；返回同构的 nodes 数组。可用 console.log
-	// 输出调试信息（会回显到预览）。执行限时 2 秒，超时、抛异常或返回结构
-	// 非法时本阶段被跳过并回显告警——一个脚本错误不该让整份订阅失效。
+	// Script 字段已废弃并停止执行（保留以兼容历史数据库与导入备份反序列化）。
 	Script string `json:"script,omitempty"`
 
 	// EmbedLocalNodes 该规则生效时把本系统自建节点并入节点集合。

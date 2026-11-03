@@ -99,7 +99,6 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
         filter_emoji: filterEmoji,
         dedup_by: dedupBy,
         rename_template: renameTemplate.trim(),
-        script: '',
         keep_original_name: keepOriginalName,
         sort_by: sortBy,
         max_nodes: maxNodes,

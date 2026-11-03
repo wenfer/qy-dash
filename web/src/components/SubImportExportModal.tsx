@@ -29,7 +29,7 @@ interface SubImportExportModalProps {
   initialExportScope?: 'all' | 'rules' | 'profiles';
 }
 
-const AI_PROMPT_TEMPLATE = `你是一位网络代理与订阅转换配置专家。请帮我将以下 Sub-Store 脚本 / 订阅转换规则 / 策略组配置，转换为 QY-XRAY 支持的规则 JSON 格式。
+const AI_PROMPT_TEMPLATE = `你是一位网络代理与订阅转换配置专家。请帮我将以下代理分流规则 / 节点清洗规则 / 策略组配置，转换为 QY-XRAY 支持的声明式规则 JSON 格式。
 
 要求直接输出合法 JSON，可以包含「转换规则 (rules)」和「分流规则 (profiles)」中的任意一项或两项。
 格式规范如下：
@@ -49,8 +49,7 @@ const AI_PROMPT_TEMPLATE = `你是一位网络代理与订阅转换配置专家�
       "keep_original_name": false,
       "sort_by": "region",
       "max_nodes": 0,
-      "embed_local_nodes": false,
-      "script": "function convert(nodes) {\\n  // 可选：JavaScript 最终过滤/改写脚本，入参为 nodes 数组，必须返回同构数组\\n  return nodes.filter(n => !n.name.includes('测试'));\\n}"
+      "embed_local_nodes": false
     }
   ],
   "profiles": [
@@ -83,8 +82,8 @@ const AI_PROMPT_TEMPLATE = `你是一位网络代理与订阅转换配置专家�
 }
 \`\`\`
 
-我的原始规则/Sub-Store脚本内容如下：
-（请在此处粘贴你的脚本或规则）
+我的原始规则内容如下：
+（请在此处粘贴你的配置或规则）
 `;
 
 const SAMPLE_RULE_JSON = `{
@@ -100,8 +99,7 @@ const SAMPLE_RULE_JSON = `{
       "rename_template": "{region} {index:02d} | {name}",
       "keep_original_name": false,
       "sort_by": "region",
-      "max_nodes": 0,
-      "script": "function convert(nodes) {\\n  // 脚本拥有最终发言权，可自由增删改查\\n  return nodes;\\n}"
+      "max_nodes": 0
     }
   ]
 }`;
@@ -390,7 +388,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                 >
                   <div className="flex items-center space-x-2 text-slate-800 dark:text-slate-300 font-medium">
                     <HelpCircle size={14} className="text-sky-500" />
-                    <span>Sub-Store 脚本转换指南与提示词</span>
+                    <span>外部规则/配置转换指南与 AI 提示词</span>
                   </div>
                   {showAIAssistant ? (
                     <ChevronUp size={14} className="text-slate-500 dark:text-slate-400" />
@@ -402,7 +400,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                 {showAIAssistant && (
                   <div className="px-3.5 pb-3.5 pt-1 border-t border-slate-200 dark:border-slate-800/80 space-y-2.5 text-slate-600 dark:text-slate-300">
                     <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                      你可以将你现有的 Sub-Store JS 脚本或 Clash/Surge 分流配置与下方预设的 Prompt
+                      你可以将你现有的分流规则或 Clash/Surge/Loon 策略组配置与下方预设的 Prompt
                       一同发给 ChatGPT、Claude 或 Gemini，AI 会自动输出本系统可直接导入的 JSON 数据：
                     </p>
                     <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-3 py-2">
@@ -531,7 +529,6 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                                 className="px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs border border-slate-200 dark:border-slate-700/80 font-medium shadow-xs"
                               >
                                 {r.name || `未命名规则 ${i + 1}`}
-                                {r.script ? ' (带 JS 脚本)' : ''}
                               </span>
                             ))}
                           </div>

@@ -331,12 +331,6 @@ func (s *Server) handleSubRules(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		// 脚本同样在保存期校验：语法错误与入口函数缺失此时就能发现，
-		// 不必等用户导出了订阅才发现毫无变化
-		if err := subscriber.CompileConversionScript(rule.Script); err != nil {
-			s.writeError(w, http.StatusBadRequest, err.Error())
-			return
-		}
 		if err := s.subRuleRepo.Create(&rule); err != nil {
 			s.writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -390,10 +384,6 @@ func (s *Server) handleSubRuleByID(w http.ResponseWriter, r *http.Request) {
 		normalizeSubRule(&req)
 		// 与创建同一套占位符校验：更新是覆盖语义，同样会把坏模板写进库
 		if err := subscriber.ValidateRenameTemplate(req.RenameTemplate); err != nil {
-			s.writeError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		if err := subscriber.CompileConversionScript(req.Script); err != nil {
 			s.writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}

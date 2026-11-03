@@ -60,20 +60,6 @@ func ApplyRulesWithWarnings(nodes []model.ProxyNode, rules []*model.ConversionRu
 		out = renameNodes(out, rule, "", false)
 		out = sortNodes(out, rule.SortBy)
 		out = limitNodes(out, rule.MaxNodes)
-		if strings.TrimSpace(rule.Script) != "" {
-			// 注意管线顺序与执行约束：
-			// 1. 脚本位于 limitNodes 之后：若规则配置了 max_nodes，节点集合在此已被截断，
-			//    脚本只能处理截断后的剩余节点，无法恢复被丢弃的节点（脚本与 max_nodes 几乎无法合用）。
-			// 2. 脚本按规则 (per-rule) 独立执行：多条规则带有脚本时，各自拥有独立的 2 秒执行
-			//    看门狗与 console 日志缓冲；单条脚本执行失败时原样回滚该规则的输入。
-			res := RunConversionScript(rule.Script, out)
-			out = res.Nodes
-			warnings = append(warnings, res.Warnings...)
-			// console 输出并入告警一并回显：它是用户调试脚本的唯一窗口（仅供前端预览响应，不写入应用日志）
-			for _, line := range res.Logs {
-				warnings = append(warnings, "脚本输出："+line)
-			}
-		}
 	}
 	return out, warnings
 }

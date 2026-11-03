@@ -368,13 +368,7 @@ export interface ConversionRule {
   sort_by: 'source' | 'name' | 'region';
   max_nodes: number;
   sort_order: number;
-  /**
-   * 自定义转换脚本（JavaScript）。在规则内置阶段之后对节点全集做最终处理：
-   * 过滤、改写、重排、限量都可以。为空表示不启用。
-   * 入参 nodes 数组，每项含 name/protocol/host/port/sourceName/tags/regionCode/params；
-   * 需定义 convert(nodes) 函数并返回同构数组。可用 console.log 输出调试信息
-   * （会回显到预览）。执行限时 2 秒，超时/抛错/返回非法时本阶段被跳过并告警。
-   */
+  /** @deprecated 早期 JavaScript 转换脚本字段（已废弃，保留仅供兼容历史反序列化） */
   script?: string;
   /** 该规则生效时把本系统自建节点并入节点集合（多规则时任一勾选即并入） */
   embed_local_nodes: boolean;

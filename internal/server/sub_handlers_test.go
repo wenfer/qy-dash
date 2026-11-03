@@ -388,65 +388,6 @@ func TestSubRuleRenameTemplateValidation(t *testing.T) {
 	}, http.StatusOK)
 }
 
-// TestSubRuleScriptValidation 覆盖自定义脚本的保存期校验与 CRUD 往返。
-//
-// 分两层：坏脚本（语法错误 / 缺入口函数）必须 400 且不落库；合法脚本要能
-// 原样存下来——script 是大段文本，往返过程中被截断或转义都会让用户的
-// 脚本在下次编辑时变成另一段代码。
-func TestSubRuleScriptValidation(t *testing.T) {
-	srv, cleanup := setupTestServer(t)
-	defer cleanup()
-
-	bad := []struct {
-		name   string
-		script string
-		errIn  string
-	}{
-		{"语法错误", "function convert(nodes) { return ", "语法"},
-		{"缺入口函数", "function transform(nodes) { return nodes; }", "convert"},
-		{"顶层抛错", "throw new Error('x');\nfunction convert(nodes){return nodes;}", "顶层"},
-	}
-	for _, c := range bad {
-		doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/rules", map[string]any{
-			"name": "坏脚本", "script": c.script,
-		}, http.StatusBadRequest)
-	}
-
-	// 合法脚本：覆盖常见写法，含中文注释与模板字符串
-	good := `
-// 只保留香港节点，并按名称排序
-function convert(nodes) {
-  const kept = nodes.filter(n => n.regionCode === 'HK');
-  console.log('输入 ' + nodes.length + ' 个，保留 ' + kept.length + ' 个');
-  return kept.sort((a, b) => a.name.localeCompare(b.name));
-}`
-	created := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/rules", map[string]any{
-		"name": "脚本规则", "script": good,
-	}, http.StatusCreated)
-	id := created["id"].(string)
-
-	// 往返一致：大段文本不能在被存储与读取后变形
-	got := doJSON(t, srv, http.MethodGet, "/api/v1/subscriptions/rules/"+id, nil, http.StatusOK)
-	if got["script"] != good {
-		t.Fatalf("script 往返不一致:\n got: %q\nwant: %q", got["script"], good)
-	}
-
-	// 更新为坏脚本同样被拒，且不破坏已存数据
-	doJSON(t, srv, http.MethodPut, "/api/v1/subscriptions/rules/"+id, map[string]any{
-		"name": "脚本规则", "script": "function convert() { return",
-	}, http.StatusBadRequest)
-	after := doJSON(t, srv, http.MethodGet, "/api/v1/subscriptions/rules/"+id, nil, http.StatusOK)
-	if after["script"] != good {
-		t.Fatalf("被拒的更新不应改动已存脚本")
-	}
-
-	// 坏脚本一条都不该落库
-	list := doJSONList(t, srv, http.MethodGet, "/api/v1/subscriptions/rules", nil, http.StatusOK)
-	if len(list) != 1 {
-		t.Fatalf("被拒的创建不应落库, got %d", len(list))
-	}
-}
-
 // ---- 输出订阅 ----
 
 func TestSubOutputCRUDAndSubURL(t *testing.T) {
