@@ -35,8 +35,8 @@
    全方位支持 `仅 IPv4`、`IPv4 & IPv6 双栈`、`IPv4 NAT (端口段白名单)` 以及针对廉价纯 IPv6 VPS 的 `仅 IPv6 (自动化 NAT64 路由与 DNS64 注入)`。
 4. **全套网络诊断矩阵**：
    内置 Google 送中深度排查、IP 纯净度画像、流媒体（Netflix/Disney+/YouTube）与 AI（OpenAI/Claude）解锁测试、三网回国链路诊断、GFW 阻断侦测以及公网 TCPing 本地交叉排障。
-5. **高性能声明式订阅转换与链式代理 (Relay)**：
-   聚合外部机场与自建 VPS 节点为单一订阅，支持多级正则清洗与智能重命名；内置全功能弹窗策略组编辑器，原生支持 **链式代理 (relay / dialer-proxy)** 串联中继，按客户端 User-Agent 自动自适应分发 Clash (Mihomo)、Sing-box、V2Ray 格式。
+5. **高性能声明式订阅转换**：
+   聚合外部机场与自建 VPS 节点为单一订阅，支持多级正则清洗与智能重命名；内置全功能弹窗策略组编辑器（全面适配新版 Clash/Mihomo，彻底剔除已废弃的旧版 `relay` 类型），按客户端 User-Agent 自动自适应分发 Clash (Mihomo)、Sing-box、V2Ray 格式。
 
 ---
 
@@ -177,9 +177,9 @@ docker run -d \
 - **独立节点管理台**：表格化全局浏览节点，支持一键批量并发延迟与丢包测速，展示 GFW 阻断与送中状态。
 - **声明式清洗与格式化**：过滤过期/引流关键词、去除 Emoji、协议白名单、Host:Port 智能去重、`{region} {index:02d}` 格式化重命名。
 - **弹窗策略组编辑器 (`SubProfileGroupModal`)**：
-  - 支持 `select`、`url-test`、`fallback`、`load-balance` 与 `relay`。
-  - **链式代理 (relay / dialer-proxy)**：支持多跳中继节点按序串联，自动为 Mihomo (Clash.Meta) 生成符合最新规范的 `dialer-proxy` 级联拓扑。
-  - 内置 URL-TEST 探针库（ChatGPT CDN trace、YouTube 204、Google 204 等）与常用预设模板。
+  - 原生支持 `select`、`url-test`、`fallback` 与 `load-balance` 标准模式（已彻底剔除与新版 Clash/Mihomo 内核不兼容的废弃 `relay` 类型）。
+  - 内置 URL-TEST 探针库（ChatGPT CDN trace、YouTube 204、Google 204 等）与常用预设模板，支持一键多选常用地区与置顶成员前后顺序拖拽。
+  - **节点链式中继 (Dialer-Proxy)**：对中继节点自动生成符合现代内核规范的 `dialer-proxy` 属性，杜绝旧版 relay 导致客户端启动报错。
 - **自适应客户端分发**：根据 HTTP `User-Agent` 自动协商返回对应格式（Clash / Sing-box / V2Ray）；支持 256 位熵安全 Token 与一键轮换。
 
 ---

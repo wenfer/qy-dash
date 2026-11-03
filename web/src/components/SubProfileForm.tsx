@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   Compass,
   Filter,
-  GitFork,
   Globe,
   Layers,
   Loader2,
@@ -911,22 +910,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           {activeTab === 'groups' && (
             <div className="flex items-center space-x-2 py-1.5">
               <button
-                type="button"
-                onClick={() =>
-                  addGroup({
-                    name: '链式代理',
-                    type: 'relay',
-                    includes: [],
-                    filter: '',
-                  })
-                }
-                className="text-xs px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition flex items-center space-x-1 cursor-pointer font-medium"
-                title="添加链式代理组，按顺序串联中继节点生成 dialer-proxy"
-              >
-                <GitFork size={12} className="text-sky-500" />
-                <span>+ 链式代理</span>
-              </button>
-              <button
                 onClick={() => addGroup()}
                 className="text-xs px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white transition flex items-center space-x-1 cursor-pointer font-medium"
               >
@@ -1205,7 +1188,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         <span>测速: {groups.filter((g) => g.type === 'url-test').length}</span>
         <span>单选: {groups.filter((g) => g.type === 'select').length}</span>
         <span>故障: {groups.filter((g) => g.type === 'fallback').length}</span>
-        <span>链式: {groups.filter((g) => g.type === 'relay').length}</span>
+        <span>负载: {groups.filter((g) => g.type === 'load-balance').length}</span>
       </div>
     </div>
   );

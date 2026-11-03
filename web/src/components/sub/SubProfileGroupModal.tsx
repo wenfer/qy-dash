@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Check,
   Gauge,
-  GitFork,
   Globe,
   Layers,
   Server as ServerIcon,
@@ -224,16 +223,23 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
 
           {/* Modal Body */}
           <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1 text-xs">
-            {/* 链式代理配置指引 */}
+            {/* 过期 relay 废弃警告与一键修复 */}
             {draft.type === 'relay' && (
-              <div className="px-3 py-2 rounded-lg bg-sky-50/60 dark:bg-sky-950/30 border border-sky-200/80 dark:border-sky-800/60 text-xs text-sky-900 dark:text-sky-200 flex items-center justify-between gap-2 shadow-2xs">
+              <div className="px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2 shadow-2xs">
                 <div className="flex items-center space-x-2 min-w-0">
-                  <GitFork size={14} className="text-sky-500 shrink-0" />
+                  <AlertCircle size={14} className="text-amber-500 shrink-0" />
                   <span>
-                    <strong>链式代理模式：</strong>
-                    在下方「首选固定成员」中按顺序添加 <strong>入口前置节点</strong> 与 <strong>出口落地节点</strong>（不可含直连），系统将自动生成现代内核标准 <code>dialer-proxy</code> 链式代理链路。
+                    <strong>relay 类型已废弃：</strong>
+                    新版 Clash / Mihomo 内核已彻底移除 relay 策略组。请切换为 <strong>select</strong> 或 <strong>url-test</strong>。
                   </span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => patchDraft({ type: 'select' })}
+                  className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-2xs font-medium cursor-pointer shrink-0 transition shadow-2xs"
+                >
+                  一键转为 select
+                </button>
               </div>
             )}
 
@@ -288,6 +294,11 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                         {opt.label}
                       </option>
                     ))}
+                    {draft.type === 'relay' && (
+                      <option value="relay" disabled className="text-amber-600 font-medium">
+                        relay (新版内核已废弃)
+                      </option>
+                    )}
                   </select>
                 )}
                 <p className="text-2xs text-slate-500 dark:text-slate-400">
@@ -300,7 +311,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                     : draft.type === 'fallback'
                     ? '按顺序首选第 1 个节点，故障时顺延自动切换'
                     : draft.type === 'relay'
-                    ? '节点链式中继（入口 ➔ 中转 ➔ 出口，生成 dialer-proxy）'
+                    ? 'relay 类型已废弃，建议立即转为 select'
                     : '多节点轮询随机分摊流量'}
                 </p>
               </div>
@@ -327,15 +338,9 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
               <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                    <span>
-                      {draft.type === 'relay'
-                        ? '中继链路成员 (从前到后依次中继: 入口 ➔ 中转 ➔ 出口)'
-                        : '首选固定置顶成员与联动组'}
-                    </span>
+                    <span>首选固定置顶成员与联动组</span>
                     <span className="text-2xs text-slate-500 font-normal">
-                      {draft.type === 'relay'
-                        ? '（按次序依次穿过节点，生成 dialer-proxy 代理链）'
-                        : '（将 DIRECT、其它策略组、或自建节点置顶）'}
+                      （将 DIRECT、其它策略组、或自建节点置顶，并支持调整先后顺序）
                     </span>
                   </label>
 
@@ -351,18 +356,16 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                     className="text-xs px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer font-medium max-w-xs"
                   >
                     <option value="">
-                      {draft.type === 'relay' ? '+ 添加中继节点/策略组...' : '+ 添加固定成员/策略组...'}
+                      + 添加固定成员/策略组...
                     </option>
-                    {draft.type !== 'relay' && (
-                      <optgroup label="核心出网动作">
-                        <option value="DIRECT" disabled={(draft.includes || []).includes('DIRECT')}>
-                          DIRECT (直连出网)
-                        </option>
-                        <option value="REJECT" disabled={(draft.includes || []).includes('REJECT')}>
-                          REJECT (拒绝/广告拦截)
-                        </option>
-                      </optgroup>
-                    )}
+                    <optgroup label="核心出网动作">
+                      <option value="DIRECT" disabled={(draft.includes || []).includes('DIRECT')}>
+                        DIRECT (直连出网)
+                      </option>
+                      <option value="REJECT" disabled={(draft.includes || []).includes('REJECT')}>
+                        REJECT (拒绝/广告拦截)
+                      </option>
+                    </optgroup>
                     <optgroup label="其它可用策略组">
                       {allGroups
                         .filter((otherG, idx) => idx !== groupIndex && otherG.name.trim())
@@ -399,9 +402,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                 <div className="flex flex-wrap items-center gap-1.5 min-h-[32px] p-2 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                   {(draft.includes || []).length === 0 ? (
                     <span className="text-xs text-slate-400 dark:text-slate-500 italic pl-1">
-                      {draft.type === 'relay'
-                        ? '暂未指定中继成员（请从右上角添加链式中继的节点或策略组）'
-                        : '无固定置顶成员（全部节点按下方范围自动筛选）'}
+                      无固定置顶成员（全部节点按下方范围自动筛选）
                     </span>
                   ) : (
                     draft.includes.map((inc, incIdx) => (
@@ -409,17 +410,8 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                         key={incIdx}
                         className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
                       >
-                        {draft.type === 'relay' && (
-                          <span className="text-2xs font-mono text-sky-600 dark:text-sky-400 font-bold mr-0.5">
-                            {incIdx === 0
-                              ? '1.入口'
-                              : incIdx === (draft.includes || []).length - 1
-                              ? `${incIdx + 1}.落地`
-                              : `${incIdx + 1}.中转`}
-                          </span>
-                        )}
                         <span>{inc === 'DIRECT' || inc === '直连' ? 'DIRECT (直连)' : inc}</span>
-                        {draft.type === 'relay' && incIdx > 0 && (
+                        {incIdx > 0 && (
                           <button
                             type="button"
                             onClick={() => {
@@ -429,13 +421,13 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                               nextInc[incIdx] = tmp;
                               patchDraft({ includes: nextInc });
                             }}
-                            title="前移（向前调整链路次序）"
+                            title="前移（向前调整次序）"
                             className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 cursor-pointer"
                           >
                             <ArrowLeft size={10} />
                           </button>
                         )}
-                        {draft.type === 'relay' && incIdx < (draft.includes || []).length - 1 && (
+                        {incIdx < (draft.includes || []).length - 1 && (
                           <button
                             type="button"
                             onClick={() => {
@@ -445,7 +437,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                               nextInc[incIdx] = tmp;
                               patchDraft({ includes: nextInc });
                             }}
-                            title="后移（向后调整链路次序）"
+                            title="后移（向后调整次序）"
                             className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 cursor-pointer"
                           >
                             <ArrowRight size={10} />

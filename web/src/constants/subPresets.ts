@@ -269,14 +269,6 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     category: 'system',
   },
   {
-    name: '链式代理',
-    type: 'relay',
-    includes: [],
-    filter: '',
-    desc: '按节点列表顺序链式中继传输（自动生成现代内核 dialer-proxy 代理链）',
-    category: 'system',
-  },
-  {
     name: '全节点测速',
     type: 'url-test',
     url: 'http://www.gstatic.com/generate_204',
@@ -407,7 +399,6 @@ export const GROUP_TYPE_OPTIONS: { value: SubProxyGroupType; label: string; desc
   { value: 'select', label: 'select (手动选择)', desc: '客户端手动点选切换节点' },
   { value: 'fallback', label: 'fallback (故障转移)', desc: '按顺序首选第 1 个，故障时自动切备用' },
   { value: 'load-balance', label: 'load-balance (负载均衡)', desc: '多节点轮询分担流量' },
-  { value: 'relay', label: 'relay (链式代理)', desc: '按节点列表顺序链式中继（自动生成现代内核 dialer-proxy 代理链）' },
 ];
 
 export const GROUP_TYPE_COLORS: Record<SubProxyGroupType, string> = {

@@ -5,7 +5,6 @@ import {
   ArrowUp,
   Edit3,
   Gauge,
-  GitFork,
   Server as ServerIcon,
   ShieldAlert,
   Trash2,
@@ -141,24 +140,13 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
               : '无动态节点'}
           </span>
 
-          {/* 链式中继或首选固定成员 */}
+          {/* 首选固定成员 */}
           {g.includes && g.includes.length > 0 && (
             <span
-              className={`text-2xs px-1.5 py-0.5 rounded-sm border shrink-0 max-w-[220px] truncate ${
-                g.type === 'relay'
-                  ? 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200/80 dark:border-sky-800/80 font-medium'
-                  : 'bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 border-slate-200/80 dark:border-slate-800'
-              }`}
-              title={g.type === 'relay' ? `链路: ${g.includes.join(' ➔ ')}` : `首选: ${g.includes.join(', ')}`}
+              className="text-2xs px-1.5 py-0.5 rounded-sm border shrink-0 max-w-[220px] truncate bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 border-slate-200/80 dark:border-slate-800"
+              title={`包含: ${g.includes.join(', ')}`}
             >
-              {g.type === 'relay' ? (
-                <span className="inline-flex items-center gap-1">
-                  <GitFork size={10} className="text-sky-500 shrink-0" />
-                  <span className="truncate">{g.includes.join(' ➔ ')}</span>
-                </span>
-              ) : (
-                `首选: ${g.includes.join(', ')}`
-              )}
+              包含: {g.includes.join(', ')}
             </span>
           )}
 

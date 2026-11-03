@@ -36,7 +36,7 @@
   - [6.3 统一节点列表与批量测速诊断](#63-统一节点列表与批量测速诊断)
   - [6.4 节点清洗规则 (Conversion Rules)](#64-节点清洗规则-conversion-rules)
   - [6.5 策略组与分流方案 (Profiles)](#65-策略组与分流方案-profiles)
-  - [6.6 链式代理 (Relay / Dialer-Proxy) 深度配置](#66-链式代理-relay--dialer-proxy-深度配置)
+  - [6.6 链式代理与节点中继 (Dialer-Proxy) 说明](#66-链式代理与节点中继-dialer-proxy-说明)
   - [6.7 客户端多格式分发与 User-Agent 自适应](#67-客户端多格式分发与-user-agent-自适应)
 - [7. 运维安全与故障排查 FAQ](#7-运维安全与故障排查-faq)
 
@@ -340,20 +340,21 @@ QY-XRAY 内置了一套专为现代客户端设计的高性能**声明式**订�
     - `url-test`：自动测速探针选择最低延迟。
     - `fallback`：故障转移模式，按顺序优先选择可用节点。
     - `load-balance`：负载均衡模式。
-    - `relay`：**链式代理（中继串联）**。
+    > [!NOTE]
+    > 新版 Clash / Mihomo 内核已彻底移除 `relay` 策略组类型（在配置中包含 `type: relay` 会导致内核启动报 `relay type was removed, please using dialer-proxy instead`）。系统已全面移除 `relay` 策略组选项，历史遗留的旧版 relay 策略组将在编辑弹窗中展示废弃警告并提供一键转换为 `select`。
   - **快捷地区选择**：一键点选常用地区（港、日、美、新、台、韩、欧），自动过滤对应地域节点。
   - **探针库选择**：内置 URL-TEST 探针库（ChatGPT CDN trace、YouTube 204、Google 204、Cloudflare CDN），可一键选取。
 - **分流规则表 (Routing Rules)**：直观配置分流条目（如 `DOMAIN-SUFFIX,openai.com,OpenAI`、`GEOIP,CN,DIRECT`、`MATCH,节点选择`）。
 - **远端规则集 (Rule Providers)**：支持引用外部行为规则集（Clash Rule Providers / Sing-box Rule Sets）。
 
-### 6.6 链式代理 (Relay / Dialer-Proxy) 深度配置
-在网络受限环境或需要跨国中转时，链式代理是至关重要的能力：
-1. 在策略组列表点击 **「+ 链式代理」**。
-2. 模式选择 `relay (链式代理)`。
-3. 在「固定包含的策略组 / 节点」中按顺序添加节点跳板，例如：
-   `[入口] 国内 BGP 中转 VPS` ➔ `[出口] 美国自建落地节点`。
-4. **Mihomo (Clash.Meta) 完美适配**：
-   Clash 官方新内核已废弃了直接的 `type: relay` 策略。QY-XRAY 会自动将串联节点转化为带有 `dialer-proxy: "前置节点"` 的配置，并在前端呈现为标准可切换的单选策略组，既保障了中继链的可靠连通，又杜绝了客户端启动报错！
+### 6.6 链式代理与节点中继 (Dialer-Proxy) 说明
+在网络受限环境或需要跨国中转时，往往需要前置中转与海外落地串联：
+- **关于 Relay 策略组的废弃**：
+  在早期的旧版 Clash 中，多跳代理曾使用 `type: relay` 策略组实现。但**现代 Clash / Mihomo 内核已彻底移除 relay 策略组**（若配置文件中出现 `type: relay`，新版内核将直接报错终止运行）。
+- **现代内核标准方案：`dialer-proxy`**：
+  现代 Clash / Mihomo 采用更底层、更健壮的代理链字段 `dialer-proxy: "前置代理名"`。
+  - 落地节点指定 `dialer-proxy: 入口节点`，即可实现流量自动经由入口节点建立 TCP/TLS 隧道转发。
+  - QY-XRAY 订阅渲染引擎在检测到历史 relay 规则或前置中继需求时，会自动生成符合现代规范的 `dialer-proxy` 节点链，同时对外呈现标准的 `select` 策略组，既保障了中转链路的高可用，又杜绝了新版客户端内核的启动报错。
 
 ### 6.7 客户端多格式分发与 User-Agent 自适应
 在 **「输出订阅」** 模块生成客户端订阅地址：
