@@ -105,7 +105,10 @@ func TestExpandClashGroups(t *testing.T) {
 }
 
 func TestRelayGroupSupport(t *testing.T) {
-	proxies := []clashProxy{{Name: "节点A", Type: "vless"}, {Name: "节点B", Type: "trojan"}}
+	proxies := []clashProxy{
+		{Name: "节点A", Type: "vless", Server: "1.1.1.1", Port: 443},
+		{Name: "节点B", Type: "trojan", Server: "2.2.2.2", Port: 443},
+	}
 	specs := []ProxyGroupSpec{
 		{Name: "中继链", Type: "relay", Members: []string{"节点A", "节点B"}, Selector: nil},
 	}
@@ -117,9 +120,24 @@ func TestRelayGroupSupport(t *testing.T) {
 		t.Errorf("组类型应为 relay，实际 %s", groups[0].Type)
 	}
 
-	yaml := writeClashYAML(proxies, groups, nil, []string{"MATCH,中继链"})
-	if !strings.Contains(yaml, "type: relay") {
-		t.Errorf("YAML 必须包含 type: relay，实际: %s", yaml)
+	// 转换为现代内核支持的 dialer-proxy 链式节点
+	newProxies, newGroups, _ := applyRelayDialerProxies(proxies, groups, specs)
+	if newGroups[0].Type != "select" {
+		t.Errorf("转换后策略组类型应为 select，实际 %s", newGroups[0].Type)
+	}
+	if len(newProxies) != 3 {
+		t.Fatalf("应增加一个链式 proxy，实际总数: %d", len(newProxies))
+	}
+	if newProxies[2].DialerProxy != "节点A" {
+		t.Errorf("链式代理 dialer-proxy 应为 节点A，实际 %s", newProxies[2].DialerProxy)
+	}
+
+	yaml := writeClashYAML(newProxies, newGroups, nil, []string{"MATCH,中继链"})
+	if strings.Contains(yaml, "type: relay") {
+		t.Errorf("YAML 绝不应包含废弃的 type: relay（会导致 Mihomo 启动报错），实际: %s", yaml)
+	}
+	if !strings.Contains(yaml, "dialer-proxy: 节点A") {
+		t.Errorf("YAML 必须包含 dialer-proxy: 节点A，实际: %s", yaml)
 	}
 	if strings.Contains(yaml, "url:") {
 		t.Errorf("relay 组不应包含 url 测速字段，实际: %s", yaml)
@@ -148,6 +166,43 @@ func TestRelayGroupSupport(t *testing.T) {
 	}
 	if _, err := ValidateProfile(pBad); err == nil {
 		t.Errorf("relay 策略组直接包含 DIRECT 必须被拦截")
+	}
+}
+
+func TestRenderClashRelayDialerProxy(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{Name: "香港前置", Protocol: "vless", Host: "1.1.1.1", Port: 443, Params: map[string]string{"uuid": "abc-123"}},
+		{Name: "美国落地", Protocol: "vless", Host: "2.2.2.2", Port: 443, Params: map[string]string{"uuid": "def-456"}},
+	}
+	p := &model.SubProfile{
+		Name: "链式代理方案",
+		Groups: []model.ProxyGroupDef{
+			{Name: "链式代理", Type: model.GroupTypeRelay, Includes: []string{"香港前置", "美国落地"}},
+		},
+		Rules: []string{"MATCH,链式代理"},
+	}
+	rp, err := buildRenderProfile(p)
+	if err != nil {
+		t.Fatalf("编译方案失败: %v", err)
+	}
+	out, err := renderClash(nodes, true, rp)
+	if err != nil {
+		t.Fatalf("renderClash 失败: %v", err)
+	}
+
+	// 核心断言：绝对不能包含废弃的 type: relay（会导致 Mihomo: relay type was removed, please using dialer-proxy instead 报错）
+	if strings.Contains(out.Content, "type: relay") {
+		t.Fatalf("输出包含废弃的 type: relay:\n%s", out.Content)
+	}
+
+	// 必须包含 dialer-proxy
+	if !strings.Contains(out.Content, "dialer-proxy: 香港前置") {
+		t.Errorf("输出缺少 dialer-proxy: 香港前置:\n%s", out.Content)
+	}
+
+	// 策略组必须为 select 类型，且包含链式节点
+	if !strings.Contains(out.Content, "- name: 链式代理\n    type: select\n    proxies:\n      - 香港前置 ➔ 美国落地") {
+		t.Errorf("策略组缺少预期的链式 select 结构:\n%s", out.Content)
 	}
 }
 

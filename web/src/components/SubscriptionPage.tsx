@@ -174,82 +174,13 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
 
   return (
     <div className="space-y-3.5 animate-in fade-in duration-150">
-      {/* 顶部标题与操作卡片 */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 sm:p-5 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center space-x-3">
-            <div className="p-2.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 border border-sky-200/60 dark:border-sky-800/60 text-sky-600 dark:text-sky-400 shrink-0">
-              <Share2 size={22} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-                  订阅转换与节点管理
-                </h2>
-                <span className="text-2xs font-semibold px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/80">
-                  SubConverter v2
-                </span>
-              </div>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                汇聚多源机场与自建主机，自定义路由分流与策略组，生成 Clash / Sing-box / V2Ray 客户端订阅
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              onClick={() => {
-                setImportExportTab('import');
-                setImportExportOpen(true);
-              }}
-              title="导入与导出规则配置"
-              className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
-            >
-              <ArrowDownUp size={13} />
-              <span>导入 / 导出</span>
-            </button>
-            <button
-              onClick={handleGlobalRefresh}
-              title="刷新全部订阅配置与节点"
-              className="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition cursor-pointer shadow-xs"
-            >
-              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-            </button>
-
-            {/* 根据当前 Tab 显示快捷新建按纽 */}
-            {activeTab === 'sources' && (
-              <button
-                onClick={() => {
-                  setEditingSource(null);
-                  setSourceFormOpen(true);
-                }}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-              >
-                <Plus size={13} />
-                <span>添加订阅源</span>
-              </button>
-            )}
-
-            {activeTab === 'outputs' && (
-              <button
-                onClick={() => {
-                  setEditingOutput(null);
-                  setOutputFormOpen(true);
-                }}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-              >
-                <Plus size={13} />
-                <span>新建输出订阅</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Tab 导航栏 */}
-        <div className="flex items-center space-x-1 mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 overflow-x-auto">
+      {/* 顶部 Tab 导航与快捷操作栏 */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-1.5 sm:px-3 sm:py-2 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+        {/* 左侧：Tab 标签选择 */}
+        <div className="flex items-center space-x-1 overflow-x-auto">
           <button
             onClick={() => handleTabSwitch('nodes')}
-            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'nodes'
                 ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/80 shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60'
@@ -272,7 +203,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
 
           <button
             onClick={() => handleTabSwitch('sources')}
-            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'sources'
                 ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/80 shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60'
@@ -293,7 +224,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
 
           <button
             onClick={() => handleTabSwitch('rules')}
-            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'rules'
                 ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/80 shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60'
@@ -314,7 +245,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
 
           <button
             onClick={() => handleTabSwitch('profiles')}
-            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'profiles'
                 ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/80 shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60'
@@ -335,7 +266,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
 
           <button
             onClick={() => handleTabSwitch('outputs')}
-            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'outputs'
                 ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/80 shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60'
@@ -352,6 +283,55 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             >
               {outputs.length}
             </span>
+          </button>
+        </div>
+
+        {/* 右侧：操作按钮（导入导出、新建与刷新） */}
+        <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+          {activeTab === 'sources' && (
+            <button
+              onClick={() => {
+                setEditingSource(null);
+                setSourceFormOpen(true);
+              }}
+              className="px-2.5 py-1.5 rounded-md text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1 cursor-pointer shadow-xs"
+            >
+              <Plus size={13} />
+              <span>添加订阅源</span>
+            </button>
+          )}
+
+          {activeTab === 'outputs' && (
+            <button
+              onClick={() => {
+                setEditingOutput(null);
+                setOutputFormOpen(true);
+              }}
+              className="px-2.5 py-1.5 rounded-md text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1 cursor-pointer shadow-xs"
+            >
+              <Plus size={13} />
+              <span>新建输出订阅</span>
+            </button>
+          )}
+
+          <button
+            onClick={() => {
+              setImportExportTab('import');
+              setImportExportOpen(true);
+            }}
+            title="导入与导出规则配置"
+            className="px-2.5 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+          >
+            <ArrowDownUp size={13} />
+            <span>导入 / 导出</span>
+          </button>
+
+          <button
+            onClick={handleGlobalRefresh}
+            title="刷新全部订阅配置与节点"
+            className="p-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition cursor-pointer shadow-xs"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           </button>
         </div>
       </div>
@@ -425,12 +405,52 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
 
             {/* 3. 全局转换规则 */}
             {activeTab === 'rules' && (
-              <SubRuleForm
-                key={rules[0]?.id || 'global-sub-rule'}
-                rule={rules[0] || null}
-                isEmbedded
-                onSaved={() => loadData()}
-              />
+              <div className="flex items-start gap-4 w-full">
+                <div className="flex-1 min-w-0">
+                  <SubRuleForm
+                    key={rules[0]?.id || 'global-sub-rule'}
+                    rule={rules[0] || null}
+                    isEmbedded
+                    onSaved={() => loadData()}
+                  />
+                </div>
+                {/* 右侧：转换处理流水线说明卡片 */}
+                <div className="w-72 shrink-0 hidden lg:flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs sticky top-3 text-xs space-y-2.5">
+                  <div className="flex items-center space-x-1.5 font-semibold text-slate-900 dark:text-slate-100 pb-2 border-b border-slate-100 dark:border-slate-800">
+                    <Filter size={14} className="text-sky-500" />
+                    <span>转换流水线说明</span>
+                  </div>
+                  <p className="text-2xs text-slate-500 dark:text-slate-400">
+                    外部节点拉取后将按以下标准流水线依次执行清洗、去重与重命名：
+                  </p>
+                  <div className="space-y-1.5 text-2xs text-slate-700 dark:text-slate-300">
+                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
+                      <span className="font-mono text-sky-600 font-bold">1.</span>
+                      <span>协议限定筛选（白名单）</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
+                      <span className="font-mono text-sky-600 font-bold">2.</span>
+                      <span>排除关键词（占位/引流清理）</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
+                      <span className="font-mono text-sky-600 font-bold">3.</span>
+                      <span>去重策略（完整链接/主机端口）</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
+                      <span className="font-mono text-sky-600 font-bold">4.</span>
+                      <span>排序策略（按地区/名称排序）</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
+                      <span className="font-mono text-sky-600 font-bold">5.</span>
+                      <span>重命名模板（标准化节点名）</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
+                      <span className="font-mono text-sky-600 font-bold">6.</span>
+                      <span>并入自建 VPS 节点</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
             )}
 
             {/* 4. 全局分流规则 */}

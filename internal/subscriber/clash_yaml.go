@@ -114,12 +114,16 @@ func writeClashYAML(proxies []clashProxy, groups []clashGroup, providers []RuleP
 		w.key(0, "proxy-groups")
 		for _, g := range groups {
 			w.line(2, "- name: "+yamlScalar(g.Name))
-			w.kvString(4, "type", g.Type)
+			groupType := g.Type
+			if groupType == "relay" {
+				groupType = "select"
+			}
+			w.kvString(4, "type", groupType)
 			w.key(4, "proxies")
 			for _, name := range g.Proxies {
 				w.line(6, "- "+yamlScalar(name))
 			}
-			if g.Type != "select" && g.Type != "relay" {
+			if groupType != "select" {
 				if g.URL != "" {
 					w.kvString(4, "url", g.URL)
 				}
@@ -169,6 +173,9 @@ func writeClashProxy(w *yamlWriter, p clashProxy) {
 	w.kvString(4, "type", p.Type)
 	w.kvString(4, "server", p.Server)
 	w.kvInt(4, "port", p.Port)
+	if p.DialerProxy != "" {
+		w.kvString(4, "dialer-proxy", p.DialerProxy)
+	}
 	if p.Username != "" {
 		w.kvString(4, "username", p.Username)
 	}

@@ -7,7 +7,6 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
-  Sparkles,
   AlertCircle,
   Activity,
   Layers,
@@ -189,7 +188,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
               {/* Overall Summary Banner */}
               <div className="p-3.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div className="flex items-center space-x-2.5 min-w-0">
-                  <Sparkles size={18} className="text-slate-500 dark:text-slate-400 shrink-0" />
+                  <Activity size={18} className="text-slate-500 dark:text-slate-400 shrink-0" />
                   <div>
                     <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                       综合线路评级

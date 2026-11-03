@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronRight, Code2, Loader2, Save, Sliders, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Loader2, Save, Sliders, X } from 'lucide-react';
 import { createSubRule, updateSubRule } from '../utils/api';
 import type { ConversionRule } from '../types';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
+import { TagInput } from './TagInput';
 
 /* ============================================================
  * 转换规则表单：高聚合、紧凑型布局
  * 
  * 优化点：
- * 1. 名称与备注、包含与排除关键词横向两列聚合，消除垂直大面积留白。
- * 2. 核心开关（并入自建、剔除过期、保留原名）聚合为三联紧凑选项卡。
- * 3. 极少使用的「节点上限、执行顺序」与「自定义 JS 脚本」收敛为按需展开的折叠块。
- * 4. 协议筛选压缩为单行轻量标签，重命名模板提供一键点击占位符。
+ * 1. 核心开关（并入自建、剔除过期、保留原名）聚合为三联紧凑选项卡。
+ * 2. 极少使用的「节点上限、执行顺序」收敛为按需展开的折叠块。
+ * 3. 协议筛选压缩为单行轻量标签，重命名模板提供一键点击占位符。
  * ============================================================ */
 
 interface SubRuleFormProps {
@@ -35,15 +35,15 @@ const PROTOCOL_OPTIONS = [
 ];
 
 const DEDUP_OPTIONS = [
-  { value: 'full_link', label: '完整链接（推荐，仅剔除完全重复项，保留同主机多节点）' },
-  { value: 'host_port', label: '主机:端口（剔除同机节点，多节点共享域名/CDN时慎用）' },
-  { value: 'name', label: '节点名称（剔除同名节点）' },
+  { value: 'full_link', label: '完整分享链接（推荐）' },
+  { value: 'host_port', label: '主机与端口' },
+  { value: 'name', label: '节点名称' },
 ];
 
 const SORT_OPTIONS = [
-  { value: 'region', label: '地区分组 + 组内权重降序（推荐）' },
-  { value: 'source', label: '按源顺序（保持源订阅结构）' },
-  { value: 'name', label: '按名称排序' },
+  { value: 'region', label: '按国家地区常用顺序（推荐）' },
+  { value: 'source', label: '保持订阅源原始顺序' },
+  { value: 'name', label: '按节点名称 (A-Z)' },
 ];
 
 const TEMPLATE_TAGS = ['{name}', '{protocol}', '{region}', '{source}', '{index}', '{host}', '{port}'];
@@ -60,7 +60,6 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
   const [filterEmoji, setFilterEmoji] = useState(rule?.filter_emoji ?? false);
   const [dedupBy, setDedupBy] = useState<ConversionRule['dedup_by']>(rule?.dedup_by || 'full_link');
   const [renameTemplate, setRenameTemplate] = useState(rule?.rename_template || '');
-  const [script, setScript] = useState(rule?.script || '');
   const [keepOriginalName, setKeepOriginalName] = useState(rule?.keep_original_name ?? false);
   const [sortBy, setSortBy] = useState<ConversionRule['sort_by']>(rule?.sort_by || 'region');
   const [maxNodes, setMaxNodes] = useState(rule?.max_nodes ?? 0);
@@ -69,7 +68,6 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
 
   // 折叠状态控制
   const [showAdvanced, setShowAdvanced] = useState(maxNodes > 0 || sortOrder > 0);
-  const [showScript, setShowScript] = useState(!!script.trim());
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -86,15 +84,12 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
   };
 
   const handleSubmit = async () => {
-    if (!name.trim()) {
-      setError('请填写规则名称');
-      return;
-    }
+    const finalName = name.trim() || rule?.name || '全局节点转换规则';
     setSaving(true);
     setError('');
     try {
       const payload = {
-        name: name.trim(),
+        name: finalName,
         description: description.trim(),
         include_keywords: '',
         exclude_keywords: excludeKeywords,
@@ -104,7 +99,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
         filter_emoji: filterEmoji,
         dedup_by: dedupBy,
         rename_template: renameTemplate.trim(),
-        script: script.trim(),
+        script: '',
         keep_original_name: keepOriginalName,
         sort_by: sortBy,
         max_nodes: maxNodes,
@@ -133,15 +128,15 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
   const formCard = (
     <div className={isEmbedded ? "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg w-full flex flex-col overflow-hidden shadow-xs" : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-lg"}>
       {/* 标题栏 */}
-      <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90">
-        <div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+      <div className={`flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 shrink-0 ${isEmbedded ? 'px-4 py-2' : 'px-5 py-3'}`}>
+        <div className="flex items-center space-x-2">
+          <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
             {isEmbedded ? '全局节点转换规则' : isEdit ? '编辑转换规则' : '新增转换规则'}
-          </h3>
+          </span>
           {isEmbedded && (
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              自动应用于所有输出订阅（节点清洗、去重、重命名与排序，并默认并入自建节点），无需逐个输出订阅繁琐配置。
-            </p>
+            <span className="text-2xs text-slate-400 dark:text-slate-500 hidden sm:inline">
+              （自动清洗、去重、重命名与排序，并默认并入自建节点）
+            </span>
           )}
         </div>
         {!isEmbedded && onClose && (
@@ -156,59 +151,44 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
 
         {/* 表单内容区 */}
         <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1 text-xs">
-          {/* 1. 基础信息：两列聚合 */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label className="block text-xs text-slate-700 dark:text-slate-300 mb-1 font-semibold">名称 *</label>
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="例如：优质节点精简"
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
-              />
+          {/* 1. 基础信息：仅独立弹窗模式显示，内嵌全局模式省略 */}
+          {!isEmbedded && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs text-slate-700 dark:text-slate-300 mb-1 font-semibold">名称 *</label>
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="例如：优质节点精简"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-slate-700 dark:text-slate-300 mb-1 font-semibold">备注</label>
+                <input
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="可选描述"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
+                />
+              </div>
             </div>
-            <div>
-              <label className="block text-xs text-slate-700 dark:text-slate-300 mb-1 font-semibold">备注</label>
-              <input
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="可选描述"
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
-              />
-            </div>
-          </div>
+          )}
 
           {/* 2. 节点过滤：排除关键词与协议筛选 */}
           <div className="bg-slate-50/80 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800/80 rounded-lg p-3 space-y-2.5">
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 排除关键词
-                <span className="text-slate-500 font-normal ml-1">(可选，命中即剔除占位/引流节点)</span>
+                <span className="text-slate-500 font-normal ml-1">
+                  (输入后按回车或逗号自动生成标签，命中即剔除占位/引流节点)
+                </span>
               </label>
-              <input
+              <TagInput
                 value={excludeKeywords}
-                onChange={(e) => setExcludeKeywords(e.target.value)}
-                placeholder="留空不排除（如：官网,体验,游戏,剩余流量）"
-                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
+                onChange={(_, joined) => setExcludeKeywords(joined)}
+                placeholder="输入关键词（按回车或逗号自动成标签，如：官网，体验，游戏）"
               />
-              <div className="flex flex-wrap items-center gap-1 pt-1 text-2xs">
-                <span className="text-slate-400">快速填入:</span>
-                {['过期', '官网', '剩余流量', '流量耗尽', '游戏', '体验', '重置日', '通知群'].map((kw) => (
-                  <button
-                    key={kw}
-                    type="button"
-                    onClick={() => {
-                      const cur = excludeKeywords.split(/[,，]/).map((s) => s.trim()).filter(Boolean);
-                      if (!cur.includes(kw)) {
-                        setExcludeKeywords([...cur, kw].join(','));
-                      }
-                    }}
-                    className="px-1.5 py-0.5 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
-                  >
-                    + {kw}
-                  </button>
-                ))}
-              </div>
             </div>
 
             {/* 协议筛选：紧凑单行 */}
@@ -240,7 +220,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
           </div>
 
           {/* 3. 去重与排序策略 */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-2xl">
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">去重策略</label>
               <select
@@ -286,7 +266,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
               onChange={(e) => setRenameTemplate(e.target.value)}
               placeholder="{region} {name} | {protocol}"
               disabled={keepOriginalName}
-              className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition disabled:opacity-40"
+              className="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition disabled:opacity-40"
             />
             <div className="flex flex-wrap items-center gap-1 pt-0.5">
               <span className="text-2xs text-slate-500 mr-1">点击插入占位符:</span>
@@ -384,7 +364,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                     min={0}
                     value={maxNodes}
                     onChange={(e) => setMaxNodes(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
+                    className="w-full max-w-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
                   />
                 </div>
                 <div>
@@ -396,45 +376,9 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                     type="number"
                     value={sortOrder}
                     onChange={(e) => setSortOrder(Number(e.target.value) || 0)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
+                    className="w-full max-w-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
                   />
                 </div>
-              </div>
-            )}
-          </div>
-
-          {/* 7. 按需展开：自定义 JavaScript 脚本 */}
-          <div className="border border-slate-200 dark:border-slate-800/60 rounded-lg overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setShowScript(!showScript)}
-              className="w-full flex items-center justify-between px-3 py-2 bg-slate-50 dark:bg-slate-950/40 hover:bg-slate-100 dark:hover:bg-slate-950/70 text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 text-xs transition cursor-pointer"
-            >
-              <div className="flex items-center gap-1.5 font-medium">
-                <Code2 size={13} className="text-slate-500" />
-                <span>自定义 JavaScript 脚本 (进阶)</span>
-                {script.trim() && (
-                  <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 font-semibold">
-                    已编写脚本
-                  </span>
-                )}
-              </div>
-              {showScript ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-            </button>
-
-            {showScript && (
-              <div className="p-3 bg-slate-50/60 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800/60 space-y-1.5">
-                <textarea
-                  value={script}
-                  onChange={(e) => setScript(e.target.value)}
-                  rows={6}
-                  spellCheck={false}
-                  placeholder={`// 入参 nodes 数组，每项含 name / protocol / host / port / regionCode\nfunction convert(nodes) {\n  return nodes.filter(n => n.regionCode === 'HK');\n}`}
-                  className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 resize-y leading-relaxed shadow-xs"
-                />
-                <p className="text-2xs text-slate-600 dark:text-slate-400">
-                  必须声明 <span className="font-mono text-slate-800 dark:text-slate-300">convert(nodes)</span> 函数并返回节点数组（限时 2 秒）。
-                </p>
               </div>
             )}
           </div>

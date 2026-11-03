@@ -346,6 +346,7 @@ type clashProxy struct {
 	Type                 string
 	Server               string
 	Port                 int
+	DialerProxy          string
 	Username             string
 	Password             string
 	UUID                 string
@@ -480,10 +481,16 @@ func renderClash(nodes []model.ProxyNode, meta bool, profile RenderProfile) (*Re
 
 	groups := expandClashGroups(profile.Groups, proxies)
 
+	// 将所有 relay 类型的策略组转换为基于 dialer-proxy 的链式代理节点与 select 策略组
+	// （彻底解决 Mihomo: relay type was removed, please using dialer-proxy instead 报错）
+	var relayWarnings []string
+	proxies, groups, relayWarnings = applyRelayDialerProxies(proxies, groups, profile.Groups)
+	warnings := append(regionWarnings, relayWarnings...)
+
 	// 调和：节点集合在渲染期才确定，保存时合法的组可能此刻已是空组。
 	// 必须在校验之前做，否则一个「上游临时少了几个节点」就会让整份订阅报错。
-	groups, warnings := reconcileGroups(groups, profile.Rules)
-	warnings = append(regionWarnings, warnings...)
+	groups, reconcileWarnings := reconcileGroups(groups, profile.Rules)
+	warnings = append(warnings, reconcileWarnings...)
 
 	// 规则可能指向被整组删掉的组，改指到第一个存活的组。
 	// 顺序：先调和组，再修规则——规则要知道最终还剩哪些组。
@@ -533,6 +540,143 @@ func renderClash(nodes []model.ProxyNode, meta bool, profile RenderProfile) (*Re
 		Renamed:     renamed,
 		Warnings:    warnings,
 	}, nil
+}
+
+// applyRelayDialerProxies 将所有 relay 类型的策略组转换为基于 dialer-proxy 的链式代理节点与 select 策略组。
+// Mihomo (Clash.Meta) 已彻底移除 type: relay（报错 relay type was removed, please using dialer-proxy instead）。
+// 此函数将原本的 relay 节点序列（例如 [入口节点, 落地节点]）转换为带有 dialer-proxy 字段的链式 proxy（例如 "入口节点 ➔ 落地节点"），
+// 并将该策略组转换为标准 select 组，使得所有现代 Clash / Mihomo 客户端均能安全、高效地使用链式代理。
+func applyRelayDialerProxies(proxies []clashProxy, groups []clashGroup, specs []ProxyGroupSpec) ([]clashProxy, []clashGroup, []string) {
+	var warnings []string
+
+	hasRelay := false
+	for _, g := range groups {
+		if g.Type == "relay" {
+			hasRelay = true
+			break
+		}
+	}
+	if !hasRelay {
+		return proxies, groups, nil
+	}
+
+	proxyMap := make(map[string]clashProxy, len(proxies))
+	for _, p := range proxies {
+		proxyMap[p.Name] = p
+	}
+
+	groupMap := make(map[string]clashGroup, len(groups))
+	for _, g := range groups {
+		groupMap[g.Name] = g
+	}
+
+	specMap := make(map[string]ProxyGroupSpec, len(specs))
+	for _, s := range specs {
+		specMap[s.Name] = s
+	}
+
+	newGroups := make([]clashGroup, 0, len(groups))
+	for _, g := range groups {
+		if g.Type != "relay" {
+			newGroups = append(newGroups, g)
+			continue
+		}
+
+		// 强制将策略组类型由 relay 改为 select，防止触发 Mihomo 废弃报错
+		g.Type = "select"
+
+		if len(g.Proxies) < 2 {
+			newGroups = append(newGroups, g)
+			continue
+		}
+
+		spec, hasSpec := specMap[g.Name]
+		// 判断是否为多落地分支模式：
+		// 当 spec.Members 仅有 1 个入口，而 g.Proxies 包含多个成员（例如通过正则或筛选匹配了多个落地节点）
+		isMultiExit := hasSpec && len(spec.Members) == 1 && len(g.Proxies) > 2
+
+		if isMultiExit {
+			entryName := spec.Members[0]
+			var chainedExits []string
+			for _, exitName := range g.Proxies {
+				if exitName == entryName {
+					continue
+				}
+				targetProxy, ok := proxyMap[exitName]
+				if !ok {
+					continue
+				}
+				chainedName := fmt.Sprintf("%s ➔ %s", entryName, exitName)
+				if _, exists := proxyMap[chainedName]; !exists {
+					chained := targetProxy
+					chained.Name = chainedName
+					chained.DialerProxy = entryName
+					proxies = append(proxies, chained)
+					proxyMap[chainedName] = chained
+				}
+				chainedExits = append(chainedExits, chainedName)
+			}
+			if len(chainedExits) > 0 {
+				g.Proxies = chainedExits
+			}
+		} else {
+			// 线性链式模式（Hop 1 -> Hop 2 -> ... -> Hop N）
+			currentDialer := g.Proxies[0]
+			var chainedExits []string
+
+			for hopIdx := 1; hopIdx < len(g.Proxies); hopIdx++ {
+				targetName := g.Proxies[hopIdx]
+				targetProxy, isProxy := proxyMap[targetName]
+				targetGroup, isGroup := groupMap[targetName]
+
+				if isProxy {
+					chainedName := fmt.Sprintf("%s ➔ %s", currentDialer, targetName)
+					if _, exists := proxyMap[chainedName]; !exists {
+						chained := targetProxy
+						chained.Name = chainedName
+						chained.DialerProxy = currentDialer
+						proxies = append(proxies, chained)
+						proxyMap[chainedName] = chained
+					}
+					currentDialer = chainedName
+					if hopIdx == len(g.Proxies)-1 {
+						chainedExits = []string{chainedName}
+					}
+				} else if isGroup {
+					// 目标为一个策略组，展开该组内所有具体 proxy
+					var groupExits []string
+					for _, memberName := range targetGroup.Proxies {
+						if memberProxy, ok := proxyMap[memberName]; ok {
+							chainedName := fmt.Sprintf("%s ➔ %s", currentDialer, memberName)
+							if _, exists := proxyMap[chainedName]; !exists {
+								chained := memberProxy
+								chained.Name = chainedName
+								chained.DialerProxy = currentDialer
+								proxies = append(proxies, chained)
+								proxyMap[chainedName] = chained
+							}
+							groupExits = append(groupExits, chainedName)
+						}
+					}
+					if len(groupExits) > 0 {
+						chainedExits = groupExits
+					}
+				} else {
+					warnings = append(warnings, fmt.Sprintf(
+						"策略组「%s」的链式成员「%s」无法作为落地节点生成 dialer-proxy", g.Name, targetName))
+					currentDialer = targetName
+				}
+			}
+
+			if len(chainedExits) > 0 {
+				g.Proxies = chainedExits
+			}
+		}
+
+		newGroups = append(newGroups, g)
+	}
+
+	return proxies, newGroups, warnings
 }
 
 // nodeToClashProxy 将 ProxyNode 映射为 Clash proxy 项。

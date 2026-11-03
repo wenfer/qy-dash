@@ -269,14 +269,6 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     category: 'system',
   },
   {
-    name: '链式代理',
-    type: 'relay',
-    includes: [],
-    filter: '',
-    desc: '按节点列表顺序链式中继传输流量（入口 → 中间 → 出口落地）',
-    category: 'system',
-  },
-  {
     name: '全节点测速',
     type: 'url-test',
     url: 'http://www.gstatic.com/generate_204',
@@ -403,11 +395,10 @@ export const PRESET_PROVIDERS = [
 // 4. 选项与显示定义 (Options, Colors, Labels)
 // ============================================================
 export const GROUP_TYPE_OPTIONS: { value: SubProxyGroupType; label: string; desc: string }[] = [
-  { value: 'url-test', label: 'url-test (自动测速 - 推荐网站专线)', desc: '定时发起针对性测速，自动选择延迟最低的可用节点' },
+  { value: 'url-test', label: 'url-test (自动测速)', desc: '定时发起针对性测速，自动选择延迟最低的可用节点' },
   { value: 'select', label: 'select (手动选择)', desc: '客户端手动点选切换节点' },
   { value: 'fallback', label: 'fallback (故障转移)', desc: '按顺序首选第 1 个，故障时自动切备用' },
   { value: 'load-balance', label: 'load-balance (负载均衡)', desc: '多节点轮询分担流量' },
-  { value: 'relay', label: 'relay (链式中继)', desc: '按节点列表顺序链式中继传输流量（入口 → 中间 → 出口）' },
 ];
 
 export const GROUP_TYPE_COLORS: Record<SubProxyGroupType, string> = {
@@ -430,9 +421,9 @@ export const QUICK_REGION_PRESETS = [
 ];
 
 export const FORMAT_OPTIONS: { value: SubscriptionOutput['format']; label: string }[] = [
-  { value: 'v2ray', label: 'v2ray (Base64) — v2rayN / Shadowrocket / Nekoray' },
-  { value: 'clash_meta', label: 'Clash.Meta (Mihomo) — 支持 REALITY / Hysteria2' },
-  { value: 'clash', label: 'Clash 经典版 — 不支持 REALITY 节点' },
+  { value: 'v2ray', label: 'v2ray (Base64 通用)' },
+  { value: 'clash_meta', label: 'Clash.Meta (Mihomo)' },
+  { value: 'clash', label: 'Clash 经典版' },
   { value: 'singbox', label: 'sing-box' },
-  { value: 'shoes', label: 'Shoes (Rust 内核)' },
+  { value: 'shoes', label: 'Shoes 内核' },
 ];

@@ -194,8 +194,8 @@ export const ServerModal: React.FC<ServerModalProps> = ({
         </div>
 
         {errorMsg && (
-          <div className="mb-4 text-xs p-3 rounded-lg bg-rose-50 dark:bg-slate-950 text-rose-700 dark:text-slate-200 border border-rose-200 dark:border-slate-800 flex items-center space-x-2">
-            <AlertCircle size={15} className="text-rose-500 dark:text-rose-400 shrink-0" />
+          <div className="mb-4 text-xs p-3 rounded-lg bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-800 flex items-center space-x-2">
+            <AlertCircle size={15} className="text-rose-500 shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}

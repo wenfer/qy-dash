@@ -7,9 +7,9 @@ import {
   Radio,
   Send,
   ShieldCheck,
-  Sparkles,
   Trash2,
   Tv,
+  Zap,
 } from 'lucide-react';
 import type { ProxyGroupDef } from '../../types';
 
@@ -287,7 +287,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
               className="px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs transition cursor-pointer flex items-center space-x-1"
               title="自动创建 OpenAI/流媒体/TG 的 URL-TEST 策略组并配置好对应的分流规则"
             >
-              <Sparkles size={12} />
+              <Zap size={12} />
               <span>一键配齐网站专属 URL-TEST 架构</span>
             </button>
 

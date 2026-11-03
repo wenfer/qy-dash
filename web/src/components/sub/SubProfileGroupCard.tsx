@@ -222,9 +222,29 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
       {/* 卡片展开编辑区 */}
       {isExpanded && (
         <div className="px-4 pb-4 pt-2 border-t border-slate-200 dark:border-slate-800/80 space-y-3 text-xs bg-slate-50/40 dark:bg-transparent">
+          {/* 过期 relay 警告与一键修复 */}
+          {g.type === 'relay' && (
+            <div className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 flex items-center justify-between gap-2 shadow-xs">
+              <div className="flex items-center space-x-2 min-w-0">
+                <AlertCircle size={14} className="text-amber-500 shrink-0" />
+                <span>
+                  <strong className="text-slate-900 dark:text-slate-100">relay 警告：</strong>
+                  类型已被现代内核废弃移除。系统已自动通过 dialer-proxy 链式兜底，建议切换为 <strong>select</strong>。
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => onPatchGroup(i, { type: 'select' })}
+                className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-2xs font-medium cursor-pointer shrink-0 transition shadow-2xs"
+              >
+                转为 select
+              </button>
+            </div>
+          )}
+
           {/* 第一行：策略组名称、防呆模板选择与类型 */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-            <div className="sm:col-span-6 space-y-1">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+            <div className="sm:col-span-8 space-y-1">
               <div className="flex items-center justify-between">
                 <label className="block text-xs font-semibold text-slate-800 dark:text-slate-300">
                   策略组名称 *
@@ -282,14 +302,14 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
               )}
             </div>
 
-            <div className="sm:col-span-6 space-y-1">
+            <div className="sm:col-span-4 space-y-1">
               <label className="block text-xs font-semibold text-slate-800 dark:text-slate-300">
                 策略组模式 (Type)
               </label>
               {isGoogle ? (
                 <div className="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300 font-medium flex items-center justify-between">
-                  <span>手动单选 (select) - 强制锁定</span>
-                  <span className="text-2xs text-sky-600 dark:text-sky-400 font-medium">规范要求</span>
+                  <span>手动单选 (select)</span>
+                  <span className="text-2xs text-sky-600 dark:text-sky-400 font-medium">防送中锁定</span>
                 </div>
               ) : (
                 <select
@@ -297,7 +317,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                   onChange={(e) =>
                     onPatchGroup(i, { type: e.target.value as SubProxyGroupType })
                   }
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition cursor-pointer font-medium"
+                  className="w-full max-w-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition cursor-pointer font-medium"
                 >
                   {GROUP_TYPE_OPTIONS.map((opt) => (
                     <option
@@ -308,6 +328,11 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                       {opt.label}
                     </option>
                   ))}
+                  {g.type === 'relay' && (
+                    <option value="relay" disabled className="text-amber-600 font-medium">
+                      relay (已废弃内核不支持)
+                    </option>
+                  )}
                 </select>
               )}
               <p className="text-2xs text-slate-500 dark:text-slate-400">
@@ -320,7 +345,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                   : g.type === 'fallback'
                   ? '首选第 1 个节点，超时或断开时顺延使用下一个可用节点'
                   : g.type === 'relay'
-                  ? '流量将按列表顺序依次经过每一个节点进行链式中继传输（入口 → 中转 → 出口落地）'
+                  ? '内核已废弃 relay 类型，建议切换为 select'
                   : '多个节点随机轮询分流，均摊网络带宽'}
               </p>
             </div>
@@ -354,7 +379,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                   </span>
                   <span className="text-2xs text-slate-500 font-normal">
                     {g.type === 'relay'
-                      ? '（流量按顺序穿过节点，relay 组不可含 DIRECT/REJECT）'
+                      ? '（流量按顺序穿过节点，自动生成 dialer-proxy 链式代理，不可含 DIRECT/REJECT）'
                       : '（例如将 DIRECT、其它策略组、或特定自建节点置顶）'}
                   </span>
                 </label>
@@ -368,7 +393,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                       onPatchGroup(i, { includes: [...(g.includes || []), val] });
                     }
                   }}
-                  className="text-xs px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer font-medium"
+                  className="text-xs px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer font-medium max-w-xs"
                 >
                   <option value="">
                     {g.type === 'relay' ? '+ 添加中继链路节点/策略组...' : '+ 从列表添加置顶项...'}
@@ -699,7 +724,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                         onPatchGroup(i, { url: e.target.value });
                       }
                     }}
-                    className="text-xs px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium outline-none cursor-pointer"
+                    className="text-xs px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium outline-none cursor-pointer max-w-xs"
                   >
                     <option value="custom">选择针对性测速目标...</option>
                     <optgroup label="AI 智能服务专测 (测活/防风控)">

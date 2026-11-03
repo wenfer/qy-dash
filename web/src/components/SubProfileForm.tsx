@@ -2,14 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
+  Compass,
   Filter,
   Globe,
   Layers,
   Loader2,
   Plus,
   Save,
+  Search,
   ShieldCheck,
-  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -30,6 +31,7 @@ import {
   TEST_URL_PRESETS,
   type TestUrlPreset,
   type GroupTemplate,
+  GROUP_TYPE_COLORS,
 } from '../constants/subPresets';
 import { SubProfileGroupsTab } from './sub/SubProfileGroupsTab';
 import { SubProfileRulesTab } from './sub/SubProfileRulesTab';
@@ -149,7 +151,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   });
 
   // 自建节点探测与列表
-  const [showAllSelfNodes, setShowAllSelfNodes] = useState(false);
   const [loadedServers, setLoadedServers] = useState<ServerWithStats[]>(servers || []);
   useEffect(() => {
     if (!servers || servers.length === 0) {
@@ -238,6 +239,35 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
   // URL-TEST 探针库选择弹窗状态
   const [pickerGroupIndex, setPickerGroupIndex] = useState<number | null>(null);
+
+  // 右侧策略快速定位浮动导航状态
+  const [activeNavIndex, setActiveNavIndex] = useState<number | null>(null);
+  const [navFilter, setNavFilter] = useState('');
+
+  const handleNavToGroup = (index: number) => {
+    if (activeTab !== 'groups') {
+      setActiveTab('groups');
+    }
+
+    setExpandedGroupIndices((prev) => new Set(prev).add(index));
+    setActiveNavIndex(index);
+
+    setTimeout(() => {
+      const el = document.getElementById(`sub-profile-group-${index}`);
+      const scrollContainer = document.getElementById('sub-profile-main-scroll');
+      if (el && scrollContainer) {
+        const elRect = el.getBoundingClientRect();
+        const containerRect = scrollContainer.getBoundingClientRect();
+        const offset = elRect.top - containerRect.top + scrollContainer.scrollTop - 12;
+        scrollContainer.scrollTo({ top: offset, behavior: 'smooth' });
+
+        el.classList.add('ring-2', 'ring-sky-500', 'ring-offset-1');
+        setTimeout(() => {
+          el.classList.remove('ring-2', 'ring-sky-500', 'ring-offset-1');
+        }, 1500);
+      }
+    }, 60);
+  };
 
   const [saving, setSaving] = useState(false);
   const [validating, setValidating] = useState(false);
@@ -720,9 +750,13 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   };
 
   const handleSubmit = async () => {
-    if (!name.trim()) {
+    const finalName = name.trim() || profile?.name || '全局分流规则';
+    if (!finalName) {
       setError('请填写方案名称');
       return;
+    }
+    if (name !== finalName) {
+      setName(finalName);
     }
     if (groupNameErrors.size > 0) {
       setError('存在策略组名称重复或空白，请修正后提交');
@@ -781,125 +815,73 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
   const formCard = (
     <div className={isEmbedded ? "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg w-full h-[780px] max-h-[85vh] flex flex-col overflow-hidden shadow-xs relative" : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-4xl w-full h-[90vh] max-h-[90vh] flex flex-col overflow-hidden shadow-lg relative"}>
-      {/* 顶部标题与基础信息 */}
-      <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex flex-wrap items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center space-x-3 min-w-0 flex-1">
-          <Layers size={18} className="text-sky-500 dark:text-sky-400 shrink-0" />
-          <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
-            <input
-              ref={nameInputRef}
-              id="sub-profile-name-input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="方案名称（例如：全功能分流方案）*"
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-sky-500 w-56 sm:w-64"
-            />
-            <input
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="方案备注（可选）"
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-sky-500 flex-1 min-w-[140px]"
-            />
-          </div>
-        </div>
-
-        {!isEmbedded && onClose && (
-          <div className="flex items-center space-x-2">
-            <button
-              type="button"
-              onClick={() => onClose()}
-              className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-            >
-              <X size={18} />
-            </button>
-          </div>
-        )}
-      </div>
-
-        {/* 自建节点概览横幅与一键助手（紧凑单行，自适应展开，不挤占主版面） */}
-        <div className="px-5 py-2 bg-slate-50/90 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 shrink-0 space-y-2">
-          <div className="flex items-center justify-between gap-3 min-w-0">
-            <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 shrink-0">
-                自建节点:
-              </span>
-              {selfBuiltNodes.length > 0 ? (
-                <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
-                  <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold shrink-0">
-                    {selfBuiltNodes.length} 个运行就绪
-                  </span>
-                  <div className="hidden sm:flex items-center gap-1 overflow-hidden">
-                    {selfBuiltNodes.slice(0, 3).map((n) => (
-                      <span
-                        key={n.id}
-                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-2xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 truncate max-w-[130px]"
-                        title={`主机: ${n.host} · 端口: ${n.port || '-'} · 状态: ${n.isRunning ? '运行中' : '未运行'}`}
-                      >
-                        <span className="select-none">{n.flag}</span>
-                        <span className="truncate">{n.name}</span>
-                      </span>
-                    ))}
-                  </div>
-                  {selfBuiltNodes.length > 3 && (
-                    <button
-                      type="button"
-                      onClick={() => setShowAllSelfNodes(!showAllSelfNodes)}
-                      className="text-2xs text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 font-medium px-1.5 py-0.5 rounded-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
-                    >
-                      {showAllSelfNodes ? '收起节点清单 ▲' : `+${selfBuiltNodes.length - 3} 个更多 ▼`}
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <span className="text-slate-400 dark:text-slate-500 text-xs truncate">
-                  暂无运行中的自建节点（部署后将自动识别）
-                </span>
-              )}
+      {/* 顶部标题与快捷预设栏 */}
+      <div className={`border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex flex-wrap items-center justify-between gap-2 shrink-0 ${isEmbedded ? 'px-4 py-2' : 'px-5 py-3'}`}>
+        <div className="flex items-center space-x-2 min-w-0">
+          <Layers size={16} className="text-sky-500 dark:text-sky-400 shrink-0" />
+          {!isEmbedded ? (
+            <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+              <input
+                ref={nameInputRef}
+                id="sub-profile-name-input"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="方案名称（例如：全功能分流方案）*"
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-sky-500 w-56 sm:w-64"
+              />
+              <input
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="方案备注（可选）"
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-sky-500 flex-1 min-w-[140px]"
+              />
             </div>
-
-            {/* 一键快捷方案助手 */}
-            <div className="flex items-center space-x-1.5 shrink-0">
-              <span className="text-xs text-slate-500 dark:text-slate-400 hidden lg:inline">
-                一键预设:
+          ) : (
+            <div className="flex items-center space-x-2">
+              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                全局分流规则
               </span>
-              <button
-                type="button"
-                onClick={loadStandardPreset}
-                className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1"
-                title="一键装载全套标准分流：OpenAI/流媒体/TG 专属测速组 + 各地区组 + 完整分流规则"
-              >
-                <Sparkles size={11} className="text-sky-500" />
-                <span>双分流预设</span>
-              </button>
-              <button
-                type="button"
-                onClick={loadFallbackPreset}
-                className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1"
-                title="一键生成自建 VPS 为主力、机场备用的故障转移方案"
-              >
-                <ShieldCheck size={11} className="text-slate-500" />
-                <span>自建优先</span>
-              </button>
-            </div>
-          </div>
-
-          {/* 展开的全部自建节点清单抽屉（带高度上限与内滚动，不撑爆主版面） */}
-          {showAllSelfNodes && selfBuiltNodes.length > 0 && (
-            <div className="p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md max-h-28 overflow-y-auto flex flex-wrap gap-1.5 animate-in fade-in duration-150">
-              {selfBuiltNodes.map((n) => (
-                <span
-                  key={n.id}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-2xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                  title={`主机: ${n.host} · 端口: ${n.port || '-'} · 状态: ${n.isRunning ? '运行中' : '未运行'}`}
-                >
-                  <span>{n.flag}</span>
-                  <span className="font-medium">{n.name}</span>
-                  <span className="text-2xs text-slate-400">({n.host})</span>
-                </span>
-              ))}
+              <span className="text-2xs text-slate-400 dark:text-slate-500 hidden sm:inline">
+                （管理客户端策略组与流量路由分流，支持 dialer-proxy 链式代理）
+              </span>
             </div>
           )}
         </div>
+
+        {/* 一键快捷方案助手 */}
+        <div className="flex items-center space-x-1.5 shrink-0">
+          <span className="text-2xs text-slate-400 dark:text-slate-500 hidden md:inline">
+            快速预设:
+          </span>
+          <button
+            type="button"
+            onClick={loadStandardPreset}
+            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1"
+            title="一键装载全套标准分流：OpenAI/流媒体/TG 专属测速组 + 各地区组 + 完整分流规则"
+          >
+            <Layers size={11} className="text-sky-500" />
+            <span>双分流预设</span>
+          </button>
+          <button
+            type="button"
+            onClick={loadFallbackPreset}
+            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1"
+            title="一键生成自建 VPS 为主力、机场备用的故障转移方案"
+          >
+            <ShieldCheck size={11} className="text-slate-500" />
+            <span>自建优先</span>
+          </button>
+          {!isEmbedded && onClose && (
+            <button
+              type="button"
+              onClick={() => onClose()}
+              className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer ml-1"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+      </div>
 
         {/* Tab 导航栏 */}
         <div className="flex items-center justify-between px-5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-950/40 shrink-0">
@@ -1148,8 +1130,130 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       </div>
   );
 
+  // 右侧策略快速定位浮动导航条
+  const strategyNavRail = (
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs flex flex-col h-[780px] max-h-[85vh] text-xs space-y-2.5">
+      {/* 头部标题与统计 */}
+      <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800/80 shrink-0">
+        <div className="flex items-center space-x-1.5 font-semibold text-slate-900 dark:text-slate-100">
+          <Compass size={14} className="text-sky-500" />
+          <span>策略快速导航</span>
+        </div>
+        <span className="text-2xs font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 tabular-nums">
+          {groups.length} 组
+        </span>
+      </div>
+
+      {/* 快捷批量操作与新建 */}
+      <div className="flex items-center justify-between gap-1 text-2xs shrink-0">
+        <button
+          type="button"
+          onClick={() =>
+            setExpandedGroupIndices(
+              expandedGroupIndices.size === groups.length
+                ? new Set()
+                : new Set(groups.map((_, idx) => idx))
+            )
+          }
+          className="text-slate-500 hover:text-slate-900 dark:hover:text-slate-200 py-0.5 px-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+        >
+          {expandedGroupIndices.size === groups.length ? '全部折叠' : '全部展开'}
+        </button>
+        <button
+          type="button"
+          onClick={() => addGroup()}
+          className="text-sky-600 dark:text-sky-400 hover:text-sky-700 py-0.5 px-1.5 rounded hover:bg-sky-50 dark:hover:bg-sky-950/60 transition cursor-pointer font-medium flex items-center gap-0.5"
+        >
+          <Plus size={11} />
+          <span>添加新策略</span>
+        </button>
+      </div>
+
+      {/* 快速检索过滤输入框 */}
+      {groups.length > 4 && (
+        <div className="relative shrink-0">
+          <Search size={11} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            value={navFilter}
+            onChange={(e) => setNavFilter(e.target.value)}
+            placeholder="定位策略名称..."
+            className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-md pl-7 pr-2 py-1 text-2xs outline-none focus:border-sky-500 transition"
+          />
+          {navFilter && (
+            <button
+              onClick={() => setNavFilter('')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+            >
+              <X size={10} />
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* 策略目录定位列表 */}
+      <div className="overflow-y-auto space-y-1 pr-0.5 flex-1 min-h-0 text-xs">
+        {groups.map((g, idx) => {
+          if (
+            navFilter.trim() &&
+            !g.name.toLowerCase().includes(navFilter.toLowerCase().trim())
+          ) {
+            return null;
+          }
+          const isSelected = activeNavIndex === idx;
+
+          return (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => handleNavToGroup(idx)}
+              className={`w-full text-left px-2.5 py-1.5 rounded-md transition flex items-center justify-between gap-1.5 cursor-pointer text-xs ${
+                isSelected
+                  ? 'bg-sky-50 dark:bg-sky-950/70 border border-sky-300 dark:border-sky-800 text-sky-800 dark:text-sky-200 font-semibold shadow-2xs'
+                  : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300 border border-transparent'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-2xs font-mono text-slate-400 tabular-nums shrink-0">
+                  {idx + 1}.
+                </span>
+                <span className="truncate min-w-0" title={g.name}>
+                  {g.name || '未命名策略'}
+                </span>
+              </div>
+
+              <span
+                className={`text-3xs px-1 py-0.2 rounded font-mono shrink-0 ${
+                  GROUP_TYPE_COLORS[g.type] || 'bg-slate-100 dark:bg-slate-800'
+                }`}
+              >
+                {g.type}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 底部架构模式统计小条 */}
+      <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 text-2xs text-slate-500 dark:text-slate-400 flex items-center justify-between shrink-0">
+        <span>测速: {groups.filter((g) => g.type === 'url-test').length}</span>
+        <span>单选: {groups.filter((g) => g.type === 'select').length}</span>
+        <span>故障: {groups.filter((g) => g.type === 'fallback').length}</span>
+        <span>负载: {groups.filter((g) => g.type === 'load-balance').length}</span>
+      </div>
+    </div>
+  );
+
   if (isEmbedded) {
-    return formCard;
+    return (
+      <div className="flex items-start gap-4 w-full">
+        <div className="flex-1 min-w-0">
+          {formCard}
+        </div>
+        <div className="w-72 shrink-0 hidden lg:block sticky top-3">
+          {strategyNavRail}
+        </div>
+      </div>
+    );
   }
 
   return (

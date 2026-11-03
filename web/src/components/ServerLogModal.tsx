@@ -388,14 +388,14 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
 
         {/* Error Alert Bar */}
         {errorMsg && (
-          <div className="bg-rose-50 dark:bg-rose-950/50 border-b border-rose-200 dark:border-rose-900/60 px-4 py-2 flex items-center justify-between text-xs text-rose-700 dark:text-rose-300">
+          <div className="bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between text-xs text-slate-800 dark:text-slate-200">
             <div className="flex items-center space-x-2">
-              <AlertTriangle size={14} className="text-rose-500 dark:text-rose-400 shrink-0" />
+              <AlertTriangle size={14} className="text-rose-500 shrink-0" />
               <span>{errorMsg}</span>
             </div>
             <button
               onClick={() => setErrorMsg(null)}
-              className="text-rose-500 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-200 text-xs ml-4"
+              className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 text-xs ml-4 cursor-pointer"
             >
               关闭
             </button>
