@@ -246,3 +246,110 @@ PING_AVG_MS=20.2
 		t.Errorf("OverallSummary = %s, expected to contain 9929 and CN2 GIA", res.OverallSummary)
 	}
 }
+
+func TestParseTargetResult_Tracepath(t *testing.T) {
+	tester := NewRouteTester()
+	tgt := TargetInfo{Key: "CT_BJ", Carrier: model.RouteCarrierTelecom, CarrierName: "中国电信", City: "北京", IP: "219.141.136.12"}
+
+	raw := ` 1?: [LOCALHOST]                      pmtu 1500
+ 1:  10.0.0.1                                              0.456ms
+ 2:  no reply
+ 3:  202.97.12.34                                         45.123ms
+ 4:  219.141.136.12                                       48.910ms reached
+Resume: pmtu 1500 hops 4 back 53
+PING_AVG_MS=48.9`
+
+	res := tester.parseTargetResult(tgt, raw)
+	if res.Status != "success" {
+		t.Errorf("Status = %s, want success", res.Status)
+	}
+	if len(res.Hops) != 4 {
+		t.Fatalf("Hops count = %d, want 4", len(res.Hops))
+	}
+	if res.Hops[0].Hop != 1 || res.Hops[0].IP != "10.0.0.1" {
+		t.Errorf("Hop 1 = %+v, want IP 10.0.0.1", res.Hops[0])
+	}
+	if res.Hops[1].Hop != 2 || res.Hops[1].IP != "*" {
+		t.Errorf("Hop 2 = %+v, want timeout *", res.Hops[1])
+	}
+	if res.Hops[2].Hop != 3 || res.Hops[2].IP != "202.97.12.34" {
+		t.Errorf("Hop 3 = %+v, want IP 202.97.12.34", res.Hops[2])
+	}
+	if res.Hops[3].Hop != 4 || res.Hops[3].IP != "219.141.136.12" {
+		t.Errorf("Hop 4 = %+v, want IP 219.141.136.12", res.Hops[3])
+	}
+	if res.LineCode != "ct_163" {
+		t.Errorf("LineCode = %s, want ct_163", res.LineCode)
+	}
+}
+
+func TestParseTargetResult_MTR(t *testing.T) {
+	tester := NewRouteTester()
+	tgt := TargetInfo{Key: "CU_BJ", Carrier: model.RouteCarrierUnicom, CarrierName: "中国联通", City: "北京", IP: "202.106.50.1"}
+
+	raw := `HOST: localhost                   Loss%   Snt   Last   Avg  Best  Wrst StDev
+  1.|-- 10.0.0.1                   0.0%     1    0.5   0.5   0.5   0.5   0.0
+  2.|-- ???                       100.0     1    0.0   0.0   0.0   0.0   0.0
+  3.|-- 219.158.4.1                0.0%     1   35.2  35.2  35.2  35.2   0.0
+  4.|-- 202.106.50.1               0.0%     1   36.1  36.1  36.1  36.1   0.0
+PING_AVG_MS=36.1`
+
+	res := tester.parseTargetResult(tgt, raw)
+	if res.Status != "success" {
+		t.Errorf("Status = %s, want success", res.Status)
+	}
+	if len(res.Hops) != 4 {
+		t.Fatalf("Hops count = %d, want 4", len(res.Hops))
+	}
+	if res.Hops[1].Hop != 2 || res.Hops[1].IP != "*" {
+		t.Errorf("Hop 2 = %+v, want timeout *", res.Hops[1])
+	}
+	if res.Hops[2].Hop != 3 || res.Hops[2].IP != "219.158.4.1" {
+		t.Errorf("Hop 3 = %+v, want IP 219.158.4.1", res.Hops[2])
+	}
+	if res.LineCode != "cu_4837" {
+		t.Errorf("LineCode = %s, want cu_4837", res.LineCode)
+	}
+}
+
+func TestParseTargetResult_PingTrace(t *testing.T) {
+	tester := NewRouteTester()
+	tgt := TargetInfo{Key: "CM_SH", Carrier: model.RouteCarrierMobile, CarrierName: "中国移动", City: "上海", IP: "211.136.112.200"}
+
+	raw := ` 1  10.0.0.1  0.512 ms
+ 2  *
+ 3  223.120.19.1  14.100 ms
+ 4  211.136.112.200  20.400 ms
+PING_AVG_MS=20.2`
+
+	res := tester.parseTargetResult(tgt, raw)
+	if res.Status != "success" {
+		t.Errorf("Status = %s, want success", res.Status)
+	}
+	if len(res.Hops) != 4 {
+		t.Fatalf("Hops count = %d, want 4", len(res.Hops))
+	}
+	if res.LineCode != "cm_cmin2" {
+		t.Errorf("LineCode = %s, want cm_cmin2", res.LineCode)
+	}
+	if !res.IsPremium {
+		t.Errorf("IsPremium = false, want true")
+	}
+}
+
+func TestParseTargetResult_AllTimeout(t *testing.T) {
+	tester := NewRouteTester()
+	tgt := TargetInfo{Key: "CT_BJ", Carrier: model.RouteCarrierTelecom, CarrierName: "中国电信", City: "北京", IP: "219.141.136.12"}
+
+	raw := ` 1  *
+ 2  *
+ 3  *`
+
+	res := tester.parseTargetResult(tgt, raw)
+	if res.Status != "timeout" {
+		t.Errorf("Status = %s, want timeout", res.Status)
+	}
+	if res.LineName != "全链路无应答" {
+		t.Errorf("LineName = %s, want 全链路无应答", res.LineName)
+	}
+}

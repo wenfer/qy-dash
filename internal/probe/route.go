@@ -58,22 +58,64 @@ func NewRouteTester() *RouteTester {
 const routeProbeScript = `#!/bin/sh
 export LC_ALL=C
 
-# Check for traceroute/mtr/tracepath; install if missing
+# 检查并在缺失时安装 traceroute 工具
 if ! command -v traceroute >/dev/null 2>&1 && ! command -v mtr >/dev/null 2>&1 && ! command -v tracepath >/dev/null 2>&1; then
     if command -v apt-get >/dev/null 2>&1; then
-        (apt-get update -qq >/dev/null 2>&1 && apt-get install -y -qq traceroute >/dev/null 2>&1) &
-        WPID=$!
-        for i in 1 2 3 4 5; do
-            kill -0 $WPID 2>/dev/null || break
-            sleep 1
-        done
-        kill -9 $WPID 2>/dev/null || true
+        export DEBIAN_FRONTEND=noninteractive
+        # 优先使用现有本地索引快速直接安装
+        apt-get install -y -qq --no-install-recommends traceroute >/dev/null 2>&1 || {
+            apt-get update -qq >/dev/null 2>&1 && apt-get install -y -qq --no-install-recommends traceroute >/dev/null 2>&1 || true
+        }
     elif command -v apk >/dev/null 2>&1; then
-        apk add -q traceroute >/dev/null 2>&1 || true
+        apk add -q --no-cache traceroute >/dev/null 2>&1 || true
+    elif command -v dnf >/dev/null 2>&1; then
+        dnf install -y -q traceroute >/dev/null 2>&1 || true
     elif command -v yum >/dev/null 2>&1; then
         yum install -y -q traceroute >/dev/null 2>&1 || true
+    elif command -v pacman >/dev/null 2>&1; then
+        pacman -Sy --noconfirm traceroute >/dev/null 2>&1 || true
     fi
 fi
+
+# 检测 ping 的 TTL 选项参数（Linux 为 -t，BSD/macOS 为 -m）用于终极逐跳兜底
+PING_TTL_FLAG=""
+if ping -c 1 -W 1 -t 1 127.0.0.1 >/dev/null 2>&1; then
+    PING_TTL_FLAG="-t"
+elif ping -c 1 -m 1 127.0.0.1 >/dev/null 2>&1; then
+    PING_TTL_FLAG="-m"
+fi
+
+# 原生 ping 逐跳路由追踪兜底函数（零额外依赖）
+ping_trace() {
+    target="$1"
+    [ -z "$PING_TTL_FLAG" ] && return
+    ttl=1
+    max_hops=18
+    while [ "$ttl" -le "$max_hops" ]; do
+        resp=$(ping -c 1 -W 1 $PING_TTL_FLAG "$ttl" "$target" 2>&1)
+        if echo "$resp" | grep -q "bytes from"; then
+            ip=$(echo "$resp" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)
+            lat=$(echo "$resp" | grep -oE 'time=[0-9]+(\.[0-9]+)?' | head -n 1 | cut -d= -f2)
+            if [ -n "$lat" ]; then
+                echo " $ttl  $ip  ${lat} ms"
+            else
+                echo " $ttl  $ip"
+            fi
+            break
+        elif echo "$resp" | grep -qi "exceeded"; then
+            ip=$(echo "$resp" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)
+            lat=$(echo "$resp" | grep -oE 'time=[0-9]+(\.[0-9]+)?' | head -n 1 | cut -d= -f2)
+            if [ -n "$lat" ]; then
+                echo " $ttl  $ip  ${lat} ms"
+            else
+                echo " $ttl  $ip"
+            fi
+        else
+            echo " $ttl  *"
+        fi
+        ttl=$((ttl + 1))
+    done
+}
 
 TMPDIR=$(mktemp -d 2>/dev/null || mktemp -d -t 'qy_rtest' 2>/dev/null || (mkdir -p /tmp/qy_rtest_$$ && echo /tmp/qy_rtest_$$))
 
@@ -83,15 +125,36 @@ do_probe() {
     f="$TMPDIR/${key}.txt"
     out=""
     if command -v traceroute >/dev/null 2>&1; then
+        # 1. 优先尝试 ICMP 探测 (-I)，国内三大运营商骨干网回程效果最佳
         out=$(traceroute -I -n -m 18 -q 1 -w 1 "$ip" 2>/dev/null)
-        if [ -z "$out" ] || echo "$out" | grep -q "invalid"; then
-            out=$(traceroute -n -m 18 -q 1 -w 1 "$ip" 2>/dev/null)
+        # 2. 若 ICMP 不被支持或全部超时无 IP 响应，尝试 TCP SYN (-T -p 80) 穿越云厂商安全组/防火墙
+        if ! echo "$out" | grep -E -q '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'; then
+            tcp_out=$(traceroute -T -p 80 -n -m 18 -q 1 -w 1 "$ip" 2>/dev/null)
+            if echo "$tcp_out" | grep -E -q '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'; then
+                out="$tcp_out"
+            fi
+        fi
+        # 3. 若仍无 IP 响应，尝试标准 UDP 探测
+        if ! echo "$out" | grep -E -q '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'; then
+            udp_out=$(traceroute -n -m 18 -q 1 -w 1 "$ip" 2>/dev/null)
+            if echo "$udp_out" | grep -E -q '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'; then
+                out="$udp_out"
+            fi
         fi
     elif command -v mtr >/dev/null 2>&1; then
         out=$(mtr -n -c 1 -r -m 18 "$ip" 2>/dev/null)
     elif command -v tracepath >/dev/null 2>&1; then
         out=$(tracepath -n -m 18 "$ip" 2>/dev/null)
     fi
+
+    # 4. 若上述工具皆无输出或未能获取任何 IP 跳点，使用原生 ping 逐跳追踪兜底
+    if ! echo "$out" | grep -E -q '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'; then
+        pout=$(ping_trace "$ip")
+        if [ -n "$pout" ]; then
+            out="$pout"
+        fi
+    fi
+
     echo "$out" > "$f"
 
     # Ping measurement for round-trip latency
@@ -220,8 +283,11 @@ func (t *RouteTester) ParseOutput(serverID, serverName, rawOutput string) *model
 	}
 }
 
-var ipRegex = regexp.MustCompile(`\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b`)
-var latencyRegex = regexp.MustCompile(`([0-9]+(?:\.[0-9]+)?)\s*ms`)
+var (
+	ipRegex      = regexp.MustCompile(`\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b`)
+	latencyRegex = regexp.MustCompile(`([0-9]+(?:\.[0-9]+)?)\s*ms`)
+	hopNumRegex  = regexp.MustCompile(`^([0-9]{1,2})[:\.\s]`)
+)
 
 func (t *RouteTester) parseTargetResult(tgt TargetInfo, raw string) model.RouteTargetResult {
 	res := model.RouteTargetResult{
@@ -257,19 +323,30 @@ func (t *RouteTester) parseTargetResult(tgt TargetInfo, raw string) model.RouteT
 			continue
 		}
 
-		// Skip traceroute header lines
-		if strings.HasPrefix(trimmed, "traceroute to") || strings.HasPrefix(trimmed, "HOST:") {
+		// Skip traceroute / mtr / tracepath headers and meta lines
+		if strings.HasPrefix(trimmed, "traceroute to") ||
+			strings.HasPrefix(trimmed, "HOST:") ||
+			strings.HasPrefix(trimmed, "Resume:") ||
+			strings.Contains(trimmed, "[LOCALHOST]") {
 			continue
 		}
 
-		// Detect timeout hop
-		if strings.Contains(trimmed, "*") && !ipRegex.MatchString(trimmed) {
+		// Extract hop number if line starts with an integer (e.g., "1 ", "2: ", "3.|-- ")
+		currentHop := hopIndex
+		if m := hopNumRegex.FindStringSubmatch(trimmed); len(m) > 1 {
+			if n, err := strconv.Atoi(m[1]); err == nil && n > 0 {
+				currentHop = n
+			}
+		}
+
+		// Detect timeout hop (*, no reply, ???)
+		if !ipRegex.MatchString(trimmed) && (strings.Contains(trimmed, "*") || strings.Contains(trimmed, "no reply") || strings.Contains(trimmed, "???")) {
 			hops = append(hops, model.RouteHop{
-				Hop:       hopIndex,
+				Hop:       currentHop,
 				IP:        "*",
 				LatencyMs: 0,
 			})
-			hopIndex++
+			hopIndex = currentHop + 1
 			continue
 		}
 
@@ -299,13 +376,13 @@ func (t *RouteTester) parseTargetResult(tgt TargetInfo, raw string) model.RouteT
 		asn, isp := LookupIPMeta(matchedIP)
 
 		hops = append(hops, model.RouteHop{
-			Hop:       hopIndex,
+			Hop:       currentHop,
 			IP:        matchedIP,
 			ASN:       asn,
 			ISP:       isp,
 			LatencyMs: lat,
 		})
-		hopIndex++
+		hopIndex = currentHop + 1
 	}
 
 	res.Hops = hops
@@ -330,8 +407,22 @@ func (t *RouteTester) parseTargetResult(tgt TargetInfo, raw string) model.RouteT
 	res.LineName = lineName
 	res.IsPremium = isPremium
 
-	if len(hops) > 0 {
+	hasAnyReply := false
+	for _, h := range hops {
+		if h.IP != "*" && h.IP != "" {
+			hasAnyReply = true
+			break
+		}
+	}
+
+	if hasAnyReply || pingLatency > 0 {
 		res.Status = "success"
+	} else if len(hops) == 0 {
+		res.Status = "timeout"
+		res.LineName = "测试超时 / 无响应"
+	} else {
+		res.Status = "timeout"
+		res.LineName = "全链路无应答"
 	}
 
 	return res

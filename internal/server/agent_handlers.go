@@ -599,17 +599,31 @@ else
     pkill -f "/usr/local/bin/qy-agent" >/dev/null 2>&1 || true
 fi
 
-# 5. 检查并补齐下载工具与 CA 根证书 (特别是 Alpine 极简镜像)
+# 5. 检查并补齐下载工具、基础网络诊断工具 (traceroute/ping) 与 CA 根证书
+NEED_INSTALL=""
 if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
+    NEED_INSTALL="1"
+fi
+if ! command -v traceroute >/dev/null 2>&1; then
+    NEED_INSTALL="1"
+fi
+
+if [ -n "$NEED_INSTALL" ]; then
     if command -v apk >/dev/null 2>&1; then
-        printf "📦 正在通过 apk 安装 curl 与 ca-certificates...\n"
-        apk update >/dev/null 2>&1 && apk add --no-cache curl ca-certificates >/dev/null 2>&1 || true
+        printf "📦 正在补齐依赖组件 (curl, ca-certificates, traceroute, iputils)...\n"
+        apk add --no-cache curl ca-certificates traceroute iputils >/dev/null 2>&1 || true
     elif command -v apt-get >/dev/null 2>&1; then
-        printf "📦 正在通过 apt 安装 curl 与 ca-certificates...\n"
-        apt-get update -y >/dev/null 2>&1 && apt-get install -y curl ca-certificates >/dev/null 2>&1 || true
+        printf "📦 正在补齐依赖组件 (curl, ca-certificates, traceroute, iputils-ping)...\n"
+        export DEBIAN_FRONTEND=noninteractive
+        apt-get install -y --no-install-recommends curl ca-certificates traceroute iputils-ping >/dev/null 2>&1 || {
+            apt-get update -y >/dev/null 2>&1 && apt-get install -y --no-install-recommends curl ca-certificates traceroute iputils-ping >/dev/null 2>&1 || true
+        }
+    elif command -v dnf >/dev/null 2>&1; then
+        printf "📦 正在补齐依赖组件 (curl, ca-certificates, traceroute, iputils)...\n"
+        dnf install -y -q curl ca-certificates traceroute iputils >/dev/null 2>&1 || true
     elif command -v yum >/dev/null 2>&1; then
-        printf "📦 正在通过 yum 安装 curl 与 ca-certificates...\n"
-        yum install -y curl ca-certificates >/dev/null 2>&1 || true
+        printf "📦 正在补齐依赖组件 (curl, ca-certificates, traceroute, iputils)...\n"
+        yum install -y -q curl ca-certificates traceroute iputils >/dev/null 2>&1 || true
     fi
 fi
 
