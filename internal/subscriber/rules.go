@@ -160,10 +160,44 @@ func parseClashRule(raw string) (clashRule, error) {
 // 的引用——引用了未定义的规则集，mihomo 会拒绝加载整份配置。
 func validateProfileRules(rules []string, providerNames map[string]struct{}) ([]string, error) {
 	var warnings []string
+	seenExact := make(map[string]int, len(rules))
+	seenPredicate := make(map[string]int, len(rules))
+
 	for i, raw := range rules {
 		r, err := parseClashRule(raw)
 		if err != nil {
 			return warnings, fmt.Errorf("第 %d 条规则「%s」%v", i+1, raw, err)
+		}
+
+		// 规则重复校验
+		target := strings.TrimSpace(r.Target)
+		normTarget := target
+		if normTarget == "直连" {
+			normTarget = "DIRECT"
+		} else if normTarget == "拒绝" || normTarget == "拦截" {
+			normTarget = "REJECT"
+		}
+
+		exactKey := fmt.Sprintf("%s|%s|%s|%s",
+			r.Type,
+			strings.ToLower(strings.TrimSpace(r.Payload)),
+			strings.ToUpper(normTarget),
+			strings.ToLower(strings.Join(r.Modifiers, ",")),
+		)
+		if prevIdx, dup := seenExact[exactKey]; dup {
+			return warnings, fmt.Errorf("第 %d 条规则「%s」与第 %d 条规则完全重复", i+1, raw, prevIdx+1)
+		}
+		seenExact[exactKey] = i
+
+		if r.Type != "MATCH" {
+			predKey := fmt.Sprintf("%s|%s", r.Type, strings.ToLower(strings.TrimSpace(r.Payload)))
+			if prevIdx, dup := seenPredicate[predKey]; dup {
+				warnings = append(warnings, fmt.Sprintf(
+					"第 %d 条规则「%s」与第 %d 条匹配条件相同（后置规则因自上而下匹配而无法生效）",
+					i+1, raw, prevIdx+1))
+			} else {
+				seenPredicate[predKey] = i
+			}
 		}
 
 		spec, known := clashRuleTypes[r.Type]

@@ -726,6 +726,27 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       return;
     }
 
+    // 校验分流规则是否包含完全重复项
+    const seenExactRules = new Map<string, number>();
+    const lines = rulesText.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line || line.startsWith('#') || line.startsWith('//')) continue;
+      const parts = line.split(',').map((p) => p.trim());
+      if (parts.length < 2) continue;
+      const type = parts[0].toUpperCase();
+      const payload = type !== 'MATCH' && parts.length >= 3 ? parts[1].toLowerCase() : '';
+      const target = type === 'MATCH' ? parts[1] : parts.length >= 3 ? parts[2] : parts[1];
+      const normTarget = target === '直连' ? 'DIRECT' : target === '拒绝' || target === '拦截' ? 'REJECT' : target;
+      const key = `${type}|${payload}|${normTarget.toUpperCase()}`;
+      if (seenExactRules.has(key)) {
+        const prevLine = seenExactRules.get(key)!;
+        setError(`第 ${i + 1} 行分流规则「${line}」与第 ${prevLine} 行完全重复，请清理后再保存`);
+        return;
+      }
+      seenExactRules.set(key, i + 1);
+    }
+
     setSaving(true);
     setError('');
     setSavedWithWarnings(false);

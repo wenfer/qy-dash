@@ -97,6 +97,8 @@ func TestValidateProfileRulesRejectsStructuralErrors(t *testing.T) {
 		{"正则非法", []string{"DOMAIN-REGEX,([,主组"}, "正则"},
 		{"RULE-SET 引用未定义的规则集", []string{"RULE-SET,不存在的集,主组"}, "未定义的规则集"},
 		{"规则结构残缺", []string{"MATCH"}, "两段"},
+		{"完全重复的规则", []string{"DOMAIN-SUFFIX,google.com,主组", "DOMAIN-SUFFIX,google.com,主组"}, "完全重复"},
+		{"别名导致的重复规则", []string{"DOMAIN-SUFFIX,google.com,DIRECT", "DOMAIN-SUFFIX,google.com,直连"}, "完全重复"},
 	}
 
 	for _, c := range cases {
@@ -162,6 +164,19 @@ func TestValidateProfileRulesWarnsNotRejects(t *testing.T) {
 		}
 		if len(warnings) == 0 {
 			t.Error("MATCH 之后的规则永不生效，必须告警")
+		}
+	})
+
+	t.Run("匹配条件相同但目标不同只告警", func(t *testing.T) {
+		warnings, err := validateProfileRules([]string{
+			"DOMAIN-SUFFIX,google.com,主组",
+			"DOMAIN-SUFFIX,google.com,DIRECT",
+		}, nil)
+		if err != nil {
+			t.Fatalf("不该硬拒: %v", err)
+		}
+		if len(warnings) == 0 || !strings.Contains(warnings[0], "匹配条件相同") {
+			t.Errorf("应该对相同前置条件的规则产生告警: %v", warnings)
 		}
 	})
 }

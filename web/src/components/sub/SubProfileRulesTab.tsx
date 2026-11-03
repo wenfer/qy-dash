@@ -41,6 +41,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
   const [newRuleType, setNewRuleType] = useState('DOMAIN-SUFFIX');
   const [newRulePayload, setNewRulePayload] = useState('');
   const [newRuleTarget, setNewRuleTarget] = useState('DIRECT');
+  const [addRuleError, setAddRuleError] = useState('');
 
   useEffect(() => {
     if (groups.length > 0 && !groups.some((g) => g.name === newRuleTarget) && newRuleTarget !== 'DIRECT' && newRuleTarget !== 'REJECT') {
@@ -79,7 +80,36 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
     if (newRuleType !== 'MATCH' && !newRulePayload.trim()) {
       return;
     }
-    const line = newRuleType === 'MATCH' ? `MATCH,${newRuleTarget}` : `${newRuleType},${newRulePayload.trim()},${newRuleTarget}`;
+    const trimmedPayload = newRulePayload.trim();
+    const line = newRuleType === 'MATCH' ? `MATCH,${newRuleTarget}` : `${newRuleType},${trimmedPayload},${newRuleTarget}`;
+
+    // 规则重复校验
+    const lines = rulesText.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i].trim();
+      if (!l || l.startsWith('#') || l.startsWith('//')) continue;
+      const parts = l.split(',').map((p) => p.trim());
+      if (parts.length >= 2) {
+        const type = parts[0].toUpperCase();
+        if (newRuleType === 'MATCH' && type === 'MATCH') {
+          setAddRuleError(`第 ${i + 1} 行已存在 MATCH 全局兜底规则，无需重复添加`);
+          return;
+        }
+        if (parts.length >= 3 && type === newRuleType.toUpperCase() && parts[1].toLowerCase() === trimmedPayload.toLowerCase()) {
+          const normTarget = parts[2] === '直连' ? 'DIRECT' : parts[2] === '拒绝' || parts[2] === '拦截' ? 'REJECT' : parts[2];
+          const newNormTarget = newRuleTarget === '直连' ? 'DIRECT' : newRuleTarget === '拒绝' || newRuleTarget === '拦截' ? 'REJECT' : newRuleTarget;
+          if (normTarget.toUpperCase() === newNormTarget.toUpperCase()) {
+            setAddRuleError(`第 ${i + 1} 行已存在完全相同的规则「${l}」，请勿重复添加`);
+            return;
+          } else {
+            setAddRuleError(`第 ${i + 1} 行已存在匹配条件「${newRuleType},${trimmedPayload}」的规则，后置规则无法生效`);
+            return;
+          }
+        }
+      }
+    }
+
+    setAddRuleError('');
     insertRuleSnippet(line);
     setNewRulePayload('');
     setTimeout(() => {
@@ -90,7 +120,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
     }, 10);
   };
 
-  // 规则防呆实时检测器（Linter）：检查每行规则的目标策略组是否存在
+  // 规则防呆实时检测器：检查每行规则的目标策略组是否存在
   const ruleLinterIssues = useMemo(() => {
     const validTargets = new Set(groups.map((g) => g.name.trim()).filter(Boolean));
     validTargets.add('DIRECT');
@@ -135,6 +165,111 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
 
     return issues;
   }, [rulesText, groups]);
+
+  // 规则重复实时检测器：检查完全重复与匹配条件重复
+  const duplicateRuleIssues = useMemo(() => {
+    const issues: {
+      lineNumber: number;
+      lineText: string;
+      firstLineNumber: number;
+      isExact: boolean;
+    }[] = [];
+
+    const seenExact = new Map<string, number>();
+    const seenPredicate = new Map<string, number>();
+
+    const lines = rulesText.split('\n');
+    lines.forEach((rawLine, idx) => {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#') || line.startsWith('//')) return;
+
+      const parts = line.split(',').map((p) => p.trim());
+      if (parts.length < 2) return;
+
+      const type = parts[0].toUpperCase();
+      let payload = '';
+      let target = '';
+
+      if (type === 'MATCH') {
+        target = parts[1];
+      } else if (parts.length >= 3) {
+        payload = parts[1];
+        target = parts[2];
+      } else {
+        target = parts[1];
+      }
+
+      const normTarget = target === '直连' ? 'DIRECT' : target === '拒绝' || target === '拦截' ? 'REJECT' : target;
+      const exactKey = `${type}|${payload.toLowerCase()}|${normTarget.toUpperCase()}`;
+      const predKey = `${type}|${payload.toLowerCase()}`;
+
+      if (seenExact.has(exactKey)) {
+        issues.push({
+          lineNumber: idx + 1,
+          lineText: line,
+          firstLineNumber: seenExact.get(exactKey)!,
+          isExact: true,
+        });
+      } else {
+        seenExact.set(exactKey, idx + 1);
+        if (type !== 'MATCH') {
+          if (seenPredicate.has(predKey)) {
+            issues.push({
+              lineNumber: idx + 1,
+              lineText: line,
+              firstLineNumber: seenPredicate.get(predKey)!,
+              isExact: false,
+            });
+          } else {
+            seenPredicate.set(predKey, idx + 1);
+          }
+        }
+      }
+    });
+
+    return issues;
+  }, [rulesText]);
+
+  // 一键清理所有完全重复项
+  const handleRemoveDuplicateRules = () => {
+    const seenExact = new Set<string>();
+    const lines = rulesText.split('\n');
+    const newLines: string[] = [];
+
+    lines.forEach((rawLine) => {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#') || line.startsWith('//')) {
+        newLines.push(rawLine);
+        return;
+      }
+      const parts = line.split(',').map((p) => p.trim());
+      if (parts.length < 2) {
+        newLines.push(rawLine);
+        return;
+      }
+      const type = parts[0].toUpperCase();
+      const payload = type !== 'MATCH' && parts.length >= 3 ? parts[1].toLowerCase() : '';
+      const target = type === 'MATCH' ? parts[1] : parts.length >= 3 ? parts[2] : parts[1];
+      const normTarget = target === '直连' ? 'DIRECT' : target === '拒绝' || target === '拦截' ? 'REJECT' : target;
+      const key = `${type}|${payload}|${normTarget.toUpperCase()}`;
+
+      if (!seenExact.has(key)) {
+        seenExact.add(key);
+        newLines.push(rawLine);
+      }
+    });
+
+    onChangeRulesText(newLines.join('\n'));
+  };
+
+  // 单独删除指定行
+  const handleRemoveSingleDuplicateLine = (lineNumber: number) => {
+    const lines = rulesText.split('\n');
+    if (lineNumber >= 1 && lineNumber <= lines.length) {
+      lines.splice(lineNumber - 1, 1);
+      onChangeRulesText(lines.join('\n'));
+    }
+  };
 
   return (
     <div className="space-y-3.5">
@@ -339,7 +474,10 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
           <div className="sm:col-span-3">
             <select
               value={newRuleType}
-              onChange={(e) => setNewRuleType(e.target.value)}
+              onChange={(e) => {
+                setNewRuleType(e.target.value);
+                setAddRuleError('');
+              }}
               className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 font-medium cursor-pointer"
             >
               <option value="DOMAIN-SUFFIX">DOMAIN-SUFFIX (域名后缀)</option>
@@ -356,7 +494,10 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
           <div className="sm:col-span-4">
             <input
               value={newRulePayload}
-              onChange={(e) => setNewRulePayload(e.target.value)}
+              onChange={(e) => {
+                setNewRulePayload(e.target.value);
+                setAddRuleError('');
+              }}
               disabled={newRuleType === 'MATCH'}
               placeholder={
                 newRuleType === 'MATCH'
@@ -374,7 +515,10 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
           <div className="sm:col-span-3">
             <select
               value={newRuleTarget}
-              onChange={(e) => setNewRuleTarget(e.target.value)}
+              onChange={(e) => {
+                setNewRuleTarget(e.target.value);
+                setAddRuleError('');
+              }}
               className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 font-medium cursor-pointer"
             >
               <optgroup label="内置核心动作">
@@ -404,7 +548,66 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
             </button>
           </div>
         </div>
+        {addRuleError && (
+          <div className="flex items-center space-x-1.5 text-xs text-rose-600 dark:text-rose-400 font-medium pt-1">
+            <AlertCircle size={13} className="shrink-0" />
+            <span>{addRuleError}</span>
+          </div>
+        )}
       </div>
+
+      {/* 重复规则防呆检测与一键清理 */}
+      {duplicateRuleIssues.length > 0 && (
+        <div className="p-3 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center space-x-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
+              <AlertCircle size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>
+                检测到 {duplicateRuleIssues.length} 处重复规则
+                {duplicateRuleIssues.some((i) => i.isExact) ? '（包含完全重复项）' : ''}：
+              </span>
+            </div>
+            {duplicateRuleIssues.some((i) => i.isExact) && (
+              <button
+                type="button"
+                onClick={handleRemoveDuplicateRules}
+                className="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-500 text-white text-xs font-medium transition cursor-pointer flex items-center space-x-1 shadow-xs"
+              >
+                <Trash2 size={12} />
+                <span>一键清理完全重复项</span>
+              </button>
+            )}
+          </div>
+          <div className="space-y-1.5 max-h-40 overflow-y-auto">
+            {duplicateRuleIssues.map((issue, idx) => (
+              <div
+                key={idx}
+                className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-900/60 text-xs"
+              >
+                <div className="flex flex-wrap items-center gap-1.5 font-mono text-slate-700 dark:text-slate-300">
+                  <span className="font-semibold text-amber-700 dark:text-amber-400">
+                    第 {issue.lineNumber} 行:
+                  </span>
+                  <span className="font-medium text-slate-900 dark:text-slate-100">{issue.lineText}</span>
+                  <span className="text-2xs text-slate-500 dark:text-slate-400 font-sans">
+                    {issue.isExact
+                      ? `(与第 ${issue.firstLineNumber} 行完全重复)`
+                      : `(与第 ${issue.firstLineNumber} 行条件相同，自上而下匹配将不会生效)`}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveSingleDuplicateLine(issue.lineNumber)}
+                  className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-medium transition cursor-pointer flex items-center space-x-1"
+                >
+                  <Trash2 size={11} />
+                  <span>删除此行</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 实时防呆检测告警条 */}
       {ruleLinterIssues.length > 0 && (
