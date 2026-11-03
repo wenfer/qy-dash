@@ -295,6 +295,9 @@ func parseUserinfoURI(scheme, rest, raw string) (model.ProxyNode, error) {
 			node.Params[strings.ToLower(k)] = vs[0]
 		}
 	}
+	if dp := paramAny(node.Params, "dialer_proxy", "dialer-proxy"); dp != "" {
+		node.DialerProxy = dp
+	}
 	return node, nil
 }
 
@@ -450,6 +453,9 @@ func parseHTTPURI(scheme, rest, raw string) (model.ProxyNode, error) {
 			node.Params[strings.ToLower(k)] = vs[0]
 		}
 	}
+	if dp := paramAny(node.Params, "dialer_proxy", "dialer-proxy"); dp != "" {
+		node.DialerProxy = dp
+	}
 	return node, nil
 }
 
@@ -515,6 +521,9 @@ func parseSocksURI(scheme, rest, raw string) (model.ProxyNode, error) {
 		if len(vs) > 0 {
 			node.Params[strings.ToLower(k)] = vs[0]
 		}
+	}
+	if dp := paramAny(node.Params, "dialer_proxy", "dialer-proxy"); dp != "" {
+		node.DialerProxy = dp
 	}
 	return node, nil
 }
@@ -798,6 +807,15 @@ func clashProxyToNode(p map[string]any) (model.ProxyNode, error) {
 	if plugin, ok := p["plugin"].(string); ok && plugin != "" {
 		node.Params["plugin"] = plugin
 	}
+	// dialer-proxy
+	setStr(p, "dialer-proxy", &node, "dialer_proxy")
+	if node.Params["dialer_proxy"] == "" {
+		setStr(p, "dialer_proxy", &node, "dialer_proxy")
+	}
+	if node.Params["dialer_proxy"] != "" {
+		node.DialerProxy = node.Params["dialer_proxy"]
+		node.Params["dialer-proxy"] = node.DialerProxy
+	}
 	return node, nil
 }
 
@@ -960,6 +978,22 @@ func singboxOutboundToNode(ob map[string]any) (model.ProxyNode, error) {
 			node.Params["grpc_service_name"] = svc
 		}
 	}
+
+	// detour (sing-box) / dialer-proxy
+	if dt, ok := ob["detour"].(string); ok && dt != "" {
+		node.DialerProxy = dt
+		node.Params["dialer_proxy"] = dt
+		node.Params["dialer-proxy"] = dt
+	} else if dp, ok := ob["dialer-proxy"].(string); ok && dp != "" {
+		node.DialerProxy = dp
+		node.Params["dialer_proxy"] = dp
+		node.Params["dialer-proxy"] = dp
+	} else if dp, ok := ob["dialer_proxy"].(string); ok && dp != "" {
+		node.DialerProxy = dp
+		node.Params["dialer_proxy"] = dp
+		node.Params["dialer-proxy"] = dp
+	}
+
 	return node, nil
 }
 

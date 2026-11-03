@@ -372,6 +372,8 @@ export interface ConversionRule {
   script?: string;
   /** 该规则生效时把本系统自建节点并入节点集合（多规则时任一勾选即并入） */
   embed_local_nodes: boolean;
+  /** 附加前置代理 (dialer-proxy)，指定后该规则匹配的节点均走此前置代理转发 */
+  dialer_proxy?: string;
   created_at: string;
   updated_at: string;
 }
@@ -416,6 +418,8 @@ export interface ProxyGroupDef {
   url?: string;
   interval?: number;
   tolerance?: number;
+  /** 前置代理 / 链式跳板（dialer-proxy），指定后该策略组的所有落地节点均经由此前置代理转发 */
+  dialer_proxy?: string;
 }
 
 export interface RuleProviderDef {
@@ -467,6 +471,8 @@ export interface SubPreviewNode {
   songzhong_reason?: string;
   weight?: number;
   is_builtin?: boolean;
+  /** 前置代理 (dialer-proxy / detour) */
+  dialer_proxy?: string;
 }
 
 /** GET /api/v1/subscriptions/nodes 响应 */

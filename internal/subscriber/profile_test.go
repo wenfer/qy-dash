@@ -206,6 +206,52 @@ func TestRenderClashRelayDialerProxy(t *testing.T) {
 	}
 }
 
+func TestRenderModernGroupDialerProxy(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{Name: "香港前置", Protocol: "vless", Host: "1.1.1.1", Port: 443, Params: map[string]string{"uuid": "abc-123"}},
+		{Name: "美国落地", Protocol: "vless", Host: "2.2.2.2", Port: 443, Params: map[string]string{"uuid": "def-456"}},
+	}
+	p := &model.SubProfile{
+		Name: "现代链式方案",
+		Groups: []model.ProxyGroupDef{
+			{
+				Name:        "中继落地组",
+				Type:        model.GroupTypeSelect,
+				Includes:    []string{"美国落地"},
+				DialerProxy: "香港前置",
+			},
+		},
+		Rules: []string{"MATCH,中继落地组"},
+	}
+	rp, err := buildRenderProfile(p)
+	if err != nil {
+		t.Fatalf("编译方案失败: %v", err)
+	}
+	out, err := renderClash(nodes, true, rp)
+	if err != nil {
+		t.Fatalf("renderClash 失败: %v", err)
+	}
+
+	// 必须包含 dialer-proxy
+	if !strings.Contains(out.Content, "dialer-proxy: 香港前置") {
+		t.Errorf("输出缺少 dialer-proxy: 香港前置:\n%s", out.Content)
+	}
+
+	// 策略组必须为 select 类型，且包含链式节点
+	if !strings.Contains(out.Content, "- name: 中继落地组\n    type: select\n    proxies:\n      - 香港前置 ➔ 美国落地") {
+		t.Errorf("策略组缺少预期的链式 select 结构:\n%s", out.Content)
+	}
+
+	// 测试 sing-box 渲染：必须包含 detour: "香港前置"
+	sbOut, err := renderSingboxWithProfile(nodes, &rp)
+	if err != nil {
+		t.Fatalf("renderSingboxWithProfile 失败: %v", err)
+	}
+	if !strings.Contains(sbOut.Content, `"detour":"香港前置"`) && !strings.Contains(sbOut.Content, `"detour": "香港前置"`) {
+		t.Errorf("sing-box 输出必须包含 detour 前置代理:\n%s", sbOut.Content)
+	}
+}
+
 // TestCompileSelectorSemantics 覆盖「什么时候算全选、什么时候完全不选」。
 //
 // 这两个边界最容易写错，且错了都是静默的：要么组里凭空多出全部节点，

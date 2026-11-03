@@ -185,6 +185,9 @@ func nodeToURI(n model.ProxyNode) (string, bool) {
 				q.Del("allowInsecure")
 			}
 		}
+		if dp := defaultStr(n.DialerProxy, n.Params["dialer_proxy"]); dp != "" {
+			q.Set("dialer_proxy", dp)
+		}
 		enc := q.Encode()
 		uri := fmt.Sprintf("%s://%s@%s", proto, secret, hostPortStr(n.Host, n.Port))
 		if enc != "" {
@@ -481,10 +484,10 @@ func renderClash(nodes []model.ProxyNode, meta bool, profile RenderProfile) (*Re
 
 	groups := expandClashGroups(profile.Groups, proxies)
 
-	// 将所有 relay 类型的策略组转换为基于 dialer-proxy 的链式代理节点与 select 策略组
+	// 将所有策略组的 dialer-proxy 设置与 legacy relay 组转换为基于 dialer-proxy 的链式代理节点与对应策略组
 	// （彻底解决 Mihomo: relay type was removed, please using dialer-proxy instead 报错）
 	var relayWarnings []string
-	proxies, groups, relayWarnings = applyRelayDialerProxies(proxies, groups, profile.Groups)
+	proxies, groups, relayWarnings = applyDialerProxies(proxies, groups, profile.Groups)
 	warnings := append(regionWarnings, relayWarnings...)
 
 	// 调和：节点集合在渲染期才确定，保存时合法的组可能此刻已是空组。
@@ -542,21 +545,34 @@ func renderClash(nodes []model.ProxyNode, meta bool, profile RenderProfile) (*Re
 	}, nil
 }
 
-// applyRelayDialerProxies 将所有 relay 类型的策略组转换为基于 dialer-proxy 的链式代理节点与 select 策略组。
-// Mihomo (Clash.Meta) 已彻底移除 type: relay（报错 relay type was removed, please using dialer-proxy instead）。
-// 此函数将原本的 relay 节点序列（例如 [入口节点, 落地节点]）转换为带有 dialer-proxy 字段的链式 proxy（例如 "入口节点 ➔ 落地节点"），
-// 并将该策略组转换为标准 select 组，使得所有现代 Clash / Mihomo 客户端均能安全、高效地使用链式代理。
+// applyRelayDialerProxies 向后兼容别名函数
 func applyRelayDialerProxies(proxies []clashProxy, groups []clashGroup, specs []ProxyGroupSpec) ([]clashProxy, []clashGroup, []string) {
+	return applyDialerProxies(proxies, groups, specs)
+}
+
+// applyDialerProxies 处理策略组的 dialer-proxy 设置及历史 legacy relay 策略组。
+// 1. 对于显式指定了 DialerProxy 的策略组（现代内核推荐模式），自动为该组所辖节点建立带有 dialer-proxy 的中继链。
+// 2. 对于历史配置中的 relay 策略组，自动将其转换为 select 策略组并生成带有 dialer-proxy 的代理链。
+// （彻底解决 Mihomo: relay type was removed, please using dialer-proxy instead 报错）
+func applyDialerProxies(proxies []clashProxy, groups []clashGroup, specs []ProxyGroupSpec) ([]clashProxy, []clashGroup, []string) {
 	var warnings []string
 
 	hasRelay := false
+	hasGroupDialer := false
+	specMap := make(map[string]ProxyGroupSpec, len(specs))
+	for _, s := range specs {
+		specMap[s.Name] = s
+		if strings.TrimSpace(s.DialerProxy) != "" {
+			hasGroupDialer = true
+		}
+	}
 	for _, g := range groups {
 		if g.Type == "relay" {
 			hasRelay = true
 			break
 		}
 	}
-	if !hasRelay {
+	if !hasRelay && !hasGroupDialer {
 		return proxies, groups, nil
 	}
 
@@ -570,13 +586,57 @@ func applyRelayDialerProxies(proxies []clashProxy, groups []clashGroup, specs []
 		groupMap[g.Name] = g
 	}
 
-	specMap := make(map[string]ProxyGroupSpec, len(specs))
-	for _, s := range specs {
-		specMap[s.Name] = s
-	}
-
 	newGroups := make([]clashGroup, 0, len(groups))
 	for _, g := range groups {
+		spec, hasSpec := specMap[g.Name]
+
+		// 场景 A: 现代 dialer-proxy 策略组（组内指定了 dialer_proxy: "前置代理名"）
+		if hasSpec && strings.TrimSpace(spec.DialerProxy) != "" && g.Type != "relay" {
+			entryName := strings.TrimSpace(spec.DialerProxy)
+			var chainedProxies []string
+			for _, targetName := range g.Proxies {
+				if targetName == entryName || targetName == "DIRECT" || targetName == "REJECT" {
+					chainedProxies = append(chainedProxies, targetName)
+					continue
+				}
+				targetProxy, isProxy := proxyMap[targetName]
+				targetGroup, isGroup := groupMap[targetName]
+				if isProxy {
+					chainedName := fmt.Sprintf("%s ➔ %s", entryName, targetName)
+					if _, exists := proxyMap[chainedName]; !exists {
+						chained := targetProxy
+						chained.Name = chainedName
+						chained.DialerProxy = entryName
+						proxies = append(proxies, chained)
+						proxyMap[chainedName] = chained
+					}
+					chainedProxies = append(chainedProxies, chainedName)
+				} else if isGroup {
+					for _, memberName := range targetGroup.Proxies {
+						if memberProxy, ok := proxyMap[memberName]; ok {
+							chainedName := fmt.Sprintf("%s ➔ %s", entryName, memberName)
+							if _, exists := proxyMap[chainedName]; !exists {
+								chained := memberProxy
+								chained.Name = chainedName
+								chained.DialerProxy = entryName
+								proxies = append(proxies, chained)
+								proxyMap[chainedName] = chained
+							}
+							chainedProxies = append(chainedProxies, chainedName)
+						}
+					}
+				} else {
+					chainedProxies = append(chainedProxies, targetName)
+				}
+			}
+			if len(chainedProxies) > 0 {
+				g.Proxies = chainedProxies
+			}
+			newGroups = append(newGroups, g)
+			continue
+		}
+
+		// 场景 B: 历史遗留 relay 策略组处理（保留 100% 向后兼容）
 		if g.Type != "relay" {
 			newGroups = append(newGroups, g)
 			continue
@@ -590,9 +650,6 @@ func applyRelayDialerProxies(proxies []clashProxy, groups []clashGroup, specs []
 			continue
 		}
 
-		spec, hasSpec := specMap[g.Name]
-		// 判断是否为多落地分支模式：
-		// 当 spec.Members 仅有 1 个入口，而 g.Proxies 包含多个成员（例如通过正则或筛选匹配了多个落地节点）
 		isMultiExit := hasSpec && len(spec.Members) == 1 && len(g.Proxies) > 2
 
 		if isMultiExit {
@@ -688,10 +745,15 @@ func nodeToClashProxy(n model.ProxyNode) (clashProxy, bool) {
 	if name == "" {
 		name = fmt.Sprintf("%s %s:%d", n.Protocol, n.Host, n.Port)
 	}
+	dp := n.DialerProxy
+	if dp == "" {
+		dp = paramAny(n.Params, "dialer_proxy", "dialer-proxy")
+	}
 	p := clashProxy{
 		Name:        name,
 		Server:      n.Host,
 		Port:        n.Port,
+		DialerProxy: dp,
 		UDP:         true,
 		IsSongzhong: n.IsSongzhong,
 		IsAlive:     n.IsAlive,
@@ -879,6 +941,7 @@ type sbOutbound struct {
 	TLS               *sbTLS       `json:"tls,omitempty"`
 	Transport         *sbTransport `json:"transport,omitempty"`
 	Outbounds         []string     `json:"outbounds,omitempty"`
+	Detour            string       `json:"detour,omitempty"`
 	URL               string       `json:"url,omitempty"`
 	Interval          string       `json:"interval,omitempty"`
 	// urltest 的容差（毫秒）：与 Clash 的 tolerance 同义
@@ -943,10 +1006,15 @@ func nodeToSingboxOutbound(n model.ProxyNode) (sbOutbound, bool) {
 	if tag == "" {
 		tag = fmt.Sprintf("%s %s:%d", n.Protocol, n.Host, n.Port)
 	}
+	dt := n.DialerProxy
+	if dt == "" {
+		dt = paramAny(n.Params, "dialer_proxy", "dialer-proxy", "detour")
+	}
 	ob := sbOutbound{
 		Tag:         tag,
 		Server:      n.Host,
 		ServerPort:  n.Port,
+		Detour:      dt,
 		IsSongzhong: n.IsSongzhong,
 		IsAlive:     n.IsAlive,
 		IsBuiltin:   n.IsBuiltin || n.SourceID == "builtin_xray" || n.SourceName == "本系统自建节点",

@@ -156,6 +156,7 @@ export interface GroupTemplate {
   exclude_invalid?: boolean;
   interval?: number;
   tolerance?: number;
+  dialer_proxy?: string;
   desc: string;
   category: 'website' | 'system' | 'region';
 }
@@ -266,6 +267,15 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     interval: 180,
     tolerance: 100,
     desc: '首选自建节点，故障自动切换至机场自动测速',
+    category: 'system',
+  },
+  {
+    name: '链式中继代理',
+    type: 'select',
+    includes: [],
+    filter: '',
+    dialer_proxy: '',
+    desc: '基于现代内核 dialer-proxy 构建的多跳中继代理组（前置跳板 ➔ 落地出口）',
     category: 'system',
   },
   {

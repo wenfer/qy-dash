@@ -206,9 +206,10 @@ type ProxyGroupSpec struct {
 	// Selector 节点筛选器，语义见 NodeSelector 的注释
 	Selector *NodeSelector
 
-	URL       string
-	Interval  int
-	Tolerance int
+	URL         string
+	Interval    int
+	Tolerance   int
+	DialerProxy string
 }
 
 // RuleProviderSpec 渲染期的规则集描述，字段已补齐默认值。
@@ -324,13 +325,14 @@ func buildRenderProfile(profile *model.SubProfile) (RenderProfile, error) {
 			return RenderProfile{}, err
 		}
 		specs = append(specs, ProxyGroupSpec{
-			Name:      g.Name,
-			Type:      string(g.Type),
-			Members:   g.Includes,
-			Selector:  sel,
-			URL:       g.URL,
-			Interval:  g.Interval,
-			Tolerance: g.Tolerance,
+			Name:        g.Name,
+			Type:        string(g.Type),
+			Members:     g.Includes,
+			Selector:    sel,
+			URL:         g.URL,
+			Interval:    g.Interval,
+			Tolerance:   g.Tolerance,
+			DialerProxy: g.DialerProxy,
 		})
 	}
 

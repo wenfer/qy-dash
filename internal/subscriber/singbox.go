@@ -79,8 +79,9 @@ func singboxDefaultProfile() RenderProfile {
 // **按需**而非无条件补 direct：默认方案没有任何组会空、也没有规则引用
 // DIRECT，无条件补会往每一份订阅里塞一个没人引用的 outbound——白白改变
 // 存量输出（singbox.golden 锁着字节）。
-func expandSingboxGroups(specs []ProxyGroupSpec, nodeOutbounds []sbOutbound) ([]sbOutbound, bool, bool, []string) {
+func expandSingboxGroups(specs []ProxyGroupSpec, nodeOutbounds []sbOutbound) ([]sbOutbound, []sbOutbound, bool, bool, []string) {
 	var warnings []string
+	var extraNodes []sbOutbound
 	needsDirect := false
 	needsReject := false
 	groups := make([]sbOutbound, 0, len(specs))
@@ -89,6 +90,11 @@ func expandSingboxGroups(specs []ProxyGroupSpec, nodeOutbounds []sbOutbound) ([]
 	defined := make(map[string]struct{}, len(specs))
 	for _, s := range specs {
 		defined[s.Name] = struct{}{}
+	}
+
+	nodeMap := make(map[string]sbOutbound, len(nodeOutbounds))
+	for _, ob := range nodeOutbounds {
+		nodeMap[ob.Tag] = ob
 	}
 
 	for _, s := range specs {
@@ -102,10 +108,14 @@ func expandSingboxGroups(specs []ProxyGroupSpec, nodeOutbounds []sbOutbound) ([]
 					members = append(members, m)
 					continue
 				}
+				if _, isNode := nodeMap[m]; isNode {
+					members = append(members, m)
+					continue
+				}
 				tag, ok := singboxTarget(m, defined)
 				if !ok {
 					warnings = append(warnings, fmt.Sprintf(
-						"策略组「%s」纳入了「%s」，但它既不是已定义的策略组也不是内置策略，已忽略该成员",
+						"策略组「%s」纳入了「%s」，但它既不是已定义的策略组也不是内置策略或已知节点，已忽略该成员",
 						s.Name, m))
 					continue
 				}
@@ -121,6 +131,34 @@ func expandSingboxGroups(specs []ProxyGroupSpec, nodeOutbounds []sbOutbound) ([]
 		for _, ob := range nodeOutbounds {
 			if s.Selector.matchesSingbox(ob) {
 				members = append(members, ob.Tag)
+			}
+		}
+
+		// 若策略组指定了 DialerProxy，自动为其成员建立带有 detour 的链式 outbound
+		if strings.TrimSpace(s.DialerProxy) != "" {
+			entryName := strings.TrimSpace(s.DialerProxy)
+			var chainedMembers []string
+			for _, m := range members {
+				if m == entryName || m == "reject" || m == sbDirectTag {
+					chainedMembers = append(chainedMembers, m)
+					continue
+				}
+				if node, isNode := nodeMap[m]; isNode {
+					chainedTag := fmt.Sprintf("%s ➔ %s", entryName, m)
+					if _, exists := nodeMap[chainedTag]; !exists {
+						chained := node
+						chained.Tag = chainedTag
+						chained.Detour = entryName
+						extraNodes = append(extraNodes, chained)
+						nodeMap[chainedTag] = chained
+					}
+					chainedMembers = append(chainedMembers, chainedTag)
+				} else {
+					chainedMembers = append(chainedMembers, m)
+				}
+			}
+			if len(chainedMembers) > 0 {
+				members = chainedMembers
 			}
 		}
 
@@ -185,7 +223,7 @@ func expandSingboxGroups(specs []ProxyGroupSpec, nodeOutbounds []sbOutbound) ([]
 		groups = append(groups, ob)
 	}
 
-	return groups, needsDirect, needsReject, warnings
+	return groups, extraNodes, needsDirect, needsReject, warnings
 }
 
 // formatSingboxInterval 秒 → sing-box 的时长串（5m / 30s）。
@@ -487,8 +525,9 @@ func renderSingboxWithProfile(nodes []model.ProxyNode, profile *RenderProfile) (
 	profile = &prunedProfile
 
 	warnings := regionWarnings
-	groupOutbounds, needsDirect, needsReject, groupWarnings := expandSingboxGroups(profile.Groups, nodeOutbounds)
+	groupOutbounds, extraNodes, needsDirect, needsReject, groupWarnings := expandSingboxGroups(profile.Groups, nodeOutbounds)
 	warnings = append(warnings, groupWarnings...)
+	nodeOutbounds = append(nodeOutbounds, extraNodes...)
 
 	// 规则翻译。组名集合用于判定目标是否存在。
 	groupNames := make(map[string]struct{}, len(groupOutbounds))

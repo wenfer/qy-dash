@@ -131,6 +131,9 @@ type ConversionRule struct {
 	// 自建节点的纳入与否由规则统一控制（输出挂多条规则时，任一勾选即并入）。
 	EmbedLocalNodes bool `json:"embed_local_nodes"`
 
+	// DialerProxy 为匹配该规则的节点附加前置代理（Clash 的 dialer-proxy / sing-box 的 detour），留空表示直连
+	DialerProxy string `json:"dialer_proxy,omitempty"`
+
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -228,6 +231,9 @@ type ProxyGroupDef struct {
 	URL       string `json:"url,omitempty"`
 	Interval  int    `json:"interval,omitempty"`
 	Tolerance int    `json:"tolerance,omitempty"`
+
+	// DialerProxy 前置跳板代理（Clash 的 dialer-proxy / sing-box 的 detour），指定后该组的所有节点均经由指定前置代理转发
+	DialerProxy string `json:"dialer_proxy,omitempty"`
 }
 
 // RuleProviderDef 远端规则集（rule-provider）定义。
@@ -289,6 +295,9 @@ type ProxyNode struct {
 	Params   map[string]string `json:"params,omitempty"` // 协议相关参数（uuid/security/sni/pbk...）
 	// RawLink 原始 URI。未知协议原样透传，不丢节点。
 	RawLink string `json:"-"`
+
+	// DialerProxy 前置中转代理（Clash 的 dialer-proxy / sing-box 的 detour）
+	DialerProxy string `json:"dialer_proxy,omitempty"`
 
 	// 溯源信息（不参与渲染）
 	SourceID    string `json:"source_id,omitempty"`

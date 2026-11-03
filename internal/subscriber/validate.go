@@ -147,6 +147,11 @@ func validateProfileGroups(groups []model.ProxyGroupDef) (map[string]struct{}, [
 				"策略组「%s」使用了已废弃的 relay 类型（Mihomo/新版 Clash 已移除），系统在输出时已自动兼容转换为 dialer-proxy 链式节点，建议在配置中将该组改为 select",
 				name))
 		}
+		if dp := strings.TrimSpace(g.DialerProxy); dp != "" {
+			if dp == name {
+				return nil, warnings, fmt.Errorf("策略组「%s」的 dialer-proxy 不能指向自身", name)
+			}
+		}
 		names[name] = struct{}{}
 	}
 

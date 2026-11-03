@@ -208,6 +208,15 @@ func filterNodes(nodes []model.ProxyNode, rule *model.ConversionRule) []model.Pr
 		if rule.FilterInvalid && (!n.IsAlive || strings.TrimSpace(n.Host) == "" || n.Port <= 0 || n.Port > 65535) {
 			continue
 		}
+		// 6. 附加前置代理 (dialer-proxy)
+		if dp := strings.TrimSpace(rule.DialerProxy); dp != "" {
+			n.DialerProxy = dp
+			if n.Params == nil {
+				n.Params = make(map[string]string)
+			}
+			n.Params["dialer_proxy"] = dp
+			n.Params["dialer-proxy"] = dp
+		}
 		out = append(out, n)
 	}
 	return out

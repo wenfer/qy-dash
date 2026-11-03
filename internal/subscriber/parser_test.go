@@ -586,6 +586,71 @@ proxies:
 	}
 }
 
+func TestDialerProxyParsingAndCompatibility(t *testing.T) {
+	// 1. Clash YAML 中包含 dialer-proxy
+	clashYaml := `
+proxies:
+  - name: "香港前置"
+    type: ss
+    server: 1.1.1.1
+    port: 8388
+    cipher: aes-128-gcm
+    password: pass
+  - name: "美国落地"
+    type: vless
+    server: 2.2.2.2
+    port: 443
+    uuid: test-uuid
+    dialer-proxy: "香港前置"
+`
+	nodes, err := ParseContent(clashYaml)
+	if err != nil {
+		t.Fatalf("ParseContent 失败: %v", err)
+	}
+	if len(nodes) != 2 {
+		t.Fatalf("节点数量不符: %d", len(nodes))
+	}
+	if nodes[1].DialerProxy != "香港前置" {
+		t.Errorf("节点 DialerProxy 应为 香港前置，实际为: %s", nodes[1].DialerProxy)
+	}
+
+	// 2. Sing-box JSON 中包含 detour
+	singboxJSON := `
+{
+  "outbounds": [
+    {
+      "type": "vless",
+      "tag": "落地节点",
+      "server": "3.3.3.3",
+      "server_port": 443,
+      "uuid": "test-uuid-sb",
+      "detour": "香港前置"
+    }
+  ]
+}
+`
+	sbNodes, err := ParseContent(singboxJSON)
+	if err != nil {
+		t.Fatalf("ParseContent 失败: %v", err)
+	}
+	if len(sbNodes) != 1 {
+		t.Fatalf("Singbox 节点数量不符: %d", len(sbNodes))
+	}
+	if sbNodes[0].DialerProxy != "香港前置" {
+		t.Errorf("Singbox 节点 DialerProxy 应为 香港前置，实际为: %s", sbNodes[0].DialerProxy)
+	}
+
+	// 3. URI 携带 dialer_proxy
+	uri := "vless://test-uuid@4.4.4.4:443?security=none&dialer_proxy=%E9%A6%99%E6%B8%AF%E5%89%8D%E7%BD%AE#%E6%B5%B7%E5%A4%96%E8%90%BD%E5%9C%B0"
+	uriNode, err := ParseURI(uri)
+	if err != nil {
+		t.Fatalf("ParseURI 失败: %v", err)
+	}
+	if uriNode.DialerProxy != "香港前置" {
+		t.Errorf("URI 节点 DialerProxy 应为 香港前置，实际为: %s", uriNode.DialerProxy)
+	}
+}
+
 func base64Encode(s string) string {
 	return base64.StdEncoding.EncodeToString([]byte(s))
 }

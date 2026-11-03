@@ -179,7 +179,7 @@ docker run -d \
 - **弹窗策略组编辑器 (`SubProfileGroupModal`)**：
   - 原生支持 `select`、`url-test`、`fallback` 与 `load-balance` 标准模式（已彻底剔除与新版 Clash/Mihomo 内核不兼容的废弃 `relay` 类型）。
   - 内置 URL-TEST 探针库（ChatGPT CDN trace、YouTube 204、Google 204 等）与常用预设模板，支持一键多选常用地区与置顶成员前后顺序拖拽。
-  - **节点链式中继 (Dialer-Proxy)**：对中继节点自动生成符合现代内核规范的 `dialer-proxy` 属性，杜绝旧版 relay 导致客户端启动报错。
+  - **全链路中继兼容 (Dialer-Proxy / Detour)**：策略组弹窗一键配置前置中转跳板，支持规则级批量附加前置代理；双向解析 Clash YAML 的 `dialer-proxy`、Sing-box 的 `detour` 与 URI 的 `dialer_proxy`，彻底对齐新版内核规范。
 - **自适应客户端分发**：根据 HTTP `User-Agent` 自动协商返回对应格式（Clash / Sing-box / V2Ray）；支持 256 位熵安全 Token 与一键轮换。
 
 ---

@@ -460,15 +460,15 @@ func (r *ConversionRuleRepo) Create(rule *model.ConversionRule) error {
 	INSERT INTO conversion_rules (
 		id, name, description, include_keywords, exclude_keywords, protocols, filter_expired, filter_invalid, filter_emoji,
 		dedup_by, rename_template, keep_original_name, sort_by, max_nodes, sort_order,
-		script, embed_local_nodes, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		script, embed_local_nodes, dialer_proxy, created_at, updated_at
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err := r.db.Exec(query,
 		rule.ID, rule.Name, nullStr(rule.Description), rule.IncludeKeywords, rule.ExcludeKeywords,
 		rule.Protocols, boolInt(rule.FilterExpired), boolInt(rule.FilterInvalid), boolInt(rule.FilterEmoji),
 		string(rule.DedupBy), nullStr(rule.RenameTemplate), boolInt(rule.KeepOriginalName),
 		string(rule.SortBy), rule.MaxNodes, rule.SortOrder, nullStr(rule.Script),
-		boolInt(rule.EmbedLocalNodes),
+		boolInt(rule.EmbedLocalNodes), rule.DialerProxy,
 		rule.CreatedAt, rule.UpdatedAt,
 	)
 	if err != nil {
@@ -483,13 +483,13 @@ func (r *ConversionRuleRepo) Update(rule *model.ConversionRule) error {
 	UPDATE conversion_rules SET
 		name = ?, description = ?, include_keywords = ?, exclude_keywords = ?, protocols = ?,
 		filter_expired = ?, filter_invalid = ?, filter_emoji = ?, dedup_by = ?, rename_template = ?, keep_original_name = ?,
-		sort_by = ?, max_nodes = ?, sort_order = ?, script = ?, embed_local_nodes = ?, updated_at = ?
+		sort_by = ?, max_nodes = ?, sort_order = ?, script = ?, embed_local_nodes = ?, dialer_proxy = ?, updated_at = ?
 	WHERE id = ?`
 	_, err := r.db.Exec(query,
 		rule.Name, nullStr(rule.Description), rule.IncludeKeywords, rule.ExcludeKeywords, rule.Protocols,
 		boolInt(rule.FilterExpired), boolInt(rule.FilterInvalid), boolInt(rule.FilterEmoji), string(rule.DedupBy), nullStr(rule.RenameTemplate), boolInt(rule.KeepOriginalName),
 		string(rule.SortBy), rule.MaxNodes, rule.SortOrder, nullStr(rule.Script),
-		boolInt(rule.EmbedLocalNodes), rule.UpdatedAt,
+		boolInt(rule.EmbedLocalNodes), rule.DialerProxy, rule.UpdatedAt,
 		rule.ID,
 	)
 	if err != nil {
@@ -829,17 +829,17 @@ func scanSubSource(scan func(dest ...any) error) (*model.SubscriptionSource, err
 
 const ruleColumns = `id, name, description, include_keywords, exclude_keywords, protocols, filter_expired, filter_invalid, filter_emoji,
 	       dedup_by, rename_template, keep_original_name, sort_by, max_nodes, sort_order,
-	       script, embed_local_nodes, created_at, updated_at`
+	       script, embed_local_nodes, dialer_proxy, created_at, updated_at`
 
 func scanRule(scan func(dest ...any) error) (*model.ConversionRule, error) {
 	var r model.ConversionRule
 	var description, renameTemplate, script sql.NullString
 	var filterExpired, filterInvalid, filterEmoji, keepOriginal, embedLocal int
-	var dedupBy, sortBy string
+	var dedupBy, sortBy, dialerProxy string
 
 	if err := scan(&r.ID, &r.Name, &description, &r.IncludeKeywords, &r.ExcludeKeywords, &r.Protocols,
 		&filterExpired, &filterInvalid, &filterEmoji, &dedupBy, &renameTemplate, &keepOriginal, &sortBy, &r.MaxNodes, &r.SortOrder,
-		&script, &embedLocal, &r.CreatedAt, &r.UpdatedAt); err != nil {
+		&script, &embedLocal, &dialerProxy, &r.CreatedAt, &r.UpdatedAt); err != nil {
 		return nil, err
 	}
 
@@ -850,6 +850,7 @@ func scanRule(scan func(dest ...any) error) (*model.ConversionRule, error) {
 	r.EmbedLocalNodes = embedLocal == 1
 	r.DedupBy = model.SubDedupBy(dedupBy)
 	r.SortBy = model.SubSortBy(sortBy)
+	r.DialerProxy = dialerProxy
 	if description.Valid {
 		r.Description = description.String
 	}

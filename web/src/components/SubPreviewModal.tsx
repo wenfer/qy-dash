@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, AlertTriangle, CheckCircle2, Loader2, Timer, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, Link as LinkIcon, Loader2, Timer, X } from 'lucide-react';
 import type { SubOutputPreview, SubPreviewNode, SubSourcePreview } from '../types';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
@@ -46,6 +46,15 @@ function NodeList({ nodes, truncatedNote }: { nodes: SubPreviewNode[]; truncated
         >
           <span className="font-mono text-sky-700 dark:text-sky-400 font-semibold w-16 shrink-0 truncate">{n.protocol}</span>
           <span className="text-slate-900 dark:text-slate-200 font-medium flex-1 min-w-0 truncate">{n.name || '(无名称)'}</span>
+          {n.dialer_proxy && (
+            <span
+              title={`经此前置代理中继 (dialer-proxy): ${n.dialer_proxy}`}
+              className="inline-flex items-center gap-1 text-2xs font-mono px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0"
+            >
+              <LinkIcon size={10} className="text-slate-400 dark:text-slate-500 shrink-0" />
+              <span>{n.dialer_proxy}</span>
+            </span>
+          )}
           {n.is_alive === false ? (
             <span
               title={n.check_error || '节点不可达或连接超时'}

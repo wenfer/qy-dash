@@ -7,6 +7,7 @@ import {
   Gauge,
   Globe,
   Layers,
+  Link as LinkIcon,
   Server as ServerIcon,
   ShieldAlert,
   SlidersHorizontal,
@@ -225,20 +226,21 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
           <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1 text-xs">
             {/* 过期 relay 废弃警告与一键修复 */}
             {draft.type === 'relay' && (
-              <div className="px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2 shadow-2xs">
+              <div className="px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200 flex items-center justify-between gap-2">
                 <div className="flex items-center space-x-2 min-w-0">
-                  <AlertCircle size={14} className="text-amber-500 shrink-0" />
+                  <span className="px-1.5 py-0.5 rounded-xs bg-slate-200 dark:bg-slate-800 text-amber-700 dark:text-amber-400 text-2xs font-semibold shrink-0">
+                    内核已废弃
+                  </span>
                   <span>
-                    <strong>relay 类型已废弃：</strong>
                     新版 Clash / Mihomo 内核已彻底移除 relay 策略组。请切换为 <strong>select</strong> 或 <strong>url-test</strong>。
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => patchDraft({ type: 'select' })}
-                  className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-2xs font-medium cursor-pointer shrink-0 transition shadow-2xs"
+                  className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-2xs font-medium cursor-pointer shrink-0 transition"
                 >
-                  一键转为 select
+                  转为 select
                 </button>
               </div>
             )}
@@ -314,6 +316,79 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                     ? 'relay 类型已废弃，建议立即转为 select'
                     : '多节点轮询随机分摊流量'}
                 </p>
+              </div>
+            </div>
+
+            {/* 链式跳板 / 前置代理 (dialer-proxy) */}
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
+                  <LinkIcon size={13} className="text-sky-500" />
+                  <span>链式跳板 / 前置代理 (dialer-proxy)</span>
+                  <span className="text-2xs text-slate-500 font-normal">
+                    （现代内核中继规范：流量经由指定前置节点/策略组建立连接后再发往落地机）
+                  </span>
+                </label>
+                {draft.dialer_proxy && (
+                  <button
+                    type="button"
+                    onClick={() => patchDraft({ dialer_proxy: '' })}
+                    className="text-2xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
+                  >
+                    清空前置
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="text"
+                  value={draft.dialer_proxy || ''}
+                  onChange={(e) => patchDraft({ dialer_proxy: e.target.value.trim() })}
+                  placeholder="留空表示直连出海；或输入/选择前置节点名或前置策略组名（如：香港前置中转）"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-900 dark:text-white font-mono outline-none focus:border-sky-500 transition"
+                />
+              </div>
+              {/* 候选列表快捷点选 */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="text-2xs text-slate-400 shrink-0">快捷候选:</span>
+                {allGroups
+                  .filter((g) => g.name && g.name !== draft.name)
+                  .map((g) => (
+                    <button
+                      key={g.name}
+                      type="button"
+                      onClick={() =>
+                        patchDraft({
+                          dialer_proxy: draft.dialer_proxy === g.name ? '' : g.name,
+                        })
+                      }
+                      className={`text-2xs px-2 py-0.5 rounded-sm border transition cursor-pointer ${
+                        draft.dialer_proxy === g.name
+                          ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 font-medium'
+                          : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-400 dark:hover:border-slate-600 hover:text-slate-900 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      组: {g.name}
+                    </button>
+                  ))}
+                {selfBuiltNodes.slice(0, 4).map((node) => (
+                  <button
+                    key={node.id}
+                    type="button"
+                    onClick={() =>
+                      patchDraft({
+                        dialer_proxy: draft.dialer_proxy === node.name ? '' : node.name,
+                      })
+                    }
+                    className={`text-2xs px-2 py-0.5 rounded-sm border transition cursor-pointer ${
+                      draft.dialer_proxy === node.name
+                        ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 font-medium'
+                        : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-400 dark:hover:border-slate-600 hover:text-slate-900 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    自建: {node.name}
+                  </button>
+                ))}
               </div>
             </div>
 

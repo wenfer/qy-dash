@@ -347,14 +347,15 @@ QY-XRAY 内置了一套专为现代客户端设计的高性能**声明式**订�
 - **分流规则表 (Routing Rules)**：直观配置分流条目（如 `DOMAIN-SUFFIX,openai.com,OpenAI`、`GEOIP,CN,DIRECT`、`MATCH,节点选择`）。
 - **远端规则集 (Rule Providers)**：支持引用外部行为规则集（Clash Rule Providers / Sing-box Rule Sets）。
 
-### 6.6 链式代理与节点中继 (Dialer-Proxy) 说明
-在网络受限环境或需要跨国中转时，往往需要前置中转与海外落地串联：
+### 6.6 链式代理与节点中继 (Dialer-Proxy) 深度支持
+在网络受限环境或需要跨国中转时，常常需要前置中转与海外落地串联建立链路：
 - **关于 Relay 策略组的废弃**：
-  在早期的旧版 Clash 中，多跳代理曾使用 `type: relay` 策略组实现。但**现代 Clash / Mihomo 内核已彻底移除 relay 策略组**（若配置文件中出现 `type: relay`，新版内核将直接报错终止运行）。
-- **现代内核标准方案：`dialer-proxy`**：
-  现代 Clash / Mihomo 采用更底层、更健壮的代理链字段 `dialer-proxy: "前置代理名"`。
-  - 落地节点指定 `dialer-proxy: 入口节点`，即可实现流量自动经由入口节点建立 TCP/TLS 隧道转发。
-  - QY-XRAY 订阅渲染引擎在检测到历史 relay 规则或前置中继需求时，会自动生成符合现代规范的 `dialer-proxy` 节点链，同时对外呈现标准的 `select` 策略组，既保障了中转链路的高可用，又杜绝了新版客户端内核的启动报错。
+  在早期的旧版 Clash 中，多跳代理曾使用 `type: relay` 策略组实现。但**现代 Clash / Mihomo 内核已彻底移除 relay 策略组**（若配置文件中出现 `type: relay`，新版内核将直接抛错拒绝启动：`relay type was removed, please using dialer-proxy instead`）。
+- **现代内核标准方案：`dialer-proxy` (Clash) 与 `detour` (Sing-box)**：
+  现代 Clash / Mihomo 采用更底层、更健壮的代理链字段 `dialer-proxy: "前置代理名"`，Sing-box 对应 `"detour": "前置代理名"`。
+  - **策略组一键前置中继**：在策略组弹窗编辑中，可直接在「链式跳板 / 前置代理 (dialer-proxy)」中指定前置节点或前置组（如国内 BGP 中转 VPS 或 `✈️ 前置中转组`），该策略组筛选出来的所有落地机将自动生成 `前置 ➔ 落地` 拓扑并注入 `dialer-proxy`。
+  - **清洗规则全局附加**：在「节点清洗规则 (Conversion Rules)」高级设置中，支持配置「附加前置代理 (dialer-proxy)」，批量为匹配规则的海外落地节点挂载指定中转跳板。
+  - **跨格式与订阅双向无损解析**：系统原生兼容并双向解析上游 Clash YAML 中的 `dialer-proxy` 字段、Sing-box JSON 中的 `detour` 字段以及 URI 分享链接中的 `dialer_proxy` 参数；在渲染输出时自适应输出 Clash YAML 的 `dialer-proxy` 与 Sing-box 的 `detour`，真正实现一次配置、全端兼容。
 
 ### 6.7 客户端多格式分发与 User-Agent 自适应
 在 **「输出订阅」** 模块生成客户端订阅地址：

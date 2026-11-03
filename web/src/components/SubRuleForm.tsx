@@ -65,9 +65,10 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
   const [maxNodes, setMaxNodes] = useState(rule?.max_nodes ?? 0);
   const [sortOrder, setSortOrder] = useState(rule?.sort_order ?? 0);
   const [embedLocalNodes, setEmbedLocalNodes] = useState(rule?.embed_local_nodes ?? true);
+  const [dialerProxy, setDialerProxy] = useState(rule?.dialer_proxy || '');
 
   // 折叠状态控制
-  const [showAdvanced, setShowAdvanced] = useState(maxNodes > 0 || sortOrder > 0);
+  const [showAdvanced, setShowAdvanced] = useState(maxNodes > 0 || sortOrder > 0 || Boolean(rule?.dialer_proxy));
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -104,6 +105,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
         max_nodes: maxNodes,
         sort_order: sortOrder,
         embed_local_nodes: embedLocalNodes,
+        dialer_proxy: dialerProxy.trim(),
       };
       if (isEdit && rule) {
         await updateSubRule(rule.id, payload);
@@ -342,7 +344,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
               <div className="flex items-center gap-1.5 font-medium">
                 <Sliders size={13} className="text-slate-500" />
                 <span>高级控制 (节点数上限与串联执行顺序)</span>
-                {(maxNodes > 0 || sortOrder > 0) && (
+                {(maxNodes > 0 || sortOrder > 0 || Boolean(dialerProxy)) && (
                   <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium">
                     已设参数
                   </span>
@@ -376,6 +378,19 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                     value={sortOrder}
                     onChange={(e) => setSortOrder(Number(e.target.value) || 0)}
                     className="w-full max-w-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-2xs font-semibold text-slate-700 dark:text-slate-400 mb-1">
+                    附加前置代理 (dialer-proxy)
+                    <span className="text-slate-500 font-normal ml-1">(留空表示直连出海；若指定，匹配此规则的节点均经由此前置代理转发)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={dialerProxy}
+                    onChange={(e) => setDialerProxy(e.target.value)}
+                    placeholder="例如：香港前置中转 / 国内BGP入口"
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 font-mono outline-none focus:border-sky-500"
                   />
                 </div>
               </div>

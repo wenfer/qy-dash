@@ -5,6 +5,7 @@ import {
   ArrowUp,
   Edit3,
   Gauge,
+  Link as LinkIcon,
   Server as ServerIcon,
   ShieldAlert,
   Trash2,
@@ -93,6 +94,17 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           >
             {g.type}
           </span>
+
+          {/* 前置代理 (dialer-proxy) 徽标 */}
+          {g.dialer_proxy && (
+            <span
+              className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 font-medium shrink-0 whitespace-nowrap"
+              title={`前置跳板代理 (dialer-proxy): ${g.dialer_proxy}`}
+            >
+              <LinkIcon size={10} className="text-sky-600 dark:text-sky-400 shrink-0" />
+              <span className="whitespace-nowrap">前置: {g.dialer_proxy}</span>
+            </span>
+          )}
 
           {/* 自建节点命中徽标 */}
           {hasSelfNodes && (

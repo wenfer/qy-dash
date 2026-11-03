@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Copy,
   Filter,
+  Link as LinkIcon,
   Loader2,
   RefreshCw,
   Search,
@@ -605,6 +606,15 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
                           >
                             {displayName}
                           </span>
+                          {n.dialer_proxy && (
+                            <span
+                              title={`经此前置代理中继 (dialer-proxy): ${n.dialer_proxy}`}
+                              className="inline-flex items-center gap-1 text-2xs font-mono px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0"
+                            >
+                              <LinkIcon size={10} className="text-slate-400 dark:text-slate-500 shrink-0" />
+                              <span>{n.dialer_proxy}</span>
+                            </span>
+                          )}
                         </div>
                       </td>
 
