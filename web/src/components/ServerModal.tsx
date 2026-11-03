@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Server, NetworkType, AgentInstallInfo } from '../types';
-import { X, Copy, Check, Terminal, Radio, AlertCircle, Calendar, DollarSign, Store, AlertTriangle } from 'lucide-react';
+import { X, Copy, Check, Terminal, Radio, AlertCircle, Calendar, Store, AlertTriangle } from 'lucide-react';
 import { apiFetch } from '../utils/api';
 import { formatDateTime, formatRelativeTime } from '../utils/format';
 import {

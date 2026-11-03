@@ -292,13 +292,13 @@ func TestManagerSongzhongWorkflow(t *testing.T) {
 	})
 
 	node4 := model.ProxyNode{Host: "srv.songzhong.com", Port: 443, Name: "自建 01"}
-	st := mgr.checkSongzhong(context.Background(), node4)
+	st := mgr.checkNodeStatus(context.Background(), node4)
 	if !st.IsSongzhong {
 		t.Fatalf("node4 应联动 serverQualityGetter 判定为送中")
 	}
 
 	node5 := model.ProxyNode{Host: "srv.dual-clean.com", Port: 443, Name: "自建双栈干净 01"}
-	st5 := mgr.checkSongzhong(context.Background(), node5)
+	st5 := mgr.checkNodeStatus(context.Background(), node5)
 	if st5.IsSongzhong {
 		t.Fatalf("node5 应联动 serverQualityGetter 判定为未送中")
 	}

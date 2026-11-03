@@ -4,19 +4,16 @@ import {
   RotateCw,
   GitFork,
   Radio,
-  Zap,
   ChevronDown,
   ChevronUp,
   Clock,
   Sparkles,
-  Server as ServerIcon,
-  CheckCircle2,
   AlertCircle,
   Activity,
   Layers,
   Loader2,
 } from 'lucide-react';
-import { ServerWithStats, ServerRouteTestResult, RouteTargetResult, RouteCarrier } from '../types';
+import { ServerWithStats, ServerRouteTestResult, RouteCarrier } from '../types';
 import { getServerRouteTest, runServerRouteTest } from '../utils/api';
 import { flagOf } from '../utils/geo';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
@@ -338,7 +335,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
 
                 {/* Target Rows */}
                 <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredResults.map((target, idx) => {
+                  {filteredResults.map((target) => {
                     const key = `${target.carrier}_${target.city}_${target.target_ip}`;
                     const isExpanded = !!expandedHops[key];
 

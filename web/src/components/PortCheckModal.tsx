@@ -1,6 +1,6 @@
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import React, { useEffect, useRef, useState } from 'react';
-import { X, Activity, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
+import { X, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
 import type { ServerWithStats, ConnectivityCheckResponse } from '../types';
 import { checkServerConnectivity, checkNetworkConnectivity } from '../utils/api';
 import { getProxyNodes, nodePortTargets } from '../utils/proxyNodes';

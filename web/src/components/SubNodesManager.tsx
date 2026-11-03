@@ -5,22 +5,17 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  ExternalLink,
   Filter,
-  Globe,
   Loader2,
-  Radio,
   RefreshCw,
   Search,
   Server,
   ShieldAlert,
-  Timer,
   X,
   Zap,
 } from 'lucide-react';
 import { detectSubNodes, getSubNodes } from '../utils/api';
 import type { SubNodesResponse, SubPreviewNode } from '../types';
-import { flagWithFallback } from '../utils/geo';
 import { QUICK_REGION_PRESETS } from '../constants/subPresets';
 import { safeRegexMatch } from '../utils/regex';
 

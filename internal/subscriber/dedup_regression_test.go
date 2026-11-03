@@ -1,6 +1,7 @@
 package subscriber
 
 import (
+	"strings"
 	"testing"
 
 	"qy-xray/internal/model"
@@ -26,7 +27,7 @@ var unknownProtoLinks = []string{
 
 // TestUnknownProtoNodesDoNotCollapse 确认不同未知协议节点不会被 host_port 误删。
 func TestUnknownProtoNodesDoNotCollapse(t *testing.T) {
-	nodes, err := ParsePlainLines(joinWithNewline(unknownProtoLinks))
+	nodes, err := ParsePlainLines(strings.Join(unknownProtoLinks, "\n"))
 	if err != nil {
 		t.Fatalf("解析失败: %v", err)
 	}
@@ -60,7 +61,7 @@ func TestUnknownProtoIdenticalLinksStillDeduped(t *testing.T) {
 		"hy2://pw@a.example.com:443#A", // 完全重复
 		"hy2://pw@b.example.com:443#B",
 	}
-	nodes, err := ParsePlainLines(joinWithNewline(dup))
+	nodes, err := ParsePlainLines(strings.Join(dup, "\n"))
 	if err != nil {
 		t.Fatalf("解析失败: %v", err)
 	}
@@ -124,11 +125,11 @@ func TestDedupKeyFallbackDetails(t *testing.T) {
 
 // TestMixedKnownAndUnknownProtoDedup 确认已知与未知协议混用时去重正确。
 func TestMixedKnownAndUnknownProtoDedup(t *testing.T) {
-	content := joinWithNewline([]string{
+	content := strings.Join([]string{
 		"vless://u1@a.example.com:443#已知节点", // 解析出 host
 		"hy2://pw@a.example.com:443#透传节点",   // 同一 host:port，但 Host 为空
 		"trojan://pw@b.example.com:8443#另一个",
-	})
+	}, "\n")
 	nodes, err := ParsePlainLines(content)
 	if err != nil {
 		t.Fatalf("解析失败: %v", err)
@@ -143,15 +144,4 @@ func TestMixedKnownAndUnknownProtoDedup(t *testing.T) {
 	if len(out) != 3 {
 		t.Fatalf("混用场景应保留 3 个节点, got %d: %+v", len(out), out)
 	}
-}
-
-func joinWithNewline(items []string) string {
-	out := ""
-	for i, s := range items {
-		if i > 0 {
-			out += "\n"
-		}
-		out += s
-	}
-	return out
 }

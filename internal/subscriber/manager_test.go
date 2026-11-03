@@ -131,18 +131,7 @@ func (f *mgrFixture) seedRemoteSource(t *testing.T, name, rawURL string, order i
 }
 
 func b64Sub(lines ...string) string {
-	return base64.StdEncoding.EncodeToString([]byte(joinLines(lines)))
-}
-
-func joinLines(lines []string) string {
-	out := ""
-	for i, l := range lines {
-		if i > 0 {
-			out += "\n"
-		}
-		out += l
-	}
-	return out
+	return base64.StdEncoding.EncodeToString([]byte(strings.Join(lines, "\n")))
 }
 
 func TestManagerRefreshSourceWritesStatus(t *testing.T) {

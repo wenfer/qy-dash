@@ -436,14 +436,3 @@ export const FORMAT_OPTIONS: { value: SubscriptionOutput['format']; label: strin
   { value: 'singbox', label: 'sing-box' },
   { value: 'shoes', label: 'Shoes (Rust 内核)' },
 ];
-
-export const RULE_TYPE_OPTIONS = [
-  { value: 'DOMAIN-SUFFIX', label: 'DOMAIN-SUFFIX (域名后缀匹配)' },
-  { value: 'DOMAIN-KEYWORD', label: 'DOMAIN-KEYWORD (域名关键字匹配)' },
-  { value: 'DOMAIN', label: 'DOMAIN (完整域名精确匹配)' },
-  { value: 'IP-CIDR', label: 'IP-CIDR (IP 网段)' },
-  { value: 'GEOIP', label: 'GEOIP (国家地理 IP)' },
-  { value: 'GEOSITE', label: 'GEOSITE (预置域名集)' },
-  { value: 'RULE-SET', label: 'RULE-SET (远端规则集)' },
-  { value: 'MATCH', label: 'MATCH (全局兜底兜底规则)' },
-];

@@ -7,7 +7,6 @@ import { ServerCard } from './components/ServerCard';
 import { ServerTable } from './components/ServerTable';
 import { DashboardModals } from './components/DashboardModals';
 import { useDashboardModals } from './hooks/useDashboardModals';
-import { APP_VERSION } from './utils/version';
 import { isServerOnline } from './utils/format';
 import { apiFetch, getWsUrl, checkAuth, logout } from './utils/api';
 import { Theme, getStoredTheme, applyThemeToDocument } from './utils/theme';

@@ -398,25 +398,3 @@ fi
 	}
 	return active, nil
 }
-
-func (d *DeployOrchestrator) Uninstall(runner func(string) (string, error)) error {
-	if runner == nil {
-		return fmt.Errorf("sing-box 卸载需要在线 Agent")
-	}
-	_, err := runner(`
-if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
-  systemctl stop sing-box >/dev/null 2>&1 || true
-  systemctl disable sing-box >/dev/null 2>&1 || true
-  rm -f /etc/systemd/system/sing-box.service
-  systemctl daemon-reload >/dev/null 2>&1 || true
-elif command -v rc-service >/dev/null 2>&1; then
-  rc-service sing-box stop >/dev/null 2>&1 || true
-  rc-update del sing-box default >/dev/null 2>&1 || true
-  rm -f /etc/init.d/sing-box
-else
-  pkill -x sing-box >/dev/null 2>&1 || true
-fi
-rm -rf /usr/local/etc/sing-box
-rm -f /usr/local/bin/sing-box /var/log/sing-box.log`)
-	return err
-}

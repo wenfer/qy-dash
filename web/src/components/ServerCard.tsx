@@ -41,7 +41,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   onOpenTTY,
   onOpenDrawer,
 }) => {
-  const { server: s, stats, node } = item;
+  const { server: s, stats } = item;
   const proxyNodes = getProxyNodes(item);
   const isOnline = isServerOnline(s, stats);
   const lastReport = getLastReportInfo(s, stats);

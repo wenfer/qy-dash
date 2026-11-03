@@ -28,7 +28,7 @@ import {
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch, getServerIPs } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
 import { cleanServerDisk, controlServerPower, getServerRouteTest, runFullGFWDetection } from '../utils/api';
-import { formatPrice, getRenewalInfo, BILLING_CYCLES } from '../utils/billing';
+import { formatPrice, getRenewalInfo } from '../utils/billing';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
 interface ServerDrawerProps {

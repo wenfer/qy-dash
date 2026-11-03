@@ -1437,11 +1437,6 @@ func (m *Manager) DetectSongzhongForNodes(nodes []model.ProxyNode) {
 	m.detectSongzhongForNodesInternal(nodes, false)
 }
 
-// DetectSongzhongForNodesForce 异步对一组节点强制执行存活检测与送中情况检测并标记
-func (m *Manager) DetectSongzhongForNodesForce(nodes []model.ProxyNode) {
-	m.detectSongzhongForNodesInternal(nodes, true)
-}
-
 func (m *Manager) detectSongzhongForNodesInternal(nodes []model.ProxyNode, force bool) {
 	if m.disableBackgroundProbe || len(nodes) == 0 {
 		return
@@ -1523,11 +1518,6 @@ func (m *Manager) detectSongzhongForNodesInternal(nodes []model.ProxyNode, force
 	if len(toSave) > 0 && m.sourceRepo != nil {
 		_ = m.sourceRepo.SaveSongzhongStatusBatch(toSave)
 	}
-}
-
-// checkSongzhong 对单个节点进行综合送中与存活检测判定（兼容既有接口）
-func (m *Manager) checkSongzhong(ctx context.Context, node model.ProxyNode) *model.SubSongzhongStatus {
-	return m.checkNodeStatus(ctx, node)
 }
 
 // checkNodeStatus 对单个节点进行综合存活与送中检测判定
