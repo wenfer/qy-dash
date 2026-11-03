@@ -10,6 +10,7 @@ const (
 	SettingKeyCFDomain    = "cf_domain"
 	SettingKeyAuthKey     = "server_auth_key"
 	SettingKeyDDNSEnabled = "ddns_enabled"
+	SettingKeyNotificationConfig = "notification_config"
 )
 
 // DDNSInterval bounds accepted by the IP auto-maintenance loop.

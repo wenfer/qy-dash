@@ -430,6 +430,7 @@ export const App: React.FC = () => {
         onNavigatePage={handleNavigatePage}
         onAddServer={() => modals.openServerModal(null)}
         onOpenCloudflare={modals.openCfModal}
+        onOpenNotification={modals.openNotificationModal}
         onOpenPortCheck={() => modals.openPortCheckModal(null)}
         viewMode={viewMode}
         onToggleViewMode={setViewMode}

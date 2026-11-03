@@ -19,6 +19,7 @@ import (
 	"qy-dash/internal/config"
 	"qy-dash/internal/ddns"
 	"qy-dash/internal/model"
+	"qy-dash/internal/notification"
 	"qy-dash/internal/probe"
 	"qy-dash/internal/singbox"
 	"qy-dash/internal/store"
@@ -106,6 +107,7 @@ type Server struct {
 	deployer           *xray.DeployOrchestrator
 	singboxDeployer    *singbox.DeployOrchestrator
 	ddnsManager        *ddns.Manager
+	notifyManager      *notification.Manager
 	subManager         *subscriber.Manager
 	subSourceRepo      *store.SubscriptionSourceRepo
 	subRuleRepo        *store.ConversionRuleRepo
@@ -207,6 +209,7 @@ func NewServer(
 	}
 
 	dnsMgr := ddns.NewManager(serverRepo, nodeRepo, settingsRepo, crypto)
+	notifyMgr := notification.NewManager(settingsRepo, serverRepo, crypto)
 
 	// 订阅转换：源 / 规则 / 输出 / 缓存 / 整形方案 五张表的仓储与后台刷新管理器
 	subSourceRepo := store.NewSubscriptionSourceRepo(db, crypto)
@@ -227,6 +230,7 @@ func NewServer(
 		deployer:        xray.NewDeployOrchestrator(),
 		singboxDeployer: singbox.NewDeployOrchestrator(),
 		ddnsManager:     dnsMgr,
+		notifyManager:   notifyMgr,
 		subManager:      subMgr,
 		subSourceRepo:   subSourceRepo,
 		subRuleRepo:     subRuleRepo,
@@ -244,6 +248,11 @@ func NewServer(
 		gfwChecker:      probe.NewGFWChecker(nil),
 	}
 	dnsMgr.SetChangeHook(srv.notifyDDNSChange)
+	if probeManager != nil {
+		probeManager.SetStatusChangeHook(func(server *model.Server, oldStatus, newStatus model.ServerStatus) {
+			notifyMgr.OnServerStatusChange(server, oldStatus, newStatus)
+		})
+	}
 	subMgr.SetChangeHook(srv.notifySubChange)
 	subMgr.SetServerRepo(serverRepo)
 	subMgr.SetServerQualityGetter(func(ctx context.Context, serverID string, host string) *model.IPQualityResult {
@@ -261,8 +270,15 @@ func (s *Server) notifySubChange(sourceID string, status string) {
 // StartBackgroundJobs launches the periodic loops owned by the server.
 // The caller supplies a context that cancels on shutdown.
 func (s *Server) StartBackgroundJobs(ctx context.Context) {
-	s.ddnsManager.Start(ctx)
-	s.subManager.Start(ctx)
+	if s.ddnsManager != nil {
+		s.ddnsManager.Start(ctx)
+	}
+	if s.subManager != nil {
+		s.subManager.Start(ctx)
+	}
+	if s.notifyManager != nil {
+		s.notifyManager.Start(ctx)
+	}
 }
 
 // Router configures and returns the HTTP mux handler
@@ -288,6 +304,10 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/servers/", s.handleServerByID)
 	mux.HandleFunc("/api/v1/settings/cloudflare", s.handleCloudflareSettings)
 	mux.HandleFunc("/api/v1/settings/cloudflare/verify", s.handleVerifyCloudflareToken)
+	mux.HandleFunc("/api/v1/notifications", s.handleNotifications)
+	mux.HandleFunc("/api/v1/notifications/test", s.handleNotificationTest)
+	mux.HandleFunc("/api/v1/settings/notifications", s.handleNotifications)
+	mux.HandleFunc("/api/v1/settings/notifications/test", s.handleNotificationTest)
 	mux.HandleFunc("/api/v1/ddns", s.handleDDNSConfig)
 	mux.HandleFunc("/api/v1/ddns/sync", s.handleDDNSSync)
 	mux.HandleFunc("/api/v1/network/connectivity-check", s.handleNetworkConnectivityCheck)

@@ -37,6 +37,8 @@ QY-DASH 是面向 Linux VPS 的轻量化节点管理与订阅转换系统，单�
    内置 Google 送中排查、IP 纯净度画像、流媒体与 AI 解锁测试、三网回国链路诊断、GFW 阻断侦测以及公网 TCPing 本地交叉排障。
 5. **声明式订阅转换**：
    聚合外部机场与自建 VPS 节点为单一订阅，支持多级正则清洗与智能重命名；弹窗可视化编辑策略组与 `dialer-proxy` 前置代理，按客户端 User-Agent 自动自适应分发 Clash (Mihomo)、Sing-box、V2Ray 格式。
+6. **多渠道实时告警通知**：
+   原生支持 **Telegram 机器人** 与 **通用 Webhook**（兼容 Discord、Slack、企业微信与飞书），实时推送服务器离线失联、恢复上线以及 VPS 账单到期预警，内置状态防抖避免网络抖动刷屏。
 
 ---
 
@@ -181,6 +183,11 @@ docker run -d \
   - 内置 URL-TEST 探针库与常用预设模板，支持常用地区快速筛选与置顶成员次序调整。
   - **链式代理支持 (dialer-proxy / detour)**：策略组弹窗直接配置前置中转跳板，支持规则级批量附加前置代理；双向解析 Clash YAML 的 `dialer-proxy`、Sing-box 的 `detour` 与 URI 的 `dialer_proxy`。
 - **自适应客户端分发**：根据 HTTP `User-Agent` 自动协商返回对应格式（Clash / Sing-box / V2Ray）；支持 256 位熵安全 Token 与一键轮换。
+
+### 5. 多渠道告警通知 (Telegram & Webhook)
+- **Telegram 机器人**：支持配置 Bot Token 与 Chat ID，支持自定义反向代理 API 地址，自动格式化富文本，一键发送联通测试。
+- **通用 Webhook**：支持自定义 POST 端点与签名 Secret，兼容标准 Webhook 及 Discord、Slack、企业微信与飞书机器人。
+- **智能事件过滤与防抖**：服务器连续超时失联即时告警、恢复上线通知、防抖防轰炸冷却机制；每日自动巡检 VPS 到期时间并在前 7 天、3 天、1 天发送续费预警。
 
 ---
 

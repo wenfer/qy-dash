@@ -25,6 +25,7 @@ type Manager struct {
 	listeners       map[BroadcastListener]struct{}
 	listenerMu      sync.RWMutex
 	stopChan        chan struct{}
+	onStatusChange  func(server *model.Server, oldStatus, newStatus model.ServerStatus)
 }
 
 func NewManager(
@@ -47,6 +48,13 @@ func NewManager(
 		listeners:       make(map[BroadcastListener]struct{}),
 		stopChan:        make(chan struct{}),
 	}
+}
+
+// SetStatusChangeHook sets an asynchronous listener called when a server changes online/offline status.
+func (m *Manager) SetStatusChangeHook(fn func(server *model.Server, oldStatus, newStatus model.ServerStatus)) {
+	m.mu.Lock()
+	m.onStatusChange = fn
+	m.mu.Unlock()
 }
 
 // Start begins the background probe polling loop
@@ -111,6 +119,7 @@ func (m *Manager) pollServer(server *model.Server) {
 
 		if isDead {
 			if server.Status != model.ServerStatusOffline {
+				oldStatus := server.Status
 				server.Status = model.ServerStatusOffline
 				server.PingLatencyMs = -1
 				if stats != nil {
@@ -119,11 +128,15 @@ func (m *Manager) pollServer(server *model.Server) {
 				_ = m.serverRepo.UpdateStatus(server.ID, model.ServerStatusOffline, -1)
 				node, nodes := m.nodesWithServiceState(server.ID, nil)
 				m.mu.RLock()
+				hook := m.onStatusChange
 				if t, ok := m.lastReportedMap[server.ID]; ok && !t.IsZero() {
 					ts := t.UTC()
 					server.LastReportedAt = &ts
 				}
 				m.mu.RUnlock()
+				if hook != nil {
+					go hook(server, oldStatus, model.ServerStatusOffline)
+				}
 				m.broadcast(&model.ServerWithStats{
 					Server: *server,
 					Stats:  stats,
@@ -168,8 +181,15 @@ func (m *Manager) pollServer(server *model.Server) {
 
 	// 仅当状态改变时才写入 SQLite，避免高频轮询引起频繁刷盘
 	if server.Status != newStatus {
+		oldStatus := server.Status
 		_ = m.serverRepo.UpdateStatus(server.ID, newStatus, stats.PingLatencyMs)
 		server.Status = newStatus
+		m.mu.RLock()
+		hook := m.onStatusChange
+		m.mu.RUnlock()
+		if hook != nil {
+			go hook(server, oldStatus, newStatus)
+		}
 	}
 	server.PingLatencyMs = stats.PingLatencyMs
 
@@ -205,12 +225,19 @@ func (m *Manager) UpdateAgentStats(server *model.Server, stats *model.ProbeStats
 
 	// 仅当节点从非在线状态（如刚注册、离线恢复）变更为在线时，才向 SQLite 写一次状态，平稳心跳期间不写 DB
 	if server.Status != model.ServerStatusOnline {
+		oldStatus := server.Status
 		var pingMs int64
 		if stats != nil {
 			pingMs = stats.PingLatencyMs
 		}
 		_ = m.serverRepo.UpdateStatus(server.ID, model.ServerStatusOnline, pingMs)
 		server.Status = model.ServerStatusOnline
+		m.mu.RLock()
+		hook := m.onStatusChange
+		m.mu.RUnlock()
+		if hook != nil {
+			go hook(server, oldStatus, model.ServerStatusOnline)
+		}
 	}
 
 	// Update detected IPs if available

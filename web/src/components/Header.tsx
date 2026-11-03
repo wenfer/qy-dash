@@ -1,5 +1,5 @@
 import React from 'react';
-import { Settings, Plus, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Sun, Moon, Server } from 'lucide-react';
+import { Settings, Plus, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Sun, Moon, Server, Bell } from 'lucide-react';
 import { APP_VERSION } from '../utils/version';
 import { Theme } from '../utils/theme';
 
@@ -10,6 +10,7 @@ interface HeaderProps {
   onNavigatePage: (page: NavPage) => void;
   onAddServer: () => void;
   onOpenCloudflare: () => void;
+  onOpenNotification?: () => void;
   onOpenPortCheck?: () => void;
   viewMode: 'grid' | 'table';
   onToggleViewMode: (mode: 'grid' | 'table') => void;
@@ -25,6 +26,7 @@ export const Header: React.FC<HeaderProps> = ({
   onNavigatePage,
   onAddServer,
   onOpenCloudflare,
+  onOpenNotification,
   onOpenPortCheck,
   viewMode,
   onToggleViewMode,
@@ -155,6 +157,18 @@ export const Header: React.FC<HeaderProps> = ({
             <Settings size={14} className="text-slate-600 dark:text-slate-400" />
             <span className="hidden sm:inline font-semibold">Cloudflare DNS</span>
           </button>
+
+          {/* Notifications & Alerts */}
+          {onOpenNotification && (
+            <button
+              onClick={onOpenNotification}
+              className="px-3 py-1.5 rounded-lg border border-slate-300/90 dark:border-slate-800/90 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-750 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition inline-flex items-center space-x-1.5 cursor-pointer"
+              title="告警通知配置 (Telegram / Webhook)"
+            >
+              <Bell size={14} className="text-amber-500 dark:text-amber-400" />
+              <span className="hidden sm:inline font-semibold">告警通知</span>
+            </button>
+          )}
 
           {/* Add VPS Node (Only on Servers page) */}
           {currentPage === 'servers' && (

@@ -71,6 +71,11 @@ export function useDashboardModals() {
   const openCfModal = useCallback(() => setCfModalOpen(true), []);
   const closeCfModal = useCallback(() => setCfModalOpen(false), []);
 
+  // Notification settings modal
+  const [notificationModalOpen, setNotificationModalOpen] = useState(false);
+  const openNotificationModal = useCallback(() => setNotificationModalOpen(true), []);
+  const closeNotificationModal = useCallback(() => setNotificationModalOpen(false), []);
+
   // Web Terminal modal
   const [terminalModalOpen, setTerminalModalOpen] = useState(false);
   const [terminalItem, setTerminalItem] = useState<ServerWithStats | null>(null);
@@ -214,6 +219,11 @@ export function useDashboardModals() {
     cfModalOpen,
     openCfModal,
     closeCfModal,
+
+    // Notification modal
+    notificationModalOpen,
+    openNotificationModal,
+    closeNotificationModal,
 
     // Terminal modal
     terminalModalOpen,

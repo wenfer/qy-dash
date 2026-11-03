@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -156,4 +157,30 @@ func (r *SettingsRepository) GetInt(crypto *config.CryptoService, key string) (i
 		return 0, nil
 	}
 	return n, nil
+}
+
+// SaveNotificationConfig encrypts and stores the notification settings as JSON.
+func (r *SettingsRepository) SaveNotificationConfig(cfg *model.NotificationConfig, crypto *config.CryptoService) error {
+	data, err := json.Marshal(cfg)
+	if err != nil {
+		return fmt.Errorf("序列化通知配置失败: %w", err)
+	}
+	return r.SetString(crypto, model.SettingKeyNotificationConfig, string(data))
+}
+
+// GetNotificationConfig retrieves and decrypts the notification settings.
+// Returns default config if absent or unparsable.
+func (r *SettingsRepository) GetNotificationConfig(crypto *config.CryptoService) (*model.NotificationConfig, error) {
+	raw, err := r.GetString(crypto, model.SettingKeyNotificationConfig)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(raw) == "" {
+		return model.DefaultNotificationConfig(), nil
+	}
+	var cfg model.NotificationConfig
+	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
+		return model.DefaultNotificationConfig(), nil
+	}
+	return &cfg, nil
 }

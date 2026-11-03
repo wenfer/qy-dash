@@ -579,3 +579,33 @@ export interface ServerRouteTestResult {
   carrier_summaries: CarrierRouteSummary[];
   results: RouteTargetResult[];
 }
+
+/* ============================================================
+ * 告警与通知 (Alerts & Notifications)
+ * ============================================================ */
+
+export interface NotificationConfig {
+  telegram_enabled: boolean;
+  telegram_bot_token: string;
+  telegram_chat_id: string;
+  telegram_api_host?: string;
+
+  webhook_enabled: boolean;
+  webhook_url: string;
+  webhook_secret?: string;
+
+  notify_on_server_offline: boolean;
+  notify_on_server_online: boolean;
+  notify_on_server_expiry: boolean;
+}
+
+export interface NotificationChannelResult {
+  success: boolean;
+  error?: string;
+}
+
+export interface NotificationTestResult {
+  success: boolean;
+  telegram?: NotificationChannelResult;
+  webhook?: NotificationChannelResult;
+}

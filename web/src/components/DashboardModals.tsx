@@ -6,6 +6,7 @@ import { ServerModal } from './ServerModal';
 import { DeployModal } from './DeployModal';
 import { QRCodeModal } from './QRCodeModal';
 import { CloudflareModal } from './CloudflareModal';
+import { NotificationModal } from './NotificationModal';
 import { LoginModal } from './LoginModal';
 import { XrayConfigModal } from './XrayConfigModal';
 import { IPQualityModal } from './IPQualityModal';
@@ -105,6 +106,12 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         onClose={modals.closeCfModal}
         onSuccess={setCfConfig}
         initialConfig={cfConfig}
+      />
+
+      {/* Alert Notifications Settings */}
+      <NotificationModal
+        isOpen={modals.notificationModalOpen}
+        onClose={modals.closeNotificationModal}
       />
 
       {/* Web SSH Terminal */}
