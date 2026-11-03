@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"qy-xray/internal/model"
-	"qy-xray/internal/ssh"
+	"qy-dash/internal/model"
+	"qy-dash/internal/ssh"
 )
 
 // InspectServerXray connects to the remote server via SSH and inspects the existing Xray installation and config

@@ -24,10 +24,10 @@ import (
 	"sync"
 	"time"
 
-	"qy-xray/internal/cloudflare"
-	"qy-xray/internal/config"
-	"qy-xray/internal/model"
-	"qy-xray/internal/store"
+	"qy-dash/internal/cloudflare"
+	"qy-dash/internal/config"
+	"qy-dash/internal/model"
+	"qy-dash/internal/store"
 )
 
 // Manager owns the IP auto-maintenance loop.

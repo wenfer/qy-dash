@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"strings"
 
-	"qy-xray/internal/model"
-	"qy-xray/internal/tui/styles"
-	"qy-xray/internal/xray"
+	"qy-dash/internal/model"
+	"qy-dash/internal/tui/styles"
+	"qy-dash/internal/xray"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"

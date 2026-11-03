@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 // authedDelete issues an authenticated DELETE against the host endpoint and

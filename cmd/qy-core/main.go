@@ -11,12 +11,12 @@ import (
 	"syscall"
 	"time"
 
-	"qy-xray/internal/config"
-	"qy-xray/internal/model"
-	"qy-xray/internal/probe"
-	"qy-xray/internal/server"
-	"qy-xray/internal/store"
-	"qy-xray/web"
+	"qy-dash/internal/config"
+	"qy-dash/internal/model"
+	"qy-dash/internal/probe"
+	"qy-dash/internal/server"
+	"qy-dash/internal/store"
+	"qy-dash/web"
 )
 
 var (
@@ -86,11 +86,11 @@ func main() {
 	flag.Parse()
 
 	if *showVer {
-		fmt.Printf("qy-core v%s\n", version)
+		fmt.Printf("qy-dash-core v%s\n", version)
 		return
 	}
 
-	fmt.Printf("⚡ 启动 QY-XRAY Core 守护进程 v%s ...\n", version)
+	fmt.Printf("⚡ 启动 QY-DASH Core 守护进程 v%s ...\n", version)
 
 	// 1. Initialize Encryption (persisted alongside database directory)
 	crypto, err := config.NewCryptoService(*secret, filepath.Dir(*dbPath))
@@ -176,7 +176,7 @@ func main() {
 	}()
 
 	<-sigChan
-	fmt.Println("\n正在停止 QY-XRAY Core 服务...")
+	fmt.Println("\n正在停止 QY-DASH Core 服务...")
 
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer shutdownCancel()

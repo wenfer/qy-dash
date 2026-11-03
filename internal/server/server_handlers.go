@@ -12,12 +12,12 @@ import (
 	"sync"
 	"time"
 
-	"qy-xray/internal/cloudflare"
-	"qy-xray/internal/model"
-	"qy-xray/internal/proxycore"
-	"qy-xray/internal/singbox"
-	"qy-xray/internal/ssh"
-	"qy-xray/internal/xray"
+	"qy-dash/internal/cloudflare"
+	"qy-dash/internal/model"
+	"qy-dash/internal/proxycore"
+	"qy-dash/internal/singbox"
+	"qy-dash/internal/ssh"
+	"qy-dash/internal/xray"
 )
 
 // GET /api/v1/overview

@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"time"
 
-	"qy-xray/internal/agent"
+	"qy-dash/internal/agent"
 )
 
 var (
@@ -29,7 +29,7 @@ func main() {
 
 	defaultName := os.Getenv("NODE_NAME")
 
-	serverFlag := flag.String("server", defaultServer, "QY-XRAY 服务端地址 (例如 http://panel.example.com:2026, 支持环境变量 SERVER_URL)")
+	serverFlag := flag.String("server", defaultServer, "QY-DASH 服务端地址 (例如 http://panel.example.com:2026, 支持环境变量 SERVER_URL)")
 	secretFlag := flag.String("secret", defaultSecret, "Agent 通信密钥 (支持环境变量 AGENT_SECRET)")
 	nameFlag := flag.String("name", defaultName, "自定义节点别名 (默认使用机器主机名, 支持环境变量 NODE_NAME)")
 	intervalFlag := flag.Duration("interval", 3*time.Second, "监控采样与上报间隔 (默认 3s)")
@@ -38,7 +38,7 @@ func main() {
 	flag.Parse()
 
 	if *showVer {
-		fmt.Printf("qy-agent v%s\n", version)
+		fmt.Printf("qy-dash-agent v%s\n", version)
 		return
 	}
 

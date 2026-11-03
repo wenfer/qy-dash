@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 
 	gossh "golang.org/x/crypto/ssh"
 )

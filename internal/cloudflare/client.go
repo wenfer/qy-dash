@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 
 	cf "github.com/cloudflare/cloudflare-go"
 )

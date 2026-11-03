@@ -33,14 +33,14 @@ export const App: React.FC = () => {
   const [viewMode, setViewMode] = useState<'grid' | 'table'>(() => {
     // Honour the operator's last choice; table view matters most on phones,
     // where three-column cards force a lot of vertical scrolling.
-    const saved = localStorage.getItem('qy-xray:view-mode');
+    const saved = localStorage.getItem('qy-dash:view-mode') || localStorage.getItem('qy-xray:view-mode');
     return saved === 'table' || saved === 'grid' ? saved : window.innerWidth < 640 ? 'table' : 'grid';
   });
   const [loading, setLoading] = useState(true);
 
   // Persist the view choice so it survives reloads.
   useEffect(() => {
-    localStorage.setItem('qy-xray:view-mode', viewMode);
+    localStorage.setItem('qy-dash:view-mode', viewMode);
   }, [viewMode]);
 
   // Search and Filter States

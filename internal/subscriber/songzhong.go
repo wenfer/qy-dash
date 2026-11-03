@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"qy-xray/internal/model"
-	"qy-xray/internal/xray"
+	"qy-dash/internal/model"
+	"qy-dash/internal/xray"
 )
 
 // NodeKey 生成节点的唯一查找键（小写 host:port 或 host）

@@ -41,7 +41,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
         {/* Header */}
         <div className="p-6 pb-4 border-b border-slate-200 dark:border-slate-800/80 text-center">
           <Activity size={28} className="mx-auto mb-3 text-sky-500 dark:text-sky-400" />
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">QY-XRAY 控制台</h2>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">QY-DASH 控制台</h2>
         </div>
 
         {/* Form */}

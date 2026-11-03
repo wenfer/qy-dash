@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 // newGeoTestServer 造一台最小可用的服务器记录。

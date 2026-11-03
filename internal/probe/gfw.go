@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 // GFWCheckTargetResult holds check details for a single IP address
@@ -199,7 +199,7 @@ func (c *GFWChecker) probeViaDomesticEndpoint(
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "qy-xray-gfw-checker/2.0")
+	req.Header.Set("User-Agent", "qy-dash-gfw-checker/2.0")
 
 	resp, err := c.HTTPClient.Do(req)
 	if err != nil {

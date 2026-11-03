@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"qy-xray/internal/model"
-	"qy-xray/internal/probe"
-	"qy-xray/internal/store"
+	"qy-dash/internal/model"
+	"qy-dash/internal/probe"
+	"qy-dash/internal/store"
 )
 
 // TestAgentHeartbeatDoesNotOverwriteIPv6OnlyNetworkType 确保用户显式指定的 IPv6-Only 网络类型

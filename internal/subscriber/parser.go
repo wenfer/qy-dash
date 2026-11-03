@@ -16,7 +16,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 // ---- 格式常量 ----

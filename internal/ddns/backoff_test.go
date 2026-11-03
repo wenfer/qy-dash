@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"qy-xray/internal/config"
-	"qy-xray/internal/store"
+	"qy-dash/internal/config"
+	"qy-dash/internal/store"
 )
 
 func newBackoffTestManager(t *testing.T) *Manager {

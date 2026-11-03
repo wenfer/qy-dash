@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 func TestBillingFieldsPersistenceAndMigration(t *testing.T) {

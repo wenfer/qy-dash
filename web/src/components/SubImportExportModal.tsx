@@ -29,7 +29,7 @@ interface SubImportExportModalProps {
   initialExportScope?: 'all' | 'rules' | 'profiles';
 }
 
-const AI_PROMPT_TEMPLATE = `你是一位网络代理与订阅转换配置专家。请帮我将以下代理分流规则 / 节点清洗规则 / 策略组配置，转换为 QY-XRAY 支持的声明式规则 JSON 格式。
+const AI_PROMPT_TEMPLATE = `你是一位网络代理与订阅转换配置专家。请帮我将以下代理分流规则 / 节点清洗规则 / 策略组配置，转换为 QY-DASH 支持的声明式规则 JSON 格式。
 
 要求直接输出合法 JSON，可以包含「转换规则 (rules)」和「分流规则 (profiles)」中的任意一项或两项。
 格式规范如下：
@@ -277,7 +277,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
     const a = document.createElement('a');
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     a.href = url;
-    a.download = `qy-xray-sub-rules-${exportScope}-${dateStr}.json`;
+    a.download = `qy-dash-sub-rules-${exportScope}-${dateStr}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

@@ -3,7 +3,7 @@ package tui
 import (
 	"strings"
 
-	"qy-xray/internal/tui/styles"
+	"qy-dash/internal/tui/styles"
 
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"

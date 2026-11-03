@@ -43,7 +43,7 @@ export const Header: React.FC<HeaderProps> = ({
             <Activity size={20} className="text-sky-600 dark:text-sky-400 shrink-0" />
             <div>
               <div className="flex items-center space-x-2">
-                <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight font-sans">QY-XRAY</h1>
+                <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight font-sans">QY-DASH</h1>
                 <span className="text-2xs font-mono px-1.5 py-0.5 rounded-sm font-semibold bg-slate-100 dark:bg-slate-800/90 text-sky-700 dark:text-sky-400 border border-slate-300/80 dark:border-slate-700/80" title={`控制台版本: v${APP_VERSION}`}>
                   v{APP_VERSION}
                 </span>

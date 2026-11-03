@@ -28,7 +28,7 @@ type CryptoService struct {
 
 // NewCryptoService creates a new CryptoService. 密钥来源按以下优先级决定：
 //
-//  1. master.key（自定义目录优先，其次 ~/.qy-xray/master.key）—— 唯一权威来源
+//  1. master.key（自定义目录优先，其次 ~/.qy-dash/master.key，兼容老版本 ~/.qy-xray/master.key）—— 唯一权威来源
 //  2. SECRET 派生密钥 —— 仅当 master.key 尚不存在时使用，并立即落盘为 master.key
 //
 // 为什么是这个优先级（而非历史上的「SECRET 非空则用 SECRET、完全不读 master.key」）：
@@ -294,6 +294,7 @@ func masterKeyCandidates(customDir []string) []string {
 		paths = append(paths, filepath.Join(customDir[0], "master.key"))
 	}
 	if home, err := os.UserHomeDir(); err == nil {
+		paths = append(paths, filepath.Join(home, ".qy-dash", "master.key"))
 		paths = append(paths, filepath.Join(home, ".qy-xray", "master.key"))
 	}
 	return paths

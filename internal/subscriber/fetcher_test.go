@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 // testIPGuard 放行 loopback 以便驱动 httptest 服务器，其余网段仍拒绝。

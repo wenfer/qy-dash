@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 
 	"github.com/google/uuid"
 	utls "github.com/refraction-networking/utls"
@@ -233,7 +233,7 @@ func ProbeVLESSReality(ctx context.Context, params VLESSRealityProbeParams) *mod
 	vlessBuf.WriteString(params.TargetHost)
 
 	// HTTP Probe Payload
-	httpPayload := fmt.Sprintf("GET /generate_204 HTTP/1.1\r\nHost: %s\r\nUser-Agent: qy-xray-prober/1.0\r\nConnection: close\r\n\r\n", params.TargetHost)
+	httpPayload := fmt.Sprintf("GET /generate_204 HTTP/1.1\r\nHost: %s\r\nUser-Agent: qy-dash-prober/1.0\r\nConnection: close\r\n\r\n", params.TargetHost)
 	vlessBuf.WriteString(httpPayload)
 
 	_ = uConn.SetDeadline(time.Now().Add(params.Timeout))

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 func TestServerBillingHandlersAndAutoCalc(t *testing.T) {

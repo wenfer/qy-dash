@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"qy-xray/internal/config"
-	"qy-xray/internal/model"
-	"qy-xray/internal/store"
+	"qy-dash/internal/config"
+	"qy-dash/internal/model"
+	"qy-dash/internal/store"
 )
 
 // newTestManager builds a Manager wired to a throwaway SQLite database.

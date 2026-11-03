@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"qy-xray/internal/model"
-	"qy-xray/internal/ssh"
+	"qy-dash/internal/model"
+	"qy-dash/internal/ssh"
 )
 
 type prevSample struct {

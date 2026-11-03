@@ -3,7 +3,7 @@ package store
 import (
 	"testing"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 func TestMultipleProtocolNodesAndPrimaryCompatibility(t *testing.T) {

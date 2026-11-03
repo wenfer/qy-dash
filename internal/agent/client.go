@@ -20,7 +20,7 @@ import (
 	"sync"
 	"time"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 
 	"github.com/gorilla/websocket"
 )

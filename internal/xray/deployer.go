@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"qy-xray/internal/config"
-	"qy-xray/internal/model"
-	"qy-xray/internal/ssh"
+	"qy-dash/internal/config"
+	"qy-dash/internal/model"
+	"qy-dash/internal/ssh"
 )
 
 // DeployOptions holds options for deploying an Xray node to a remote server

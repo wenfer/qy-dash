@@ -3,9 +3,9 @@ package tui
 import (
 	"fmt"
 
-	"qy-xray/internal/model"
-	"qy-xray/internal/tui/styles"
-	"qy-xray/internal/xray"
+	"qy-dash/internal/model"
+	"qy-dash/internal/tui/styles"
+	"qy-dash/internal/xray"
 
 	"github.com/atotto/clipboard"
 	tea "github.com/charmbracelet/bubbletea"

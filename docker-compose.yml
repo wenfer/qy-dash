@@ -1,9 +1,9 @@
 services:
-  qy-xray:
+  qy-dash:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: qy-xray
+    container_name: qy-dash
     restart: unless-stopped
     ports:
       - "2026:2026"
@@ -11,8 +11,8 @@ services:
       # Web 控制台登录认证凭据 (通过 Docker 环境变量配置)
       - WEB_USER=${WEB_USER:-admin}
       - WEB_PASS=${WEB_PASS:-admin123}
-      # 数据库存储路径 (挂载到 /data 卷)
-      - DB_PATH=/data/qy-xray.db
+      # 数据库存储路径 (挂载到 /data 卷，兼容老版本 /data/qy-xray.db)
+      - DB_PATH=/data/qy-dash.db
       # 加密主密钥 (可选，留空则自动生成并持久化)
       - SECRET=${SECRET:-}
     volumes:

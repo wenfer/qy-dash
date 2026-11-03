@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"qy-xray/internal/config"
-	"qy-xray/internal/model"
+	"qy-dash/internal/config"
+	"qy-dash/internal/model"
 )
 
 func TestStoreFullFlow(t *testing.T) {

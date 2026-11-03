@@ -6,13 +6,13 @@ import (
 	"strings"
 	"time"
 
-	"qy-xray/internal/cloudflare"
-	"qy-xray/internal/config"
-	"qy-xray/internal/model"
-	"qy-xray/internal/ssh"
-	"qy-xray/internal/store"
-	"qy-xray/internal/tui/styles"
-	"qy-xray/internal/xray"
+	"qy-dash/internal/cloudflare"
+	"qy-dash/internal/config"
+	"qy-dash/internal/model"
+	"qy-dash/internal/ssh"
+	"qy-dash/internal/store"
+	"qy-dash/internal/tui/styles"
+	"qy-dash/internal/xray"
 
 	"github.com/atotto/clipboard"
 	tea "github.com/charmbracelet/bubbletea"
@@ -489,7 +489,7 @@ func (m AppModel) renderTopBar() string {
 	}
 
 	stats := fmt.Sprintf("主机: %d 台 (在线 %d) | Xray 节点: %d 个", len(m.servers), onlineCount, nodeCount)
-	left := styles.TitleStyle.Render("  QY-XRAY MANAGER  ")
+	left := styles.TitleStyle.Render("  QY-DASH MANAGER  ")
 	right := lipgloss.NewStyle().Foreground(styles.ColorSubtle).Render(stats)
 
 	return lipgloss.JoinHorizontal(lipgloss.Center, left, "   ", right)
@@ -598,7 +598,7 @@ func (m AppModel) renderServersView() string {
 
 func (m AppModel) renderHelpView() string {
 	helpText := `
-QY-XRAY 节点管理工具使用指南与快捷键表:
+QY-DASH 节点管理工具使用指南与快捷键表:
 
 [资产管理]
   a           添加新的 VPS 服务器（支持配置 IPv4 / IPv4&IPv6 / IPv4 NAT / IPv6）

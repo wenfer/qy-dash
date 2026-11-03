@@ -1,14 +1,14 @@
 ---
 name: release
 description: >-
-  为 QY-XRAY 打版本 tag 并推送触发 CI 部署。当用户说「发版」「发布版本」「打个 tag」
+  为 QY-DASH 打版本 tag 并推送触发 CI 部署。当用户说「发版」「发布版本」「打个 tag」
   「release」「准备上线」时使用。先按改动范围判定该递增 Patch 还是 Minor，再交由
   scripts/release.sh 执行红线校验、打 tag、推送，最后确认 GitHub Actions 流水线状态。
   依据 docs/VERSIONING.md：主版本号(a) 必须用户明确要求才动，次版本号(b) 仅限跨模块
   大规模重构，修订号(c) 是日常默认递增位。
 ---
 
-# QY-XRAY 发版
+# QY-DASH 发版
 
 版本号唯一真实源是 `web/package.json` 的 `version` 字段（Makefile 与 `web.Version()`
 都从那里读）。CI 只在推送 `v*.*.*` tag 时触发编译、镜像构建与 VPS 部署。

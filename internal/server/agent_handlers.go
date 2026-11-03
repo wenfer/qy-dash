@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"qy-xray/internal/geo"
-	"qy-xray/internal/model"
+	"qy-dash/internal/geo"
+	"qy-dash/internal/model"
 
 	"github.com/gorilla/websocket"
 )
@@ -465,7 +465,7 @@ func (s *Server) handleAgentReport(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleAgentInstallScript(w http.ResponseWriter, r *http.Request) {
 	scriptTemplate := `#!/bin/sh
 # ==============================================================================
-# QY-XRAY Agent 一键全自动安装脚本
+# QY-DASH Agent 一键全自动安装脚本
 # 支持: Debian / Ubuntu / CentOS / RHEL / Rocky / Fedora (Systemd)
 #       Alpine Linux (OpenRC)
 # ==============================================================================
@@ -530,22 +530,27 @@ fi
 
 # 如果是卸载流程
 if [ "$ACTION" = "uninstall" ]; then
-    printf "${YELLOW}正在卸载 QY-XRAY Agent...${PLAIN}\n"
+    printf "${YELLOW}正在卸载 QY-DASH Agent...${PLAIN}\n"
     if [ "$INIT_SYSTEM" = "systemd" ]; then
+        systemctl stop qy-dash-agent >/dev/null 2>&1 || true
         systemctl stop qy-agent >/dev/null 2>&1 || true
+        systemctl disable qy-dash-agent >/dev/null 2>&1 || true
         systemctl disable qy-agent >/dev/null 2>&1 || true
-        rm -f /etc/systemd/system/qy-agent.service
+        rm -f /etc/systemd/system/qy-dash-agent.service /etc/systemd/system/qy-agent.service
         systemctl daemon-reload >/dev/null 2>&1 || true
     elif [ "$INIT_SYSTEM" = "openrc" ]; then
+        rc-service qy-dash-agent stop >/dev/null 2>&1 || true
         rc-service qy-agent stop >/dev/null 2>&1 || true
+        rc-update del qy-dash-agent default >/dev/null 2>&1 || true
         rc-update del qy-agent default >/dev/null 2>&1 || true
-        rm -f /etc/init.d/qy-agent
+        rm -f /etc/init.d/qy-dash-agent /etc/init.d/qy-agent
     else
+        pkill -f "/usr/local/bin/qy-dash-agent" >/dev/null 2>&1 || true
         pkill -f "/usr/local/bin/qy-agent" >/dev/null 2>&1 || true
     fi
-    rm -f /usr/local/bin/qy-agent
-    rm -f /var/log/qy-agent.log
-    printf "${GREEN}✔ QY-XRAY Agent 服务与可执行文件已清理完毕。${PLAIN}\n"
+    rm -f /usr/local/bin/qy-dash-agent /usr/local/bin/qy-agent
+    rm -f /var/log/qy-dash-agent.log /var/log/qy-agent.log
+    printf "${GREEN}✔ QY-DASH Agent 服务与可执行文件已清理完毕。${PLAIN}\n"
     exit 0
 fi
 
@@ -561,7 +566,7 @@ if [ -z "$AGENT_SECRET" ]; then
 fi
 
 printf "${SKY}====================================================${PLAIN}\n"
-printf "${SKY}       ⚡ 正在安装 / 覆盖更新 QY-XRAY Agent        ${PLAIN}\n"
+printf "${SKY}       ⚡ 正在安装 / 覆盖更新 QY-DASH Agent        ${PLAIN}\n"
 printf "${SKY}====================================================${PLAIN}\n"
 printf "📍 服务端地址: ${GREEN}%s${PLAIN}\n" "${SERVER_URL}"
 if [ -n "$NODE_NAME" ]; then
@@ -629,10 +634,10 @@ fi
 
 # 6. 下载 Agent 二进制至临时文件并原子替换
 INSTALL_DIR="/usr/local/bin"
-AGENT_BIN="${INSTALL_DIR}/qy-agent"
-AGENT_TMP="/tmp/qy-agent.tmp.$$"
+AGENT_BIN="${INSTALL_DIR}/qy-dash-agent"
+AGENT_TMP="/tmp/qy-dash-agent.tmp.$$"
 mkdir -p "${INSTALL_DIR}" /tmp
-rm -f "${AGENT_TMP}" "/usr/local/bin/qy-agent.tmp" 2>/dev/null || true
+rm -f "${AGENT_TMP}" "/usr/local/bin/qy-dash-agent.tmp" "/usr/local/bin/qy-agent.tmp" 2>/dev/null || true
 
 DOWNLOAD_URL="${SERVER_URL}/api/v1/agent/bin/${BIN_ARCH}"
 printf "📥 正在从服务端下载最新 Agent: %s ...\n" "${DOWNLOAD_URL}"
@@ -665,13 +670,14 @@ fi
 chmod +x "${AGENT_TMP}"
 rm -f "${AGENT_BIN}"
 mv -f "${AGENT_TMP}" "${AGENT_BIN}"
+ln -sf "${AGENT_BIN}" "${INSTALL_DIR}/qy-agent"
 printf "${GREEN}✓ 客户端二进制已就绪: %s${PLAIN}\n" "${AGENT_BIN}"
 
 # 7. 持久化配置目录与重置
-mkdir -p /etc/qy-agent
+mkdir -p /etc/qy-dash-agent /etc/qy-agent
 if [ "$CLEAN_INSTALL" = "true" ]; then
     printf "🧹 正在清除旧节点 ID 以作为全新节点注册...\n"
-    rm -f /etc/qy-agent/client_id /etc/qy-agent/client.id
+    rm -f /etc/qy-dash-agent/client_id /etc/qy-agent/client_id /etc/qy-agent/client.id
 fi
 
 # 8. 组装启动参数
@@ -687,7 +693,7 @@ if [ "$INIT_SYSTEM" = "systemd" ]; then
 
     cat <<EOF > "${SERVICE_FILE}"
 [Unit]
-Description=QY-XRAY Server Monitor Agent
+Description=QY-DASH Server Monitor Agent
 After=network.target network-online.target
 Wants=network-online.target
 
@@ -711,7 +717,7 @@ EOF
     sleep 1
     if systemctl is-active --quiet qy-agent >/dev/null 2>&1; then
         printf "${SKY}====================================================${PLAIN}\n"
-        printf "${GREEN}🎉 QY-XRAY Agent 安装/覆盖更新成功并已顺利启动！(Systemd)${PLAIN}\n"
+        printf "${GREEN}🎉 QY-DASH Agent 安装/覆盖更新成功并已顺利启动！(Systemd)${PLAIN}\n"
         printf "📡 节点已自动连接至服务端控制台，请在 Web 面板查看。\n"
         printf "📋 查看运行日志: ${YELLOW}journalctl -u qy-agent -f${PLAIN}\n"
         printf "${SKY}====================================================${PLAIN}\n"
@@ -731,7 +737,7 @@ elif [ "$INIT_SYSTEM" = "openrc" ]; then
 #!/sbin/openrc-run
 
 name="qy-agent"
-description="QY-XRAY Server Monitor Agent"
+description="QY-DASH Server Monitor Agent"
 supervisor="supervise-daemon"
 command="${AGENT_BIN}"
 command_args="${ARGS}"
@@ -747,7 +753,7 @@ EOF
 #!/sbin/openrc-run
 
 name="qy-agent"
-description="QY-XRAY Server Monitor Agent"
+description="QY-DASH Server Monitor Agent"
 command="${AGENT_BIN}"
 command_args="${ARGS}"
 command_background=true
@@ -769,7 +775,7 @@ EOF
     sleep 1
     if rc-service qy-agent status >/dev/null 2>&1; then
         printf "${SKY}====================================================${PLAIN}\n"
-        printf "${GREEN}🎉 QY-XRAY Agent 安装/覆盖更新成功并已顺利启动！(Alpine OpenRC)${PLAIN}\n"
+        printf "${GREEN}🎉 QY-DASH Agent 安装/覆盖更新成功并已顺利启动！(Alpine OpenRC)${PLAIN}\n"
         printf "📡 节点已自动连接至服务端控制台，请在 Web 面板查看。\n"
         printf "📋 查看运行日志: ${YELLOW}tail -f /var/log/qy-agent.log${PLAIN}\n"
         printf "⚙️ 服务状态管理: ${YELLOW}rc-service qy-agent status|restart${PLAIN}\n"
@@ -786,7 +792,7 @@ else
     nohup "${AGENT_BIN}" ${ARGS} >/var/log/qy-agent.log 2>&1 &
     sleep 1
     printf "${SKY}====================================================${PLAIN}\n"
-    printf "${GREEN}🎉 QY-XRAY Agent 已在后台启动！${PLAIN}\n"
+    printf "${GREEN}🎉 QY-DASH Agent 已在后台启动！${PLAIN}\n"
     printf "📡 节点已连接至服务端控制台，请在 Web 面板查看。\n"
     printf "📋 查看运行日志: ${YELLOW}tail -f /var/log/qy-agent.log${PLAIN}\n"
     printf "${SKY}====================================================${PLAIN}\n"
@@ -855,8 +861,8 @@ func (s *Server) handleAgentInstallInfo(w http.ResponseWriter, r *http.Request) 
 	secret := s.getAgentSecret()
 
 	installCmd := fmt.Sprintf("curl -fsSL %s/install.sh | sh -s -- --server %s --secret %s", serverURL, serverURL, secret)
-	dockerCmd := fmt.Sprintf("docker run -d --name qy-agent --restart always --net=host ghcr.io/%s:latest /app/qy-agent --server %s --secret %s",
-		"wenfer/qy-xray", serverURL, secret)
+	dockerCmd := fmt.Sprintf("docker run -d --name qy-dash-agent --restart always --net=host ghcr.io/%s:latest /app/qy-dash-agent --server %s --secret %s",
+		"wenfer/qy-dash", serverURL, secret)
 
 	s.writeJSON(w, http.StatusOK, map[string]any{
 		"server_url":  serverURL,

@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"testing"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 // seedServer 创建一台主机（xray_nodes 外键依赖 servers）。

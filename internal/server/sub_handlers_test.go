@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"qy-xray/internal/model"
-	"qy-xray/internal/subscriber"
+	"qy-dash/internal/model"
+	"qy-dash/internal/subscriber"
 )
 
 // testFetcherAllowLoopback 放行 loopback 的取源器，便于测试驱动 httptest 上游。

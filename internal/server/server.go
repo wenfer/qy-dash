@@ -16,15 +16,15 @@ import (
 	"strings"
 	"sync"
 
-	"qy-xray/internal/config"
-	"qy-xray/internal/ddns"
-	"qy-xray/internal/model"
-	"qy-xray/internal/probe"
-	"qy-xray/internal/singbox"
-	"qy-xray/internal/store"
-	"qy-xray/internal/subscriber"
-	"qy-xray/internal/xray"
-	"qy-xray/web"
+	"qy-dash/internal/config"
+	"qy-dash/internal/ddns"
+	"qy-dash/internal/model"
+	"qy-dash/internal/probe"
+	"qy-dash/internal/singbox"
+	"qy-dash/internal/store"
+	"qy-dash/internal/subscriber"
+	"qy-dash/internal/xray"
+	"qy-dash/web"
 
 	"github.com/gorilla/websocket"
 )
@@ -92,7 +92,7 @@ type Config struct {
 	TrustedProxies string
 }
 
-// Server represents the QY-XRAY core backend HTTP/WS service
+// Server represents the QY-DASH core backend HTTP/WS service
 type Server struct {
 	runnerProvider     func(context.Context, *model.Server) (func(string) (string, error), string, error)
 	proxyOperations    sync.Map // serverID -> *sync.Mutex; serializes core lifecycle operations

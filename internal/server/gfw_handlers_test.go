@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"qy-xray/internal/model"
-	"qy-xray/internal/probe"
+	"qy-dash/internal/model"
+	"qy-dash/internal/probe"
 )
 
 func TestHandleServerGFWCheckAndStatus(t *testing.T) {

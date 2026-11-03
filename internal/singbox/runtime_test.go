@@ -20,8 +20,8 @@ import (
 
 	"golang.org/x/net/proxy"
 
-	"qy-xray/internal/probe"
-	"qy-xray/internal/xray"
+	"qy-dash/internal/probe"
+	"qy-dash/internal/xray"
 )
 
 // Opt-in real-core test: validates generated configurations with the release

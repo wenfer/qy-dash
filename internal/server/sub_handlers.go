@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"strings"
 
-	"qy-xray/internal/model"
-	"qy-xray/internal/subscriber"
+	"qy-dash/internal/model"
+	"qy-dash/internal/subscriber"
 )
 
 // ============================================================

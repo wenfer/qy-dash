@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 // ============================================================

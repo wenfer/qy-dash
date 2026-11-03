@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 // ============================================================

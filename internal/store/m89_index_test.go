@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 // newTestServer / modelNodeFor 是测试数据构造助手。

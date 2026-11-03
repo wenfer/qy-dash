@@ -1,6 +1,6 @@
-# QY-XRAY 版本号管理与发版规范 (Versioning Specification)
+# QY-DASH 版本号管理与发版规范 (Versioning Specification)
 
-本文档明确定义了 **QY-XRAY** 项目的语义化版本号（Semantic Versioning）管理规范与自动化流水线触发机制。所有维护者与 AI 编码助手在发版时必须严格遵守本规范。
+本文档明确定义了 **QY-DASH** 项目的语义化版本号（Semantic Versioning）管理规范与自动化流水线触发机制。所有维护者与 AI 编码助手在发版时必须严格遵守本规范。
 
 ---
 

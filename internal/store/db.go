@@ -6,24 +6,34 @@ import (
 	"os"
 	"path/filepath"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 
 	_ "modernc.org/sqlite"
 )
 
 // InitDB initializes the SQLite database at dbPath and creates required tables.
-// If dbPath is empty, it defaults to ~/.qy-xray/qy-xray.db.
+// If dbPath is empty, it defaults to ~/.qy-dash/qy-dash.db (with ~/.qy-xray/qy-xray.db backward compatibility).
 func InitDB(dbPath string) (*sql.DB, error) {
 	if dbPath == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			return nil, fmt.Errorf("无法获取用户根目录: %w", err)
 		}
-		dir := filepath.Join(home, ".qy-xray")
-		if err := os.MkdirAll(dir, 0700); err != nil {
-			return nil, fmt.Errorf("创建存储目录失败: %w", err)
+		newDir := filepath.Join(home, ".qy-dash")
+		oldDir := filepath.Join(home, ".qy-xray")
+		oldDB := filepath.Join(oldDir, "qy-xray.db")
+		newDB := filepath.Join(newDir, "qy-dash.db")
+
+		if _, err := os.Stat(newDB); err == nil {
+			dbPath = newDB
+		} else if _, err := os.Stat(oldDB); err == nil {
+			dbPath = oldDB
+		} else {
+			if err := os.MkdirAll(newDir, 0700); err != nil {
+				return nil, fmt.Errorf("创建存储目录失败: %w", err)
+			}
+			dbPath = newDB
 		}
-		dbPath = filepath.Join(dir, "qy-xray.db")
 	} else {
 		dir := filepath.Dir(dbPath)
 		if err := os.MkdirAll(dir, 0700); err != nil {

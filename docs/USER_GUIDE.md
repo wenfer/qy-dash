@@ -1,4 +1,4 @@
-# QY-XRAY 使用与运维指南 (User & Admin Guide)
+# QY-DASH 使用与运维指南 (User & Admin Guide)
 
 > **当前版本**：v2.2.24  
 > **适用平台**：Linux (x86_64 / ARM64) · Debian / Ubuntu / CentOS / Alpine Linux  
@@ -44,7 +44,7 @@
 
 ## 1. 系统架构与核心概念
 
-QY-XRAY 采用现代化 **C/S (Master / Agent) 拓扑**，彻底解耦中枢调度与底层服务器采集：
+QY-DASH 采用现代化 **C/S (Master / Agent) 拓扑**，彻底解耦中枢调度与底层服务器采集：
 
 ```
                            ┌────────────────────────┐
@@ -89,9 +89,9 @@ QY-XRAY 采用现代化 **C/S (Master / Agent) 拓扑**，彻底解耦中枢调�
 
 ```yaml
 services:
-  qy-xray:
-    image: ghcr.io/<你的GitHub用户名>/qy-xray:latest
-    container_name: qy-xray
+  qy-dash:
+    image: ghcr.io/<你的GitHub用户名>/qy-dash:latest
+    container_name: qy-dash
     restart: unless-stopped
     ports:
       - "2026:2026"
@@ -99,8 +99,8 @@ services:
       # 管理员账号与密码 (首次部署必须修改强密码)
       - WEB_USER=admin
       - WEB_PASS=MyStrongPassword_2026
-      # 数据库文件持久化位置
-      - DB_PATH=/data/qy-xray.db
+      # 数据库文件持久化位置 (自动兼容老版本 /data/qy-xray.db)
+      - DB_PATH=/data/qy-dash.db
       # 强烈建议显式设定固定密钥 (至少 16 位字符串)
       - SECRET=Your_Super_Secret_Key_32_Characters!
     volumes:
@@ -119,40 +119,40 @@ docker compose logs -f
 ### 2.2 Docker 单命令运行
 
 ```bash
-mkdir -p /opt/qy-xray/data
+mkdir -p /opt/qy-dash/data
 
 docker run -d \
-  --name qy-xray \
+  --name qy-dash \
   --restart unless-stopped \
   -p 2026:2026 \
   -e WEB_USER=admin \
   -e WEB_PASS=MyStrongPassword_2026 \
   -e SECRET=Your_Super_Secret_Key_32_Characters! \
-  -v /opt/qy-xray/data:/data \
-  ghcr.io/<你的GitHub用户名>/qy-xray:latest
+  -v /opt/qy-dash/data:/data \
+  ghcr.io/<你的GitHub用户名>/qy-dash:latest
 ```
 
 ### 2.3 裸机二进制部署
 
-下载对应架构的 `qy-core` 二进制文件后，配置 Systemd 守护：
+下载对应架构的 `qy-dash-core` 二进制文件后，配置 Systemd 守护：
 
-创建 `/etc/systemd/system/qy-core.service`：
+创建 `/etc/systemd/system/qy-dash-core.service`：
 
 ```ini
 [Unit]
-Description=QY-XRAY Server Core
+Description=QY-DASH Server Core
 After=network.target
 
 [Service]
 Type=simple
 User=root
-WorkingDirectory=/var/lib/qy-xray
+WorkingDirectory=/var/lib/qy-dash
 Environment="WEB_USER=admin"
 Environment="WEB_PASS=MyStrongPassword_2026"
 Environment="SECRET=Your_Super_Secret_Key_32_Characters!"
-Environment="DB_PATH=/var/lib/qy-xray/qy-xray.db"
+Environment="DB_PATH=/var/lib/qy-dash/qy-dash.db"
 Environment="LISTEN=:2026"
-ExecStart=/usr/local/bin/qy-core
+ExecStart=/usr/local/bin/qy-dash-core
 Restart=always
 RestartSec=3
 
@@ -163,10 +163,10 @@ WantedBy=multi-user.target
 启动服务：
 
 ```bash
-mkdir -p /var/lib/qy-xray
+mkdir -p /var/lib/qy-dash
 systemctl daemon-reload
-systemctl enable --now qy-core
-systemctl status qy-core
+systemctl enable --now qy-dash-core
+systemctl status qy-dash-core
 ```
 
 ### 2.4 关键环境变量与安全主密钥
@@ -241,7 +241,7 @@ curl -fsSL http://<服务端地址>:2026/install.sh | sh -s -- --uninstall
 
 ## 4. 节点部署与双代理内核编排
 
-QY-XRAY 支持通过 Agent 隧道直接在被控机编排并托管代理核心，支持 **Xray-core** 与 **Sing-box** 双内核并行！
+QY-DASH 支持通过 Agent 隧道直接在被控机编排并托管代理核心，支持 **Xray-core** 与 **Sing-box** 双内核并行！
 
 ### 4.1 Xray-core (VLESS-Reality)
 - **协议组合**：`VLESS + XTLS-Reality + Vision`。
@@ -297,7 +297,7 @@ QY-XRAY 支持通过 Agent 隧道直接在被控机编排并托管代理核心�
 
 ## 6. 订阅转换与节点管理
 
-QY-XRAY 内置原生声明式订阅转换与分流编排引擎。
+QY-DASH 内置原生声明式订阅转换与分流编排引擎。
 
 ### 6.1 聚合流程与架构设计
 转换引擎的工作管线如下：
@@ -372,13 +372,13 @@ QY-XRAY 内置原生声明式订阅转换与分流编排引擎。
 ### Q1: 忘记了 Web 控制台管理员密码怎么办？
 可以通过修改服务端的环境变量或启动参数直接重置密码：
 - 若使用 Docker 部署：修改 `docker-compose.yml` 中的 `WEB_PASS` 字段，随后执行 `docker compose up -d` 重新创建容器即可立即生效。
-- 若使用裸机部署：在 `/etc/systemd/system/qy-core.service` 中修改 `WEB_PASS`，执行 `systemctl daemon-reload && systemctl restart qy-core`。
+- 若使用裸机部署：在 `/etc/systemd/system/qy-dash-core.service` 中修改 `WEB_PASS`，执行 `systemctl daemon-reload && systemctl restart qy-dash-core`。
 
 ### Q2: 提示「严重安全警告：控制台仍在使用默认密码 admin123」？
 这是系统的防呆安全机制。若未显式更改 `WEB_PASS`，系统会持续在日志中发出警示。请务必修改为一个包含字母、数字和符号的强密码，防止被全网扫描猜解。
 
 ### Q3: 迁移服务器时如何保证历史数据和加密节点不丢失？
-1. 复制 SQLite 数据库文件（如 `./data/qy-xray.db`）。
+1. 复制 SQLite 数据库文件（如 `./data/qy-dash.db` 或兼容的老版本 `qy-xray.db`）。
 2. **务必同时复制同目录下的 `master.key` 文件**！`master.key` 存储了对称加密的根私钥。如果丢失该文件且启动时未配置相同的 `SECRET` 环境变量，数据库内加密存储的 VPS 凭据和节点参数将永久无法解密。
 
 ### Q4: 客户端拉取订阅提示 404 或内容为空？

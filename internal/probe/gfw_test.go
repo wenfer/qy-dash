@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 func TestGFWChecker_DualStackBlockedV4NormalV6(t *testing.T) {

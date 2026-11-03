@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 // ---- SubProfileRepo ----

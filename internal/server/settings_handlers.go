@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"qy-xray/internal/cloudflare"
-	"qy-xray/internal/model"
+	"qy-dash/internal/cloudflare"
+	"qy-dash/internal/model"
 )
 
 // GET & POST /api/v1/servers/:id/quality-test

@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 // ============================================================

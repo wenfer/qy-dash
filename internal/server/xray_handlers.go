@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"qy-xray/internal/model"
-	"qy-xray/internal/proxycore"
-	"qy-xray/internal/ssh"
-	"qy-xray/internal/xray"
+	"qy-dash/internal/model"
+	"qy-dash/internal/proxycore"
+	"qy-dash/internal/ssh"
+	"qy-dash/internal/xray"
 )
 
 // singBoxScriptRunner adapts either the persistent Agent channel or SSH into

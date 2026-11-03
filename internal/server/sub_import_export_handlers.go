@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"qy-xray/internal/model"
-	"qy-xray/internal/subscriber"
-	"qy-xray/web"
+	"qy-dash/internal/model"
+	"qy-dash/internal/subscriber"
+	"qy-dash/web"
 )
 
 // ============================================================

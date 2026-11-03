@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"qy-xray/internal/config"
-	"qy-xray/internal/model"
-	"qy-xray/internal/xray"
+	"qy-dash/internal/config"
+	"qy-dash/internal/model"
+	"qy-dash/internal/xray"
 )
 
 type DeployOptions struct {

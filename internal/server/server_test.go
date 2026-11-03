@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"qy-xray/internal/config"
-	"qy-xray/internal/model"
-	"qy-xray/internal/probe"
-	"qy-xray/internal/store"
-	"qy-xray/internal/xray"
+	"qy-dash/internal/config"
+	"qy-dash/internal/model"
+	"qy-dash/internal/probe"
+	"qy-dash/internal/store"
+	"qy-dash/internal/xray"
 )
 
 type mockConn struct {
@@ -85,8 +85,8 @@ func TestServerRESTEndpoints(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200 OK for Web UI, got %d", w.Code)
 	}
-	if !bytes.Contains(w.Body.Bytes(), []byte("QY-XRAY")) {
-		t.Fatalf("expected page to contain QY-XRAY title")
+	if !bytes.Contains(w.Body.Bytes(), []byte("QY-DASH")) {
+		t.Fatalf("expected page to contain QY-DASH title")
 	}
 
 	// 2. Test unauthenticated request -> 401

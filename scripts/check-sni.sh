@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# QY-XRAY REALITY SNI 候选域名体检脚本
+# QY-DASH REALITY SNI 候选域名体检脚本
 #
 # 用途：验证 internal/xray/config.go 中 RecommendedSNIList 的每个域名是否
 #       仍然适合作为 REALITY 伪装目标。CDN 的边缘节点策略会随时间调整，

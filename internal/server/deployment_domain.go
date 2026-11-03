@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 var nodeDomainLabel = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)

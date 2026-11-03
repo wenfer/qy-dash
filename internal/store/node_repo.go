@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 
 	"github.com/google/uuid"
 )

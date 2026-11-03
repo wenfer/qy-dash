@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 // PortChecker performs inbound TCP connectivity and remote listening diagnostics

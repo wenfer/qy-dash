@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"qy-xray/internal/config"
-	"qy-xray/internal/model"
+	"qy-dash/internal/config"
+	"qy-dash/internal/model"
 )
 
 // ============================================================

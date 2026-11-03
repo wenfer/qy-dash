@@ -15,7 +15,7 @@ import (
 	"syscall"
 	"time"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 type prevSample struct {

@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"qy-xray/internal/cloudflare"
-	"qy-xray/internal/config"
-	"qy-xray/internal/model"
-	"qy-xray/internal/store"
-	"qy-xray/internal/tui/styles"
+	"qy-dash/internal/cloudflare"
+	"qy-dash/internal/config"
+	"qy-dash/internal/model"
+	"qy-dash/internal/store"
+	"qy-dash/internal/tui/styles"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"

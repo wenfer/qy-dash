@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 // GET & PUT /api/v1/ddns

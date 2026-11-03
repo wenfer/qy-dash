@@ -7,9 +7,9 @@ import (
 	"net/http"
 	"time"
 
-	"qy-xray/internal/cleaner"
-	"qy-xray/internal/model"
-	"qy-xray/internal/ssh"
+	"qy-dash/internal/cleaner"
+	"qy-dash/internal/model"
+	"qy-dash/internal/ssh"
 )
 
 // handleServerCleanDisk handles POST /api/v1/servers/:id/clean-disk

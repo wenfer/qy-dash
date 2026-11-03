@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"qy-xray/internal/cleaner"
+	"qy-dash/internal/cleaner"
 )
 
 // DiskCleaner coordinates autonomous disk space optimization on the VPS

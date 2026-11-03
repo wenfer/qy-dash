@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 // ParseInbounds parses raw Xray JSON configuration and extracts inbound connection details

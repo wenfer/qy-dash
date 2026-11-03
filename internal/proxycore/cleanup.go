@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 // CleanupScript removes both supported cores, including installations left by a

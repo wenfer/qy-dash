@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 
 	"github.com/gorilla/websocket"
 )

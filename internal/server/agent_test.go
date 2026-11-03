@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"qy-xray/internal/config"
-	"qy-xray/internal/model"
-	"qy-xray/internal/probe"
-	"qy-xray/internal/store"
+	"qy-dash/internal/config"
+	"qy-dash/internal/model"
+	"qy-dash/internal/probe"
+	"qy-dash/internal/store"
 )
 
 func setupAgentTestServer(t *testing.T) (*Server, *store.ServerRepository) {

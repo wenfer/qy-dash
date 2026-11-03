@@ -1,4 +1,4 @@
-# QY-XRAY
+# QY-DASH
 
 <p align="center">
   <strong>Linux 节点自动化管理 · 探针监控 · 订阅分流转换系统</strong>
@@ -25,10 +25,10 @@
 
 ## 💡 系统特性
 
-QY-XRAY 是面向 Linux VPS 的轻量化节点管理与订阅转换系统，单二进制整合探针监控、双代理内核编排与多端订阅分发：
+QY-DASH 是面向 Linux VPS 的轻量化节点管理与订阅转换系统，单二进制整合探针监控、双代理内核编排与多端订阅分发：
 
 1. **轻量 C/S 架构**：
-   服务端 `qy-core` 采用纯 Go 编写，内嵌 SQLite 与 React 19 SPA 控制台，启动即用；被控端 `qy-agent` 单二进制仅数 MB（常驻内存 < 10MB），无需服务端保存 VPS root 密码，主动出站建立长连接。
+   服务端 `qy-dash-core` 采用纯 Go 编写，内嵌 SQLite 与 React 19 SPA 控制台，启动即用；被控端 `qy-dash-agent` 单二进制仅数 MB（常驻内存 < 10MB），无需服务端保存 VPS root 密码，主动出站建立长连接。
 2. **Xray-core 与 Sing-box 双内核编排**：
    同时支持 **VLESS-Reality**（免证书）、**Hysteria2**（UDP 拥塞控制）与 **TUIC**。单机支持双协议并行托管，自动规划端口与伪装 SNI。
 3. **多网络栈适配**：
@@ -50,7 +50,7 @@ QY-XRAY 是面向 Linux VPS 的轻量化节点管理与订阅转换系统，单�
                                         │ HTTP / WebSocket (/ws/metrics, /ws/tty)
                                         ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                       服务端控制中枢 (qy-core)                              │
+│                       服务端控制中枢 (qy-dash-core)                         │
 │                                                                             │
 │  ┌───────────────────────┐  ┌───────────────────────┐  ┌─────────────────┐ │
 │  │     RESTful API       │  │   实时指标广播 WebSocket│  │ 订阅转换聚合管线 │ │
@@ -66,7 +66,7 @@ QY-XRAY 是面向 Linux VPS 的轻量化节点管理与订阅转换系统，单�
                  ▼                                           ▼    ▼
      ┌───────────────────────┐                   ┌───────────────────────┐
      │  被控 VPS 节点 A      │                   │   客户端软件订阅接入  │
-     │  qy-agent 探针        │                   │   Clash / Mihomo      │
+     │  qy-dash-agent 探针   │                   │   Clash / Mihomo      │
      │  Xray / Sing-box 核心 │                   │   Sing-box / V2Ray    │
      └───────────────────────┘                   └───────────────────────┘
 ```
@@ -94,8 +94,8 @@ wget -qO- http://<服务端IP或域名>:2026/install.sh | sh -s -- \
 
 常用运维命令：
 ```bash
-systemctl status qy-agent     # 查看 Agent 状态 (Systemd)
-rc-service qy-agent status    # 查看 Agent 状态 (Alpine OpenRC)
+systemctl status qy-dash-agent     # 查看 Agent 状态 (Systemd)
+rc-service qy-dash-agent status    # 查看 Agent 状态 (Alpine OpenRC)
 curl -fsSL http://<服务端IP>:2026/install.sh | sh -s -- --uninstall # 一键卸载
 ```
 
@@ -109,9 +109,9 @@ curl -fsSL http://<服务端IP>:2026/install.sh | sh -s -- --uninstall # 一键�
 
 ```yaml
 services:
-  qy-xray:
-    image: ghcr.io/<你的GitHub用户名>/qy-xray:latest
-    container_name: qy-xray
+  qy-dash:
+    image: ghcr.io/<你的GitHub用户名>/qy-dash:latest
+    container_name: qy-dash
     restart: unless-stopped
     ports:
       - "2026:2026"
@@ -120,7 +120,7 @@ services:
       - WEB_USER=admin
       - WEB_PASS=Your_Strong_Password_2026!
       # 数据库文件持久化位置
-      - DB_PATH=/data/qy-xray.db
+      - DB_PATH=/data/qy-dash.db
       # 显式设定固定对称密钥 (建议 32 位随机字符)
       - SECRET=Your_Super_Secret_Key_32_Characters!
     volumes:
@@ -136,17 +136,17 @@ docker compose logs -f
 ### 方式 2：Docker Run 单命令部署
 
 ```bash
-mkdir -p /opt/qy-xray/data
+mkdir -p /opt/qy-dash/data
 
 docker run -d \
-  --name qy-xray \
+  --name qy-dash \
   --restart unless-stopped \
   -p 2026:2026 \
   -e WEB_USER=admin \
   -e WEB_PASS=Your_Strong_Password_2026! \
   -e SECRET=Your_Super_Secret_Key_32_Characters! \
-  -v /opt/qy-xray/data:/data \
-  ghcr.io/<你的GitHub用户名>/qy-xray:latest
+  -v /opt/qy-dash/data:/data \
+  ghcr.io/<你的GitHub用户名>/qy-dash:latest
 ```
 
 ---
@@ -191,7 +191,7 @@ docker run -d \
 | `WEB_USER` | `-user` | `admin` | Web 控制台管理员用户名 |
 | `WEB_PASS` | `-pass` | ⚠️ `admin123` | Web 控制台管理员密码（**首次部署请务必修改**） |
 | `LISTEN` | `-listen` | `:2026` | 服务监听端口与地址 |
-| `DB_PATH` | `-db` | `~/.qy-core/qy-core.db` | SQLite 数据库文件绝对路径 |
+| `DB_PATH` | `-db` | `~/.qy-dash/qy-dash.db` | SQLite 数据库文件绝对路径（自动兼容老版本 `~/.qy-xray/qy-xray.db`） |
 | `SECRET` | `-secret` | *(自动生成)* | AES-256 加密主密钥。未指定时会自动在数据库同级目录生成 `master.key`；**迁移数据库时必须同时迁移 `master.key`，否则已有加密数据不可解** |
 | `TRUSTED_PROXIES` | `-trusted-proxies` | *(空)* | 可信反向代理 CIDR 网段。仅在位于 Nginx/Cloudflare 之后且需还原真实客户端 IP 时配置 |
 
@@ -216,9 +216,9 @@ make test
 ```
 
 构建产物位于 `bin/` 目录：
-- `bin/qy-core`：控制中枢主服务（已内嵌 Web 前端静态资源）
-- `bin/qy-agent`：被控端探针轻量客户端
-- `bin/qy-tui`：终端纯键盘驱动管理客户端
+- `bin/qy-dash-core`（软链接 `bin/qy-core`）：控制中枢主服务（已内嵌 Web 前端静态资源）
+- `bin/qy-dash-agent`（软链接 `bin/qy-agent`）：被控端探针轻量客户端
+- `bin/qy-dash-tui`（软链接 `bin/qy-tui`）：终端纯键盘驱动管理客户端
 
 ---
 

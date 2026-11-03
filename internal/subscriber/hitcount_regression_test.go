@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 // ============================================================

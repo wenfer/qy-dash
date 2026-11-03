@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"qy-xray/internal/config"
-	"qy-xray/internal/probe"
-	"qy-xray/internal/store"
+	"qy-dash/internal/config"
+	"qy-dash/internal/probe"
+	"qy-dash/internal/store"
 )
 
 func TestHandleLocationShieldValidation(t *testing.T) {

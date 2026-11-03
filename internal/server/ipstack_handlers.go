@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 // IPv4 / IPv6 出口协议栈开关。

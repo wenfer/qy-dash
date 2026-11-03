@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"qy-xray/internal/model"
-	"qy-xray/internal/ssh"
+	"qy-dash/internal/model"
+	"qy-dash/internal/ssh"
 )
 
 // TargetInfo defines a test target point in Mainland China

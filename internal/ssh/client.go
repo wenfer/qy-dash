@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 
 	"golang.org/x/crypto/ssh"
 )

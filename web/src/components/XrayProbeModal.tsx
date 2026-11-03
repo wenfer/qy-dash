@@ -167,7 +167,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
 
   const handleCopyReport = () => {
     const lines = [
-      `【QY-Xray 节点连通性诊断报告】`,
+      `【QY-DASH 节点连通性诊断报告】`,
       `服务器: ${serverItem.server.name} (${serverItem.server.host})`,
       `端口: :${listenPort} (VLESS-Reality)`,
       `测试时间: ${new Date().toLocaleString()}`,

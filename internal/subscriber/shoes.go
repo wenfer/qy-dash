@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
-	"qy-xray/internal/model"
+	"qy-dash/internal/model"
 )
 
 // ============================================================

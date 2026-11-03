@@ -1,4 +1,4 @@
-module qy-xray
+module qy-dash
 
 go 1.26.0
 

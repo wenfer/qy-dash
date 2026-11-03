@@ -5,9 +5,9 @@ import (
 	"sync"
 	"time"
 
-	"qy-xray/internal/config"
-	"qy-xray/internal/model"
-	"qy-xray/internal/store"
+	"qy-dash/internal/config"
+	"qy-dash/internal/model"
+	"qy-dash/internal/store"
 )
 
 type BroadcastListener chan *model.ServerWithStats
