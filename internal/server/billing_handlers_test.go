@@ -35,6 +35,7 @@ func TestServerBillingHandlersAndAutoCalc(t *testing.T) {
 	payload := map[string]any{
 		"name":              "Test-VPS-Renamed",
 		"provider":          "搬瓦工 BandwagonHost",
+		"provider_url":      "https://bandwagonhost.com",
 		"billing_price":     49.99,
 		"billing_currency":  "USD",
 		"billing_cycle":     "annually",
@@ -59,6 +60,9 @@ func TestServerBillingHandlersAndAutoCalc(t *testing.T) {
 
 	if updated.Provider != "搬瓦工 BandwagonHost" {
 		t.Errorf("expected provider '搬瓦工 BandwagonHost', got '%s'", updated.Provider)
+	}
+	if updated.ProviderURL != "https://bandwagonhost.com" {
+		t.Errorf("expected provider_url 'https://bandwagonhost.com', got '%s'", updated.ProviderURL)
 	}
 	if updated.BillingPrice != 49.99 {
 		t.Errorf("expected billing price 49.99, got %f", updated.BillingPrice)

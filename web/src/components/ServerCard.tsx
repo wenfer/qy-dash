@@ -27,6 +27,7 @@ import {
   Clock,
   Store,
   AlertTriangle,
+  ExternalLink,
 } from 'lucide-react';
 import { formatPrice, getRenewalInfo } from '../utils/billing';
 
@@ -164,12 +165,26 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                     : 'text-slate-400 dark:text-slate-500 shrink-0'
                 }
               />
-              <span
-                className="font-medium text-slate-800 dark:text-slate-200 truncate text-xs"
-                title={`服务商: ${s.provider || '未注明'}`}
-              >
-                {s.provider || 'VPS 节点'}
-              </span>
+              {s.provider_url ? (
+                <a
+                  href={s.provider_url.startsWith('http') ? s.provider_url : `https://${s.provider_url}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="font-medium text-slate-800 dark:text-slate-200 hover:text-sky-600 dark:hover:text-sky-400 truncate text-xs inline-flex items-center gap-1 group/prov"
+                  title={`访问官网: ${s.provider_url}`}
+                >
+                  <span className="truncate">{s.provider || '官网'}</span>
+                  <ExternalLink size={10} className="shrink-0 opacity-60 group-hover/prov:opacity-100" />
+                </a>
+              ) : (
+                <span
+                  className="font-medium text-slate-800 dark:text-slate-200 truncate text-xs"
+                  title={`服务商: ${s.provider || '未注明'}`}
+                >
+                  {s.provider || 'VPS 节点'}
+                </span>
+              )}
               {priceLabel && (
                 <span className="font-mono text-2xs text-slate-500 dark:text-slate-400 font-semibold shrink-0">
                   {priceLabel}

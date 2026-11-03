@@ -22,6 +22,7 @@ import {
   Check,
   WifiOff,
   AlertTriangle,
+  ExternalLink,
 } from 'lucide-react';
 import { formatPrice, getRenewalInfo } from '../utils/billing';
 
@@ -138,12 +139,26 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     {s.provider || priceLabel || renewal.hasExpiry ? (
                       <div className="flex flex-col space-y-0.5 whitespace-nowrap">
                         <div className="flex items-center space-x-1.5 whitespace-nowrap">
-                          <span
-                            className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[110px]"
-                            title={s.provider || '未注明'}
-                          >
-                            {s.provider || 'VPS'}
-                          </span>
+                          {s.provider_url ? (
+                            <a
+                              href={s.provider_url.startsWith('http') ? s.provider_url : `https://${s.provider_url}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="font-medium text-slate-800 dark:text-slate-200 hover:text-sky-600 dark:hover:text-sky-400 truncate max-w-[110px] inline-flex items-center gap-1 group/tbl"
+                              title={`访问官网: ${s.provider_url}`}
+                            >
+                              <span className="truncate">{s.provider || '官网'}</span>
+                              <ExternalLink size={10} className="shrink-0 opacity-60 group-hover/tbl:opacity-100" />
+                            </a>
+                          ) : (
+                            <span
+                              className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[110px]"
+                              title={s.provider || '未注明'}
+                            >
+                              {s.provider || 'VPS'}
+                            </span>
+                          )}
                           {priceLabel && (
                             <span className="text-2xs text-slate-500 font-mono font-medium shrink-0 whitespace-nowrap">
                               {priceLabel}

@@ -6,7 +6,6 @@ import { formatDateTime, formatRelativeTime } from '../utils/format';
 import {
   BILLING_CYCLES,
   COMMON_CURRENCIES,
-  COMMON_PROVIDERS,
   getRenewalInfo,
 } from '../utils/billing';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
@@ -37,6 +36,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   const [natPortRange, setNatPortRange] = useState('');
   // VPS 商家与账单续费字段
   const [provider, setProvider] = useState('');
+  const [providerUrl, setProviderUrl] = useState('');
   const [billingPrice, setBillingPrice] = useState<string>('');
   const [billingCurrency, setBillingCurrency] = useState('USD');
   const [billingCycle, setBillingCycle] = useState('annually');
@@ -52,6 +52,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
       setNetworkType(initialServer.network_type);
       setNatPortRange(initialServer.nat_port_range || '');
       setProvider(initialServer.provider || '');
+      setProviderUrl(initialServer.provider_url || '');
       setBillingPrice(
         initialServer.billing_price !== undefined && initialServer.billing_price !== null
           ? String(initialServer.billing_price)
@@ -65,6 +66,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
       setNetworkType('ipv4_only');
       setNatPortRange('');
       setProvider('');
+      setProviderUrl('');
       setBillingPrice('');
       setBillingCurrency('USD');
       setBillingCycle('annually');
@@ -141,6 +143,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
         network_type: networkType,
         nat_port_range: natPortRange.trim(),
         provider: provider.trim(),
+        provider_url: providerUrl.trim(),
         billing_price: billingPrice.trim() ? parseFloat(billingPrice) : 0,
         billing_currency: billingCurrency.trim().toUpperCase(),
         billing_cycle: billingCycle,
@@ -418,24 +421,33 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 </span>
               </div>
 
-              {/* 商家 Provider */}
-              <div>
-                <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
-                  服务商 / 商家名称
-                </label>
-                <input
-                  type="text"
-                  list="vps-provider-list"
-                  placeholder="如: 搬瓦工 BandwagonHost, RackNerd, DMIT..."
-                  value={provider}
-                  onChange={(e) => setProvider(e.target.value)}
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
-                />
-                <datalist id="vps-provider-list">
-                  {COMMON_PROVIDERS.map((p) => (
-                    <option key={p} value={p} />
-                  ))}
-                </datalist>
+              {/* 商家 Provider 与 官网地址 */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                    服务商
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="如: 搬瓦工, RackNerd, DMIT..."
+                    value={provider}
+                    onChange={(e) => setProvider(e.target.value)}
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                    官网地址
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="如: https://bandwagonhost.com"
+                    value={providerUrl}
+                    onChange={(e) => setProviderUrl(e.target.value)}
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+                  />
+                </div>
               </div>
 
               {/* 价格与币种 & 账单周期 */}

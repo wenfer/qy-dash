@@ -60,6 +60,7 @@ type Server struct {
 
 	// ---- VPS 商家与账单续费 ----
 	Provider        string     `json:"provider"`                   // 商家/服务商（如 搬瓦工, RackNerd, Cloudflare 等）
+	ProviderURL     string     `json:"provider_url"`               // 商家官网/控制台地址
 	BillingPrice    float64    `json:"billing_price"`              // 续费价格
 	BillingCurrency string     `json:"billing_currency"`           // 货币代码（如 USD, CNY, EUR 等，默认 USD）
 	BillingCycle    string     `json:"billing_cycle"`              // 账单周期（monthly, quarterly, semi_annually, annually, biennially, triennially, once）

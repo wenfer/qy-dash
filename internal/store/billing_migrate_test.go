@@ -36,6 +36,7 @@ func TestBillingFieldsPersistenceAndMigration(t *testing.T) {
 		SSHUser:         "root",
 		NetworkType:     model.NetworkTypeIPv4Only,
 		Provider:        "搬瓦工 BandwagonHost",
+		ProviderURL:     "https://bandwagonhost.com",
 		BillingPrice:    49.99,
 		BillingCurrency: "USD",
 		BillingCycle:    "annually",
@@ -59,6 +60,9 @@ func TestBillingFieldsPersistenceAndMigration(t *testing.T) {
 	if fetched.Provider != "搬瓦工 BandwagonHost" {
 		t.Errorf("expected provider '搬瓦工 BandwagonHost', got '%s'", fetched.Provider)
 	}
+	if fetched.ProviderURL != "https://bandwagonhost.com" {
+		t.Errorf("expected provider_url 'https://bandwagonhost.com', got '%s'", fetched.ProviderURL)
+	}
 	if fetched.BillingPrice != 49.99 {
 		t.Errorf("expected billing price 49.99, got %f", fetched.BillingPrice)
 	}
@@ -80,6 +84,7 @@ func TestBillingFieldsPersistenceAndMigration(t *testing.T) {
 	fetched.BillingPrice = 59.99
 	fetched.ExpiresAt = &newExp
 	fetched.Provider = "RackNerd"
+	fetched.ProviderURL = "https://racknerd.com"
 
 	if err := repo.Update(fetched); err != nil {
 		t.Fatalf("failed to update server: %v", err)
@@ -89,7 +94,7 @@ func TestBillingFieldsPersistenceAndMigration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to get updated server: %v", err)
 	}
-	if updated.Provider != "RackNerd" || updated.BillingPrice != 59.99 || !updated.ExpiresAt.Equal(newExp) {
+	if updated.Provider != "RackNerd" || updated.ProviderURL != "https://racknerd.com" || updated.BillingPrice != 59.99 || !updated.ExpiresAt.Equal(newExp) {
 		t.Errorf("update verification failed: %+v", updated)
 	}
 }

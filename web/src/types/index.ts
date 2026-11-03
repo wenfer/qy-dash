@@ -21,6 +21,7 @@ export interface Server {
   geo_resolved_ip?: string;
   // VPS 商家与账单续费
   provider?: string;            // 商家/服务商 (如 搬瓦工, RackNerd 等)
+  provider_url?: string;        // 商家官网/控制台地址
   billing_price?: number;       // 续费价格
   billing_currency?: string;    // 货币代码 (USD, CNY, EUR 等，默认 USD)
   billing_cycle?: string;       // 账单周期 (monthly, quarterly, semi_annually, annually 等)

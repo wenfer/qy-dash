@@ -210,6 +210,7 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 			NetworkType     model.NetworkType `json:"network_type"`
 			NATPortRange    string            `json:"nat_port_range"`
 			Provider        string            `json:"provider"`
+			ProviderURL     string            `json:"provider_url"`
 			BillingPrice    float64           `json:"billing_price"`
 			BillingCurrency string            `json:"billing_currency"`
 			BillingCycle    string            `json:"billing_cycle"`
@@ -261,6 +262,7 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 
 		// 商家与账单字段
 		srv.Provider = strings.TrimSpace(req.Provider)
+		srv.ProviderURL = strings.TrimSpace(req.ProviderURL)
 		srv.BillingPrice = req.BillingPrice
 		if strings.TrimSpace(req.BillingCurrency) != "" {
 			srv.BillingCurrency = strings.ToUpper(strings.TrimSpace(req.BillingCurrency))

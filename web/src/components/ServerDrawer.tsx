@@ -24,6 +24,7 @@ import {
   GitFork,
   Store,
   Calendar,
+  ExternalLink,
 } from 'lucide-react';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch, getServerIPs } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
@@ -291,7 +292,20 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 <div className="py-2 sm:pr-3">
                   <div className="text-2xs text-slate-500 dark:text-slate-400">服务商 / 商家</div>
                   <div className="font-medium text-slate-900 dark:text-slate-100 mt-0.5 truncate" title={s.provider}>
-                    {s.provider || '未注明'}
+                    {s.provider_url ? (
+                      <a
+                        href={s.provider_url.startsWith('http') ? s.provider_url : `https://${s.provider_url}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center gap-1"
+                        title={`访问官网: ${s.provider_url}`}
+                      >
+                        <span className="truncate">{s.provider || '访问官网'}</span>
+                        <ExternalLink size={11} className="shrink-0" />
+                      </a>
+                    ) : (
+                      s.provider || '未注明'
+                    )}
                   </div>
                 </div>
 

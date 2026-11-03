@@ -28,7 +28,7 @@ const serverSelectColumns = `id, name, host, ssh_port, auth_type, ssh_user,
 	ssh_credential_encrypted, network_type, nat_port_range,
 	detected_ipv4, detected_ipv6,
 	country_code, country_name, geo_resolved_at, geo_resolved_ip,
-	provider, billing_price, billing_currency, billing_cycle, billing_start_at, expires_at,
+	provider, provider_url, billing_price, billing_currency, billing_cycle, billing_start_at, expires_at,
 	gfw_status_v4, gfw_status_v6, gfw_checked_at,
 	status, ping_latency_ms, created_at, updated_at`
 
@@ -40,7 +40,7 @@ func scanServer(rows interface{ Scan(...any) error }) (*model.Server, error) {
 	var natPortRange, detIPv4, detIPv6 sql.NullString
 	var countryCode, countryName, geoResolvedIP sql.NullString
 	var geoResolvedAt sql.NullTime
-	var provider, billingCurrency, billingCycle sql.NullString
+	var provider, providerURL, billingCurrency, billingCycle sql.NullString
 	var billingPrice sql.NullFloat64
 	var billingStartAt, expiresAt sql.NullTime
 	var gfwStatusV4, gfwStatusV6 sql.NullString
@@ -50,7 +50,7 @@ func scanServer(rows interface{ Scan(...any) error }) (*model.Server, error) {
 		&s.SSHCredentialEncrypted, &netType, &natPortRange,
 		&detIPv4, &detIPv6,
 		&countryCode, &countryName, &geoResolvedAt, &geoResolvedIP,
-		&provider, &billingPrice, &billingCurrency, &billingCycle, &billingStartAt, &expiresAt,
+		&provider, &providerURL, &billingPrice, &billingCurrency, &billingCycle, &billingStartAt, &expiresAt,
 		&gfwStatusV4, &gfwStatusV6, &gfwCheckedAt,
 		&status, &s.PingLatencyMs, &s.CreatedAt, &s.UpdatedAt,
 	); err != nil {
@@ -84,6 +84,9 @@ func scanServer(rows interface{ Scan(...any) error }) (*model.Server, error) {
 	}
 	if provider.Valid {
 		s.Provider = provider.String
+	}
+	if providerURL.Valid {
+		s.ProviderURL = providerURL.String
 	}
 	if billingPrice.Valid {
 		s.BillingPrice = billingPrice.Float64
@@ -149,17 +152,17 @@ func (r *ServerRepository) Create(s *model.Server) error {
 		ssh_credential_encrypted, network_type, nat_port_range,
 		detected_ipv4, detected_ipv6,
 		country_code, country_name, geo_resolved_at, geo_resolved_ip,
-		provider, billing_price, billing_currency, billing_cycle, billing_start_at, expires_at,
+		provider, provider_url, billing_price, billing_currency, billing_cycle, billing_start_at, expires_at,
 		gfw_status_v4, gfw_status_v6, gfw_checked_at,
 		status, ping_latency_ms, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err := r.db.Exec(query,
 		s.ID, s.Name, s.Host, s.SSHPort, string(s.AuthType), s.SSHUser,
 		s.SSHCredentialEncrypted, string(s.NetworkType), s.NATPortRange,
 		s.DetectedIPv4, s.DetectedIPv6,
 		nullStr(s.CountryCode), nullStr(s.CountryName), nullTime(s.GeoResolvedAt), nullStr(s.GeoResolvedIP),
-		s.Provider, s.BillingPrice, s.BillingCurrency, s.BillingCycle, nullTime(s.BillingStartAt), nullTime(s.ExpiresAt),
+		s.Provider, s.ProviderURL, s.BillingPrice, s.BillingCurrency, s.BillingCycle, nullTime(s.BillingStartAt), nullTime(s.ExpiresAt),
 		string(s.GFWStatusV4), string(s.GFWStatusV6), nullTime(s.GFWCheckedAt),
 		string(s.Status), s.PingLatencyMs, s.CreatedAt, s.UpdatedAt,
 	)
@@ -216,7 +219,7 @@ func (r *ServerRepository) Update(s *model.Server) error {
 		name = ?, host = ?, ssh_port = ?, auth_type = ?, ssh_user = ?,
 		ssh_credential_encrypted = ?, network_type = ?, nat_port_range = ?,
 		detected_ipv4 = ?, detected_ipv6 = ?,
-		provider = ?, billing_price = ?, billing_currency = ?, billing_cycle = ?,
+		provider = ?, provider_url = ?, billing_price = ?, billing_currency = ?, billing_cycle = ?,
 		billing_start_at = ?, expires_at = ?,
 		status = ?, ping_latency_ms = ?, updated_at = ?
 	WHERE id = ?
@@ -225,7 +228,7 @@ func (r *ServerRepository) Update(s *model.Server) error {
 		s.Name, s.Host, s.SSHPort, string(s.AuthType), s.SSHUser,
 		s.SSHCredentialEncrypted, string(s.NetworkType), s.NATPortRange,
 		s.DetectedIPv4, s.DetectedIPv6,
-		s.Provider, s.BillingPrice, s.BillingCurrency, s.BillingCycle,
+		s.Provider, s.ProviderURL, s.BillingPrice, s.BillingCurrency, s.BillingCycle,
 		nullTime(s.BillingStartAt), nullTime(s.ExpiresAt),
 		string(s.Status), s.PingLatencyMs, s.UpdatedAt,
 		s.ID,

@@ -80,6 +80,7 @@ func migrateSchema(db *sql.DB) error {
 		detected_ipv4 TEXT,
 		detected_ipv6 TEXT,
 		provider TEXT DEFAULT '',
+		provider_url TEXT DEFAULT '',
 		billing_price REAL DEFAULT 0,
 		billing_currency TEXT DEFAULT 'USD',
 		billing_cycle TEXT DEFAULT '',
@@ -395,6 +396,7 @@ func migrateGeoSchema(db *sql.DB) error {
 
 var billingColumns = []struct{ name, ddl string }{
 	{"provider", "ALTER TABLE servers ADD COLUMN provider TEXT DEFAULT ''"},
+	{"provider_url", "ALTER TABLE servers ADD COLUMN provider_url TEXT DEFAULT ''"},
 	{"billing_price", "ALTER TABLE servers ADD COLUMN billing_price REAL DEFAULT 0"},
 	{"billing_currency", "ALTER TABLE servers ADD COLUMN billing_currency TEXT DEFAULT 'USD'"},
 	{"billing_cycle", "ALTER TABLE servers ADD COLUMN billing_cycle TEXT DEFAULT ''"},
