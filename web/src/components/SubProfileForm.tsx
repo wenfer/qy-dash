@@ -38,9 +38,10 @@ import { SubProfileUrlTestPickerModal } from './sub/SubProfileUrlTestPickerModal
 
 interface SubProfileFormProps {
   profile: SubProfile | null;
-  onClose: () => void;
+  onClose?: () => void;
   onSaved: (closeModal?: boolean) => void;
   servers?: ServerWithStats[];
+  isEmbedded?: boolean;
 }
 
 type SectionTab = 'groups' | 'rules' | 'providers';
@@ -107,14 +108,15 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   onClose,
   onSaved,
   servers,
+  isEmbedded = false,
 }) => {
   const isEdit = !!profile;
   const nameInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState<SectionTab>('groups');
   const [groupSearchQuery, setGroupSearchQuery] = useState('');
 
-  const [name, setName] = useState(profile?.name || '');
-  const [description, setDescription] = useState(profile?.description || '');
+  const [name, setName] = useState(profile?.name || (isEmbedded ? '全局分流规则' : ''));
+  const [description, setDescription] = useState(profile?.description || (isEmbedded ? '全局策略组与路由规则配置' : ''));
   const [groups, setGroups] = useState<ProxyGroupDef[]>(() => {
     const raw = profile?.groups?.length ? profile.groups : defaultGroups();
     return raw.map((g) => ({
@@ -242,6 +244,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   const [error, setError] = useState('');
   const [warnings, setWarnings] = useState<string[]>([]);
   const [savedWithWarnings, setSavedWithWarnings] = useState(false);
+  const [successToast, setSuccessToast] = useState(false);
 
   // 报错提示 2 秒自动消失
   useEffect(() => {
@@ -762,6 +765,10 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       } else {
         onSaved(true);
       }
+      if (isEmbedded) {
+        setSuccessToast(true);
+        setTimeout(() => setSuccessToast(false), 2500);
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : '保存失败';
       setError(msg);
@@ -770,45 +777,49 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     }
   };
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose || (() => {}));
 
-  return (
-    <div
-      className="fixed inset-0 z-[60] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
-      {...backdropProps}
-    >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-4xl w-full h-[90vh] max-h-[90vh] flex flex-col overflow-hidden shadow-lg">
-        {/* 顶部标题与基础信息 */}
-        <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center space-x-3 min-w-0 flex-1">
-            <Layers size={18} className="text-sky-500 dark:text-sky-400 shrink-0" />
-            <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
-              <input
-                ref={nameInputRef}
-                id="sub-profile-name-input"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="方案名称（例如：全功能分流方案）*"
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-sky-500 w-56 sm:w-64"
-              />
-              <input
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="方案备注（可选）"
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-sky-500 flex-1 min-w-[140px]"
-              />
-            </div>
+  const formCard = (
+    <div className={isEmbedded ? "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg w-full h-[780px] max-h-[85vh] flex flex-col overflow-hidden shadow-xs relative" : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-4xl w-full h-[90vh] max-h-[90vh] flex flex-col overflow-hidden shadow-lg relative"}>
+      {/* 顶部标题与基础信息 */}
+      <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center space-x-3 min-w-0 flex-1">
+          <Layers size={18} className="text-sky-500 dark:text-sky-400 shrink-0" />
+          <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+            <input
+              ref={nameInputRef}
+              id="sub-profile-name-input"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="方案名称（例如：全功能分流方案）*"
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-sky-500 w-56 sm:w-64"
+            />
+            <input
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="方案备注（可选）"
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-sky-500 flex-1 min-w-[140px]"
+            />
+            {isEmbedded && (
+              <span className="text-2xs font-semibold px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/80 shrink-0">
+                系统全局生效
+              </span>
+            )}
           </div>
+        </div>
 
+        {!isEmbedded && onClose && (
           <div className="flex items-center space-x-2">
             <button
+              type="button"
               onClick={() => onClose()}
               className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
             >
               <X size={18} />
             </button>
           </div>
-        </div>
+        )}
+      </div>
 
         {/* 自建节点概览横幅与一键助手（紧凑单行，自适应展开，不挤占主版面） */}
         <div className="px-5 py-2 bg-slate-50/90 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 shrink-0 space-y-2">
@@ -1081,31 +1092,44 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
         {/* 底部按钮栏 */}
         <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/90 shrink-0">
-          <button
-            onClick={onClose}
-            className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer"
-          >
-            {savedWithWarnings ? '关闭' : '取消'}
-          </button>
+          <div>
+            {successToast && (
+              <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center space-x-1">
+                <span>✓ 全局分流规则已保存并即刻生效</span>
+              </span>
+            )}
+            {!isEmbedded && onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer"
+              >
+                {savedWithWarnings ? '关闭' : '取消'}
+              </button>
+            )}
+          </div>
           <div className="flex items-center space-x-2">
             <button
+              type="button"
               onClick={handleValidate}
               disabled={validating || saving}
               className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer"
             >
               {validating ? <Loader2 size={12} className="animate-spin text-sky-500" /> : null}
-              <span>校验方案</span>
+              <span>校验规则</span>
             </button>
             <button
+              type="button"
               onClick={handleSubmit}
               disabled={saving || validating}
               className="px-4 py-1.5 rounded-md text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer"
             >
               {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
-              <span>{saving ? '保存中...' : '保存方案'}</span>
+              <span>{saving ? '保存中...' : isEmbedded ? '保存全局分流规则' : '保存方案'}</span>
             </button>
-            {savedWithWarnings && (
+            {!isEmbedded && onClose && savedWithWarnings && (
               <button
+                type="button"
                 onClick={onClose}
                 className="px-4 py-1.5 rounded-md text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 transition cursor-pointer"
               >
@@ -1127,6 +1151,18 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           }}
         />
       </div>
+  );
+
+  if (isEmbedded) {
+    return formCard;
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
+      {...backdropProps}
+    >
+      {formCard}
     </div>
   );
 };

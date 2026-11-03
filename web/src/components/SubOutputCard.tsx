@@ -161,14 +161,12 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
               )}
             </span>
             <span className="tabular-nums">
-              规则 <span className="text-slate-900 dark:text-slate-200 font-semibold">{output.rule_ids?.length ?? 0}</span> 条
+              规则 <span className="text-slate-900 dark:text-slate-200 font-semibold">全局生效</span>
             </span>
             <span className="tabular-nums">
               分流{' '}
               <span className="text-slate-900 dark:text-slate-200 font-semibold">
-                {output.profile_id
-                  ? profiles?.find((p) => p.id === output.profile_id)?.name || '已删除'
-                  : '内置默认'}
+                {profiles && profiles.length > 0 ? profiles[0].name : '全局生效'}
               </span>
             </span>
             <span className="tabular-nums">

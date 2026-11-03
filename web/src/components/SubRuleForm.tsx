@@ -16,8 +16,9 @@ import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
 interface SubRuleFormProps {
   rule?: ConversionRule | null;
-  onClose: () => void;
+  onClose?: () => void;
   onSaved: () => void;
+  isEmbedded?: boolean;
 }
 
 const PROTOCOL_OPTIONS = [
@@ -47,10 +48,10 @@ const SORT_OPTIONS = [
 
 const TEMPLATE_TAGS = ['{name}', '{protocol}', '{region}', '{source}', '{index}', '{host}', '{port}'];
 
-export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved }) => {
+export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved, isEmbedded = false }) => {
   const isEdit = !!rule;
-  const [name, setName] = useState(rule?.name || '');
-  const [description, setDescription] = useState(rule?.description || '');
+  const [name, setName] = useState(rule?.name || (isEmbedded ? '全局节点转换规则' : ''));
+  const [description, setDescription] = useState(rule?.description || (isEmbedded ? '全局节点清洗、去重、重命名与排序规则' : ''));
   const [excludeKeywords, setExcludeKeywords] = useState(rule?.exclude_keywords || '');
   const [protocols, setProtocols] = useState<string[]>(
     (rule?.protocols || '').split(',').map((p) => p.trim()).filter(Boolean)
@@ -64,7 +65,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
   const [sortBy, setSortBy] = useState<ConversionRule['sort_by']>(rule?.sort_by || 'region');
   const [maxNodes, setMaxNodes] = useState(rule?.max_nodes ?? 0);
   const [sortOrder, setSortOrder] = useState(rule?.sort_order ?? 0);
-  const [embedLocalNodes, setEmbedLocalNodes] = useState(rule?.embed_local_nodes ?? false);
+  const [embedLocalNodes, setEmbedLocalNodes] = useState(rule?.embed_local_nodes ?? true);
 
   // 折叠状态控制
   const [showAdvanced, setShowAdvanced] = useState(maxNodes > 0 || sortOrder > 0);
@@ -72,6 +73,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [successToast, setSuccessToast] = useState(false);
 
   const toggleProtocol = (proto: string) => {
     setProtocols((prev) =>
@@ -115,6 +117,10 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
         await createSubRule(payload);
       }
       onSaved();
+      if (isEmbedded) {
+        setSuccessToast(true);
+        setTimeout(() => setSuccessToast(false), 2500);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : '保存失败');
     } finally {
@@ -122,28 +128,38 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
     }
   };
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose || (() => {}));
 
-  return (
-    <div
-      className="fixed inset-0 z-[60] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
-      {...backdropProps}
-    >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-lg">
-        {/* 标题栏 */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90">
-          <div>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-              {isEdit ? '编辑转换规则' : '新增转换规则'}
+  const formCard = (
+    <div className={isEmbedded ? "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg w-full flex flex-col overflow-hidden shadow-xs" : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-lg"}>
+      {/* 标题栏 */}
+      <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90">
+        <div>
+          <div className="flex items-center space-x-2">
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              {isEmbedded ? '全局节点转换规则' : isEdit ? '编辑转换规则' : '新增转换规则'}
             </h3>
+            {isEmbedded && (
+              <span className="text-2xs font-semibold px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/80">
+                系统全局生效
+              </span>
+            )}
           </div>
+          {isEmbedded && (
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              自动应用于所有输出订阅（节点清洗、去重、重命名与排序，并默认并入自建节点），无需逐个输出订阅繁琐配置。
+            </p>
+          )}
+        </div>
+        {!isEmbedded && onClose && (
           <button
             onClick={onClose}
             className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <X size={18} />
           </button>
-        </div>
+        )}
+      </div>
 
         {/* 表单内容区 */}
         <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1 text-xs">
@@ -439,22 +455,47 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
 
         {/* 底部按钮栏 */}
         <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/90">
-          <button
-            onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
-          >
-            取消
-          </button>
-          <button
-            onClick={handleSubmit}
-            disabled={saving}
-            className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-500 hover:bg-sky-600 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-          >
-            {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
-            <span>{saving ? '保存中...' : '保存'}</span>
-          </button>
+          <div>
+            {successToast && (
+              <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center space-x-1">
+                <span>✓ 全局转换规则已保存并即刻生效</span>
+              </span>
+            )}
+          </div>
+          <div className="flex items-center space-x-2">
+            {!isEmbedded && onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
+              >
+                取消
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={saving}
+              className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+            >
+              {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
+              <span>{saving ? '保存中...' : isEmbedded ? '保存全局转换规则' : '保存'}</span>
+            </button>
+          </div>
         </div>
       </div>
+  );
+
+  if (isEmbedded) {
+    return formCard;
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
+      {...backdropProps}
+    >
+      {formCard}
     </div>
   );
 };

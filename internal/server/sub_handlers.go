@@ -461,7 +461,21 @@ func (s *Server) createSubOutput(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := s.validateOutputReferences(req.SourceIDs, req.RuleIDs, req.ProfileID); err != nil {
+
+	profileID := strings.TrimSpace(req.ProfileID)
+	if profileID == "" && s.subProfileRepo != nil {
+		if profiles, _ := s.subProfileRepo.List(); len(profiles) > 0 {
+			profileID = profiles[0].ID
+		}
+	}
+	ruleIDs := req.RuleIDs
+	if len(ruleIDs) == 0 && s.subRuleRepo != nil {
+		if rules, _ := s.subRuleRepo.List(); len(rules) > 0 {
+			ruleIDs = []string{rules[0].ID}
+		}
+	}
+
+	if err := s.validateOutputReferences(req.SourceIDs, ruleIDs, profileID); err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -477,8 +491,8 @@ func (s *Server) createSubOutput(w http.ResponseWriter, r *http.Request) {
 		Token:       token,
 		Format:      format,
 		SourceIDs:   req.SourceIDs,
-		RuleIDs:     req.RuleIDs,
-		ProfileID:   strings.TrimSpace(req.ProfileID),
+		RuleIDs:     ruleIDs,
+		ProfileID:   profileID,
 		StripPrefix: strings.TrimSpace(req.StripPrefix),
 		StripEmoji:  req.StripEmoji,
 		CacheTTLSec: normalizeSubCacheTTL(req.CacheTTLSec),

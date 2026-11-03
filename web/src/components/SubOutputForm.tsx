@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertCircle, Check, Loader2, X, Zap } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, Loader2, X, Zap } from 'lucide-react';
 import { createSubOutput, updateSubOutput } from '../utils/api';
 import { FORMAT_OPTIONS } from '../constants/subPresets';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
@@ -36,8 +36,8 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
     output?.format || 'clash_meta'
   );
   const [sourceIds, setSourceIds] = useState<string[]>(output?.source_ids || []);
-  const [ruleIds, setRuleIds] = useState<string[]>(output?.rule_ids || []);
-  const [profileId, setProfileId] = useState(output?.profile_id || '');
+  const ruleIds = output?.rule_ids || [];
+  const profileId = output?.profile_id || '';
   const [stripPrefix, setStripPrefix] = useState(output?.strip_prefix || '');
   const [stripEmoji, setStripEmoji] = useState(output?.strip_emoji ?? false);
   const [cacheTtl, setCacheTtl] = useState(output?.cache_ttl_sec ?? 300);
@@ -52,15 +52,11 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
   }, [servers]);
 
   const hasEmbedRule = useMemo(() => {
-    return rules.some((r) => ruleIds.includes(r.id) && r.embed_local_nodes);
-  }, [rules, ruleIds]);
+    return rules.length > 0 ? rules[0].embed_local_nodes : true;
+  }, [rules]);
 
   const toggleSource = (id: string) => {
     setSourceIds((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]));
-  };
-
-  const toggleRule = (id: string) => {
-    setRuleIds((prev) => (prev.includes(id) ? prev.filter((r) => r !== id) : [...prev, id]));
   };
 
   const handleSubmit = async () => {
@@ -75,8 +71,8 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
         name: name.trim(),
         format,
         source_ids: sourceIds,
-        rule_ids: ruleIds,
-        profile_id: profileId,
+        rule_ids: ruleIds.length > 0 ? ruleIds : (rules.length > 0 ? [rules[0].id] : []),
+        profile_id: profileId || (profiles.length > 0 ? profiles[0].id : ''),
         strip_prefix: stripPrefix.trim(),
         strip_emoji: stripEmoji,
         cache_ttl_sec: cacheTtl,
@@ -208,90 +204,15 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
             )}
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              转换规则
-              <span className="text-slate-500 dark:text-slate-400 font-normal ml-1">可多选，按执行顺序串行生效</span>
-            </label>
-            {rules.length === 0 ? (
-              <p className="text-xs text-amber-600 dark:text-amber-400">
-                还没有转换规则。不挂规则时仅做合并与前缀剔除，也不会并入自建节点。
-              </p>
-            ) : (
-              <div className="space-y-1.5 max-h-40 overflow-y-auto bg-slate-50/60 dark:bg-slate-950/40 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800/80">
-                {rules.map((r) => (
-                  <label
-                    key={r.id}
-                    className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer hover:text-slate-900 dark:hover:text-slate-100"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={ruleIds.includes(r.id)}
-                      onChange={() => toggleRule(r.id)}
-                      className="accent-sky-500 w-3.5 h-3.5 cursor-pointer rounded-sm"
-                    />
-                    <span className="truncate">{r.name}</span>
-                    <span className="text-2xs text-slate-500 dark:text-slate-400 shrink-0">顺序 {r.sort_order}</span>
-                    {r.embed_local_nodes && (
-                      <span className="text-2xs text-sky-600 dark:text-sky-400 font-medium shrink-0">含自建</span>
-                    )}
-                  </label>
-                ))}
-              </div>
-            )}
-            <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
-              规则按各自「执行顺序」升序串联：过滤 → 去重 → 重命名 → 排序 → 截断
-            </p>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              分流规则
-              <span className="text-slate-500 dark:text-slate-400 font-normal ml-1">决定策略组与路由规则怎么生成</span>
-            </label>
-            <div className="space-y-1.5 bg-slate-50/60 dark:bg-slate-950/40 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800/80">
-              <label className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer hover:text-slate-900 dark:hover:text-slate-100">
-                <input
-                  type="radio"
-                  name="profile"
-                  checked={profileId === ''}
-                  onChange={() => setProfileId('')}
-                  className="accent-sky-500 w-3.5 h-3.5 mt-0.5 cursor-pointer"
-                />
-                <span>
-                  内置默认规则
-                  <span className="block text-2xs text-slate-500 dark:text-slate-400">
-                    一个手动主组 + 一个自动测速组 + 一条 MATCH 兜底
-                  </span>
-                </span>
-              </label>
-              {profiles.map((p) => (
-                <label
-                  key={p.id}
-                  className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer hover:text-slate-900 dark:hover:text-slate-100"
-                >
-                  <input
-                    type="radio"
-                    name="profile"
-                    checked={profileId === p.id}
-                    onChange={() => setProfileId(p.id)}
-                    className="accent-sky-500 w-3.5 h-3.5 mt-0.5 cursor-pointer"
-                  />
-                  <span className="min-w-0">
-                    <span className="truncate block font-medium">{p.name}</span>
-                    <span className="block text-2xs text-slate-500 dark:text-slate-400">
-                      {p.groups?.length || 0} 组 · {p.rules?.length || 0} 规则
-                      {p.rule_providers?.length ? ` · ${p.rule_providers.length} 规则集` : ''}
-                    </span>
-                  </span>
-                </label>
-              ))}
+          {/* 全局转换规则与分流规则统一自动生效说明 */}
+          <div className="p-3.5 rounded-lg border border-sky-200 dark:border-sky-800/80 bg-sky-50/70 dark:bg-sky-950/40 space-y-1.5 text-xs">
+            <div className="flex items-center space-x-2 font-semibold text-sky-900 dark:text-sky-200">
+              <CheckCircle2 size={15} className="text-sky-600 dark:text-sky-400 shrink-0" />
+              <span>已自动绑定全局转换规则与全局分流规则</span>
             </div>
-            {profiles.length === 0 && (
-              <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
-                可在「分流规则」页签自定义策略组与路由分流
-              </p>
-            )}
+            <p className="text-2xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              本订阅将全自动应用系统唯一的「节点转换规则」（节点清洗、过滤、去重、重命名与自建并入）以及「分流规则」（策略组与路由表），无需繁琐多选与关联配置。
+            </p>
           </div>
 
           <div>

@@ -2,8 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowDownUp,
-  Check,
-  Download,
   Filter,
   Layers,
   Loader2,
@@ -12,11 +10,8 @@ import {
   RefreshCw,
   Server,
   Share2,
-  Trash2,
 } from 'lucide-react';
 import {
-  deleteSubProfile,
-  deleteSubRule,
   getSubOutputs,
   getSubProfiles,
   getSubRules,
@@ -78,16 +73,8 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
   const [sourceFormOpen, setSourceFormOpen] = useState(false);
   const [editingSource, setEditingSource] = useState<SubscriptionSource | null>(null);
 
-  const [ruleFormOpen, setRuleFormOpen] = useState(false);
-  const [editingRule, setEditingRule] = useState<ConversionRule | null>(null);
-  const [deletingRuleId, setDeletingRuleId] = useState<string | null>(null);
-
   const [outputFormOpen, setOutputFormOpen] = useState(false);
   const [editingOutput, setEditingOutput] = useState<SubscriptionOutput | null>(null);
-
-  const [profileFormOpen, setProfileFormOpen] = useState(false);
-  const [editingProfile, setEditingProfile] = useState<SubProfile | null>(null);
-  const [deletingProfileId, setDeletingProfileId] = useState<string | null>(null);
 
   const [previewState, setPreviewState] = useState<{
     title: string;
@@ -98,7 +85,6 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
 
   const [importExportOpen, setImportExportOpen] = useState(false);
   const [importExportTab, setImportExportTab] = useState<'import' | 'export'>('import');
-  const [exportedId, setExportedId] = useState<string | null>(null);
 
   const handleTabSwitch = (tab: SubTab) => {
     setActiveTab(tab);
@@ -115,34 +101,6 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
   const handleViewSourceNodes = (sourceId: string) => {
     setSelectedSourceFilter(sourceId);
     handleTabSwitch('nodes');
-  };
-
-  const handleExportSingleRule = async (rule: ConversionRule) => {
-    try {
-      const cleanRule = { ...rule };
-      delete (cleanRule as any).id;
-      delete (cleanRule as any).created_at;
-      delete (cleanRule as any).updated_at;
-      await navigator.clipboard.writeText(JSON.stringify(cleanRule, null, 2));
-      setExportedId(rule.id);
-      setTimeout(() => setExportedId(null), 2000);
-    } catch {
-      // fallback
-    }
-  };
-
-  const handleExportSingleProfile = async (profile: SubProfile) => {
-    try {
-      const cleanProf = { ...profile };
-      delete (cleanProf as any).id;
-      delete (cleanProf as any).created_at;
-      delete (cleanProf as any).updated_at;
-      await navigator.clipboard.writeText(JSON.stringify(cleanProf, null, 2));
-      setExportedId(profile.id);
-      setTimeout(() => setExportedId(null), 2000);
-    } catch {
-      // fallback
-    }
   };
 
   const loadData = useCallback(async () => {
@@ -169,20 +127,6 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
   useEffect(() => {
     loadData();
   }, [loadData]);
-
-  const handleRuleDelete = async (rule: ConversionRule) => {
-    if (!window.confirm(`确定删除规则「${rule.name}」？此操作不可逆。`)) return;
-    setDeletingRuleId(rule.id);
-    setError('');
-    try {
-      await deleteSubRule(rule.id);
-      await loadData();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : '删除规则失败');
-    } finally {
-      setDeletingRuleId(null);
-    }
-  };
 
   const handleSourcePreview = async (source: SubscriptionSource) => {
     setPreviewState({ title: `预览订阅源 · ${source.name}`, loading: true, source: null });
@@ -286,32 +230,6 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
               </button>
             )}
 
-            {activeTab === 'rules' && (
-              <button
-                onClick={() => {
-                  setEditingRule(null);
-                  setRuleFormOpen(true);
-                }}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-              >
-                <Plus size={13} />
-                <span>新增转换规则</span>
-              </button>
-            )}
-
-            {activeTab === 'profiles' && (
-              <button
-                onClick={() => {
-                  setEditingProfile(null);
-                  setProfileFormOpen(true);
-                }}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-              >
-                <Plus size={13} />
-                <span>新建分流规则</span>
-              </button>
-            )}
-
             {activeTab === 'outputs' && (
               <button
                 onClick={() => {
@@ -384,13 +302,13 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             <Filter size={13} />
             <span>转换规则</span>
             <span
-              className={`px-1.5 py-0.2 rounded-full text-2xs tabular-nums font-normal ${
+              className={`px-1.5 py-0.2 rounded-full text-2xs font-normal ${
                 activeTab === 'rules'
                   ? 'bg-sky-200/60 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
               }`}
             >
-              {rules.length}
+              全局
             </span>
           </button>
 
@@ -405,13 +323,13 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             <Layers size={13} />
             <span>分流规则</span>
             <span
-              className={`px-1.5 py-0.2 rounded-full text-2xs tabular-nums font-normal ${
+              className={`px-1.5 py-0.2 rounded-full text-2xs font-normal ${
                 activeTab === 'profiles'
                   ? 'bg-sky-200/60 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
               }`}
             >
-              {profiles.length}
+              全局
             </span>
           </button>
 
@@ -505,249 +423,25 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
               </div>
             )}
 
-            {/* 3. 转换规则列表 */}
+            {/* 3. 全局转换规则 */}
             {activeTab === 'rules' && (
-              <div className="space-y-3">
-                {rules.length === 0 && !loading && (
-                  <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg space-y-3">
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
-                      还没有转换规则。不配置规则时只做合并与前缀剔除。
-                    </p>
-                    <button
-                      onClick={() => {
-                        setEditingRule(null);
-                        setRuleFormOpen(true);
-                      }}
-                      className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
-                    >
-                      <Plus size={13} />
-                      <span>新建转换规则</span>
-                    </button>
-                  </div>
-                )}
-                {rules.map((rule) => (
-                  <div
-                    key={rule.id}
-                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex items-start justify-between gap-3 shadow-xs"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                          {rule.name}
-                        </span>
-                        <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
-                          {rule.dedup_by}
-                        </span>
-                        <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium shrink-0">
-                          顺序 {rule.sort_order}
-                        </span>
-                        {rule.embed_local_nodes && (
-                          <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
-                            含自建
-                          </span>
-                        )}
-                        {rule.filter_emoji && (
-                          <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium shrink-0">
-                            过滤Emoji
-                          </span>
-                        )}
-                      </div>
-                      {rule.description && (
-                        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">{rule.description}</p>
-                      )}
-                      <div className="flex flex-wrap gap-1.5 mt-2 text-2xs text-slate-600 dark:text-slate-400">
-                        {rule.protocols && (
-                          <span>
-                            协议: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.protocols}</span>
-                          </span>
-                        )}
-                        {rule.include_keywords && (
-                          <span>
-                            包含: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.include_keywords}</span>
-                          </span>
-                        )}
-                        {rule.exclude_keywords && (
-                          <span>
-                            排除: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.exclude_keywords}</span>
-                          </span>
-                        )}
-                        {rule.rename_template && (
-                          <span>
-                            模板: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.rename_template}</span>
-                          </span>
-                        )}
-                        {rule.max_nodes > 0 && (
-                          <span>
-                            上限: <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{rule.max_nodes}</span>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        onClick={() => handleExportSingleRule(rule)}
-                        title="复制该规则 JSON"
-                        className="text-xs px-2 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer flex items-center gap-1 font-medium"
-                      >
-                        {exportedId === rule.id ? (
-                          <Check size={11} className="text-emerald-500 dark:text-emerald-400" />
-                        ) : (
-                          <Download size={11} />
-                        )}
-                        <span>{exportedId === rule.id ? '已复制' : '导出'}</span>
-                      </button>
-                      <button
-                        onClick={() => {
-                          setEditingRule(rule);
-                          setRuleFormOpen(true);
-                        }}
-                        className="text-xs px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer font-medium"
-                      >
-                        编辑
-                      </button>
-                      <button
-                        onClick={() => handleRuleDelete(rule)}
-                        disabled={deletingRuleId === rule.id}
-                        title="删除规则"
-                        className="p-1.5 rounded-md text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
-                      >
-                        {deletingRuleId === rule.id ? (
-                          <Loader2 size={13} className="animate-spin" />
-                        ) : (
-                          <Trash2 size={13} />
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <SubRuleForm
+                key={rules[0]?.id || 'global-sub-rule'}
+                rule={rules[0] || null}
+                isEmbedded
+                onSaved={() => loadData()}
+              />
             )}
 
-            {/* 4. 分流规则列表 */}
+            {/* 4. 全局分流规则 */}
             {activeTab === 'profiles' && (
-              <div className="space-y-3">
-                {profiles.length === 0 && !loading && (
-                  <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg space-y-3">
-                    <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto">
-                      还没有分流规则。不配置时使用内置默认规则：一个手动主组 + 一个自动测速组 +
-                      一条 MATCH 兜底规则。
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-500">
-                      需要自定义策略组（如「香港专线」「广告拦截」）或路由分流时再新建。
-                    </p>
-                    <button
-                      onClick={() => {
-                        setEditingProfile(null);
-                        setProfileFormOpen(true);
-                      }}
-                      className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
-                    >
-                      <Plus size={13} />
-                      <span>新建分流规则</span>
-                    </button>
-                  </div>
-                )}
-                {profiles.map((profile) => (
-                  <div
-                    key={profile.id}
-                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex items-start justify-between gap-3 shadow-xs"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                          {profile.name}
-                        </span>
-                        <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
-                          {profile.groups?.length || 0} 组
-                        </span>
-                        <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
-                          {profile.rules?.length || 0} 规则
-                        </span>
-                        {profile.rule_providers?.length > 0 && (
-                          <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium shrink-0">
-                            {profile.rule_providers.length} 规则集
-                          </span>
-                        )}
-                      </div>
-                      {profile.description && (
-                        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">{profile.description}</p>
-                      )}
-                      {profile.groups && profile.groups.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 mt-2 text-2xs">
-                          {profile.groups.slice(0, 8).map((g, i) => (
-                            <span
-                              key={i}
-                              className="inline-flex items-center gap-1 font-mono text-slate-800 dark:text-slate-200 font-medium bg-slate-100 dark:bg-slate-800/70 px-1.5 py-0.5 rounded-sm border border-slate-200 dark:border-slate-700 text-2xs shadow-xs"
-                            >
-                              <span>{g.name}</span>
-                              <span className="text-sky-600 dark:text-sky-400 font-semibold text-2xs">
-                                ({g.type})
-                              </span>
-                            </span>
-                          ))}
-                          {profile.groups.length > 8 && (
-                            <span className="text-slate-500 dark:text-slate-400 font-medium text-2xs self-center">
-                              +{profile.groups.length - 8}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        onClick={() => handleExportSingleProfile(profile)}
-                        title="复制该分流规则 JSON"
-                        className="text-xs px-2 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer flex items-center gap-1 font-medium"
-                      >
-                        {exportedId === profile.id ? (
-                          <Check size={11} className="text-emerald-500 dark:text-emerald-400" />
-                        ) : (
-                          <Download size={11} />
-                        )}
-                        <span>{exportedId === profile.id ? '已复制' : '导出'}</span>
-                      </button>
-                      <button
-                        onClick={() => {
-                          setEditingProfile(profile);
-                          setProfileFormOpen(true);
-                        }}
-                        className="text-xs px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer font-medium"
-                      >
-                        编辑
-                      </button>
-                      <button
-                        onClick={async () => {
-                          if (
-                            !window.confirm(
-                              `确定删除分流规则「${profile.name}」？引用它的输出订阅将改回内置默认规则。`
-                            )
-                          )
-                            return;
-                          setDeletingProfileId(profile.id);
-                          setError('');
-                          try {
-                            await deleteSubProfile(profile.id);
-                            await loadData();
-                          } catch (e) {
-                            setError(e instanceof Error ? e.message : '删除分流规则失败');
-                          } finally {
-                            setDeletingProfileId(null);
-                          }
-                        }}
-                        disabled={deletingProfileId === profile.id}
-                        title="删除分流规则"
-                        className="p-1.5 rounded-md text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
-                      >
-                        {deletingProfileId === profile.id ? (
-                          <Loader2 size={13} className="animate-spin" />
-                        ) : (
-                          <Trash2 size={13} />
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <SubProfileForm
+                key={profiles[0]?.id || 'global-sub-profile'}
+                profile={profiles[0] || null}
+                servers={servers}
+                isEmbedded
+                onSaved={() => loadData()}
+              />
             )}
 
             {/* 5. 输出订阅列表 */}
@@ -808,17 +502,6 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
         />
       )}
 
-      {ruleFormOpen && (
-        <SubRuleForm
-          rule={editingRule}
-          onClose={() => setRuleFormOpen(false)}
-          onSaved={() => {
-            setRuleFormOpen(false);
-            loadData();
-          }}
-        />
-      )}
-
       {outputFormOpen && (
         <SubOutputForm
           output={editingOutput}
@@ -829,20 +512,6 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
           onClose={() => setOutputFormOpen(false)}
           onSaved={() => {
             setOutputFormOpen(false);
-            loadData();
-          }}
-        />
-      )}
-
-      {profileFormOpen && (
-        <SubProfileForm
-          profile={editingProfile}
-          servers={servers}
-          onClose={() => setProfileFormOpen(false)}
-          onSaved={(closeModal = true) => {
-            if (closeModal) {
-              setProfileFormOpen(false);
-            }
             loadData();
           }}
         />
