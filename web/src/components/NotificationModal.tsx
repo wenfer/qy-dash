@@ -200,20 +200,18 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
       >
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850/50">
-          <div className="flex items-center space-x-3">
-            <div className="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/20 flex items-center justify-center text-sky-600 dark:text-sky-400">
-              <Bell size={18} />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">告警通知配置</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                实时接收服务器离线、恢复与到期续费通知
-              </p>
-            </div>
+          <div>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+              <Bell size={20} className="text-sky-600 dark:text-sky-400" />
+              <span>告警通知配置</span>
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              实时接收服务器离线、恢复与到期续费通知
+            </p>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <X size={18} />
           </button>

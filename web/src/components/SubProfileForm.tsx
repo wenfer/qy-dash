@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
+  CheckCircle2,
   Compass,
   Filter,
   Globe,
@@ -1027,8 +1028,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/90 shrink-0">
           <div>
             {successToast && (
-              <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center space-x-1">
-                <span>✓ 全局分流规则已保存并即刻生效</span>
+              <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center space-x-1.5">
+                <CheckCircle2 size={13} className="shrink-0" />
+                <span>全局分流规则已保存并即刻生效</span>
               </span>
             )}
             {!isEmbedded && onClose && (
@@ -1099,7 +1101,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           <Compass size={14} className="text-sky-500" />
           <span>策略快速导航</span>
         </div>
-        <span className="text-2xs font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 tabular-nums">
+        <span className="text-2xs font-semibold px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 tabular-nums">
           {groups.length} 组
         </span>
       </div>

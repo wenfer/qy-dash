@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronRight, Loader2, Save, Sliders, X } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronRight, Loader2, Save, Sliders, X } from 'lucide-react';
 import { createSubRule, updateSubRule } from '../utils/api';
 import type { ConversionRule } from '../types';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
@@ -408,8 +408,9 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
         <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/90">
           <div>
             {successToast && (
-              <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center space-x-1">
-                <span>✓ 全局转换规则已保存并即刻生效</span>
+              <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center space-x-1.5">
+                <CheckCircle2 size={13} className="shrink-0" />
+                <span>全局转换规则已保存并即刻生效</span>
               </span>
             )}
           </div>
@@ -418,7 +419,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
+                className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer"
               >
                 取消
               </button>
@@ -427,7 +428,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
               type="button"
               onClick={handleSubmit}
               disabled={saving}
-              className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+              className="px-4 py-1.5 rounded-md text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
             >
               {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
               <span>{saving ? '保存中...' : isEmbedded ? '保存全局转换规则' : '保存'}</span>
