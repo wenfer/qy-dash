@@ -59,7 +59,11 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
           return false;
         }
       }
-      // 3. 检查 filter 正则（若未设置 filter 则默认匹配全部）
+      // 3. 既无筛选条件又有显式成员，视为纯组合策略组，不隐式全选底层节点
+      if (!g.filter && !g.exclude && g.includes && g.includes.length > 0) {
+        return false;
+      }
+      // 4. 检查 filter 正则（若未设置 filter 且无显式 includes 则默认匹配全部）
       if (g.filter) {
         return sn.formattedNames.some((name) => safeRegexMatch(g.filter, name));
       }

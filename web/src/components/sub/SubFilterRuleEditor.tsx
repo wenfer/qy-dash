@@ -942,12 +942,12 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
           {/* 实时测试匹配结果展示 */}
           {testResult && (
             <div
-              className={`p-2 rounded text-xs flex items-center justify-between border transition ${
+              className={`p-2 rounded text-xs flex items-center justify-between border transition bg-white dark:bg-slate-900 ${
                 testResult.matched
-                  ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/80 text-emerald-800 dark:text-emerald-300'
+                  ? 'border-emerald-300 dark:border-emerald-800 text-slate-850 dark:text-slate-100'
                   : testResult.status === 'excluded'
-                  ? 'bg-rose-50/80 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-300'
-                  : 'bg-slate-100/80 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                  ? 'border-rose-300 dark:border-rose-800 text-slate-850 dark:text-slate-100'
+                  : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
               }`}
             >
               <div className="flex items-center space-x-1.5 min-w-0 flex-1">

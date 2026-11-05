@@ -50,7 +50,9 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
     g.filter === '__SELF_BUILT__' ||
     ['自建节点', '自建专属组', '自建'].includes(g.name?.trim()) ||
     (Boolean(selfBuiltRegex) && g.filter === selfBuiltRegex);
-  const isAllScope = !isSelfOnlyScope && !g.filter && !g.exclude;
+  const isCompositeScope =
+    !isSelfOnlyScope && !g.filter && !g.exclude && Boolean(g.includes && g.includes.length > 0);
+  const isAllScope = !isSelfOnlyScope && !g.filter && !g.exclude && !isCompositeScope;
   const matchedRegion = QUICK_REGION_PRESETS.find((r) => r.regex === g.filter);
   const matchedTestPreset = TEST_URL_PRESETS.find(
     (p) => p.url.trim() === (g.url || '').trim()
@@ -143,7 +145,9 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           <span
             className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800 shrink-0 max-w-[160px] sm:max-w-[220px] truncate"
             title={
-              isAllScope
+              isCompositeScope
+                ? `纯组合策略组 (${g.includes.length} 个显式成员)`
+                : isAllScope
                 ? '全部节点 (自建 + 外部订阅)'
                 : isSelfOnlyScope
                 ? '仅限系统自建节点'
@@ -154,7 +158,9 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                 : '无动态节点'
             }
           >
-            {isAllScope
+            {isCompositeScope
+              ? `组合组 (${g.includes.length})`
+              : isAllScope
               ? '全部节点'
               : isSelfOnlyScope
               ? '仅自建节点'

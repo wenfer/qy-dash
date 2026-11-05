@@ -191,7 +191,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4"
       {...backdropProps}
     >
       <div
@@ -405,16 +405,16 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
 
                       {testResult && testResult.channel === 'telegram' && (
                         <div
-                          className={`p-3 rounded-lg text-xs border flex items-start space-x-2 ${
+                          className={`p-3 rounded-md text-xs border flex items-start space-x-2 bg-slate-50 dark:bg-slate-950/50 text-slate-800 dark:text-slate-200 ${
                             testResult.success
-                              ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-800 dark:text-emerald-300'
-                              : 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20 text-rose-800 dark:text-rose-300'
+                              ? 'border-emerald-300 dark:border-emerald-800/80'
+                              : 'border-rose-300 dark:border-rose-800/80'
                           }`}
                         >
                           {testResult.success ? (
-                            <CheckCircle2 size={15} className="text-emerald-600 shrink-0 mt-0.5" />
+                            <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                           ) : (
-                            <AlertCircle size={15} className="text-rose-600 shrink-0 mt-0.5" />
+                            <AlertCircle size={15} className="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                           )}
                           <div className="leading-relaxed">
                             {testResult.success
@@ -525,16 +525,16 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
 
                       {testResult && testResult.channel === 'webhook' && (
                         <div
-                          className={`p-3 rounded-lg text-xs border flex items-start space-x-2 ${
+                          className={`p-3 rounded-md text-xs border flex items-start space-x-2 bg-slate-50 dark:bg-slate-950/50 text-slate-800 dark:text-slate-200 ${
                             testResult.success
-                              ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-800 dark:text-emerald-300'
-                              : 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20 text-rose-800 dark:text-rose-300'
+                              ? 'border-emerald-300 dark:border-emerald-800/80'
+                              : 'border-rose-300 dark:border-rose-800/80'
                           }`}
                         >
                           {testResult.success ? (
-                            <CheckCircle2 size={15} className="text-emerald-600 shrink-0 mt-0.5" />
+                            <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                           ) : (
-                            <AlertCircle size={15} className="text-rose-600 shrink-0 mt-0.5" />
+                            <AlertCircle size={15} className="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                           )}
                           <div className="leading-relaxed">
                             {testResult.success
@@ -624,16 +624,16 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
             {/* Global Save Status Alert */}
             {saveStatus && (
               <div
-                className={`p-3 rounded-lg text-xs border flex items-center space-x-2 ${
+                className={`p-3 rounded-md text-xs border flex items-center space-x-2 bg-slate-50 dark:bg-slate-950/50 text-slate-800 dark:text-slate-200 ${
                   saveStatus.type === 'success'
-                    ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-800 dark:text-emerald-300'
-                    : 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20 text-rose-800 dark:text-rose-300'
+                    ? 'border-emerald-300 dark:border-emerald-800/80'
+                    : 'border-rose-300 dark:border-rose-800/80'
                 }`}
               >
                 {saveStatus.type === 'success' ? (
-                  <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
+                  <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                 ) : (
-                  <AlertCircle size={15} className="text-rose-600 shrink-0" />
+                  <AlertCircle size={15} className="text-rose-600 dark:text-rose-400 shrink-0" />
                 )}
                 <span>{saveStatus.text}</span>
               </div>

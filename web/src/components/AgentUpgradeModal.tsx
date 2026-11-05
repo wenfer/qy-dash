@@ -36,19 +36,15 @@ export const AgentUpgradeModal: React.FC<AgentUpgradeModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4"
       {...backdropProps}
     >
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full p-6 shadow-lg relative animate-in fade-in zoom-in-95 duration-150">
-        <div className="flex items-center space-x-2.5 mb-4">
-          <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-sky-600 dark:text-sky-400">
-            <ArrowUpCircle size={18} />
-          </div>
-          <div>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-              探针 Agent 升级与维护 - [{upgradeInfo.serverName}]
-            </h3>
-          </div>
+        <div className="flex items-center space-x-2 mb-4">
+          <ArrowUpCircle size={20} className="text-sky-600 dark:text-sky-400 shrink-0" />
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+            探针 Agent 升级与维护 - [{upgradeInfo.serverName}]
+          </h3>
         </div>
 
         <div className="p-3 rounded-lg mb-4 text-xs leading-relaxed border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-medium">

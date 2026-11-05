@@ -32,21 +32,15 @@ export const PurgeReportModal: React.FC<PurgeReportModalProps> = ({ report, onCl
       {...backdropProps}
     >
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-5 shadow-lg animate-in fade-in zoom-in-95 duration-150">
-        <div className="flex items-center space-x-2.5 mb-4">
-          <div
-            className={`w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center ${
-              hasWarnings
-                ? 'text-amber-600 dark:text-amber-400'
-                : 'text-emerald-600 dark:text-emerald-400'
-            }`}
-          >
-            {hasWarnings ? <AlertTriangle size={18} /> : <Check size={18} />}
-          </div>
-          <div>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-              卸载报告 - [{report.name}]
-            </h3>
-          </div>
+        <div className="flex items-center space-x-2 mb-4">
+          {hasWarnings ? (
+            <AlertTriangle size={20} className="text-amber-500 shrink-0" />
+          ) : (
+            <Check size={20} className="text-emerald-500 shrink-0" />
+          )}
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+            卸载报告 - [{report.name}]
+          </h3>
         </div>
 
         <div className="space-y-1.5 mb-4">
