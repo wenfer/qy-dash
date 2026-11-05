@@ -541,6 +541,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
             <SubFilterRuleEditor
               filter={draft.filter || ''}
               exclude={draft.exclude || ''}
+              groupName={draft.name}
               onlySelfBuilt={Boolean(draft.only_self_built)}
               excludeSongzhong={Boolean(draft.exclude_songzhong)}
               selfBuiltNodes={selfBuiltNodes}

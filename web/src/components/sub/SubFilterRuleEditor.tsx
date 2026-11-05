@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -23,6 +23,7 @@ import {
 export interface SubFilterRuleEditorProps {
   filter: string;
   exclude: string;
+  groupName?: string;
   onlySelfBuilt?: boolean;
   excludeSongzhong?: boolean;
   selfBuiltNodes: {
@@ -51,6 +52,7 @@ export interface EvalResult {
 export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
   filter,
   exclude,
+  groupName,
   onlySelfBuilt = false,
   excludeSongzhong = false,
   selfBuiltNodes,
@@ -80,10 +82,35 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
   const includeTokens = parsedFilter.tokens;
   const excludeTokens = parsedExclude.tokens;
 
-  // 范围判定
-  const isSelfOnlyScope = Boolean(onlySelfBuilt);
-  const isAllScope = !isSelfOnlyScope && !filter && !exclude;
-  const isRuleScope = !isSelfOnlyScope && !isAllScope;
+  // 基础范围模式：'rule' (条件筛选) | 'all' (全部节点) | 'self' (仅自建)
+  const [scopeMode, setScopeMode] = useState<'rule' | 'all' | 'self'>(() => {
+    if (onlySelfBuilt) return 'self';
+    if (filter || exclude) return 'rule';
+    const lowerName = (groupName || '').toLowerCase().trim();
+    if (
+      lowerName.includes('全部') ||
+      lowerName.includes('全量') ||
+      lowerName.includes('global') ||
+      lowerName.includes('漏网') ||
+      lowerName === 'all'
+    ) {
+      return 'all';
+    }
+    return 'rule';
+  });
+
+  // 外部属性联动同步
+  useEffect(() => {
+    if (onlySelfBuilt && scopeMode !== 'self') {
+      setScopeMode('self');
+    }
+  }, [onlySelfBuilt]);
+
+  useEffect(() => {
+    if (filter && scopeMode === 'all') {
+      setScopeMode('rule');
+    }
+  }, [filter]);
 
   // 添加单个或多个包含标签
   const handleAddIncludeTokens = (inputStr: string) => {
@@ -98,6 +125,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
 
     const nextTokens = Array.from(new Set([...includeTokens, ...parts]));
     const newFilter = tokensToRegex(nextTokens);
+    setScopeMode('rule');
     onChange({ filter: newFilter, only_self_built: false });
     setIncludeInput('');
   };
@@ -240,7 +268,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
       return {
         matched: false,
         status: 'excluded',
-        reason: '命中送中受限过滤 (包含 [送中] 特征)',
+        reason: '命中送中过滤 (包含 [送中] 特征)',
       };
     }
 
@@ -250,12 +278,12 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
       return {
         matched: false,
         status: 'excluded',
-        reason: hitToken ? `命中排除词: "${hitToken}"` : '命中底层排除正则',
+        reason: hitToken ? `命中排除词: "${hitToken}"` : '命中排除正则',
       };
     }
 
     // 3. 仅自建模式
-    if (isSelfOnlyScope) {
+    if (scopeMode === 'self') {
       if (isSelfNode) {
         return {
           matched: true,
@@ -271,30 +299,39 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
       }
     }
 
-    // 4. 包含规则检查
-    if (filter) {
-      if (safeRegexMatch(filter, name)) {
-        const hitToken = findMatchingToken(filter, name);
-        return {
-          matched: true,
-          status: 'included',
-          reason: hitToken ? `命中包含规则: "${hitToken}"` : '符合包含规则正则',
-        };
-      } else {
-        return {
-          matched: false,
-          status: 'ignored',
-          reason: '未匹配包含正则关键词',
-        };
-      }
+    // 4. 全部节点模式 (未设 filter，全量匹配)
+    if (scopeMode === 'all') {
+      return {
+        matched: true,
+        status: 'included',
+        reason: '全部节点模式，默认包含所有可用节点',
+      };
     }
 
-    // 5. 无正则时匹配全部
-    return {
-      matched: true,
-      status: 'included',
-      reason: '全量模式，默认包含所有可用节点',
-    };
+    // 5. 条件筛选模式 (关键词 / 正则)
+    // 关键修正：若未配置包含规则，则未命中任何规则，不应判定为包含！
+    if (!filter) {
+      return {
+        matched: false,
+        status: 'ignored',
+        reason: '未配置包含规则 (请在上方添加关键词标签或正则)',
+      };
+    }
+
+    if (safeRegexMatch(filter, name)) {
+      const hitToken = findMatchingToken(filter, name);
+      return {
+        matched: true,
+        status: 'included',
+        reason: hitToken ? `命中包含规则: "${hitToken}"` : '符合包含规则正则',
+      };
+    } else {
+      return {
+        matched: false,
+        status: 'ignored',
+        reason: '未匹配包含规则关键词',
+      };
+    }
   };
 
   // 计算现有自建节点的匹配情况
@@ -331,13 +368,13 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
     const ignored = list.filter((n) => n.evalResult.status === 'ignored');
 
     return { list, included, excluded, ignored };
-  }, [selfBuiltNodes, filter, exclude, onlySelfBuilt, excludeSongzhong]);
+  }, [selfBuiltNodes, filter, exclude, scopeMode, excludeSongzhong]);
 
   // 实时测试结果
   const testResult = useMemo(() => {
     if (!testNodeName.trim()) return null;
     return evaluateNodeName(testNodeName.trim(), false);
-  }, [testNodeName, filter, exclude, onlySelfBuilt, excludeSongzhong]);
+  }, [testNodeName, filter, exclude, scopeMode, excludeSongzhong]);
 
   return (
     <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-3">
@@ -388,10 +425,13 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            onClick={() => onChange({ filter: '', exclude: '', only_self_built: false })}
+            onClick={() => {
+              setScopeMode('all');
+              onChange({ filter: '', only_self_built: false });
+            }}
             className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1.5 ${
-              isAllScope
-                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-900 dark:border-slate-100 shadow-2xs'
+              scopeMode === 'all'
+                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-900 dark:border-slate-100 shadow-2xs font-semibold'
                 : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
             }`}
           >
@@ -400,10 +440,13 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
 
           <button
             type="button"
-            onClick={() => onChange({ filter: '', exclude: '', only_self_built: true })}
+            onClick={() => {
+              setScopeMode('self');
+              onChange({ filter: '', only_self_built: true });
+            }}
             className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1.5 ${
-              isSelfOnlyScope
-                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-900 dark:border-slate-100 shadow-2xs'
+              scopeMode === 'self'
+                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-900 dark:border-slate-100 shadow-2xs font-semibold'
                 : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
             }`}
             title="完全隔离外部机场节点，仅包含本系统自建 VPS 节点"
@@ -413,10 +456,13 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
 
           <button
             type="button"
-            onClick={() => onChange({ only_self_built: false })}
+            onClick={() => {
+              setScopeMode('rule');
+              onChange({ only_self_built: false });
+            }}
             className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1.5 ${
-              isRuleScope
-                ? 'bg-sky-700 text-white dark:bg-sky-500 dark:text-white border-sky-700 dark:border-sky-500 shadow-2xs'
+              scopeMode === 'rule'
+                ? 'bg-sky-700 text-white dark:bg-sky-500 dark:text-white border-sky-700 dark:border-sky-500 shadow-2xs font-semibold'
                 : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
             }`}
           >
@@ -425,10 +471,30 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
         </div>
       </div>
 
+      {/* 模式状态说明 */}
+      {scopeMode === 'self' && (
+        <div className="p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 space-y-1">
+          <div className="font-semibold text-slate-800 dark:text-slate-200">已设定为「仅限自建节点」模式</div>
+          <p className="text-2xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            本策略组已完全隔离外部机场订阅，系统全量自建 VPS 节点将直接自动加入。
+          </p>
+        </div>
+      )}
+
+      {scopeMode === 'all' && (
+        <div className="p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 space-y-1">
+          <div className="font-semibold text-slate-800 dark:text-slate-200">已设定为「全部节点」模式</div>
+          <p className="text-2xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            本策略组不设包含关键词限制，默认全量接入所有可用节点（自建 + 外部订阅）。下方可继续配置排除规则或送中过滤。如需指定地区或关键词筛选，请切换为「条件筛选模式」。
+          </p>
+        </div>
+      )}
+
       {/* 第二部分：可视化标签模式 */}
-      {mode === 'visual' && !isSelfOnlyScope && (
+      {mode === 'visual' && scopeMode !== 'self' && (
         <div className="space-y-3 pt-1">
-          {/* A. 包含关键词标签编辑器 */}
+          {/* A. 包含关键词标签编辑器 (仅在条件筛选模式下展示) */}
+          {scopeMode === 'rule' && (
           <div className="space-y-1.5 p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <div className="flex flex-wrap items-center justify-between gap-1">
               <span className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
@@ -477,7 +543,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
 
               {includeTokens.length === 0 && (
                 <span className="text-2xs text-slate-400 italic px-1 select-none">
-                  未配置包含标签（默认匹配全部可用节点）
+                  未配置包含标签（当前无节点命中，请在下方输入关键词添加标签）
                 </span>
               )}
             </div>
@@ -534,6 +600,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
               </div>
             )}
           </div>
+          )}
 
           {/* B. 排除关键词标签编辑器 */}
           <div className="space-y-1.5 p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
@@ -646,7 +713,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
       )}
 
       {/* 第三部分：高级原生正则模式 */}
-      {mode === 'raw' && !isSelfOnlyScope && (
+      {mode === 'raw' && scopeMode !== 'self' && (
         <div className="space-y-2.5 pt-1">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {/* Filter 输入框与防呆校验 */}

@@ -165,11 +165,11 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
               : '无动态节点'}
           </span>
 
-          {/* 底层排除正则徽标 */}
+          {/* 排除正则徽标 */}
           {g.exclude && (
             <span
               className="text-2xs px-1.5 py-0.5 rounded-sm bg-rose-50/70 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200/80 dark:border-rose-900/60 shrink-0 max-w-[140px] sm:max-w-[180px] truncate"
-              title={`底层排除正则: ${g.exclude}`}
+              title={`排除正则: ${g.exclude}`}
             >
               排除: {g.exclude}
             </span>
