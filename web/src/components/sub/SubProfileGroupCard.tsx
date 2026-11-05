@@ -98,11 +98,11 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           {/* 前置代理 (dialer-proxy) 徽标 */}
           {g.dialer_proxy && (
             <span
-              className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 font-medium shrink-0 whitespace-nowrap"
+              className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 font-medium shrink-0 max-w-[150px] sm:max-w-[180px] truncate"
               title={`前置代理 (dialer-proxy): ${g.dialer_proxy}`}
             >
               <LinkIcon size={10} className="text-sky-600 dark:text-sky-400 shrink-0" />
-              <span className="whitespace-nowrap">前置: {g.dialer_proxy}</span>
+              <span className="truncate">前置: {g.dialer_proxy}</span>
             </span>
           )}
 
@@ -140,7 +140,20 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           )}
 
           {/* 范围说明 */}
-          <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800 shrink-0 whitespace-nowrap">
+          <span
+            className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800 shrink-0 max-w-[160px] sm:max-w-[220px] truncate"
+            title={
+              isAllScope
+                ? '全部节点 (自建 + 外部订阅)'
+                : isSelfOnlyScope
+                ? '仅限系统自建节点'
+                : matchedRegion
+                ? `预设地区: ${matchedRegion.flag} ${matchedRegion.label}${g.filter ? ` (${g.filter})` : ''}`
+                : g.filter
+                ? `底层纳入正则: ${g.filter}${g.exclude ? ` | 排除正则: ${g.exclude}` : ''}`
+                : '无动态节点'
+            }
+          >
             {isAllScope
               ? '全部节点'
               : isSelfOnlyScope
@@ -151,6 +164,16 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
               ? `筛选: ${g.filter}`
               : '无动态节点'}
           </span>
+
+          {/* 底层排除正则徽标 */}
+          {g.exclude && (
+            <span
+              className="text-2xs px-1.5 py-0.5 rounded-sm bg-rose-50/70 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200/80 dark:border-rose-900/60 shrink-0 max-w-[140px] sm:max-w-[180px] truncate"
+              title={`底层排除正则: ${g.exclude}`}
+            >
+              排除: {g.exclude}
+            </span>
+          )}
 
           {/* 首选固定成员 */}
           {g.includes && g.includes.length > 0 && (

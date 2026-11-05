@@ -24,6 +24,7 @@ import {
 } from '../../constants/subPresets';
 import { useModalBackdrop } from '../../hooks/useModalBackdrop';
 import { SubProfileUrlTestPickerModal } from './SubProfileUrlTestPickerModal';
+import { SubFilterRuleEditor } from './SubFilterRuleEditor';
 import { safeRegexMatch } from '../../utils/regex';
 
 export interface SubProfileGroupModalProps {
@@ -63,8 +64,6 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
     }
   );
 
-  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
-  const [showAllMatched, setShowAllMatched] = useState(false);
   const [isUrlPickerOpen, setIsUrlPickerOpen] = useState(false);
   const [localNameError, setLocalNameError] = useState('');
   const [isCustomDialerProxy, setIsCustomDialerProxy] = useState(false);
@@ -74,7 +73,6 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
     if (group) {
       setDraft({ ...group });
       setLocalNameError('');
-      setIsAdvancedOpen(Boolean(group.filter || group.exclude));
       setIsCustomDialerProxy(false);
     }
   }, [group, isOpen]);
@@ -87,12 +85,6 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
   };
 
   const isGoogle = draft.name.toLowerCase().includes('google');
-  const isSelfOnlyScope =
-    Boolean(draft.only_self_built) ||
-    draft.filter === '__SELF_BUILT__' ||
-    ['自建节点', '自建专属组', '自建'].includes(draft.name?.trim());
-  const isAllScope = !isSelfOnlyScope && !draft.filter && !draft.exclude;
-  const matchedRegion = QUICK_REGION_PRESETS.find((r) => r.regex === draft.filter);
   const matchedTestPreset = TEST_URL_PRESETS.find(
     (p) => p.url.trim() === (draft.url || '').trim()
   );
@@ -109,28 +101,6 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
     const inNodes = selfBuiltNodes.some((n) => n.name === draft.dialer_proxy);
     return inGroups || inNodes;
   }, [draft.dialer_proxy, candidateGroups, selfBuiltNodes]);
-
-  // 匹配的自建节点计算
-  const matchedSelfNodes = useMemo(() => {
-    if (isSelfOnlyScope) return selfBuiltNodes;
-    return selfBuiltNodes.filter((sn) => {
-      if (draft.includes && draft.includes.some((inc) => sn.formattedNames.includes(inc))) {
-        return true;
-      }
-      if (draft.filter) {
-        const matched = sn.formattedNames.some((name) => safeRegexMatch(draft.filter, name));
-        if (!matched) return false;
-        if (draft.exclude) {
-          if (sn.formattedNames.some((name) => safeRegexMatch(draft.exclude, name))) return false;
-        }
-        return true;
-      }
-      if (!draft.filter && !draft.exclude) return true;
-      return false;
-    });
-  }, [draft, selfBuiltNodes, isSelfOnlyScope]);
-
-  const hasSelfNodes = matchedSelfNodes.length > 0;
 
   const handleApplyTemplate = (tmpl: GroupTemplate) => {
     const isSelfBuilt =
@@ -567,177 +537,15 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
               </div>
             )}
 
-            {/* 第三部分：节点筛选与包含范围 */}
-            <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                  节点包含范围 (筛选进入此组的节点)
-                </label>
-
-                <button
-                  type="button"
-                  onClick={() => setIsAdvancedOpen(!isAdvancedOpen)}
-                  className="text-2xs text-sky-600 dark:text-sky-400 hover:underline flex items-center space-x-1 cursor-pointer font-medium"
-                >
-                  <SlidersHorizontal size={11} />
-                  <span>{isAdvancedOpen ? '收起高级正则' : '高级正则 / 排除规则'}</span>
-                </button>
-              </div>
-
-              {/* 范围快捷单选按钮组 */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => patchDraft({ filter: '', exclude: '', only_self_built: false })}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1 ${
-                    isAllScope
-                      ? 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-800 dark:border-slate-100'
-                      : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
-                  }`}
-                >
-                  <span>全部节点 (自建 + 机场)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => patchDraft({ filter: '', exclude: '', only_self_built: true })}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1 ${
-                    isSelfOnlyScope
-                      ? 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-800 dark:border-slate-100'
-                      : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
-                  }`}
-                  title="自动汇集系统内所有自建 VPS 节点，排除外部机场节点"
-                >
-                  <span>仅自建节点 (系统全量自建)</span>
-                </button>
-
-                {QUICK_REGION_PRESETS.map((rp) => {
-                  const isSelected = !isSelfOnlyScope && draft.filter === rp.regex;
-                  return (
-                    <button
-                      key={rp.code}
-                      type="button"
-                      onClick={() =>
-                        patchDraft({
-                          filter: rp.regex,
-                          exclude: draft.exclude || '',
-                          only_self_built: false,
-                        })
-                      }
-                      className={`px-2 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1 ${
-                        isSelected
-                          ? 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-800 dark:border-slate-100'
-                          : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
-                      }`}
-                    >
-                      <span>{rp.flag}</span>
-                      <span>{rp.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* 当前自建节点匹配状态反馈条 */}
-              <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">
-                    {isSelfOnlyScope ? '自建专属模式:' : '实时自建节点匹配:'}
-                  </span>
-                  {hasSelfNodes ? (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {(showAllMatched ? matchedSelfNodes : matchedSelfNodes.slice(0, 3)).map((sn) => (
-                        <span
-                          key={sn.id}
-                          className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-2xs shrink-0 whitespace-nowrap"
-                        >
-                          <span>{sn.flag}</span>
-                          <span>{sn.name}</span>
-                        </span>
-                      ))}
-                      {matchedSelfNodes.length > 3 && (
-                        <button
-                          type="button"
-                          onClick={() => setShowAllMatched(!showAllMatched)}
-                          className="text-2xs text-sky-600 dark:text-sky-400 hover:text-sky-700 font-medium px-1 py-0.5 rounded-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
-                        >
-                          {showAllMatched ? '收起 ▲' : `+${matchedSelfNodes.length - 3} 个更多 ▼`}
-                        </button>
-                      )}
-                      <span className="text-slate-600 dark:text-slate-400 font-semibold text-2xs shrink-0">
-                        ({isSelfOnlyScope ? `全量纳入 ${matchedSelfNodes.length} 个自建` : `已命中 ${matchedSelfNodes.length} 个`})
-                      </span>
-                    </div>
-                  ) : (
-                    <span className="text-slate-400 dark:text-slate-500 italic">
-                      {isSelfOnlyScope ? '（当前系统内暂无自建节点）' : '（当前条件未圈选自建节点，将仅匹配外部订阅节点）'}
-                    </span>
-                  )}
-                </div>
-
-                <span className="text-2xs text-slate-400">
-                  {isSelfOnlyScope
-                    ? '注意：仅自建模式下将隔离外部机场节点'
-                    : '外部订阅节点拉取时自动按相同规则筛选'}
-                </span>
-              </div>
-
-              {/* 过滤送中节点选项 */}
-              <div className="flex items-center justify-between p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 transition">
-                <label className="flex items-start space-x-2.5 cursor-pointer select-none flex-1">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(draft.exclude_songzhong)}
-                    onChange={(e) => patchDraft({ exclude_songzhong: e.target.checked })}
-                    className="rounded-sm border-slate-300 dark:border-slate-700 text-sky-600 focus:ring-sky-500 cursor-pointer h-4 w-4 mt-0.5"
-                  />
-                  <div className="space-y-0.5 flex-1">
-                    <div className="flex items-center space-x-2">
-                      <span className="font-semibold text-xs text-slate-800 dark:text-slate-200">
-                        过滤送中节点
-                      </span>
-                      {draft.exclude_songzhong && (
-                        <span className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 shrink-0">
-                          已排除送中
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-2xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                      自动剔除被 Google / YouTube 识别为中国大陆的受限节点，避免引发风控封锁
-                    </p>
-                  </div>
-                </label>
-              </div>
-
-              {/* 高级自定义正则 */}
-              {isAdvancedOpen && (
-                <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80 space-y-2">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-2xs font-semibold text-slate-700 dark:text-slate-400 mb-1">
-                        底层纳入正则 (filter)
-                      </label>
-                      <input
-                        value={draft.filter || ''}
-                        onChange={(e) => patchDraft({ filter: e.target.value, only_self_built: false })}
-                        placeholder="留空匹配全部，或输入正则如 (?i)HK|香港"
-                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-2xs font-semibold text-slate-700 dark:text-slate-400 mb-1">
-                        底层排除正则 (exclude)
-                      </label>
-                      <input
-                        value={draft.exclude || ''}
-                        onChange={(e) => patchDraft({ exclude: e.target.value })}
-                        placeholder="匹配正则的节点将被排除，如 (?i)到期|官网"
-                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+            {/* 第三部分：节点筛选与包含范围（防呆规则编辑器） */}
+            <SubFilterRuleEditor
+              filter={draft.filter || ''}
+              exclude={draft.exclude || ''}
+              onlySelfBuilt={Boolean(draft.only_self_built)}
+              excludeSongzhong={Boolean(draft.exclude_songzhong)}
+              selfBuiltNodes={selfBuiltNodes}
+              onChange={(patch) => patchDraft(patch)}
+            />
 
             {/* 第四部分：测速组专用参数 */}
             {LATENCY_TYPES.includes(draft.type) && (
