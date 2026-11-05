@@ -195,7 +195,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
       {...backdropProps}
     >
       <div
-        className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl w-full max-w-xl overflow-hidden transition-all my-8"
+        className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg w-full max-w-xl overflow-hidden my-8"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -205,7 +205,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
               <Bell size={18} />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">告警通知配置</h2>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">告警通知配置</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 实时接收服务器离线、恢复与到期续费通知
               </p>
@@ -300,7 +300,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           onChange={(e) => setTgEnabled(e.target.checked)}
                           className="sr-only peer"
                         />
-                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-slate-600 peer-checked:bg-sky-600"></div>
+                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-150 dark:border-slate-600 peer-checked:bg-sky-600"></div>
                       </label>
                     </div>
 
@@ -420,7 +420,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           )}
                           <div className="leading-relaxed">
                             {testResult.success
-                              ? '测试消息已成功推送至 Telegram，请打开客户端查收！'
+                              ? '测试消息已成功送达 Telegram，请查看会话。'
                               : `测试推送失败: ${testResult.error}`}
                           </div>
                         </div>
@@ -449,7 +449,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           onChange={(e) => setWebhookEnabled(e.target.checked)}
                           className="sr-only peer"
                         />
-                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-slate-600 peer-checked:bg-sky-600"></div>
+                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-150 dark:border-slate-600 peer-checked:bg-sky-600"></div>
                       </label>
                     </div>
 
@@ -498,7 +498,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
 
                     {/* Payload Compatibility Note */}
                     <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-2xs text-slate-600 dark:text-slate-400 space-y-1">
-                      <div className="font-semibold text-slate-700 dark:text-slate-300">📌 通用格式兼容说明:</div>
+                      <div className="font-semibold text-slate-700 dark:text-slate-300">通用格式兼容说明:</div>
                       <p>
                         载荷包含标准字段: <code className="font-mono">event</code>, <code className="font-mono">title</code>, <code className="font-mono">message</code>, <code className="font-mono">server_name</code>, <code className="font-mono">server_host</code>。同时内置 <code className="font-mono">content</code>（适配 Discord）与 <code className="font-mono">text</code>（适配 Slack），无需中间件即可直接对接各类群聊机器人。
                       </p>
@@ -540,7 +540,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           )}
                           <div className="leading-relaxed">
                             {testResult.success
-                              ? 'Webhook 测试请求已成功触发并收到 2xx 响应！'
+                              ? 'Webhook 测试请求已触发并收到 2xx 成功响应。'
                               : `Webhook 测试失败: ${testResult.error}`}
                           </div>
                         </div>
@@ -559,9 +559,8 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                     {/* Event: Server Offline */}
                     <div className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/40">
                       <div className="pr-4">
-                        <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                          <span className="w-2 h-2 rounded-full bg-rose-500" />
-                          <span>服务器离线失联报警</span>
+                        <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                          服务器离线失联报警
                         </div>
                         <div className="text-2xs text-slate-500 mt-1 leading-relaxed">
                           被控端连续心跳中断超过 15 秒脱机时立即发出告警。内置防抖机制，避免因网络瞬断反复轰炸。
@@ -574,16 +573,15 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           onChange={(e) => setNotifyOffline(e.target.checked)}
                           className="sr-only peer"
                         />
-                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-slate-600 peer-checked:bg-sky-600"></div>
+                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-150 dark:border-slate-600 peer-checked:bg-sky-600"></div>
                       </label>
                     </div>
 
                     {/* Event: Server Online */}
                     <div className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/40">
                       <div className="pr-4">
-                        <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                          <span>服务器恢复上线提醒</span>
+                        <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                          服务器恢复上线提醒
                         </div>
                         <div className="text-2xs text-slate-500 mt-1 leading-relaxed">
                           原先处于离线状态的主机重新恢复网络连接并成功上报心跳时，发送恢复通知。
@@ -596,16 +594,15 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           onChange={(e) => setNotifyOnline(e.target.checked)}
                           className="sr-only peer"
                         />
-                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-slate-600 peer-checked:bg-sky-600"></div>
+                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-150 dark:border-slate-600 peer-checked:bg-sky-600"></div>
                       </label>
                     </div>
 
                     {/* Event: Server Expiry */}
                     <div className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/40">
                       <div className="pr-4">
-                        <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                          <span className="w-2 h-2 rounded-full bg-amber-500" />
-                          <span>VPS 账单到期续费提醒</span>
+                        <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                          VPS 账单到期续费提醒
                         </div>
                         <div className="text-2xs text-slate-500 mt-1 leading-relaxed">
                           后台每日自动巡检，在主机到期前 7 天、3 天、1 天以及当天通过通知渠道推送预警，防范 VPS 忘缴欠费被销毁。
@@ -618,7 +615,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           onChange={(e) => setNotifyExpiry(e.target.checked)}
                           className="sr-only peer"
                         />
-                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-slate-600 peer-checked:bg-sky-600"></div>
+                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-150 dark:border-slate-600 peer-checked:bg-sky-600"></div>
                       </label>
                     </div>
                   </div>

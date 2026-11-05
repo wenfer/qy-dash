@@ -814,7 +814,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                       isInc
                         ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
                         : isExc
-                        ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900/60 line-through'
+                        ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900/60'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
                     }`}
                     title={`${sn.name} | ${sn.evalResult.reason}`}
@@ -826,7 +826,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                     ) : isExc ? (
                       <XCircle size={11} className="text-rose-500 shrink-0" />
                     ) : (
-                      <span className="text-2xs text-slate-400 shrink-0">⚪</span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 shrink-0 inline-block" />
                     )}
                   </span>
                 );
@@ -843,7 +843,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
         <div className="p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
-              🧪 交互式测样台 (输入或粘贴任意节点名称进行匹配测试):
+              交互式测样台 (输入或粘贴任意节点名称进行匹配测试):
             </span>
             <div className="flex items-center space-x-1">
               <span className="text-2xs text-slate-400">快速填入示例:</span>

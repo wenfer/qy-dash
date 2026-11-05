@@ -190,7 +190,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             <span>节点管理</span>
             {nodeTotalCount > 0 && (
               <span
-                className={`px-1.5 py-0.2 rounded-full text-2xs tabular-nums font-normal ${
+                className={`px-1.5 py-0.2 rounded-sm text-2xs tabular-nums font-normal ${
                   activeTab === 'nodes'
                     ? 'bg-sky-200/60 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
@@ -212,7 +212,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             <Server size={13} />
             <span>订阅源</span>
             <span
-              className={`px-1.5 py-0.2 rounded-full text-2xs tabular-nums font-normal ${
+              className={`px-1.5 py-0.2 rounded-sm text-2xs tabular-nums font-normal ${
                 activeTab === 'sources'
                   ? 'bg-sky-200/60 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
@@ -233,7 +233,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             <Filter size={13} />
             <span>转换规则</span>
             <span
-              className={`px-1.5 py-0.2 rounded-full text-2xs font-normal ${
+              className={`px-1.5 py-0.2 rounded-sm text-2xs font-normal ${
                 activeTab === 'rules'
                   ? 'bg-sky-200/60 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
@@ -254,7 +254,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             <Layers size={13} />
             <span>分流规则</span>
             <span
-              className={`px-1.5 py-0.2 rounded-full text-2xs font-normal ${
+              className={`px-1.5 py-0.2 rounded-sm text-2xs font-normal ${
                 activeTab === 'profiles'
                   ? 'bg-sky-200/60 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
@@ -275,7 +275,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             <Share2 size={13} />
             <span>输出订阅</span>
             <span
-              className={`px-1.5 py-0.2 rounded-full text-2xs tabular-nums font-normal ${
+              className={`px-1.5 py-0.2 rounded-sm text-2xs tabular-nums font-normal ${
                 activeTab === 'outputs'
                   ? 'bg-sky-200/60 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'

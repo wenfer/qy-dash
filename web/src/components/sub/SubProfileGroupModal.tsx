@@ -379,7 +379,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                       </option>
                     </optgroup>
                   )}
-                  <option value="__CUSTOM__">✏️ 自定义输入代理名...</option>
+                  <option value="__CUSTOM__">自定义输入代理名...</option>
                 </select>
               )}
             </div>
