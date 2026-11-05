@@ -68,7 +68,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
   const includeInputRef = useRef<HTMLInputElement>(null);
   const excludeInputRef = useRef<HTMLInputElement>(null);
 
-  // 测试台自定义测样输入
+  // 节点测试输入
   const [testNodeName, setTestNodeName] = useState('');
   const [showAllNodes, setShowAllNodes] = useState(false);
 
@@ -260,7 +260,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
         return {
           matched: true,
           status: 'included',
-          reason: '自建专属模式，系统全量纳入',
+          reason: '仅自建模式，自动包含所有自建节点',
         };
       } else {
         return {
@@ -278,7 +278,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
         return {
           matched: true,
           status: 'included',
-          reason: hitToken ? `命中包含规则: "${hitToken}"` : '符合底层纳入正则',
+          reason: hitToken ? `命中包含规则: "${hitToken}"` : '符合包含规则正则',
         };
       } else {
         return {
@@ -293,7 +293,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
     return {
       matched: true,
       status: 'included',
-      reason: '全量模式，默认纳入全部可用节点',
+      reason: '全量模式，默认包含所有可用节点',
     };
   };
 
@@ -333,7 +333,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
     return { list, included, excluded, ignored };
   }, [selfBuiltNodes, filter, exclude, onlySelfBuilt, excludeSongzhong]);
 
-  // 测样框实时测试结果
+  // 实时测试结果
   const testResult = useMemo(() => {
     if (!testNodeName.trim()) return null;
     return evaluateNodeName(testNodeName.trim(), false);
@@ -346,10 +346,10 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
         <div>
           <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
             <Tag size={13} className="text-sky-600 dark:text-sky-400" />
-            <span>节点纳入与排除规则 (filter / exclude)</span>
+            <span>节点包含与排除规则 (filter / exclude)</span>
           </label>
           <p className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
-            设置策略组的节点圈选条件与排除过滤，支持标签圈选或原生正则
+            设置策略组的节点包含与排除过滤，支持标签筛选或原生正则
           </p>
         </div>
 
@@ -406,7 +406,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                 ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-900 dark:border-slate-100 shadow-2xs'
                 : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
             }`}
-            title="完全隔离外部机场节点，仅圈选本系统自建 VPS 节点"
+            title="完全隔离外部机场节点，仅包含本系统自建 VPS 节点"
           >
             <span>仅限自建节点 (系统全量自建)</span>
           </button>
@@ -432,7 +432,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
           <div className="space-y-1.5 p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <div className="flex flex-wrap items-center justify-between gap-1">
               <span className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
-                包含关键词标签 (命中任一即纳入此组):
+                包含关键词标签 (命中任一即加入此组):
               </span>
               {includeTokens.length > 0 && (
                 <button
@@ -653,7 +653,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <label className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
-                  底层纳入正则 (filter)
+                  包含规则正则 (filter)
                 </label>
                 {filter && (
                   <span
@@ -786,7 +786,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
               <span className="text-slate-500 dark:text-slate-400 text-2xs font-normal">
                 (系统自建共 {selfBuiltNodes.length} 个:
                 <span className="text-emerald-600 dark:text-emerald-400 font-semibold mx-1">
-                  纳入 {selfNodeStats.included.length}
+                  包含 {selfNodeStats.included.length}
                 </span>
                 /
                 <span className="text-rose-500 font-semibold mx-1">
@@ -844,11 +844,11 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
           )}
         </div>
 
-        {/* 交互式测样台 */}
+        {/* 节点匹配测试 */}
         <div className="p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
-              交互式测样台 (输入或粘贴任意节点名称进行匹配测试):
+              节点匹配测试 (输入或粘贴节点名称即时预览匹配效果):
             </span>
           </div>
 
@@ -865,14 +865,14 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                 type="button"
                 onClick={() => setTestNodeName('')}
                 className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer"
-                title="清空测样输入"
+                title="清空测试输入"
               >
                 <X size={13} />
               </button>
             )}
           </div>
 
-          {/* 实时裁决结果展示 */}
+          {/* 实时测试匹配结果展示 */}
           {testResult && (
             <div
               className={`p-2 rounded text-xs flex items-center justify-between border transition ${
@@ -893,10 +893,10 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                 )}
                 <span className="font-semibold shrink-0">
                   {testResult.matched
-                    ? '裁决: 成功纳入此策略组'
+                    ? '匹配结果: 包含 (已加入策略组)'
                     : testResult.status === 'excluded'
-                    ? '裁决: 已被明确排除'
-                    : '裁决: 未纳入 (不符合包含条件)'}
+                    ? '匹配结果: 排除 (命中排除规则)'
+                    : '匹配结果: 未命中 (不符合包含条件)'}
                 </span>
                 <span className="text-2xs truncate opacity-85">({testResult.reason})</span>
               </div>

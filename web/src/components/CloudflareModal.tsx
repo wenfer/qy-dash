@@ -487,7 +487,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
             {ddnsStatus && (
               <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2.5 text-xs shadow-xs">
                 <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 font-medium">
-                  <span>纳入维护的节点</span>
+                  <span>自动维护的节点</span>
                   <span className="tabular-nums text-slate-900 dark:text-slate-200 font-semibold">
                     {ddnsStatus.managed_nodes} 个
                   </span>

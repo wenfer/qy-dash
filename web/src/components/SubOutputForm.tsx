@@ -170,7 +170,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               {selfBuiltNodes.length > 0
-                ? '自建节点由 QY-DASH 统一纳管。只要下方勾选了带有「含自建」的转换规则，所有自建节点就会自动进入该订阅及对应策略组中。'
+                ? '自建节点由 QY-DASH 自动管理。只要下方勾选了带有「含自建」的转换规则，所有自建节点就会自动进入该订阅及对应策略组中。'
                 : '当前系统暂未部署或运行 Xray 节点。'}
             </p>
           </div>

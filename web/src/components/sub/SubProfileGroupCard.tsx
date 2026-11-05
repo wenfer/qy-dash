@@ -150,7 +150,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                 : matchedRegion
                 ? `预设地区: ${matchedRegion.flag} ${matchedRegion.label}${g.filter ? ` (${g.filter})` : ''}`
                 : g.filter
-                ? `底层纳入正则: ${g.filter}${g.exclude ? ` | 排除正则: ${g.exclude}` : ''}`
+                ? `包含正则: ${g.filter}${g.exclude ? ` | 排除正则: ${g.exclude}` : ''}`
                 : '无动态节点'
             }
           >
