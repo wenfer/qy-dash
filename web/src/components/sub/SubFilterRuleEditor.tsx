@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -65,6 +65,9 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
   const [includeInput, setIncludeInput] = useState('');
   const [excludeInput, setExcludeInput] = useState('');
 
+  const includeInputRef = useRef<HTMLInputElement>(null);
+  const excludeInputRef = useRef<HTMLInputElement>(null);
+
   // 测试台自定义测样输入
   const [testNodeName, setTestNodeName] = useState('');
   const [showAllNodes, setShowAllNodes] = useState(false);
@@ -85,10 +88,13 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
   // 添加单个或多个包含标签
   const handleAddIncludeTokens = (inputStr: string) => {
     const parts = inputStr
-      .split(/[,|，\s]+/)
+      .split(/[,|，\n\r]+/)
       .map((s) => s.trim())
       .filter(Boolean);
-    if (parts.length === 0) return;
+    if (parts.length === 0) {
+      setIncludeInput('');
+      return;
+    }
 
     const nextTokens = Array.from(new Set([...includeTokens, ...parts]));
     const newFilter = tokensToRegex(nextTokens);
@@ -103,13 +109,66 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
     onChange({ filter: newFilter, only_self_built: false });
   };
 
+  // 快捷编辑已有包含标签：将其提出回填到输入框并激活焦点
+  const handleEditIncludeToken = (tokenToEdit: string) => {
+    if (includeInput.trim()) {
+      handleAddIncludeTokens(includeInput);
+    }
+    handleRemoveIncludeToken(tokenToEdit);
+    setIncludeInput(tokenToEdit);
+    setTimeout(() => {
+      includeInputRef.current?.focus();
+      includeInputRef.current?.select();
+    }, 0);
+  };
+
+  // 包含输入框按键处理：支持逗号、回车自动生成标签，空内容按退格删除末尾标签，Esc 清空
+  const handleIncludeKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) {
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ',' || e.key === '，') {
+      e.preventDefault();
+      if (includeInput.trim()) {
+        handleAddIncludeTokens(includeInput);
+      }
+    } else if (e.key === 'Backspace' && !includeInput && includeTokens.length > 0) {
+      e.preventDefault();
+      const lastToken = includeTokens[includeTokens.length - 1];
+      handleRemoveIncludeToken(lastToken);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setIncludeInput('');
+    }
+  };
+
+  // 包含输入框文本变化：若遇到逗号（含中文逗号）或换行，即刻切割转为标签
+  const handleIncludeInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    if (val.includes(',') || val.includes('，') || val.includes('\n')) {
+      handleAddIncludeTokens(val);
+    } else {
+      setIncludeInput(val);
+    }
+  };
+
+  // 包含输入框失焦：自动将未提交内容转换为标签
+  const handleIncludeBlur = () => {
+    if (includeInput.trim()) {
+      handleAddIncludeTokens(includeInput);
+    }
+  };
+
   // 添加单个或多个排除标签
   const handleAddExcludeTokens = (inputStr: string) => {
     const parts = inputStr
-      .split(/[,|，\s]+/)
+      .split(/[,|，\n\r]+/)
       .map((s) => s.trim())
       .filter(Boolean);
-    if (parts.length === 0) return;
+    if (parts.length === 0) {
+      setExcludeInput('');
+      return;
+    }
 
     const nextTokens = Array.from(new Set([...excludeTokens, ...parts]));
     const newExclude = tokensToRegex(nextTokens);
@@ -122,6 +181,56 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
     const nextTokens = excludeTokens.filter((t) => t !== tokenToRemove);
     const newExclude = tokensToRegex(nextTokens);
     onChange({ exclude: newExclude });
+  };
+
+  // 快捷编辑已有排除标签：将其提出回填到输入框并激活焦点
+  const handleEditExcludeToken = (tokenToEdit: string) => {
+    if (excludeInput.trim()) {
+      handleAddExcludeTokens(excludeInput);
+    }
+    handleRemoveExcludeToken(tokenToEdit);
+    setExcludeInput(tokenToEdit);
+    setTimeout(() => {
+      excludeInputRef.current?.focus();
+      excludeInputRef.current?.select();
+    }, 0);
+  };
+
+  // 排除输入框按键处理：支持逗号、回车自动生成标签，空内容按退格删除末尾标签，Esc 清空
+  const handleExcludeKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) {
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ',' || e.key === '，') {
+      e.preventDefault();
+      if (excludeInput.trim()) {
+        handleAddExcludeTokens(excludeInput);
+      }
+    } else if (e.key === 'Backspace' && !excludeInput && excludeTokens.length > 0) {
+      e.preventDefault();
+      const lastToken = excludeTokens[excludeTokens.length - 1];
+      handleRemoveExcludeToken(lastToken);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setExcludeInput('');
+    }
+  };
+
+  // 排除输入框文本变化：若遇到逗号（含中文逗号）或换行，即刻切割转为标签
+  const handleExcludeInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    if (val.includes(',') || val.includes('，') || val.includes('\n')) {
+      handleAddExcludeTokens(val);
+    } else {
+      setExcludeInput(val);
+    }
+  };
+
+  // 排除输入框失焦：自动将未提交内容转换为标签
+  const handleExcludeBlur = () => {
+    if (excludeInput.trim()) {
+      handleAddExcludeTokens(excludeInput);
+    }
   };
 
   // 测试单条节点名称是否命中当前规则
@@ -337,17 +446,28 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             </div>
 
             {/* 标签列表 */}
-            <div className="flex flex-wrap items-center gap-1.5 min-h-[28px]">
+            <div
+              onClick={() => includeInputRef.current?.focus()}
+              className="flex flex-wrap items-center gap-1.5 min-h-[30px] p-1 rounded bg-slate-50/50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 cursor-text"
+            >
               {includeTokens.map((token) => (
                 <span
                   key={token}
-                  className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800"
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    handleEditIncludeToken(token);
+                  }}
+                  title="双击快速编辑，点击右侧 × 删除"
+                  className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:border-sky-300 dark:hover:border-sky-700 transition-colors select-none cursor-pointer"
                 >
                   <span className="font-mono text-2xs">{token}</span>
                   <button
                     type="button"
-                    onClick={() => handleRemoveIncludeToken(token)}
-                    className="hover:text-rose-500 cursor-pointer p-0.5"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRemoveIncludeToken(token);
+                    }}
+                    className="hover:text-rose-500 cursor-pointer p-0.5 rounded"
                     title={`移除标签 "${token}"`}
                   >
                     <X size={10} />
@@ -356,36 +476,49 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
               ))}
 
               {includeTokens.length === 0 && (
-                <span className="text-2xs text-slate-400 italic">
+                <span className="text-2xs text-slate-400 italic px-1 select-none">
                   未配置包含标签（默认匹配全部可用节点）
                 </span>
               )}
             </div>
 
             {/* 添加标签输入栏 */}
-            <div className="flex items-center space-x-1.5 pt-1">
-              <input
-                type="text"
-                value={includeInput}
-                onChange={(e) => setIncludeInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddIncludeTokens(includeInput);
-                  }
-                }}
-                placeholder="输入关键词后按回车，多个以空格或逗号分隔..."
-                className="flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-sky-500"
-              />
-              <button
-                type="button"
-                disabled={!includeInput.trim()}
-                onClick={() => handleAddIncludeTokens(includeInput)}
-                className="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white text-xs font-medium cursor-pointer transition flex items-center space-x-1 shrink-0"
-              >
-                <Plus size={12} />
-                <span>添加</span>
-              </button>
+            <div className="space-y-1.5 pt-1">
+              <div className="flex items-center space-x-1.5">
+                <input
+                  ref={includeInputRef}
+                  type="text"
+                  value={includeInput}
+                  onChange={handleIncludeInputChange}
+                  onKeyDown={handleIncludeKeyDown}
+                  onBlur={handleIncludeBlur}
+                  placeholder="输入关键词，按逗号或回车快速转为标签..."
+                  className="flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-sky-500 font-mono"
+                />
+                <button
+                  type="button"
+                  disabled={!includeInput.trim()}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleAddIncludeTokens(includeInput)}
+                  className="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white text-xs font-medium cursor-pointer transition flex items-center space-x-1 shrink-0"
+                >
+                  <Plus size={12} />
+                  <span>添加</span>
+                </button>
+              </div>
+
+              {/* 快捷键提示条 */}
+              <div className="flex flex-wrap items-center justify-between text-2xs text-slate-500 dark:text-slate-400 px-0.5">
+                <div className="flex flex-wrap items-center gap-1">
+                  <span>快捷键：输入</span>
+                  <kbd className="px-1 py-[1px] rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-slate-700 dark:text-slate-300">逗号 ,</kbd>
+                  <span>或</span>
+                  <kbd className="px-1 py-[1px] rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-slate-700 dark:text-slate-300">Enter</kbd>
+                  <span>转标签 · 空输入按</span>
+                  <kbd className="px-1 py-[1px] rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-slate-700 dark:text-slate-300">Backspace</kbd>
+                  <span>删除末尾 · 双击标签重编</span>
+                </div>
+              </div>
             </div>
 
             {/* 生成的底层正则实时预览 */}
@@ -421,17 +554,28 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             </div>
 
             {/* 排除标签列表 */}
-            <div className="flex flex-wrap items-center gap-1.5 min-h-[28px]">
+            <div
+              onClick={() => excludeInputRef.current?.focus()}
+              className="flex flex-wrap items-center gap-1.5 min-h-[30px] p-1 rounded bg-slate-50/50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 cursor-text"
+            >
               {excludeTokens.map((token) => (
                 <span
                   key={token}
-                  className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60"
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    handleEditExcludeToken(token);
+                  }}
+                  title="双击快速编辑，点击右侧 × 删除"
+                  className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 hover:border-rose-300 dark:hover:border-rose-700 transition-colors select-none cursor-pointer"
                 >
                   <span className="font-mono text-2xs">{token}</span>
                   <button
                     type="button"
-                    onClick={() => handleRemoveExcludeToken(token)}
-                    className="hover:text-rose-800 dark:hover:text-rose-200 cursor-pointer p-0.5"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRemoveExcludeToken(token);
+                    }}
+                    className="hover:text-rose-800 dark:hover:text-rose-200 cursor-pointer p-0.5 rounded"
                     title={`移除排除标签 "${token}"`}
                   >
                     <X size={10} />
@@ -440,36 +584,49 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
               ))}
 
               {excludeTokens.length === 0 && (
-                <span className="text-2xs text-slate-400 italic">
+                <span className="text-2xs text-slate-400 italic px-1 select-none">
                   未配置排除规则（不主动剔除任何节点）
                 </span>
               )}
             </div>
 
             {/* 添加排除标签输入栏 */}
-            <div className="flex items-center space-x-1.5 pt-1">
-              <input
-                type="text"
-                value={excludeInput}
-                onChange={(e) => setExcludeInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddExcludeTokens(excludeInput);
-                  }
-                }}
-                placeholder="输入需排除的关键词后按回车，如 到期、官网..."
-                className="flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-rose-500"
-              />
-              <button
-                type="button"
-                disabled={!excludeInput.trim()}
-                onClick={() => handleAddExcludeTokens(excludeInput)}
-                className="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-medium cursor-pointer transition flex items-center space-x-1 shrink-0"
-              >
-                <Plus size={12} />
-                <span>排除</span>
-              </button>
+            <div className="space-y-1.5 pt-1">
+              <div className="flex items-center space-x-1.5">
+                <input
+                  ref={excludeInputRef}
+                  type="text"
+                  value={excludeInput}
+                  onChange={handleExcludeInputChange}
+                  onKeyDown={handleExcludeKeyDown}
+                  onBlur={handleExcludeBlur}
+                  placeholder="输入需排除的关键词，按逗号或回车快速转为标签..."
+                  className="flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-rose-500 font-mono"
+                />
+                <button
+                  type="button"
+                  disabled={!excludeInput.trim()}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleAddExcludeTokens(excludeInput)}
+                  className="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-medium cursor-pointer transition flex items-center space-x-1 shrink-0"
+                >
+                  <Plus size={12} />
+                  <span>排除</span>
+                </button>
+              </div>
+
+              {/* 快捷键提示条 */}
+              <div className="flex flex-wrap items-center justify-between text-2xs text-slate-500 dark:text-slate-400 px-0.5">
+                <div className="flex flex-wrap items-center gap-1">
+                  <span>快捷键：输入</span>
+                  <kbd className="px-1 py-[1px] rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-slate-700 dark:text-slate-300">逗号 ,</kbd>
+                  <span>或</span>
+                  <kbd className="px-1 py-[1px] rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-slate-700 dark:text-slate-300">Enter</kbd>
+                  <span>转标签 · 空输入按</span>
+                  <kbd className="px-1 py-[1px] rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-slate-700 dark:text-slate-300">Backspace</kbd>
+                  <span>删除末尾 · 双击标签重编</span>
+                </div>
+              </div>
             </div>
 
             {/* 生成的排除正则实时预览 */}
