@@ -440,13 +440,41 @@ func sanitizeFilterRegex(pattern string) string {
 // 这是合法配置：典型如一个只含 DIRECT / REJECT / 其它组的「总开关」或「节点选择」组。
 func compileSelector(g model.ProxyGroupDef) (*NodeSelector, error) {
 	trimmedName := strings.TrimSpace(g.Name)
-	isSelfBuilt := g.OnlySelfBuilt || g.Filter == "__SELF_BUILT__" ||
+	isSelfBuilt := g.ScopeMode == "self" || g.OnlySelfBuilt || g.Filter == "__SELF_BUILT__" ||
 		trimmedName == "自建节点" || trimmedName == "自建专属组" ||
 		trimmedName == "🏠 自建节点" || trimmedName == "自建"
+
+	isAllScope := g.ScopeMode == "all"
 
 	hasCriteria := isSelfBuilt || g.Filter != "" || g.Exclude != "" ||
 		len(g.Protocols) > 0 || len(g.Regions) > 0 ||
 		g.ExcludeSongzhong
+
+	// 显式设定为全部节点模式
+	if isAllScope {
+		sel := &NodeSelector{
+			ExcludeSongzhong: g.ExcludeSongzhong,
+			ExcludeInvalid:   g.ExcludeInvalid,
+		}
+		if g.Exclude != "" {
+			re, err := regexp.Compile(g.Exclude)
+			if err != nil {
+				return nil, fmt.Errorf("策略组 %q 的排除正则无法编译: %w", g.Name, err)
+			}
+			sel.Exclude = re
+		}
+		return sel, nil
+	}
+
+	// 显式设定为条件筛选模式，但未配置任何筛选条件且无显式成员：不匹配任何底层节点
+	if g.ScopeMode == "rule" && g.Filter == "" && g.Exclude == "" && len(g.Protocols) == 0 && len(g.Regions) == 0 {
+		if len(g.Includes) > 0 {
+			return nil, nil
+		}
+		return &NodeSelector{
+			Filter: regexp.MustCompile(`$.^`),
+		}, nil
+	}
 
 	// 既没有筛选条件、又有显式成员（Includes）→
 	// 视为「纯组合组」，不直接纳入底层节点（避免组内被全订阅底层节点灌爆）。

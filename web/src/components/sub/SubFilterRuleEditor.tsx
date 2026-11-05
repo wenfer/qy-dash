@@ -24,8 +24,11 @@ export interface SubFilterRuleEditorProps {
   filter: string;
   exclude: string;
   groupName?: string;
+  scopeMode?: 'rule' | 'all' | 'self';
   onlySelfBuilt?: boolean;
   excludeSongzhong?: boolean;
+  /** 防送中专属组：过滤送中由渲染期强制开启，UI 上锁定避免「改了却无效」 */
+  lockExcludeSongzhong?: boolean;
   selfBuiltNodes: {
     id: string;
     name: string;
@@ -36,6 +39,7 @@ export interface SubFilterRuleEditorProps {
   onChange: (patch: {
     filter?: string;
     exclude?: string;
+    scope_mode?: 'rule' | 'all' | 'self';
     only_self_built?: boolean;
     exclude_songzhong?: boolean;
   }) => void;
@@ -53,8 +57,10 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
   filter,
   exclude,
   groupName,
+  scopeMode: externalScopeMode,
   onlySelfBuilt = false,
   excludeSongzhong = false,
+  lockExcludeSongzhong = false,
   selfBuiltNodes,
   onChange,
 }) => {
@@ -84,33 +90,28 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
 
   // 基础范围模式：'rule' (条件筛选) | 'all' (全部节点) | 'self' (仅自建)
   const [scopeMode, setScopeMode] = useState<'rule' | 'all' | 'self'>(() => {
+    if (externalScopeMode) return externalScopeMode;
     if (onlySelfBuilt) return 'self';
     if (filter || exclude) return 'rule';
-    const lowerName = (groupName || '').toLowerCase().trim();
-    if (
-      lowerName.includes('全部') ||
-      lowerName.includes('全量') ||
-      lowerName.includes('global') ||
-      lowerName.includes('漏网') ||
-      lowerName === 'all'
-    ) {
-      return 'all';
-    }
-    return 'rule';
+    return 'all';
   });
 
   // 外部属性联动同步
+  useEffect(() => {
+    if (externalScopeMode && externalScopeMode !== scopeMode) {
+      setScopeMode(externalScopeMode);
+    }
+  }, [externalScopeMode]);
+
   useEffect(() => {
     if (onlySelfBuilt && scopeMode !== 'self') {
       setScopeMode('self');
     }
   }, [onlySelfBuilt]);
 
-  useEffect(() => {
-    if (filter && scopeMode === 'all') {
-      setScopeMode('rule');
-    }
-  }, [filter]);
+  // 注意：不要在这里用 filter/exclude 反推 scopeMode。「全部节点」模式下用户
+  // 仍可配置排除规则（面板文案也是这么写的），反推会把已保存的 all 悄悄改成
+  // rule，刷新后看起来就是「编辑没生效」。切换模式一律由按钮显式 onChange 驱动。
 
   // 添加单个或多个包含标签
   const handleAddIncludeTokens = (inputStr: string) => {
@@ -126,7 +127,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
     const nextTokens = Array.from(new Set([...includeTokens, ...parts]));
     const newFilter = tokensToRegex(nextTokens);
     setScopeMode('rule');
-    onChange({ filter: newFilter, only_self_built: false });
+    onChange({ scope_mode: 'rule', filter: newFilter, only_self_built: false });
     setIncludeInput('');
   };
 
@@ -134,7 +135,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
   const handleRemoveIncludeToken = (tokenToRemove: string) => {
     const nextTokens = includeTokens.filter((t) => t !== tokenToRemove);
     const newFilter = tokensToRegex(nextTokens);
-    onChange({ filter: newFilter, only_self_built: false });
+    onChange({ scope_mode: 'rule', filter: newFilter, only_self_built: false });
   };
 
   // 快捷编辑已有包含标签：将其提出回填到输入框并激活焦点
@@ -427,7 +428,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             type="button"
             onClick={() => {
               setScopeMode('all');
-              onChange({ filter: '', only_self_built: false });
+              onChange({ scope_mode: 'all', filter: '', only_self_built: false });
             }}
             className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1.5 ${
               scopeMode === 'all'
@@ -442,7 +443,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             type="button"
             onClick={() => {
               setScopeMode('self');
-              onChange({ filter: '', only_self_built: true });
+              onChange({ scope_mode: 'self', filter: '', only_self_built: true });
             }}
             className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1.5 ${
               scopeMode === 'self'
@@ -458,7 +459,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             type="button"
             onClick={() => {
               setScopeMode('rule');
-              onChange({ only_self_built: false });
+              onChange({ scope_mode: 'rule', only_self_built: false });
             }}
             className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1.5 ${
               scopeMode === 'rule'
@@ -820,23 +821,32 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
         <label className="flex items-start space-x-2.5 cursor-pointer select-none flex-1">
           <input
             type="checkbox"
-            checked={Boolean(excludeSongzhong)}
+            checked={lockExcludeSongzhong ? true : Boolean(excludeSongzhong)}
+            disabled={lockExcludeSongzhong}
             onChange={(e) => onChange({ exclude_songzhong: e.target.checked })}
-            className="rounded-sm border-slate-300 dark:border-slate-700 text-sky-600 focus:ring-sky-500 cursor-pointer h-4 w-4 mt-0.5"
+            className="rounded-sm border-slate-300 dark:border-slate-700 text-sky-600 focus:ring-sky-500 cursor-pointer h-4 w-4 mt-0.5 disabled:opacity-60 disabled:cursor-not-allowed"
           />
           <div className="space-y-0.5 flex-1">
             <div className="flex items-center space-x-2">
               <span className="font-semibold text-xs text-slate-800 dark:text-slate-200">
                 过滤送中受限节点
               </span>
-              {excludeSongzhong && (
-                <span className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 shrink-0">
-                  已排除送中
+              {lockExcludeSongzhong ? (
+                <span className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-400 border border-slate-200 dark:border-slate-700 shrink-0">
+                  防送中组强制开启
                 </span>
+              ) : (
+                excludeSongzhong && (
+                  <span className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 shrink-0">
+                    已排除送中
+                  </span>
+                )
               )}
             </div>
             <p className="text-2xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              自动剔除被 Google / YouTube 识别为中国大陆的受限节点，避免引发风控与服务封锁
+              {lockExcludeSongzhong
+                ? 'Google 防送中专属组始终过滤送中节点，此开关由策略强制锁定'
+                : '自动剔除被 Google / YouTube 识别为中国大陆的受限节点，避免引发风控与服务封锁'}
             </p>
           </div>
         </label>

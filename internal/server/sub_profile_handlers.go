@@ -205,6 +205,7 @@ func normalizeSubProfile(p *model.SubProfile) {
 		p.Groups[i].Name = strings.TrimSpace(p.Groups[i].Name)
 		p.Groups[i].Filter = strings.TrimSpace(p.Groups[i].Filter)
 		p.Groups[i].Exclude = strings.TrimSpace(p.Groups[i].Exclude)
+		p.Groups[i].ScopeMode = strings.TrimSpace(p.Groups[i].ScopeMode)
 		p.Groups[i].URL = strings.TrimSpace(p.Groups[i].URL)
 		p.Groups[i].Icon = strings.TrimSpace(p.Groups[i].Icon)
 		includes := trimmedNonEmpty(p.Groups[i].Includes)

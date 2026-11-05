@@ -206,6 +206,8 @@ type ProxyGroupDef struct {
 
 	// Filter 正则，匹配节点名；空=不按名称筛
 	Filter string `json:"filter,omitempty"`
+	// ScopeMode 范围模式：all (全部节点) | self (仅自建) | rule (条件筛选)
+	ScopeMode string `json:"scope_mode,omitempty"`
 	// Exclude 正则，命中即排除，优先级高于 Filter
 	Exclude string `json:"exclude,omitempty"`
 	// Protocols 协议白名单（vless/vmess/trojan/ss/hysteria2…），空=不限

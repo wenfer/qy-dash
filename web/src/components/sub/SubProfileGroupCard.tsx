@@ -45,14 +45,26 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
 }) => {
   const hasSelfNodes = matchedSelfNodes.length > 0;
   const isGoogle = g.name.toLowerCase().includes('google');
+  // 范围模式已随方案持久化，卡片必须以它为准；旧数据没有该字段时才回退到
+  // 按 filter/includes 猜，否则用户选了「全部节点」却因为填了排除规则被显示成筛选组。
+  const explicitScope = g.scope_mode;
   const isSelfOnlyScope =
-    Boolean(g.only_self_built) ||
-    g.filter === '__SELF_BUILT__' ||
-    ['自建节点', '自建专属组', '自建'].includes(g.name?.trim()) ||
-    (Boolean(selfBuiltRegex) && g.filter === selfBuiltRegex);
+    explicitScope === 'self' ||
+    (!explicitScope &&
+      (Boolean(g.only_self_built) ||
+        g.filter === '__SELF_BUILT__' ||
+        ['自建节点', '自建专属组', '自建'].includes(g.name?.trim()) ||
+        (Boolean(selfBuiltRegex) && g.filter === selfBuiltRegex)));
   const isCompositeScope =
-    !isSelfOnlyScope && !g.filter && !g.exclude && Boolean(g.includes && g.includes.length > 0);
-  const isAllScope = !isSelfOnlyScope && !g.filter && !g.exclude && !isCompositeScope;
+    explicitScope !== 'all' &&
+    explicitScope !== 'self' &&
+    !isSelfOnlyScope &&
+    !g.filter &&
+    !g.exclude &&
+    Boolean(g.includes && g.includes.length > 0);
+  const isAllScope =
+    explicitScope === 'all' ||
+    (!explicitScope && !isSelfOnlyScope && !g.filter && !g.exclude && !isCompositeScope);
   const matchedRegion = QUICK_REGION_PRESETS.find((r) => r.regex === g.filter);
   const matchedTestPreset = TEST_URL_PRESETS.find(
     (p) => p.url.trim() === (g.url || '').trim()

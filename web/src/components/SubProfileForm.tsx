@@ -677,27 +677,23 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       .filter(Boolean);
   }, [rulesText]);
 
-  const buildPayload = () => ({
+  // groupsOverride 供「策略组弹窗保存」使用：setGroups 是异步的，弹窗提交的
+  // draft 必须直接参与本次 payload，否则会拿着上一份 groups 发请求。
+  const buildPayload = (groupsOverride?: ProxyGroupDef[]) => ({
     name: name.trim(),
     description: description.trim(),
-    groups: groups.map((g) => {
-      const isGoogle = g.name.toLowerCase().includes('google');
-      return {
-        ...g,
-        name: g.name.trim(),
-        type: isGoogle ? 'select' : g.type,
-        includes: isGoogle
-          ? []
-          : (g.includes || [])
-              .map((s) => s.trim())
-              .filter(Boolean)
-              .map((s) => (s === '直连' ? 'DIRECT' : s === '拒绝' || s === '拦截' ? 'REJECT' : s)),
-        exclude_songzhong: isGoogle ? true : g.exclude_songzhong,
-        exclude_invalid: isGoogle ? true : g.exclude_invalid,
-        protocols: (g.protocols || []).filter(Boolean),
-        regions: (g.regions || []).filter(Boolean),
-      };
-    }),
+    groups: (groupsOverride ?? groups).map((g) => ({
+      // 这里只做格式归一，不改写用户的编辑值。Google 组的防送中约束由渲染期
+      // buildRenderProfile 统一施加，保存期再覆盖一次会让用户编辑「点了没反应」。
+      ...g,
+      name: g.name.trim(),
+      includes: (g.includes || [])
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((s) => (s === '直连' ? 'DIRECT' : s === '拒绝' || s === '拦截' ? 'REJECT' : s)),
+      protocols: (g.protocols || []).filter(Boolean),
+      regions: (g.regions || []).filter(Boolean),
+    })),
     rules: parsedRules.map((r) => {
       const parts = r.split(',');
       if (parts.length >= 2) {
@@ -736,18 +732,20 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     }
   };
 
-  const handleSubmit = async () => {
+  // 返回是否真的落库成功：策略组弹窗要据此决定能不能关闭，
+  // 否则「保存策略组配置」会在请求失败时也关掉，用户以为保存了。
+  const submitProfile = async (groupsOverride?: ProxyGroupDef[]): Promise<boolean> => {
     const finalName = name.trim() || profile?.name || '全局分流规则';
     if (!finalName) {
       setError('请填写方案名称');
-      return;
+      return false;
     }
     if (name !== finalName) {
       setName(finalName);
     }
     if (groupNameErrors.size > 0) {
       setError('存在策略组名称重复或空白，请修正后提交');
-      return;
+      return false;
     }
 
     // 校验分流规则是否包含完全重复项
@@ -766,7 +764,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       if (seenExactRules.has(key)) {
         const prevLine = seenExactRules.get(key)!;
         setError(`第 ${i + 1} 行分流规则「${line}」与第 ${prevLine} 行完全重复，请清理后再保存`);
-        return;
+        return false;
       }
       seenExactRules.set(key, i + 1);
     }
@@ -777,8 +775,8 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     try {
       const res =
         isEdit && profile
-          ? await updateSubProfile(profile.id, buildPayload())
-          : await createSubProfile(buildPayload());
+          ? await updateSubProfile(profile.id, buildPayload(groupsOverride))
+          : await createSubProfile(buildPayload(groupsOverride));
       if (res.warnings && res.warnings.length > 0) {
         setWarnings(res.warnings);
         setSavedWithWarnings(true);
@@ -790,12 +788,18 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         setSuccessToast(true);
         setTimeout(() => setSuccessToast(false), 2500);
       }
+      return true;
     } catch (e) {
       const msg = e instanceof Error ? e.message : '保存失败';
       setError(msg);
+      return false;
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSubmit = () => {
+    void submitProfile();
   };
 
   const backdropProps = useModalBackdrop(onClose || (() => {}));
@@ -1082,10 +1086,17 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           allGroups={groups}
           selfBuiltNodes={selfBuiltNodes}
           nameError={editingGroupIndex !== null ? groupNameErrors.get(editingGroupIndex) : undefined}
+          saveError={error}
           onClose={() => setEditingGroupIndex(null)}
-          onSave={(idx, updated) => {
-            patchGroup(idx, updated);
-            setEditingGroupIndex(null);
+          onSave={async (idx, updated) => {
+            // 直接把本次 draft 提交到后端，不再只改本地 state 等用户去点底部保存。
+            const nextGroups = groups.map((g, i) => (i === idx ? updated : g));
+            const ok = await submitProfile(nextGroups);
+            if (ok) {
+              patchGroup(idx, updated);
+              setEditingGroupIndex(null);
+            }
+            return ok;
           }}
           onApplyTemplate={applyTemplateToGroup}
         />

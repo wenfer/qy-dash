@@ -40,8 +40,11 @@ export interface SubProfileGroupModalProps {
     formattedNames: string[];
   }[];
   nameError?: string;
+  /** 整体方案保存失败的原因，需显示在弹窗内（主表单被遮住，用户看不到） */
+  saveError?: string;
   onClose: () => void;
-  onSave: (index: number, updated: ProxyGroupDef) => void;
+  /** 返回是否真的落库成功，失败时弹窗保持打开以便用户修正 */
+  onSave: (index: number, updated: ProxyGroupDef) => Promise<boolean>;
   onApplyTemplate?: (index: number, template: GroupTemplate) => void;
 }
 
@@ -52,6 +55,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
   allGroups,
   selfBuiltNodes,
   nameError: externalNameError,
+  saveError,
   onClose,
   onSave,
 }) => {
@@ -67,6 +71,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
   const [isUrlPickerOpen, setIsUrlPickerOpen] = useState(false);
   const [localNameError, setLocalNameError] = useState('');
   const [isCustomDialerProxy, setIsCustomDialerProxy] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   // 每次打开或切换编辑对象时重置表单状态
   useEffect(() => {
@@ -125,15 +130,28 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
     setLocalNameError('');
   };
 
-  const handleConfirm = () => {
+  // 保存即落库：此前这里只把 draft 写回父组件的本地 state，用户以为已经保存，
+  // 刷新页面后改动全丢。现在直接提交整份方案，成功后才关闭弹窗。
+  const handleConfirm = async () => {
     if (!draft.name.trim()) {
       setLocalNameError('策略组名称不能为空');
       return;
     }
-    if (groupIndex !== null) {
-      onSave(groupIndex, draft);
+    if (groupIndex === null || saving) return;
+    setSaving(true);
+    try {
+      // Google 防送中组的类型、成员、送中过滤在界面上本就是锁定项，渲染期
+      // buildRenderProfile 也会强制施加；这里只对这三项归一，保证库里的数据
+      // 与界面/最终配置一致。其余可编辑字段（filter/exclude/scope_mode/...）
+      // 原样保留，不再做静默覆盖。
+      const saved: ProxyGroupDef = isGoogle
+        ? { ...draft, type: 'select', includes: [], exclude_songzhong: true }
+        : draft;
+      const ok = await onSave(groupIndex, saved);
+      if (ok) onClose();
+    } finally {
+      setSaving(false);
     }
-    onClose();
   };
 
   const backdropProps = useModalBackdrop(onClose);
@@ -542,8 +560,10 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
               filter={draft.filter || ''}
               exclude={draft.exclude || ''}
               groupName={draft.name}
+              scopeMode={draft.scope_mode}
               onlySelfBuilt={Boolean(draft.only_self_built)}
-              excludeSongzhong={Boolean(draft.exclude_songzhong)}
+              excludeSongzhong={isGoogle ? true : Boolean(draft.exclude_songzhong)}
+              lockExcludeSongzhong={isGoogle}
               selfBuiltNodes={selfBuiltNodes}
               onChange={(patch) => patchDraft(patch)}
             />
@@ -670,6 +690,13 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
             )}
           </div>
 
+          {saveError && (
+            <div className="px-5 py-2 border-t border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-2xs text-rose-700 dark:text-rose-300 flex items-start space-x-1.5 shrink-0">
+              <AlertCircle size={12} className="shrink-0 mt-0.5" />
+              <span>{saveError}</span>
+            </div>
+          )}
+
           {/* Modal Footer */}
           <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 flex items-center justify-between shrink-0">
             <button
@@ -682,10 +709,11 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
             <button
               type="button"
               onClick={handleConfirm}
-              className="px-4 py-1.5 rounded-md text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+              disabled={saving}
+              className="px-4 py-1.5 rounded-md text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-wait"
             >
               <Check size={13} />
-              <span>保存策略组配置</span>
+              <span>{saving ? '正在保存...' : '保存策略组配置'}</span>
             </button>
           </div>
         </div>
