@@ -46,7 +46,7 @@ jobs:
       - name: Build Frontend
         run: |
           cd web
-          npm ci
+          npm ci || npm install
           npm run build
 
       # 2. Run Go Unit Tests
