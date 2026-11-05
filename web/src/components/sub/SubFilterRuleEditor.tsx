@@ -1,7 +1,6 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   AlertCircle,
-  Check,
   CheckCircle2,
   Code,
   FlaskConical,
@@ -9,12 +8,10 @@ import {
   ShieldAlert,
   SlidersHorizontal,
   Tag,
-  Trash2,
   X,
   XCircle,
 } from 'lucide-react';
 import {
-  cleanGoRegexForJS,
   escapeRegexToken,
   findMatchingToken,
   regexToTokens,
@@ -51,30 +48,6 @@ export interface EvalResult {
   reason: string;
 }
 
-// 常用地区定义及其对应的关键字集合
-const REGION_DEFINITIONS = [
-  { code: 'HK', flag: '🇭🇰', label: '香港', keywords: ['香港', 'HK', 'Hong Kong', '🇭🇰'] },
-  { code: 'JP', flag: '🇯🇵', label: '日本', keywords: ['日本', 'JP', 'Japan', '🇯🇵'] },
-  { code: 'SG', flag: '🇸🇬', label: '新加坡', keywords: ['新加坡', 'SG', 'Singapore', '狮城', '🇸🇬'] },
-  { code: 'US', flag: '🇺🇸', label: '美国', keywords: ['美国', 'US', 'United States', '美', '🇺🇸'] },
-  { code: 'TW', flag: '🇹🇼', label: '台湾', keywords: ['台湾', 'TW', 'Taiwan', '台', '🇹🇼'] },
-  { code: 'KR', flag: '🇰🇷', label: '韩国', keywords: ['韩国', 'KR', 'Korea', '韩', '🇰🇷'] },
-  { code: 'GB', flag: '🇬🇧', label: '英国', keywords: ['英国', 'UK', 'United Kingdom', '英', '🇬🇧'] },
-  { code: 'DE', flag: '🇩🇪', label: '德国', keywords: ['德国', 'DE', 'Germany', '德', '🇩🇪'] },
-];
-
-// 常用属性与线路预设
-const LINE_PRESETS = ['IPLC', 'IEPL', 'BGP', 'CN2', '9929', 'CMIN2', '专线', '原生', '住宅'];
-
-// 常用业务场景预设
-const SCENE_PRESETS = ['ChatGPT', 'OpenAI', 'Claude', 'Netflix', 'Disney+', 'YouTube', 'TikTok', '4K'];
-
-// 常用倍率预设
-const RATIO_PRESETS = ['0.1x', '0.5x', '1x', '低倍率'];
-
-// 常用垃圾节点排除预设
-const EXCLUDE_GARBAGE_PRESETS = ['到期', '官网', '重置', '剩余流量', '试用', '故障', '公告', '更新', '0.0x', '返佣', '群'];
-
 export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
   filter,
   exclude,
@@ -93,7 +66,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
   const [excludeInput, setExcludeInput] = useState('');
 
   // 测试台自定义测样输入
-  const [testNodeName, setTestNodeName] = useState('🇭🇰 香港 01 | [IPLC] 专线 500M [VLESS]');
+  const [testNodeName, setTestNodeName] = useState('');
   const [showAllNodes, setShowAllNodes] = useState(false);
 
   // 语法检测
@@ -108,27 +81,6 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
   const isSelfOnlyScope = Boolean(onlySelfBuilt);
   const isAllScope = !isSelfOnlyScope && !filter && !exclude;
   const isRuleScope = !isSelfOnlyScope && !isAllScope;
-
-  // 检查某个地区预设是否已在标签中全部或部分激活
-  const isRegionActive = (reg: typeof REGION_DEFINITIONS[number]) => {
-    return reg.keywords.some((kw) => includeTokens.includes(kw));
-  };
-
-  // 切换地区选择
-  const toggleRegion = (reg: typeof REGION_DEFINITIONS[number]) => {
-    const active = isRegionActive(reg);
-    let nextTokens: string[];
-    if (active) {
-      // 移除该地区的所有关键字
-      nextTokens = includeTokens.filter((t) => !reg.keywords.includes(t));
-    } else {
-      // 添加该地区常用关键字
-      const toAdd = reg.keywords.filter((k) => !includeTokens.includes(k));
-      nextTokens = [...includeTokens, ...toAdd];
-    }
-    const newFilter = tokensToRegex(nextTokens);
-    onChange({ filter: newFilter, only_self_built: false });
-  };
 
   // 添加单个或多个包含标签
   const handleAddIncludeTokens = (inputStr: string) => {
@@ -170,15 +122,6 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
     const nextTokens = excludeTokens.filter((t) => t !== tokenToRemove);
     const newExclude = tokensToRegex(nextTokens);
     onChange({ exclude: newExclude });
-  };
-
-  // 切换排除预设
-  const toggleExcludePreset = (preset: string) => {
-    if (excludeTokens.includes(preset)) {
-      handleRemoveExcludeToken(preset);
-    } else {
-      handleAddExcludeTokens(preset);
-    }
   };
 
   // 测试单条节点名称是否命中当前规则
@@ -248,7 +191,6 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
   // 计算现有自建节点的匹配情况
   const selfNodeStats = useMemo(() => {
     const list = selfBuiltNodes.map((node) => {
-      // 遍历 formattedNames 测试
       const candidateNames = node.formattedNames?.length > 0 ? node.formattedNames : [node.name];
       let bestResult: EvalResult = {
         matched: false,
@@ -298,7 +240,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             <span>节点纳入与排除规则 (filter / exclude)</span>
           </label>
           <p className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
-            可视化快捷圈选多地区与属性，过滤垃圾广告节点，实时防呆校验
+            设置策略组的节点圈选条件与排除过滤，支持标签圈选或原生正则
           </p>
         </div>
 
@@ -322,7 +264,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             className={`px-2.5 py-1 rounded text-2xs font-medium transition cursor-pointer flex items-center space-x-1 ${
               mode === 'raw'
                 ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs font-semibold'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
             <Code size={11} />
@@ -369,7 +311,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                 : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
             }`}
           >
-            <span>条件筛选模式 (地区 / 属性 / 正则)</span>
+            <span>条件筛选模式 (关键词 / 正则)</span>
           </button>
         </div>
       </div>
@@ -377,38 +319,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
       {/* 第二部分：可视化标签模式 */}
       {mode === 'visual' && !isSelfOnlyScope && (
         <div className="space-y-3 pt-1">
-          {/* A. 快捷常用地区多选 */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
-                快捷多选常用地区:
-              </span>
-              <span className="text-2xs text-slate-400">支持点击多选组合</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {REGION_DEFINITIONS.map((reg) => {
-                const active = isRegionActive(reg);
-                return (
-                  <button
-                    key={reg.code}
-                    type="button"
-                    onClick={() => toggleRegion(reg)}
-                    className={`px-2 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1 ${
-                      active
-                        ? 'bg-sky-50 dark:bg-sky-950/60 border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300 font-semibold'
-                        : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
-                    }`}
-                  >
-                    <span>{reg.flag}</span>
-                    <span>{reg.label}</span>
-                    {active && <Check size={11} className="text-sky-600 dark:text-sky-400 ml-0.5" />}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* B. 包含关键词标签编辑器 */}
+          {/* A. 包含关键词标签编辑器 */}
           <div className="space-y-1.5 p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <div className="flex flex-wrap items-center justify-between gap-1">
               <span className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
@@ -477,47 +388,6 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
               </button>
             </div>
 
-            {/* 常用预设快捷添加芯片 */}
-            <div className="pt-1.5 space-y-1">
-              <div className="flex flex-wrap items-center gap-1 text-2xs text-slate-500 dark:text-slate-400">
-                <span className="shrink-0">常用线路:</span>
-                {LINE_PRESETS.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => handleAddIncludeTokens(p)}
-                    className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-slate-600 dark:text-slate-400 hover:text-sky-600 border border-slate-200/80 dark:border-slate-700 cursor-pointer transition font-mono"
-                  >
-                    +{p}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1 text-2xs text-slate-500 dark:text-slate-400">
-                <span className="shrink-0">业务场景:</span>
-                {SCENE_PRESETS.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => handleAddIncludeTokens(p)}
-                    className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-slate-600 dark:text-slate-400 hover:text-sky-600 border border-slate-200/80 dark:border-slate-700 cursor-pointer transition font-mono"
-                  >
-                    +{p}
-                  </button>
-                ))}
-                {RATIO_PRESETS.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => handleAddIncludeTokens(p)}
-                    className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-slate-600 dark:text-slate-400 hover:text-sky-600 border border-slate-200/80 dark:border-slate-700 cursor-pointer transition font-mono"
-                  >
-                    +{p}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             {/* 生成的底层正则实时预览 */}
             {filter && (
               <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center space-x-1.5 text-2xs">
@@ -532,7 +402,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             )}
           </div>
 
-          {/* C. 排除关键词标签编辑器 */}
+          {/* B. 排除关键词标签编辑器 */}
           <div className="space-y-1.5 p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <div className="flex flex-wrap items-center justify-between gap-1">
               <span className="text-2xs font-semibold text-rose-700 dark:text-rose-400 flex items-center space-x-1">
@@ -600,28 +470,6 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                 <Plus size={12} />
                 <span>排除</span>
               </button>
-            </div>
-
-            {/* 常见垃圾/失效特征快捷排除预设 */}
-            <div className="pt-1.5 flex flex-wrap items-center gap-1 text-2xs text-slate-500 dark:text-slate-400">
-              <span className="shrink-0 text-slate-600 dark:text-slate-400 font-medium">常用垃圾节点过滤:</span>
-              {EXCLUDE_GARBAGE_PRESETS.map((p) => {
-                const active = excludeTokens.includes(p);
-                return (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => toggleExcludePreset(p)}
-                    className={`px-1.5 py-0.5 rounded border transition cursor-pointer font-mono ${
-                      active
-                        ? 'bg-rose-100 dark:bg-rose-950/80 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold'
-                        : 'bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-600 dark:text-slate-400 hover:text-rose-600 border-slate-200/80 dark:border-slate-700'
-                    }`}
-                  >
-                    {active ? `✓ ${p}` : `+${p}`}
-                  </button>
-                );
-              })}
             </div>
 
             {/* 生成的排除正则实时预览 */}
@@ -845,32 +693,6 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             <span className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
               交互式测样台 (输入或粘贴任意节点名称进行匹配测试):
             </span>
-            <div className="flex items-center space-x-1">
-              <span className="text-2xs text-slate-400">快速填入示例:</span>
-              <button
-                type="button"
-                onClick={() => setTestNodeName('🇭🇰 香港 01 | [IPLC] 专线 500M [VLESS]')}
-                className="text-2xs text-sky-600 hover:underline cursor-pointer"
-              >
-                香港IPLC
-              </button>
-              <span className="text-slate-300">·</span>
-              <button
-                type="button"
-                onClick={() => setTestNodeName('🇯🇵 日本 02 | 官网: vpn.com (剩余流量: 20GB)')}
-                className="text-2xs text-sky-600 hover:underline cursor-pointer"
-              >
-                日本广告
-              </button>
-              <span className="text-slate-300">·</span>
-              <button
-                type="button"
-                onClick={() => setTestNodeName('🇺🇸 美国 01 | BGP 原生 [送中]')}
-                className="text-2xs text-sky-600 hover:underline cursor-pointer"
-              >
-                美国送中
-              </button>
-            </div>
           </div>
 
           <div className="flex items-center space-x-2">
