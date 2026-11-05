@@ -67,6 +67,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
   const [showAllMatched, setShowAllMatched] = useState(false);
   const [isUrlPickerOpen, setIsUrlPickerOpen] = useState(false);
   const [localNameError, setLocalNameError] = useState('');
+  const [isCustomDialerProxy, setIsCustomDialerProxy] = useState(false);
 
   // 每次打开或切换编辑对象时重置表单状态
   useEffect(() => {
@@ -74,6 +75,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
       setDraft({ ...group });
       setLocalNameError('');
       setIsAdvancedOpen(Boolean(group.filter || group.exclude));
+      setIsCustomDialerProxy(false);
     }
   }, [group, isOpen]);
 
@@ -94,6 +96,19 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
   const matchedTestPreset = TEST_URL_PRESETS.find(
     (p) => p.url.trim() === (draft.url || '').trim()
   );
+
+  // 可作为前置代理的候选策略组（排除自身避免循环引用）
+  const candidateGroups = useMemo(() => {
+    return allGroups.filter((g) => g.name && g.name.trim() !== draft.name?.trim());
+  }, [allGroups, draft.name]);
+
+  // 判断当前的前置代理是否为已知的组或自建节点
+  const isKnownDialerProxy = useMemo(() => {
+    if (!draft.dialer_proxy) return true;
+    const inGroups = candidateGroups.some((g) => g.name === draft.dialer_proxy);
+    const inNodes = selfBuiltNodes.some((n) => n.name === draft.dialer_proxy);
+    return inGroups || inNodes;
+  }, [draft.dialer_proxy, candidateGroups, selfBuiltNodes]);
 
   // 匹配的自建节点计算
   const matchedSelfNodes = useMemo(() => {
@@ -326,64 +341,77 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                 {draft.dialer_proxy && (
                   <button
                     type="button"
-                    onClick={() => patchDraft({ dialer_proxy: '' })}
+                    onClick={() => {
+                      patchDraft({ dialer_proxy: '' });
+                      setIsCustomDialerProxy(false);
+                    }}
                     className="text-2xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
                   >
                     清空前置
                   </button>
                 )}
               </div>
-              <div className="flex items-center space-x-2">
-                <input
-                  type="text"
-                  value={draft.dialer_proxy || ''}
-                  onChange={(e) => patchDraft({ dialer_proxy: e.target.value.trim() })}
-                  placeholder="直连出海，或输入/选择前置节点或策略组"
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-900 dark:text-white font-mono outline-none focus:border-sky-500 transition"
-                />
-              </div>
-              {/* 候选列表快捷点选 */}
-              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                <span className="text-2xs text-slate-400 shrink-0">快捷候选:</span>
-                {allGroups
-                  .filter((g) => g.name && g.name !== draft.name)
-                  .map((g) => (
-                    <button
-                      key={g.name}
-                      type="button"
-                      onClick={() =>
-                        patchDraft({
-                          dialer_proxy: draft.dialer_proxy === g.name ? '' : g.name,
-                        })
-                      }
-                      className={`text-2xs px-2 py-0.5 rounded-sm border transition cursor-pointer ${
-                        draft.dialer_proxy === g.name
-                          ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 font-medium'
-                          : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-400 dark:hover:border-slate-600 hover:text-slate-900 dark:hover:text-slate-200'
-                      }`}
-                    >
-                      组: {g.name}
-                    </button>
-                  ))}
-                {selfBuiltNodes.slice(0, 4).map((node) => (
+
+              {isCustomDialerProxy ? (
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="text"
+                    value={draft.dialer_proxy || ''}
+                    onChange={(e) => patchDraft({ dialer_proxy: e.target.value.trim() })}
+                    placeholder="输入自定义前置节点或策略组名称"
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-900 dark:text-white font-mono outline-none focus:border-sky-500 transition"
+                    autoFocus
+                  />
                   <button
-                    key={node.id}
                     type="button"
-                    onClick={() =>
-                      patchDraft({
-                        dialer_proxy: draft.dialer_proxy === node.name ? '' : node.name,
-                      })
-                    }
-                    className={`text-2xs px-2 py-0.5 rounded-sm border transition cursor-pointer ${
-                      draft.dialer_proxy === node.name
-                        ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 font-medium'
-                        : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-400 dark:hover:border-slate-600 hover:text-slate-900 dark:hover:text-slate-200'
-                    }`}
+                    onClick={() => setIsCustomDialerProxy(false)}
+                    className="shrink-0 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-2xs text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
                   >
-                    自建: {node.name}
+                    返回下拉选择
                   </button>
-                ))}
-              </div>
+                </div>
+              ) : (
+                <select
+                  value={draft.dialer_proxy || ''}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === '__CUSTOM__') {
+                      setIsCustomDialerProxy(true);
+                    } else {
+                      patchDraft({ dialer_proxy: val });
+                    }
+                  }}
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition cursor-pointer"
+                >
+                  <option value="">直连出海（不使用前置代理）</option>
+                  {candidateGroups.length > 0 && (
+                    <optgroup label="策略组 (Proxy Group)">
+                      {candidateGroups.map((g) => (
+                        <option key={g.name} value={g.name}>
+                          组: {g.name} ({g.type})
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {selfBuiltNodes.length > 0 && (
+                    <optgroup label="自建节点 (Self-Built Node)">
+                      {selfBuiltNodes.map((node) => (
+                        <option key={node.id} value={node.name}>
+                          {node.flag ? `${node.flag} ` : ''}自建: {node.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {Boolean(draft.dialer_proxy && !isKnownDialerProxy) && (
+                    <optgroup label="当前已设值">
+                      <option value={draft.dialer_proxy}>
+                        当前: {draft.dialer_proxy}
+                      </option>
+                    </optgroup>
+                  )}
+                  <option value="__CUSTOM__">✏️ 自定义输入代理名...</option>
+                </select>
+              )}
             </div>
 
             {/* 第二部分：固定成员 / 链式链路节点 */}
