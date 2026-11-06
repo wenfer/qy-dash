@@ -277,3 +277,90 @@ func TestIPStackScriptDisableExemptsLoopbackAndPrivateRanges(t *testing.T) {
 		t.Fatalf("未针对 IPv4 环回网段添加豁免规则:\n%s", ipLog)
 	}
 }
+
+// TestIPStackScriptIPv6Linkage 确认禁用 IPv6 时会自动向 /etc/gai.conf 注入 IPv4 优先，
+// 并联动 /etc/resolv.conf 保证有 IPv4 DNS；在启用 IPv6 时自动清理还原。
+func TestIPStackScriptIPv6Linkage(t *testing.T) {
+	binDir, _ := fakeIPBin(t, "", "")
+
+	tempDir := t.TempDir()
+	gaiFile := filepath.Join(tempDir, "gai.conf")
+	resolvFile := filepath.Join(tempDir, "resolv.conf")
+
+	// 初始化一个只有 IPv6 nameserver 的 resolv.conf
+	if err := os.WriteFile(resolvFile, []byte("nameserver 2001:4860:4860::8888\n"), 0o644); err != nil {
+		t.Fatalf("init resolv.conf failed: %v", err)
+	}
+
+	extraEnv := []string{
+		"QY_GAI_CONF=" + gaiFile,
+		"QY_RESOLV_CONF=" + resolvFile,
+	}
+
+	// 1. 测试禁用 IPv6
+	disableScript := buildToggleIPStackScript("ipv6", "disable")
+	path := filepath.Join(t.TempDir(), "disable.sh")
+	if err := os.WriteFile(path, []byte(disableScript), 0o755); err != nil {
+		t.Fatalf("write disable script failed: %v", err)
+	}
+	cmd := exec.Command("/bin/sh", path)
+	cmd.Env = append(os.Environ(), "PATH="+binDir+":"+os.Getenv("PATH"))
+	cmd.Env = append(cmd.Env, extraEnv...)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("run disable script failed: %v\n%s", err, out)
+	}
+
+	// 验证 gai.conf 注入了 IPv4 优先标记
+	gaiContent, err := os.ReadFile(gaiFile)
+	if err != nil {
+		t.Fatalf("read gai.conf failed: %v", err)
+	}
+	if !strings.Contains(string(gaiContent), "precedence ::ffff:0:0/96 100") ||
+		!strings.Contains(string(gaiContent), "QY_IPSTACK_PREFER_IPV4") {
+		t.Fatalf("gai.conf 未正确注入 IPv4 优先规则: %s", string(gaiContent))
+	}
+
+	// 验证 resolv.conf 自动补充了 IPv4 DNS
+	resolvContent, err := os.ReadFile(resolvFile)
+	if err != nil {
+		t.Fatalf("read resolv.conf failed: %v", err)
+	}
+	if !strings.Contains(string(resolvContent), "1.1.1.1") ||
+		!strings.Contains(string(resolvContent), "QY_IPSTACK_BACKUP_DNS") {
+		t.Fatalf("resolv.conf 未能自动补充 IPv4 备用 DNS: %s", string(resolvContent))
+	}
+
+	// 2. 测试重新启用 IPv6
+	enableScript := buildToggleIPStackScript("ipv6", "enable")
+	enablePath := filepath.Join(t.TempDir(), "enable.sh")
+	if err := os.WriteFile(enablePath, []byte(enableScript), 0o755); err != nil {
+		t.Fatalf("write enable script failed: %v", err)
+	}
+	enableCmd := exec.Command("/bin/sh", enablePath)
+	enableCmd.Env = append(os.Environ(), "PATH="+binDir+":"+os.Getenv("PATH"))
+	enableCmd.Env = append(enableCmd.Env, extraEnv...)
+	if out, err := enableCmd.CombinedOutput(); err != nil {
+		t.Fatalf("run enable script failed: %v\n%s", err, out)
+	}
+
+	// 验证 gai.conf 标记已被清理
+	gaiAfterEnable, err := os.ReadFile(gaiFile)
+	if err != nil {
+		t.Fatalf("read gai.conf after enable failed: %v", err)
+	}
+	if strings.Contains(string(gaiAfterEnable), "QY_IPSTACK_PREFER_IPV4") {
+		t.Fatalf("启用 IPv6 后未清理 gai.conf 标记: %s", string(gaiAfterEnable))
+	}
+
+	// 验证 resolv.conf 备用 DNS 标记已被清理，原始 IPv6 nameserver 得到保留
+	resolvAfterEnable, err := os.ReadFile(resolvFile)
+	if err != nil {
+		t.Fatalf("read resolv.conf after enable failed: %v", err)
+	}
+	if strings.Contains(string(resolvAfterEnable), "QY_IPSTACK_BACKUP_DNS") {
+		t.Fatalf("启用 IPv6 后未清理 resolv.conf 备用 DNS: %s", string(resolvAfterEnable))
+	}
+	if !strings.Contains(string(resolvAfterEnable), "2001:4860:4860::8888") {
+		t.Fatalf("清理备用 DNS 时误删了原始 DNS 配置: %s", string(resolvAfterEnable))
+	}
+}

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AlertCircle, Check, Copy, Database, Edit3, ExternalLink, Eye, EyeOff, Globe, Loader2, RotateCw, Trash2 } from 'lucide-react';
 import { deleteSubSource, getSubSourceURL, refreshSubSource } from '../utils/api';
 import type { SubscriptionSource } from '../types';
+import { SubTrafficInfo } from './SubTrafficInfo';
 
 interface SubSourceCardProps {
   source: SubscriptionSource;
@@ -265,6 +266,10 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
           上次拉取 {relativeTime(source.last_success_at) || '—'}
         </span>
       </div>
+
+      {source.last_userinfo && (
+        <SubTrafficInfo userinfo={source.last_userinfo} />
+      )}
 
       {source.last_status === 'error' && source.last_error && (
         <div className="flex items-start gap-1.5 text-xs text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 font-medium">

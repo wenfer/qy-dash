@@ -529,8 +529,8 @@ func TestPublicSubEndpointServesV2ray(t *testing.T) {
 	if w.Header().Get("profile-update-interval") == "" {
 		t.Fatalf("应包含 profile-update-interval 头")
 	}
-	if w.Header().Get("subscription-userinfo") == "" {
-		t.Fatalf("subscription-userinfo 应透传")
+	if w.Header().Get("subscription-userinfo") != "" {
+		t.Fatalf("subscription-userinfo 不应透传给下游客户端")
 	}
 	if w.Header().Get("ETag") == "" {
 		t.Fatalf("ETag 应存在")

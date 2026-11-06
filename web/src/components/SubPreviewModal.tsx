@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, Link as LinkIcon, Loader2, Timer, X } from 'lucide-react';
 import type { SubOutputPreview, SubPreviewNode, SubSourcePreview } from '../types';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
+import { SubTrafficInfo } from './SubTrafficInfo';
 
 interface SubPreviewModalProps {
   isOpen: boolean;
@@ -252,11 +253,9 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
                   )}
 
                   {sourcePreview?.userinfo && (
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <div className="text-xs font-semibold text-slate-700 dark:text-slate-400">上游流量信息</div>
-                      <code className="text-xs font-mono text-slate-800 dark:text-slate-300 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 block break-all">
-                        {sourcePreview.userinfo}
-                      </code>
+                      <SubTrafficInfo userinfo={sourcePreview.userinfo} />
                     </div>
                   )}
 

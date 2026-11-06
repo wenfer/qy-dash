@@ -185,9 +185,7 @@ func (s *Server) handleSubPublic(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("profile-update-interval", strconv.Itoa(updateInterval))
 	w.Header().Set("profile-title", url.PathEscape(out.Name))
-	if served.UserInfo != "" {
-		w.Header().Set("subscription-userinfo", served.UserInfo)
-	}
+	// 上游订阅的流量信息（subscription-userinfo）仅在管理端后台展示，不透传给客户端
 	if served.Degraded {
 		// 上游故障降级：显式告知客户端当前内容可能滞后
 		w.Header().Set("X-Sub-Degraded", "1")

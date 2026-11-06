@@ -32,6 +32,12 @@ import (
 // 效果是该协议族的所有出向流量立即被内核判为 unreachable（发送端立刻收到
 // EHOSTUNREACH，而不是静默超时），并且完全可逆：删掉本功能加的规则与路由即恢复。
 //
+// 此外，禁用 IPv6 时会自动联动系统网络偏好：
+//   - 向 /etc/gai.conf 注入 precedence ::ffff:0:0/96 100，让系统与代理内核优先解析与连接 IPv4，
+//     避免客户端（如访问 Google、YouTube 等双栈服务）持续向已阻断的 IPv6 发起请求而超时卡死；
+//   - 校验 /etc/resolv.conf 保证存在 IPv4 DNS 服务器；
+//   - 重新启用 IPv6 时自动清理上述标记并恢复系统默认偏好。
+//
 // 与旧的「禁用网卡」相比：
 //   - 不触碰网卡 link 状态，网卡始终保持 UP；
 //   - 只影响出站，入站连接不受影响（local 表优先级更高）；
@@ -239,9 +245,57 @@ $IPBIN $IPFAM rule add pref %[3]d lookup %[2]d 2>/dev/null || {
 }
 `, ipStackExemptPref, ipStackRuleTable, ipStackRulePref, exemptLiteral)
 
+	if family == "ipv6" {
+		disableBody += `
+# 5. IPv6 联动：写入 /etc/gai.conf 优先 IPv4，避免 Google 等双栈服务持续尝试不可达的 IPv6 导致连接超时
+GAI_CONF="${QY_GAI_CONF:-/etc/gai.conf}"
+gai_dir=$(dirname "$GAI_CONF" 2>/dev/null || echo "/etc")
+if [ -w "$gai_dir" ] || [ -w "$GAI_CONF" 2>/dev/null ]; then
+	if [ ! -f "$GAI_CONF" ] || ! grep -q "^[[:space:]]*precedence[[:space:]]*::ffff:0:0/96[[:space:]]*100" "$GAI_CONF" 2>/dev/null; then
+		echo "precedence ::ffff:0:0/96 100 # QY_IPSTACK_PREFER_IPV4" >> "$GAI_CONF" 2>/dev/null || true
+	fi
+fi
+
+# 6. IPv6 联动：检查 /etc/resolv.conf 是否缺乏 IPv4 nameserver，避免纯 IPv6 DNS 环境下解析完全中断
+RESOLV_CONF="${QY_RESOLV_CONF:-/etc/resolv.conf}"
+resolv_dir=$(dirname "$RESOLV_CONF" 2>/dev/null || echo "/etc")
+if [ -w "$resolv_dir" ] || [ -w "$RESOLV_CONF" 2>/dev/null ]; then
+	if [ -f "$RESOLV_CONF" ]; then
+		has_v4_dns=$(grep -E '^[[:space:]]*nameserver[[:space:]]+[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' "$RESOLV_CONF" 2>/dev/null || true)
+		if [ -z "$has_v4_dns" ]; then
+			echo "nameserver 1.1.1.1 # QY_IPSTACK_BACKUP_DNS" >> "$RESOLV_CONF" 2>/dev/null || true
+			echo "nameserver 8.8.8.8 # QY_IPSTACK_BACKUP_DNS" >> "$RESOLV_CONF" 2>/dev/null || true
+		fi
+	fi
+fi
+
+# 7. IPv6 联动：若存在运行中的代理服务（Xray / sing-box），平滑重启使其立即应用 IPv4 优先
+if command -v systemctl >/dev/null 2>&1; then
+	if systemctl is-active --quiet xray 2>/dev/null; then
+		systemctl restart xray 2>/dev/null || true
+	fi
+	if systemctl is-active --quiet sing-box 2>/dev/null; then
+		systemctl restart sing-box 2>/dev/null || true
+	fi
+fi
+`
+	}
+
 	body := ""
 	if action == "disable" {
 		body = disableBody
+	} else if family == "ipv6" {
+		body = `
+# 启用 IPv6 时，若存在活跃的代理服务，平滑重启恢复双栈网络出网
+if command -v systemctl >/dev/null 2>&1; then
+	if systemctl is-active --quiet xray 2>/dev/null; then
+		systemctl restart xray 2>/dev/null || true
+	fi
+	if systemctl is-active --quiet sing-box 2>/dev/null; then
+		systemctl restart sing-box 2>/dev/null || true
+	fi
+fi
+`
 	}
 
 	return `#!/bin/sh
@@ -271,6 +325,23 @@ done
 
 # 该表专属于本功能，直接整表清空即可（IPv4/IPv6 各有独立的路由表空间）
 $IPBIN $IPFAM route flush table %[4]d 2>/dev/null || true
+
+# 清理本功能添加的 /etc/gai.conf 与 /etc/resolv.conf 联动标记
+clean_file_marker() {
+	target_file="$1"
+	marker="$2"
+	[ -f "$target_file" ] && [ -w "$target_file" ] || return 0
+	if grep -q "$marker" "$target_file" 2>/dev/null; then
+		grep -v "$marker" "$target_file" > "$target_file.qy_tmp" 2>/dev/null || true
+		cat "$target_file.qy_tmp" > "$target_file" 2>/dev/null
+		rm -f "$target_file.qy_tmp" 2>/dev/null
+	fi
+}
+
+if [ "$IPFAM" = "-6" ]; then
+	clean_file_marker "${QY_GAI_CONF:-/etc/gai.conf}" "QY_IPSTACK_PREFER_IPV4"
+	clean_file_marker "${QY_RESOLV_CONF:-/etc/resolv.conf}" "QY_IPSTACK_BACKUP_DNS"
+fi
 `, ipFamilyFlag, ipStackExemptPref, ipStackRulePref, ipStackRuleTable) + body + fmt.Sprintf(`
 # 读回真实状态
 if has_rule $IPBIN $IPFAM %[1]d %[2]d && has_block $IPBIN $IPFAM %[2]d; then
@@ -418,6 +489,11 @@ func (s *Server) handleIPStack(w http.ResponseWriter, r *http.Request, serverID 
 		msg := fmt.Sprintf("%s 出口已启用", familyName)
 		if req.Action == "disable" {
 			msg = fmt.Sprintf("%s 出口已禁用（该协议族出站流量将立即失败）", familyName)
+			if req.Family == "ipv6" {
+				msg = "IPv6 出口已禁用（已联动设置系统 IPv4 优先，避免 Google 等双栈服务超时）"
+			}
+		} else if req.Family == "ipv6" {
+			msg = "IPv6 出口已启用（已恢复系统默认网络偏好）"
 		}
 
 		s.writeJSON(w, http.StatusOK, ServerIPStackStatus{
