@@ -25,10 +25,11 @@ import {
   Store,
   Calendar,
   ExternalLink,
+  Network,
 } from 'lucide-react';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch, getServerIPs } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
-import { cleanServerDisk, controlServerPower, getServerRouteTest, runFullGFWDetection } from '../utils/api';
+import { cleanServerDisk, controlServerPower, getServerRouteTest, runFullGFWDetection, getServerIPStack, setServerIPStack, ServerIPStackStatus } from '../utils/api';
 import { formatPrice, getRenewalInfo } from '../utils/billing';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
@@ -79,7 +80,42 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   const [routeSummary, setRouteSummary] = React.useState<string | null>(null);
   const [checkingGFW, setCheckingGFW] = React.useState(false);
   const [gfwFeedback, setGfwFeedback] = React.useState<string | null>(null);
+  const [ipStack, setIPStack] = React.useState<ServerIPStackStatus | null>(null);
+  const [ipStackLoading, setIPStackLoading] = React.useState(false);
+  const [ipStackBusy, setIPStackBusy] = React.useState<'ipv4' | 'ipv6' | null>(null);
+  const [ipStackFeedback, setIPStackFeedback] = React.useState<string | null>(null);
   const closeButtonRef = React.useRef<HTMLButtonElement | null>(null);
+
+  const handleToggleIPStack = async (family: 'ipv4' | 'ipv6') => {
+    if (!item || ipStackBusy) return;
+    const state = family === 'ipv4' ? ipStack?.ipv4 : ipStack?.ipv6;
+    if (!state || !state.supported) return;
+    const action = state.enabled ? 'disable' : 'enable';
+    const label = family === 'ipv4' ? 'IPv4' : 'IPv6';
+
+    if (action === 'disable') {
+      const warning = state.control_channel
+        ? `${label} 承载着面板管理通道，系统将自动配置管理通道豁免规则（保障面板与主机通信不中断）。\n` +
+          `但禁用后主机向外访问互联网的 ${label} 出站流量将被全面阻断（用于解决 IPv6 送中、GFW 污染等场景）。\n`
+        : `禁用后主机经 ${label} 的出站流量将被全面阻断（用于解决 IPv6 送中、GFW 污染等场景），入站连接与管理通道不受影响。\n`;
+      if (!window.confirm(`确认禁用 ${label} 出网？\n\n${warning}`)) {
+        return;
+      }
+    }
+
+    setIPStackBusy(family);
+    setIPStackFeedback(null);
+    try {
+      const res = await setServerIPStack(item.server.id, family, action);
+      setIPStack(res);
+      setIPStackFeedback(res.message);
+      onRefresh?.();
+    } catch (err: any) {
+      setIPStackFeedback(err.message || '配置出口协议栈失败');
+    } finally {
+      setIPStackBusy(null);
+    }
+  };
 
   const handleCheckGFW = async () => {
     if (!item) return;
@@ -128,11 +164,20 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
           }
         })
         .catch(() => setRouteSummary(null));
+
+      setIPStackLoading(true);
+      getServerIPStack(item.server.id)
+        .then(setIPStack)
+        .catch(() => setIPStack(null))
+        .finally(() => setIPStackLoading(false));
     } else {
       setPowerFeedback(null);
       setPowerConfirmAction(null);
       setRouteSummary(null);
       setGfwFeedback(null);
+      setIPStack(null);
+      setIPStackFeedback(null);
+      setIPStackBusy(null);
     }
   }, [isOpen, item?.server.id]);
 
@@ -486,6 +531,93 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       {gfwFeedback}
                     </div>
                   )}
+
+                  {/* 网卡出网控制：按协议栈阻断出站流量，避开送中或墙 */}
+                  <div className="mt-1 pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-600 dark:text-slate-300 font-medium flex items-center gap-1.5">
+                        <Network size={13} className="text-slate-400 dark:text-slate-500" />
+                        <span>网卡出网控制</span>
+                      </span>
+                      <span className="text-2xs text-slate-400 dark:text-slate-500">
+                        按栈阻断出站流量（防送中/防墙），不影响入站与面板管理
+                      </span>
+                    </div>
+
+                    {ipStackLoading && (
+                      <div className="text-xs text-slate-400 dark:text-slate-500 flex items-center gap-1.5 py-1">
+                        <Loader2 size={12} className="animate-spin text-sky-500" />
+                        <span>正在读取出网控制状态...</span>
+                      </div>
+                    )}
+
+                    {!ipStackLoading && !ipStack && (
+                      <div className="text-2xs text-slate-400 dark:text-slate-500 py-1">
+                        未获取到网卡出网状态（主机离线或无可用通道）
+                      </div>
+                    )}
+
+                    {!ipStackLoading && ipStack && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+                        {([
+                          { key: 'ipv4' as const, label: 'IPv4', state: ipStack.ipv4 },
+                          { key: 'ipv6' as const, label: 'IPv6', state: ipStack.ipv6 },
+                        ]).map(({ key, label, state }) => (
+                          <div
+                            key={key}
+                            className="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60"
+                          >
+                            <span
+                              className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${
+                                !state.supported
+                                  ? 'bg-slate-300 dark:bg-slate-600'
+                                  : state.enabled
+                                    ? 'bg-emerald-500 dark:bg-emerald-400'
+                                    : 'bg-rose-500'
+                              }`}
+                            />
+                            <span className="font-mono text-xs font-medium text-slate-800 dark:text-slate-200">
+                              {label}
+                            </span>
+                            <span
+                              className={`text-2xs shrink-0 ${
+                                !state.supported
+                                  ? 'text-slate-400'
+                                  : state.enabled
+                                    ? 'text-emerald-600 dark:text-emerald-400 font-medium'
+                                    : 'text-rose-600 dark:text-rose-400 font-medium'
+                              }`}
+                            >
+                              {!state.supported ? '不支持' : state.enabled ? '正常出网' : '已禁用出网'}
+                            </span>
+                            {state.control_channel && (
+                              <span className="text-2xs px-1 py-0.2 rounded-xs bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800/50 font-medium shrink-0">
+                                管理通道
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleToggleIPStack(key)}
+                              disabled={ipStackBusy !== null || !state.supported}
+                              className={`ml-auto px-2 py-0.5 rounded-sm text-2xs font-medium border transition cursor-pointer disabled:opacity-50 shrink-0 ${
+                                state.enabled
+                                  ? 'bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
+                                  : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                              }`}
+                            >
+                              {ipStackBusy === key ? '处理中...' : state.enabled ? '禁用出网' : '恢复出网'}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {ipStackFeedback && (
+                      <div className="text-2xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 leading-relaxed">
+                        {ipStackFeedback}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Disk Space Reclamation & Hygiene */}

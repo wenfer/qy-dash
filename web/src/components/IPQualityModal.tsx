@@ -18,8 +18,8 @@ import {
   Network,
 } from 'lucide-react';
 import { ServerWithStats, IPQualityResult } from '../types';
-import { getServerIPQuality, runServerIPQualityTest, getServerLocationShield, setServerLocationShield, runSongzhongInject, getServerIPStack, setServerIPStack } from '../utils/api';
-import type { LocationShieldStatus, ServerIPStackStatus } from '../utils/api';
+import { getServerIPQuality, runServerIPQualityTest, getServerLocationShield, setServerLocationShield, runSongzhongInject } from '../utils/api';
+import type { LocationShieldStatus } from '../utils/api';
 import { flagOf } from '../utils/geo';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
@@ -40,10 +40,6 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
   const [shieldBusy, setShieldBusy] = useState(false);
   const [shieldStatus, setShieldStatus] = useState<LocationShieldStatus | null>(null);
   const [shieldStatusLoading, setShieldStatusLoading] = useState(false);
-  const [ipStack, setIPStack] = useState<ServerIPStackStatus | null>(null);
-  const [ipStackLoading, setIPStackLoading] = useState(false);
-  const [ipStackBusy, setIPStackBusy] = useState<'ipv4' | 'ipv6' | null>(null);
-  const [ipStackFeedback, setIPStackFeedback] = useState<string | null>(null);
   const [injectBusy, setInjectBusy] = useState(false);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const activeServerIdRef = useRef<string | null>(null);
@@ -54,8 +50,6 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
       setError(null);
       setActionFeedback(null);
       setShieldStatus(null);
-      setIPStack(null);
-      setIPStackFeedback(null);
       activeServerIdRef.current = null;
       return;
     }
@@ -66,11 +60,8 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
       setError(null);
       setActionFeedback(null);
       setShieldStatus(null);
-      setIPStack(null);
-      setIPStackFeedback(null);
       loadExistingOrRun(serverItem.server.id);
       fetchShieldStatus(serverItem.server.id);
-      fetchIPStack(serverItem.server.id);
     }
   }, [isOpen, serverItem]);
 
@@ -89,57 +80,6 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
       if (activeServerIdRef.current === serverId) {
         setShieldStatusLoading(false);
       }
-    }
-  };
-
-  // 协议栈出口状态同样依赖主机执行通道，后台静默加载
-  const fetchIPStack = async (serverId: string) => {
-    setIPStackLoading(true);
-    try {
-      const data = await getServerIPStack(serverId);
-      if (activeServerIdRef.current === serverId) {
-        setIPStack(data);
-      }
-    } catch {
-      if (activeServerIdRef.current === serverId) {
-        setIPStack(null);
-      }
-    } finally {
-      if (activeServerIdRef.current === serverId) {
-        setIPStackLoading(false);
-      }
-    }
-  };
-
-  const handleToggleIPStack = async (family: 'ipv4' | 'ipv6') => {
-    if (!serverItem || ipStackBusy) return;
-    const state = family === 'ipv4' ? ipStack?.ipv4 : ipStack?.ipv6;
-    if (!state || !state.supported) return;
-    const action = state.enabled ? 'disable' : 'enable';
-    const label = family === 'ipv4' ? 'IPv4' : 'IPv6';
-
-    if (action === 'disable') {
-      const warning = state.control_channel
-        ? `${label} 承载着面板管理通道，系统将自动配置管理通道豁免规则（保障面板与主机通信不中断）。\n` +
-          `但禁用后主机向外访问互联网的 ${label} 出站流量将被全面阻断（用于解决 IPv6 送中等场景）。\n`
-        : `禁用后主机经 ${label} 的出站流量将被全面阻断（用于解决 IPv6 送中等场景），入站连接与管理通道不受影响。\n`;
-      if (!window.confirm(`确认禁用 ${label} 出口？\n\n${warning}`)) {
-        return;
-      }
-    }
-
-    setIPStackBusy(family);
-    setIPStackFeedback(null);
-    try {
-      const res = await setServerIPStack(serverItem.server.id, family, action);
-      if (activeServerIdRef.current === serverItem.server.id) {
-        setIPStack(res);
-        setIPStackFeedback(res.message);
-      }
-    } catch (err: any) {
-      setIPStackFeedback(err.message || '配置协议栈出口开关失败');
-    } finally {
-      setIPStackBusy(null);
     }
   };
 
@@ -493,89 +433,12 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                         {result.ipv6_songzhong_reason}
                       </p>
                     )}
+                    {result.ipv6_is_songzhong && (
+                      <p className="text-2xs text-amber-600 dark:text-amber-400 pt-1 leading-tight">
+                        提示：可在服务器详情抽屉「GFW 阻断检测」下方直接禁用 IPv6 网卡出网以避开送中。
+                      </p>
+                    )}
                   </div>
-                </div>
-
-                {/* 出口协议栈：按协议族阻断出站，不触碰网卡 link 状态 */}
-                <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center space-x-1.5">
-                      <Network size={14} className="text-sky-500 dark:text-sky-400" />
-                      <span>出口协议栈</span>
-                    </span>
-                    <span className="text-2xs text-slate-400 dark:text-slate-500 text-right">
-                      按协议族阻断出站，网卡保持 UP，入站不受影响
-                    </span>
-                  </div>
-                  {ipStackLoading && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center space-x-1.5">
-                      <RotateCw size={11} className="animate-spin" />
-                      <span>正在读取主机协议栈出口状态...</span>
-                    </p>
-                  )}
-                  {!ipStackLoading && !ipStack && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      未获取到协议栈出口状态（主机离线或缺少执行通道）
-                    </p>
-                  )}
-                  {!ipStackLoading && ipStack && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {([
-                        { key: 'ipv4' as const, label: 'IPv4', state: ipStack.ipv4 },
-                        { key: 'ipv6' as const, label: 'IPv6', state: ipStack.ipv6 },
-                      ]).map(({ key, label, state }) => (
-                        <div
-                          key={key}
-                          className="flex items-center gap-2 pl-2.5 pr-1.5 py-1 rounded-md bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800/60 shadow-xs"
-                        >
-                          <span
-                            className={`inline-block w-1.5 h-1.5 rounded-full ${
-                              !state.supported
-                                ? 'bg-slate-300 dark:bg-slate-600'
-                                : state.enabled
-                                  ? 'bg-emerald-500 dark:bg-emerald-400'
-                                  : 'bg-rose-500 dark:text-rose-400'
-                            }`}
-                          />
-                          <span className="font-mono text-xs font-medium text-slate-800 dark:text-slate-200">
-                            {label}
-                          </span>
-                          <span
-                            className={`text-2xs ${
-                              !state.supported
-                                ? 'text-slate-400'
-                                : state.enabled
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-rose-600 dark:text-rose-400'
-                            }`}
-                          >
-                            {!state.supported ? '不支持' : state.enabled ? '出口正常' : '已禁用'}
-                          </span>
-                          {state.control_channel && (
-                            <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 font-medium">
-                              管理通道
-                            </span>
-                          )}
-                          <button
-                            onClick={() => handleToggleIPStack(key)}
-                            disabled={ipStackBusy !== null || !state.supported}
-                            className={`ml-auto px-2 py-0.5 rounded-sm text-2xs font-medium border transition cursor-pointer disabled:opacity-50 ${
-                              state.enabled
-                                ? 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
-                                : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
-                            }`}
-                          >
-                            {ipStackBusy === key ? '处理中...' : state.enabled ? '禁用' : '启用'}
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {ipStackFeedback && (
-                    <div className="text-xs text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 leading-relaxed">
-                      {ipStackFeedback}
-                    </div>
-                  )}
                 </div>
               </div>
 
