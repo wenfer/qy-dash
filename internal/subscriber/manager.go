@@ -121,6 +121,9 @@ type Manager struct {
 
 	// disableBackgroundProbe 测试环境下禁用异步网络探测
 	disableBackgroundProbe bool
+
+	// trafficGetter 获取当月实际计算流量回调函数
+	trafficGetter MonthTrafficGetter
 }
 
 func NewManager(
@@ -163,6 +166,16 @@ type ServerQualityGetter func(ctx context.Context, serverID string, host string)
 func (m *Manager) SetServerQualityGetter(fn ServerQualityGetter) {
 	m.mu.Lock()
 	m.serverQualityGetter = fn
+	m.mu.Unlock()
+}
+
+// MonthTrafficGetter 获取当前自然月实际计算流量函数（出站字节，入站字节）
+type MonthTrafficGetter func() (sent, recv uint64)
+
+// SetTrafficGetter 注入获取当前自然月实际计算流量的回调函数
+func (m *Manager) SetTrafficGetter(fn MonthTrafficGetter) {
+	m.mu.Lock()
+	m.trafficGetter = fn
 	m.mu.Unlock()
 }
 
@@ -935,6 +948,15 @@ func (m *Manager) PreviewOutput(ctx context.Context, outputID string, formatOver
 		return preview
 	}
 
+	m.mu.RLock()
+	trafficGetter := m.trafficGetter
+	m.mu.RUnlock()
+	if trafficGetter != nil {
+		sent, recv := trafficGetter()
+		trafficNode := buildTrafficInfoNode(sent, recv)
+		nodes = append([]model.ProxyNode{trafficNode}, nodes...)
+	}
+
 	// 预览必须与服务路径用同一套整形方案，否则「预览看到的」与
 	// 「客户端实际拿到的」会静默分叉——而预览的全部价值就是让用户
 	// 在发布前看到真实结果。
@@ -1025,6 +1047,15 @@ func (m *Manager) ServeOutput(ctx context.Context, outputID string, formatOverri
 			return m.finishServe(out, cached, format, true), nil
 		}
 		return nil, err
+	}
+
+	m.mu.RLock()
+	trafficGetter := m.trafficGetter
+	m.mu.RUnlock()
+	if trafficGetter != nil {
+		sent, recv := trafficGetter()
+		trafficNode := buildTrafficInfoNode(sent, recv)
+		nodes = append([]model.ProxyNode{trafficNode}, nodes...)
 	}
 
 	profile, err := m.loadProfile(out)

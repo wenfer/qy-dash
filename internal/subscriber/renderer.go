@@ -374,6 +374,7 @@ type clashProxy struct {
 	IsSongzhong          bool
 	IsAlive              bool
 	IsBuiltin            bool
+	IsTrafficInfo        bool
 }
 
 type clashReality struct {
@@ -755,9 +756,10 @@ func nodeToClashProxy(n model.ProxyNode) (clashProxy, bool) {
 		Port:        n.Port,
 		DialerProxy: dp,
 		UDP:         true,
-		IsSongzhong: n.IsSongzhong,
-		IsAlive:     n.IsAlive,
-		IsBuiltin:   n.IsBuiltin || n.SourceID == "builtin_xray" || n.SourceName == "本系统自建节点",
+		IsSongzhong:   n.IsSongzhong,
+		IsAlive:       n.IsAlive,
+		IsBuiltin:     n.IsBuiltin || n.SourceID == "builtin_xray" || n.SourceName == "本系统自建节点",
+		IsTrafficInfo: n.IsTrafficInfo || isTrafficInfoNode(n.Name, n.Host),
 	}
 
 	proto := CanonicalProtocol(n.Protocol)
@@ -952,6 +954,8 @@ type sbOutbound struct {
 	IsAlive bool `json:"-"`
 	// 自建节点标记（仅内部筛选使用，不序列化）
 	IsBuiltin bool `json:"-"`
+	// 流量提示节点标记（仅内部筛选使用，不序列化）
+	IsTrafficInfo bool `json:"-"`
 }
 
 type sbTLS struct {
@@ -1015,9 +1019,10 @@ func nodeToSingboxOutbound(n model.ProxyNode) (sbOutbound, bool) {
 		Server:      n.Host,
 		ServerPort:  n.Port,
 		Detour:      dt,
-		IsSongzhong: n.IsSongzhong,
-		IsAlive:     n.IsAlive,
-		IsBuiltin:   n.IsBuiltin || n.SourceID == "builtin_xray" || n.SourceName == "本系统自建节点",
+		IsSongzhong:   n.IsSongzhong,
+		IsAlive:       n.IsAlive,
+		IsBuiltin:     n.IsBuiltin || n.SourceID == "builtin_xray" || n.SourceName == "本系统自建节点",
+		IsTrafficInfo: n.IsTrafficInfo || isTrafficInfoNode(n.Name, n.Host),
 	}
 
 	proto := CanonicalProtocol(n.Protocol)

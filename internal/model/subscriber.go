@@ -314,6 +314,9 @@ type ProxyNode struct {
 	IsSongzhong     bool    `json:"is_songzhong,omitempty"`
 	SongzhongReason string  `json:"songzhong_reason,omitempty"`
 	Weight          float64 `json:"weight,omitempty"` // 综合质量权重 (0 ~ 100)
+
+	// IsTrafficInfo 标记该节点为流量提示信息节点（非实际路由节点）
+	IsTrafficInfo bool `json:"is_traffic_info,omitempty"`
 }
 
 // SubSongzhongStatus 记录单节点的检测结果缓存（包含存活与送中判定及综合权重）

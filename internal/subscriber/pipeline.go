@@ -79,8 +79,8 @@ var expiredKeywords = []string{
 
 // isExpiredOrAd 判断节点名称是否命中引流、占位或过期特征。
 func isExpiredOrAd(name string) bool {
-	// 关键保护：包含「集群」的节点（如「香港01 | 专线集群」）是真实的服务器集群，绝非引流广告，严禁误杀
-	if strings.Contains(name, "集群") {
+	// 关键保护：包含「集群」的节点（如「香港01 | 专线集群」）是真实的服务器集群，包含「本月流量」为流量提示节点，绝非引流广告，严禁误杀
+	if strings.Contains(name, "集群") || strings.Contains(name, "本月流量") {
 		return false
 	}
 	lower := strings.ToLower(name)

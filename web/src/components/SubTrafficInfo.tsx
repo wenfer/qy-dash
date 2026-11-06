@@ -114,14 +114,14 @@ export const SubTrafficInfo: React.FC<SubTrafficInfoProps> = ({
 
         {expireText && (
           <div
-            className={`flex items-center gap-1 text-2xs px-1.5 py-0.5 rounded-sm font-medium border shrink-0 ${
+            className={`flex items-center gap-1 text-2xs px-1.5 py-0.5 rounded-xs font-medium border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 shrink-0 ${
               expireStatus === 'expired'
-                ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800'
+                ? 'text-rose-600 dark:text-rose-400'
                 : expireStatus === 'warning'
-                ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800'
+                ? 'text-amber-700 dark:text-amber-400'
                 : expireStatus === 'permanent'
-                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                ? 'text-emerald-700 dark:text-emerald-400'
+                : 'text-slate-600 dark:text-slate-300'
             }`}
           >
             <Calendar size={11} className="shrink-0 opacity-75" />
@@ -133,9 +133,9 @@ export const SubTrafficInfo: React.FC<SubTrafficInfoProps> = ({
       {/* 进度条（当存在总流量配额时） */}
       {hasTotal && (
         <div className="space-y-1">
-          <div className="w-full bg-slate-200 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
+          <div className="w-full bg-slate-200 dark:bg-slate-800 h-1.5 rounded-xs overflow-hidden">
             <div
-              className={`h-full transition-[width] duration-200 ease-out rounded-full ${barColor}`}
+              className={`h-full transition-[width] duration-200 ease-out rounded-xs ${barColor}`}
               style={{ width: `${percentage}%` }}
             />
           </div>

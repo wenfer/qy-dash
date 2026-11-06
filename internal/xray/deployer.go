@@ -524,20 +524,26 @@ func (d *DeployOrchestrator) UninstallAgent(ctx context.Context, server *model.S
 	// inline while the agent path detaches it.
 	const teardown = `
 if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+    systemctl stop qy-dash-agent >/dev/null 2>&1 || true
     systemctl stop qy-agent >/dev/null 2>&1 || true
+    systemctl disable qy-dash-agent >/dev/null 2>&1 || true
     systemctl disable qy-agent >/dev/null 2>&1 || true
-    rm -f /etc/systemd/system/qy-agent.service
+    rm -f /etc/systemd/system/qy-dash-agent.service /etc/systemd/system/qy-agent.service
     systemctl daemon-reload >/dev/null 2>&1 || true
 elif [ -f /sbin/openrc-run ] || command -v rc-service >/dev/null 2>&1; then
+    rc-service qy-dash-agent stop >/dev/null 2>&1 || true
     rc-service qy-agent stop >/dev/null 2>&1 || true
+    rc-update del qy-dash-agent default >/dev/null 2>&1 || true
     rc-update del qy-agent default >/dev/null 2>&1 || true
-    rm -f /etc/init.d/qy-agent
+    rm -f /etc/init.d/qy-dash-agent /etc/init.d/qy-agent
 else
-    pkill -f "/usr/local/bin/qy-agent" >/dev/null 2>&1 || true
+    pkill -f "qy-dash-agent" >/dev/null 2>&1 || true
+    pkill -f "qy-agent" >/dev/null 2>&1 || true
 fi
-rm -f /usr/local/bin/qy-agent
-rm -f /var/log/qy-agent.log
-rm -rf /etc/qy-agent
+rm -f /usr/local/bin/qy-dash-agent /usr/local/bin/qy-agent
+rm -f /var/log/qy-dash-agent.log /var/log/qy-agent.log
+rm -rf /etc/qy-dash-agent /etc/qy-agent
+rm -f /root/.qy-agent/client.id
 `
 
 	if agentRunner != nil {

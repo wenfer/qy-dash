@@ -108,8 +108,8 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   const secret = installInfo?.secret || '';
   const nodeNameParam = customNodeName.trim() ? ` --name "${customNodeName.trim()}"` : '';
 
-  const shellCurlCommand = `curl -fsSL ${serverUrl}/install.sh | sh -s -- --server ${serverUrl} --secret ${secret}${nodeNameParam}`;
-  const shellWgetCommand = `wget -qO- ${serverUrl}/install.sh | sh -s -- --server ${serverUrl} --secret ${secret}${nodeNameParam}`;
+  const shellCurlCommand = `curl -fsSL ${serverUrl}/install.sh | sh -s -- --server ${serverUrl} --secret ${secret}${nodeNameParam} --clean`;
+  const shellWgetCommand = `wget -qO- ${serverUrl}/install.sh | sh -s -- --server ${serverUrl} --secret ${secret}${nodeNameParam} --clean`;
   const activeShellCommand = shTool === 'curl' ? shellCurlCommand : shellWgetCommand;
   const dockerCommand = `docker run -d --name qy-dash-agent --restart always --net=host ghcr.io/wenfer/qy-dash:latest /app/qy-dash-agent --server ${serverUrl} --secret ${secret}${nodeNameParam}`;
 

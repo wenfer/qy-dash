@@ -172,3 +172,103 @@ func TestAgentClockSkewDoesNotCauseOffline(t *testing.T) {
 		t.Fatalf("expected server to be offline after genuine 20s timeout, got %s", srv.Status)
 	}
 }
+
+func TestManagerDailyTrafficAndOverview(t *testing.T) {
+	tmpDir := t.TempDir()
+	db, err := store.InitDB(filepath.Join(tmpDir, "traffic_mgr_test.db"))
+	if err != nil {
+		t.Fatalf("InitDB failed: %v", err)
+	}
+	defer db.Close()
+
+	crypto, err := config.NewCryptoService("test-secret-32-chars-long-123456", tmpDir)
+	if err != nil {
+		t.Fatalf("NewCryptoService failed: %v", err)
+	}
+
+	serverRepo := store.NewServerRepository(db)
+	nodeRepo := store.NewNodeRepository(db)
+	trafficRepo := store.NewTrafficRepository(db)
+	mgr := NewManager(serverRepo, nodeRepo, crypto, 10*time.Second)
+	mgr.SetTrafficRepo(trafficRepo)
+
+	srv := &model.Server{
+		ID:          "srv-traffic-1",
+		Name:        "Traffic-Node",
+		Host:        "2.3.4.5",
+		SSHPort:     22,
+		AuthType:    model.AuthTypeAgent,
+		NetworkType: model.NetworkTypeIPv4Only,
+		Status:      model.ServerStatusOnline,
+	}
+	if err := serverRepo.Create(srv); err != nil {
+		t.Fatalf("failed to create server: %v", err)
+	}
+
+	// 1. First observation (baseline): VPS has historical uptime counter (e.g. 500GB)
+	stats1 := &model.ProbeStats{
+		ServerID:     srv.ID,
+		NetTotalSent: 500 * 1024 * 1024 * 1024,
+		NetTotalRecv: 200 * 1024 * 1024 * 1024,
+		SSHReachable: true,
+	}
+	mgr.UpdateAgentStats(srv, stats1)
+
+	// Since it's the first report, delta is 0
+	sent, recv := mgr.GetCurrentMonthTraffic()
+	if sent != 0 || recv != 0 {
+		t.Fatalf("首次观测应建立基线且不计入历史流量，got sent=%d, recv=%d", sent, recv)
+	}
+
+	// 2. Second report: VPS sent 100MB, received 200MB
+	stats2 := &model.ProbeStats{
+		ServerID:     srv.ID,
+		NetTotalSent: stats1.NetTotalSent + 100*1024*1024,
+		NetTotalRecv: stats1.NetTotalRecv + 200*1024*1024,
+		SSHReachable: true,
+	}
+	mgr.UpdateAgentStats(srv, stats2)
+
+	sent, recv = mgr.GetCurrentMonthTraffic()
+	wantSent := uint64(100 * 1024 * 1024)
+	wantRecv := uint64(200 * 1024 * 1024)
+	if sent != wantSent || recv != wantRecv {
+		t.Fatalf("增量计算错误: got sent=%d, recv=%d; want sent=%d, recv=%d", sent, recv, wantSent, wantRecv)
+	}
+
+	// 3. Flush traffic to SQLite
+	if err := mgr.FlushTraffic(); err != nil {
+		t.Fatalf("FlushTraffic failed: %v", err)
+	}
+
+	// Confirm MonthTraffic still accurate from DB
+	sent, recv = mgr.GetCurrentMonthTraffic()
+	if sent != wantSent || recv != wantRecv {
+		t.Fatalf("落库后查询当月流量错误: got sent=%d, recv=%d", sent, recv)
+	}
+
+	// 4. Third report: VPS rebooted! Counter reset to 50MB sent, 80MB recv
+	stats3 := &model.ProbeStats{
+		ServerID:     srv.ID,
+		NetTotalSent: 50 * 1024 * 1024,
+		NetTotalRecv: 80 * 1024 * 1024,
+		SSHReachable: true,
+	}
+	mgr.UpdateAgentStats(srv, stats3)
+
+	wantSent += 50 * 1024 * 1024
+	wantRecv += 80 * 1024 * 1024
+	sent, recv = mgr.GetCurrentMonthTraffic()
+	if sent != wantSent || recv != wantRecv {
+		t.Fatalf("重启后增量计算错误: got sent=%d, recv=%d; want sent=%d, recv=%d", sent, recv, wantSent, wantRecv)
+	}
+
+	// 5. GetGlobalOverview verification
+	overview, err := mgr.GetGlobalOverview()
+	if err != nil {
+		t.Fatalf("GetGlobalOverview failed: %v", err)
+	}
+	if overview.TotalSent != wantSent || overview.TotalRecv != wantRecv {
+		t.Fatalf("首页总览流量错误: got sent=%d, recv=%d; want sent=%d, recv=%d", overview.TotalSent, overview.TotalRecv, wantSent, wantRecv)
+	}
+}

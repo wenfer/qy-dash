@@ -128,7 +128,9 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	trafficRepo := store.NewTrafficRepository(db)
 	probeMgr := probe.NewManager(serverRepo, nodeRepo, crypto, *probeInterval)
+	probeMgr.SetTrafficRepo(trafficRepo)
 	probeMgr.Start(ctx)
 	defer probeMgr.Stop()
 

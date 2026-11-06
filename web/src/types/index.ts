@@ -119,8 +119,8 @@ export interface GlobalOverview {
   active_xray_nodes: number;
   total_upload_speed: number;
   total_download_speed: number;
-  total_sent: number;
-  total_recv: number;
+  total_sent: number;           // 当月实际累计出站流量（以自然日为单位统计）
+  total_recv: number;           // 当月实际累计入站流量（以自然日为单位统计）
   expiring_servers?: number;    // 7天内即将到期服务器数量
   expired_servers?: number;     // 已过期服务器数量
   timestamp: number;

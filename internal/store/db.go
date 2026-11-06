@@ -269,7 +269,26 @@ func migrateSchema(db *sql.DB) error {
 	if err := migrateProxyNodeSchema(db); err != nil {
 		return err
 	}
+	if err := migrateTrafficSchema(db); err != nil {
+		return err
+	}
 	return migrateNodeCountryPrefix(db)
+}
+
+func migrateTrafficSchema(db *sql.DB) error {
+	schema := `
+	CREATE TABLE IF NOT EXISTS server_traffic_daily (
+		server_id   TEXT NOT NULL,
+		date        TEXT NOT NULL,
+		bytes_sent  INTEGER NOT NULL DEFAULT 0,
+		bytes_recv  INTEGER NOT NULL DEFAULT 0,
+		updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+		PRIMARY KEY (server_id, date)
+	);
+	CREATE INDEX IF NOT EXISTS idx_traffic_daily_date ON server_traffic_daily(date);
+	`
+	_, err := db.Exec(schema)
+	return err
 }
 
 var proxyNodeColumns = []struct{ name, ddl string }{

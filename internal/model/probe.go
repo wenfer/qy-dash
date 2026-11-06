@@ -61,9 +61,25 @@ type GlobalOverview struct {
 	ActiveXrayNodes  int    `json:"active_xray_nodes"`
 	TotalUploadSpeed uint64 `json:"total_upload_speed"`   // Total current upload B/s
 	TotalDownSpeed   uint64 `json:"total_download_speed"` // Total current download B/s
-	TotalSent        uint64 `json:"total_sent"`           // Total cumulative bytes sent
-	TotalRecv        uint64 `json:"total_recv"`           // Total cumulative bytes recv
+	TotalSent        uint64 `json:"total_sent"`           // 当月实际累计出站字节数
+	TotalRecv        uint64 `json:"total_recv"`           // 当月实际累计入站字节数
 	ExpiringServers  int    `json:"expiring_servers"`     // 7天内即将到期服务器数量
 	ExpiredServers   int    `json:"expired_servers"`      // 已过期服务器数量
 	Timestamp        int64  `json:"timestamp"`
+}
+
+// DailyTrafficDelta represents incremental traffic delta to be accumulated
+type DailyTrafficDelta struct {
+	ServerID string `json:"server_id"`
+	Date     string `json:"date"` // YYYY-MM-DD
+	Sent     uint64 `json:"sent"`
+	Recv     uint64 `json:"recv"`
+}
+
+// DailyTrafficRecord represents recorded traffic for a server on a specific calendar day
+type DailyTrafficRecord struct {
+	ServerID  string `json:"server_id"`
+	Date      string `json:"date"` // YYYY-MM-DD
+	BytesSent uint64 `json:"bytes_sent"`
+	BytesRecv uint64 `json:"bytes_recv"`
 }

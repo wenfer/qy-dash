@@ -129,6 +129,12 @@ func expandSingboxGroups(specs []ProxyGroupSpec, nodeOutbounds []sbOutbound) ([]
 			}
 		}
 		for _, ob := range nodeOutbounds {
+			if ob.IsTrafficInfo {
+				// 流量信息提示节点绝不能加入自动测速组 (urltest)
+				if s.Type == "url-test" || s.Type == "urltest" {
+					continue
+				}
+			}
 			if s.Selector.matchesSingbox(ob) {
 				members = append(members, ob.Tag)
 			}

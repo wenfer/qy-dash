@@ -2,6 +2,7 @@ package probe
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"time"
 
@@ -11,6 +12,12 @@ import (
 )
 
 type BroadcastListener chan *model.ServerWithStats
+
+type rawNetStats struct {
+	sent uint64
+	recv uint64
+	init bool
+}
 
 // Manager periodically probes all servers and maintains in-memory real-time metrics
 type Manager struct {
@@ -26,6 +33,11 @@ type Manager struct {
 	listenerMu      sync.RWMutex
 	stopChan        chan struct{}
 	onStatusChange  func(server *model.Server, oldStatus, newStatus model.ServerStatus)
+
+	trafficRepo   *store.TrafficRepository
+	trafficMu     sync.Mutex
+	lastRawStats  map[string]rawNetStats              // serverID -> rawNetStats (纯内存维护，用于增量计算)
+	pendingDeltas map[string]*model.DailyTrafficDelta // serverID:date -> delta (内存累加，定时或按需批量落库)
 }
 
 func NewManager(
@@ -47,7 +59,16 @@ func NewManager(
 		lastReportedMap: make(map[string]time.Time),
 		listeners:       make(map[BroadcastListener]struct{}),
 		stopChan:        make(chan struct{}),
+		lastRawStats:    make(map[string]rawNetStats),
+		pendingDeltas:   make(map[string]*model.DailyTrafficDelta),
 	}
+}
+
+// SetTrafficRepo sets the TrafficRepository for natural-day traffic persistence.
+func (m *Manager) SetTrafficRepo(repo *store.TrafficRepository) {
+	m.trafficMu.Lock()
+	m.trafficRepo = repo
+	m.trafficMu.Unlock()
 }
 
 // SetStatusChangeHook sets an asynchronous listener called when a server changes online/offline status.
@@ -57,28 +78,34 @@ func (m *Manager) SetStatusChangeHook(fn func(server *model.Server, oldStatus, n
 	m.mu.Unlock()
 }
 
-// Start begins the background probe polling loop
+// Start begins the background probe polling loop and periodic traffic flush
 func (m *Manager) Start(ctx context.Context) {
 	ticker := time.NewTicker(m.interval)
+	flushTicker := time.NewTicker(30 * time.Second)
 	go func() {
+		defer ticker.Stop()
+		defer flushTicker.Stop()
 		// Initial run
 		m.pollAll()
 		for {
 			select {
 			case <-ctx.Done():
-				ticker.Stop()
+				_ = m.FlushTraffic()
 				return
 			case <-m.stopChan:
-				ticker.Stop()
+				_ = m.FlushTraffic()
 				return
 			case <-ticker.C:
 				m.pollAll()
+			case <-flushTicker.C:
+				_ = m.FlushTraffic()
 			}
 		}
 	}()
 }
 
 func (m *Manager) Stop() {
+	_ = m.FlushTraffic()
 	close(m.stopChan)
 }
 
@@ -172,6 +199,7 @@ func (m *Manager) pollServer(server *model.Server) {
 		m.lastReportedMap[server.ID] = now
 		m.mu.Unlock()
 		server.LastReportedAt = &now
+		m.recordTrafficDelta(server.ID, stats.NetTotalSent, stats.NetTotalRecv)
 	}
 
 	// Update in-memory cache
@@ -210,6 +238,7 @@ func (m *Manager) UpdateAgentStats(server *model.Server, stats *model.ProbeStats
 	if stats != nil {
 		stats.Timestamp = now
 		stats.SSHReachable = true
+		m.recordTrafficDelta(server.ID, stats.NetTotalSent, stats.NetTotalRecv)
 	}
 
 	m.mu.Lock()
@@ -327,9 +356,116 @@ func (m *Manager) GetStats(serverID string) *model.ProbeStats {
 // keep occupying memory or resurface in derived views.
 func (m *Manager) ForgetServer(serverID string) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	delete(m.statsMap, serverID)
 	delete(m.lastReportedMap, serverID)
+	m.mu.Unlock()
+
+	m.trafficMu.Lock()
+	delete(m.lastRawStats, serverID)
+	m.trafficMu.Unlock()
+}
+
+// recordTrafficDelta 纯内存累加自然日流量增量，平稳运行期间完全不产生 SQLite I/O。
+func (m *Manager) recordTrafficDelta(serverID string, curSent, curRecv uint64) {
+	if curSent == 0 && curRecv == 0 {
+		return
+	}
+	today := time.Now().Format("2006-01-02")
+
+	m.trafficMu.Lock()
+	defer m.trafficMu.Unlock()
+
+	prev, exists := m.lastRawStats[serverID]
+	if !exists || !prev.init {
+		// 建立该服务器的首次观测基线，避免把系统历史上累积的几百GB当成单次增量误计
+		m.lastRawStats[serverID] = rawNetStats{sent: curSent, recv: curRecv, init: true}
+		return
+	}
+
+	var dSent, dRecv uint64
+	if curSent >= prev.sent {
+		dSent = curSent - prev.sent
+	} else {
+		// VPS 重启或网卡计数器回绕，当前值即为重启后的新增流量
+		dSent = curSent
+	}
+
+	if curRecv >= prev.recv {
+		dRecv = curRecv - prev.recv
+	} else {
+		dRecv = curRecv
+	}
+
+	m.lastRawStats[serverID] = rawNetStats{sent: curSent, recv: curRecv, init: true}
+
+	if dSent > 0 || dRecv > 0 {
+		key := serverID + ":" + today
+		delta, ok := m.pendingDeltas[key]
+		if !ok {
+			delta = &model.DailyTrafficDelta{
+				ServerID: serverID,
+				Date:     today,
+			}
+			m.pendingDeltas[key] = delta
+		}
+		delta.Sent += dSent
+		delta.Recv += dRecv
+	}
+}
+
+// FlushTraffic 将内存中所有待落盘的自然日流量增量以单次事务批量写入 SQLite。
+func (m *Manager) FlushTraffic() error {
+	m.trafficMu.Lock()
+	defer m.trafficMu.Unlock()
+
+	repo := m.trafficRepo
+	if repo == nil || len(m.pendingDeltas) == 0 {
+		return nil
+	}
+	batch := make([]*model.DailyTrafficDelta, 0, len(m.pendingDeltas))
+	for _, d := range m.pendingDeltas {
+		batch = append(batch, d)
+	}
+	m.pendingDeltas = make(map[string]*model.DailyTrafficDelta)
+
+	return repo.RecordDeltas(batch)
+}
+
+// GetCurrentMonthTraffic 计算当前自然月全集群实际总出站与入站流量（合并 SQLite 历史与内存未落盘增量）。
+func (m *Manager) GetCurrentMonthTraffic() (sent, recv uint64) {
+	m.trafficMu.Lock()
+	defer m.trafficMu.Unlock()
+
+	currentMonth := time.Now().Format("2006-01")
+	repo := m.trafficRepo
+
+	// 如果有未落盘的数据且有 repo，先批量写入 SQLite，确保读写串行、零双算风险
+	if repo != nil && len(m.pendingDeltas) > 0 {
+		batch := make([]*model.DailyTrafficDelta, 0, len(m.pendingDeltas))
+		for _, d := range m.pendingDeltas {
+			batch = append(batch, d)
+		}
+		m.pendingDeltas = make(map[string]*model.DailyTrafficDelta)
+		_ = repo.RecordDeltas(batch)
+	}
+
+	if repo != nil {
+		dbSent, dbRecv, err := repo.GetMonthTraffic(currentMonth)
+		if err == nil {
+			sent = dbSent
+			recv = dbRecv
+		}
+	} else {
+		// repo 为空（纯内存/单元测试模式）
+		for _, d := range m.pendingDeltas {
+			if strings.HasPrefix(d.Date, currentMonth) {
+				sent += d.Sent
+				recv += d.Recv
+			}
+		}
+	}
+
+	return sent, recv
 }
 
 // GetAllServersWithStats returns all servers along with their latest stats and nodes
@@ -426,8 +562,6 @@ func (m *Manager) GetGlobalOverview() (*model.GlobalOverview, error) {
 			if item.Stats != nil {
 				overview.TotalUploadSpeed += item.Stats.NetUploadSpeed
 				overview.TotalDownSpeed += item.Stats.NetDownloadSpeed
-				overview.TotalSent += item.Stats.NetTotalSent
-				overview.TotalRecv += item.Stats.NetTotalRecv
 			}
 		}
 		for _, node := range item.Nodes {
@@ -437,6 +571,11 @@ func (m *Manager) GetGlobalOverview() (*model.GlobalOverview, error) {
 			}
 		}
 	}
+
+	// 首页展示当月自然月实际累计流量（以自然日为单位统计）
+	monthSent, monthRecv := m.GetCurrentMonthTraffic()
+	overview.TotalSent = monthSent
+	overview.TotalRecv = monthRecv
 
 	return overview, nil
 }

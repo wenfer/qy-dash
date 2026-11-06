@@ -892,23 +892,22 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                 return (
                   <span
                     key={sn.id}
-                    className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded text-2xs border transition ${
+                    className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-xs text-2xs border transition ${
                       isInc
-                        ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                        ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700 font-medium'
                         : isExc
-                        ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900/60'
+                        ? 'bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
                     }`}
                     title={`${sn.name} | ${sn.evalResult.reason}`}
                   >
                     <span>{sn.flag}</span>
-                    <span className="font-medium max-w-[140px] truncate">{sn.name}</span>
-                    {isInc ? (
+                    <span className="max-w-[140px] truncate">{sn.name}</span>
+                    {isInc && (
                       <CheckCircle2 size={11} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    ) : isExc ? (
+                    )}
+                    {isExc && (
                       <XCircle size={11} className="text-rose-500 shrink-0" />
-                    ) : (
-                      <span className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 shrink-0 inline-block" />
                     )}
                   </span>
                 );

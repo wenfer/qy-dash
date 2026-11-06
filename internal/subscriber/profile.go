@@ -57,6 +57,9 @@ func (s *NodeSelector) matches(p clashProxy) bool {
 	if s == nil {
 		return false
 	}
+	if p.IsTrafficInfo && len(s.Regions) > 0 {
+		return false
+	}
 	if s.OnlySelfBuilt && !p.IsBuiltin {
 		return false
 	}
@@ -106,6 +109,9 @@ func (s *NodeSelector) matchesSingbox(ob sbOutbound) bool {
 	if s == nil {
 		return false
 	}
+	if ob.IsTrafficInfo && len(s.Regions) > 0 {
+		return false
+	}
 	if s.OnlySelfBuilt && !ob.IsBuiltin {
 		return false
 	}
@@ -149,6 +155,9 @@ func (s *NodeSelector) matchesSingbox(ob sbOutbound) bool {
 // matchesShoes 判断一个已渲染的 shoes 节点是否入选。
 func (s *NodeSelector) matchesShoes(n shoesNode) bool {
 	if s == nil {
+		return false
+	}
+	if n.IsTrafficInfo && len(s.Regions) > 0 {
 		return false
 	}
 	if s.OnlySelfBuilt && !n.IsBuiltin {
@@ -550,6 +559,12 @@ func expandClashGroups(specs []ProxyGroupSpec, proxies []clashProxy) []clashGrou
 			}
 		}
 		for _, p := range proxies {
+			if p.IsTrafficInfo {
+				// 流量信息提示节点绝不能加入自动测速、故障转移、负载均衡或中继组
+				if s.Type == "url-test" || s.Type == "fallback" || s.Type == "load-balance" || s.Type == "relay" {
+					continue
+				}
+			}
 			if s.Selector.matches(p) {
 				members = append(members, p.Name)
 			}

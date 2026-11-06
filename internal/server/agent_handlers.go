@@ -591,17 +591,14 @@ printf "🔍 检测到系统架构: ${GREEN}%s (${BIN_ARCH})${PLAIN}\n" "${ARCH}
 
 # 4. 停止正在运行的旧服务，避免写入时遭遇 Text file busy
 if [ "$INIT_SYSTEM" = "systemd" ]; then
-    if systemctl is-active --quiet qy-agent >/dev/null 2>&1; then
-        printf "🔄 检测到已有 Agent 正在运行，正在停止旧服务进行平滑升级...\n"
-        systemctl stop qy-agent >/dev/null 2>&1 || true
-    fi
+    systemctl stop qy-dash-agent >/dev/null 2>&1 || true
+    systemctl stop qy-agent >/dev/null 2>&1 || true
 elif [ "$INIT_SYSTEM" = "openrc" ]; then
-    if rc-service qy-agent status >/dev/null 2>&1; then
-        printf "🔄 检测到已有 Agent 正在运行，正在停止旧服务进行平滑升级...\n"
-        rc-service qy-agent stop >/dev/null 2>&1 || true
-    fi
+    rc-service qy-dash-agent stop >/dev/null 2>&1 || true
+    rc-service qy-agent stop >/dev/null 2>&1 || true
 else
-    pkill -f "/usr/local/bin/qy-agent" >/dev/null 2>&1 || true
+    pkill -f "qy-dash-agent" >/dev/null 2>&1 || true
+    pkill -f "qy-agent" >/dev/null 2>&1 || true
 fi
 
 # 5. 检查并补齐下载工具、基础网络诊断工具 (traceroute/ping) 与 CA 根证书
@@ -677,13 +674,14 @@ printf "${GREEN}✓ 客户端二进制已就绪: %s${PLAIN}\n" "${AGENT_BIN}"
 mkdir -p /etc/qy-dash-agent /etc/qy-agent
 if [ "$CLEAN_INSTALL" = "true" ]; then
     printf "🧹 正在清除旧节点 ID 以作为全新节点注册...\n"
-    rm -f /etc/qy-dash-agent/client_id /etc/qy-agent/client_id /etc/qy-agent/client.id
+    rm -f /etc/qy-dash-agent/client_id /etc/qy-agent/client_id /etc/qy-agent/client.id \
+          /root/.qy-agent/client.id "${HOME}/.qy-agent/client.id" ./client.id 2>/dev/null || true
 fi
 
 # 8. 组装启动参数
 ARGS="--server ${SERVER_URL} --secret ${AGENT_SECRET}"
 if [ -n "$NODE_NAME" ]; then
-    ARGS="${ARGS} --name ${NODE_NAME}"
+    ARGS="${ARGS} --name \"${NODE_NAME}\""
 fi
 
 # 9. 配置守护服务并启动

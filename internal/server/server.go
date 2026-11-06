@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"time"
 
 	"qy-dash/internal/config"
 	"qy-dash/internal/ddns"
@@ -248,9 +249,22 @@ func NewServer(
 		gfwChecker:      probe.NewGFWChecker(nil),
 	}
 	dnsMgr.SetChangeHook(srv.notifyDDNSChange)
+	var trafficRepo *store.TrafficRepository
+	if db != nil {
+		trafficRepo = store.NewTrafficRepository(db)
+		if probeManager != nil {
+			probeManager.SetTrafficRepo(trafficRepo)
+		}
+	}
 	if probeManager != nil {
 		probeManager.SetStatusChangeHook(func(server *model.Server, oldStatus, newStatus model.ServerStatus) {
 			notifyMgr.OnServerStatusChange(server, oldStatus, newStatus)
+		})
+		subMgr.SetTrafficGetter(probeManager.GetCurrentMonthTraffic)
+	} else if trafficRepo != nil {
+		subMgr.SetTrafficGetter(func() (uint64, uint64) {
+			s, r, _ := trafficRepo.GetMonthTraffic(time.Now().Format("2006-01"))
+			return s, r
 		})
 	}
 	subMgr.SetChangeHook(srv.notifySubChange)

@@ -435,7 +435,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                     )}
                     {result.ipv6_is_songzhong && (
                       <p className="text-2xs text-amber-600 dark:text-amber-400 pt-1 leading-tight">
-                        提示：可在服务器详情抽屉「GFW 阻断检测」下方直接禁用 IPv6 网卡出网以避开送中。
+                        提示：可在服务器详情抽屉「网卡出网控制」中直接禁用 IPv6 网卡出网以避开送中。
                       </p>
                     )}
                   </div>

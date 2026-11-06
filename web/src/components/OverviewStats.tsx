@@ -76,18 +76,18 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
         </div>
       </div>
 
-      {/* 3. Cumulative Traffic */}
+      {/* 3. Cumulative Traffic (Current Natural Month) */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between">
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-semibold text-slate-750 dark:text-slate-300">
-            历史累计流量
+            本月流量
           </span>
           <Zap size={16} className="text-slate-500 dark:text-slate-400" />
         </div>
         <div className="mt-1 space-y-1.5">
           <div className="flex justify-between items-center text-xs">
             <span className="text-slate-600 dark:text-slate-400 text-xs font-medium">
-              累计出站:
+              本月出站:
             </span>
             <span className="font-mono text-slate-900 dark:text-slate-200 font-semibold tabular-nums">
               {formatBytes(overview?.total_sent ?? 0)}
@@ -95,7 +95,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
           </div>
           <div className="flex justify-between items-center text-xs">
             <span className="text-slate-600 dark:text-slate-400 text-xs font-medium">
-              累计入站:
+              本月入站:
             </span>
             <span className="font-mono text-slate-900 dark:text-slate-200 font-semibold tabular-nums">
               {formatBytes(overview?.total_recv ?? 0)}

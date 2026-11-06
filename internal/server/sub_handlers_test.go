@@ -715,8 +715,16 @@ func TestSubOutputPreviewAPI(t *testing.T) {
 	if preview["ok"] != true {
 		t.Fatalf("预览应成功: %v", preview)
 	}
-	if int(preview["node_count"].(float64)) != 2 {
-		t.Fatalf("节点数应为 2: %v", preview)
+	if int(preview["node_count"].(float64)) != 3 {
+		t.Fatalf("节点数应为 3 (含本月流量信息节点): %v", preview)
+	}
+	nodes := preview["nodes"].([]any)
+	if len(nodes) == 0 {
+		t.Fatalf("节点列表为空")
+	}
+	firstNode := nodes[0].(map[string]any)
+	if !strings.Contains(firstNode["name"].(string), "本月流量") {
+		t.Fatalf("首个节点应为本月流量信息节点: %v", firstNode["name"])
 	}
 	if preview["format"] != "clash_meta" {
 		t.Fatalf("格式错误: %v", preview["format"])

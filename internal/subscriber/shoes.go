@@ -31,13 +31,14 @@ import (
 // ============================================================
 
 type shoesNode struct {
-	Name         string
-	BaseProtocol string
-	Address      string
-	Protocol     map[string]any
-	IsSongzhong  bool
-	IsAlive      bool
-	IsBuiltin    bool
+	Name          string
+	BaseProtocol  string
+	Address       string
+	Protocol      map[string]any
+	IsSongzhong   bool
+	IsAlive       bool
+	IsBuiltin     bool
+	IsTrafficInfo bool
 }
 
 type shoesGroup struct {
@@ -393,6 +394,12 @@ func expandShoesGroups(specs []ProxyGroupSpec, nodes []shoesNode) ([]shoesGroup,
 
 		// 筛选器匹配节点
 		for _, n := range nodes {
+			if n.IsTrafficInfo {
+				// 流量信息提示节点绝不能加入自动测速、故障转移或负载均衡组
+				if s.Type == "url-test" || s.Type == "fallback" || s.Type == "load-balance" {
+					continue
+				}
+			}
 			if s.Selector.matchesShoes(n) {
 				members = append(members, n.Name)
 			}
@@ -909,6 +916,7 @@ func renderShoesWithProfile(nodes []model.ProxyNode, profile *RenderProfile) (*R
 		sn.IsSongzhong = n.IsSongzhong
 		sn.IsAlive = n.IsAlive
 		sn.IsBuiltin = n.IsBuiltin || n.SourceID == "builtin_xray" || n.SourceName == "本系统自建节点"
+		sn.IsTrafficInfo = n.IsTrafficInfo || isTrafficInfoNode(n.Name, n.Host)
 		shoesNodes = append(shoesNodes, *sn)
 	}
 
