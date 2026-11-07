@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Server, NetworkType, AgentInstallInfo } from '../types';
 import { X, Copy, Check, Terminal, Radio, AlertCircle, Calendar, Store, AlertTriangle } from 'lucide-react';
 import { apiFetch } from '../utils/api';
@@ -44,8 +44,20 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  // 记录当前弹窗已初始化的服务器 ID，防止 WebSocket 遥测或心跳数据刷新时冲掉用户正在编辑的表单输入
+  const initializedServerIdRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      initializedServerIdRef.current = null;
+      return;
+    }
+
+    const currentId = initialServer?.id ?? '__create__';
+    if (initializedServerIdRef.current === currentId) {
+      return;
+    }
+    initializedServerIdRef.current = currentId;
 
     if (initialServer) {
       setName(initialServer.name);

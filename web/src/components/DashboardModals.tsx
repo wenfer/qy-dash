@@ -78,7 +78,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
           }
           fetchAllData();
         }}
-        initialServer={getFreshServer(modals.editingServer)?.server ?? null}
+        initialServer={modals.editingServer?.server ?? null}
       />
 
       {/* Xray Quick Deploy */}
