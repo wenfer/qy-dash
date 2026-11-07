@@ -2,6 +2,8 @@ package subscriber
 
 import (
 	"context"
+	"encoding/base64"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -134,6 +136,41 @@ func TestTrafficInfoExcludedFromAutoTestGroups(t *testing.T) {
 			if strings.Contains(l, "本月流量") {
 				t.Fatalf("自动选择组中不应包含流量提示节点: %s", l)
 			}
+		}
+	}
+}
+
+func TestNoticeNodeRenderAllFormats(t *testing.T) {
+	notice := BuildExhaustedNoticeNode("订阅流量已耗尽")
+	formats := []model.SubOutputFormat{
+		model.OutputFormatV2ray,
+		model.OutputFormatClash,
+		model.OutputFormatClashMeta,
+		model.OutputFormatSingbox,
+		model.OutputFormatShoes,
+	}
+
+	for _, fmt := range formats {
+		out, err := RenderWithProfile([]model.ProxyNode{notice}, fmt, nil)
+		if err != nil {
+			t.Fatalf("格式 %s 渲染提示节点失败: %v", fmt, err)
+		}
+		if out.Content == "" {
+			t.Fatalf("格式 %s 渲染结果不应为空", fmt)
+		}
+		content := out.Content
+		if fmt == model.OutputFormatV2ray {
+			decoded, err := base64.StdEncoding.DecodeString(content)
+			if err != nil {
+				t.Fatalf("v2ray base64 解码失败: %v", err)
+			}
+			content = string(decoded)
+		}
+		if unescaped, err := url.QueryUnescape(content); err == nil {
+			content = unescaped
+		}
+		if !strings.Contains(content, "订阅流量已耗尽") {
+			t.Fatalf("格式 %s 渲染内容应包含提示文字, 实际内容: %q", fmt, content)
 		}
 	}
 }

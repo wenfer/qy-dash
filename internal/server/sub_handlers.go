@@ -498,7 +498,20 @@ func (s *Server) createSubOutput(w http.ResponseWriter, r *http.Request) {
 		OverQuotaAction:    req.OverQuotaAction,
 		TrafficResetDay:    req.TrafficResetDay,
 	}
-	if out.OverQuotaAction == "" {
+	if out.TrafficLimitBytes < 0 {
+		out.TrafficLimitBytes = 0
+	}
+	if out.TrafficUsedBytes < 0 {
+		out.TrafficUsedBytes = 0
+	}
+	if out.TrafficResetDay < 0 || out.TrafficResetDay > 28 {
+		out.TrafficResetDay = 0
+	}
+	if out.TrafficResetDay > 0 {
+		now := time.Now().UTC()
+		out.TrafficLastResetAt = &now
+	}
+	if out.OverQuotaAction != "notice" {
 		out.OverQuotaAction = "block"
 	}
 	if req.TrafficExpireAt != nil && strings.TrimSpace(*req.TrafficExpireAt) != "" {
@@ -507,7 +520,7 @@ func (s *Server) createSubOutput(w http.ResponseWriter, r *http.Request) {
 			utc := t.UTC()
 			out.TrafficExpireAt = &utc
 		} else if t, err := time.Parse("2006-01-02", expStr); err == nil {
-			utc := t.UTC()
+			utc := time.Date(t.Year(), t.Month(), t.Day(), 23, 59, 59, 0, time.UTC)
 			out.TrafficExpireAt = &utc
 		}
 	}
@@ -685,10 +698,18 @@ func (s *Server) updateSubOutput(w http.ResponseWriter, r *http.Request, id stri
 		existing.Enabled = *req.Enabled
 	}
 	if req.TrafficLimitBytes != nil {
-		existing.TrafficLimitBytes = *req.TrafficLimitBytes
+		limit := *req.TrafficLimitBytes
+		if limit < 0 {
+			limit = 0
+		}
+		existing.TrafficLimitBytes = limit
 	}
 	if req.TrafficUsedBytes != nil {
-		existing.TrafficUsedBytes = *req.TrafficUsedBytes
+		used := *req.TrafficUsedBytes
+		if used < 0 {
+			used = 0
+		}
+		existing.TrafficUsedBytes = used
 	}
 	if req.OverQuotaAction != nil {
 		action := strings.TrimSpace(*req.OverQuotaAction)
@@ -698,7 +719,15 @@ func (s *Server) updateSubOutput(w http.ResponseWriter, r *http.Request, id stri
 		existing.OverQuotaAction = action
 	}
 	if req.TrafficResetDay != nil {
-		existing.TrafficResetDay = *req.TrafficResetDay
+		day := *req.TrafficResetDay
+		if day < 0 || day > 28 {
+			day = 0
+		}
+		if day > 0 && (existing.TrafficResetDay != day || existing.TrafficLastResetAt == nil) {
+			now := time.Now().UTC()
+			existing.TrafficLastResetAt = &now
+		}
+		existing.TrafficResetDay = day
 	}
 	if req.TrafficExpireAt != nil {
 		expStr := strings.TrimSpace(*req.TrafficExpireAt)
@@ -708,7 +737,7 @@ func (s *Server) updateSubOutput(w http.ResponseWriter, r *http.Request, id stri
 			utc := t.UTC()
 			existing.TrafficExpireAt = &utc
 		} else if t, err := time.Parse("2006-01-02", expStr); err == nil {
-			utc := t.UTC()
+			utc := time.Date(t.Year(), t.Month(), t.Day(), 23, 59, 59, 0, time.UTC)
 			existing.TrafficExpireAt = &utc
 		}
 	}

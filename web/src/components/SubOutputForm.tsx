@@ -118,7 +118,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
         strip_emoji: stripEmoji,
         cache_ttl_sec: cacheTtl,
         traffic_limit_bytes: computeLimitBytes(limitVal, limitUnit),
-        traffic_expire_at: expireAt ? `${expireAt}T23:59:59Z` : null,
+        traffic_expire_at: expireAt ? `${expireAt}T23:59:59Z` : '',
         over_quota_action: overQuotaAction,
         traffic_reset_day: trafficResetDay,
       };

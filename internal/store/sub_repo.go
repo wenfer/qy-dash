@@ -715,18 +715,38 @@ func (r *SubscriptionOutputRepo) CheckAndAutoReset(o *model.SubscriptionOutput) 
 	if o.TrafficResetDay <= 0 {
 		return false, nil
 	}
+	resetDay := o.TrafficResetDay
+	if resetDay > 28 {
+		resetDay = 28
+	}
 	now := time.Now().UTC()
-	currentResetDate := time.Date(now.Year(), now.Month(), o.TrafficResetDay, 0, 0, 0, 0, time.UTC)
+	currentResetDate := time.Date(now.Year(), now.Month(), resetDay, 0, 0, 0, 0, time.UTC)
 	if now.Before(currentResetDate) {
 		prevMonth := now.AddDate(0, -1, 0)
-		currentResetDate = time.Date(prevMonth.Year(), prevMonth.Month(), o.TrafficResetDay, 0, 0, 0, 0, time.UTC)
+		currentResetDate = time.Date(prevMonth.Year(), prevMonth.Month(), resetDay, 0, 0, 0, 0, time.UTC)
 	}
-	if o.TrafficLastResetAt == nil || o.TrafficLastResetAt.Before(currentResetDate) {
-		o.TrafficUsedBytes = 0
+
+	if o.TrafficLastResetAt != nil {
+		if o.TrafficLastResetAt.Before(currentResetDate) {
+			o.TrafficUsedBytes = 0
+			o.TrafficLastResetAt = &now
+			return true, r.ResetTraffic(o.ID)
+		}
+		return false, nil
+	}
+
+	// 首次运行或未记录过上次重置时间：
+	// 若创建时间就在当前周期内，说明是本周期新建的订阅，无需立即重置，仅固化基准时间；
+	// 若创建时间早于当前重置日，说明跨周期了，应触发重置。
+	if !o.CreatedAt.IsZero() && !o.CreatedAt.Before(currentResetDate) {
 		o.TrafficLastResetAt = &now
-		return true, r.ResetTraffic(o.ID)
+		_, _ = r.db.Exec("UPDATE sub_outputs SET traffic_last_reset_at = ? WHERE id = ?", now, o.ID)
+		return false, nil
 	}
-	return false, nil
+
+	o.TrafficUsedBytes = 0
+	o.TrafficLastResetAt = &now
+	return true, r.ResetTraffic(o.ID)
 }
 
 func (r *SubscriptionOutputRepo) GetByID(id string) (*model.SubscriptionOutput, error) {

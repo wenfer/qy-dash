@@ -199,6 +199,7 @@ func (s *Server) handleSubPublic(w http.ResponseWriter, r *http.Request) {
 			if err == nil {
 				w.Header().Set("Content-Type", rendered.ContentType)
 				w.Header().Set("Cache-Control", "no-cache")
+				w.Header().Set("Content-Length", strconv.Itoa(len(rendered.Content)))
 				w.WriteHeader(http.StatusOK)
 				if r.Method == http.MethodGet {
 					_, _ = w.Write([]byte(rendered.Content))
@@ -222,6 +223,7 @@ func (s *Server) handleSubPublic(w http.ResponseWriter, r *http.Request) {
 	// 2. 补充 profile-update-interval 与 profile-title 等客户端专属订阅配置头。
 	w.Header().Set("Content-Type", served.ContentType)
 	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Content-Length", strconv.Itoa(len(served.Content)))
 	w.Header().Set("ETag", served.ETag)
 	w.Header().Set("Content-Disposition",
 		fmt.Sprintf("inline; filename*=UTF-8''%s.%s",
