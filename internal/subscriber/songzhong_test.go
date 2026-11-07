@@ -152,7 +152,7 @@ func TestSourceNodeAndSongzhongRepo(t *testing.T) {
 	}
 	defer db.Close()
 
-	cs, _ := config.NewCryptoService(dir, "test-secret-123")
+	cs, _ := config.NewCryptoService("test-secret-123", dir)
 	repo := store.NewSubscriptionSourceRepo(db, cs)
 
 	sourceID := "src_test_01"
@@ -229,7 +229,7 @@ func TestManagerSongzhongWorkflow(t *testing.T) {
 	}
 	defer db.Close()
 
-	cs, _ := config.NewCryptoService(dir, "test-secret-123")
+	cs, _ := config.NewCryptoService("test-secret-123", dir)
 	sourceRepo := store.NewSubscriptionSourceRepo(db, cs)
 	ruleRepo := store.NewConversionRuleRepo(db)
 	outputRepo := store.NewSubscriptionOutputRepo(db)

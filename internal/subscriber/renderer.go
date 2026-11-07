@@ -546,11 +546,6 @@ func renderClash(nodes []model.ProxyNode, meta bool, profile RenderProfile) (*Re
 	}, nil
 }
 
-// applyRelayDialerProxies 向后兼容别名函数
-func applyRelayDialerProxies(proxies []clashProxy, groups []clashGroup, specs []ProxyGroupSpec) ([]clashProxy, []clashGroup, []string) {
-	return applyDialerProxies(proxies, groups, specs)
-}
-
 // applyDialerProxies 处理策略组的 dialer-proxy 设置及历史 legacy relay 策略组。
 // 1. 对于显式指定了 DialerProxy 的策略组（现代内核推荐模式），自动为该组所辖节点建立带有 dialer-proxy 的中继链。
 // 2. 对于历史配置中的 relay 策略组，自动将其转换为 select 策略组并生成带有 dialer-proxy 的代理链。

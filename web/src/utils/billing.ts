@@ -28,23 +28,6 @@ export const COMMON_CURRENCIES = [
   { code: 'GBP', symbol: '£', label: 'GBP (£)' },
 ];
 
-export const COMMON_PROVIDERS = [
-  '搬瓦工 (BandwagonHost)',
-  'RackNerd',
-  'DMIT',
-  'Cloudflare',
-  'DigitalOcean',
-  'Linode',
-  'Vultr',
-  'Hetzner',
-  '阿里云 (Alibaba Cloud)',
-  '腾讯云 (Tencent Cloud)',
-  '甲骨文 (Oracle Cloud)',
-  '亚马逊云 (AWS)',
-  'OVHcloud',
-  'Contabo',
-];
-
 /**
  * 根据货币代码返回对应的货币符号
  */
@@ -70,45 +53,11 @@ export function formatPrice(price?: number, currency = 'USD', cycle?: string): s
 /**
  * 格式化 YYYY-MM-DD
  */
-export function formatDateOnly(d: Date): string {
+function formatDateOnly(d: Date): string {
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
-}
-
-/**
- * 根据起始日期与账单周期自动推算下一次到期时间（返回 YYYY-MM-DD 字符串）
- * 若起始日期在过去，会自动按账单周期步进至大于或等于参考日期（refDate）
- */
-export function calculateNextDueDate(
-  startDateStr: string,
-  cycle: string,
-  refDate = new Date()
-): string {
-  if (!startDateStr || !cycle || cycle === 'once') return '';
-
-  const parsed = new Date(startDateStr);
-  if (isNaN(parsed.getTime())) return '';
-
-  const cycleOption = BILLING_CYCLES.find((c) => c.value === cycle);
-  const monthsStep = cycleOption?.months || 12;
-  if (monthsStep <= 0) return '';
-
-  const refTime = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate()).getTime();
-  const due = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
-
-  // 至少前进一个周期
-  due.setMonth(due.getMonth() + monthsStep);
-
-  // 若仍旧早于参考日期，步进至下一次到期日（限制最多步进 600 次防止死循环）
-  let count = 0;
-  while (due.getTime() < refTime && count < 600) {
-    due.setMonth(due.getMonth() + monthsStep);
-    count++;
-  }
-
-  return formatDateOnly(due);
 }
 
 export interface RenewalInfo {

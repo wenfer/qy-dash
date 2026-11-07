@@ -163,22 +163,12 @@ func TestServerFormattedNodeName(t *testing.T) {
 	}
 }
 
-func TestProtocolSuffixAndFormatNodeNameWithProtocol(t *testing.T) {
+func TestProtocolSuffix(t *testing.T) {
 	if got := ProtocolSuffix(ProtocolVLESSReality); got != "[VLESS-REALITY]" {
 		t.Errorf("ProtocolSuffix(ProtocolVLESSReality) = %q, want [VLESS-REALITY]", got)
 	}
 	if got := ProtocolSuffix(ProtocolHysteria2); got != "[HYSTERIA2]" {
 		t.Errorf("ProtocolSuffix(ProtocolHysteria2) = %q, want [HYSTERIA2]", got)
-	}
-	if got := FormatNodeNameWithProtocol("US", "dedirock", ProtocolVLESSReality); got != "US-dedirock [VLESS-REALITY]" {
-		t.Errorf("FormatNodeNameWithProtocol(US, dedirock, vless_reality) = %q, want US-dedirock [VLESS-REALITY]", got)
-	}
-	if got := FormatNodeNameWithProtocol("US", "dedirock", ProtocolHysteria2); got != "US-dedirock [HYSTERIA2]" {
-		t.Errorf("FormatNodeNameWithProtocol(US, dedirock, hysteria2) = %q, want US-dedirock [HYSTERIA2]", got)
-	}
-	// Avoid duplicate suffix
-	if got := FormatNodeNameWithProtocol("US", "dedirock [VLESS-REALITY]", ProtocolVLESSReality); got != "US-dedirock [VLESS-REALITY]" {
-		t.Errorf("FormatNodeNameWithProtocol duplicate suffix check = %q, want US-dedirock [VLESS-REALITY]", got)
 	}
 }
 

@@ -70,18 +70,14 @@ func TestCalculateNextDueDate(t *testing.T) {
 	}
 }
 
-func TestDaysUntilExpiryAndIsExpiringSoon(t *testing.T) {
+func TestDaysUntilExpiry(t *testing.T) {
 	now := time.Date(2026, 10, 28, 14, 0, 0, 0, time.UTC)
 
-	// 1. Expiring in 3 days (within 7-day window)
+	// 1. Expiring in 3 days
 	due3Days := time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC)
 	days, ok := DaysUntilExpiry(&due3Days, now)
 	if !ok || days != 3 {
 		t.Errorf("expected 3 days, got %d (ok=%v)", days, ok)
-	}
-	isSoon, _ := IsExpiringSoon(&due3Days, now)
-	if !isSoon {
-		t.Errorf("expected isSoon to be true for 3 days")
 	}
 
 	// 2. Expiring today
@@ -90,10 +86,6 @@ func TestDaysUntilExpiryAndIsExpiringSoon(t *testing.T) {
 	if !ok || days != 0 {
 		t.Errorf("expected 0 days, got %d", days)
 	}
-	isSoon, _ = IsExpiringSoon(&dueToday, now)
-	if !isSoon {
-		t.Errorf("expected isSoon to be true for today")
-	}
 
 	// 3. Overdue by 2 days
 	dueOverdue := time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC)
@@ -101,19 +93,20 @@ func TestDaysUntilExpiryAndIsExpiringSoon(t *testing.T) {
 	if !ok || days != -2 {
 		t.Errorf("expected -2 days, got %d", days)
 	}
-	isSoon, _ = IsExpiringSoon(&dueOverdue, now)
-	if !isSoon {
-		t.Errorf("expected isSoon to be true for overdue")
-	}
 
-	// 4. Normal, expiring in 30 days (outside 7-day window)
+	// 4. Normal, expiring in 30 days
 	dueNormal := time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
 	days, ok = DaysUntilExpiry(&dueNormal, now)
 	if !ok || days != 30 {
 		t.Errorf("expected 30 days, got %d", days)
 	}
-	isSoon, _ = IsExpiringSoon(&dueNormal, now)
-	if isSoon {
-		t.Errorf("expected isSoon to be false for 30 days")
+
+	// 5. Nil or zero expiresAt
+	if _, ok := DaysUntilExpiry(nil, now); ok {
+		t.Errorf("expected false for nil expiresAt")
+	}
+	zeroTime := time.Time{}
+	if _, ok := DaysUntilExpiry(&zeroTime, now); ok {
+		t.Errorf("expected false for zero expiresAt")
 	}
 }

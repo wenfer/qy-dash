@@ -127,20 +127,6 @@ func (c *PortChecker) CheckUDPPort(ctx context.Context, host string, port int, t
 	return result
 }
 
-func (c *PortChecker) InspectLocalListeningPorts(runner func(string) (string, error)) (map[int]bool, error) {
-	all, err := c.inspectListening(runner)
-	if err != nil {
-		return nil, err
-	}
-	result := make(map[int]bool)
-	for target := range all {
-		if target.Protocol == "tcp" {
-			result[target.Port] = true
-		}
-	}
-	return result, nil
-}
-
 func (c *PortChecker) inspectListening(runner func(string) (string, error)) (map[model.PortTarget]bool, error) {
 	if runner == nil {
 		return nil, fmt.Errorf("no runner available")
@@ -192,14 +178,6 @@ else cat /proc/net/udp /proc/net/udp6; fi
 		}
 	}
 	return result, nil
-}
-
-func (c *PortChecker) CheckHostPorts(ctx context.Context, host string, ports []int, timeout time.Duration, runner func(string) (string, error)) *model.ConnectivityCheckResponse {
-	targets := make([]model.PortTarget, 0, len(ports))
-	for _, port := range ports {
-		targets = append(targets, model.PortTarget{Port: port, Protocol: "tcp"})
-	}
-	return c.CheckHostTargets(ctx, host, targets, timeout, runner)
 }
 
 func (c *PortChecker) CheckHostTargets(ctx context.Context, host string, targets []model.PortTarget, timeout time.Duration, runner func(string) (string, error)) *model.ConnectivityCheckResponse {

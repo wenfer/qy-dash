@@ -121,7 +121,7 @@ func TestRelayGroupSupport(t *testing.T) {
 	}
 
 	// 转换为现代内核支持的 dialer-proxy 链式节点
-	newProxies, newGroups, _ := applyRelayDialerProxies(proxies, groups, specs)
+	newProxies, newGroups, _ := applyDialerProxies(proxies, groups, specs)
 	if newGroups[0].Type != "select" {
 		t.Errorf("转换后策略组类型应为 select，实际 %s", newGroups[0].Type)
 	}

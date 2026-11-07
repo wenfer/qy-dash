@@ -140,17 +140,6 @@ func FormatNodeNameForNode(countryCode, serverName string, protocol ProtocolType
 	return base
 }
 
-// FormatNodeNameWithProtocol returns the formatted node name including country code and protocol suffix,
-// e.g. "[US] dedirock [VLESS-REALITY]".
-func FormatNodeNameWithProtocol(countryCode, serverName string, protocol ProtocolType) string {
-	base := FormatNodeName(countryCode, serverName)
-	suffix := ProtocolSuffix(protocol)
-	if suffix != "" && !strings.Contains(base, suffix) {
-		return base + " " + suffix
-	}
-	return base
-}
-
 // XrayInboundDetail represents a parsed inbound connection method from the server
 type XrayInboundDetail struct {
 	Tag       string `json:"tag"`

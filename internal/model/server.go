@@ -267,13 +267,3 @@ func DaysUntilExpiry(expiresAt *time.Time, now time.Time) (days int, hasExpiry b
 	diffDays := int(expDate.Sub(nowDate).Hours() / 24)
 	return diffDays, true
 }
-
-// IsExpiringSoon 判定是否在提前提醒窗口期（7天内到期或已过期）
-func IsExpiringSoon(expiresAt *time.Time, now time.Time) (isExpiringSoon bool, days int) {
-	d, ok := DaysUntilExpiry(expiresAt, now)
-	if !ok {
-		return false, 0
-	}
-	// 7天内到期（包含今日到期与已逾期）
-	return d <= 7, d
-}

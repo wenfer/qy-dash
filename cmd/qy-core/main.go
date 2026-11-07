@@ -153,6 +153,7 @@ func main() {
 		crypto,
 		probeMgr,
 	)
+	defer coreServer.Stop()
 
 	httpServer := &http.Server{
 		Addr:         *listenAddr,

@@ -238,37 +238,7 @@ func (r *ServerRepository) Update(s *model.Server) error {
 	}
 
 	// 若服务器改名，同步刷新该机器上所有节点（支持多协议）的 ShareLink
-	rows, err := r.db.Query(`
-		SELECT n.id, n.share_link, n.protocol, s.country_code
-		FROM xray_nodes n
-		JOIN servers s ON n.server_id = s.id
-		WHERE s.id = ?`, s.ID)
-	if err == nil {
-		type nodeRow struct {
-			id    string
-			link  string
-			proto string
-			cc    string
-		}
-		var nodeRows []nodeRow
-		for rows.Next() {
-			var nr nodeRow
-			if err := rows.Scan(&nr.id, &nr.link, &nr.proto, &nr.cc); err == nil && nr.link != "" {
-				nodeRows = append(nodeRows, nr)
-			}
-		}
-		rows.Close()
-
-		multiNode := len(nodeRows) > 1
-		for _, nr := range nodeRows {
-			expectedName := model.FormatNodeNameForNode(nr.cc, s.Name, model.ProtocolType(nr.proto), nr.link, multiNode)
-			updatedLink := model.UpdateShareLinkNodeName(nr.link, expectedName)
-			if updatedLink != nr.link {
-				_, _ = r.db.Exec(`UPDATE xray_nodes SET share_link = ?, updated_at = ? WHERE id = ?`, updatedLink, time.Now().UTC(), nr.id)
-			}
-		}
-	}
-
+	_ = r.syncNodeShareLinks(s.ID, "", s.Name)
 	return nil
 }
 
@@ -293,37 +263,53 @@ func (r *ServerRepository) UpdateGeo(id, countryCode, countryName, resolvedIP st
 	}
 
 	// 同步刷新该机器上所有节点（支持多协议）的 ShareLink
-	geoRows, err := r.db.Query(`
-		SELECT n.id, n.share_link, n.protocol, s.name
+	_ = r.syncNodeShareLinks(id, countryCode, "")
+	return nil
+}
+
+// syncNodeShareLinks 同步更新指定服务器下各节点的 ShareLink 标题命名
+func (r *ServerRepository) syncNodeShareLinks(serverID, countryCode, serverName string) error {
+	rows, err := r.db.Query(`
+		SELECT n.id, n.share_link, n.protocol, s.country_code, s.name
 		FROM xray_nodes n
 		JOIN servers s ON n.server_id = s.id
-		WHERE s.id = ?`, id)
-	if err == nil {
-		type nodeRow struct {
-			id         string
-			link       string
-			proto      string
-			serverName string
-		}
-		var nodeRows []nodeRow
-		for geoRows.Next() {
-			var nr nodeRow
-			if err := geoRows.Scan(&nr.id, &nr.link, &nr.proto, &nr.serverName); err == nil && nr.link != "" {
-				nodeRows = append(nodeRows, nr)
-			}
-		}
-		geoRows.Close()
+		WHERE s.id = ?`, serverID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
 
-		multiNode := len(nodeRows) > 1
-		for _, nr := range nodeRows {
-			expectedName := model.FormatNodeNameForNode(countryCode, nr.serverName, model.ProtocolType(nr.proto), nr.link, multiNode)
-			updatedLink := model.UpdateShareLinkNodeName(nr.link, expectedName)
-			if updatedLink != nr.link {
-				_, _ = r.db.Exec(`UPDATE xray_nodes SET share_link = ?, updated_at = ? WHERE id = ?`, updatedLink, time.Now().UTC(), nr.id)
-			}
+	type nodeRow struct {
+		id         string
+		link       string
+		proto      string
+		cc         string
+		serverName string
+	}
+	var nodeRows []nodeRow
+	for rows.Next() {
+		var nr nodeRow
+		if err := rows.Scan(&nr.id, &nr.link, &nr.proto, &nr.cc, &nr.serverName); err == nil && nr.link != "" {
+			nodeRows = append(nodeRows, nr)
 		}
 	}
 
+	multiNode := len(nodeRows) > 1
+	for _, nr := range nodeRows {
+		cc := nr.cc
+		if countryCode != "" {
+			cc = countryCode
+		}
+		name := nr.serverName
+		if serverName != "" {
+			name = serverName
+		}
+		expectedName := model.FormatNodeNameForNode(cc, name, model.ProtocolType(nr.proto), nr.link, multiNode)
+		updatedLink := model.UpdateShareLinkNodeName(nr.link, expectedName)
+		if updatedLink != nr.link {
+			_, _ = r.db.Exec(`UPDATE xray_nodes SET share_link = ?, updated_at = ? WHERE id = ?`, updatedLink, time.Now().UTC(), nr.id)
+		}
+	}
 	return nil
 }
 

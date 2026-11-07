@@ -295,6 +295,19 @@ func (s *Server) StartBackgroundJobs(ctx context.Context) {
 	}
 }
 
+// Stop gracefully terminates all background managers owned by the server.
+func (s *Server) Stop() {
+	if s.ddnsManager != nil {
+		s.ddnsManager.Stop()
+	}
+	if s.subManager != nil {
+		s.subManager.Stop()
+	}
+	if s.notifyManager != nil {
+		s.notifyManager.Stop()
+	}
+}
+
 // Router configures and returns the HTTP mux handler
 func (s *Server) Router() http.Handler {
 	mux := http.NewServeMux()

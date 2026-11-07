@@ -8,7 +8,7 @@
  * 将 Go/Perl 风格的正则表达式字符串转换为 JavaScript 安全的正则形式
  * 剥离如 (?i), (?-i), (?m), (?s) 等 JS 不支持的行内修饰符
  */
-export function cleanGoRegexForJS(pattern?: string | null): string {
+function cleanGoRegexForJS(pattern?: string | null): string {
   if (!pattern) return '';
   return pattern.replace(/\(\?[a-zA-Z-]+\)/g, '');
 }
@@ -45,19 +45,6 @@ export function safeRegexMatch(
     return new RegExp(cleanPattern, flags).test(text);
   } catch {
     return false;
-  }
-}
-
-/**
- * 安全创建 RegExp 对象，失败时返回 null
- */
-export function safeCreateRegex(pattern?: string | null, flags = 'i'): RegExp | null {
-  if (!pattern) return null;
-  try {
-    const cleanPattern = cleanGoRegexForJS(pattern);
-    return new RegExp(cleanPattern, flags);
-  } catch {
-    return null;
   }
 }
 

@@ -75,20 +75,20 @@ LISTEN   0      128        127.0.0.1:2026      0.0.0.0:*
 `, nil
 	}
 
-	ports, err := checker.InspectLocalListeningPorts(mockRunner)
+	ports, err := checker.inspectListening(mockRunner)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !ports[22] {
+	if !ports[model.PortTarget{Port: 22, Protocol: "tcp"}] {
 		t.Fatalf("expected port 22 to be listening")
 	}
-	if !ports[443] {
+	if !ports[model.PortTarget{Port: 443, Protocol: "tcp"}] {
 		t.Fatalf("expected port 443 to be listening")
 	}
-	if !ports[2026] {
+	if !ports[model.PortTarget{Port: 2026, Protocol: "tcp"}] {
 		t.Fatalf("expected port 2026 to be listening")
 	}
-	if ports[80] {
+	if ports[model.PortTarget{Port: 80, Protocol: "tcp"}] {
 		t.Fatalf("expected port 80 to not be listening")
 	}
 }
@@ -107,7 +107,10 @@ func TestCheckHostPortsSynthesis(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	resp := checker.CheckHostPorts(ctx, "1.2.3.4", []int{443, 8080}, 1*time.Second, mockRunner)
+	resp := checker.CheckHostTargets(ctx, "1.2.3.4", []model.PortTarget{
+		{Port: 443, Protocol: "tcp"},
+		{Port: 8080, Protocol: "tcp"},
+	}, 1*time.Second, mockRunner)
 
 	if len(resp.Results) != 2 {
 		t.Fatalf("expected 2 results, got %d", len(resp.Results))
