@@ -596,13 +596,22 @@ func (r *SubscriptionOutputRepo) Create(o *model.SubscriptionOutput) error {
 	query := `
 	INSERT INTO sub_outputs (
 		id, name, token, format, source_ids, rule_ids, profile_id,
-		strip_prefix, strip_emoji, cache_ttl_sec, enabled, hit_count, last_access_at,
-		created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		strip_prefix, strip_emoji, cache_ttl_sec, enabled,
+		traffic_limit_bytes, traffic_used_bytes, traffic_expire_at,
+		over_quota_action, traffic_reset_day, traffic_last_reset_at,
+		hit_count, last_access_at, created_at, updated_at
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
+	overAction := o.OverQuotaAction
+	if overAction == "" {
+		overAction = "block"
+	}
 	_, err = r.db.Exec(query,
 		o.ID, o.Name, o.Token, string(o.Format), string(sourceIDsJSON), string(ruleIDsJSON), o.ProfileID,
-		nullStr(o.StripPrefix), boolInt(o.StripEmoji), o.CacheTTLSec, boolInt(o.Enabled), o.HitCount, nullTime(o.LastAccessAt),
+		nullStr(o.StripPrefix), boolInt(o.StripEmoji), o.CacheTTLSec, boolInt(o.Enabled),
+		o.TrafficLimitBytes, o.TrafficUsedBytes, nullTime(o.TrafficExpireAt),
+		overAction, o.TrafficResetDay, nullTime(o.TrafficLastResetAt),
+		o.HitCount, nullTime(o.LastAccessAt),
 		o.CreatedAt, o.UpdatedAt,
 	)
 	if err != nil {
@@ -626,12 +635,22 @@ func (r *SubscriptionOutputRepo) Update(o *model.SubscriptionOutput) error {
 	query := `
 	UPDATE sub_outputs SET
 		name = ?, format = ?, source_ids = ?, rule_ids = ?, profile_id = ?,
-		strip_prefix = ?, strip_emoji = ?, cache_ttl_sec = ?, enabled = ?, hit_count = ?, last_access_at = ?,
+		strip_prefix = ?, strip_emoji = ?, cache_ttl_sec = ?, enabled = ?,
+		traffic_limit_bytes = ?, traffic_used_bytes = ?, traffic_expire_at = ?,
+		over_quota_action = ?, traffic_reset_day = ?, traffic_last_reset_at = ?,
+		hit_count = ?, last_access_at = ?,
 		updated_at = ?
 	WHERE id = ?`
+	overAction := o.OverQuotaAction
+	if overAction == "" {
+		overAction = "block"
+	}
 	_, err = r.db.Exec(query,
 		o.Name, string(o.Format), string(sourceIDsJSON), string(ruleIDsJSON), o.ProfileID,
-		nullStr(o.StripPrefix), boolInt(o.StripEmoji), o.CacheTTLSec, boolInt(o.Enabled), o.HitCount, nullTime(o.LastAccessAt),
+		nullStr(o.StripPrefix), boolInt(o.StripEmoji), o.CacheTTLSec, boolInt(o.Enabled),
+		o.TrafficLimitBytes, o.TrafficUsedBytes, nullTime(o.TrafficExpireAt),
+		overAction, o.TrafficResetDay, nullTime(o.TrafficLastResetAt),
+		o.HitCount, nullTime(o.LastAccessAt),
 		o.UpdatedAt,
 		o.ID,
 	)
@@ -666,6 +685,48 @@ func (r *SubscriptionOutputRepo) AddHits(id string, n int) error {
 		return fmt.Errorf("记录输出订阅命中失败: %w", err)
 	}
 	return nil
+}
+
+// ResetTraffic 重置指定订阅的已用流量为 0，并记录重置时间戳。
+func (r *SubscriptionOutputRepo) ResetTraffic(id string) error {
+	now := time.Now().UTC()
+	_, err := r.db.Exec(
+		"UPDATE sub_outputs SET traffic_used_bytes = 0, traffic_last_reset_at = ?, updated_at = ? WHERE id = ?",
+		now, now, id)
+	if err != nil {
+		return fmt.Errorf("重置输出订阅流量失败: %w", err)
+	}
+	return nil
+}
+
+// AddTrafficUsed 累加订阅已用流量（不更新 updated_at，避免每次拉取订阅使缓存失效并产生数据库写抖动）。
+func (r *SubscriptionOutputRepo) AddTrafficUsed(id string, bytes int64) error {
+	if bytes <= 0 {
+		return nil
+	}
+	_, err := r.db.Exec(
+		"UPDATE sub_outputs SET traffic_used_bytes = traffic_used_bytes + ? WHERE id = ?",
+		bytes, id)
+	return err
+}
+
+// CheckAndAutoReset 检查是否到达每月配额自动重置日，若到达则自动归零并刷新记录。
+func (r *SubscriptionOutputRepo) CheckAndAutoReset(o *model.SubscriptionOutput) (bool, error) {
+	if o.TrafficResetDay <= 0 {
+		return false, nil
+	}
+	now := time.Now().UTC()
+	currentResetDate := time.Date(now.Year(), now.Month(), o.TrafficResetDay, 0, 0, 0, 0, time.UTC)
+	if now.Before(currentResetDate) {
+		prevMonth := now.AddDate(0, -1, 0)
+		currentResetDate = time.Date(prevMonth.Year(), prevMonth.Month(), o.TrafficResetDay, 0, 0, 0, 0, time.UTC)
+	}
+	if o.TrafficLastResetAt == nil || o.TrafficLastResetAt.Before(currentResetDate) {
+		o.TrafficUsedBytes = 0
+		o.TrafficLastResetAt = &now
+		return true, r.ResetTraffic(o.ID)
+	}
+	return false, nil
 }
 
 func (r *SubscriptionOutputRepo) GetByID(id string) (*model.SubscriptionOutput, error) {
@@ -864,7 +925,10 @@ func scanRule(scan func(dest ...any) error) (*model.ConversionRule, error) {
 }
 
 const outputColumns = `id, name, token, format, source_ids, rule_ids, profile_id,
-	       strip_prefix, strip_emoji, cache_ttl_sec, enabled, hit_count, last_access_at, created_at, updated_at`
+	       strip_prefix, strip_emoji, cache_ttl_sec, enabled,
+	       traffic_limit_bytes, traffic_used_bytes, traffic_expire_at,
+	       over_quota_action, traffic_reset_day, traffic_last_reset_at,
+	       hit_count, last_access_at, created_at, updated_at`
 
 func scanOutput(scan func(dest ...any) error) (*model.SubscriptionOutput, error) {
 	var o model.SubscriptionOutput
@@ -872,16 +936,45 @@ func scanOutput(scan func(dest ...any) error) (*model.SubscriptionOutput, error)
 	var sourceIDsJSON, ruleIDsJSON string
 	var profileID, stripPrefix sql.NullString
 	var stripEmoji, enabled int
+	var trafficLimit, trafficUsed sql.NullInt64
+	var trafficExpire, trafficLastReset sql.NullTime
+	var overQuotaAction sql.NullString
+	var trafficResetDay sql.NullInt64
 	var lastAccess sql.NullTime
 
 	if err := scan(&o.ID, &o.Name, &o.Token, &format, &sourceIDsJSON, &ruleIDsJSON, &profileID,
-		&stripPrefix, &stripEmoji, &o.CacheTTLSec, &enabled, &o.HitCount, &lastAccess, &o.CreatedAt, &o.UpdatedAt); err != nil {
+		&stripPrefix, &stripEmoji, &o.CacheTTLSec, &enabled,
+		&trafficLimit, &trafficUsed, &trafficExpire,
+		&overQuotaAction, &trafficResetDay, &trafficLastReset,
+		&o.HitCount, &lastAccess, &o.CreatedAt, &o.UpdatedAt); err != nil {
 		return nil, err
 	}
 
 	o.Format = model.SubOutputFormat(format)
 	o.Enabled = enabled == 1
 	o.StripEmoji = stripEmoji == 1
+	if trafficLimit.Valid {
+		o.TrafficLimitBytes = trafficLimit.Int64
+	}
+	if trafficUsed.Valid {
+		o.TrafficUsedBytes = trafficUsed.Int64
+	}
+	if trafficExpire.Valid {
+		t := trafficExpire.Time
+		o.TrafficExpireAt = &t
+	}
+	if overQuotaAction.Valid && overQuotaAction.String != "" {
+		o.OverQuotaAction = overQuotaAction.String
+	} else {
+		o.OverQuotaAction = "block"
+	}
+	if trafficResetDay.Valid {
+		o.TrafficResetDay = int(trafficResetDay.Int64)
+	}
+	if trafficLastReset.Valid {
+		t := trafficLastReset.Time
+		o.TrafficLastResetAt = &t
+	}
 	// profile_id 是 ALTER 加的列，存量行为 NULL；空串即「用内置默认方案」
 	if profileID.Valid {
 		o.ProfileID = profileID.String

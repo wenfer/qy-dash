@@ -184,20 +184,27 @@ func migrateSchema(db *sql.DB) error {
 	);
 
 	CREATE TABLE IF NOT EXISTS sub_outputs (
-		id                TEXT PRIMARY KEY,
-		name              TEXT NOT NULL,
-		token             TEXT NOT NULL UNIQUE,
-		format            TEXT NOT NULL DEFAULT 'v2ray',
-		source_ids        TEXT NOT NULL,
-		rule_ids          TEXT NOT NULL DEFAULT '[]',
-		strip_prefix      TEXT DEFAULT '',
-		strip_emoji       INTEGER DEFAULT 0,
-		cache_ttl_sec     INTEGER DEFAULT 300,
-		enabled           INTEGER DEFAULT 1,
-		hit_count         INTEGER DEFAULT 0,
-		last_access_at    DATETIME,
-		created_at        DATETIME DEFAULT CURRENT_TIMESTAMP,
-		updated_at        DATETIME DEFAULT CURRENT_TIMESTAMP
+		id                    TEXT PRIMARY KEY,
+		name                  TEXT NOT NULL,
+		token                 TEXT NOT NULL UNIQUE,
+		format                TEXT NOT NULL DEFAULT 'v2ray',
+		source_ids            TEXT NOT NULL,
+		rule_ids              TEXT NOT NULL DEFAULT '[]',
+		profile_id            TEXT DEFAULT '',
+		strip_prefix          TEXT DEFAULT '',
+		strip_emoji           INTEGER DEFAULT 0,
+		cache_ttl_sec         INTEGER DEFAULT 300,
+		enabled               INTEGER DEFAULT 1,
+		traffic_limit_bytes   INTEGER DEFAULT 0,
+		traffic_used_bytes    INTEGER DEFAULT 0,
+		traffic_expire_at     DATETIME,
+		over_quota_action     TEXT DEFAULT 'block',
+		traffic_reset_day     INTEGER DEFAULT 0,
+		traffic_last_reset_at DATETIME,
+		hit_count             INTEGER DEFAULT 0,
+		last_access_at        DATETIME,
+		created_at            DATETIME DEFAULT CURRENT_TIMESTAMP,
+		updated_at            DATETIME DEFAULT CURRENT_TIMESTAMP
 	);
 
 	-- 索引：xray_nodes.server_id 是外键列，SQLite **不会**为外键自动建索引，
@@ -637,6 +644,38 @@ func migrateSubSchemaTx(q querier) error {
 	if !hasColumn(q, "sub_outputs", "profile_id") {
 		if _, err := q.Exec(`ALTER TABLE sub_outputs ADD COLUMN profile_id TEXT DEFAULT ''`); err != nil {
 			return fmt.Errorf("迁移 sub_outputs.profile_id 失败: %w", err)
+		}
+	}
+
+	// 6.0 订阅链接新增流量控制与配额统计列
+	if !hasColumn(q, "sub_outputs", "traffic_limit_bytes") {
+		if _, err := q.Exec(`ALTER TABLE sub_outputs ADD COLUMN traffic_limit_bytes INTEGER DEFAULT 0`); err != nil {
+			return fmt.Errorf("迁移 sub_outputs.traffic_limit_bytes 失败: %w", err)
+		}
+	}
+	if !hasColumn(q, "sub_outputs", "traffic_used_bytes") {
+		if _, err := q.Exec(`ALTER TABLE sub_outputs ADD COLUMN traffic_used_bytes INTEGER DEFAULT 0`); err != nil {
+			return fmt.Errorf("迁移 sub_outputs.traffic_used_bytes 失败: %w", err)
+		}
+	}
+	if !hasColumn(q, "sub_outputs", "traffic_expire_at") {
+		if _, err := q.Exec(`ALTER TABLE sub_outputs ADD COLUMN traffic_expire_at DATETIME`); err != nil {
+			return fmt.Errorf("迁移 sub_outputs.traffic_expire_at 失败: %w", err)
+		}
+	}
+	if !hasColumn(q, "sub_outputs", "over_quota_action") {
+		if _, err := q.Exec(`ALTER TABLE sub_outputs ADD COLUMN over_quota_action TEXT DEFAULT 'block'`); err != nil {
+			return fmt.Errorf("迁移 sub_outputs.over_quota_action 失败: %w", err)
+		}
+	}
+	if !hasColumn(q, "sub_outputs", "traffic_reset_day") {
+		if _, err := q.Exec(`ALTER TABLE sub_outputs ADD COLUMN traffic_reset_day INTEGER DEFAULT 0`); err != nil {
+			return fmt.Errorf("迁移 sub_outputs.traffic_reset_day 失败: %w", err)
+		}
+	}
+	if !hasColumn(q, "sub_outputs", "traffic_last_reset_at") {
+		if _, err := q.Exec(`ALTER TABLE sub_outputs ADD COLUMN traffic_last_reset_at DATETIME`); err != nil {
+			return fmt.Errorf("迁移 sub_outputs.traffic_last_reset_at 失败: %w", err)
 		}
 	}
 

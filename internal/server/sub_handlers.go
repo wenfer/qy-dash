@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"qy-dash/internal/model"
 	"qy-dash/internal/subscriber"
@@ -428,15 +429,20 @@ func (s *Server) handleSubOutputs(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) createSubOutput(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Name        string   `json:"name"`
-		Format      string   `json:"format"`
-		SourceIDs   []string `json:"source_ids"`
-		RuleIDs     []string `json:"rule_ids"`
-		ProfileID   string   `json:"profile_id"`
-		StripPrefix string   `json:"strip_prefix"`
-		StripEmoji  bool     `json:"strip_emoji"`
-		CacheTTLSec int      `json:"cache_ttl_sec"`
-		Enabled     *bool    `json:"enabled"`
+		Name               string   `json:"name"`
+		Format             string   `json:"format"`
+		SourceIDs          []string `json:"source_ids"`
+		RuleIDs            []string `json:"rule_ids"`
+		ProfileID          string   `json:"profile_id"`
+		StripPrefix        string   `json:"strip_prefix"`
+		StripEmoji         bool     `json:"strip_emoji"`
+		CacheTTLSec        int      `json:"cache_ttl_sec"`
+		Enabled            *bool    `json:"enabled"`
+		TrafficLimitBytes  int64    `json:"traffic_limit_bytes"`
+		TrafficUsedBytes   int64    `json:"traffic_used_bytes"`
+		TrafficExpireAt    *string  `json:"traffic_expire_at"`
+		OverQuotaAction    string   `json:"over_quota_action"`
+		TrafficResetDay    int      `json:"traffic_reset_day"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		s.writeError(w, http.StatusBadRequest, "解析请求参数失败")
@@ -477,16 +483,33 @@ func (s *Server) createSubOutput(w http.ResponseWriter, r *http.Request) {
 	}
 
 	out := &model.SubscriptionOutput{
-		Name:        strings.TrimSpace(req.Name),
-		Token:       token,
-		Format:      format,
-		SourceIDs:   req.SourceIDs,
-		RuleIDs:     ruleIDs,
-		ProfileID:   profileID,
-		StripPrefix: strings.TrimSpace(req.StripPrefix),
-		StripEmoji:  req.StripEmoji,
-		CacheTTLSec: normalizeSubCacheTTL(req.CacheTTLSec),
-		Enabled:     true,
+		Name:               strings.TrimSpace(req.Name),
+		Token:              token,
+		Format:             format,
+		SourceIDs:          req.SourceIDs,
+		RuleIDs:            ruleIDs,
+		ProfileID:          profileID,
+		StripPrefix:        strings.TrimSpace(req.StripPrefix),
+		StripEmoji:         req.StripEmoji,
+		CacheTTLSec:        normalizeSubCacheTTL(req.CacheTTLSec),
+		Enabled:            true,
+		TrafficLimitBytes:  req.TrafficLimitBytes,
+		TrafficUsedBytes:   req.TrafficUsedBytes,
+		OverQuotaAction:    req.OverQuotaAction,
+		TrafficResetDay:    req.TrafficResetDay,
+	}
+	if out.OverQuotaAction == "" {
+		out.OverQuotaAction = "block"
+	}
+	if req.TrafficExpireAt != nil && strings.TrimSpace(*req.TrafficExpireAt) != "" {
+		expStr := strings.TrimSpace(*req.TrafficExpireAt)
+		if t, err := time.Parse(time.RFC3339, expStr); err == nil {
+			utc := t.UTC()
+			out.TrafficExpireAt = &utc
+		} else if t, err := time.Parse("2006-01-02", expStr); err == nil {
+			utc := t.UTC()
+			out.TrafficExpireAt = &utc
+		}
 	}
 	if req.Enabled != nil {
 		out.Enabled = *req.Enabled
@@ -511,6 +534,23 @@ func (s *Server) handleSubOutputByID(w http.ResponseWriter, r *http.Request) {
 
 	if len(parts) >= 2 {
 		switch parts[1] {
+		case "reset-traffic":
+			if r.Method != http.MethodPost {
+				s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+				return
+			}
+			if err := s.subOutputRepo.ResetTraffic(id); err != nil {
+				s.writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			out, err := s.subOutputRepo.GetByID(id)
+			if err != nil || out == nil {
+				s.writeError(w, http.StatusNotFound, "输出订阅不存在")
+				return
+			}
+			out.SubURL = buildSubURL(s.getServerURL(r), out)
+			s.writeJSON(w, http.StatusOK, out)
+			return
 		case "rotate-token":
 			if r.Method != http.MethodPost {
 				s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
@@ -591,15 +631,20 @@ func (s *Server) updateSubOutput(w http.ResponseWriter, r *http.Request, id stri
 	}
 
 	var req struct {
-		Name        *string   `json:"name"`
-		Format      *string   `json:"format"`
-		SourceIDs   *[]string `json:"source_ids"`
-		RuleIDs     *[]string `json:"rule_ids"`
-		ProfileID   *string   `json:"profile_id"`
-		StripPrefix *string   `json:"strip_prefix"`
-		StripEmoji  *bool     `json:"strip_emoji"`
-		CacheTTLSec *int      `json:"cache_ttl_sec"`
-		Enabled     *bool     `json:"enabled"`
+		Name              *string   `json:"name"`
+		Format            *string   `json:"format"`
+		SourceIDs         *[]string `json:"source_ids"`
+		RuleIDs           *[]string `json:"rule_ids"`
+		ProfileID         *string   `json:"profile_id"`
+		StripPrefix       *string   `json:"strip_prefix"`
+		StripEmoji        *bool     `json:"strip_emoji"`
+		CacheTTLSec       *int      `json:"cache_ttl_sec"`
+		Enabled           *bool     `json:"enabled"`
+		TrafficLimitBytes *int64    `json:"traffic_limit_bytes"`
+		TrafficUsedBytes  *int64    `json:"traffic_used_bytes"`
+		TrafficExpireAt   *string   `json:"traffic_expire_at"`
+		OverQuotaAction   *string   `json:"over_quota_action"`
+		TrafficResetDay   *int      `json:"traffic_reset_day"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		s.writeError(w, http.StatusBadRequest, "解析请求参数失败")
@@ -638,6 +683,34 @@ func (s *Server) updateSubOutput(w http.ResponseWriter, r *http.Request, id stri
 	}
 	if req.Enabled != nil {
 		existing.Enabled = *req.Enabled
+	}
+	if req.TrafficLimitBytes != nil {
+		existing.TrafficLimitBytes = *req.TrafficLimitBytes
+	}
+	if req.TrafficUsedBytes != nil {
+		existing.TrafficUsedBytes = *req.TrafficUsedBytes
+	}
+	if req.OverQuotaAction != nil {
+		action := strings.TrimSpace(*req.OverQuotaAction)
+		if action != "notice" {
+			action = "block"
+		}
+		existing.OverQuotaAction = action
+	}
+	if req.TrafficResetDay != nil {
+		existing.TrafficResetDay = *req.TrafficResetDay
+	}
+	if req.TrafficExpireAt != nil {
+		expStr := strings.TrimSpace(*req.TrafficExpireAt)
+		if expStr == "" {
+			existing.TrafficExpireAt = nil
+		} else if t, err := time.Parse(time.RFC3339, expStr); err == nil {
+			utc := t.UTC()
+			existing.TrafficExpireAt = &utc
+		} else if t, err := time.Parse("2006-01-02", expStr); err == nil {
+			utc := t.UTC()
+			existing.TrafficExpireAt = &utc
+		}
 	}
 
 	// 以最终生效的引用做校验（请求未携带的字段沿用原值）

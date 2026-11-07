@@ -951,7 +951,10 @@ func (m *Manager) PreviewOutput(ctx context.Context, outputID string, formatOver
 	m.mu.RLock()
 	trafficGetter := m.trafficGetter
 	m.mu.RUnlock()
-	if trafficGetter != nil {
+	if out.TrafficLimitBytes > 0 || out.TrafficExpireAt != nil {
+		trafficNode := BuildOutputTrafficInfoNode(out.TrafficUsedBytes, out.TrafficLimitBytes, out.TrafficExpireAt)
+		nodes = append([]model.ProxyNode{trafficNode}, nodes...)
+	} else if trafficGetter != nil {
 		sent, recv := trafficGetter()
 		trafficNode := buildTrafficInfoNode(sent, recv)
 		nodes = append([]model.ProxyNode{trafficNode}, nodes...)
@@ -1052,7 +1055,10 @@ func (m *Manager) ServeOutput(ctx context.Context, outputID string, formatOverri
 	m.mu.RLock()
 	trafficGetter := m.trafficGetter
 	m.mu.RUnlock()
-	if trafficGetter != nil {
+	if out.TrafficLimitBytes > 0 || out.TrafficExpireAt != nil {
+		trafficNode := BuildOutputTrafficInfoNode(out.TrafficUsedBytes, out.TrafficLimitBytes, out.TrafficExpireAt)
+		nodes = append([]model.ProxyNode{trafficNode}, nodes...)
+	} else if trafficGetter != nil {
 		sent, recv := trafficGetter()
 		trafficNode := buildTrafficInfoNode(sent, recv)
 		nodes = append([]model.ProxyNode{trafficNode}, nodes...)

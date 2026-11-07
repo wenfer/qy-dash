@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"golang.org/x/time/rate"
 
@@ -150,6 +151,13 @@ func (s *Server) handleSubPublic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 检查并执行自动重置周期（每月重置日）
+	if out.TrafficResetDay > 0 {
+		if reset, _ := s.subOutputRepo.CheckAndAutoReset(out); reset {
+			out.TrafficUsedBytes = 0
+		}
+	}
+
 	// 格式协商：?format= > 路径后缀 > UA 嗅探 > 输出默认
 	format := out.Format
 	if explicit, err := parseFormatQuery(r.URL.Query().Get("format")); err != nil {
@@ -161,6 +169,45 @@ func (s *Server) handleSubPublic(w http.ResponseWriter, r *http.Request) {
 		format = formatHint
 	} else {
 		format = subOutputFormatForUA(r.UserAgent(), out.Format)
+	}
+
+	// 流量控制与配额判定：检查是否已到期或超额
+	isExpired := out.TrafficExpireAt != nil && time.Now().After(*out.TrafficExpireAt)
+	isOverQuota := out.TrafficLimitBytes > 0 && out.TrafficUsedBytes >= out.TrafficLimitBytes
+
+	// 构造标准 Subscription-Userinfo 响应头（供 Clash Verge / Shadowrocket / Mihomo 展示流量条与到期时间）
+	var expireTimestamp int64 = 0
+	if out.TrafficExpireAt != nil {
+		expireTimestamp = out.TrafficExpireAt.Unix()
+	}
+	if out.TrafficLimitBytes > 0 || out.TrafficExpireAt != nil {
+		userinfo := fmt.Sprintf("upload=0; download=%d; total=%d; expire=%d",
+			out.TrafficUsedBytes, out.TrafficLimitBytes, expireTimestamp)
+		w.Header().Set("Subscription-Userinfo", userinfo)
+		w.Header().Set("subscription-userinfo", userinfo)
+	}
+
+	// 超额或到期拦截处理
+	if isExpired || isOverQuota {
+		reason := "订阅流量已耗尽"
+		if isExpired {
+			reason = "订阅已到期"
+		}
+		if out.OverQuotaAction == "notice" {
+			noticeNode := subscriber.BuildExhaustedNoticeNode(reason)
+			rendered, err := subscriber.RenderWithProfile([]model.ProxyNode{noticeNode}, format, nil)
+			if err == nil {
+				w.Header().Set("Content-Type", rendered.ContentType)
+				w.Header().Set("Cache-Control", "no-cache")
+				w.WriteHeader(http.StatusOK)
+				if r.Method == http.MethodGet {
+					_, _ = w.Write([]byte(rendered.Content))
+				}
+				return
+			}
+		}
+		s.writeError(w, http.StatusForbidden, fmt.Sprintf("%s (Subscription Limit Exceeded)", reason))
+		return
 	}
 
 	served, err := s.subManager.ServeOutput(r.Context(), out.ID, format)
@@ -200,6 +247,7 @@ func (s *Server) handleSubPublic(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	if r.Method == http.MethodGet {
 		_, _ = w.Write([]byte(served.Content))
+		_ = s.subOutputRepo.AddTrafficUsed(out.ID, int64(len(served.Content)))
 	}
 }
 

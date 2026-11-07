@@ -590,3 +590,78 @@ func TestSubRepoNodeLivenessAndRuleFilterInvalid(t *testing.T) {
 		t.Fatalf("更新后 FilterInvalid 应为 false")
 	}
 }
+
+func TestSubOutputTrafficStoreAndReset(t *testing.T) {
+	db, _ := newSubTestDB(t)
+	repo := NewSubscriptionOutputRepo(db)
+
+	expireAt := time.Now().Add(30 * 24 * time.Hour).UTC().Truncate(time.Second)
+	out := &model.SubscriptionOutput{
+		ID:                "out-traffic-1",
+		Name:              "流量测试订阅",
+		Token:             "token-traffic-1",
+		Format:            model.OutputFormatClash,
+		TrafficLimitBytes: 50 * 1024 * 1024 * 1024, // 50GB
+		TrafficUsedBytes:  10 * 1024 * 1024 * 1024, // 10GB
+		TrafficExpireAt:   &expireAt,
+		OverQuotaAction:   "block",
+		TrafficResetDay:   5,
+		Enabled:           true,
+	}
+	if err := repo.Create(out); err != nil {
+		t.Fatalf("创建带流量控制的输出订阅失败: %v", err)
+	}
+
+	got, err := repo.GetByID("out-traffic-1")
+	if err != nil || got == nil {
+		t.Fatalf("读取输出订阅失败: %v", err)
+	}
+	if got.TrafficLimitBytes != out.TrafficLimitBytes || got.TrafficUsedBytes != out.TrafficUsedBytes {
+		t.Fatalf("读取到的流量限制/使用不符: limit=%d, used=%d", got.TrafficLimitBytes, got.TrafficUsedBytes)
+	}
+	if got.OverQuotaAction != "block" || got.TrafficResetDay != 5 {
+		t.Fatalf("读取到的策略不符: action=%s, resetDay=%d", got.OverQuotaAction, got.TrafficResetDay)
+	}
+	if got.TrafficExpireAt == nil || !got.TrafficExpireAt.Equal(expireAt) {
+		t.Fatalf("读取到的过期时间不符: got=%v, want=%v", got.TrafficExpireAt, expireAt)
+	}
+
+	origUpdatedAt := got.UpdatedAt
+
+	// 测试累加流量
+	if err := repo.AddTrafficUsed("out-traffic-1", 4096); err != nil {
+		t.Fatalf("累加流量失败: %v", err)
+	}
+	got2, _ := repo.GetByID("out-traffic-1")
+	if got2.TrafficUsedBytes != out.TrafficUsedBytes+4096 {
+		t.Fatalf("累加后流量不符: got=%d", got2.TrafficUsedBytes)
+	}
+	if !got2.UpdatedAt.Equal(origUpdatedAt) {
+		t.Fatalf("AddTrafficUsed 不应修改 updated_at, got=%v, orig=%v", got2.UpdatedAt, origUpdatedAt)
+	}
+
+	// 测试重置流量
+	if err := repo.ResetTraffic("out-traffic-1"); err != nil {
+		t.Fatalf("重置流量失败: %v", err)
+	}
+	got3, _ := repo.GetByID("out-traffic-1")
+	if got3.TrafficUsedBytes != 0 {
+		t.Fatalf("重置后 TrafficUsedBytes 应为 0, got %d", got3.TrafficUsedBytes)
+	}
+	if got3.TrafficLastResetAt == nil {
+		t.Fatalf("重置后 TrafficLastResetAt 不应为 nil")
+	}
+
+	// 测试 CheckAndAutoReset
+	got3.TrafficUsedBytes = 5000
+	// 上次重置时间设为上个月
+	lastMonth := time.Now().UTC().AddDate(0, -1, -5)
+	got3.TrafficLastResetAt = &lastMonth
+	reset, err := repo.CheckAndAutoReset(got3)
+	if err != nil || !reset {
+		t.Fatalf("上月重置的在当前周期应触发重置: reset=%v, err=%v", reset, err)
+	}
+	if got3.TrafficUsedBytes != 0 {
+		t.Fatalf("自动重置后 TrafficUsedBytes 应为 0, got %d", got3.TrafficUsedBytes)
+	}
+}

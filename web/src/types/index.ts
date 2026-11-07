@@ -452,6 +452,12 @@ export interface SubscriptionOutput {
   enabled: boolean;
   hit_count: number;
   last_access_at?: string;
+  traffic_limit_bytes?: number;
+  traffic_used_bytes?: number;
+  traffic_expire_at?: string | null;
+  over_quota_action?: 'block' | 'notice';
+  traffic_reset_day?: number;
+  traffic_last_reset_at?: string | null;
   /** 服务端拼装的完整订阅链接 */
   sub_url?: string;
   created_at: string;

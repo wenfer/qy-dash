@@ -161,7 +161,15 @@ type SubscriptionOutput struct {
 	// StripEmoji 剔除名称中的 Emoji 表情
 	StripEmoji bool `json:"strip_emoji"`
 	CacheTTLSec int  `json:"cache_ttl_sec"`
-	Enabled     bool   `json:"enabled"`
+	Enabled     bool `json:"enabled"`
+
+	// 流量控制与配额
+	TrafficLimitBytes  int64      `json:"traffic_limit_bytes"`            // 流量上限字节数，0 表示不限
+	TrafficUsedBytes   int64      `json:"traffic_used_bytes"`             // 已用流量字节数
+	TrafficExpireAt    *time.Time `json:"traffic_expire_at,omitempty"`    // 到期时间，nil 表示长期有效
+	OverQuotaAction    string     `json:"over_quota_action,omitempty"`    // 超额/过期动作: "block" (严格阻断) | "notice" (下发提示节点)
+	TrafficResetDay    int        `json:"traffic_reset_day,omitempty"`    // 每月自动重置日 (1~28，0 表示不重置)
+	TrafficLastResetAt *time.Time `json:"traffic_last_reset_at,omitempty"`// 上次重置时间
 
 	// 运行时统计
 	HitCount     int        `json:"hit_count"`

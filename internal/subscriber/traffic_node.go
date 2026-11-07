@@ -3,6 +3,7 @@ package subscriber
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"qy-dash/internal/model"
 )
@@ -41,12 +42,60 @@ func buildTrafficInfoNode(sent, recv uint64) model.ProxyNode {
 	}
 }
 
+// BuildOutputTrafficInfoNode 构建针对特定订阅输出的专属配额与流量提示节点
+func BuildOutputTrafficInfoNode(usedBytes, limitBytes int64, expireAt *time.Time) model.ProxyNode {
+	var sb strings.Builder
+	sb.WriteString("📊 订阅流量 | 已用 ")
+	if usedBytes < 0 {
+		usedBytes = 0
+	}
+	sb.WriteString(formatTrafficBytes(uint64(usedBytes)))
+	if limitBytes > 0 {
+		sb.WriteString(" / 配额 ")
+		sb.WriteString(formatTrafficBytes(uint64(limitBytes)))
+		if limitBytes > usedBytes {
+			sb.WriteString(fmt.Sprintf(" (剩余 %s)", formatTrafficBytes(uint64(limitBytes-usedBytes))))
+		} else {
+			sb.WriteString(" (已超额)")
+		}
+	} else {
+		sb.WriteString(" / 不限配额")
+	}
+	if expireAt != nil {
+		sb.WriteString(" | 到期: " + expireAt.Local().Format("2006-01-02"))
+	} else {
+		sb.WriteString(" | 长期有效")
+	}
+	return model.ProxyNode{
+		Name:          sb.String(),
+		Protocol:      TrafficInfoNodeProtocol,
+		Host:          "127.0.0.1",
+		Port:          80,
+		Params:        map[string]string{"password": "none"},
+		IsAlive:       true,
+		IsTrafficInfo: true,
+	}
+}
+
+// BuildExhaustedNoticeNode 构建订阅超额或到期提示虚拟节点
+func BuildExhaustedNoticeNode(reason string) model.ProxyNode {
+	return model.ProxyNode{
+		Name:          "⚠️ " + reason,
+		Protocol:      TrafficInfoNodeProtocol,
+		Host:          "127.0.0.1",
+		Port:          80,
+		Params:        map[string]string{"password": "none"},
+		IsAlive:       true,
+		IsTrafficInfo: true,
+	}
+}
+
 // isTrafficInfoNode 判断是否为流量提示虚拟节点
 func isTrafficInfoNode(name, host string) bool {
-	if strings.Contains(name, "本月流量") {
+	if strings.Contains(name, "本月流量") || strings.Contains(name, "订阅流量") {
 		return true
 	}
-	if (host == "127.0.0.1" || host == "localhost") && strings.HasPrefix(name, "📊") {
+	if (host == "127.0.0.1" || host == "localhost") && (strings.HasPrefix(name, "📊") || strings.HasPrefix(name, "⚠️")) {
 		return true
 	}
 	return false

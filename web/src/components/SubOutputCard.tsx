@@ -1,17 +1,21 @@
 import React, { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
+  Calendar,
   Copy,
   Eye,
+  Gauge,
   KeyRound,
   Loader2,
   Pencil,
   Power,
   QrCode,
+  RotateCcw,
   Trash2,
   TriangleAlert,
 } from 'lucide-react';
-import { deleteSubOutput, rotateSubOutputToken, updateSubOutput } from '../utils/api';
+import { deleteSubOutput, resetSubOutputTraffic, rotateSubOutputToken, updateSubOutput } from '../utils/api';
+import { formatBytes } from '../utils/format';
 import type { SubProfile, SubscriptionOutput, SubscriptionSource } from '../types';
 
 interface SubOutputCardProps {
@@ -43,11 +47,16 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
   const [copied, setCopied] = useState(false);
   const [showQR, setShowQR] = useState(false);
   const [rotating, setRotating] = useState(false);
+  const [resettingTraffic, setResettingTraffic] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [toggling, setToggling] = useState(false);
   const [error, setError] = useState('');
 
   const url = output.sub_url || '';
+
+  const isOverQuota = (output.traffic_limit_bytes ?? 0) > 0 && (output.traffic_used_bytes ?? 0) >= (output.traffic_limit_bytes ?? 0);
+  const isExpired = !!output.traffic_expire_at && new Date(output.traffic_expire_at).getTime() < Date.now();
+  const hasTrafficManagement = (output.traffic_limit_bytes ?? 0) > 0 || (output.traffic_used_bytes ?? 0) > 0 || !!output.traffic_expire_at;
 
   const sourceIssues = React.useMemo(() => {
     if (!sources || !output.source_ids || output.source_ids.length === 0) return null;
@@ -121,6 +130,22 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
     }
   };
 
+  const handleResetTraffic = async () => {
+    if (!window.confirm(`确定要重置订阅「${output.name}」的已用流量统计吗？`)) {
+      return;
+    }
+    setResettingTraffic(true);
+    setError('');
+    try {
+      await resetSubOutputTraffic(output.id);
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '重置流量失败');
+    } finally {
+      setResettingTraffic(false);
+    }
+  };
+
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 shadow-xs">
       <div className="flex items-start justify-between gap-3">
@@ -133,6 +158,16 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
             {output.strip_emoji && (
               <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium shrink-0">
                 无Emoji
+              </span>
+            )}
+            {isOverQuota && (
+              <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/40 text-rose-600 dark:text-rose-400 font-semibold shrink-0">
+                已超额
+              </span>
+            )}
+            {isExpired && (
+              <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/40 text-rose-600 dark:text-rose-400 font-semibold shrink-0">
+                已到期
               </span>
             )}
             {!output.enabled && (
@@ -192,6 +227,16 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
           >
             {toggling ? <Loader2 size={13} className="animate-spin" /> : <Power size={13} />}
           </button>
+          {hasTrafficManagement && (
+            <button
+              onClick={handleResetTraffic}
+              disabled={resettingTraffic}
+              title="重置已用流量统计"
+              className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+            >
+              {resettingTraffic ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />}
+            </button>
+          )}
           <button
             onClick={onEdit.bind(null, output)}
             title="编辑"
@@ -217,6 +262,58 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
           </button>
         </div>
       </div>
+
+      {hasTrafficManagement && (
+        <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-1.5 text-xs">
+          <div className="flex items-center justify-between text-2xs font-medium text-slate-700 dark:text-slate-300">
+            <span className="flex items-center gap-1.5">
+              <Gauge size={12} className="text-sky-500 shrink-0" />
+              <span>流量配额：</span>
+              <span className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
+                {formatBytes(output.traffic_used_bytes || 0)}
+              </span>
+              <span>/</span>
+              <span className="tabular-nums">
+                {(output.traffic_limit_bytes ?? 0) > 0 ? formatBytes(output.traffic_limit_bytes!) : '不限'}
+              </span>
+              {(output.traffic_limit_bytes ?? 0) > 0 && (
+                <span className="text-slate-400 tabular-nums">
+                  ({Math.min(100, Math.round(((output.traffic_used_bytes || 0) / output.traffic_limit_bytes!) * 100))}%)
+                </span>
+              )}
+            </span>
+            <div className="flex items-center gap-2">
+              {output.traffic_reset_day ? (
+                <span className="text-slate-500 dark:text-slate-400">
+                  每月 {output.traffic_reset_day} 号重置
+                </span>
+              ) : null}
+              {output.traffic_expire_at && (
+                <span className={`flex items-center gap-0.5 ${isExpired ? 'text-rose-600 dark:text-rose-400 font-semibold' : 'text-slate-500 dark:text-slate-400'}`}>
+                  <Calendar size={11} />
+                  <span>到期: {output.traffic_expire_at.split('T')[0]}</span>
+                </span>
+              )}
+            </div>
+          </div>
+          {(output.traffic_limit_bytes ?? 0) > 0 && (
+            <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+              <div
+                className={`h-full transition-all duration-300 rounded-full ${
+                  isOverQuota
+                    ? 'bg-rose-500'
+                    : ((output.traffic_used_bytes || 0) / output.traffic_limit_bytes!) >= 0.8
+                    ? 'bg-amber-500'
+                    : 'bg-sky-500'
+                }`}
+                style={{
+                  width: `${Math.min(100, Math.round(((output.traffic_used_bytes || 0) / output.traffic_limit_bytes!) * 100))}%`,
+                }}
+              />
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="flex items-center gap-2">
         <div className="flex-1 min-w-0 bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2">

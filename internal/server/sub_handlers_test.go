@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"qy-dash/internal/model"
 	"qy-dash/internal/subscriber"
@@ -855,5 +856,104 @@ func TestSubNodesAndDetectAPI(t *testing.T) {
 	detectResp := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/nodes/detect", nil, http.StatusOK)
 	if detectResp["ok"] != true {
 		t.Fatalf("detectResp ok should be true, got %v", detectResp["ok"])
+	}
+}
+
+func TestSubOutputTrafficControlAndUserinfo(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	// 1. 创建带配额与到期时间的订阅输出
+	future := time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339)
+	limit := int64(100 * 1024 * 1024) // 100MB
+	created := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/outputs", map[string]any{
+		"name":                "TrafficTest",
+		"format":              "v2ray",
+		"traffic_limit_bytes": limit,
+		"traffic_expire_at":   future,
+		"over_quota_action":   "block",
+		"traffic_reset_day":   1,
+	}, http.StatusCreated)
+
+	id := created["id"].(string)
+	subURL := created["sub_url"].(string)
+	subPath := subURL[strings.Index(subURL, "/sub/"):]
+
+	// 2. 正常拉取：应下发 Subscription-Userinfo 头，并累计流量
+	req := httptest.NewRequest(http.MethodGet, subPath, nil)
+	w := httptest.NewRecorder()
+	srv.Router().ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("拉取订阅失败, code=%d, body=%s", w.Code, w.Body.String())
+	}
+	userinfo := w.Header().Get("Subscription-Userinfo")
+	if userinfo == "" {
+		t.Fatalf("响应缺少 Subscription-Userinfo 头")
+	}
+	if !strings.Contains(userinfo, "upload=0;") || !strings.Contains(userinfo, fmt.Sprintf("total=%d;", limit)) {
+		t.Fatalf("Subscription-Userinfo 内容不符: %s", userinfo)
+	}
+
+	// 检查流量已累计
+	outAfter, err := srv.subOutputRepo.GetByID(id)
+	if err != nil || outAfter == nil {
+		t.Fatalf("获取输出订阅失败: %v", err)
+	}
+	if outAfter.TrafficUsedBytes <= 0 {
+		t.Fatalf("预期拉取后 TrafficUsedBytes > 0, got %d", outAfter.TrafficUsedBytes)
+	}
+
+	// 3. 模拟超额（更新已用流量 >= 配额）
+	overUsed := limit + 1024
+	doJSON(t, srv, http.MethodPut, "/api/v1/subscriptions/outputs/"+id, map[string]any{
+		"traffic_used_bytes": overUsed,
+	}, http.StatusOK)
+
+	// OverQuotaAction = "block" -> 应返回 403 Forbidden
+	reqBlock := httptest.NewRequest(http.MethodGet, subPath, nil)
+	wBlock := httptest.NewRecorder()
+	srv.Router().ServeHTTP(wBlock, reqBlock)
+	if wBlock.Code != http.StatusForbidden {
+		t.Fatalf("超额应返回 403 Forbidden, got %d", wBlock.Code)
+	}
+
+	// 4. 改为 OverQuotaAction = "notice" -> 应返回 200 且包含提示节点
+	doJSON(t, srv, http.MethodPut, "/api/v1/subscriptions/outputs/"+id, map[string]any{
+		"over_quota_action": "notice",
+	}, http.StatusOK)
+
+	reqNotice := httptest.NewRequest(http.MethodGet, subPath, nil)
+	wNotice := httptest.NewRecorder()
+	srv.Router().ServeHTTP(wNotice, reqNotice)
+	if wNotice.Code != http.StatusOK {
+		t.Fatalf("notice 模式应返回 200, got %d", wNotice.Code)
+	}
+
+	// 5. 重置流量接口 POST /reset-traffic
+	resetResp := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/outputs/"+id+"/reset-traffic", nil, http.StatusOK)
+	if resetResp["traffic_used_bytes"].(float64) != 0 {
+		t.Fatalf("重置后 traffic_used_bytes 应为 0, got %v", resetResp["traffic_used_bytes"])
+	}
+
+	// 6. 重置后再次拉取应恢复正常
+	reqRestored := httptest.NewRequest(http.MethodGet, subPath, nil)
+	wRestored := httptest.NewRecorder()
+	srv.Router().ServeHTTP(wRestored, reqRestored)
+	if wRestored.Code != http.StatusOK {
+		t.Fatalf("重置后拉取应恢复 200, got %d", wRestored.Code)
+	}
+
+	// 7. 测试到期阻断
+	past := time.Now().Add(-24 * time.Hour).UTC().Format(time.RFC3339)
+	doJSON(t, srv, http.MethodPut, "/api/v1/subscriptions/outputs/"+id, map[string]any{
+		"traffic_expire_at": past,
+		"over_quota_action": "block",
+	}, http.StatusOK)
+
+	reqExpired := httptest.NewRequest(http.MethodGet, subPath, nil)
+	wExpired := httptest.NewRecorder()
+	srv.Router().ServeHTTP(wExpired, reqExpired)
+	if wExpired.Code != http.StatusForbidden {
+		t.Fatalf("过期应返回 403 Forbidden, got %d", wExpired.Code)
 	}
 }

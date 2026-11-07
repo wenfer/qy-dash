@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertCircle, Check, CheckCircle2, Loader2, X, Zap } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, Gauge, Loader2, X, Zap } from 'lucide-react';
 import { createSubOutput, updateSubOutput } from '../utils/api';
 import { FORMAT_OPTIONS } from '../constants/subPresets';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
@@ -21,6 +21,39 @@ export interface SubOutputFormProps {
   onSaved: () => void;
 }
 
+const getInitialLimit = (bytes?: number) => {
+  if (!bytes || bytes <= 0) return { val: '', unit: 'GB' as const };
+  const tb = 1024 * 1024 * 1024 * 1024;
+  const gb = 1024 * 1024 * 1024;
+  const mb = 1024 * 1024;
+  if (bytes >= tb && bytes % gb === 0) {
+    return { val: (bytes / tb).toString(), unit: 'TB' as const };
+  }
+  if (bytes >= gb) {
+    return { val: (bytes / gb).toString(), unit: 'GB' as const };
+  }
+  return { val: (bytes / mb).toString(), unit: 'MB' as const };
+};
+
+const formatDateInput = (iso?: string | null) => {
+  if (!iso) return '';
+  return iso.split('T')[0];
+};
+
+const addDaysToToday = (days: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().split('T')[0];
+};
+
+const computeLimitBytes = (val: string, unit: 'MB' | 'GB' | 'TB'): number => {
+  const num = parseFloat(val);
+  if (!num || isNaN(num) || num <= 0) return 0;
+  if (unit === 'TB') return Math.round(num * 1024 * 1024 * 1024 * 1024);
+  if (unit === 'MB') return Math.round(num * 1024 * 1024);
+  return Math.round(num * 1024 * 1024 * 1024);
+};
+
 export const SubOutputForm: React.FC<SubOutputFormProps> = ({
   output,
   sources,
@@ -41,6 +74,14 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
   const [stripPrefix, setStripPrefix] = useState(output?.strip_prefix || '');
   const [stripEmoji, setStripEmoji] = useState(output?.strip_emoji ?? false);
   const [cacheTtl, setCacheTtl] = useState(output?.cache_ttl_sec ?? 300);
+
+  const initialLimit = useMemo(() => getInitialLimit(output?.traffic_limit_bytes), [output?.traffic_limit_bytes]);
+  const [limitVal, setLimitVal] = useState<string>(initialLimit.val);
+  const [limitUnit, setLimitUnit] = useState<'MB' | 'GB' | 'TB'>(initialLimit.unit);
+  const [expireAt, setExpireAt] = useState<string>(formatDateInput(output?.traffic_expire_at));
+  const [overQuotaAction, setOverQuotaAction] = useState<'block' | 'notice'>(output?.over_quota_action || 'block');
+  const [trafficResetDay, setTrafficResetDay] = useState<number>(output?.traffic_reset_day || 0);
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -76,6 +117,10 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
         strip_prefix: stripPrefix.trim(),
         strip_emoji: stripEmoji,
         cache_ttl_sec: cacheTtl,
+        traffic_limit_bytes: computeLimitBytes(limitVal, limitUnit),
+        traffic_expire_at: expireAt ? `${expireAt}T23:59:59Z` : null,
+        over_quota_action: overQuotaAction,
+        traffic_reset_day: trafficResetDay,
       };
       if (isEdit && output) {
         await updateSubOutput(output.id, payload);
@@ -242,6 +287,141 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               onChange={(e) => setStripEmoji(e.target.checked)}
               className="accent-sky-500 w-4 h-4 rounded-sm cursor-pointer"
             />
+          </div>
+
+          {/* 流量配额与控制 */}
+          <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 space-y-3">
+            <div className="flex items-center space-x-1.5 font-semibold text-xs text-slate-800 dark:text-slate-200">
+              <Gauge size={14} className="text-sky-500 shrink-0" />
+              <span>流量配额与控制</span>
+            </div>
+
+            {/* 配额上限与快捷预设 */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  流量配额上限
+                </label>
+                <div className="flex items-center gap-1">
+                  {[
+                    { label: '不限', val: '', unit: 'GB' as const },
+                    { label: '50G', val: '50', unit: 'GB' as const },
+                    { label: '100G', val: '100', unit: 'GB' as const },
+                    { label: '200G', val: '200', unit: 'GB' as const },
+                    { label: '500G', val: '500', unit: 'GB' as const },
+                    { label: '1T', val: '1', unit: 'TB' as const },
+                  ].map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => {
+                        setLimitVal(p.val);
+                        setLimitUnit(p.unit);
+                      }}
+                      className={`text-2xs px-1.5 py-0.5 rounded border transition cursor-pointer ${
+                        limitVal === p.val && limitUnit === p.unit
+                          ? 'bg-sky-50 dark:bg-sky-950/60 border-sky-400 text-sky-600 dark:text-sky-300 font-semibold'
+                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={limitVal}
+                  onChange={(e) => setLimitVal(e.target.value)}
+                  placeholder="留空或填 0 表示不限制"
+                  className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs"
+                />
+                <select
+                  value={limitUnit}
+                  onChange={(e) => setLimitUnit(e.target.value as 'MB' | 'GB' | 'TB')}
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs cursor-pointer"
+                >
+                  <option value="MB">MB</option>
+                  <option value="GB">GB</option>
+                  <option value="TB">TB</option>
+                </select>
+              </div>
+              <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
+                配置配额后将自动下发客户端原生进度条，并在节点列表中生成流量说明卡片
+              </p>
+            </div>
+
+            {/* 到期时间 */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  订阅到期时间
+                </label>
+                <div className="flex items-center gap-1">
+                  {[
+                    { label: '长期有效', days: 0 },
+                    { label: '1个月', days: 30 },
+                    { label: '半年', days: 180 },
+                    { label: '1年', days: 365 },
+                  ].map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => setExpireAt(p.days > 0 ? addDaysToToday(p.days) : '')}
+                      className="text-2xs px-1.5 py-0.5 rounded border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 transition cursor-pointer"
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <input
+                type="date"
+                value={expireAt}
+                onChange={(e) => setExpireAt(e.target.value)}
+                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs cursor-pointer"
+              />
+            </div>
+
+            {/* 超额/到期处置策略 与 每月自动重置日 */}
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div>
+                <label className="block text-2xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  超额/过期动作
+                </label>
+                <select
+                  value={overQuotaAction}
+                  onChange={(e) => setOverQuotaAction(e.target.value as 'block' | 'notice')}
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs cursor-pointer"
+                >
+                  <option value="block">严格阻断 (403)</option>
+                  <option value="notice">提示节点 (展示说明)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-2xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  每月自动重置日
+                </label>
+                <select
+                  value={trafficResetDay}
+                  onChange={(e) => setTrafficResetDay(Number(e.target.value))}
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs cursor-pointer"
+                >
+                  <option value={0}>不自动重置</option>
+                  <option value={1}>每月 1 号</option>
+                  <option value={5}>每月 5 号</option>
+                  <option value={10}>每月 10 号</option>
+                  <option value={15}>每月 15 号</option>
+                  <option value={20}>每月 20 号</option>
+                  <option value={25}>每月 25 号</option>
+                  <option value={28}>每月 28 号</option>
+                </select>
+              </div>
+            </div>
           </div>
 
           <div>

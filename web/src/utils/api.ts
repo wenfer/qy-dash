@@ -646,9 +646,16 @@ export const createSubOutput = (params: {
   format: string;
   source_ids: string[];
   rule_ids?: string[];
+  profile_id?: string;
   strip_prefix?: string;
+  strip_emoji?: boolean;
   cache_ttl_sec?: number;
   enabled?: boolean;
+  traffic_limit_bytes?: number;
+  traffic_used_bytes?: number;
+  traffic_expire_at?: string | null;
+  over_quota_action?: 'block' | 'notice';
+  traffic_reset_day?: number;
 }): Promise<SubscriptionOutput> => {
   return requestPostJson('/api/v1/subscriptions/outputs', params, '创建输出订阅失败');
 };
@@ -660,9 +667,16 @@ export const updateSubOutput = (
     format: string;
     source_ids: string[];
     rule_ids: string[];
+    profile_id: string;
     strip_prefix: string;
+    strip_emoji: boolean;
     cache_ttl_sec: number;
     enabled: boolean;
+    traffic_limit_bytes: number;
+    traffic_used_bytes: number;
+    traffic_expire_at: string | null;
+    over_quota_action: 'block' | 'notice';
+    traffic_reset_day: number;
   }>
 ): Promise<SubscriptionOutput> => {
   return requestPutJson(`/api/v1/subscriptions/outputs/${id}`, params, '更新输出订阅失败');
@@ -675,6 +689,11 @@ export const deleteSubOutput = (id: string): Promise<void> => {
 /** 重置公开 Token（旧链接立即失效） */
 export const rotateSubOutputToken = (id: string): Promise<SubscriptionOutput> => {
   return requestPostJson(`/api/v1/subscriptions/outputs/${id}/rotate-token`, undefined, '重置 Token 失败');
+};
+
+/** 重置输出订阅已用流量 */
+export const resetSubOutputTraffic = (id: string): Promise<SubscriptionOutput> => {
+  return requestPostJson(`/api/v1/subscriptions/outputs/${id}/reset-traffic`, undefined, '重置流量失败');
 };
 
 /** 用真实数据预览转换结果（不走缓存） */
