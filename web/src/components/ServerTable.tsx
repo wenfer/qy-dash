@@ -383,7 +383,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         type="button"
                         onClick={() => onOpenTTY(item)}
                         disabled={!isOnline}
-                        className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-slate-400 disabled:hover:bg-transparent"
+                        className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-slate-400 disabled:hover:bg-transparent"
                         title={isOnline ? "打开终端" : "主机已离线，无法建立终端连接"}
                       >
                         <SquareTerminal size={14} className={isOnline ? "" : "text-slate-400 dark:text-slate-600"} />
