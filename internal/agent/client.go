@@ -65,6 +65,13 @@ type Client struct {
 	wsSendMu sync.Mutex
 	sessMu   sync.RWMutex
 	sessions map[uint32]*agentTerminalSession
+
+	// Registration State: 仅首次注册汇报主机名及全量静态字段，心跳仅汇报动态指标
+	regMu        sync.RWMutex
+	registered   bool
+	lastSentIPv4 string
+	lastSentIPv6 string
+	lastSentCC   string
 }
 
 // NewClient initializes a new agent client
@@ -304,15 +311,42 @@ func (c *Client) reportOnce(ctx context.Context) {
 	// 国家，服务端代查会得到面板服务器的归属地，对节点是错的。
 	// geoFetcher 内部有24 小时缓存，不会每 3 秒打一次外部请求。
 	countryCode := c.geo.CountryCode(ctx, ipv4)
+
+	c.regMu.RLock()
+	isRegistered := c.registered
+	lastV4 := c.lastSentIPv4
+	lastV6 := c.lastSentIPv6
+	lastCC := c.lastSentCC
+	c.regMu.RUnlock()
+
 	report := &model.AgentReport{
-		ClientID:    c.clientID,
-		Secret:      c.cfg.Secret,
-		Name:        c.cfg.NodeName,
-		IPv4:        ipv4,
-		IPv6:        ipv6,
-		Version:     ver,
-		CountryCode: countryCode,
-		Stats:       stats,
+		ClientID: c.clientID,
+		Secret:   c.cfg.Secret,
+		Stats:    stats,
+	}
+
+	if !isRegistered {
+		// 首次注册上报：携带节点名称、版本号、全量地址及归属地
+		report.Name = c.cfg.NodeName
+		report.Version = ver
+		report.IPv4 = ipv4
+		report.IPv6 = ipv6
+		report.CountryCode = countryCode
+	} else {
+		// 常规心跳：决不上报节点名称，避免污染或覆盖服务端用户自定义的命名；
+		// 主机名与版本等静态信息仅在初次注册时传递，常规心跳仅在 IP 或归属地变更时增量上报
+		if stats != nil {
+			stats.HostName = ""
+		}
+		if ipv4 != lastV4 {
+			report.IPv4 = ipv4
+		}
+		if ipv6 != lastV6 {
+			report.IPv6 = ipv6
+		}
+		if countryCode != lastCC {
+			report.CountryCode = countryCode
+		}
 	}
 
 	payload, err := json.Marshal(report)
@@ -320,8 +354,18 @@ func (c *Client) reportOnce(ctx context.Context) {
 		return
 	}
 
+	onReportSuccess := func() {
+		c.regMu.Lock()
+		c.registered = true
+		c.lastSentIPv4 = ipv4
+		c.lastSentIPv6 = ipv6
+		c.lastSentCC = countryCode
+		c.regMu.Unlock()
+	}
+
 	// 1. Prioritize sending report over multiplexed single tunnel if connected
 	if err := c.sendTunnelFrame(model.FrameReport, 0, payload); err == nil {
+		onReportSuccess()
 		return
 	}
 
@@ -341,7 +385,9 @@ func (c *Client) reportOnce(ctx context.Context) {
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode == http.StatusOK {
+		onReportSuccess()
+	} else {
 		body, _ := io.ReadAll(resp.Body)
 		fmt.Printf("[%s] ⚠️ 服务端返回错误 (HTTP %d): %s\n", time.Now().Format("15:04:05"), resp.StatusCode, strings.TrimSpace(string(body)))
 	}

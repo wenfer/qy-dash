@@ -188,12 +188,7 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		prevV4 := srv.ResolvedIPv4()
 		prevV6 := srv.ResolvedIPv6()
 
-		// 节点已存在时，控制台内用户自定义的名称拥有最高优先级，心跳上报决不能覆盖用户编辑后的别名；
-		// 仅当节点名称异常为空时，才由 Agent 上报的名称兜底填补。
-		if report.Name != "" && srv.Name == "" {
-			srv.Name = report.Name
-			changed = true
-		}
+		// 节点已存在：主机名称完全由数据库与控制台用户管理，心跳汇报决不能修改或覆盖主机名。
 
 		// 清理由旧版本写入的 Docker 网桥地址。只清理与本次私网 TCP 对端
 		// 完全相同的值，避免误删用户有意配置的内网管理地址。

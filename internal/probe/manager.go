@@ -242,6 +242,25 @@ func (m *Manager) UpdateAgentStats(server *model.Server, stats *model.ProbeStats
 	}
 
 	m.mu.Lock()
+	if stats != nil {
+		if prev := m.statsMap[server.ID]; prev != nil {
+			if stats.OS == "" {
+				stats.OS = prev.OS
+			}
+			if stats.Kernel == "" {
+				stats.Kernel = prev.Kernel
+			}
+			if stats.Arch == "" {
+				stats.Arch = prev.Arch
+			}
+			if stats.CPUModel == "" {
+				stats.CPUModel = prev.CPUModel
+			}
+			if stats.CPUCores == 0 {
+				stats.CPUCores = prev.CPUCores
+			}
+		}
+	}
 	m.statsMap[server.ID] = stats
 	m.lastReportedMap[server.ID] = now
 	m.mu.Unlock()
@@ -267,11 +286,6 @@ func (m *Manager) UpdateAgentStats(server *model.Server, stats *model.ProbeStats
 		if hook != nil {
 			go hook(server, oldStatus, model.ServerStatusOnline)
 		}
-	}
-
-	// Update detected IPs if available
-	if stats != nil && stats.HostName != "" && server.Name == "" {
-		server.Name = stats.HostName
 	}
 
 	node, nodes := m.nodesWithServiceState(server.ID, stats)

@@ -8,7 +8,7 @@ type ProbeStats struct {
 	Timestamp time.Time `json:"timestamp"`
 
 	// System & Hardware
-	HostName      string `json:"hostname"`
+	HostName      string `json:"hostname,omitempty"`
 	OS            string `json:"os"`             // e.g. "Debian 12"
 	Kernel        string `json:"kernel"`         // e.g. "6.1.0-18-amd64"
 	Arch          string `json:"arch"`           // e.g. "amd64"
