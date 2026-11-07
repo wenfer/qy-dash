@@ -897,6 +897,15 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 	client := s.agentHub.RegisterAgent(clientID, conn)
 	defer s.agentHub.UnregisterAgent(clientID, conn)
 
+	// 设置 60 秒读超时（Agent 默认 20s 发一次 Ping，3s 一次 Report），
+	// 若 60 秒未收到任何数据则视为底层网络已半开断开，主动释放连接资源，杜绝僵死 socket 累积
+	_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+	conn.SetPingHandler(func(appData string) error {
+		_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+		_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+		return conn.WriteMessage(websocket.PongMessage, []byte(appData))
+	})
+
 	// Multiplexed packet reading loop over the single persistent WebSocket
 	for {
 		msgType, data, err := conn.ReadMessage()
@@ -906,6 +915,7 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 			}
 			break
 		}
+		_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
 
 		if msgType != websocket.BinaryMessage {
 			continue

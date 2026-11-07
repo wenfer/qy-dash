@@ -107,7 +107,21 @@ func NewClient(cfg Config) (*Client, error) {
 		collector:  NewCollector(),
 		geo:        newGeoFetcher(),
 		cleaner:    NewDiskCleaner(),
-		httpClient: &http.Client{Timeout: 8 * time.Second},
+		httpClient: &http.Client{
+			Timeout: 8 * time.Second,
+			Transport: &http.Transport{
+				Proxy: http.ProxyFromEnvironment,
+				DialContext: (&net.Dialer{
+					Timeout:   5 * time.Second,
+					KeepAlive: 30 * time.Second,
+				}).DialContext,
+				ForceAttemptHTTP2:   true,
+				MaxIdleConns:        100,
+				MaxIdleConnsPerHost: 10,
+				IdleConnTimeout:     90 * time.Second,
+				TLSHandshakeTimeout: 5 * time.Second,
+			},
+		},
 		targetAddr: targetAddr,
 		sessions:   make(map[uint32]*agentTerminalSession),
 	}, nil
@@ -251,7 +265,10 @@ func (c *Client) discoverPublicIPs(ctx context.Context) {
 		if err != nil {
 			return ""
 		}
-		defer resp.Body.Close()
+		defer func() {
+			_, _ = io.Copy(io.Discard, resp.Body)
+			_ = resp.Body.Close()
+		}()
 		if resp.StatusCode != http.StatusOK {
 			return ""
 		}
@@ -384,7 +401,12 @@ func (c *Client) reportOnce(ctx context.Context) {
 		fmt.Printf("[%s] ❌ 上报失败: %v\n", time.Now().Format("15:04:05"), err)
 		return
 	}
-	defer resp.Body.Close()
+	defer func() {
+		// 无论何种状态码均读取完响应体，确保 Go 底层 HTTP 连接能够放回空闲池复用（Keep-Alive），
+		// 杜绝高频心跳导致成千上万个 TIME_WAIT 短连接堆积耗尽端口与连接数
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+	}()
 
 	if resp.StatusCode == http.StatusOK {
 		onReportSuccess()
@@ -457,8 +479,16 @@ func (c *Client) sendTunnelFrame(frameType byte, sessionID uint32, payload []byt
 	if c.wsConn == nil {
 		return fmt.Errorf("tunnel not connected")
 	}
+	_ = c.wsConn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 	frame := model.EncodeFrame(frameType, sessionID, payload)
-	return c.wsConn.WriteMessage(websocket.BinaryMessage, frame)
+	err := c.wsConn.WriteMessage(websocket.BinaryMessage, frame)
+	if err != nil {
+		// 写失败说明底层 TCP 已半开异常或对端已重置，立即关闭并置空连接，
+		// 避免主上报循环阻塞在死链上，并让后续心跳能无缝回退至 HTTP POST
+		_ = c.wsConn.Close()
+		c.wsConn = nil
+	}
+	return err
 }
 
 func (c *Client) runControlLoop(ctx context.Context) {
@@ -552,6 +582,13 @@ func (c *Client) runControlLoop(ctx context.Context) {
 }
 
 func (c *Client) handleTunnelFrames(ctx context.Context, conn *websocket.Conn) error {
+	// 设置 60 秒读超时（远大于 20 秒 Ping 周期），探测半开死链
+	_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+	conn.SetPongHandler(func(string) error {
+		_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+		return nil
+	})
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -563,6 +600,7 @@ func (c *Client) handleTunnelFrames(ctx context.Context, conn *websocket.Conn) e
 		if err != nil {
 			return err
 		}
+		_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
 
 		if msgType != websocket.BinaryMessage {
 			continue
@@ -578,7 +616,7 @@ func (c *Client) handleTunnelFrames(ctx context.Context, conn *websocket.Conn) e
 			_ = c.sendTunnelFrame(model.FramePong, 0, nil)
 
 		case model.FramePong:
-			// keepalive ack
+			// keepalive ack - 已通过上面的 SetReadDeadline 重置健康计时器
 
 		case model.FrameTermOpen:
 			cols, rows, _ := model.DecodeWindowSize(payload)

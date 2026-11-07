@@ -21,10 +21,10 @@ type rawNetStats struct {
 
 // agentHeartbeatTimeout 是 Agent 上报超时的判定阈值。
 //
-// 设为 25 秒：Agent 心跳间隔默认 3 秒，单次 HTTP 上报超时上限 8 秒，TCP Ping 测速 2 秒。
-// 在跨国或跨大洲公网链路抖动、TCP 重传的偶发场景下，15 秒容易因一次网络波动误判离线；
-// 25 秒允许容忍 7 次左右心跳抖动，既能保证节点失联被迅速发现，又能杜绝跨国公网网络抖动导致的误报与闪退。
-const agentHeartbeatTimeout = 25 * time.Second
+// 设为 60 秒：Agent 心跳间隔默认 3 秒，单次 HTTP 上报超时上限 8 秒，TCP Ping 测速 2 秒。
+// 在多节点高并发、跨大洲公网弱网抖动场景下，60 秒允许容忍多达 15~20 次心跳周期的网络波动、重传与排队，
+// 既符合业界（如哪吒探针、Prometheus）通用的 1 分钟离线告警标准，又能彻底杜绝瞬时公网抖动导致的频繁假离线与闪烁。
+const agentHeartbeatTimeout = 60 * time.Second
 
 // Manager periodically probes all servers and maintains in-memory real-time metrics
 type Manager struct {

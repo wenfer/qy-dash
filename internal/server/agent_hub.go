@@ -44,6 +44,7 @@ func (c *AgentControlClient) SendFrame(frameType byte, sessionID uint32, payload
 	frame := model.EncodeFrame(frameType, sessionID, payload)
 	c.SendMu.Lock()
 	defer c.SendMu.Unlock()
+	_ = c.Conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 	return c.Conn.WriteMessage(websocket.BinaryMessage, frame)
 }
 

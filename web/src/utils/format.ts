@@ -241,8 +241,8 @@ export function isServerOnline(server?: Server | null, stats?: ProbeStats | null
       if (!isNaN(ts)) {
         const elapsed = Date.now() - ts;
         // 允许时钟误差、跨国弱网重传以及后台标签页降频休眠
-        // 90 秒足够兜底长连接彻底断流，同时避免浏览标签休眠或轻微网络抖动导致误判
-        if (elapsed > 90000) return false;
+        // 120 秒足够兜底长连接彻底断流，同时避免浏览标签休眠或轻微网络抖动导致误判
+        if (elapsed > 120000) return false;
       }
     }
   }

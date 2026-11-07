@@ -160,16 +160,16 @@ export const App: React.FC = () => {
     if (isAuthenticated !== true) return;
     try {
       const [serversRes, overviewRes, cfRes] = await Promise.all([
-        apiFetch('/api/v1/servers'),
-        apiFetch('/api/v1/overview'),
+        apiFetch('/api/v1/servers').catch(() => null),
+        apiFetch('/api/v1/overview').catch(() => null),
         apiFetch('/api/v1/settings/cloudflare').catch(() => null),
       ]);
 
-      if (serversRes.ok) {
+      if (serversRes && serversRes.ok) {
         const serversData = await serversRes.json();
         setServers(serversData);
       }
-      if (overviewRes.ok) {
+      if (overviewRes && overviewRes.ok) {
         const overviewData = await overviewRes.json();
         setOverview(overviewData);
       }
@@ -284,6 +284,7 @@ export const App: React.FC = () => {
       ws.onclose = () => {
         if (isUnmounted) return;
         setWsConnected(false);
+        fetchAllData(); // WebSocket 中断时立即以 HTTP 兜底补齐一次全量状态
         reconnectTimeout = setTimeout(connect, 3000);
       };
 

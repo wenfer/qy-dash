@@ -329,9 +329,9 @@ func (s *Server) handleWSMetrics(w http.ResponseWriter, r *http.Request) {
 	go func() {
 		defer close(closeChan)
 		conn.SetReadLimit(512)
-		_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+		_ = conn.SetReadDeadline(time.Now().Add(90 * time.Second))
 		conn.SetPongHandler(func(string) error {
-			_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+			_ = conn.SetReadDeadline(time.Now().Add(90 * time.Second))
 			return nil
 		})
 		for {
