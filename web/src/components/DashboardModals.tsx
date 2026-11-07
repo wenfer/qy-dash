@@ -1,6 +1,6 @@
 import { SingBoxConfigModal } from './SingBoxConfigModal';
 import React from 'react';
-import { ServerWithStats, CloudflareConfig } from '../types';
+import { Server, ServerWithStats, CloudflareConfig } from '../types';
 import { DashboardModalsState } from '../hooks/useDashboardModals';
 import { ServerModal } from './ServerModal';
 import { DeployModal } from './DeployModal';
@@ -28,6 +28,7 @@ interface DashboardModalsProps {
   cfConfig: CloudflareConfig | null;
   setCfConfig: (cfg: CloudflareConfig) => void;
   fetchAllData: () => void;
+  onServerUpdated?: (updatedServer: Server) => void;
   isAuthenticated: boolean | null;
   onLoginSuccess: (user: string) => void;
   onToggleXray: (item: ServerWithStats, action: 'start' | 'stop') => void;
@@ -43,6 +44,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
   cfConfig,
   setCfConfig,
   fetchAllData,
+  onServerUpdated,
   isAuthenticated,
   onLoginSuccess,
   onToggleXray,
@@ -69,8 +71,14 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
       <ServerModal
         isOpen={modals.serverModalOpen}
         onClose={modals.closeServerModal}
-        onSuccess={fetchAllData}
-        initialServer={modals.editingServer ? modals.editingServer.server : null}
+        onSuccess={(updatedServer) => {
+          if (updatedServer) {
+            onServerUpdated?.(updatedServer);
+            modals.updateServerItem(updatedServer);
+          }
+          fetchAllData();
+        }}
+        initialServer={getFreshServer(modals.editingServer)?.server ?? null}
       />
 
       {/* Xray Quick Deploy */}

@@ -13,7 +13,7 @@ import { useModalBackdrop } from '../hooks/useModalBackdrop';
 interface ServerModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (updatedServer?: Server) => void;
   initialServer?: Server | null;
 }
 
@@ -157,11 +157,13 @@ export const ServerModal: React.FC<ServerModalProps> = ({
       });
 
       if (!res.ok) {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         throw new Error(data.error || '更新服务器失败');
       }
 
-      onSuccess();
+      const updatedServer: Server = await res.json().catch(() => null);
+
+      onSuccess(updatedServer);
       onClose();
     } catch (err: any) {
       setErrorMsg(err.message || '网络请求错误');

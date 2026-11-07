@@ -306,12 +306,35 @@ func (m *Manager) nodesWithServiceState(serverID string, stats *model.ProbeStats
 
 // BroadcastServer broadcasts a server update to all active WebSocket listeners
 func (m *Manager) BroadcastServer(server *model.Server) {
-	if server == nil {
+	if m == nil || server == nil {
 		return
 	}
 	m.mu.RLock()
 	stats := m.statsMap[server.ID]
+	lastReport, hasReport := m.lastReportedMap[server.ID]
 	m.mu.RUnlock()
+
+	// Synchronize runtime status using authoritative receipt time
+	if server.AuthType == model.AuthTypeAgent || len(server.SSHCredentialEncrypted) == 0 {
+		if !hasReport || stats == nil || time.Since(lastReport) > 15*time.Second {
+			server.Status = model.ServerStatusOffline
+			server.PingLatencyMs = -1
+			if stats != nil {
+				stats.SSHReachable = false
+			}
+		} else {
+			server.Status = model.ServerStatusOnline
+			server.PingLatencyMs = stats.PingLatencyMs
+			t := lastReport.UTC()
+			server.LastReportedAt = &t
+		}
+	} else {
+		if stats != nil && !stats.SSHReachable {
+			server.Status = model.ServerStatusOffline
+			server.PingLatencyMs = -1
+		}
+	}
+
 	node, nodes := m.nodesWithServiceState(server.ID, stats)
 	sws := &model.ServerWithStats{Server: *server, Stats: stats, Node: node, Nodes: nodes}
 	m.broadcast(sws)

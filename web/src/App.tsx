@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { ServerWithStats, GlobalOverview, CloudflareConfig, PurgeResult } from './types';
+import { Server, ServerWithStats, GlobalOverview, CloudflareConfig, PurgeResult } from './types';
 import { Header, NavPage } from './components/Header';
 import { SubscriptionPage, SubTab } from './components/SubscriptionPage';
 import { OverviewStats } from './components/OverviewStats';
@@ -14,7 +14,7 @@ import {
   Plus,
   Search,
   X,
-  Server,
+  Server as ServerIcon,
   ShieldCheck,
   RotateCw,
   AlertTriangle,
@@ -419,6 +419,23 @@ export const App: React.FC = () => {
     setSortBy('created_asc');
   };
 
+  // 即时同步主机编辑后的基础信息至全局状态
+  const handleServerUpdated = useCallback((updatedServer: Server) => {
+    setServers((prev) =>
+      prev.map((item) =>
+        item.server.id === updatedServer.id
+          ? {
+              ...item,
+              server: {
+                ...item.server,
+                ...updatedServer,
+              },
+            }
+          : item
+      )
+    );
+  }, []);
+
   // Host and Service Lifecycle Actions
   const handleDelete = async (item: ServerWithStats) => {
     const hasNode = !!item.node;
@@ -750,7 +767,7 @@ export const App: React.FC = () => {
         ) : servers.length === 0 ? (
           /* Empty State: No servers registered yet */
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-8 sm:p-10 text-center max-w-xl mx-auto my-8 shadow-xs dark:shadow-none">
-            <Server size={32} className="text-slate-400 mx-auto mb-4" />
+            <ServerIcon size={32} className="text-slate-400 mx-auto mb-4" />
             <h3 className="text-base font-bold text-slate-900 dark:text-white mb-2">暂无已接入的主机节点</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto mb-6 leading-relaxed">
               在目标 VPS 执行安装命令即可接入。
@@ -810,6 +827,7 @@ export const App: React.FC = () => {
         cfConfig={cfConfig}
         setCfConfig={setCfConfig}
         fetchAllData={fetchAllData}
+        onServerUpdated={handleServerUpdated}
         isAuthenticated={isAuthenticated}
         onLoginSuccess={(user) => {
           setUsername(user);

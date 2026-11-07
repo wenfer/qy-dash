@@ -136,6 +136,36 @@ func TestAgentReportAndAutoRegister(t *testing.T) {
 	if s.Status != model.ServerStatusOnline {
 		t.Errorf("expected online status, got %s", s.Status)
 	}
+
+	// 2. 用户在控制台编辑主机，将名称修改为 HK01-SHLII
+	s.Name = "HK01-SHLII"
+	s.Provider = "DMIT"
+	s.BillingPrice = 28.88
+	if err := serverRepo.Update(s); err != nil {
+		t.Fatalf("failed to update server name: %v", err)
+	}
+
+	// 3. Agent 持续发送周期心跳，带原初始命令行名称 HK-Node-01
+	payload2, _ := json.Marshal(report)
+	req2 := httptest.NewRequest(http.MethodPost, "/api/v1/agent/report", bytes.NewReader(payload2))
+	req2.Header.Set("Content-Type", "application/json")
+	rec2 := httptest.NewRecorder()
+	srv.Router().ServeHTTP(rec2, req2)
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("expected 200 on second report, got %d: %s", rec2.Code, rec2.Body.String())
+	}
+
+	// 4. 验证心跳决不能覆盖用户编辑后的别名与商家账单信息
+	sAfter, err := serverRepo.GetByID("test-node-12345")
+	if err != nil || sAfter == nil {
+		t.Fatalf("node not found after heartbeat: %v", err)
+	}
+	if sAfter.Name != "HK01-SHLII" {
+		t.Errorf("expected user-edited name HK01-SHLII to be preserved, but was overwritten with: %s", sAfter.Name)
+	}
+	if sAfter.Provider != "DMIT" || sAfter.BillingPrice != 28.88 {
+		t.Errorf("expected provider and billing price to be preserved, got %s / %f", sAfter.Provider, sAfter.BillingPrice)
+	}
 }
 
 func TestAgentReportDoesNotPersistDockerBridgeAddress(t *testing.T) {

@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { ServerWithStats } from '../types';
+import { Server, ServerWithStats } from '../types';
 import { UpgradeInfo } from '../components/AgentUpgradeModal';
 import { PurgeReportData } from '../components/PurgeReportModal';
 
@@ -17,6 +17,29 @@ export function useDashboardModals() {
 
   const closeServerModal = useCallback(() => {
     setServerModalOpen(false);
+  }, []);
+
+  const updateServerItem = useCallback((updatedServer: Server) => {
+    setDrawerItem((prev) => {
+      if (!prev || prev.server.id !== updatedServer.id) return prev;
+      return {
+        ...prev,
+        server: {
+          ...prev.server,
+          ...updatedServer,
+        },
+      };
+    });
+    setEditingServer((prev) => {
+      if (!prev || prev.server.id !== updatedServer.id) return prev;
+      return {
+        ...prev,
+        server: {
+          ...prev.server,
+          ...updatedServer,
+        },
+      };
+    });
   }, []);
 
   // Deploy modal
@@ -194,6 +217,7 @@ export function useDashboardModals() {
     editingServer,
     openServerModal,
     closeServerModal,
+    updateServerItem,
 
     // Deploy modal
     deployModalOpen,

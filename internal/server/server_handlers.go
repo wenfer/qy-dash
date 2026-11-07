@@ -268,7 +268,9 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 			srv.BillingCurrency = strings.ToUpper(strings.TrimSpace(req.BillingCurrency))
 		}
 		srv.BillingCycle = strings.TrimSpace(req.BillingCycle)
-		srv.BillingStartAt = req.BillingStartAt
+		if req.BillingStartAt != nil {
+			srv.BillingStartAt = req.BillingStartAt
+		}
 
 		if req.AutoCalcExpires || (req.ExpiresAt == nil && req.BillingStartAt != nil && req.BillingCycle != "") {
 			if calculated := model.CalculateNextDueDate(*req.BillingStartAt, req.BillingCycle, time.Now()); calculated != nil {
@@ -283,6 +285,11 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		if err := s.serverRepo.Update(srv); err != nil {
 			s.writeError(w, http.StatusInternalServerError, "更新服务器记录失败: "+err.Error())
 			return
+		}
+
+		// 及时向所有 WebSocket 监控监听端广播已更新的主机对象，保证各端界面同步
+		if s.probeManager != nil {
+			s.probeManager.BroadcastServer(srv)
 		}
 
 		s.writeJSON(w, http.StatusOK, srv)

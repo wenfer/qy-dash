@@ -188,7 +188,9 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		prevV4 := srv.ResolvedIPv4()
 		prevV6 := srv.ResolvedIPv6()
 
-		if report.Name != "" && srv.Name != report.Name {
+		// 节点已存在时，控制台内用户自定义的名称拥有最高优先级，心跳上报决不能覆盖用户编辑后的别名；
+		// 仅当节点名称异常为空时，才由 Agent 上报的名称兜底填补。
+		if report.Name != "" && srv.Name == "" {
 			srv.Name = report.Name
 			changed = true
 		}
