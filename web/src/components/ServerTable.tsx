@@ -23,6 +23,7 @@ import {
   WifiOff,
   AlertTriangle,
   ExternalLink,
+  Edit2,
 } from 'lucide-react';
 import { formatPrice, getRenewalInfo } from '../utils/billing';
 
@@ -30,6 +31,7 @@ interface ServerTableProps {
   items: ServerWithStats[];
   onOpenTTY: (item: ServerWithStats) => void;
   onOpenDrawer: (item: ServerWithStats) => void;
+  onEdit?: (item: ServerWithStats) => void;
   onSelectCountry?: (countryCode: string) => void;
 }
 
@@ -37,6 +39,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   items,
   onOpenTTY,
   onOpenDrawer,
+  onEdit,
   onSelectCountry,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -377,6 +380,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     <div className="flex items-center justify-end gap-0.5 whitespace-nowrap">
                       {/* 终端 */}
                       <button
+                        type="button"
                         onClick={() => onOpenTTY(item)}
                         disabled={!isOnline}
                         className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-slate-400 disabled:hover:bg-transparent"
@@ -385,8 +389,21 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         <SquareTerminal size={14} className={isOnline ? "" : "text-slate-400 dark:text-slate-600"} />
                       </button>
 
+                      {/* 编辑主机 */}
+                      {onEdit && (
+                        <button
+                          type="button"
+                          onClick={() => onEdit(item)}
+                          className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                          title="编辑主机信息"
+                        >
+                          <Edit2 size={14} />
+                        </button>
+                      )}
+
                       {/* 扩展管理抽屉：日志 / 配置 / 节点连通性 / IP 质量 */}
                       <button
+                        type="button"
                         onClick={() => onOpenDrawer(item)}
                         className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                         title="更多操作（日志、配置、节点连通性、IP 质量、升级 Agent）"

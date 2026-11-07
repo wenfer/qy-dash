@@ -804,6 +804,7 @@ export const App: React.FC = () => {
                 item={item}
                 onOpenTTY={modals.openTerminalModal}
                 onOpenDrawer={modals.openDrawer}
+                onEdit={modals.openServerModal}
                 onSelectCountry={(cc) => setCountryFilter((prev) => (prev === cc ? 'all' : cc))}
               />
             ))}
@@ -813,6 +814,7 @@ export const App: React.FC = () => {
             items={filteredServers}
             onOpenTTY={modals.openTerminalModal}
             onOpenDrawer={modals.openDrawer}
+            onEdit={modals.openServerModal}
             onSelectCountry={(cc) => setCountryFilter((prev) => (prev === cc ? 'all' : cc))}
           />
         )}

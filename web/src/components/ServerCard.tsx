@@ -28,6 +28,7 @@ import {
   Store,
   AlertTriangle,
   ExternalLink,
+  Edit2,
 } from 'lucide-react';
 import { formatPrice, getRenewalInfo } from '../utils/billing';
 
@@ -35,6 +36,7 @@ interface ServerCardProps {
   item: ServerWithStats;
   onOpenTTY: (item: ServerWithStats) => void;
   onOpenDrawer: (item: ServerWithStats) => void;
+  onEdit?: (item: ServerWithStats) => void;
   onSelectCountry?: (countryCode: string) => void;
 }
 
@@ -42,6 +44,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   item,
   onOpenTTY,
   onOpenDrawer,
+  onEdit,
   onSelectCountry,
 }) => {
   const { server: s, stats } = item;
@@ -485,16 +488,34 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           ))}
         </ul>
       )}
-      <div className="mt-2 pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <button onClick={() => onOpenTTY(item)} disabled={!isOnline} className="px-2 py-1 rounded-md border border-slate-300 dark:border-slate-700 flex items-center gap-1 disabled:opacity-40 cursor-pointer">
+      <div className="mt-2 pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+        <button
+          type="button"
+          onClick={() => onOpenTTY(item)}
+          disabled={!isOnline}
+          className="px-2 py-1 rounded-md border border-slate-300 dark:border-slate-700 flex items-center gap-1 disabled:opacity-40 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition"
+        >
           <SquareTerminal size={12} /><span>终端</span>
         </button>
-        <button
-          onClick={() => onOpenDrawer(item)}
-          className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-300/80 dark:border-slate-700 text-slate-750 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60 transition flex items-center gap-1 cursor-pointer font-medium"
-        >
-          <SlidersHorizontal size={12} /><span>管理</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          {onEdit && (
+            <button
+              type="button"
+              onClick={() => onEdit(item)}
+              className="px-2 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-300/80 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-50 dark:hover:bg-slate-700/60 transition flex items-center gap-1 cursor-pointer font-medium"
+              title="编辑主机信息"
+            >
+              <Edit2 size={12} /><span>编辑</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onOpenDrawer(item)}
+            className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-300/80 dark:border-slate-700 text-slate-750 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60 transition flex items-center gap-1 cursor-pointer font-medium"
+          >
+            <SlidersHorizontal size={12} /><span>管理</span>
+          </button>
+        </div>
       </div>
     </div>
   );
