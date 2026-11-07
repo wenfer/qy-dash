@@ -943,6 +943,14 @@ func (m *Manager) PreviewOutput(ctx context.Context, outputID string, formatOver
 	preview.ElapsedMS = time.Since(start).Milliseconds()
 	preview.SourceBreakdown = sourceBreakdown
 	preview.Warnings = append(preview.Warnings, warnings...)
+	if out.TrafficExpireAt != nil && time.Now().After(*out.TrafficExpireAt) {
+		preview.Warnings = append(preview.Warnings, fmt.Sprintf("订阅已到期（到期时间: %s），客户端拉取将按处置策略生效（%s）",
+			out.TrafficExpireAt.Local().Format("2006-01-02 15:04:05"), out.OverQuotaAction))
+	}
+	if out.TrafficLimitBytes > 0 && out.TrafficUsedBytes >= out.TrafficLimitBytes {
+		preview.Warnings = append(preview.Warnings, fmt.Sprintf("订阅流量已耗尽（配额: %s, 已用: %s），客户端拉取将按处置策略生效（%s）",
+			formatTrafficBytes(uint64(out.TrafficLimitBytes)), formatTrafficBytes(uint64(out.TrafficUsedBytes)), out.OverQuotaAction))
+	}
 	if err != nil {
 		preview.Error = err.Error()
 		return preview

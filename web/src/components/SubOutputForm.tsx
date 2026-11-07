@@ -78,6 +78,9 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
   const initialLimit = useMemo(() => getInitialLimit(output?.traffic_limit_bytes), [output?.traffic_limit_bytes]);
   const [limitVal, setLimitVal] = useState<string>(initialLimit.val);
   const [limitUnit, setLimitUnit] = useState<'MB' | 'GB' | 'TB'>(initialLimit.unit);
+  const initialUsed = useMemo(() => getInitialLimit(output?.traffic_used_bytes), [output?.traffic_used_bytes]);
+  const [usedVal, setUsedVal] = useState<string>(initialUsed.val);
+  const [usedUnit, setUsedUnit] = useState<'MB' | 'GB' | 'TB'>(initialUsed.unit);
   const [expireAt, setExpireAt] = useState<string>(formatDateInput(output?.traffic_expire_at));
   const [overQuotaAction, setOverQuotaAction] = useState<'block' | 'notice'>(output?.over_quota_action || 'block');
   const [trafficResetDay, setTrafficResetDay] = useState<number>(output?.traffic_reset_day || 0);
@@ -118,6 +121,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
         strip_emoji: stripEmoji,
         cache_ttl_sec: cacheTtl,
         traffic_limit_bytes: computeLimitBytes(limitVal, limitUnit),
+        traffic_used_bytes: isEdit ? computeLimitBytes(usedVal, usedUnit) : 0,
         traffic_expire_at: expireAt ? `${expireAt}T23:59:59Z` : '',
         over_quota_action: overQuotaAction,
         traffic_reset_day: trafficResetDay,
@@ -422,6 +426,46 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                 </select>
               </div>
             </div>
+
+            {/* 已用流量调整（编辑时展示） */}
+            {isEdit && (
+              <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800/80">
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-2xs font-medium text-slate-700 dark:text-slate-300">
+                    已用流量校准 / 手动调整
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUsedVal('0');
+                    }}
+                    className="text-2xs text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+                  >
+                    清零已用
+                  </button>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    step="any"
+                    value={usedVal}
+                    onChange={(e) => setUsedVal(e.target.value)}
+                    placeholder="0"
+                    className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs"
+                  />
+                  <select
+                    value={usedUnit}
+                    onChange={(e) => setUsedUnit(e.target.value as 'MB' | 'GB' | 'TB')}
+                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs cursor-pointer"
+                  >
+                    <option value="MB">MB</option>
+                    <option value="GB">GB</option>
+                    <option value="TB">TB</option>
+                  </select>
+                </div>
+              </div>
+            )}
           </div>
 
           <div>

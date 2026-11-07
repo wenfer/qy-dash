@@ -56,7 +56,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
 
   const isOverQuota = (output.traffic_limit_bytes ?? 0) > 0 && (output.traffic_used_bytes ?? 0) >= (output.traffic_limit_bytes ?? 0);
   const isExpired = !!output.traffic_expire_at && new Date(output.traffic_expire_at).getTime() < Date.now();
-  const hasTrafficManagement = (output.traffic_limit_bytes ?? 0) > 0 || (output.traffic_used_bytes ?? 0) > 0 || !!output.traffic_expire_at;
+  const hasTrafficManagement = (output.traffic_limit_bytes ?? 0) > 0 || !!output.traffic_expire_at || (output.traffic_reset_day ?? 0) > 0;
 
   const sourceIssues = React.useMemo(() => {
     if (!sources || !output.source_ids || output.source_ids.length === 0) return null;
