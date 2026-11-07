@@ -19,6 +19,13 @@ type rawNetStats struct {
 	init bool
 }
 
+// agentHeartbeatTimeout 是 Agent 上报超时的判定阈值。
+//
+// 设为 25 秒：Agent 心跳间隔默认 3 秒，单次 HTTP 上报超时上限 8 秒，TCP Ping 测速 2 秒。
+// 在跨国或跨大洲公网链路抖动、TCP 重传的偶发场景下，15 秒容易因一次网络波动误判离线；
+// 25 秒允许容忍 7 次左右心跳抖动，既能保证节点失联被迅速发现，又能杜绝跨国公网网络抖动导致的误报与闪退。
+const agentHeartbeatTimeout = 25 * time.Second
+
 // Manager periodically probes all servers and maintains in-memory real-time metrics
 type Manager struct {
 	mu              sync.RWMutex
@@ -134,13 +141,13 @@ func (m *Manager) pollServer(server *model.Server) {
 		lastReport, hasReport := m.lastReportedMap[server.ID]
 		m.mu.RUnlock()
 
-		// Heartbeat timeout check (15 seconds) using authoritative server receipt time
+		// Heartbeat timeout check using authoritative server receipt time
 		isDead := false
 		if !hasReport || stats == nil {
 			if server.Status == model.ServerStatusOnline {
 				isDead = true
 			}
-		} else if time.Since(lastReport) > 15*time.Second {
+		} else if time.Since(lastReport) > agentHeartbeatTimeout {
 			isDead = true
 		}
 
@@ -175,12 +182,12 @@ func (m *Manager) pollServer(server *model.Server) {
 		return
 	}
 
-	// If server recently reported via Agent (within 15s), skip SSH poll
+	// If server recently reported via Agent, skip SSH poll
 	m.mu.RLock()
 	cachedStats := m.statsMap[server.ID]
 	lastReport, hasReport := m.lastReportedMap[server.ID]
 	m.mu.RUnlock()
-	if cachedStats != nil && hasReport && time.Since(lastReport) < 15*time.Second {
+	if cachedStats != nil && hasReport && time.Since(lastReport) < agentHeartbeatTimeout {
 		return
 	}
 
@@ -333,7 +340,7 @@ func (m *Manager) BroadcastServer(server *model.Server) {
 
 	// Synchronize runtime status using authoritative receipt time
 	if server.AuthType == model.AuthTypeAgent || len(server.SSHCredentialEncrypted) == 0 {
-		if !hasReport || stats == nil || time.Since(lastReport) > 15*time.Second {
+		if !hasReport || stats == nil || time.Since(lastReport) > agentHeartbeatTimeout {
 			server.Status = model.ServerStatusOffline
 			server.PingLatencyMs = -1
 			if stats != nil {
@@ -370,7 +377,7 @@ func (m *Manager) broadcast(sws *model.ServerWithStats) {
 
 // Subscribe registers a new listener channel for real-time metric pushes
 func (m *Manager) Subscribe() BroadcastListener {
-	ch := make(BroadcastListener, 50)
+	ch := make(BroadcastListener, 1024)
 	m.listenerMu.Lock()
 	m.listeners[ch] = struct{}{}
 	m.listenerMu.Unlock()
@@ -531,7 +538,7 @@ func (m *Manager) GetAllServersWithStats() ([]*model.ServerWithStats, error) {
 		lastReport, hasReport := m.lastReportedMap[s.ID]
 		// Synchronize runtime status for agent-managed servers using authoritative server receipt time
 		if s.AuthType == model.AuthTypeAgent || len(s.SSHCredentialEncrypted) == 0 {
-			if !hasReport || stats == nil || time.Since(lastReport) > 15*time.Second {
+			if !hasReport || stats == nil || time.Since(lastReport) > agentHeartbeatTimeout {
 				s.Status = model.ServerStatusOffline
 				s.PingLatencyMs = -1
 				if stats != nil {

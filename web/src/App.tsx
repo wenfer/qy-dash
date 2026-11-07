@@ -199,6 +199,64 @@ export const App: React.FC = () => {
     let reconnectTimeout: any = null;
     let isUnmounted = false;
 
+    // 针对大集群微批次缓冲：合并 150ms 内到达的高频单节点心跳帧，
+    // 避免 50+ 节点每秒触发十几次全量组件树重渲染，降低主线程开销与卡顿
+    const pendingUpdates = new Map<string, ServerWithStats>();
+    let batchTimer: any = null;
+
+    const flushBatch = () => {
+      batchTimer = null;
+      if (pendingUpdates.size === 0 || isUnmounted) return;
+
+      const updates = new Map(pendingUpdates);
+      pendingUpdates.clear();
+
+      setServers((prev) => {
+        let hasChanges = false;
+        const updated = prev.map((item) => {
+          const sws = updates.get(item.server.id);
+          if (!sws) return item;
+          hasChanges = true;
+          updates.delete(item.server.id);
+
+          const updatedServer = {
+            ...item.server,
+            ...sws.server,
+            gfw_status_v4:
+              sws.server.gfw_status_v4 && sws.server.gfw_status_v4 !== 'unknown'
+                ? sws.server.gfw_status_v4
+                : item.server.gfw_status_v4 || sws.server.gfw_status_v4,
+            gfw_status_v6:
+              sws.server.gfw_status_v6 && sws.server.gfw_status_v6 !== 'unknown'
+                ? sws.server.gfw_status_v6
+                : item.server.gfw_status_v6 || sws.server.gfw_status_v6,
+            gfw_checked_at: sws.server.gfw_checked_at || item.server.gfw_checked_at,
+          };
+          return {
+            ...item,
+            ...sws,
+            server: updatedServer,
+            stats: sws.stats ? { ...sws.stats } : item.stats,
+          };
+        });
+
+        // 首次上报的新节点追加到末尾
+        if (updates.size > 0) {
+          hasChanges = true;
+          for (const newSws of updates.values()) {
+            updated.push(newSws);
+          }
+        }
+
+        return hasChanges ? updated : prev;
+      });
+    };
+
+    const scheduleBatchFlush = () => {
+      if (batchTimer) return;
+      batchTimer = setTimeout(flushBatch, 150);
+    };
+
     const connect = () => {
       if (isUnmounted) return;
       const wsUrl = getWsUrl('/ws/metrics');
@@ -216,35 +274,8 @@ export const App: React.FC = () => {
         if (isUnmounted) return;
         try {
           const sws: ServerWithStats = JSON.parse(event.data);
-          setServers((prev) => {
-            const index = prev.findIndex((s) => s.server.id === sws.server.id);
-            if (index !== -1) {
-              const prevItem = prev[index];
-              const updatedServer = {
-                ...prevItem.server,
-                ...sws.server,
-                // 保障已确认的 GFW 状态不会被未同步心跳的空值或未知状态冲掉
-                gfw_status_v4:
-                  sws.server.gfw_status_v4 && sws.server.gfw_status_v4 !== 'unknown'
-                    ? sws.server.gfw_status_v4
-                    : prevItem.server.gfw_status_v4 || sws.server.gfw_status_v4,
-                gfw_status_v6:
-                  sws.server.gfw_status_v6 && sws.server.gfw_status_v6 !== 'unknown'
-                    ? sws.server.gfw_status_v6
-                    : prevItem.server.gfw_status_v6 || sws.server.gfw_status_v6,
-                gfw_checked_at: sws.server.gfw_checked_at || prevItem.server.gfw_checked_at,
-              };
-              const updated = [...prev];
-              updated[index] = {
-                ...updated[index],
-                ...sws,
-                server: updatedServer,
-                stats: sws.stats ? { ...sws.stats } : updated[index].stats,
-              };
-              return updated;
-            }
-            return [...prev, sws];
-          });
+          pendingUpdates.set(sws.server.id, sws);
+          scheduleBatchFlush();
         } catch (e) {
           console.error('Failed to parse WS metrics frame:', e);
         }
@@ -269,11 +300,22 @@ export const App: React.FC = () => {
       fetchAllData();
     }, 10000);
 
+    // 页面可见性感知：当标签页从后台切回激活状态，立即静默拉取最新全量数据，
+    // 瞬间消除后台休眠降频导致的假离线，无需用户手动按 F5
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        fetchAllData();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
       isUnmounted = true;
       if (ws) ws.close();
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
+      if (batchTimer) clearTimeout(batchTimer);
       clearInterval(pollInterval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [isAuthenticated, fetchAllData]);
 

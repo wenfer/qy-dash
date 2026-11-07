@@ -9,6 +9,8 @@ import (
 
 	"qy-dash/internal/cloudflare"
 	"qy-dash/internal/model"
+
+	"github.com/gorilla/websocket"
 )
 
 // GET & POST /api/v1/servers/:id/quality-test
@@ -307,7 +309,7 @@ func (s *Server) handleVerifyCloudflareToken(w http.ResponseWriter, r *http.Requ
 	s.writeJSON(w, http.StatusOK, details)
 }
 
-// WebSocket /ws/metrics
+// WebSocket /ws/metrics 实时推送主机探针指标更新
 func (s *Server) handleWSMetrics(w http.ResponseWriter, r *http.Request) {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -318,9 +320,44 @@ func (s *Server) handleWSMetrics(w http.ResponseWriter, r *http.Request) {
 	ch := s.probeManager.Subscribe()
 	defer s.probeManager.Unsubscribe(ch)
 
-	for sws := range ch {
-		if err := conn.WriteJSON(sws); err != nil {
-			break
+	// 后台 Ping 保活：防止 NAT 网关或反向代理因空闲切断连接
+	pingTicker := time.NewTicker(25 * time.Second)
+	defer pingTicker.Stop()
+
+	// 监听对端连接关闭与 Pong，快速探测半开 TCP 连接并释放资源
+	closeChan := make(chan struct{})
+	go func() {
+		defer close(closeChan)
+		conn.SetReadLimit(512)
+		_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+		conn.SetPongHandler(func(string) error {
+			_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+			return nil
+		})
+		for {
+			if _, _, err := conn.NextReader(); err != nil {
+				return
+			}
+		}
+	}()
+
+	for {
+		select {
+		case <-closeChan:
+			return
+		case <-pingTicker.C:
+			_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+			if err := conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+				return
+			}
+		case sws, ok := <-ch:
+			if !ok {
+				return
+			}
+			_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+			if err := conn.WriteJSON(sws); err != nil {
+				return
+			}
 		}
 	}
 }

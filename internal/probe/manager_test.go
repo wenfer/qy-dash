@@ -162,14 +162,14 @@ func TestAgentClockSkewDoesNotCauseOffline(t *testing.T) {
 		t.Fatalf("expected stats.SSHReachable = true")
 	}
 
-	// 4. Genuine timeout: if 16 seconds pass without a report, it should transition to offline
+	// 4. Genuine timeout: if heartbeat timeout passes without a report, it should transition to offline
 	mgr.mu.Lock()
-	mgr.lastReportedMap[srv.ID] = time.Now().UTC().Add(-20 * time.Second)
+	mgr.lastReportedMap[srv.ID] = time.Now().UTC().Add(-(agentHeartbeatTimeout + 5*time.Second))
 	mgr.mu.Unlock()
 
 	mgr.pollServer(srv)
 	if srv.Status != model.ServerStatusOffline {
-		t.Fatalf("expected server to be offline after genuine 20s timeout, got %s", srv.Status)
+		t.Fatalf("expected server to be offline after genuine timeout, got %s", srv.Status)
 	}
 }
 

@@ -229,7 +229,7 @@ export function getServerIPs(server?: {
  * 判断服务器是否在线。
  * 综合判定：
  * 1. server.status 必须为 'online'（服务端下发的状态为准，若心跳超时后端会自动置为 offline）。
- * 2. 如果存在 ProbeStats，需满足 ssh_reachable 为 true 且心跳时间戳在 45 秒内（防止前端停留在断开连接的历史帧，同时包容客户端与服务端轻微时钟差）。
+ * 2. 如果存在 ProbeStats，需满足 ssh_reachable 为 true 且心跳时间戳在合理窗口内（防止前端停留在断开连接的历史帧，同时包容客户端与服务端轻微时钟差和后台标签页休眠）。
  */
 export function isServerOnline(server?: Server | null, stats?: ProbeStats | null): boolean {
   if (!server) return false;
@@ -240,8 +240,9 @@ export function isServerOnline(server?: Server | null, stats?: ProbeStats | null
       const ts = new Date(stats.timestamp).getTime();
       if (!isNaN(ts)) {
         const elapsed = Date.now() - ts;
-        // 允许时钟误差以及心跳周期（探针默认每 1~3 秒一次上报，45 秒足够判定历史断流并避免微小时钟抖动误判）
-        if (elapsed > 45000) return false;
+        // 允许时钟误差、跨国弱网重传以及后台标签页降频休眠
+        // 90 秒足够兜底长连接彻底断流，同时避免浏览标签休眠或轻微网络抖动导致误判
+        if (elapsed > 90000) return false;
       }
     }
   }
