@@ -322,19 +322,21 @@ func (c *Client) reportOnce(ctx context.Context) {
 	report := &model.AgentReport{
 		ClientID: c.clientID,
 		Secret:   c.cfg.Secret,
+		Version:  ver,
 		Stats:    stats,
 	}
 
 	if !isRegistered {
-		// 首次注册上报：携带节点名称、版本号、全量地址及归属地
+		// 首次注册上报：携带节点自定义名称、全量地址及归属地
 		report.Name = c.cfg.NodeName
-		report.Version = ver
 		report.IPv4 = ipv4
 		report.IPv6 = ipv6
 		report.CountryCode = countryCode
 	} else {
 		// 常规心跳：决不上报节点名称，避免污染或覆盖服务端用户自定义的命名；
-		// 主机名与版本等静态信息仅在初次注册时传递，常规心跳仅在 IP 或归属地变更时增量上报
+		// 主机名等系统静态信息仅初次注册时传递；
+		// 版本号在心跳中持续汇报，用于服务端实时检测 Agent 是否落后并提示升级；
+		// IP 与归属地仅在发生变动时增量上报
 		if stats != nil {
 			stats.HostName = ""
 		}

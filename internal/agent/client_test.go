@@ -79,9 +79,12 @@ func TestAgentRegistrationVsHeartbeatReporting(t *testing.T) {
 	if r2.Name != "" {
 		t.Errorf("second report (heartbeat) MUST NOT send Name, got %q", r2.Name)
 	}
-	// Heartbeat should not send Version
-	if r2.Version != "" {
-		t.Errorf("second report (heartbeat) should omit Version, got %q", r2.Version)
+	// Heartbeat MUST send Version so master knows whether agent is outdated
+	if r2.Version != "2.2.40" {
+		t.Errorf("second report (heartbeat) must include Version for upgrade checking, got %q", r2.Version)
+	}
+	if r2.Stats == nil || r2.Stats.AgentVersion != "2.2.40" {
+		t.Errorf("second report (heartbeat) must include Stats.AgentVersion, got %v", r2.Stats)
 	}
 	// Heartbeat should not send Stats.HostName
 	if r2.Stats != nil && r2.Stats.HostName != "" {

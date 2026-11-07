@@ -259,6 +259,9 @@ func (m *Manager) UpdateAgentStats(server *model.Server, stats *model.ProbeStats
 			if stats.CPUCores == 0 {
 				stats.CPUCores = prev.CPUCores
 			}
+			if stats.AgentVersion == "" && prev.AgentVersion != "" {
+				stats.AgentVersion = prev.AgentVersion
+			}
 		}
 	}
 	m.statsMap[server.ID] = stats
