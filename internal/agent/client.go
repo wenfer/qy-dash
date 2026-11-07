@@ -322,7 +322,6 @@ func (c *Client) reportOnce(ctx context.Context) {
 	report := &model.AgentReport{
 		ClientID: c.clientID,
 		Secret:   c.cfg.Secret,
-		Version:  ver,
 		Stats:    stats,
 	}
 
@@ -335,7 +334,7 @@ func (c *Client) reportOnce(ctx context.Context) {
 	} else {
 		// 常规心跳：决不上报节点名称，避免污染或覆盖服务端用户自定义的命名；
 		// 主机名等系统静态信息仅初次注册时传递；
-		// 版本号在心跳中持续汇报，用于服务端实时检测 Agent 是否落后并提示升级；
+		// 探针版本号统一由 stats.agent_version 携带，无需在根对象中重复传递；
 		// IP 与归属地仅在发生变动时增量上报
 		if stats != nil {
 			stats.HostName = ""

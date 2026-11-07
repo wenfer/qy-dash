@@ -58,10 +58,10 @@ func TestAgentRegistrationVsHeartbeatReporting(t *testing.T) {
 	if r1.Name != "Test-Node-01" {
 		t.Errorf("first report (registration) must include NodeName, got %q", r1.Name)
 	}
-	if r1.Version != "2.2.40" {
-		t.Errorf("first report (registration) must include Version, got %q", r1.Version)
+	if r1.Stats == nil || r1.Stats.AgentVersion != "2.2.40" {
+		t.Errorf("first report (registration) must include Stats.AgentVersion, got %v", r1.Stats)
 	}
-	if r1.Stats == nil || r1.Stats.HostName == "" {
+	if r1.Stats.HostName == "" {
 		t.Errorf("first report (registration) should populate Stats.HostName for fallback")
 	}
 
@@ -79,12 +79,12 @@ func TestAgentRegistrationVsHeartbeatReporting(t *testing.T) {
 	if r2.Name != "" {
 		t.Errorf("second report (heartbeat) MUST NOT send Name, got %q", r2.Name)
 	}
-	// Heartbeat MUST send Version so master knows whether agent is outdated
-	if r2.Version != "2.2.40" {
-		t.Errorf("second report (heartbeat) must include Version for upgrade checking, got %q", r2.Version)
+	// Version is unified inside Stats.AgentVersion, not duplicated on root
+	if r2.Version != "" {
+		t.Errorf("second report (heartbeat) should not duplicate root Version, got %q", r2.Version)
 	}
 	if r2.Stats == nil || r2.Stats.AgentVersion != "2.2.40" {
-		t.Errorf("second report (heartbeat) must include Stats.AgentVersion, got %v", r2.Stats)
+		t.Errorf("second report (heartbeat) must include Stats.AgentVersion for upgrade checking, got %v", r2.Stats)
 	}
 	// Heartbeat should not send Stats.HostName
 	if r2.Stats != nil && r2.Stats.HostName != "" {
