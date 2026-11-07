@@ -18,8 +18,26 @@ import {
   ShieldCheck,
   RotateCw,
   AlertTriangle,
+  Globe,
+  ArrowUpDown,
 } from 'lucide-react';
 import { getRenewalInfo } from './utils/billing';
+import { flagOf } from './utils/geo';
+
+export type ServerSortOption = 'created_asc' | 'created_desc' | 'name_asc' | 'latency_asc' | 'traffic_desc';
+
+interface CountryOption {
+  code: string;
+  name: string;
+  flag: string;
+  count: number;
+}
+
+const parseTimestamp = (iso?: string): number => {
+  if (!iso) return 0;
+  const t = new Date(iso).getTime();
+  return Number.isNaN(t) ? 0 : t;
+};
 
 export const App: React.FC = () => {
   // Auth state: null means verifying on startup, false means logged out, true means authenticated
@@ -43,9 +61,11 @@ export const App: React.FC = () => {
     localStorage.setItem('qy-dash:view-mode', viewMode);
   }, [viewMode]);
 
-  // Search and Filter States
+  // Search, Filter and Sort States
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'online' | 'offline' | 'xray' | 'expiring'>('all');
+  const [countryFilter, setCountryFilter] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<ServerSortOption>('created_asc');
 
   // Modal & Drawer State Management Hook
   const modals = useDashboardModals();
@@ -267,7 +287,38 @@ export const App: React.FC = () => {
       .filter((x) => x.renewal.hasExpiry && x.renewal.isWarning);
   }, [servers]);
 
-  // Filter and sort servers
+  // 提取唯一国家/地区列表（带节点数统计）
+  const availableCountries = useMemo<CountryOption[]>(() => {
+    const map = new Map<string, CountryOption>();
+    for (const s of servers) {
+      const rawCode = (s.server.country_code || '').trim().toUpperCase();
+      const code = rawCode || 'UNKNOWN';
+      const existing = map.get(code);
+      if (existing) {
+        existing.count += 1;
+        if (s.server.country_name && (!existing.name || existing.name === rawCode)) {
+          existing.name = s.server.country_name;
+        }
+      } else {
+        const flag = rawCode ? flagOf(rawCode) : '🌐';
+        const name = code === 'UNKNOWN' ? '未识别地区' : (s.server.country_name || rawCode);
+        map.set(code, {
+          code,
+          name,
+          flag,
+          count: 1,
+        });
+      }
+    }
+
+    return Array.from(map.values()).sort((a, b) => {
+      if (a.code === 'UNKNOWN') return 1;
+      if (b.code === 'UNKNOWN') return -1;
+      return b.count - a.count || a.name.localeCompare(b.name, 'zh-Hans-CN');
+    });
+  }, [servers]);
+
+  // Filter and sort servers (默认严格按添加顺序排序)
   const { filteredServers, onlineCount, offlineCount, xrayCount } = useMemo(() => {
     let online = 0;
     let offline = 0;
@@ -291,24 +342,82 @@ export const App: React.FC = () => {
         if (!renewal.hasExpiry || !renewal.isWarning) return false;
       }
 
+      // 按国家地区筛选
+      if (countryFilter !== 'all') {
+        const cc = (s.server.country_code || '').trim().toUpperCase();
+        if (countryFilter === 'UNKNOWN') {
+          if (cc !== '') return false;
+        } else {
+          if (cc !== countryFilter) return false;
+        }
+      }
+
       if (query) {
         const nameMatch = s.server.name.toLowerCase().includes(query);
         const hostMatch = s.server.host.toLowerCase().includes(query);
         const providerMatch = (s.server.provider || '').toLowerCase().includes(query);
         const osMatch = (s.stats?.os || '').toLowerCase().includes(query);
         const nodeDomainMatch = (s.node?.domain || '').toLowerCase().includes(query);
-        return nameMatch || hostMatch || providerMatch || osMatch || nodeDomainMatch;
+        const countryNameMatch = (s.server.country_name || '').toLowerCase().includes(query);
+        const countryCodeMatch = (s.server.country_code || '').toLowerCase().includes(query);
+        return nameMatch || hostMatch || providerMatch || osMatch || nodeDomainMatch || countryNameMatch || countryCodeMatch;
       }
       return true;
     });
 
+    // 排序逻辑：默认 'created_asc'（按添加时间升序，最早添加排在最前）
+    const sorted = [...filtered].sort((a, b) => {
+      if (sortBy === 'created_desc') {
+        const tA = parseTimestamp(a.server.created_at);
+        const tB = parseTimestamp(b.server.created_at);
+        if (tB !== tA) return tB - tA;
+        return b.server.id.localeCompare(a.server.id);
+      }
+      if (sortBy === 'name_asc') {
+        return a.server.name.localeCompare(b.server.name, 'zh-Hans-CN', { numeric: true });
+      }
+      if (sortBy === 'latency_asc') {
+        const onlineA = isServerOnline(a.server, a.stats);
+        const onlineB = isServerOnline(b.server, b.stats);
+        if (onlineA !== onlineB) return onlineA ? -1 : 1;
+        const latA = a.server.ping_latency_ms > 0 ? a.server.ping_latency_ms : 999999;
+        const latB = b.server.ping_latency_ms > 0 ? b.server.ping_latency_ms : 999999;
+        return latA - latB;
+      }
+      if (sortBy === 'traffic_desc') {
+        const trafA = (a.stats?.net_total_sent ?? 0) + (a.stats?.net_total_recv ?? 0);
+        const trafB = (b.stats?.net_total_sent ?? 0) + (b.stats?.net_total_recv ?? 0);
+        return trafB - trafA;
+      }
+      // 'created_asc' (默认: 添加顺序，最早在先)
+      const tA = parseTimestamp(a.server.created_at);
+      const tB = parseTimestamp(b.server.created_at);
+      if (tA !== tB) return tA - tB;
+      return a.server.id.localeCompare(b.server.id);
+    });
+
     return {
-      filteredServers: filtered,
+      filteredServers: sorted,
       onlineCount: online,
       offlineCount: offline,
       xrayCount: xray,
     };
-  }, [servers, statusFilter, searchQuery]);
+  }, [servers, statusFilter, countryFilter, searchQuery, sortBy]);
+
+  // 判断是否处于非默认筛选/排序状态
+  const isFiltered =
+    statusFilter !== 'all' ||
+    searchQuery.trim() !== '' ||
+    countryFilter !== 'all' ||
+    sortBy !== 'created_asc';
+
+  // 一键重置所有搜索、筛选与排序
+  const handleResetFilters = () => {
+    setStatusFilter('all');
+    setSearchQuery('');
+    setCountryFilter('all');
+    setSortBy('created_asc');
+  };
 
   // Host and Service Lifecycle Actions
   const handleDelete = async (item: ServerWithStats) => {
@@ -469,9 +578,9 @@ export const App: React.FC = () => {
         )}
 
         {/* Section Header & Interactive Filter Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
           {/* Status Filter Tabs */}
-          <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
             <button
               onClick={() => setStatusFilter('all')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
@@ -541,27 +650,92 @@ export const App: React.FC = () => {
             )}
           </div>
 
-          {/* Search Box */}
-          <div className="relative w-full sm:w-64">
-            <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-500 dark:text-slate-400">
-              <Search size={13} />
+          {/* Right Controls: Country Filter + Sort Selector + Search Box + Reset */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+            {/* Country Filter */}
+            {availableCountries.length > 0 && (
+              <div className="relative flex-1 sm:flex-initial">
+                <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 dark:text-slate-500">
+                  <Globe size={13} />
+                </div>
+                <select
+                  aria-label="按国家或地区筛选"
+                  value={countryFilter}
+                  onChange={(e) => setCountryFilter(e.target.value)}
+                  className={`w-full sm:w-auto pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border rounded-lg text-xs transition cursor-pointer shadow-xs focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 ${
+                    countryFilter !== 'all'
+                      ? 'border-sky-500 text-sky-700 dark:text-sky-300 font-semibold bg-sky-50/50 dark:bg-sky-950/30'
+                      : 'border-slate-300 dark:border-slate-800/90 text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  <option value="all">全部地区 ({servers.length})</option>
+                  {availableCountries.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.flag ? `${c.flag} ` : ''}{c.name} ({c.count})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* Sort Selector */}
+            <div className="relative flex-1 sm:flex-initial">
+              <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 dark:text-slate-500">
+                <ArrowUpDown size={13} />
+              </div>
+              <select
+                aria-label="主机排序规则"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as ServerSortOption)}
+                className={`w-full sm:w-auto pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border rounded-lg text-xs transition cursor-pointer shadow-xs focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 ${
+                  sortBy !== 'created_asc'
+                    ? 'border-sky-500 text-sky-700 dark:text-sky-300 font-semibold bg-sky-50/50 dark:bg-sky-950/30'
+                    : 'border-slate-300 dark:border-slate-800/90 text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                <option value="created_asc">添加顺序 (默认)</option>
+                <option value="created_desc">最新添加优先</option>
+                <option value="name_asc">按名称 (A-Z)</option>
+                <option value="latency_asc">按检测延迟 (低到高)</option>
+                <option value="traffic_desc">按累计流量 (高到低)</option>
+              </select>
             </div>
-            <input
-              type="text"
-              aria-label="搜索主机"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="搜索别名、IP 或系统..."
-              className="w-full pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800/90 rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 shadow-xs transition"
-            />
-            {searchQuery && (
+
+            {/* Search Box */}
+            <div className="relative w-full sm:w-56">
+              <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-500 dark:text-slate-400">
+                <Search size={13} />
+              </div>
+              <input
+                type="text"
+                aria-label="搜索主机"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="搜索别名、IP 或地区..."
+                className="w-full pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800/90 rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 shadow-xs transition"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="清空主机搜索"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+
+            {/* Clear Filters Button */}
+            {isFiltered && (
               <button
                 type="button"
-                aria-label="清空主机搜索"
-                onClick={() => setSearchQuery('')}
-                className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+                onClick={handleResetFilters}
+                className="px-2.5 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition cursor-pointer flex items-center gap-1 shrink-0"
+                title="重置所有筛选与排序"
               >
                 <X size={12} />
+                <span>重置</span>
               </button>
             )}
           </div>
@@ -599,10 +773,7 @@ export const App: React.FC = () => {
               未找到与当前搜索关键字或状态筛选相符的主机，您可以尝试重置筛选条件。
             </p>
             <button
-              onClick={() => {
-                setSearchQuery('');
-                setStatusFilter('all');
-              }}
+              onClick={handleResetFilters}
               className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
             >
               清空搜索与筛选
@@ -616,6 +787,7 @@ export const App: React.FC = () => {
                 item={item}
                 onOpenTTY={modals.openTerminalModal}
                 onOpenDrawer={modals.openDrawer}
+                onSelectCountry={(cc) => setCountryFilter((prev) => (prev === cc ? 'all' : cc))}
               />
             ))}
           </div>
@@ -624,6 +796,7 @@ export const App: React.FC = () => {
             items={filteredServers}
             onOpenTTY={modals.openTerminalModal}
             onOpenDrawer={modals.openDrawer}
+            onSelectCountry={(cc) => setCountryFilter((prev) => (prev === cc ? 'all' : cc))}
           />
         )}
           </>

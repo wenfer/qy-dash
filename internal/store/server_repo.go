@@ -185,7 +185,7 @@ func (r *ServerRepository) GetByID(id string) (*model.Server, error) {
 }
 
 func (r *ServerRepository) List() ([]*model.Server, error) {
-	query := `SELECT ` + serverSelectColumns + ` FROM servers ORDER BY created_at ASC`
+	query := `SELECT ` + serverSelectColumns + ` FROM servers ORDER BY created_at ASC, rowid ASC`
 	rows, err := r.db.Query(query)
 	if err != nil {
 		return nil, fmt.Errorf("查询服务器列表失败: %w", err)

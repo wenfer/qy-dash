@@ -35,12 +35,14 @@ interface ServerCardProps {
   item: ServerWithStats;
   onOpenTTY: (item: ServerWithStats) => void;
   onOpenDrawer: (item: ServerWithStats) => void;
+  onSelectCountry?: (countryCode: string) => void;
 }
 
 export const ServerCard: React.FC<ServerCardProps> = ({
   item,
   onOpenTTY,
   onOpenDrawer,
+  onSelectCountry,
 }) => {
   const { server: s, stats } = item;
   const proxyNodes = getProxyNodes(item);
@@ -101,13 +103,29 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             >
               {s.name}
             </h3>
-            <span
-              aria-hidden="true"
-              className="text-xs leading-none shrink-0"
-              title={s.country_name ? `归属地：${s.country_name}` : '尚未解析归属地'}
-            >
-              {flagWithFallback(s.country_code)}
-            </span>
+            {s.country_code ? (
+              <button
+                type="button"
+                className="text-xs leading-none shrink-0 cursor-pointer hover:opacity-75 transition-opacity"
+                title={s.country_name ? `归属地：${s.country_name}（点击筛选该地区）` : '点击筛选该地区'}
+                onClick={(e) => {
+                  if (onSelectCountry) {
+                    e.stopPropagation();
+                    onSelectCountry(s.country_code!);
+                  }
+                }}
+              >
+                {flagWithFallback(s.country_code)}
+              </button>
+            ) : (
+              <span
+                aria-hidden="true"
+                className="text-xs leading-none shrink-0"
+                title="尚未解析归属地"
+              >
+                {flagWithFallback(s.country_code)}
+              </span>
+            )}
             {!isOnline && (
               <span
                 className="inline-flex items-center space-x-1 text-2xs font-semibold text-rose-600 dark:text-rose-400 shrink-0"

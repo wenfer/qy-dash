@@ -151,3 +151,63 @@ func TestStoreFullFlow(t *testing.T) {
 		t.Fatalf("expected node to be deleted via cascade")
 	}
 }
+
+func TestServerRepository_ListOrder(t *testing.T) {
+	tempDir, err := os.MkdirTemp("", "qy-xray-server-order-test-*")
+	if err != nil {
+		t.Fatalf("failed to create temp dir: %v", err)
+	}
+	defer os.RemoveAll(tempDir)
+
+	dbPath := filepath.Join(tempDir, "test.db")
+	db, err := InitDB(dbPath)
+	if err != nil {
+		t.Fatalf("failed to init db: %v", err)
+	}
+	defer db.Close()
+
+	serverRepo := NewServerRepository(db)
+
+	// Insert 3 servers in sequence
+	srv1 := &model.Server{
+		Name:        "Server-First",
+		Host:        "1.1.1.1",
+		AuthType:    model.AuthTypeAgent,
+		NetworkType: model.NetworkTypeIPv4Only,
+	}
+	srv2 := &model.Server{
+		Name:        "Server-Second",
+		Host:        "2.2.2.2",
+		AuthType:    model.AuthTypeAgent,
+		NetworkType: model.NetworkTypeIPv4Only,
+	}
+	srv3 := &model.Server{
+		Name:        "Server-Third",
+		Host:        "3.3.3.3",
+		AuthType:    model.AuthTypeAgent,
+		NetworkType: model.NetworkTypeIPv4Only,
+	}
+
+	if err := serverRepo.Create(srv1); err != nil {
+		t.Fatalf("failed to create srv1: %v", err)
+	}
+	if err := serverRepo.Create(srv2); err != nil {
+		t.Fatalf("failed to create srv2: %v", err)
+	}
+	if err := serverRepo.Create(srv3); err != nil {
+		t.Fatalf("failed to create srv3: %v", err)
+	}
+
+	list, err := serverRepo.List()
+	if err != nil {
+		t.Fatalf("failed to list servers: %v", err)
+	}
+
+	if len(list) != 3 {
+		t.Fatalf("expected 3 servers, got %d", len(list))
+	}
+
+	if list[0].Name != "Server-First" || list[1].Name != "Server-Second" || list[2].Name != "Server-Third" {
+		t.Fatalf("servers not returned in addition order: got [%s, %s, %s]", list[0].Name, list[1].Name, list[2].Name)
+	}
+}
