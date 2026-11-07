@@ -16,6 +16,12 @@ interface DeployModalProps {
   cfConfig: CloudflareConfig | null;
 }
 
+const getCleanSubdomain = (serverName: string, domain: string) => {
+  const cleanName = serverName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 63).replace(/-$/, '') || 'node';
+  const cleanDomain = domain.trim().replace(/^\.+|\.+$/g, '');
+  return `${cleanName}.${cleanDomain}`;
+};
+
 export const DeployModal: React.FC<DeployModalProps> = ({
   isOpen,
   onClose,
@@ -72,8 +78,32 @@ export const DeployModal: React.FC<DeployModalProps> = ({
       setEnableReality(item.node ? Boolean(existingReality) : true);
       setEnableHysteria2(item.node?.core === 'sing-box' ? Boolean(existingHysteria) : true);
       setSni(existingReality?.server_name || DEFAULT_REALITY_SNI);
-      setAutoCF(Boolean(cfConfig?.domain && domainNode && (domainNode.cf_record_id_v4 || domainNode.cf_record_id_v6)));
-      setSubdomain(domainNode?.domain || '');
+
+      const hasCloudflare = Boolean(
+        cfConfig?.domain?.trim() && (cfConfig?.api_token ? cfConfig.api_token.trim() !== '' : true)
+      );
+
+      let initialAutoCF = false;
+      let initialSubdomain = domainNode?.domain || '';
+
+      if (hasCloudflare && cfConfig?.domain) {
+        if (domainNode?.domain) {
+          // 已有节点且有域名：如果原本就是 CF 托管，或域名属于当前 CF Zone，则自动勾选
+          const isCFManaged = Boolean(domainNode.cf_record_id_v4 || domainNode.cf_record_id_v6);
+          const cleanDomain = cfConfig.domain.trim().replace(/^\.+|\.+$/g, '').toLowerCase();
+          const belongsToCFDomain = cleanDomain ? domainNode.domain.toLowerCase().endsWith(cleanDomain) : false;
+          initialAutoCF = isCFManaged || belongsToCFDomain;
+        } else {
+          // 新部署或已有节点尚未绑定域名：配置了 Cloudflare Key 则默认自动勾选，并按主机名预填子域名
+          initialAutoCF = true;
+          initialSubdomain = getCleanSubdomain(s.name, cfConfig.domain);
+        }
+      } else {
+        initialAutoCF = Boolean(cfConfig?.domain && domainNode && (domainNode.cf_record_id_v4 || domainNode.cf_record_id_v6));
+      }
+
+      setAutoCF(initialAutoCF);
+      setSubdomain(initialSubdomain);
 
       setDeploying(false);
       setDeployDone(false);
@@ -82,7 +112,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
       setErrorMsg('');
       setCopiedLogs(false);
     }
-  }, [isOpen, item?.server.id]);
+  }, [isOpen, item?.server.id, cfConfig?.domain, cfConfig?.api_token]);
 
   useEffect(() => {
     if (!isOpen || !item) return;
@@ -366,11 +396,24 @@ export const DeployModal: React.FC<DeployModalProps> = ({
             )}
 
             <div>
-              <label htmlFor="node-subdomain" className="block text-slate-700 dark:text-slate-300 font-medium mb-1">节点连接域名（可选）</label>
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="node-subdomain" className="block text-slate-700 dark:text-slate-300 font-medium">节点连接域名（可选）</label>
+                {cfConfig?.domain && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubdomain(getCleanSubdomain(item.server.name, cfConfig.domain));
+                    }}
+                    className="text-2xs text-sky-500 hover:text-sky-400 cursor-pointer"
+                  >
+                    按主机名填入
+                  </button>
+                )}
+              </div>
               <input
                 id="node-subdomain"
                 type="text"
-                placeholder="node.example.com"
+                placeholder={cfConfig?.domain ? `例如: ${getCleanSubdomain(item.server.name, cfConfig.domain)}` : "node.example.com"}
                 autoCapitalize="none"
                 spellCheck={false}
                 aria-describedby="node-domain-help"
@@ -393,8 +436,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   onChange={(e) => {
                     setAutoCF(e.target.checked);
                     if (e.target.checked && !subdomain.trim() && cfConfig?.domain) {
-                      const cleanName = item.server.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 63).replace(/-$/, '') || 'node';
-                      setSubdomain(`${cleanName}.${cfConfig.domain}`);
+                      setSubdomain(getCleanSubdomain(item.server.name, cfConfig.domain));
                     }
                   }}
                   className="w-4 h-4 rounded-sm text-sky-500 bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-800 focus:ring-0 disabled:opacity-50"
