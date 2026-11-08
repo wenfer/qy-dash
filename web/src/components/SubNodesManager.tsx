@@ -103,7 +103,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
   const [sourceFilter, setSourceFilter] = useState(initialSourceFilter || 'all');
   const [protoFilter, setProtoFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'alive' | 'dead' | 'songzhong' | 'normal'>('all');
-  const [stripEmojiEnabled, setStripEmojiEnabled] = useState(false);
+  const [stripEmojiEnabled, setStripEmojiEnabled] = useState(true);
   const [sortBy, setSortBy] = useState<'default' | 'weight_desc' | 'latency_asc' | 'latency_desc' | 'name'>('default');
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);

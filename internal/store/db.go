@@ -169,7 +169,7 @@ func migrateSchema(db *sql.DB) error {
 		protocols         TEXT DEFAULT '',
 		filter_expired    INTEGER DEFAULT 1,
 		filter_invalid    INTEGER DEFAULT 1,
-		filter_emoji      INTEGER DEFAULT 0,
+		filter_emoji      INTEGER DEFAULT 1,
 		dedup_by          TEXT DEFAULT 'host_port',
 		rename_template   TEXT,
 		keep_original_name INTEGER DEFAULT 0,
@@ -192,7 +192,7 @@ func migrateSchema(db *sql.DB) error {
 		rule_ids              TEXT NOT NULL DEFAULT '[]',
 		profile_id            TEXT DEFAULT '',
 		strip_prefix          TEXT DEFAULT '',
-		strip_emoji           INTEGER DEFAULT 0,
+		strip_emoji           INTEGER DEFAULT 1,
 		cache_ttl_sec         INTEGER DEFAULT 300,
 		enabled               INTEGER DEFAULT 1,
 		traffic_limit_bytes   INTEGER DEFAULT 0,
@@ -565,7 +565,7 @@ func migrateSubSchemaTx(q querier) error {
 		}
 	}
 	if !hasColumn(q, "conversion_rules", "filter_emoji") {
-		if _, err := q.Exec("ALTER TABLE conversion_rules ADD COLUMN filter_emoji INTEGER DEFAULT 0"); err != nil {
+		if _, err := q.Exec("ALTER TABLE conversion_rules ADD COLUMN filter_emoji INTEGER DEFAULT 1"); err != nil {
 			return fmt.Errorf("迁移 conversion_rules.filter_emoji 失败: %w", err)
 		}
 	}
@@ -575,9 +575,16 @@ func migrateSubSchemaTx(q querier) error {
 		}
 	}
 	if !hasColumn(q, "sub_outputs", "strip_emoji") {
-		if _, err := q.Exec("ALTER TABLE sub_outputs ADD COLUMN strip_emoji INTEGER DEFAULT 0"); err != nil {
+		if _, err := q.Exec("ALTER TABLE sub_outputs ADD COLUMN strip_emoji INTEGER DEFAULT 1"); err != nil {
 			return fmt.Errorf("迁移 sub_outputs.strip_emoji 失败: %w", err)
 		}
+	}
+	// Emoji 过滤已改为全局默认行为：对旧库中存量的 0 值进行就地刷成 1
+	if _, err := q.Exec("UPDATE conversion_rules SET filter_emoji = 1 WHERE filter_emoji = 0"); err != nil {
+		return fmt.Errorf("更新 conversion_rules.filter_emoji 默认值失败: %w", err)
+	}
+	if _, err := q.Exec("UPDATE sub_outputs SET strip_emoji = 1 WHERE strip_emoji = 0"); err != nil {
+		return fmt.Errorf("更新 sub_outputs.strip_emoji 默认值失败: %w", err)
 	}
 
 	// 2. 输出：rule_id → rule_ids（多规则数组）

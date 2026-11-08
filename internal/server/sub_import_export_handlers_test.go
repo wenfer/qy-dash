@@ -44,6 +44,40 @@ func TestSubExportAPI(t *testing.T) {
 	}
 }
 
+func TestSubExportAPIEmptyDB(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	// 1. 空库时全量导出 (scope=all / 默认)
+	allBundle := doJSON(t, srv, http.MethodGet, "/api/v1/subscriptions/export", nil, http.StatusOK)
+	rules, ok1 := allBundle["rules"].([]any)
+	profiles, ok2 := allBundle["profiles"].([]any)
+	if !ok1 || !ok2 {
+		t.Fatalf("空库时全量导出必须始终包含 rules 与 profiles 数组, got: %+v", allBundle)
+	}
+	if len(rules) != 0 || len(profiles) != 0 {
+		t.Fatalf("空库时 rules 与 profiles 应为空数组, got rules=%d profiles=%d", len(rules), len(profiles))
+	}
+
+	// 2. 空库时仅规则导出 (scope=rules)
+	ruleBundle := doJSON(t, srv, http.MethodGet, "/api/v1/subscriptions/export?scope=rules", nil, http.StatusOK)
+	if r, ok := ruleBundle["rules"].([]any); !ok || len(r) != 0 {
+		t.Fatalf("空库时仅规则导出必须包含空的 rules 数组, got: %+v", ruleBundle)
+	}
+	if ruleBundle["profiles"] != nil {
+		t.Fatalf("仅规则导出不应包含 profiles 字段")
+	}
+
+	// 3. 空库时仅分流导出 (scope=profiles)
+	profBundle := doJSON(t, srv, http.MethodGet, "/api/v1/subscriptions/export?scope=profiles", nil, http.StatusOK)
+	if p, ok := profBundle["profiles"].([]any); !ok || len(p) != 0 {
+		t.Fatalf("空库时仅分流导出必须包含空的 profiles 数组, got: %+v", profBundle)
+	}
+	if profBundle["rules"] != nil {
+		t.Fatalf("仅分流导出不应包含 rules 字段")
+	}
+}
+
 func TestSubImportAPIBundle(t *testing.T) {
 	srv, cleanup := setupTestServer(t)
 	defer cleanup()
@@ -71,10 +105,15 @@ func TestSubImportAPIBundle(t *testing.T) {
 		t.Fatalf("导入统计不符: %v", resp)
 	}
 
-	// 检查数据库记录已落库
+	// 检查数据库记录已落库，且 filter_emoji 默认为 true
 	rules := doJSONList(t, srv, http.MethodGet, "/api/v1/subscriptions/rules", nil, http.StatusOK)
 	if len(rules) != 2 {
 		t.Fatalf("转换规则列表应有 2 条，实际 %d 条", len(rules))
+	}
+	for _, r := range rules {
+		if fe, ok := r["filter_emoji"].(bool); !ok || !fe {
+			t.Fatalf("导入规则 filter_emoji 应默认为 true, got: %v", r["filter_emoji"])
+		}
 	}
 	profs := doJSONList(t, srv, http.MethodGet, "/api/v1/subscriptions/profiles", nil, http.StatusOK)
 	if len(profs) != 1 {

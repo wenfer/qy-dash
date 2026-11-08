@@ -72,7 +72,6 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
   const ruleIds = output?.rule_ids || [];
   const profileId = output?.profile_id || '';
   const [stripPrefix, setStripPrefix] = useState(output?.strip_prefix || '');
-  const [stripEmoji, setStripEmoji] = useState(output?.strip_emoji ?? false);
   const [cacheTtl, setCacheTtl] = useState(output?.cache_ttl_sec ?? 300);
 
   const initialLimit = useMemo(() => getInitialLimit(output?.traffic_limit_bytes), [output?.traffic_limit_bytes]);
@@ -118,7 +117,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
         rule_ids: ruleIds.length > 0 ? ruleIds : (rules.length > 0 ? [rules[0].id] : []),
         profile_id: profileId || (profiles.length > 0 ? profiles[0].id : ''),
         strip_prefix: stripPrefix.trim(),
-        strip_emoji: stripEmoji,
+        strip_emoji: true,
         cache_ttl_sec: cacheTtl,
         traffic_limit_bytes: computeLimitBytes(limitVal, limitUnit),
         traffic_used_bytes: isEdit ? computeLimitBytes(usedVal, usedUnit) : 0,
@@ -163,8 +162,10 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
 
         <div className="p-6 space-y-4 overflow-y-auto flex-1">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">名称 *</label>
+            <label htmlFor="output-name" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">名称 *</label>
             <input
+              id="output-name"
+              name="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="例如：主力订阅"
@@ -173,8 +174,10 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">目标格式</label>
+            <label htmlFor="output-format" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">目标格式</label>
             <select
+              id="output-format"
+              name="format"
               value={format}
               onChange={(e) => setFormat(e.target.value as SubscriptionOutput['format'])}
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs cursor-pointer"
@@ -275,24 +278,6 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
             <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">用于消除机场在节点名前拼接的广告位</p>
           </div>
 
-          <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40">
-            <div>
-              <label htmlFor="output-strip-emoji" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
-                过滤 Emoji 表情
-              </label>
-              <p className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
-                自动清除节点名称中的 Emoji 表情与国旗图标
-              </p>
-            </div>
-            <input
-              id="output-strip-emoji"
-              type="checkbox"
-              checked={stripEmoji}
-              onChange={(e) => setStripEmoji(e.target.checked)}
-              className="accent-sky-500 w-4 h-4 rounded-sm cursor-pointer"
-            />
-          </div>
-
           {/* 流量配额与控制 */}
           <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 space-y-3">
             <div className="flex items-center space-x-1.5 font-semibold text-xs text-slate-800 dark:text-slate-200">
@@ -335,6 +320,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               </div>
               <div className="flex items-center gap-2">
                 <input
+                  id="output-traffic-limit"
                   type="number"
                   min={0}
                   step="any"
@@ -344,6 +330,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                   className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs"
                 />
                 <select
+                  id="output-traffic-unit"
                   value={limitUnit}
                   onChange={(e) => setLimitUnit(e.target.value as 'MB' | 'GB' | 'TB')}
                   className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs cursor-pointer"
@@ -361,7 +348,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
             {/* 到期时间 */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                <label htmlFor="output-traffic-expire" className="text-xs font-medium text-slate-700 dark:text-slate-300">
                   订阅到期时间
                 </label>
                 <div className="flex items-center gap-1">
@@ -383,6 +370,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                 </div>
               </div>
               <input
+                id="output-traffic-expire"
                 type="date"
                 value={expireAt}
                 onChange={(e) => setExpireAt(e.target.value)}
@@ -393,10 +381,11 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
             {/* 超额/到期处置策略 与 每月自动重置日 */}
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div>
-                <label className="block text-2xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="output-over-quota-action" className="block text-2xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   超额/过期动作
                 </label>
                 <select
+                  id="output-over-quota-action"
                   value={overQuotaAction}
                   onChange={(e) => setOverQuotaAction(e.target.value as 'block' | 'notice')}
                   className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs cursor-pointer"
@@ -407,10 +396,11 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               </div>
 
               <div>
-                <label className="block text-2xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="output-traffic-reset-day" className="block text-2xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   每月自动重置日
                 </label>
                 <select
+                  id="output-traffic-reset-day"
                   value={trafficResetDay}
                   onChange={(e) => setTrafficResetDay(Number(e.target.value))}
                   className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs cursor-pointer"
@@ -497,6 +487,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
             取消
           </button>
           <button
+            id="output-submit-btn"
             onClick={handleSubmit}
             disabled={saving}
             className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"

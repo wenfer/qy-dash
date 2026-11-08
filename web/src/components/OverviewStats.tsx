@@ -60,7 +60,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
               <ArrowUp size={11} className="text-slate-500 dark:text-slate-400" />
               <span>上传</span>
             </div>
-            <div className="text-sm font-mono font-bold text-slate-900 dark:text-white truncate tabular-nums">
+            <div className="text-sm font-bold text-slate-900 dark:text-white truncate tabular-nums">
               {formatSpeed(overview?.total_upload_speed ?? 0)}
             </div>
           </div>
@@ -69,7 +69,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
               <ArrowDown size={11} className="text-slate-500 dark:text-slate-400" />
               <span>下载</span>
             </div>
-            <div className="text-sm font-mono font-bold text-slate-900 dark:text-white truncate tabular-nums">
+            <div className="text-sm font-bold text-slate-900 dark:text-white truncate tabular-nums">
               {formatSpeed(overview?.total_download_speed ?? 0)}
             </div>
           </div>
@@ -89,7 +89,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
             <span className="text-slate-600 dark:text-slate-400 text-xs font-medium">
               本月出站:
             </span>
-            <span className="font-mono text-slate-900 dark:text-slate-200 font-semibold tabular-nums">
+            <span className="text-slate-900 dark:text-slate-200 font-semibold tabular-nums">
               {formatBytes(overview?.total_sent ?? 0)}
             </span>
           </div>
@@ -97,7 +97,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
             <span className="text-slate-600 dark:text-slate-400 text-xs font-medium">
               本月入站:
             </span>
-            <span className="font-mono text-slate-900 dark:text-slate-200 font-semibold tabular-nums">
+            <span className="text-slate-900 dark:text-slate-200 font-semibold tabular-nums">
               {formatBytes(overview?.total_recv ?? 0)}
             </span>
           </div>

@@ -319,7 +319,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                 <div className="grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800 mb-3">
                   <div className="py-2.5 pr-3">
                     <div className="text-2xs font-semibold text-slate-600 dark:text-slate-400">TLS 握手耗时</div>
-                    <div className="text-sm font-bold font-mono text-slate-900 dark:text-slate-200 mt-0.5">
+                    <div className="text-sm font-bold tabular-nums text-slate-900 dark:text-slate-200 mt-0.5">
                       {serverProbeLoading ? (
                         '--'
                       ) : serverProbeResult?.handshake_ms ? (
@@ -334,7 +334,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
 
                   <div className="py-2.5 pl-3">
                     <div className="text-2xs font-semibold text-slate-600 dark:text-slate-400">代理出网延迟</div>
-                    <div className="text-sm font-bold font-mono text-slate-900 dark:text-slate-200 mt-0.5">
+                    <div className="text-sm font-bold tabular-nums text-slate-900 dark:text-slate-200 mt-0.5">
                       {serverProbeLoading ? (
                         '--'
                       ) : serverProbeResult?.latency_ms ? (
@@ -418,7 +418,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                 <div className="grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800 mb-3">
                   <div className="py-2.5 pr-3">
                     <div className="text-2xs font-semibold text-slate-600 dark:text-slate-400">本地直连延迟</div>
-                    <div className="text-sm font-bold font-mono text-slate-900 dark:text-slate-200 mt-0.5">
+                    <div className="text-sm font-bold tabular-nums text-slate-900 dark:text-slate-200 mt-0.5">
                       {browserProbeLoading ? (
                         '--'
                       ) : browserProbeResult?.status === 'reachable' ? (

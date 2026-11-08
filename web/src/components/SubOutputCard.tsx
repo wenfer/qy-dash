@@ -155,11 +155,6 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
             <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
               {FORMAT_LABELS[output.format] || output.format}
             </span>
-            {output.strip_emoji && (
-              <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium shrink-0">
-                无Emoji
-              </span>
-            )}
             {isOverQuota && (
               <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/40 text-rose-600 dark:text-rose-400 font-semibold shrink-0">
                 已超额
@@ -297,9 +292,9 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
             </div>
           </div>
           {(output.traffic_limit_bytes ?? 0) > 0 && (
-            <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-xs overflow-hidden">
               <div
-                className={`h-full transition-all duration-300 rounded-full ${
+                className={`h-full transition-[width] duration-150 ease-out rounded-xs ${
                   isOverQuota
                     ? 'bg-rose-500'
                     : ((output.traffic_used_bytes || 0) / output.traffic_limit_bytes!) >= 0.8

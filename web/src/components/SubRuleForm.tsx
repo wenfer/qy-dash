@@ -57,7 +57,6 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
     (rule?.protocols || '').split(',').map((p) => p.trim()).filter(Boolean)
   );
   const [filterExpired, setFilterExpired] = useState(rule?.filter_expired ?? true);
-  const [filterEmoji, setFilterEmoji] = useState(rule?.filter_emoji ?? false);
   const [dedupBy, setDedupBy] = useState<ConversionRule['dedup_by']>(rule?.dedup_by || 'full_link');
   const [renameTemplate, setRenameTemplate] = useState(rule?.rename_template || '');
   const [keepOriginalName, setKeepOriginalName] = useState(rule?.keep_original_name ?? false);
@@ -97,7 +96,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
         protocols: protocols.join(','),
         filter_expired: filterExpired,
         filter_invalid: true,
-        filter_emoji: filterEmoji,
+        filter_emoji: true,
         dedup_by: dedupBy,
         rename_template: renameTemplate.trim(),
         keep_original_name: keepOriginalName,
@@ -318,19 +317,6 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 className="accent-sky-500 w-3.5 h-3.5 rounded-sm"
               />
               <span>保留节点原名</span>
-            </label>
-
-            <label
-              title="清除节点名称中的 Emoji 表情与国旗图标"
-              className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none"
-            >
-              <input
-                type="checkbox"
-                checked={filterEmoji}
-                onChange={(e) => setFilterEmoji(e.target.checked)}
-                className="accent-sky-500 w-3.5 h-3.5 rounded-sm"
-              />
-              <span>过滤 Emoji 表情</span>
             </label>
           </div>
 

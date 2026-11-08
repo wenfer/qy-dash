@@ -1176,7 +1176,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               }`}
             >
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="text-2xs font-mono text-slate-400 tabular-nums shrink-0">
+                <span className="text-2xs text-slate-400 tabular-nums shrink-0">
                   {idx + 1}.
                 </span>
                 <span className="truncate min-w-0" title={g.name}>

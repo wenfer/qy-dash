@@ -32,6 +32,22 @@ type SubExportBundle struct {
 	Profiles   []*model.SubProfile     `json:"profiles,omitempty"`
 }
 
+// MarshalJSON 确保当字段非 nil 时（包括空切片 []），始终序列化为 JSON 数组而不是被 omitempty 剔除。
+// 当某个 scope 未请求该字段时（字段为 nil），则在输出中省略该键。
+func (b SubExportBundle) MarshalJSON() ([]byte, error) {
+	m := map[string]any{
+		"version":     b.Version,
+		"exported_at": b.ExportedAt,
+	}
+	if b.Rules != nil {
+		m["rules"] = b.Rules
+	}
+	if b.Profiles != nil {
+		m["profiles"] = b.Profiles
+	}
+	return json.Marshal(m)
+}
+
 // SubImportResponse 导入结果回显。
 type SubImportResponse struct {
 	Message          string   `json:"message"`

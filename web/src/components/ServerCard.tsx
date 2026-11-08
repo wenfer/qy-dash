@@ -392,7 +392,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   <Cpu size={10} className="text-slate-500 dark:text-slate-400" />
                   <span>CPU</span>
                 </span>
-                <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100 text-2xs">
+                <span className="tabular-nums text-slate-900 dark:text-slate-100 text-2xs">
                   {cpuPercent.toFixed(0)}%
                 </span>
               </div>
@@ -411,7 +411,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   <Layers size={10} className="text-slate-500 dark:text-slate-400" />
                   <span>内存</span>
                 </span>
-                <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100 text-2xs">
+                <span className="tabular-nums text-slate-900 dark:text-slate-100 text-2xs">
                   {(stats?.mem_percent ?? 0).toFixed(0)}%
                 </span>
               </div>
@@ -433,7 +433,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   <HardDrive size={10} className="text-slate-500 dark:text-slate-400" />
                   <span>磁盘</span>
                 </span>
-                <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100 text-2xs">
+                <span className="tabular-nums text-slate-900 dark:text-slate-100 text-2xs">
                   {(stats?.disk_percent ?? 0).toFixed(0)}%
                 </span>
               </div>

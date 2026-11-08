@@ -317,6 +317,9 @@ func (s *Server) handleSubRules(w http.ResponseWriter, r *http.Request) {
 		s.writeJSON(w, http.StatusOK, rules)
 	case http.MethodPost:
 		var rule model.ConversionRule
+		rule.FilterEmoji = true
+		rule.FilterExpired = true
+		rule.FilterInvalid = true
 		if err := json.NewDecoder(r.Body).Decode(&rule); err != nil {
 			s.writeError(w, http.StatusBadRequest, "解析请求参数失败")
 			return
@@ -435,7 +438,7 @@ func (s *Server) createSubOutput(w http.ResponseWriter, r *http.Request) {
 		RuleIDs            []string `json:"rule_ids"`
 		ProfileID          string   `json:"profile_id"`
 		StripPrefix        string   `json:"strip_prefix"`
-		StripEmoji         bool     `json:"strip_emoji"`
+		StripEmoji         *bool    `json:"strip_emoji"`
 		CacheTTLSec        int      `json:"cache_ttl_sec"`
 		Enabled            *bool    `json:"enabled"`
 		TrafficLimitBytes  int64    `json:"traffic_limit_bytes"`
@@ -482,6 +485,11 @@ func (s *Server) createSubOutput(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	stripEmoji := true
+	if req.StripEmoji != nil {
+		stripEmoji = *req.StripEmoji
+	}
+
 	out := &model.SubscriptionOutput{
 		Name:               strings.TrimSpace(req.Name),
 		Token:              token,
@@ -490,7 +498,7 @@ func (s *Server) createSubOutput(w http.ResponseWriter, r *http.Request) {
 		RuleIDs:            ruleIDs,
 		ProfileID:          profileID,
 		StripPrefix:        strings.TrimSpace(req.StripPrefix),
-		StripEmoji:         req.StripEmoji,
+		StripEmoji:         stripEmoji,
 		CacheTTLSec:        normalizeSubCacheTTL(req.CacheTTLSec),
 		Enabled:            true,
 		TrafficLimitBytes:  req.TrafficLimitBytes,
@@ -821,8 +829,12 @@ func normalizeSubCacheTTL(sec int) int {
 	return sec
 }
 
-// normalizeSubRule 填充枚举默认值，避免非法值落库导致管道行为不可预期。
+// normalizeSubRule 填充枚举与开关默认值，避免非法值或遗漏默认值落库导致管道行为不可预期。
 func normalizeSubRule(rule *model.ConversionRule) {
+	// Emoji 过滤为系统全局默认行为，对齐表单固定项与历史数据迁移策略
+	rule.FilterEmoji = true
+	rule.FilterInvalid = true
+
 	switch rule.DedupBy {
 	case model.DedupByFullLink, model.DedupByName:
 	default:
