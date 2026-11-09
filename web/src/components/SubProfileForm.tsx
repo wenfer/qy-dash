@@ -1185,7 +1185,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               </div>
 
               <span
-                className={`text-3xs px-1 py-0.2 rounded font-mono shrink-0 ${
+                className={`text-3xs px-1 py-0.5 rounded font-mono shrink-0 ${
                   GROUP_TYPE_COLORS[g.type] || 'bg-slate-100 dark:bg-slate-800'
                 }`}
               >

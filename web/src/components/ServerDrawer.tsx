@@ -473,32 +473,32 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                               <>
                                 {hasV4 && (
                                   <span
-                                    className={`text-2xs px-1.5 py-0.2 rounded-xs border border-slate-200 dark:border-slate-700/60 bg-slate-100 dark:bg-slate-800/80 shrink-0 ${
+                                    className={`text-2xs px-1.5 py-0.5 rounded-xs border border-slate-200 dark:border-slate-700/60 bg-slate-100 dark:bg-slate-800/80 shrink-0 ${
                                       checkingGFW
                                         ? 'text-sky-600 dark:text-sky-400 font-medium'
                                         : item.server.gfw_status_v4 === 'blocked'
-                                        ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                                        ? 'text-rose-600 dark:text-rose-400 font-medium'
                                         : item.server.gfw_status_v4 === 'normal'
-                                        ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                                        ? 'text-emerald-700 dark:text-emerald-400 font-normal'
                                         : 'text-slate-500 dark:text-slate-400'
                                     }`}
                                   >
-                                    v4: {checkingGFW ? '检测中...' : item.server.gfw_status_v4 === 'blocked' ? '被墙' : item.server.gfw_status_v4 === 'normal' ? '通畅' : '未检测'}
+                                    v4: {checkingGFW ? '检测中...' : item.server.gfw_status_v4 === 'blocked' ? '被阻断' : item.server.gfw_status_v4 === 'normal' ? '通畅' : '未检测'}
                                   </span>
                                 )}
                                 {hasV6 && (
                                   <span
-                                    className={`text-2xs px-1.5 py-0.2 rounded-xs border border-slate-200 dark:border-slate-700/60 bg-slate-100 dark:bg-slate-800/80 shrink-0 ${
+                                    className={`text-2xs px-1.5 py-0.5 rounded-xs border border-slate-200 dark:border-slate-700/60 bg-slate-100 dark:bg-slate-800/80 shrink-0 ${
                                       checkingGFW
                                         ? 'text-sky-600 dark:text-sky-400 font-medium'
                                         : item.server.gfw_status_v6 === 'blocked'
-                                        ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                                        ? 'text-rose-600 dark:text-rose-400 font-medium'
                                         : item.server.gfw_status_v6 === 'normal'
-                                        ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                                        ? 'text-emerald-700 dark:text-emerald-400 font-normal'
                                         : 'text-slate-500 dark:text-slate-400'
                                     }`}
                                   >
-                                    v6: {checkingGFW ? '检测中...' : item.server.gfw_status_v6 === 'blocked' ? '被墙' : item.server.gfw_status_v6 === 'normal' ? '通畅' : '未检测'}
+                                    v6: {checkingGFW ? '检测中...' : item.server.gfw_status_v6 === 'blocked' ? '被阻断' : item.server.gfw_status_v6 === 'normal' ? '通畅' : '未检测'}
                                   </span>
                                 )}
                               </>

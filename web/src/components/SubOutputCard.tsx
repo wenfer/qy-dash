@@ -259,32 +259,32 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
       </div>
 
       {hasTrafficManagement && (
-        <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-1.5 text-xs">
-          <div className="flex items-center justify-between text-2xs font-medium text-slate-700 dark:text-slate-300">
+        <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 space-y-1.5 text-xs">
+          <div className="flex items-center justify-between text-2xs font-normal text-slate-600 dark:text-slate-400">
             <span className="flex items-center gap-1.5">
-              <Gauge size={12} className="text-sky-500 shrink-0" />
+              <Gauge size={12} className="text-slate-400 shrink-0" />
               <span>流量配额：</span>
-              <span className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
+              <span className="font-mono font-medium text-slate-900 dark:text-slate-100 tabular-nums">
                 {formatBytes(output.traffic_used_bytes || 0)}
               </span>
               <span>/</span>
-              <span className="tabular-nums">
+              <span className="font-mono tabular-nums">
                 {(output.traffic_limit_bytes ?? 0) > 0 ? formatBytes(output.traffic_limit_bytes!) : '不限'}
               </span>
               {(output.traffic_limit_bytes ?? 0) > 0 && (
-                <span className="text-slate-400 tabular-nums">
+                <span className="text-slate-400 font-mono tabular-nums">
                   ({Math.min(100, Math.round(((output.traffic_used_bytes || 0) / output.traffic_limit_bytes!) * 100))}%)
                 </span>
               )}
             </span>
             <div className="flex items-center gap-2">
               {output.traffic_reset_day ? (
-                <span className="text-slate-500 dark:text-slate-400">
+                <span className="text-slate-400 dark:text-slate-500">
                   每月 {output.traffic_reset_day} 号重置
                 </span>
               ) : null}
               {output.traffic_expire_at && (
-                <span className={`flex items-center gap-0.5 ${isExpired ? 'text-rose-600 dark:text-rose-400 font-semibold' : 'text-slate-500 dark:text-slate-400'}`}>
+                <span className={`flex items-center gap-0.5 ${isExpired ? 'text-rose-600 dark:text-rose-400 font-medium' : 'text-slate-400 dark:text-slate-500'}`}>
                   <Calendar size={11} />
                   <span>到期: {output.traffic_expire_at.split('T')[0]}</span>
                 </span>
@@ -292,14 +292,14 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
             </div>
           </div>
           {(output.traffic_limit_bytes ?? 0) > 0 && (
-            <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-xs overflow-hidden">
+            <div className="w-full h-1 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
               <div
-                className={`h-full transition-[width] duration-150 ease-out rounded-xs ${
+                className={`h-full transition-[width] duration-150 ease-out rounded-full ${
                   isOverQuota
                     ? 'bg-rose-500'
                     : ((output.traffic_used_bytes || 0) / output.traffic_limit_bytes!) >= 0.8
                     ? 'bg-amber-500'
-                    : 'bg-sky-500'
+                    : 'bg-slate-600 dark:bg-slate-300'
                 }`}
                 style={{
                   width: `${Math.min(100, Math.round(((output.traffic_used_bytes || 0) / output.traffic_limit_bytes!) * 100))}%`,
@@ -311,8 +311,8 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
       )}
 
       <div className="flex items-center gap-2">
-        <div className="flex-1 min-w-0 bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2">
-          <code className="text-xs font-mono text-sky-700 dark:text-sky-400 font-medium truncate block select-all" title={url}>
+        <div className="flex-1 min-w-0 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2">
+          <code className="text-xs font-mono text-slate-800 dark:text-slate-200 font-normal truncate block select-all" title={url}>
             {url || '链接生成中...'}
           </code>
         </div>

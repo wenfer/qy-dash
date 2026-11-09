@@ -626,12 +626,12 @@ export const App: React.FC = () => {
 
         {/* VPS 续费到期预警横幅（提前 7 天） */}
         {expiringServers.length > 0 && (
-          <div className="mb-4 p-3 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-xs">
-            <div className="flex items-center space-x-2 text-slate-750 dark:text-slate-300">
-              <AlertTriangle size={15} className="text-amber-500 shrink-0" />
+          <div className="mb-4 p-3 bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-900/60 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="flex items-center space-x-2 text-slate-700 dark:text-slate-300">
+              <AlertTriangle size={14} className="text-amber-500 shrink-0" />
               <span>
-                <span className="font-semibold text-slate-900 dark:text-white">VPS 续费提醒：</span>
-                检测到 <strong className="text-amber-600 dark:text-amber-400 font-bold">{expiringServers.length}</strong> 台 VPS 账单即将在 7 天内到期或已过期，请及时处理续费以避免服务中断。
+                <span className="font-medium text-slate-900 dark:text-white">续费提醒：</span>
+                有 <strong className="text-amber-600 dark:text-amber-400 font-semibold">{expiringServers.length}</strong> 台 VPS 账单将在 7 天内到期或已过期，请留意续费。
               </span>
             </div>
           </div>
@@ -640,72 +640,72 @@ export const App: React.FC = () => {
         {/* Section Header & Interactive Filter Bar */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
           {/* Status Filter Tabs */}
-          <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
+          <div className="flex items-center space-x-1 overflow-x-auto pb-1 lg:pb-0 scrollbar-none bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800">
             <button
               onClick={() => setStatusFilter('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
+              className={`px-3 py-1.5 rounded-md text-xs transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                 statusFilter === 'all'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 shadow-xs font-bold'
-                  : 'text-slate-700 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-900 font-medium'
+                  ? 'bg-white dark:bg-slate-850 text-slate-900 dark:text-white shadow-xs font-medium'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
               <span>全部主机</span>
-              <span className="tabular-nums text-slate-500 dark:text-slate-400">{servers.length}</span>
+              <span className="text-2xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{servers.length}</span>
             </button>
 
             <button
               onClick={() => setStatusFilter('online')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
+              className={`px-3 py-1.5 rounded-md text-xs transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                 statusFilter === 'online'
-                  ? 'bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-300 dark:border-slate-700 shadow-xs font-bold'
-                  : 'text-slate-700 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-900 font-medium'
+                  ? 'bg-white dark:bg-slate-850 text-slate-900 dark:text-white shadow-xs font-medium'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               <span>在线</span>
-              <span className="tabular-nums text-slate-500 dark:text-slate-400">{onlineCount}</span>
+              <span className="text-2xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{onlineCount}</span>
             </button>
 
             {offlineCount > 0 && (
               <button
                 onClick={() => setStatusFilter('offline')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
+                className={`px-3 py-1.5 rounded-md text-xs transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                   statusFilter === 'offline'
-                    ? 'bg-white dark:bg-slate-800 text-rose-700 dark:text-rose-400 border border-slate-300 dark:border-slate-700 shadow-xs font-bold'
-                    : 'text-slate-700 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-900 font-medium'
+                    ? 'bg-white dark:bg-slate-850 text-rose-600 dark:text-rose-400 shadow-xs font-medium'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                 <span>离线</span>
-                <span className="tabular-nums text-slate-500 dark:text-slate-400">{offlineCount}</span>
+                <span className="text-2xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{offlineCount}</span>
               </button>
             )}
 
             <button
               onClick={() => setStatusFilter('xray')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
+              className={`px-3 py-1.5 rounded-md text-xs transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                 statusFilter === 'xray'
-                  ? 'bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-400 border border-slate-300 dark:border-slate-700 shadow-xs font-bold'
-                  : 'text-slate-700 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-900 font-medium'
+                  ? 'bg-white dark:bg-slate-850 text-slate-900 dark:text-white shadow-xs font-medium'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
-              <ShieldCheck size={12} className="text-sky-600 dark:text-sky-400" />
+              <ShieldCheck size={12} className="text-slate-500 dark:text-slate-400" />
               <span>代理节点</span>
-              <span className="tabular-nums text-slate-500 dark:text-slate-400">{xrayCount}</span>
+              <span className="text-2xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{xrayCount}</span>
             </button>
 
             {expiringServers.length > 0 && (
               <button
                 onClick={() => setStatusFilter('expiring')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
+                className={`px-3 py-1.5 rounded-md text-xs transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                   statusFilter === 'expiring'
-                    ? 'bg-white dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-300 dark:border-slate-700 shadow-xs font-bold'
-                    : 'text-slate-700 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-900 font-medium'
+                    ? 'bg-white dark:bg-slate-850 text-amber-600 dark:text-amber-400 shadow-xs font-medium'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
                 <AlertTriangle size={12} className="text-amber-500" />
-                <span>待续费提醒</span>
-                <span className="tabular-nums text-slate-500 dark:text-slate-400">{expiringServers.length}</span>
+                <span>待续费</span>
+                <span className="text-2xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{expiringServers.length}</span>
               </button>
             )}
           </div>
@@ -722,10 +722,10 @@ export const App: React.FC = () => {
                   aria-label="按国家或地区筛选"
                   value={countryFilter}
                   onChange={(e) => setCountryFilter(e.target.value)}
-                  className={`w-full sm:w-auto pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border rounded-lg text-xs transition cursor-pointer shadow-xs focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 ${
+                  className={`w-full sm:w-auto pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border rounded-md text-xs transition cursor-pointer focus:outline-none focus:border-slate-400 dark:focus:border-slate-600 ${
                     countryFilter !== 'all'
-                      ? 'border-sky-500 text-sky-700 dark:text-sky-300 font-semibold bg-sky-50/50 dark:bg-sky-950/30'
-                      : 'border-slate-300 dark:border-slate-800/90 text-slate-700 dark:text-slate-300'
+                      ? 'border-slate-400 dark:border-slate-600 text-slate-900 dark:text-white font-medium'
+                      : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
                   }`}
                 >
                   <option value="all">全部地区 ({servers.length})</option>
@@ -747,10 +747,10 @@ export const App: React.FC = () => {
                 aria-label="主机排序规则"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as ServerSortOption)}
-                className={`w-full sm:w-auto pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border rounded-lg text-xs transition cursor-pointer shadow-xs focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 ${
+                className={`w-full sm:w-auto pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border rounded-md text-xs transition cursor-pointer focus:outline-none focus:border-slate-400 dark:focus:border-slate-600 ${
                   sortBy !== 'created_asc'
-                    ? 'border-sky-500 text-sky-700 dark:text-sky-300 font-semibold bg-sky-50/50 dark:bg-sky-950/30'
-                    : 'border-slate-300 dark:border-slate-800/90 text-slate-700 dark:text-slate-300'
+                    ? 'border-slate-400 dark:border-slate-600 text-slate-900 dark:text-white font-medium'
+                    : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
                 }`}
               >
                 <option value="created_asc">添加顺序 (默认)</option>

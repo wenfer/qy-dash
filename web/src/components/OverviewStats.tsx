@@ -1,7 +1,7 @@
 import React from 'react';
 import { GlobalOverview } from '../types';
 import { formatBytes, formatSpeed } from '../utils/format';
-import { Server, ArrowUp, ArrowDown, Activity, ShieldCheck, Zap } from 'lucide-react';
+import { ArrowUp, ArrowDown } from 'lucide-react';
 
 interface OverviewStatsProps {
   overview?: GlobalOverview | null;
@@ -16,30 +16,29 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
   const onlineRate = totalCount > 0 ? Math.round((onlineCount / totalCount) * 100) : 0;
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 mb-6">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
       {/* 1. Host Health Overview */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-semibold text-slate-750 dark:text-slate-300">
-            主机集群状态
-          </span>
-          <Server size={16} className="text-slate-500 dark:text-slate-400" />
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between">
+        <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
+          集群在线状态
         </div>
         <div className="mt-1">
-          <div className="flex items-baseline space-x-2">
-            <span className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight tabular-nums">
+          <div className="flex items-baseline space-x-1.5">
+            <span className="text-2xl font-semibold text-slate-900 dark:text-white tabular-nums tracking-tight">
               {onlineCount}
             </span>
-            <span className="text-xs text-slate-600 dark:text-slate-400 font-medium tabular-nums">/ {totalCount} 台</span>
+            <span className="text-xs text-slate-400 dark:text-slate-500 font-normal tabular-nums">
+              / {totalCount} 台
+            </span>
           </div>
-          <div className="flex items-center space-x-2 mt-1.5">
-            <div className="flex-1 bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/50 rounded-xs h-1.5 overflow-hidden">
+          <div className="flex items-center space-x-2 mt-2">
+            <div className="flex-1 bg-slate-100 dark:bg-slate-800 rounded-full h-1 overflow-hidden">
               <div
-                className="bg-emerald-500 h-1.5 rounded-xs transition-[width] duration-150 ease-out"
+                className="bg-emerald-500 dark:bg-emerald-400 h-1 rounded-full transition-[width] duration-150 ease-out"
                 style={{ width: `${onlineRate}%` }}
               />
             </div>
-            <span className="text-2xs font-semibold text-emerald-700 dark:text-emerald-400 shrink-0 tabular-nums">
+            <span className="text-2xs font-mono font-medium text-emerald-600 dark:text-emerald-400 shrink-0 tabular-nums">
               {onlineRate}% 在线
             </span>
           </div>
@@ -47,29 +46,26 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
       </div>
 
       {/* 2. Bandwidth Rates */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-semibold text-slate-750 dark:text-slate-300">
-            实时总带宽吞吐
-          </span>
-          <Activity size={16} className="text-slate-500 dark:text-slate-400" />
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between">
+        <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
+          实时带宽吞吐
         </div>
         <div className="grid grid-cols-2 gap-3 mt-1">
           <div>
-            <div className="text-2xs text-slate-500 dark:text-slate-400 font-medium flex items-center space-x-1 mb-0.5">
-              <ArrowUp size={11} className="text-slate-500 dark:text-slate-400" />
+            <div className="text-2xs text-slate-400 dark:text-slate-500 font-medium flex items-center space-x-1 mb-1">
+              <ArrowUp size={10} className="text-slate-400 dark:text-slate-500" />
               <span>上传</span>
             </div>
-            <div className="text-sm font-bold text-slate-900 dark:text-white truncate tabular-nums">
+            <div className="text-sm font-semibold text-slate-900 dark:text-white truncate tabular-nums">
               {formatSpeed(overview?.total_upload_speed ?? 0)}
             </div>
           </div>
           <div>
-            <div className="text-2xs text-slate-500 dark:text-slate-400 font-medium flex items-center space-x-1 mb-0.5">
-              <ArrowDown size={11} className="text-slate-500 dark:text-slate-400" />
+            <div className="text-2xs text-slate-400 dark:text-slate-500 font-medium flex items-center space-x-1 mb-1">
+              <ArrowDown size={10} className="text-slate-400 dark:text-slate-500" />
               <span>下载</span>
             </div>
-            <div className="text-sm font-bold text-slate-900 dark:text-white truncate tabular-nums">
+            <div className="text-sm font-semibold text-slate-900 dark:text-white truncate tabular-nums">
               {formatSpeed(overview?.total_download_speed ?? 0)}
             </div>
           </div>
@@ -77,27 +73,24 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
       </div>
 
       {/* 3. Cumulative Traffic (Current Natural Month) */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-semibold text-slate-750 dark:text-slate-300">
-            本月流量
-          </span>
-          <Zap size={16} className="text-slate-500 dark:text-slate-400" />
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between">
+        <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
+          当月累计流量
         </div>
         <div className="mt-1 space-y-1.5">
           <div className="flex justify-between items-center text-xs">
-            <span className="text-slate-600 dark:text-slate-400 text-xs font-medium">
-              本月出站:
+            <span className="text-slate-500 dark:text-slate-400 text-xs font-normal">
+              出站:
             </span>
-            <span className="text-slate-900 dark:text-slate-200 font-semibold tabular-nums">
+            <span className="text-slate-900 dark:text-slate-100 font-mono text-xs font-medium tabular-nums">
               {formatBytes(overview?.total_sent ?? 0)}
             </span>
           </div>
           <div className="flex justify-between items-center text-xs">
-            <span className="text-slate-600 dark:text-slate-400 text-xs font-medium">
-              本月入站:
+            <span className="text-slate-500 dark:text-slate-400 text-xs font-normal">
+              入站:
             </span>
-            <span className="text-slate-900 dark:text-slate-200 font-semibold tabular-nums">
+            <span className="text-slate-900 dark:text-slate-100 font-mono text-xs font-medium tabular-nums">
               {formatBytes(overview?.total_recv ?? 0)}
             </span>
           </div>
@@ -105,30 +98,29 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
       </div>
 
       {/* 4. Protocol Service Overview */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-semibold text-slate-750 dark:text-slate-300">
-            代理核心服务
-          </span>
-          <ShieldCheck size={16} className="text-slate-500 dark:text-slate-400" />
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between">
+        <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
+          代理核心实例
         </div>
         <div className="mt-1">
           {totalNodes > 0 ? (
             <div>
-              <div className="flex items-baseline space-x-2">
-                <span className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight tabular-nums">
+              <div className="flex items-baseline space-x-1.5">
+                <span className="text-2xl font-semibold text-slate-900 dark:text-white tabular-nums tracking-tight">
                   {activeNodes}
                 </span>
-                <span className="text-xs text-slate-600 dark:text-slate-400 font-medium tabular-nums">/ {totalNodes} 运行中</span>
+                <span className="text-xs text-slate-400 dark:text-slate-500 font-normal tabular-nums">
+                  / {totalNodes} 运行中
+                </span>
               </div>
             </div>
           ) : (
-              <div>
-                <div className="text-base font-semibold text-slate-800 dark:text-slate-200">未部署节点</div>
-                <p className="text-2xs text-slate-600 dark:text-slate-400 mt-1 font-medium">
-                  可在主机卡片或管理抽屉中部署
-                </p>
-              </div>
+            <div>
+              <div className="text-sm font-medium text-slate-700 dark:text-slate-300">未部署节点</div>
+              <p className="text-2xs text-slate-400 dark:text-slate-500 mt-1 font-normal">
+                可在主机卡片或管理抽屉中部署
+              </p>
+            </div>
           )}
         </div>
       </div>

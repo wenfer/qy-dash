@@ -19,19 +19,19 @@
   /* 普通控件依靠边框和表面色分层；阴影只留给弹窗、抽屉等浮层。 */
   --shadow-xs: 0 0 #0000;
 
-  --color-slate-50: #f8fafc;
-  --color-slate-100: #f1f5fa;
-  --color-slate-200: #e2ebf4;
-  --color-slate-300: #c8d6e7;
-  --color-slate-400: #9eb2cb;
-  --color-slate-500: #748cae;
-  --color-slate-600: #506997;
-  --color-slate-700: #394f79;
-  --color-slate-750: #2d4063;
-  --color-slate-800: #22314e;
-  --color-slate-850: #1a263d;
-  --color-slate-900: #141d30;
-  --color-slate-950: #0d1322;
+  --color-slate-50: #f9fafb;
+  --color-slate-100: #f3f4f6;
+  --color-slate-200: #e5e7eb;
+  --color-slate-300: #d1d5db;
+  --color-slate-400: #9ca3af;
+  --color-slate-500: #6b7280;
+  --color-slate-600: #4b5563;
+  --color-slate-700: #374151;
+  --color-slate-750: #2b2d33;
+  --color-slate-800: #222429;
+  --color-slate-850: #1b1c20;
+  --color-slate-900: #16171a;
+  --color-slate-950: #111215;
 
   /* 系统字体栈：本项目不内嵌任何 webfont 资源（构建产物中无 woff2），
      此处只声明实际会命中的系统字体，避免“声明了却加载不到”的假象。
@@ -45,7 +45,7 @@
 
 @layer base {
   body {
-    background-color: #f1f5fa;
+    background-color: #f4f5f7;
     @apply text-slate-900 font-sans antialiased min-h-screen;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -53,7 +53,7 @@
   }
 
   .dark body {
-    background-color: #0d1322;
+    background-color: #111215;
     @apply text-slate-100;
   }
 
@@ -63,8 +63,8 @@
   }
 
   .dark ::selection {
-    background-color: rgba(56, 189, 248, 0.3);
-    color: #bae6fd;
+    background-color: rgba(56, 189, 248, 0.25);
+    color: #e0f2fe;
   }
 }
 
@@ -77,27 +77,27 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #d1d5db;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #9ca3af;
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: #22314e;
+  background: #2b2d33;
 }
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: #394f79;
+  background: #374151;
 }
 
 .terminal-scroll {
-  scrollbar-color: #cbd5e1 #f8fafc;
+  scrollbar-color: #d1d5db #f9fafb;
   scrollbar-width: thin;
 }
 
 .dark .terminal-scroll {
-  scrollbar-color: #394f79 #0d1322;
+  scrollbar-color: #2b2d33 #111215;
 }
 
 .tabular-nums {
