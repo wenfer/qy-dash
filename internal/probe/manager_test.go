@@ -271,4 +271,38 @@ func TestManagerDailyTrafficAndOverview(t *testing.T) {
 	if overview.TotalSent != wantSent || overview.TotalRecv != wantRecv {
 		t.Fatalf("首页总览流量错误: got sent=%d, recv=%d; want sent=%d, recv=%d", overview.TotalSent, overview.TotalRecv, wantSent, wantRecv)
 	}
+
+	// 6. Verify non-reboot counter drop (e.g. Docker interface destroyed) does NOT spike traffic
+	// Say server has been up for 5000 seconds
+	stats4 := &model.ProbeStats{
+		ServerID:      srv.ID,
+		NetTotalSent:  100 * 1024 * 1024,
+		NetTotalRecv:  150 * 1024 * 1024,
+		UptimeSeconds: 5000,
+		SSHReachable:  true,
+	}
+	mgr.UpdateAgentStats(srv, stats4)
+	wantSent += 50 * 1024 * 1024
+	wantRecv += 70 * 1024 * 1024
+
+	// Sudden drop in counter (e.g., secondary interface vanished), but uptime increased to 5005s (NOT rebooted!)
+	stats5 := &model.ProbeStats{
+		ServerID:      srv.ID,
+		NetTotalSent:  20 * 1024 * 1024, // dropped from 100MB to 20MB
+		NetTotalRecv:  30 * 1024 * 1024, // dropped from 150MB to 30MB
+		UptimeSeconds: 5005,             // uptime increased, did not reboot!
+		SSHReachable:  true,
+	}
+	mgr.UpdateAgentStats(srv, stats5)
+
+	// Since it did NOT reboot, delta should be 0, NOT adding 20MB / 30MB again!
+	sent, recv = mgr.GetCurrentMonthTraffic()
+	if sent != wantSent || recv != wantRecv {
+		t.Fatalf("未重启下的读数倒退不应产生虚假增量: got sent=%d, recv=%d; want sent=%d, recv=%d", sent, recv, wantSent, wantRecv)
+	}
+
+	// Verify stats.MonthTotalSent and MonthTotalRecv
+	if stats5.MonthTotalSent != wantSent || stats5.MonthTotalRecv != wantRecv {
+		t.Fatalf("stats.MonthTotal 不符: got sent=%d, recv=%d; want sent=%d, recv=%d", stats5.MonthTotalSent, stats5.MonthTotalRecv, wantSent, wantRecv)
+	}
 }

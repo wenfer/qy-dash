@@ -1,6 +1,9 @@
 package model
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // ProbeStats represents comprehensive server monitoring metrics (benchmarked against Komari Monitor)
 type ProbeStats struct {
@@ -33,8 +36,10 @@ type ProbeStats struct {
 	// Network Bandwidth & Cumulative Transfer (Komari metrics)
 	NetUploadSpeed   uint64 `json:"net_upload_speed"`   // Bytes/sec
 	NetDownloadSpeed uint64 `json:"net_download_speed"` // Bytes/sec
-	NetTotalSent     uint64 `json:"net_total_sent"`     // Cumulative Bytes out
-	NetTotalRecv     uint64 `json:"net_total_recv"`     // Cumulative Bytes in
+	NetTotalSent     uint64 `json:"net_total_sent"`     // Cumulative Bytes out (from boot)
+	NetTotalRecv     uint64 `json:"net_total_recv"`     // Cumulative Bytes in (from boot)
+	MonthTotalSent   uint64 `json:"month_total_sent"`   // 当月累计出站 (当前自然月实际计量)
+	MonthTotalRecv   uint64 `json:"month_total_recv"`   // 当月累计入站 (当前自然月实际计量)
 	TCPConnCount     int    `json:"tcp_conn_count"`
 
 	// Health & Service
@@ -82,4 +87,30 @@ type DailyTrafficRecord struct {
 	Date      string `json:"date"` // YYYY-MM-DD
 	BytesSent uint64 `json:"bytes_sent"`
 	BytesRecv uint64 `json:"bytes_recv"`
+}
+
+// IsVirtualNetInterface 判断给定的网卡接口名是否为虚拟接口、回环、容器网桥或隧道网卡
+// 排除这类网卡能彻底避免流量被 Docker/VPN 重复计算翻倍（2~3倍虚高）。
+func IsVirtualNetInterface(name string) bool {
+	name = strings.TrimSpace(strings.ToLower(name))
+	if name == "" || name == "lo" || strings.HasPrefix(name, "lo:") {
+		return true
+	}
+	// Docker / 容器虚拟网卡与网桥
+	if strings.HasPrefix(name, "docker") || strings.HasPrefix(name, "veth") || strings.HasPrefix(name, "br-") || strings.HasPrefix(name, "bridge") {
+		return true
+	}
+	// Kubernetes / CNI 虚拟网络接口
+	if strings.HasPrefix(name, "cni") || strings.HasPrefix(name, "flannel") || strings.HasPrefix(name, "calico") || strings.HasPrefix(name, "kube") {
+		return true
+	}
+	// VPN / 代理 / 隧道接口（tun, tap, wg, tailscale, zerotier）
+	if strings.HasPrefix(name, "tun") || strings.HasPrefix(name, "tap") || strings.HasPrefix(name, "wg") || strings.HasPrefix(name, "tailscale") || strings.HasPrefix(name, "zt") {
+		return true
+	}
+	// 虚拟 dummy、测试与从属接口
+	if strings.HasPrefix(name, "dummy") || strings.HasPrefix(name, "bond_slave") {
+		return true
+	}
+	return false
 }

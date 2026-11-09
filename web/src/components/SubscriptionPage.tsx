@@ -425,27 +425,27 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                   </p>
                   <div className="space-y-1.5 text-2xs text-slate-700 dark:text-slate-300">
                     <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
-                      <span className="font-mono text-sky-600 font-bold">1.</span>
+                      <span className="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">1.</span>
                       <span>协议限定筛选（白名单）</span>
                     </div>
                     <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
-                      <span className="font-mono text-sky-600 font-bold">2.</span>
+                      <span className="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">2.</span>
                       <span>排除关键词（占位/引流清理）</span>
                     </div>
                     <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
-                      <span className="font-mono text-sky-600 font-bold">3.</span>
+                      <span className="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">3.</span>
                       <span>去重策略（完整链接/主机端口）</span>
                     </div>
                     <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
-                      <span className="font-mono text-sky-600 font-bold">4.</span>
+                      <span className="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">4.</span>
                       <span>排序策略（按地区/名称排序）</span>
                     </div>
                     <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
-                      <span className="font-mono text-sky-600 font-bold">5.</span>
+                      <span className="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">5.</span>
                       <span>重命名模板（标准化节点名）</span>
                     </div>
                     <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
-                      <span className="font-mono text-sky-600 font-bold">6.</span>
+                      <span className="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">6.</span>
                       <span>并入自建 VPS 节点</span>
                     </div>
                   </div>

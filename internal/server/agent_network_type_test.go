@@ -146,3 +146,216 @@ func TestUpdateServerToIPv6OnlyCleansDetectedIPv4(t *testing.T) {
 		t.Fatalf("Host 应自动同步为可用 IPv6 2001:db8::88, got %s", after.Host)
 	}
 }
+
+// TestUpdateNATServerManualIPv4 确保 NAT 机器最初仅识别到 IPv6 时，
+// 用户可在控制台手动指定公网/NAT入口 IPv4，且后续 Agent 心跳不会用出口网关 IP 覆盖手动指定的入口 IPv4。
+func TestUpdateNATServerManualIPv4(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.InitDB(dir + "/test_nat_manual_ipv4.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	repo := store.NewServerRepository(db)
+	nodeRepo := store.NewNodeRepository(db)
+	probeMgr := probe.NewManager(repo, nodeRepo, nil, 10*time.Second)
+
+	// 初始状态：NAT 机器仅识别到 IPv6，未能识别到 IPv4
+	srv := &model.Server{
+		ID:           "test-nat-node-1",
+		Name:         "NAT-Node",
+		Host:         "2400:8902::55",
+		SSHPort:      22,
+		AuthType:     model.AuthTypeAgent,
+		SSHUser:      "root",
+		NetworkType:  model.NetworkTypeIPv6Only,
+		DetectedIPv6: "2400:8902::55",
+		DetectedIPv4: "",
+		Status:       model.ServerStatusOnline,
+	}
+	if err := repo.Create(srv); err != nil {
+		t.Fatal(err)
+	}
+
+	s := &Server{
+		serverRepo:   repo,
+		probeManager: probeMgr,
+	}
+
+	// 1. 用户在管理后台编辑服务器：配置为 ipv4_nat，填入端口段 10000-10020，并手动指定公网入口 IPv4 103.150.214.50
+	manualV4 := "103.150.214.50"
+	body, _ := json.Marshal(map[string]any{
+		"name":           "NAT-Node",
+		"network_type":   "ipv4_nat",
+		"nat_port_range": "10000-10020",
+		"ipv4":           manualV4,
+	})
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/servers/"+srv.ID, bytes.NewReader(body))
+	w := httptest.NewRecorder()
+
+	s.handleServerByID(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("更新服务器为 IPv4 NAT 失败: %d %s", w.Code, w.Body.String())
+	}
+
+	after, err := repo.GetByID(srv.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if after.NetworkType != model.NetworkTypeIPv4NAT {
+		t.Fatalf("NetworkType 应为 ipv4_nat, got %s", after.NetworkType)
+	}
+	if after.DetectedIPv4 != manualV4 {
+		t.Fatalf("DetectedIPv4 应为手动指定的 %s, got %s", manualV4, after.DetectedIPv4)
+	}
+	if after.Host != manualV4 {
+		t.Fatalf("Host 应自动同步为手动指定的 IPv4 %s, got %s", manualV4, after.Host)
+	}
+	if after.ResolvedIPv4() != manualV4 {
+		t.Fatalf("ResolvedIPv4() 应返回 %s, got %s", manualV4, after.ResolvedIPv4())
+	}
+
+	// 2. 模拟随后 Agent 发送心跳，由于 NAT 出口探测拿到了出口网关 IP 198.51.100.1
+	// 验证：对于 NAT 机器，严禁用出口网关 IP 覆盖用户手动填写的公网入口映射 IP
+	report := &model.AgentReport{
+		ClientID: srv.ID,
+		Secret:   s.getAgentSecret(),
+		Name:     srv.Name,
+		IPv4:     "198.51.100.1", // 出口网关 IP
+		IPv6:     "2400:8902::55",
+		Stats: &model.ProbeStats{
+			SSHReachable: true,
+		},
+	}
+
+	_, err = s.processAgentReport(report, "2400:8902::55")
+	if err != nil {
+		t.Fatalf("processAgentReport 失败: %v", err)
+	}
+
+	after2, err := repo.GetByID(srv.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if after2.DetectedIPv4 != manualV4 {
+		t.Fatalf("Agent 心跳绝不能覆盖 NAT 机器手动配置的入口 IPv4: got %s, want %s", after2.DetectedIPv4, manualV4)
+	}
+	if after2.Host != manualV4 {
+		t.Fatalf("Host 绝不能被覆盖: got %s, want %s", after2.Host, manualV4)
+	}
+}
+
+// TestUpdateServerInvalidIPv4Rejected 验证输入不合法的 IPv4 地址时返回 400
+func TestUpdateServerInvalidIPv4Rejected(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.InitDB(dir + "/test_invalid_ipv4.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	repo := store.NewServerRepository(db)
+	srv := &model.Server{
+		ID:          "test-node-invalid-ip",
+		Name:        "Test-Node",
+		Host:        "1.1.1.1",
+		SSHPort:     22,
+		AuthType:    model.AuthTypeAgent,
+		NetworkType: model.NetworkTypeIPv4Only,
+		Status:      model.ServerStatusOnline,
+	}
+	if err := repo.Create(srv); err != nil {
+		t.Fatal(err)
+	}
+
+	s := &Server{serverRepo: repo}
+
+	body, _ := json.Marshal(map[string]any{
+		"name": "Test-Node",
+		"ipv4": "999.888.777.666",
+	})
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/servers/"+srv.ID, bytes.NewReader(body))
+	w := httptest.NewRecorder()
+
+	s.handleServerByID(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("不合法的 IPv4 应返回 400 Bad Request, got %d", w.Code)
+	}
+}
+
+// TestAutoRegisteredIPv6NodeCanReportIPv4Later 验证刚上报时因异步延时只有 IPv6 的节点，
+// 后续心跳探测出公网 IPv4 后能正常写入 DetectedIPv4 并变为双栈，不会被锁死为仅 IPv6。
+func TestAutoRegisteredIPv6NodeCanReportIPv4Later(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.InitDB(dir + "/test_async_v4.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	repo := store.NewServerRepository(db)
+	nodeRepo := store.NewNodeRepository(db)
+	probeMgr := probe.NewManager(repo, nodeRepo, nil, 10*time.Second)
+	s := &Server{
+		serverRepo:   repo,
+		probeManager: probeMgr,
+	}
+
+	clientID := "node-async-v4-test"
+
+	// 1. 首次心跳包（注册）：因为异步探测时间差，IPv4 暂时为空，只有 IPv6
+	firstReport := &model.AgentReport{
+		ClientID: clientID,
+		Secret:   s.getAgentSecret(),
+		Name:     "Async-Node",
+		IPv4:     "",
+		IPv6:     "2401:b60:d:9a::1",
+		Stats: &model.ProbeStats{
+			SSHReachable: true,
+		},
+	}
+	_, err = s.processAgentReport(firstReport, "2401:b60:d:9a::1")
+	if err != nil {
+		t.Fatalf("first report failed: %v", err)
+	}
+
+	after1, err := repo.GetByID(clientID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after1.DetectedIPv6 != "2401:b60:d:9a::1" {
+		t.Fatalf("first report should store IPv6, got %s", after1.DetectedIPv6)
+	}
+
+	// 2. 第二次心跳包：Agent 异步探测到了 IPv4 (如 89.185.24.30)
+	secondReport := &model.AgentReport{
+		ClientID: clientID,
+		Secret:   s.getAgentSecret(),
+		IPv4:     "89.185.24.30",
+		IPv6:     "2401:b60:d:9a::1",
+		Stats: &model.ProbeStats{
+			SSHReachable: true,
+		},
+	}
+	_, err = s.processAgentReport(secondReport, "2401:b60:d:9a::1")
+	if err != nil {
+		t.Fatalf("second report failed: %v", err)
+	}
+
+	after2, err := repo.GetByID(clientID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after2.DetectedIPv4 != "89.185.24.30" {
+		t.Fatalf("second report should update DetectedIPv4 to 89.185.24.30, got %s", after2.DetectedIPv4)
+	}
+	if after2.DetectedIPv6 != "2401:b60:d:9a::1" {
+		t.Fatalf("DetectedIPv6 should be preserved, got %s", after2.DetectedIPv6)
+	}
+	if after2.ResolvedIPv4() != "89.185.24.30" {
+		t.Fatalf("ResolvedIPv4() should return 89.185.24.30, got %s", after2.ResolvedIPv4())
+	}
+}

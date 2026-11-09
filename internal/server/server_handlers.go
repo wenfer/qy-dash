@@ -209,6 +209,8 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 			Name            string            `json:"name"`
 			NetworkType     model.NetworkType `json:"network_type"`
 			NATPortRange    string            `json:"nat_port_range"`
+			IPv4            *string           `json:"ipv4"`
+			DetectedIPv4    *string           `json:"detected_ipv4"`
 			Provider        string            `json:"provider"`
 			ProviderURL     string            `json:"provider_url"`
 			BillingPrice    float64           `json:"billing_price"`
@@ -235,6 +237,30 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		prevV4 := srv.ResolvedIPv4()
+		prevV6 := srv.ResolvedIPv6()
+
+		var manualIPv4 *string
+		if req.IPv4 != nil {
+			manualIPv4 = req.IPv4
+		} else if req.DetectedIPv4 != nil {
+			manualIPv4 = req.DetectedIPv4
+		}
+
+		if manualIPv4 != nil {
+			rawV4 := strings.TrimSpace(*manualIPv4)
+			if rawV4 != "" {
+				ip := net.ParseIP(rawV4)
+				if ip == nil || ip.To4() == nil {
+					s.writeError(w, http.StatusBadRequest, "无效的 IPv4 地址: "+rawV4)
+					return
+				}
+				srv.DetectedIPv4 = ip.To4().String()
+			} else {
+				srv.DetectedIPv4 = ""
+			}
+		}
+
 		srv.Name = req.Name
 		if req.NetworkType != "" {
 			srv.NetworkType = req.NetworkType
@@ -249,6 +275,15 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 				if srv.DetectedIPv4 != "" {
 					srv.Host = srv.DetectedIPv4
 				}
+			} else if srv.NetworkType == model.NetworkTypeDualStack {
+				if srv.DetectedIPv4 != "" && (srv.Host == "" || net.ParseIP(srv.Host) == nil || net.ParseIP(srv.Host).To4() == nil) {
+					srv.Host = srv.DetectedIPv4
+				}
+			}
+		} else {
+			// 未修改网络类型，但更新了 IPv4 且当前为 IPv4/NAT 机器时，同步 Host
+			if srv.DetectedIPv4 != "" && (srv.NetworkType == model.NetworkTypeIPv4NAT || srv.NetworkType == model.NetworkTypeIPv4Only || srv.Host == "") {
+				srv.Host = srv.DetectedIPv4
 			}
 		}
 		srv.NATPortRange = strings.TrimSpace(req.NATPortRange)
@@ -290,6 +325,11 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		// 及时向所有 WebSocket 监控监听端广播已更新的主机对象，保证各端界面同步
 		if s.probeManager != nil {
 			s.probeManager.BroadcastServer(srv)
+		}
+
+		// 若 IP 发生变化且启用了 DDNS，触发通知
+		if s.ddnsManager != nil && (srv.ResolvedIPv4() != prevV4 || srv.ResolvedIPv6() != prevV6) {
+			s.ddnsManager.NotifyServerIP(srv.ID)
 		}
 
 		s.writeJSON(w, http.StatusOK, srv)

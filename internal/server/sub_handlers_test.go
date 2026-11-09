@@ -894,13 +894,13 @@ func TestSubOutputTrafficControlAndUserinfo(t *testing.T) {
 		t.Fatalf("Subscription-Userinfo 内容不符: %s", userinfo)
 	}
 
-	// 检查流量已累计
+	// 检查拉取配置文本不会被错误累加为业务流量
 	outAfter, err := srv.subOutputRepo.GetByID(id)
 	if err != nil || outAfter == nil {
 		t.Fatalf("获取输出订阅失败: %v", err)
 	}
-	if outAfter.TrafficUsedBytes <= 0 {
-		t.Fatalf("预期拉取后 TrafficUsedBytes > 0, got %d", outAfter.TrafficUsedBytes)
+	if outAfter.TrafficUsedBytes != 0 {
+		t.Fatalf("拉取订阅配置文本不应计入业务已用流量, got %d", outAfter.TrafficUsedBytes)
 	}
 
 	// 3. 模拟超额（更新已用流量 >= 配额）

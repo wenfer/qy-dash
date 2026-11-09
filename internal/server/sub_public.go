@@ -249,9 +249,6 @@ func (s *Server) handleSubPublic(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	if r.Method == http.MethodGet {
 		_, _ = w.Write([]byte(served.Content))
-		if out.TrafficLimitBytes > 0 || out.TrafficExpireAt != nil || out.TrafficResetDay > 0 {
-			_ = s.subOutputRepo.AddTrafficUsed(out.ID, int64(len(served.Content)))
-		}
 	}
 }
 

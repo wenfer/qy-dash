@@ -137,6 +137,9 @@ func (c *Client) Start(ctx context.Context) error {
 	ticker := time.NewTicker(c.cfg.Interval)
 	defer ticker.Stop()
 
+	// 首次启动时先进行一次快速同步探测（最多等待 1.5 秒），避免首发心跳包因异步并发漏报 IPv4
+	c.initPublicIPs(ctx, 1500*time.Millisecond)
+
 	// Initial report
 	c.reportOnce(ctx)
 
@@ -251,6 +254,61 @@ func (c *Client) publicIPs() (string, string) {
 	return c.detectedIPv4, c.detectedIPv6
 }
 
+// initPublicIPs 在 Agent 首次启动时同步扫描网卡并进行一次带超时的公网 IP 探测，
+// 避免因首包异步时间差导致首次注册漏报 IPv4。
+func (c *Client) initPublicIPs(ctx context.Context, timeout time.Duration) {
+	// 1. 本地网卡扫描全局 IPv6
+	if addrs, err := net.InterfaceAddrs(); err == nil {
+		for _, addr := range addrs {
+			ipNet, ok := addr.(*net.IPNet)
+			if !ok || ipNet.IP.IsLoopback() {
+				continue
+			}
+			ip := ipNet.IP
+			if ip.To4() == nil && ip.IsGlobalUnicast() && !isPrivateIPv6(ip) {
+				c.setDetectedIP("", ip.String())
+				break
+			}
+		}
+	}
+
+	// 2. 若未拿到 IPv4，快速同步探测专用纯 IPv4 端点
+	if v4, _ := c.publicIPs(); v4 == "" {
+		probeCtx, cancel := context.WithTimeout(ctx, timeout)
+		defer cancel()
+		done := make(chan struct{})
+
+		go func() {
+			defer close(done)
+			client := &http.Client{Timeout: timeout}
+			for _, ep := range []string{"https://api4.ipify.org", "https://checkip.amazonaws.com", "https://4.ident.me"} {
+				req, err := http.NewRequestWithContext(probeCtx, http.MethodGet, ep, nil)
+				if err != nil {
+					continue
+				}
+				resp, err := client.Do(req)
+				if err != nil {
+					continue
+				}
+				body, err := io.ReadAll(resp.Body)
+				_ = resp.Body.Close()
+				if err == nil && resp.StatusCode == http.StatusOK {
+					str := strings.TrimSpace(string(body))
+					if parsed := net.ParseIP(str); parsed != nil && parsed.To4() != nil {
+						c.setDetectedIP(str, "")
+						return
+					}
+				}
+			}
+		}()
+
+		select {
+		case <-done:
+		case <-probeCtx.Done():
+		}
+	}
+}
+
 // discoverPublicIPs 通过公共 IP 查询服务补齐 IPv4 / IPv6。
 func (c *Client) discoverPublicIPs(ctx context.Context) {
 	defer c.endIPCheck()
@@ -279,7 +337,8 @@ func (c *Client) discoverPublicIPs(ctx context.Context) {
 		return strings.TrimSpace(string(body))
 	}
 
-	for _, ep := range []string{"https://api.ipify.org", "https://ip.sb", "https://checkip.amazonaws.com"} {
+	// 优先查询仅提供 DNS A 记录（强制 IPv4）的纯 IPv4 端点，彻底避免双栈域名被系统的 IPv6 偏好抢占
+	for _, ep := range []string{"https://api4.ipify.org", "https://checkip.amazonaws.com", "https://4.ident.me", "https://api.ipify.org", "https://ip.sb"} {
 		if str := get(ep); str != "" {
 			if parsed := net.ParseIP(str); parsed != nil && parsed.To4() != nil {
 				c.setDetectedIP(str, "")
@@ -289,7 +348,7 @@ func (c *Client) discoverPublicIPs(ctx context.Context) {
 	}
 
 	if _, ipv6 := c.publicIPs(); ipv6 == "" {
-		for _, ep := range []string{"https://api6.ipify.org", "https://ipv6.icanhazip.com"} {
+		for _, ep := range []string{"https://api6.ipify.org", "https://ipv6.icanhazip.com", "https://6.ident.me"} {
 			if str := get(ep); str != "" {
 				if parsed := net.ParseIP(str); parsed != nil && parsed.To4() == nil {
 					c.setDetectedIP("", str)

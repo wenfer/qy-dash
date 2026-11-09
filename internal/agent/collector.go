@@ -335,7 +335,7 @@ func (c *Collector) collectNetwork(stats *model.ProbeStats, now time.Time) {
 		}
 		parts := strings.SplitN(line, ":", 2)
 		iface := strings.TrimSpace(parts[0])
-		if iface == "lo" || strings.HasPrefix(iface, "docker") || strings.HasPrefix(iface, "veth") {
+		if model.IsVirtualNetInterface(iface) {
 			continue
 		}
 

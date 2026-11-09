@@ -462,8 +462,11 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <span className="mr-0.5">↑</span>
               <span className="font-mono tabular-nums">{formatSpeed(isOnline ? (stats?.net_upload_speed ?? 0) : 0)}</span>
             </div>
-            <div className="text-2xs text-slate-600 dark:text-slate-400 mt-0.5 truncate font-medium">
-              出: <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-200">{formatBytes(stats?.net_total_sent ?? 0)}</span>
+            <div
+              className="text-2xs text-slate-600 dark:text-slate-400 mt-0.5 truncate font-medium"
+              title={`本月出站: ${formatBytes(stats?.month_total_sent ?? stats?.net_total_sent ?? 0)} (开机累计: ${formatBytes(stats?.net_total_sent ?? 0)})`}
+            >
+              本月出: <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-200">{formatBytes(stats?.month_total_sent ?? stats?.net_total_sent ?? 0)}</span>
             </div>
           </div>
           <div>
@@ -471,8 +474,11 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <span className="mr-0.5">↓</span>
               <span className="font-mono tabular-nums">{formatSpeed(isOnline ? (stats?.net_download_speed ?? 0) : 0)}</span>
             </div>
-            <div className="text-2xs text-slate-600 dark:text-slate-400 mt-0.5 truncate font-medium">
-              入: <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-200">{formatBytes(stats?.net_total_recv ?? 0)}</span>
+            <div
+              className="text-2xs text-slate-600 dark:text-slate-400 mt-0.5 truncate font-medium"
+              title={`本月入站: ${formatBytes(stats?.month_total_recv ?? stats?.net_total_recv ?? 0)} (开机累计: ${formatBytes(stats?.net_total_recv ?? 0)})`}
+            >
+              本月入: <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-200">{formatBytes(stats?.month_total_recv ?? stats?.net_total_recv ?? 0)}</span>
             </div>
           </div>
         </div>

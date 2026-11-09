@@ -14,9 +14,16 @@ import (
 type BroadcastListener chan *model.ServerWithStats
 
 type rawNetStats struct {
-	sent uint64
-	recv uint64
-	init bool
+	sent   uint64
+	recv   uint64
+	uptime uint64
+	init   bool
+}
+
+type serverMonthCache struct {
+	month string // "2006-01"
+	sent  uint64
+	recv  uint64
 }
 
 // agentHeartbeatTimeout 是 Agent 上报超时的判定阈值。
@@ -41,10 +48,11 @@ type Manager struct {
 	stopChan        chan struct{}
 	onStatusChange  func(server *model.Server, oldStatus, newStatus model.ServerStatus)
 
-	trafficRepo   *store.TrafficRepository
-	trafficMu     sync.Mutex
-	lastRawStats  map[string]rawNetStats              // serverID -> rawNetStats (纯内存维护，用于增量计算)
-	pendingDeltas map[string]*model.DailyTrafficDelta // serverID:date -> delta (内存累加，定时或按需批量落库)
+	trafficRepo        *store.TrafficRepository
+	trafficMu          sync.Mutex
+	lastRawStats       map[string]rawNetStats              // serverID -> rawNetStats (纯内存维护，用于增量计算)
+	pendingDeltas      map[string]*model.DailyTrafficDelta // serverID:date -> delta (内存累加，定时或按需批量落库)
+	serverMonthTraffic map[string]*serverMonthCache        // serverID -> serverMonthCache (单机当月累计流量缓存)
 }
 
 func NewManager(
@@ -57,17 +65,18 @@ func NewManager(
 		interval = 3 * time.Second
 	}
 	return &Manager{
-		collector:       NewCollector(),
-		serverRepo:      serverRepo,
-		nodeRepo:        nodeRepo,
-		crypto:          crypto,
-		interval:        interval,
-		statsMap:        make(map[string]*model.ProbeStats),
-		lastReportedMap: make(map[string]time.Time),
-		listeners:       make(map[BroadcastListener]struct{}),
-		stopChan:        make(chan struct{}),
-		lastRawStats:    make(map[string]rawNetStats),
-		pendingDeltas:   make(map[string]*model.DailyTrafficDelta),
+		collector:          NewCollector(),
+		serverRepo:         serverRepo,
+		nodeRepo:           nodeRepo,
+		crypto:             crypto,
+		interval:           interval,
+		statsMap:           make(map[string]*model.ProbeStats),
+		lastReportedMap:    make(map[string]time.Time),
+		listeners:          make(map[BroadcastListener]struct{}),
+		stopChan:           make(chan struct{}),
+		lastRawStats:       make(map[string]rawNetStats),
+		pendingDeltas:      make(map[string]*model.DailyTrafficDelta),
+		serverMonthTraffic: make(map[string]*serverMonthCache),
 	}
 }
 
@@ -206,7 +215,7 @@ func (m *Manager) pollServer(server *model.Server) {
 		m.lastReportedMap[server.ID] = now
 		m.mu.Unlock()
 		server.LastReportedAt = &now
-		m.recordTrafficDelta(server.ID, stats.NetTotalSent, stats.NetTotalRecv)
+		m.recordTrafficDelta(server.ID, stats)
 	}
 
 	// Update in-memory cache
@@ -245,7 +254,7 @@ func (m *Manager) UpdateAgentStats(server *model.Server, stats *model.ProbeStats
 	if stats != nil {
 		stats.Timestamp = now
 		stats.SSHReachable = true
-		m.recordTrafficDelta(server.ID, stats.NetTotalSent, stats.NetTotalRecv)
+		m.recordTrafficDelta(server.ID, stats)
 	}
 
 	m.mu.Lock()
@@ -409,41 +418,113 @@ func (m *Manager) ForgetServer(serverID string) {
 
 	m.trafficMu.Lock()
 	delete(m.lastRawStats, serverID)
+	delete(m.serverMonthTraffic, serverID)
 	m.trafficMu.Unlock()
 }
 
+// getServerMonthTrafficLocked 获取或初始化指定服务器在指定自然月中的累计流量缓存（调用方需持有 trafficMu）
+func (m *Manager) getServerMonthTrafficLocked(serverID, currentMonth string) (uint64, uint64) {
+	if m.serverMonthTraffic == nil {
+		m.serverMonthTraffic = make(map[string]*serverMonthCache)
+	}
+	cache, ok := m.serverMonthTraffic[serverID]
+	if ok && cache != nil && cache.month == currentMonth {
+		return cache.sent, cache.recv
+	}
+
+	var sent, recv uint64
+	if m.trafficRepo != nil {
+		dbSent, dbRecv, err := m.trafficRepo.GetServerMonthTraffic(serverID, currentMonth)
+		if err == nil {
+			sent = dbSent
+			recv = dbRecv
+		}
+	}
+	for _, d := range m.pendingDeltas {
+		if d.ServerID == serverID && strings.HasPrefix(d.Date, currentMonth) {
+			sent += d.Sent
+			recv += d.Recv
+		}
+	}
+
+	m.serverMonthTraffic[serverID] = &serverMonthCache{
+		month: currentMonth,
+		sent:  sent,
+		recv:  recv,
+	}
+	return sent, recv
+}
+
+// GetServerMonthTraffic 获取指定服务器当月的出入站累计流量
+func (m *Manager) GetServerMonthTraffic(serverID string) (sent, recv uint64) {
+	m.trafficMu.Lock()
+	defer m.trafficMu.Unlock()
+	currentMonth := time.Now().Format("2006-01")
+	return m.getServerMonthTrafficLocked(serverID, currentMonth)
+}
+
 // recordTrafficDelta 纯内存累加自然日流量增量，平稳运行期间完全不产生 SQLite I/O。
-func (m *Manager) recordTrafficDelta(serverID string, curSent, curRecv uint64) {
-	if curSent == 0 && curRecv == 0 {
+func (m *Manager) recordTrafficDelta(serverID string, stats *model.ProbeStats) {
+	if stats == nil {
 		return
 	}
+	curSent := stats.NetTotalSent
+	curRecv := stats.NetTotalRecv
+	curUptime := stats.UptimeSeconds
+
 	today := time.Now().Format("2006-01-02")
+	currentMonth := time.Now().Format("2006-01")
 
 	m.trafficMu.Lock()
 	defer m.trafficMu.Unlock()
 
+	// 确保单机当月累计流量缓存就绪
+	m.getServerMonthTrafficLocked(serverID, currentMonth)
+
 	prev, exists := m.lastRawStats[serverID]
 	if !exists || !prev.init {
 		// 建立该服务器的首次观测基线，避免把系统历史上累积的几百GB当成单次增量误计
-		m.lastRawStats[serverID] = rawNetStats{sent: curSent, recv: curRecv, init: true}
+		m.lastRawStats[serverID] = rawNetStats{sent: curSent, recv: curRecv, uptime: curUptime, init: true}
+		if cache := m.serverMonthTraffic[serverID]; cache != nil {
+			stats.MonthTotalSent = cache.sent
+			stats.MonthTotalRecv = cache.recv
+		}
 		return
+	}
+
+	// 检查是否发生系统重启：
+	// 真实重启时 uptime 归零重新计时。若未重启（uptime 持续增加），
+	// 则计数器减少是由于虚拟网卡销毁、网络命名空间注销或采样丢包，严禁当作重启全量累加！
+	isReboot := false
+	if prev.uptime > 0 && curUptime > 0 {
+		if curUptime+5 < prev.uptime || (prev.uptime > 60 && curUptime < 30) {
+			isReboot = true
+		}
+	} else if curSent < prev.sent && prev.uptime == 0 && curUptime == 0 {
+		// 兼容未 mock uptime 的测试场景
+		isReboot = true
 	}
 
 	var dSent, dRecv uint64
 	if curSent >= prev.sent {
 		dSent = curSent - prev.sent
-	} else {
-		// VPS 重启或网卡计数器回绕，当前值即为重启后的新增流量
+	} else if isReboot {
+		// 确实重启了，网卡计数器归零重新累加，当前值即为重启后的新增流量
 		dSent = curSent
+	} else {
+		// 未重启但计数器读数减少：增量置 0，平滑同步新基准，杜绝虚增数十GB
+		dSent = 0
 	}
 
 	if curRecv >= prev.recv {
 		dRecv = curRecv - prev.recv
-	} else {
+	} else if isReboot {
 		dRecv = curRecv
+	} else {
+		dRecv = 0
 	}
 
-	m.lastRawStats[serverID] = rawNetStats{sent: curSent, recv: curRecv, init: true}
+	m.lastRawStats[serverID] = rawNetStats{sent: curSent, recv: curRecv, uptime: curUptime, init: true}
 
 	if dSent > 0 || dRecv > 0 {
 		key := serverID + ":" + today
@@ -457,6 +538,16 @@ func (m *Manager) recordTrafficDelta(serverID string, curSent, curRecv uint64) {
 		}
 		delta.Sent += dSent
 		delta.Recv += dRecv
+
+		if cache := m.serverMonthTraffic[serverID]; cache != nil {
+			cache.sent += dSent
+			cache.recv += dRecv
+		}
+	}
+
+	if cache := m.serverMonthTraffic[serverID]; cache != nil {
+		stats.MonthTotalSent = cache.sent
+		stats.MonthTotalRecv = cache.recv
 	}
 }
 
@@ -560,6 +651,9 @@ func (m *Manager) GetAllServersWithStats() ([]*model.ServerWithStats, error) {
 		var primary *model.XrayNode
 		if len(nodes) > 0 {
 			primary = nodes[0]
+		}
+		if stats != nil && stats.MonthTotalSent == 0 && stats.MonthTotalRecv == 0 {
+			stats.MonthTotalSent, stats.MonthTotalRecv = m.GetServerMonthTraffic(s.ID)
 		}
 		result = append(result, &model.ServerWithStats{
 			Server: *s,

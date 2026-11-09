@@ -190,11 +190,15 @@ func (c *Collector) parseProbeOutput(out string, stats *model.ProbeStats) {
 	var curRx, curTx uint64
 	if val, ok := sections["NET"]; ok {
 		for _, l := range strings.Split(val, "\n") {
-			if !strings.Contains(l, ":") || strings.Contains(l, "lo:") {
+			if !strings.Contains(l, ":") {
 				continue
 			}
 			parts := strings.Split(l, ":")
 			if len(parts) == 2 {
+				iface := strings.TrimSpace(parts[0])
+				if model.IsVirtualNetInterface(iface) {
+					continue
+				}
 				f := strings.Fields(parts[1])
 				if len(f) >= 9 {
 					rx, _ := strconv.ParseUint(f[0], 10, 64)

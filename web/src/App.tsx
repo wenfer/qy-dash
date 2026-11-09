@@ -428,8 +428,8 @@ export const App: React.FC = () => {
         return latA - latB;
       }
       if (sortBy === 'traffic_desc') {
-        const trafA = (a.stats?.net_total_sent ?? 0) + (a.stats?.net_total_recv ?? 0);
-        const trafB = (b.stats?.net_total_sent ?? 0) + (b.stats?.net_total_recv ?? 0);
+        const trafA = (a.stats?.month_total_sent ?? a.stats?.net_total_sent ?? 0) + (a.stats?.month_total_recv ?? a.stats?.net_total_recv ?? 0);
+        const trafB = (b.stats?.month_total_sent ?? b.stats?.net_total_sent ?? 0) + (b.stats?.month_total_recv ?? b.stats?.net_total_recv ?? 0);
         return trafB - trafA;
       }
       // 'created_asc' (默认: 添加顺序，最早在先)

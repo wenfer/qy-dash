@@ -750,12 +750,12 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                 className={`w-full bg-white dark:bg-slate-900 border rounded-sm px-2.5 py-1.5 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none transition ${
                   filterValidation.valid
                     ? 'border-slate-200 dark:border-slate-800 focus:border-sky-500'
-                    : 'border-rose-400 dark:border-rose-700 bg-rose-50/20'
+                    : 'border-rose-400 dark:border-rose-600'
                 }`}
               />
               {!filterValidation.valid && (
-                <div className="text-2xs text-rose-600 dark:text-rose-400 flex items-start space-x-1 p-1.5 rounded bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60">
-                  <AlertCircle size={12} className="shrink-0 mt-0.5" />
+                <div className="text-2xs text-rose-600 dark:text-rose-400 flex items-start space-x-1 p-1.5 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                  <AlertCircle size={12} className="shrink-0 mt-0.5 text-rose-500" />
                   <span>正则语法错误: {filterValidation.error}</span>
                 </div>
               )}
@@ -794,12 +794,12 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                 className={`w-full bg-white dark:bg-slate-900 border rounded-sm px-2.5 py-1.5 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none transition ${
                   excludeValidation.valid
                     ? 'border-slate-200 dark:border-slate-800 focus:border-rose-500'
-                    : 'border-rose-400 dark:border-rose-700 bg-rose-50/20'
+                    : 'border-rose-400 dark:border-rose-600'
                 }`}
               />
               {!excludeValidation.valid && (
-                <div className="text-2xs text-rose-600 dark:text-rose-400 flex items-start space-x-1 p-1.5 rounded bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60">
-                  <AlertCircle size={12} className="shrink-0 mt-0.5" />
+                <div className="text-2xs text-rose-600 dark:text-rose-400 flex items-start space-x-1 p-1.5 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                  <AlertCircle size={12} className="shrink-0 mt-0.5 text-rose-500" />
                   <span>正则语法错误: {excludeValidation.error}</span>
                 </div>
               )}

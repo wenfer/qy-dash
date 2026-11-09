@@ -75,6 +75,8 @@ export interface ProbeStats {
   net_download_speed: number;
   net_total_sent: number;
   net_total_recv: number;
+  month_total_sent?: number;
+  month_total_recv?: number;
   tcp_conn_count: number;
 
   ping_latency_ms: number;

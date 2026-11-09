@@ -194,17 +194,17 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
           </div>
 
           {/* 本系统自建节点并入状态卡片 */}
-          <div className="p-3 rounded-lg border border-sky-200 dark:border-sky-800/80 bg-sky-50/70 dark:bg-sky-950/40 space-y-1.5 text-xs">
+          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 space-y-1.5 text-xs">
             <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-1.5 font-semibold text-sky-900 dark:text-sky-300">
+              <div className="flex items-center space-x-1.5 font-semibold text-slate-900 dark:text-slate-100">
                 <Zap size={14} className="text-sky-600 dark:text-sky-400" />
                 <span>本系统自建节点 ({selfBuiltNodes.length} 个运行就绪)</span>
               </div>
               <span
-                className={`inline-flex items-center space-x-1 text-2xs font-medium px-2 py-0.5 rounded-sm ${
+                className={`inline-flex items-center space-x-1 text-2xs font-medium px-2 py-0.5 rounded-sm border ${
                   hasEmbedRule
-                    ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
-                    : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                    ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
+                    : 'bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border-slate-200 dark:border-slate-700'
                 }`}
               >
                 {hasEmbedRule ? (
@@ -454,6 +454,9 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                     <option value="TB">TB</option>
                   </select>
                 </div>
+                <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
+                  用于校准该输出订阅下发给客户端的已用额度进度条与到期卡片
+                </p>
               </div>
             )}
           </div>

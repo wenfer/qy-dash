@@ -691,8 +691,8 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
           </div>
 
           {saveError && (
-            <div className="px-5 py-2 border-t border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-2xs text-rose-700 dark:text-rose-300 flex items-start space-x-1.5 shrink-0">
-              <AlertCircle size={12} className="shrink-0 mt-0.5" />
+            <div className="px-5 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-2xs text-rose-600 dark:text-rose-400 flex items-start space-x-1.5 shrink-0">
+              <AlertCircle size={12} className="shrink-0 mt-0.5 text-rose-500" />
               <span>{saveError}</span>
             </div>
           )}

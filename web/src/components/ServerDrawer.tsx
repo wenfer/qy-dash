@@ -890,7 +890,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       type="button"
                       disabled={powerLoading !== null || !isOnline}
                       onClick={() => setPowerConfirmAction('reboot')}
-                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/30 text-xs font-medium text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer disabled:opacity-50 shadow-xs"
+                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer disabled:opacity-50 shadow-xs"
                       title={!isOnline ? '主机已离线，无法下发电源指令' : '向系统下发重启指令 (reboot)'}
                     >
                       <RotateCw size={12} className={powerLoading === 'reboot' ? 'animate-spin' : ''} />
@@ -900,7 +900,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       type="button"
                       disabled={powerLoading !== null || !isOnline}
                       onClick={() => setPowerConfirmAction('shutdown')}
-                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-medium text-rose-700 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer disabled:opacity-50 shadow-xs"
+                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer disabled:opacity-50 shadow-xs"
                       title={!isOnline ? '主机已离线，无法下发电源指令' : '向系统下发关机指令 (poweroff)'}
                     >
                       <Power size={12} className={powerLoading === 'shutdown' ? 'animate-spin' : ''} />

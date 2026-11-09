@@ -170,7 +170,9 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		if srv.DetectedIPv4 != "" && srv.DetectedIPv6 != "" {
 			srv.NetworkType = model.NetworkTypeDualStack
 		} else if srv.DetectedIPv6 != "" {
-			srv.NetworkType = model.NetworkTypeIPv6Only
+			// 首个心跳若只含有 IPv6，可能由于异步公网 IPv4 探测仍在网络传输中，
+			// 暂设为 DualStack，允许后续心跳补齐上报的 IPv4，而非立即草率锁死为 ipv6_only
+			srv.NetworkType = model.NetworkTypeDualStack
 		} else if srv.DetectedIPv4 != "" {
 			srv.NetworkType = model.NetworkTypeIPv4Only
 		}
@@ -233,9 +235,18 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 				srv.DetectedIPv6 = ""
 				changed = true
 			}
-			if report.IPv4 != "" && srv.DetectedIPv4 != report.IPv4 {
-				srv.DetectedIPv4 = report.IPv4
-				changed = true
+			if srv.NetworkType == model.NetworkTypeIPv4NAT {
+				// NAT 机器的 IPv4 通常为公网端口映射入口 IP，Agent 自测到的只能是出口网关 IP，
+				// 仅在尚未设置 DetectedIPv4 时才采纳 Agent 上报，已手动设置时严禁覆盖
+				if srv.DetectedIPv4 == "" && report.IPv4 != "" {
+					srv.DetectedIPv4 = report.IPv4
+					changed = true
+				}
+			} else {
+				if report.IPv4 != "" && srv.DetectedIPv4 != report.IPv4 {
+					srv.DetectedIPv4 = report.IPv4
+					changed = true
+				}
 			}
 			if srv.DetectedIPv4 == "" {
 				if parsed := net.ParseIP(remoteIP); parsed != nil && parsed.To4() != nil {
@@ -346,7 +357,9 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		// record follows the new address within seconds rather than on the next
 		// scheduled sweep.
 		if srv.ResolvedIPv4() != prevV4 || srv.ResolvedIPv6() != prevV6 {
-			s.ddnsManager.NotifyServerIP(srv.ID)
+			if s.ddnsManager != nil {
+				s.ddnsManager.NotifyServerIP(srv.ID)
+			}
 		}
 	}
 
