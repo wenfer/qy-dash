@@ -3,8 +3,10 @@ package agent
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -66,6 +68,13 @@ type Collector struct {
 	singBoxLastProbe  time.Time
 	singBoxProbedOnce bool
 
+	// 代理核心流量缓存与节流
+	proxyMu         sync.Mutex
+	proxyProbedOnce bool
+	proxyLastProbe  time.Time
+	lastProxySent   uint64
+	lastProxyRecv   uint64
+
 	// 以下为可替换的外部依赖，仅测试使用。
 	procRoot      string
 	osReleasePath string
@@ -99,6 +108,7 @@ func (c *Collector) Collect(serverID string) *model.ProbeStats {
 	stats.XrayActive = c.xrayActive()
 	singBox := c.singBoxActive()
 	stats.SingBoxActive = &singBox
+	c.collectProxyTraffic(stats)
 
 	return stats
 }
@@ -515,6 +525,118 @@ func (c *Collector) procComm(pid int) string {
 		return ""
 	}
 	return strings.TrimSpace(string(data))
+}
+
+// collectProxyTraffic 从本地代理核心（Xray Stats API / Sing-box Clash API）提取真实累计出入站字节数。
+func (c *Collector) collectProxyTraffic(stats *model.ProbeStats) {
+	c.proxyMu.Lock()
+	defer c.proxyMu.Unlock()
+
+	// 节流：代理核心流量统计无需每 3 秒发起外部 CLI 调用，15 秒刷新一次即可；
+	// 未到刷新时间时沿用上一次采得的值。
+	now := time.Now()
+	if c.proxyProbedOnce && now.Sub(c.proxyLastProbe) < 15*time.Second {
+		stats.ProxyTotalSent = c.lastProxySent
+		stats.ProxyTotalRecv = c.lastProxyRecv
+		return
+	}
+
+	// 1. 优先尝试本地 Xray Stats API (查询 127.0.0.1:10085)
+	if stats.XrayActive {
+		// 在真正调用 CLI 之前，先快速握手确认 127.0.0.1:10085 是否开放
+		// 避免未配置 api-in 或测试环境（fakeProc）下无意义的 fork 开销
+		conn, err := net.DialTimeout("tcp", "127.0.0.1:10085", 25*time.Millisecond)
+		if err == nil {
+			_ = conn.Close()
+			c.proxyProbedOnce = true
+			c.proxyLastProbe = now
+
+			xrayBin := "/usr/local/bin/xray"
+			if _, err := os.Stat(xrayBin); err != nil {
+				if path, err := exec.LookPath("xray"); err == nil {
+					xrayBin = path
+				} else if _, err := os.Stat("/usr/bin/xray"); err == nil {
+					xrayBin = "/usr/bin/xray"
+				}
+			}
+
+			out, err := c.run(xrayBin, "api", "statsquery", "--server=127.0.0.1:10085")
+			if err == nil && len(out) > 0 {
+				var resp struct {
+					Stat []struct {
+						Name  string          `json:"name"`
+						Value json.RawMessage `json:"value"`
+					} `json:"stat"`
+				}
+				if json.Unmarshal(out, &resp) == nil && len(resp.Stat) > 0 {
+					var up, down uint64
+					for _, item := range resp.Stat {
+						// 仅统计实际业务入站流量，排除 internal api 本身
+						if strings.HasPrefix(item.Name, "inbound>>>") && !strings.Contains(item.Name, "api") {
+							val := parseStatValue(item.Value)
+							if strings.HasSuffix(item.Name, ">>>traffic>>>uplink") {
+								up += val
+							} else if strings.HasSuffix(item.Name, ">>>traffic>>>downlink") {
+								down += val
+							}
+						}
+					}
+					if up > 0 || down > 0 {
+						stats.ProxyTotalSent = up
+						stats.ProxyTotalRecv = down
+						c.lastProxySent = up
+						c.lastProxyRecv = down
+						return
+					}
+				}
+			}
+		}
+	}
+
+	// 2. 尝试本地 Sing-box Clash API (127.0.0.1:9090)
+	if stats.SingBoxActive != nil && *stats.SingBoxActive {
+		conn, err := net.DialTimeout("tcp", "127.0.0.1:9090", 25*time.Millisecond)
+		if err == nil {
+			_ = conn.Close()
+			c.proxyProbedOnce = true
+			c.proxyLastProbe = now
+
+			client := &http.Client{Timeout: 500 * time.Millisecond}
+			resp, err := client.Get("http://127.0.0.1:9090/connections")
+			if err == nil && resp.StatusCode == http.StatusOK {
+				defer resp.Body.Close()
+				var data struct {
+					DownloadTotal uint64 `json:"downloadTotal"`
+					UploadTotal   uint64 `json:"uploadTotal"`
+				}
+				if json.NewDecoder(resp.Body).Decode(&data) == nil {
+					stats.ProxyTotalSent = data.UploadTotal
+					stats.ProxyTotalRecv = data.DownloadTotal
+					c.lastProxySent = data.UploadTotal
+					c.lastProxyRecv = data.DownloadTotal
+					return
+				}
+			}
+		}
+	}
+
+	// 保持前一次采得的值（若有）
+	stats.ProxyTotalSent = c.lastProxySent
+	stats.ProxyTotalRecv = c.lastProxyRecv
+}
+
+func parseStatValue(raw json.RawMessage) uint64 {
+	var num uint64
+	if json.Unmarshal(raw, &num) == nil {
+		return num
+	}
+	var str string
+	if json.Unmarshal(raw, &str) == nil {
+		val, _ := strconv.ParseUint(strings.TrimSpace(str), 10, 64)
+		return val
+	}
+	val, _ := strconv.ParseUint(strings.Trim(string(raw), "\" \r\n\t"), 10, 64)
+	return val
 }
 
 // MeasurePingLatency performs a fast TCP handshake to target server to measure latency

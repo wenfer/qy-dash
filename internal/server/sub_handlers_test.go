@@ -957,3 +957,112 @@ func TestSubOutputTrafficControlAndUserinfo(t *testing.T) {
 		t.Fatalf("过期应返回 403 Forbidden, got %d", wExpired.Code)
 	}
 }
+
+func TestServer_HandleProxyTrafficDelta(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	// 1. 创建测试服务器与自建节点
+	testServer := &model.Server{
+		ID:          "srv-delta-1",
+		Name:        "Test-VPS",
+		Host:        "1.2.3.4",
+		AuthType:    model.AuthTypeAgent,
+		NetworkType: model.NetworkTypeIPv4Only,
+		Status:      model.ServerStatusOnline,
+	}
+	if err := srv.serverRepo.Create(testServer); err != nil {
+		t.Fatalf("创建服务器失败: %v", err)
+	}
+
+	testNode := &model.XrayNode{
+		ID:         "node-delta-1",
+		ServerID:   testServer.ID,
+		Core:       model.ProxyCoreXray,
+		Protocol:   model.ProtocolVLESS,
+		ListenPort: 443,
+		UUID:       "test-uuid-1",
+		IsRunning:  true,
+	}
+	if err := srv.nodeRepo.Create(testNode); err != nil {
+		t.Fatalf("创建节点失败: %v", err)
+	}
+
+	// 2. 创建规则：包含自建节点
+	ruleWithLocal := &model.ConversionRule{
+		ID:              "rule-local-1",
+		Name:            "Rule With Local",
+		EmbedLocalNodes: true,
+	}
+	if err := srv.subRuleRepo.Create(ruleWithLocal); err != nil {
+		t.Fatalf("创建规则失败: %v", err)
+	}
+
+	// 规则：不包含自建节点
+	ruleWithoutLocal := &model.ConversionRule{
+		ID:              "rule-no-local-1",
+		Name:            "Rule Without Local",
+		EmbedLocalNodes: false,
+	}
+	if err := srv.subRuleRepo.Create(ruleWithoutLocal); err != nil {
+		t.Fatalf("创建规则失败: %v", err)
+	}
+
+	// 3. 创建输出订阅：关联包含自建节点的规则
+	out1 := &model.SubscriptionOutput{
+		ID:                "out-with-local",
+		Name:              "Output 1",
+		Token:             "token-with-local",
+		Format:            model.OutputFormatClash,
+		RuleIDs:           []string{ruleWithLocal.ID},
+		Enabled:           true,
+		TrafficLimitBytes: 10 * 1024 * 1024,
+		TrafficUsedBytes:  0,
+	}
+	if err := srv.subOutputRepo.Create(out1); err != nil {
+		t.Fatalf("创建输出 1 失败: %v", err)
+	}
+
+	// 输出订阅：关联不包含自建节点的规则
+	out2 := &model.SubscriptionOutput{
+		ID:                "out-without-local",
+		Name:              "Output 2",
+		Token:             "token-without-local",
+		Format:            model.OutputFormatClash,
+		RuleIDs:           []string{ruleWithoutLocal.ID},
+		Enabled:           true,
+		TrafficLimitBytes: 10 * 1024 * 1024,
+		TrafficUsedBytes:  0,
+	}
+	if err := srv.subOutputRepo.Create(out2); err != nil {
+		t.Fatalf("创建输出 2 失败: %v", err)
+	}
+
+	// 4. 触发节点流量增量 2MB
+	deltaBytes := uint64(2 * 1024 * 1024)
+	srv.handleProxyTrafficDelta(testServer.ID, deltaBytes)
+
+	// 5. 校验：out1 应该增加 2MB，out2 保持 0
+	got1, err := srv.subOutputRepo.GetByID(out1.ID)
+	if err != nil {
+		t.Fatalf("GetByID out1 failed: %v", err)
+	}
+	if got1.TrafficUsedBytes != int64(deltaBytes) {
+		t.Fatalf("out1 流量累加不符: want %d, got %d", deltaBytes, got1.TrafficUsedBytes)
+	}
+
+	got2, err := srv.subOutputRepo.GetByID(out2.ID)
+	if err != nil {
+		t.Fatalf("GetByID out2 failed: %v", err)
+	}
+	if got2.TrafficUsedBytes != 0 {
+		t.Fatalf("out2 未并入自建节点，不应累加流量: got %d", got2.TrafficUsedBytes)
+	}
+
+	// 6. 另一个没有节点的服务器产生流量，不应累加到任何订阅
+	srv.handleProxyTrafficDelta("srv-nonexistent", deltaBytes)
+	got1After, _ := srv.subOutputRepo.GetByID(out1.ID)
+	if got1After.TrafficUsedBytes != int64(deltaBytes) {
+		t.Fatalf("无节点服务器不应累加流量: got %d", got1After.TrafficUsedBytes)
+	}
+}

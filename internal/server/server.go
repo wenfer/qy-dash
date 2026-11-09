@@ -260,6 +260,9 @@ func NewServer(
 		probeManager.SetStatusChangeHook(func(server *model.Server, oldStatus, newStatus model.ServerStatus) {
 			notifyMgr.OnServerStatusChange(server, oldStatus, newStatus)
 		})
+		probeManager.SetProxyTrafficHook(func(serverID string, deltaBytes uint64) {
+			srv.handleProxyTrafficDelta(serverID, deltaBytes)
+		})
 		subMgr.SetTrafficGetter(probeManager.GetCurrentMonthTraffic)
 	} else if trafficRepo != nil {
 		subMgr.SetTrafficGetter(func() (uint64, uint64) {
@@ -505,4 +508,81 @@ func (s *Server) getServerURL(r *http.Request) string {
 // CF-Connecting-IP / X-Forwarded-For。详见 proxytrust.go 的策略说明。
 func (s *Server) getClientIP(r *http.Request) string {
 	return s.clientIP(r)
+}
+
+// handleProxyTrafficDelta 当节点产生真实代理流量增量时触发，自动累加到包含该节点的订阅输出配额中。
+func (s *Server) handleProxyTrafficDelta(serverID string, deltaBytes uint64) {
+	if deltaBytes == 0 || s.subOutputRepo == nil {
+		return
+	}
+
+	// 检查该服务器是否配置了自建代理节点
+	if s.nodeRepo != nil {
+		nodes, err := s.nodeRepo.ListByServerID(serverID)
+		if err == nil && len(nodes) == 0 {
+			return
+		}
+	}
+
+	outputs, err := s.subOutputRepo.List()
+	if err != nil || len(outputs) == 0 {
+		return
+	}
+
+	// 建立规则与订阅源的自建节点属性索引，避免在循环中重复查询
+	ruleEmbeds := make(map[string]bool)
+	if s.subRuleRepo != nil {
+		if rules, err := s.subRuleRepo.List(); err == nil {
+			for _, r := range rules {
+				if r != nil && r.EmbedLocalNodes {
+					ruleEmbeds[r.ID] = true
+				}
+			}
+		}
+	}
+
+	builtinSources := make(map[string]bool)
+	if s.subSourceRepo != nil {
+		if sources, err := s.subSourceRepo.List(); err == nil {
+			for _, src := range sources {
+				if src != nil && src.SourceType == model.SubSourceBuiltinXray {
+					builtinSources[src.ID] = true
+				}
+			}
+		}
+	}
+
+	for _, out := range outputs {
+		if out == nil || !out.Enabled {
+			continue
+		}
+
+		// 判定该输出订阅是否包含自建节点：
+		// 1. 其引用的任何转换规则开启了 embed_local_nodes
+		// 2. 其引用的任何源是 builtin_xray 源
+		includesLocal := false
+		for _, ruleID := range out.RuleIDs {
+			if ruleEmbeds[ruleID] {
+				includesLocal = true
+				break
+			}
+		}
+		if !includesLocal {
+			for _, srcID := range out.SourceIDs {
+				if builtinSources[srcID] || srcID == "builtin_xray" {
+					includesLocal = true
+					break
+				}
+			}
+		}
+
+		if !includesLocal {
+			continue
+		}
+
+		// 检查每月自动重置配额
+		_, _ = s.subOutputRepo.CheckAndAutoReset(out)
+
+		_ = s.subOutputRepo.AddTrafficUsed(out.ID, int64(deltaBytes))
+	}
 }

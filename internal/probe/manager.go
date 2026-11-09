@@ -14,16 +14,21 @@ import (
 type BroadcastListener chan *model.ServerWithStats
 
 type rawNetStats struct {
-	sent   uint64
-	recv   uint64
-	uptime uint64
-	init   bool
+	sent      uint64
+	recv      uint64
+	proxySent uint64
+	proxyRecv uint64
+	uptime    uint64
+	init      bool
+	proxyInit bool
 }
 
 type serverMonthCache struct {
-	month string // "2006-01"
-	sent  uint64
-	recv  uint64
+	month     string // "2006-01"
+	sent      uint64
+	recv      uint64
+	proxySent uint64
+	proxyRecv uint64
 }
 
 // agentHeartbeatTimeout 是 Agent 上报超时的判定阈值。
@@ -45,8 +50,9 @@ type Manager struct {
 	lastReportedMap map[string]time.Time         // serverID -> LastReportedAt（纯内存维护，避免高频写入 SQLite）
 	listeners       map[BroadcastListener]struct{}
 	listenerMu      sync.RWMutex
-	stopChan        chan struct{}
-	onStatusChange  func(server *model.Server, oldStatus, newStatus model.ServerStatus)
+	stopChan            chan struct{}
+	onStatusChange      func(server *model.Server, oldStatus, newStatus model.ServerStatus)
+	onProxyTrafficDelta func(serverID string, deltaBytes uint64)
 
 	trafficRepo        *store.TrafficRepository
 	trafficMu          sync.Mutex
@@ -91,6 +97,13 @@ func (m *Manager) SetTrafficRepo(repo *store.TrafficRepository) {
 func (m *Manager) SetStatusChangeHook(fn func(server *model.Server, oldStatus, newStatus model.ServerStatus)) {
 	m.mu.Lock()
 	m.onStatusChange = fn
+	m.mu.Unlock()
+}
+
+// SetProxyTrafficHook sets an asynchronous listener called when proxy traffic delta is recorded.
+func (m *Manager) SetProxyTrafficHook(fn func(serverID string, deltaBytes uint64)) {
+	m.mu.Lock()
+	m.onProxyTrafficDelta = fn
 	m.mu.Unlock()
 }
 
@@ -471,12 +484,14 @@ func (m *Manager) recordTrafficDelta(serverID string, stats *model.ProbeStats) {
 	curSent := stats.NetTotalSent
 	curRecv := stats.NetTotalRecv
 	curUptime := stats.UptimeSeconds
+	curProxySent := stats.ProxyTotalSent
+	curProxyRecv := stats.ProxyTotalRecv
+	proxyActive := curProxySent > 0 || curProxyRecv > 0
 
 	today := time.Now().Format("2006-01-02")
 	currentMonth := time.Now().Format("2006-01")
 
 	m.trafficMu.Lock()
-	defer m.trafficMu.Unlock()
 
 	// 确保单机当月累计流量缓存就绪
 	m.getServerMonthTrafficLocked(serverID, currentMonth)
@@ -484,11 +499,22 @@ func (m *Manager) recordTrafficDelta(serverID string, stats *model.ProbeStats) {
 	prev, exists := m.lastRawStats[serverID]
 	if !exists || !prev.init {
 		// 建立该服务器的首次观测基线，避免把系统历史上累积的几百GB当成单次增量误计
-		m.lastRawStats[serverID] = rawNetStats{sent: curSent, recv: curRecv, uptime: curUptime, init: true}
+		m.lastRawStats[serverID] = rawNetStats{
+			sent:      curSent,
+			recv:      curRecv,
+			proxySent: curProxySent,
+			proxyRecv: curProxyRecv,
+			uptime:    curUptime,
+			init:      true,
+			proxyInit: proxyActive,
+		}
 		if cache := m.serverMonthTraffic[serverID]; cache != nil {
 			stats.MonthTotalSent = cache.sent
 			stats.MonthTotalRecv = cache.recv
+			stats.MonthProxyTotalSent = cache.proxySent
+			stats.MonthProxyTotalRecv = cache.proxyRecv
 		}
+		m.trafficMu.Unlock()
 		return
 	}
 
@@ -524,7 +550,45 @@ func (m *Manager) recordTrafficDelta(serverID string, stats *model.ProbeStats) {
 		dRecv = 0
 	}
 
-	m.lastRawStats[serverID] = rawNetStats{sent: curSent, recv: curRecv, uptime: curUptime, init: true}
+	// 代理核心增量计算
+	var dProxySent, dProxyRecv uint64
+	proxyInit := prev.proxyInit
+	if proxyActive {
+		if !prev.proxyInit {
+			// 首次捕获代理核心流量，建立代理基线
+			proxyInit = true
+		} else {
+			if curProxySent >= prev.proxySent {
+				dProxySent = curProxySent - prev.proxySent
+			} else {
+				// 核心重启
+				dProxySent = curProxySent
+			}
+			if curProxyRecv >= prev.proxyRecv {
+				dProxyRecv = curProxyRecv - prev.proxyRecv
+			} else {
+				dProxyRecv = curProxyRecv
+			}
+		}
+	}
+
+	var dProxyTotal uint64
+	if dProxySent > 0 || dProxyRecv > 0 {
+		dProxyTotal = dProxySent + dProxyRecv
+	} else if !proxyActive && (stats.XrayActive || (stats.SingBoxActive != nil && *stats.SingBoxActive)) {
+		// 回退兼容：代理核心运行中但尚未暴露 Stats API 时，以网卡物理增量作为代理流量
+		dProxyTotal = dSent + dRecv
+	}
+
+	m.lastRawStats[serverID] = rawNetStats{
+		sent:      curSent,
+		recv:      curRecv,
+		proxySent: curProxySent,
+		proxyRecv: curProxyRecv,
+		uptime:    curUptime,
+		init:      true,
+		proxyInit: proxyInit,
+	}
 
 	if dSent > 0 || dRecv > 0 {
 		key := serverID + ":" + today
@@ -546,8 +610,28 @@ func (m *Manager) recordTrafficDelta(serverID string, stats *model.ProbeStats) {
 	}
 
 	if cache := m.serverMonthTraffic[serverID]; cache != nil {
+		if dProxySent > 0 || dProxyRecv > 0 {
+			cache.proxySent += dProxySent
+			cache.proxyRecv += dProxyRecv
+		} else if !proxyActive && dProxyTotal > 0 {
+			cache.proxySent += dSent
+			cache.proxyRecv += dRecv
+		}
 		stats.MonthTotalSent = cache.sent
 		stats.MonthTotalRecv = cache.recv
+		stats.MonthProxyTotalSent = cache.proxySent
+		stats.MonthProxyTotalRecv = cache.proxyRecv
+	}
+	m.trafficMu.Unlock()
+
+	// 异步触发代理流量增量 Hook（更新订阅已用流量）
+	if dProxyTotal > 0 {
+		m.mu.RLock()
+		hook := m.onProxyTrafficDelta
+		m.mu.RUnlock()
+		if hook != nil {
+			go hook(serverID, dProxyTotal)
+		}
 	}
 }
 

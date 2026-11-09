@@ -45,16 +45,17 @@ func ParseInbounds(rawJSON string, host string, nodeName string) ([]model.XrayIn
 			continue
 		}
 
-		// Skip internal routing protocols (like dokodemo-door or api if used)
-		if protocol == "dokodemo-door" && !strings.Contains(fmt.Sprintf("%v", ibMap["tag"]), "proxy") {
-			// keep if specified
-		}
-
-		port := parsePort(ibMap["port"])
 		tag, _ := ibMap["tag"].(string)
 		if tag == "" {
 			tag = fmt.Sprintf("inbound-%d", i+1)
 		}
+
+		// Skip internal routing & stats API protocols (like dokodemo-door or api-in)
+		if protocol == "dokodemo-door" || protocol == "api" || tag == "api-in" || strings.HasPrefix(tag, "api") {
+			continue
+		}
+
+		port := parsePort(ibMap["port"])
 
 		// StreamSettings
 		network := "tcp"

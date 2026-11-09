@@ -3,6 +3,7 @@ package probe
 import (
 	"database/sql"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -305,4 +306,121 @@ func TestManagerDailyTrafficAndOverview(t *testing.T) {
 	if stats5.MonthTotalSent != wantSent || stats5.MonthTotalRecv != wantRecv {
 		t.Fatalf("stats.MonthTotal 不符: got sent=%d, recv=%d; want sent=%d, recv=%d", stats5.MonthTotalSent, stats5.MonthTotalRecv, wantSent, wantRecv)
 	}
+}
+
+// TestProxyTrafficDeltaAndHook 测试代理核心真实流量增量计算与 Hook 触发
+func TestProxyTrafficDeltaAndHook(t *testing.T) {
+	db, err := store.InitDB(":memory:")
+	if err != nil {
+		t.Fatalf("failed to init db: %v", err)
+	}
+	defer db.Close()
+
+	serverRepo := store.NewServerRepository(db)
+	crypto, _ := config.NewCryptoService("test-secret-key-32-chars-length!!")
+	nodeRepo := store.NewNodeRepository(db)
+	mgr := NewManager(serverRepo, nodeRepo, crypto, 10*time.Second)
+
+	var hookMu sync.Mutex
+	var totalHookDelta uint64
+
+	mgr.SetProxyTrafficHook(func(serverID string, deltaBytes uint64) {
+		hookMu.Lock()
+		defer hookMu.Unlock()
+		totalHookDelta += deltaBytes
+	})
+
+	srv := &model.Server{
+		ID:          "srv-proxy-1",
+		Name:        "Proxy-Node",
+		Host:        "3.4.5.6",
+		SSHPort:     22,
+		AuthType:    model.AuthTypeAgent,
+		NetworkType: model.NetworkTypeIPv4Only,
+		Status:      model.ServerStatusOnline,
+	}
+	if err := serverRepo.Create(srv); err != nil {
+		t.Fatalf("failed to create server: %v", err)
+	}
+
+	// 1. 首次上报：建立代理核心流量基线
+	stats1 := &model.ProbeStats{
+		ServerID:       srv.ID,
+		NetTotalSent:   1000,
+		NetTotalRecv:   2000,
+		ProxyTotalSent: 10000,
+		ProxyTotalRecv: 20000,
+		XrayActive:     true,
+		SSHReachable:   true,
+	}
+	mgr.UpdateAgentStats(srv, stats1)
+
+	time.Sleep(20 * time.Millisecond)
+	hookMu.Lock()
+	if totalHookDelta != 0 {
+		t.Fatalf("首次上报应建立基线，Hook 不应累加历史流量: got %d", totalHookDelta)
+	}
+	hookMu.Unlock()
+
+	// 2. 第二次上报：代理流量产生增量（Sent+500, Recv+300）
+	stats2 := &model.ProbeStats{
+		ServerID:       srv.ID,
+		NetTotalSent:   2000,
+		NetTotalRecv:   3000,
+		ProxyTotalSent: 10500,
+		ProxyTotalRecv: 20300,
+		XrayActive:     true,
+		SSHReachable:   true,
+	}
+	mgr.UpdateAgentStats(srv, stats2)
+
+	time.Sleep(50 * time.Millisecond)
+	hookMu.Lock()
+	if totalHookDelta != 800 {
+		t.Fatalf("代理增量计算错误: want 800, got %d", totalHookDelta)
+	}
+	hookMu.Unlock()
+
+	if stats2.MonthProxyTotalSent != 500 || stats2.MonthProxyTotalRecv != 300 {
+		t.Fatalf("MonthProxy 统计不符: want (500, 300), got (%d, %d)", stats2.MonthProxyTotalSent, stats2.MonthProxyTotalRecv)
+	}
+
+	// 3. 回退兼容模式：代理核心未开启 Stats API（ProxyTotal 为 0），但 XrayActive 为 true
+	srvFallback := &model.Server{
+		ID:          "srv-fallback-1",
+		Name:        "Fallback-Node",
+		Host:        "4.5.6.7",
+		AuthType:    model.AuthTypeAgent,
+		NetworkType: model.NetworkTypeIPv4Only,
+		Status:      model.ServerStatusOnline,
+	}
+	_ = serverRepo.Create(srvFallback)
+
+	// 基线
+	fbStats1 := &model.ProbeStats{
+		ServerID:     srvFallback.ID,
+		NetTotalSent: 1000,
+		NetTotalRecv: 2000,
+		XrayActive:   true,
+		SSHReachable: true,
+	}
+	mgr.UpdateAgentStats(srvFallback, fbStats1)
+
+	// 第二次上报网卡产生 200+300=500 增量
+	fbStats2 := &model.ProbeStats{
+		ServerID:     srvFallback.ID,
+		NetTotalSent: 1200,
+		NetTotalRecv: 2300,
+		XrayActive:   true,
+		SSHReachable: true,
+	}
+	mgr.UpdateAgentStats(srvFallback, fbStats2)
+
+	time.Sleep(50 * time.Millisecond)
+	hookMu.Lock()
+	// 800 (from stats2) + 500 (from fbStats2) = 1300
+	if totalHookDelta != 1300 {
+		t.Fatalf("回退模式增量计算错误: want 1300, got %d", totalHookDelta)
+	}
+	hookMu.Unlock()
 }

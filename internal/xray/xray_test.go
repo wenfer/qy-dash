@@ -40,8 +40,12 @@ func TestGenerateRealityConfig(t *testing.T) {
 		t.Fatalf("generated invalid json: %v", err)
 	}
 
-	if len(parsed.Inbounds) != 1 {
-		t.Fatalf("expected 1 inbound, got %d", len(parsed.Inbounds))
+	if parsed.Stats == nil || parsed.Api == nil {
+		t.Fatalf("expected Stats and Api configs to be configured")
+	}
+
+	if len(parsed.Inbounds) != 2 {
+		t.Fatalf("expected 2 inbounds (proxy + internal api), got %d", len(parsed.Inbounds))
 	}
 
 	inbound := parsed.Inbounds[0]
@@ -50,6 +54,11 @@ func TestGenerateRealityConfig(t *testing.T) {
 	}
 	if inbound.StreamSettings.RealitySettings.Dest != "itunes.apple.com:443" {
 		t.Fatalf("unexpected dest: %s", inbound.StreamSettings.RealitySettings.Dest)
+	}
+
+	apiInbound := parsed.Inbounds[1]
+	if apiInbound.Port != 10085 || apiInbound.Protocol != "dokodemo-door" {
+		t.Fatalf("unexpected api inbound: %+v", apiInbound)
 	}
 }
 

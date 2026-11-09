@@ -8,8 +8,36 @@ import (
 // ServerConfig represents the Xray JSON configuration structure
 type ServerConfig struct {
 	Log       LogConfig        `json:"log"`
+	Api       *APIConfig       `json:"api,omitempty"`
+	Stats     map[string]any   `json:"stats"`
+	Policy    *PolicyConfig    `json:"policy,omitempty"`
 	Inbounds  []InboundConfig  `json:"inbounds"`
 	Outbounds []OutboundConfig `json:"outbounds"`
+	Routing   *RoutingConfig   `json:"routing,omitempty"`
+}
+
+type APIConfig struct {
+	Tag      string   `json:"tag"`
+	Services []string `json:"services"`
+}
+
+type PolicyConfig struct {
+	System PolicySystem `json:"system"`
+}
+
+type PolicySystem struct {
+	StatsInboundUplink   bool `json:"statsInboundUplink"`
+	StatsInboundDownlink bool `json:"statsInboundDownlink"`
+}
+
+type RoutingConfig struct {
+	Rules []RoutingRule `json:"rules"`
+}
+
+type RoutingRule struct {
+	Type        string   `json:"type"`
+	InboundTag  []string `json:"inboundTag"`
+	OutboundTag string   `json:"outboundTag"`
 }
 
 type LogConfig struct {
@@ -17,11 +45,13 @@ type LogConfig struct {
 }
 
 type InboundConfig struct {
-	Port           int            `json:"port"`
-	Protocol       string         `json:"protocol"`
-	Settings       VLESSSettings  `json:"settings"`
-	StreamSettings StreamSettings `json:"streamSettings"`
-	Sniffing       *Sniffing      `json:"sniffing,omitempty"`
+	Tag            string          `json:"tag,omitempty"`
+	Listen         string          `json:"listen,omitempty"`
+	Port           int             `json:"port"`
+	Protocol       string          `json:"protocol"`
+	Settings       any             `json:"settings,omitempty"`
+	StreamSettings *StreamSettings `json:"streamSettings,omitempty"`
+	Sniffing       *Sniffing       `json:"sniffing,omitempty"`
 }
 
 type VLESSSettings struct {
@@ -111,8 +141,20 @@ func GenerateRealityConfig(port int, uuid string, destSNI string, privateKey str
 		Log: LogConfig{
 			LogLevel: "warning",
 		},
+		Stats: map[string]any{},
+		Api: &APIConfig{
+			Tag:      "api",
+			Services: []string{"StatsService"},
+		},
+		Policy: &PolicyConfig{
+			System: PolicySystem{
+				StatsInboundUplink:   true,
+				StatsInboundDownlink: true,
+			},
+		},
 		Inbounds: []InboundConfig{
 			{
+				Tag:      "vless-reality-in",
 				Port:     port,
 				Protocol: "vless",
 				Settings: VLESSSettings{
@@ -124,7 +166,7 @@ func GenerateRealityConfig(port int, uuid string, destSNI string, privateKey str
 					},
 					Decryption: "none",
 				},
-				StreamSettings: StreamSettings{
+				StreamSettings: &StreamSettings{
 					Network:  "tcp",
 					Security: "reality",
 					RealitySettings: &RealitySettings{
@@ -141,6 +183,15 @@ func GenerateRealityConfig(port int, uuid string, destSNI string, privateKey str
 					DestOverride: []string{"http", "tls", "quic"},
 				},
 			},
+			{
+				Tag:      "api-in",
+				Listen:   "127.0.0.1",
+				Port:     10085,
+				Protocol: "dokodemo-door",
+				Settings: map[string]any{
+					"address": "127.0.0.1",
+				},
+			},
 		},
 		Outbounds: []OutboundConfig{
 			{
@@ -150,6 +201,15 @@ func GenerateRealityConfig(port int, uuid string, destSNI string, privateKey str
 			{
 				Protocol: "blackhole",
 				Tag:      "block",
+			},
+		},
+		Routing: &RoutingConfig{
+			Rules: []RoutingRule{
+				{
+					Type:        "field",
+					InboundTag:  []string{"api-in"},
+					OutboundTag: "api",
+				},
 			},
 		},
 	}

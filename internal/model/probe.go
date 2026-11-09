@@ -42,6 +42,12 @@ type ProbeStats struct {
 	MonthTotalRecv   uint64 `json:"month_total_recv"`   // 当月累计入站 (当前自然月实际计量)
 	TCPConnCount     int    `json:"tcp_conn_count"`
 
+	// Proxy Core Traffic Metrics (from Xray/Sing-box Stats API)
+	ProxyTotalSent      uint64 `json:"proxy_total_sent,omitempty"`        // 代理核心累计上行
+	ProxyTotalRecv      uint64 `json:"proxy_total_recv,omitempty"`        // 代理核心累计下行
+	MonthProxyTotalSent uint64 `json:"month_proxy_total_sent,omitempty"`  // 当月代理累计上行
+	MonthProxyTotalRecv uint64 `json:"month_proxy_total_recv,omitempty"`  // 当月代理累计下行
+
 	// Health & Service
 	PingLatencyMs int64  `json:"ping_latency_ms"`           // TCP latency
 	SingBoxActive *bool  `json:"sing_box_active,omitempty"` // nil for agents predating sing-box monitoring
