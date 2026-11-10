@@ -271,13 +271,13 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
       <div className="fixed inset-y-0 right-0 w-full sm:w-auto max-w-full flex sm:pl-10">
         <div
-          className="w-full sm:w-screen max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-lg animate-in slide-in-from-right duration-200"
+          className="w-full sm:w-screen max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-750 flex flex-col justify-between shadow-2xl animate-in slide-in-from-right duration-200"
           role="dialog"
           aria-modal="true"
           aria-labelledby="server-drawer-title"
         >
           {/* Drawer Header */}
-          <div className="p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex items-start justify-between">
+          <div className="p-5 border-b border-slate-200 dark:border-slate-750 bg-slate-50/70 dark:bg-slate-950/60 flex items-start justify-between">
             <div className="min-w-0 pr-3">
               <div className="flex items-center space-x-2.5">
                 <span
@@ -987,7 +987,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
           </div>
 
           {/* Drawer Footer */}
-          <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2 whitespace-nowrap">
+          <div className="p-4 border-t border-slate-200 dark:border-slate-750 bg-slate-50/70 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2 whitespace-nowrap">
             <div className="flex items-center space-x-2">
               <button
                 type="button"

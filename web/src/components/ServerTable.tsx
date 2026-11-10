@@ -51,10 +51,10 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg overflow-hidden shadow-xs">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg overflow-hidden shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)]">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs min-w-[1150px]">
-          <thead className="bg-slate-100/90 dark:bg-slate-950/80 border-b border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-semibold">
+          <thead className="bg-slate-100/90 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-750 text-slate-700 dark:text-slate-200 font-semibold">
             <tr>
               <th className="py-2.5 px-3 whitespace-nowrap min-w-[200px] w-[220px]">节点</th>
               <th className="py-2.5 px-3 whitespace-nowrap min-w-[140px] w-[150px]">商家 / 续费到期</th>
@@ -90,8 +90,8 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   key={s.id}
                   className={`transition-colors ${
                     isOnline
-                      ? 'hover:bg-slate-50 dark:hover:bg-slate-800/35'
-                      : 'bg-rose-50/50 dark:bg-rose-950/15 hover:bg-rose-50/80 dark:hover:bg-rose-950/25 text-slate-600 dark:text-slate-400'
+                      ? 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                      : 'bg-rose-50/50 dark:bg-rose-950/20 hover:bg-rose-50/80 dark:hover:bg-rose-950/30 text-slate-600 dark:text-slate-400'
                   }`}
                 >
                   <td className={`py-2 px-3 font-bold whitespace-nowrap ${isOnline ? 'text-slate-900 dark:text-white' : 'text-slate-700 dark:text-slate-200'}`}>
@@ -213,7 +213,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     <div className="space-y-1">
                       {ips.ipv4 && (
                         <div className="flex items-center space-x-1.5 whitespace-nowrap">
-                          <span className="text-2xs font-mono px-1 py-0.5 rounded-sm font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700/80 shrink-0">
+                          <span className="text-2xs font-mono px-1 py-0.5 rounded-sm font-semibold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/60 shrink-0">
                             v4
                           </span>
                           <button
@@ -226,16 +226,16 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                             {copiedId === `${s.id}-v4` ? (
                               <Check size={11} className="text-emerald-500 dark:text-emerald-400" />
                             ) : (
-                              <Copy size={11} className="text-slate-400 hover:text-slate-600 dark:text-slate-600 dark:hover:text-slate-400" />
+                              <Copy size={11} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300" />
                             )}
                           </button>
                           {s.gfw_status_v4 === 'blocked' && (
-                            <span className="text-2xs font-medium px-1 py-0.5 rounded-xs bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/50 shrink-0 whitespace-nowrap" title="IPv4 疑似被 GFW 阻断">
+                            <span className="text-2xs font-medium px-1 py-0.5 rounded-xs bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 shrink-0 whitespace-nowrap" title="IPv4 疑似被 GFW 阻断">
                               被阻断
                             </span>
                           )}
                           {s.gfw_status_v4 === 'normal' && (
-                            <span className="text-2xs font-normal px-1 py-0.5 rounded-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700/60 shrink-0 whitespace-nowrap" title="IPv4 国内通畅">
+                            <span className="text-2xs font-medium px-1 py-0.5 rounded-xs bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 shrink-0 whitespace-nowrap" title="IPv4 国内通畅">
                               通畅
                             </span>
                           )}
@@ -244,7 +244,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
 
                       {ips.ipv6 && (
                         <div className="flex items-center space-x-1.5 whitespace-nowrap">
-                          <span className="text-2xs font-mono px-1 py-0.5 rounded-sm font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700/80 shrink-0">
+                          <span className="text-2xs font-mono px-1 py-0.5 rounded-sm font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 shrink-0">
                             v6
                           </span>
                           <button
@@ -257,7 +257,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                             {copiedId === `${s.id}-v6` ? (
                               <Check size={11} className="text-emerald-500 dark:text-emerald-400 shrink-0" />
                             ) : (
-                              <Copy size={11} className="text-slate-400 hover:text-slate-600 dark:text-slate-600 dark:hover:text-slate-400 shrink-0" />
+                              <Copy size={11} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 shrink-0" />
                             )}
                           </button>
                           {s.gfw_status_v6 === 'blocked' && (
@@ -334,11 +334,11 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   </td>
 
                   <td className="py-2 px-3 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                    <span className={isOnline ? "text-emerald-700 dark:text-emerald-400 font-semibold whitespace-nowrap" : "text-slate-500 dark:text-slate-500 whitespace-nowrap"}>
+                    <span className={isOnline ? "text-sky-600 dark:text-sky-400 font-semibold whitespace-nowrap" : "text-slate-500 dark:text-slate-500 whitespace-nowrap"}>
                       ↑{formatSpeed(isOnline ? (stats?.net_upload_speed ?? 0) : 0)}
                     </span>
                     <span className="mx-1 text-slate-400 dark:text-slate-600">/</span>
-                    <span className={isOnline ? "text-sky-700 dark:text-sky-400 font-semibold whitespace-nowrap" : "text-slate-500 dark:text-slate-500 whitespace-nowrap"}>
+                    <span className={isOnline ? "text-emerald-600 dark:text-emerald-400 font-semibold whitespace-nowrap" : "text-slate-500 dark:text-slate-500 whitespace-nowrap"}>
                       ↓{formatSpeed(isOnline ? (stats?.net_download_speed ?? 0) : 0)}
                     </span>
                   </td>

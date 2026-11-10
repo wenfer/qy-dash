@@ -640,12 +640,12 @@ export const App: React.FC = () => {
         {/* Section Header & Interactive Filter Bar */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
           {/* Status Filter Tabs */}
-          <div className="flex items-center space-x-1 overflow-x-auto pb-1 lg:pb-0 scrollbar-none bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800">
+          <div className="flex items-center space-x-1 overflow-x-auto pb-1 lg:pb-0 scrollbar-none bg-slate-100 dark:bg-slate-950/80 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800">
             <button
               onClick={() => setStatusFilter('all')}
               className={`px-3 py-1.5 rounded-md text-xs transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                 statusFilter === 'all'
-                  ? 'bg-white dark:bg-slate-850 text-slate-900 dark:text-white shadow-xs font-medium'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
@@ -657,11 +657,11 @@ export const App: React.FC = () => {
               onClick={() => setStatusFilter('online')}
               className={`px-3 py-1.5 rounded-md text-xs transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                 statusFilter === 'online'
-                  ? 'bg-white dark:bg-slate-850 text-slate-900 dark:text-white shadow-xs font-medium'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
               <span>在线</span>
               <span className="text-2xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{onlineCount}</span>
             </button>
@@ -671,7 +671,7 @@ export const App: React.FC = () => {
                 onClick={() => setStatusFilter('offline')}
                 className={`px-3 py-1.5 rounded-md text-xs transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                   statusFilter === 'offline'
-                    ? 'bg-white dark:bg-slate-850 text-rose-600 dark:text-rose-400 shadow-xs font-medium'
+                    ? 'bg-white dark:bg-slate-800 text-rose-600 dark:text-rose-400 shadow-xs font-semibold border border-slate-200/60 dark:border-rose-900/60'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
@@ -685,11 +685,11 @@ export const App: React.FC = () => {
               onClick={() => setStatusFilter('xray')}
               className={`px-3 py-1.5 rounded-md text-xs transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                 statusFilter === 'xray'
-                  ? 'bg-white dark:bg-slate-850 text-slate-900 dark:text-white shadow-xs font-medium'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
-              <ShieldCheck size={12} className="text-slate-500 dark:text-slate-400" />
+              <ShieldCheck size={12} className="text-indigo-500 dark:text-indigo-400" />
               <span>代理节点</span>
               <span className="text-2xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{xrayCount}</span>
             </button>
@@ -699,7 +699,7 @@ export const App: React.FC = () => {
                 onClick={() => setStatusFilter('expiring')}
                 className={`px-3 py-1.5 rounded-md text-xs transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                   statusFilter === 'expiring'
-                    ? 'bg-white dark:bg-slate-850 text-amber-600 dark:text-amber-400 shadow-xs font-medium'
+                    ? 'bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 shadow-xs font-semibold border border-slate-200/60 dark:border-amber-900/60'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
@@ -722,10 +722,10 @@ export const App: React.FC = () => {
                   aria-label="按国家或地区筛选"
                   value={countryFilter}
                   onChange={(e) => setCountryFilter(e.target.value)}
-                  className={`w-full sm:w-auto pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border rounded-md text-xs transition cursor-pointer focus:outline-none focus:border-slate-400 dark:focus:border-slate-600 ${
+                  className={`w-full sm:w-auto pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border rounded-md text-xs transition cursor-pointer focus:outline-none focus:border-sky-500 dark:focus:border-sky-400 ${
                     countryFilter !== 'all'
-                      ? 'border-slate-400 dark:border-slate-600 text-slate-900 dark:text-white font-medium'
-                      : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                      ? 'border-sky-500 dark:border-sky-500 text-slate-900 dark:text-white font-medium'
+                      : 'border-slate-200 dark:border-slate-750 text-slate-700 dark:text-slate-300'
                   }`}
                 >
                   <option value="all">全部地区 ({servers.length})</option>
@@ -747,10 +747,10 @@ export const App: React.FC = () => {
                 aria-label="主机排序规则"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as ServerSortOption)}
-                className={`w-full sm:w-auto pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border rounded-md text-xs transition cursor-pointer focus:outline-none focus:border-slate-400 dark:focus:border-slate-600 ${
+                className={`w-full sm:w-auto pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border rounded-md text-xs transition cursor-pointer focus:outline-none focus:border-sky-500 dark:focus:border-sky-400 ${
                   sortBy !== 'created_asc'
-                    ? 'border-slate-400 dark:border-slate-600 text-slate-900 dark:text-white font-medium'
-                    : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                    ? 'border-sky-500 dark:border-sky-500 text-slate-900 dark:text-white font-medium'
+                    : 'border-slate-200 dark:border-slate-750 text-slate-700 dark:text-slate-300'
                 }`}
               >
                 <option value="created_asc">添加顺序 (默认)</option>
@@ -772,7 +772,7 @@ export const App: React.FC = () => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="搜索别名、IP 或地区..."
-                className="w-full pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800/90 rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 shadow-xs transition"
+                className="w-full pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-md text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-sky-500/20 shadow-xs transition"
               />
               {searchQuery && (
                 <button

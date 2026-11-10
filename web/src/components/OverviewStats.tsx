@@ -1,7 +1,7 @@
 import React from 'react';
 import { GlobalOverview } from '../types';
 import { formatBytes, formatSpeed } from '../utils/format';
-import { ArrowUp, ArrowDown } from 'lucide-react';
+import { ArrowUp, ArrowDown, ShieldCheck } from 'lucide-react';
 
 interface OverviewStatsProps {
   overview?: GlobalOverview | null;
@@ -18,7 +18,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
       {/* 1. Host Health Overview */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg p-4 flex flex-col justify-between shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)] hover:border-slate-300 dark:hover:border-slate-650 transition-colors">
         <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
           集群在线状态
         </div>
@@ -46,14 +46,14 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
       </div>
 
       {/* 2. Bandwidth Rates */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg p-4 flex flex-col justify-between shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)] hover:border-slate-300 dark:hover:border-slate-650 transition-colors">
         <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
           实时带宽吞吐
         </div>
         <div className="grid grid-cols-2 gap-3 mt-1">
           <div>
-            <div className="text-2xs text-slate-400 dark:text-slate-500 font-medium flex items-center space-x-1 mb-1">
-              <ArrowUp size={10} className="text-slate-400 dark:text-slate-500" />
+            <div className="text-2xs text-sky-600 dark:text-sky-400 font-medium flex items-center space-x-1 mb-1">
+              <ArrowUp size={10} className="text-sky-500 dark:text-sky-400 font-bold" />
               <span>上传</span>
             </div>
             <div className="text-sm font-semibold text-slate-900 dark:text-white truncate tabular-nums">
@@ -61,8 +61,8 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
             </div>
           </div>
           <div>
-            <div className="text-2xs text-slate-400 dark:text-slate-500 font-medium flex items-center space-x-1 mb-1">
-              <ArrowDown size={10} className="text-slate-400 dark:text-slate-500" />
+            <div className="text-2xs text-emerald-600 dark:text-emerald-400 font-medium flex items-center space-x-1 mb-1">
+              <ArrowDown size={10} className="text-emerald-500 dark:text-emerald-400 font-bold" />
               <span>下载</span>
             </div>
             <div className="text-sm font-semibold text-slate-900 dark:text-white truncate tabular-nums">
@@ -73,22 +73,24 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
       </div>
 
       {/* 3. Cumulative Traffic (Current Natural Month) */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg p-4 flex flex-col justify-between shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)] hover:border-slate-300 dark:hover:border-slate-650 transition-colors">
         <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
           当月累计流量
         </div>
         <div className="mt-1 space-y-1.5">
           <div className="flex justify-between items-center text-xs">
-            <span className="text-slate-500 dark:text-slate-400 text-xs font-normal">
-              出站:
+            <span className="text-slate-500 dark:text-slate-400 text-xs font-normal flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
+              <span>出站:</span>
             </span>
             <span className="text-slate-900 dark:text-slate-100 font-mono text-xs font-medium tabular-nums">
               {formatBytes(overview?.total_sent ?? 0)}
             </span>
           </div>
           <div className="flex justify-between items-center text-xs">
-            <span className="text-slate-500 dark:text-slate-400 text-xs font-normal">
-              入站:
+            <span className="text-slate-500 dark:text-slate-400 text-xs font-normal flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+              <span>入站:</span>
             </span>
             <span className="text-slate-900 dark:text-slate-100 font-mono text-xs font-medium tabular-nums">
               {formatBytes(overview?.total_recv ?? 0)}
@@ -98,9 +100,10 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview }) => {
       </div>
 
       {/* 4. Protocol Service Overview */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between">
-        <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
-          代理核心实例
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg p-4 flex flex-col justify-between shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)] hover:border-slate-300 dark:hover:border-slate-650 transition-colors">
+        <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
+          <span>代理核心实例</span>
+          <ShieldCheck size={14} className="text-indigo-500 dark:text-indigo-400" />
         </div>
         <div className="mt-1">
           {totalNodes > 0 ? (

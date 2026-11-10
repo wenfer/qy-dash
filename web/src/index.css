@@ -19,19 +19,20 @@
   /* 普通控件依靠边框和表面色分层；阴影只留给弹窗、抽屉等浮层。 */
   --shadow-xs: 0 0 #0000;
 
-  --color-slate-50: #f9fafb;
-  --color-slate-100: #f3f4f6;
-  --color-slate-200: #e5e7eb;
-  --color-slate-300: #d1d5db;
-  --color-slate-400: #9ca3af;
-  --color-slate-500: #6b7280;
-  --color-slate-600: #4b5563;
-  --color-slate-700: #374151;
-  --color-slate-750: #2b2d33;
-  --color-slate-800: #222429;
-  --color-slate-850: #1b1c20;
-  --color-slate-900: #16171a;
-  --color-slate-950: #111215;
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-slate-650: #3a4960;
+  --color-slate-700: #334155;
+  --color-slate-750: #26354a;
+  --color-slate-800: #1e293b;
+  --color-slate-850: #162235;
+  --color-slate-900: #0f172a;
+  --color-slate-950: #090d16;
 
   /* 系统字体栈：本项目不内嵌任何 webfont 资源（构建产物中无 woff2），
      此处只声明实际会命中的系统字体，避免“声明了却加载不到”的假象。
@@ -45,7 +46,7 @@
 
 @layer base {
   body {
-    background-color: #f4f5f7;
+    background-color: #f1f5f9;
     @apply text-slate-900 font-sans antialiased min-h-screen;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -53,7 +54,7 @@
   }
 
   .dark body {
-    background-color: #111215;
+    background-color: #090d16;
     @apply text-slate-100;
   }
 
@@ -85,19 +86,19 @@
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: #2b2d33;
+  background: #26354a;
 }
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: #374151;
+  background: #334155;
 }
 
 .terminal-scroll {
-  scrollbar-color: #d1d5db #f9fafb;
+  scrollbar-color: #cbd5e1 #f8fafc;
   scrollbar-width: thin;
 }
 
 .dark .terminal-scroll {
-  scrollbar-color: #2b2d33 #111215;
+  scrollbar-color: #26354a #090d16;
 }
 
 .tabular-nums {
