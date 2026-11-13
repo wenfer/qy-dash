@@ -77,3 +77,52 @@ func TestCollectProxyTraffic_SingboxClashAPI(t *testing.T) {
 func boolPtr(b bool) *bool {
 	return &b
 }
+
+func TestCollectProxyTraffic_XrayUserStats(t *testing.T) {
+	c := NewCollector()
+	c.runCmd = func(name string, args ...string) ([]byte, error) {
+		// Mock xray api statsquery response with both inbound and user stats
+		mockJSON := `{
+			"stat": [
+				{"name": "inbound>>>vless-reality-in>>>traffic>>>uplink", "value": "1000"},
+				{"name": "inbound>>>vless-reality-in>>>traffic>>>downlink", "value": "2000"},
+				{"name": "user>>>sub_out-1>>>traffic>>>uplink", "value": "400"},
+				{"name": "user>>>sub_out-1>>>traffic>>>downlink", "value": "600"},
+				{"name": "user>>>sub_out-2>>>traffic>>>uplink", "value": "100"},
+				{"name": "user>>>sub_out-2>>>traffic>>>downlink", "value": "200"},
+				{"name": "user>>>admin>>>traffic>>>uplink", "value": "500"},
+				{"name": "user>>>admin>>>traffic>>>downlink", "value": "1200"}
+			]
+		}`
+		return []byte(mockJSON), nil
+	}
+
+	// Mock listening on 127.0.0.1:10085
+	listener, err := net.Listen("tcp", "127.0.0.1:10085")
+	if err != nil {
+		t.Skipf("无法在 127.0.0.1:10085 监听测试端口: %v", err)
+	}
+	defer listener.Close()
+
+	stats := &model.ProbeStats{
+		XrayActive: true,
+	}
+
+	c.collectProxyTraffic(stats)
+
+	if stats.ProxyTotalSent != 1000 || stats.ProxyTotalRecv != 2000 {
+		t.Fatalf("整机入站统计不符: sent=%d, recv=%d", stats.ProxyTotalSent, stats.ProxyTotalRecv)
+	}
+
+	if stats.UserProxyTraffic == nil {
+		t.Fatalf("UserProxyTraffic 不应为 nil")
+	}
+
+	if stats.UserProxyTraffic["out-1"] != 1000 {
+		t.Fatalf("out-1 流量统计不符 (400+600): got %d", stats.UserProxyTraffic["out-1"])
+	}
+
+	if stats.UserProxyTraffic["out-2"] != 300 {
+		t.Fatalf("out-2 流量统计不符 (100+200): got %d", stats.UserProxyTraffic["out-2"])
+	}
+}

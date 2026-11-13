@@ -74,6 +74,7 @@ type Collector struct {
 	proxyLastProbe  time.Time
 	lastProxySent   uint64
 	lastProxyRecv   uint64
+	lastUserProxy   map[string]uint64
 
 	// 以下为可替换的外部依赖，仅测试使用。
 	procRoot      string
@@ -538,6 +539,12 @@ func (c *Collector) collectProxyTraffic(stats *model.ProbeStats) {
 	if c.proxyProbedOnce && now.Sub(c.proxyLastProbe) < 15*time.Second {
 		stats.ProxyTotalSent = c.lastProxySent
 		stats.ProxyTotalRecv = c.lastProxyRecv
+		if c.lastUserProxy != nil {
+			stats.UserProxyTraffic = make(map[string]uint64, len(c.lastUserProxy))
+			for k, v := range c.lastUserProxy {
+				stats.UserProxyTraffic[k] = v
+			}
+		}
 		return
 	}
 
@@ -570,6 +577,7 @@ func (c *Collector) collectProxyTraffic(stats *model.ProbeStats) {
 				}
 				if json.Unmarshal(out, &resp) == nil && len(resp.Stat) > 0 {
 					var up, down uint64
+					userTraffic := make(map[string]uint64)
 					for _, item := range resp.Stat {
 						// 仅统计实际业务入站流量，排除 internal api 本身
 						if strings.HasPrefix(item.Name, "inbound>>>") && !strings.Contains(item.Name, "api") {
@@ -579,13 +587,26 @@ func (c *Collector) collectProxyTraffic(stats *model.ProbeStats) {
 							} else if strings.HasSuffix(item.Name, ">>>traffic>>>downlink") {
 								down += val
 							}
+						} else if strings.HasPrefix(item.Name, "user>>>") {
+							// 格式形如: user>>>sub_{output_id}>>>traffic>>>uplink | downlink
+							parts := strings.Split(item.Name, ">>>")
+							if len(parts) >= 4 && parts[2] == "traffic" {
+								tag := parts[1]
+								if strings.HasPrefix(tag, "sub_") {
+									outID := strings.TrimPrefix(tag, "sub_")
+									val := parseStatValue(item.Value)
+									userTraffic[outID] += val
+								}
+							}
 						}
 					}
-					if up > 0 || down > 0 {
+					if up > 0 || down > 0 || len(userTraffic) > 0 {
 						stats.ProxyTotalSent = up
 						stats.ProxyTotalRecv = down
+						stats.UserProxyTraffic = userTraffic
 						c.lastProxySent = up
 						c.lastProxyRecv = down
+						c.lastUserProxy = userTraffic
 						return
 					}
 				}
@@ -608,12 +629,29 @@ func (c *Collector) collectProxyTraffic(stats *model.ProbeStats) {
 				var data struct {
 					DownloadTotal uint64 `json:"downloadTotal"`
 					UploadTotal   uint64 `json:"uploadTotal"`
+					Connections   []struct {
+						Upload   uint64 `json:"upload"`
+						Download uint64 `json:"download"`
+						Metadata struct {
+							User string `json:"user"`
+						} `json:"metadata"`
+					} `json:"connections"`
 				}
 				if json.NewDecoder(resp.Body).Decode(&data) == nil {
+					userTraffic := make(map[string]uint64)
+					for _, conn := range data.Connections {
+						u := conn.Metadata.User
+						if strings.HasPrefix(u, "sub_") {
+							outID := strings.TrimPrefix(u, "sub_")
+							userTraffic[outID] += conn.Upload + conn.Download
+						}
+					}
 					stats.ProxyTotalSent = data.UploadTotal
 					stats.ProxyTotalRecv = data.DownloadTotal
+					stats.UserProxyTraffic = userTraffic
 					c.lastProxySent = data.UploadTotal
 					c.lastProxyRecv = data.DownloadTotal
+					c.lastUserProxy = userTraffic
 					return
 				}
 			}
@@ -623,6 +661,12 @@ func (c *Collector) collectProxyTraffic(stats *model.ProbeStats) {
 	// 保持前一次采得的值（若有）
 	stats.ProxyTotalSent = c.lastProxySent
 	stats.ProxyTotalRecv = c.lastProxyRecv
+	if c.lastUserProxy != nil {
+		stats.UserProxyTraffic = make(map[string]uint64, len(c.lastUserProxy))
+		for k, v := range c.lastUserProxy {
+			stats.UserProxyTraffic[k] = v
+		}
+	}
 }
 
 func parseStatValue(raw json.RawMessage) uint64 {

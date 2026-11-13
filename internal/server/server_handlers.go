@@ -767,18 +767,21 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		if req.EnableHysteria2 != nil {
 			hysteria = *req.EnableHysteria2
 		}
+		extraReality, extraHy := s.getActiveSingBoxUsersForServer(srv.ID)
 		result, deployErr := s.singboxDeployer.Deploy(ctx, singbox.DeployOptions{
 			Server: srv, RealityEnabled: reality, HysteriaEnabled: hysteria,
 			RealityPort: req.RealityPort, HysteriaPort: req.Hysteria2Port,
 			DestSNI: req.DestSNI, Subdomain: domain,
 			CryptoService: s.crypto, Runner: remoteRunner, LogFunc: logFunc, BeforeInstall: beforeInstall,
 			ExistingReality: existingReality, ExistingHysteria: existingHysteria,
+			ExtraRealityUsers: extraReality, ExtraHysteriaUsers: extraHy,
 		})
 		err = deployErr
 		if result != nil {
 			nodes, links = result.Nodes, result.Links
 		}
 	} else {
+		extraClients := s.getActiveSubClientsForServer(srv.ID)
 		deployRes, deployErr := s.deployer.Deploy(ctx, xray.DeployOptions{
 			Server:        srv,
 			RawCredential: rawCred,
@@ -788,6 +791,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 			CryptoService: s.crypto,
 			AgentRunner:   agentRunner,
 			BeforeInstall: beforeInstall,
+			ExtraClients:  extraClients,
 			LogFunc:       logFunc,
 		})
 		err = deployErr

@@ -79,3 +79,54 @@ func TestShareLinksCarryProtocolNames(t *testing.T) {
 		t.Fatalf("Hysteria2 分享链接错误: %s", hy2)
 	}
 }
+
+func TestGenerateMultiUserConfig(t *testing.T) {
+	cfg, err := GenerateConfig(ConfigOptions{
+		Reality: &RealityInboundOptions{
+			Port: 24443, UUID: "admin-uuid", Flow: "xtls-rprx-vision", ServerName: "www.apple.com", PrivateKey: "private-key", ShortID: "1234abcd",
+			ExtraUsers: []SingBoxUser{
+				{Name: "sub_out-1", UUID: "sub-1-uuid"},
+				{Name: "sub_out-2", UUID: "sub-2-uuid"},
+			},
+		},
+		Hysteria: &Hysteria2InboundOptions{
+			Port: 34443, Password: "admin-password", ServerName: "node.example.com", CertificatePath: "/etc/sing-box/tls.crt", KeyPath: "/etc/sing-box/tls.key",
+			ExtraUsers: []SingBoxUser{
+				{Name: "sub_out-1", Password: "sub-1-password"},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var decoded struct {
+		Inbounds []struct {
+			Type  string `json:"type"`
+			Users []struct {
+				Name string `json:"name"`
+			} `json:"users"`
+		} `json:"inbounds"`
+		Experimental struct {
+			V2RayAPI struct {
+				Stats struct {
+					Users []string `json:"users"`
+				} `json:"stats"`
+			} `json:"v2ray_api"`
+		} `json:"experimental"`
+	}
+	if err := json.Unmarshal([]byte(cfg), &decoded); err != nil {
+		t.Fatalf("配置不是合法 JSON: %v", err)
+	}
+
+	if len(decoded.Inbounds[0].Users) != 3 {
+		t.Fatalf("Reality 应有 3 个用户 (admin + 2 extra), 实际 %d", len(decoded.Inbounds[0].Users))
+	}
+	if len(decoded.Inbounds[1].Users) != 2 {
+		t.Fatalf("Hysteria2 应有 2 个用户 (admin + 1 extra), 实际 %d", len(decoded.Inbounds[1].Users))
+	}
+	statsUsers := decoded.Experimental.V2RayAPI.Stats.Users
+	if len(statsUsers) < 3 {
+		t.Fatalf("v2ray_api stats.users 至少应包含 admin, sub_out-1, sub_out-2, 实际: %v", statsUsers)
+	}
+}

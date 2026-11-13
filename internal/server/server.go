@@ -273,6 +273,9 @@ func NewServer(
 		probeManager.SetProxyTrafficHook(func(serverID string, deltaBytes uint64) {
 			srv.handleProxyTrafficDelta(serverID, deltaBytes)
 		})
+		probeManager.SetUserProxyTrafficHook(func(serverID string, deltas map[string]uint64) {
+			srv.handleUserProxyTrafficDelta(serverID, deltas)
+		})
 		subMgr.SetTrafficGetter(probeManager.GetCurrentMonthTraffic)
 	} else if trafficRepo != nil {
 		subMgr.SetTrafficGetter(func() (uint64, uint64) {
@@ -578,6 +581,28 @@ func (s *Server) getClientIP(r *http.Request) string {
 	return s.clientIP(r)
 }
 
+// handleUserProxyTrafficDelta 当节点上报细粒度单订阅用户代理流量增量时触发，精准累加到对应的输出订阅配额中。
+func (s *Server) handleUserProxyTrafficDelta(serverID string, deltas map[string]uint64) {
+	if len(deltas) == 0 || s.subOutputRepo == nil {
+		return
+	}
+
+	for outID, deltaBytes := range deltas {
+		if deltaBytes == 0 {
+			continue
+		}
+		out, err := s.subOutputRepo.GetByID(outID)
+		if err != nil || out == nil || !out.Enabled {
+			continue
+		}
+
+		// 检查每月自动重置配额
+		_, _ = s.subOutputRepo.CheckAndAutoReset(out)
+
+		_ = s.subOutputRepo.AddTrafficUsed(out.ID, int64(deltaBytes))
+	}
+}
+
 // handleProxyTrafficDelta 当节点产生真实代理流量增量时触发，自动累加到包含该节点的订阅输出配额中。
 func (s *Server) handleProxyTrafficDelta(serverID string, deltaBytes uint64) {
 	if deltaBytes == 0 || s.subOutputRepo == nil {
@@ -664,3 +689,197 @@ func (s *Server) PluginRepoManager() *market.RepositoryManager    { return s.plu
 func (s *Server) SetMirrorManager(m *market.MirrorManager) { s.mirrorManager = m }
 func (s *Server) SetPluginInstaller(i *installer.PluginInstaller) { s.pluginInstaller = i }
 
+// getActiveSubClientsForServer 获取分配给指定服务器节点的所有有效输出订阅专属 VLESS clients
+func (s *Server) getActiveSubClientsForServer(serverID string) []xray.VLESSClient {
+	if s.subOutputRepo == nil || s.nodeRepo == nil {
+		return nil
+	}
+
+	nodes, err := s.nodeRepo.ListByServerID(serverID)
+	if err != nil || len(nodes) == 0 {
+		return nil
+	}
+
+	outputs, err := s.subOutputRepo.List()
+	if err != nil || len(outputs) == 0 {
+		return nil
+	}
+
+	ruleEmbeds := make(map[string]bool)
+	if s.subRuleRepo != nil {
+		if rules, err := s.subRuleRepo.List(); err == nil {
+			for _, r := range rules {
+				if r != nil && r.EmbedLocalNodes {
+					ruleEmbeds[r.ID] = true
+				}
+			}
+		}
+	}
+
+	builtinSources := make(map[string]bool)
+	if s.subSourceRepo != nil {
+		if sources, err := s.subSourceRepo.List(); err == nil {
+			for _, src := range sources {
+				if src != nil && src.SourceType == model.SubSourceBuiltinXray {
+					builtinSources[src.ID] = true
+				}
+			}
+		}
+	}
+
+	now := time.Now()
+	var clients []xray.VLESSClient
+	seen := make(map[string]bool)
+
+	for _, out := range outputs {
+		if out == nil || !out.Enabled {
+			continue
+		}
+
+		// 检查是否过期
+		if out.TrafficExpireAt != nil && now.After(*out.TrafficExpireAt) {
+			continue
+		}
+
+		// 检查是否超额阻断
+		if out.TrafficLimitBytes > 0 && out.TrafficUsedBytes >= out.TrafficLimitBytes && out.OverQuotaAction == "block" {
+			continue
+		}
+
+		includesLocal := false
+		for _, ruleID := range out.RuleIDs {
+			if ruleEmbeds[ruleID] {
+				includesLocal = true
+				break
+			}
+		}
+		if !includesLocal {
+			for _, srcID := range out.SourceIDs {
+				if builtinSources[srcID] || srcID == "builtin_xray" {
+					includesLocal = true
+					break
+				}
+			}
+		}
+
+		if !includesLocal {
+			continue
+		}
+
+		for _, n := range nodes {
+			uuid := subscriber.DeriveSubClientUUID(out.ID, n.ID)
+			if !seen[uuid] {
+				seen[uuid] = true
+				clients = append(clients, xray.VLESSClient{
+					ID:    uuid,
+					Flow:  "xtls-rprx-vision",
+					Email: subscriber.SubClientUserTag(out.ID),
+				})
+			}
+		}
+	}
+
+	return clients
+}
+
+// getActiveSingBoxUsersForServer 获取分配给指定服务器节点的所有有效输出订阅专属 SingBox 用户 (Reality + Hysteria2)
+func (s *Server) getActiveSingBoxUsersForServer(serverID string) (realityUsers []singbox.SingBoxUser, hyUsers []singbox.SingBoxUser) {
+	if s.subOutputRepo == nil || s.nodeRepo == nil {
+		return nil, nil
+	}
+
+	nodes, err := s.nodeRepo.ListByServerID(serverID)
+	if err != nil || len(nodes) == 0 {
+		return nil, nil
+	}
+
+	outputs, err := s.subOutputRepo.List()
+	if err != nil || len(outputs) == 0 {
+		return nil, nil
+	}
+
+	ruleEmbeds := make(map[string]bool)
+	if s.subRuleRepo != nil {
+		if rules, err := s.subRuleRepo.List(); err == nil {
+			for _, r := range rules {
+				if r != nil && r.EmbedLocalNodes {
+					ruleEmbeds[r.ID] = true
+				}
+			}
+		}
+	}
+
+	builtinSources := make(map[string]bool)
+	if s.subSourceRepo != nil {
+		if sources, err := s.subSourceRepo.List(); err == nil {
+			for _, src := range sources {
+				if src != nil && src.SourceType == model.SubSourceBuiltinXray {
+					builtinSources[src.ID] = true
+				}
+			}
+		}
+	}
+
+	now := time.Now()
+	seenUUID := make(map[string]bool)
+	seenPass := make(map[string]bool)
+
+	for _, out := range outputs {
+		if out == nil || !out.Enabled {
+			continue
+		}
+
+		if out.TrafficExpireAt != nil && now.After(*out.TrafficExpireAt) {
+			continue
+		}
+
+		if out.TrafficLimitBytes > 0 && out.TrafficUsedBytes >= out.TrafficLimitBytes && out.OverQuotaAction == "block" {
+			continue
+		}
+
+		includesLocal := false
+		for _, ruleID := range out.RuleIDs {
+			if ruleEmbeds[ruleID] {
+				includesLocal = true
+				break
+			}
+		}
+		if !includesLocal {
+			for _, srcID := range out.SourceIDs {
+				if builtinSources[srcID] || srcID == "builtin_xray" {
+					includesLocal = true
+					break
+				}
+			}
+		}
+
+		if !includesLocal {
+			continue
+		}
+
+		tag := subscriber.SubClientUserTag(out.ID)
+
+		for _, n := range nodes {
+			uuid := subscriber.DeriveSubClientUUID(out.ID, n.ID)
+			if !seenUUID[uuid] {
+				seenUUID[uuid] = true
+				realityUsers = append(realityUsers, singbox.SingBoxUser{
+					Name: tag,
+					UUID: uuid,
+					Flow: "xtls-rprx-vision",
+				})
+			}
+
+			pass := subscriber.DeriveSubClientPassword(out.ID, n.ID, string(n.CredentialEncrypted))
+			if !seenPass[pass] {
+				seenPass[pass] = true
+				hyUsers = append(hyUsers, singbox.SingBoxUser{
+					Name:     tag,
+					Password: pass,
+				})
+			}
+		}
+	}
+
+	return realityUsers, hyUsers
+}

@@ -1066,3 +1066,121 @@ func TestServer_HandleProxyTrafficDelta(t *testing.T) {
 		t.Fatalf("无节点服务器不应累加流量: got %d", got1After.TrafficUsedBytes)
 	}
 }
+
+// TestUserProxyTrafficAccountingIsolation 验证多订阅共享同一节点时，细粒度流量独立计算与凭据隔离
+func TestUserProxyTrafficAccountingIsolation(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	// 1. 创建服务器和自建节点
+	testServer := &model.Server{
+		ID:          "srv-shared-node",
+		Name:        "Shared Node Host",
+		Host:        "8.8.4.4",
+		SSHPort:     22,
+		AuthType:    model.AuthTypeAgent,
+		NetworkType: model.NetworkTypeDualStack,
+		Status:      model.ServerStatusOnline,
+	}
+	if err := srv.serverRepo.Create(testServer); err != nil {
+		t.Fatalf("创建服务器失败: %v", err)
+	}
+	testNode := &model.XrayNode{
+		ID:         "node-shared-1",
+		ServerID:   testServer.ID,
+		Protocol:   model.ProtocolVLESSReality,
+		ListenPort: 443,
+		UUID:       "00000000-0000-0000-0000-000000000001",
+		ShareLink:  "vless://00000000-0000-0000-0000-000000000001@8.8.4.4:443?security=reality#Shared",
+		IsRunning:  true,
+	}
+	if err := srv.nodeRepo.Create(testNode); err != nil {
+		t.Fatalf("创建节点失败: %v", err)
+	}
+
+	// 2. 创建开启了 embed_local_nodes 的规则
+	ruleWithLocal := &model.ConversionRule{
+		ID:              "rule-embed-local",
+		Name:            "Rule With Local",
+		EmbedLocalNodes: true,
+	}
+	if err := srv.subRuleRepo.Create(ruleWithLocal); err != nil {
+		t.Fatalf("创建规则失败: %v", err)
+	}
+
+	// 3. 创建输出订阅 A 和 B，两者都引用了包含自建节点的规则
+	outA := &model.SubscriptionOutput{
+		ID:                "out-user-A",
+		Name:              "Output A",
+		Token:             "token-user-A",
+		Format:            model.OutputFormatClashMeta,
+		RuleIDs:           []string{ruleWithLocal.ID},
+		Enabled:           true,
+		TrafficLimitBytes: 10 * 1024 * 1024,
+		TrafficUsedBytes:  0,
+	}
+	if err := srv.subOutputRepo.Create(outA); err != nil {
+		t.Fatalf("创建输出 A 失败: %v", err)
+	}
+
+	outB := &model.SubscriptionOutput{
+		ID:                "out-user-B",
+		Name:              "Output B",
+		Token:             "token-user-B",
+		Format:            model.OutputFormatClashMeta,
+		RuleIDs:           []string{ruleWithLocal.ID},
+		Enabled:           true,
+		TrafficLimitBytes: 10 * 1024 * 1024,
+		TrafficUsedBytes:  0,
+	}
+	if err := srv.subOutputRepo.Create(outB); err != nil {
+		t.Fatalf("创建输出 B 失败: %v", err)
+	}
+
+	// 4. 验证节点多用户凭据生成与隔离
+	clients := srv.getActiveSubClientsForServer(testServer.ID)
+	if len(clients) != 2 {
+		t.Fatalf("期望为该节点生成 2 个专属客户端，实际 %d", len(clients))
+	}
+	if clients[0].ID == clients[1].ID {
+		t.Fatalf("各输出订阅专有 UUID 严禁相同: %s vs %s", clients[0].ID, clients[1].ID)
+	}
+
+	// 5. 模拟仅用户 A 产生了 3MB 代理流量增量
+	deltaA := uint64(3 * 1024 * 1024)
+	srv.handleUserProxyTrafficDelta(testServer.ID, map[string]uint64{
+		outA.ID: deltaA,
+	})
+
+	gotA, err := srv.subOutputRepo.GetByID(outA.ID)
+	if err != nil {
+		t.Fatalf("GetByID outA failed: %v", err)
+	}
+	if gotA.TrafficUsedBytes != int64(deltaA) {
+		t.Fatalf("outA 已用流量应累加为 %d, got %d", deltaA, gotA.TrafficUsedBytes)
+	}
+
+	gotB, err := srv.subOutputRepo.GetByID(outB.ID)
+	if err != nil {
+		t.Fatalf("GetByID outB failed: %v", err)
+	}
+	if gotB.TrafficUsedBytes != 0 {
+		t.Fatalf("outB 未产生流量，已用流量应保持为 0, got %d", gotB.TrafficUsedBytes)
+	}
+
+	// 6. 模拟仅用户 B 产生了 1MB 代理流量增量
+	deltaB := uint64(1 * 1024 * 1024)
+	srv.handleUserProxyTrafficDelta(testServer.ID, map[string]uint64{
+		outB.ID: deltaB,
+	})
+
+	gotA2, _ := srv.subOutputRepo.GetByID(outA.ID)
+	if gotA2.TrafficUsedBytes != int64(deltaA) {
+		t.Fatalf("outA 流量不应受 outB 影响: want %d, got %d", deltaA, gotA2.TrafficUsedBytes)
+	}
+
+	gotB2, _ := srv.subOutputRepo.GetByID(outB.ID)
+	if gotB2.TrafficUsedBytes != int64(deltaB) {
+		t.Fatalf("outB 已用流量应累加为 %d, got %d", deltaB, gotB2.TrafficUsedBytes)
+	}
+}

@@ -436,7 +436,8 @@ func (s *Server) handleXrayModifyNode(w http.ResponseWriter, r *http.Request, se
 	defer cancel()
 
 	// 4. Generate new configuration
-	cfgJSON, err := xray.GenerateRealityConfig(req.Port, uuid, req.DestSNI, privKey, shortID)
+	extraClients := s.getActiveSubClientsForServer(srv.ID)
+	cfgJSON, err := xray.GenerateRealityConfigWithClients(req.Port, uuid, req.DestSNI, privKey, shortID, extraClients)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, "生成配置失败: "+err.Error())
 		return

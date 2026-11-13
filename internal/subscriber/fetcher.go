@@ -400,6 +400,15 @@ func FetchBuiltinNodes(nodes []*model.XrayNode) []model.ProxyNode {
 		node.SourceID = "builtin_xray"
 		node.SourceName = "本系统自建节点"
 		node.IsBuiltin = true
+		if node.Params == nil {
+			node.Params = make(map[string]string)
+		}
+		if n.ID != "" {
+			node.Params["_builtin_node_id"] = n.ID
+		}
+		if n.ServerID != "" {
+			node.Params["_builtin_server_id"] = n.ServerID
+		}
 		out = append(out, node)
 	}
 	return out

@@ -23,6 +23,7 @@ type DeployOptions struct {
 	LogFunc       func(msg string)
 	AgentRunner   func(script string) (string, error)
 	BeforeInstall func() error
+	ExtraClients  []VLESSClient
 }
 
 // DeployResult holds the outcome of a successful deployment
@@ -81,7 +82,7 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 		return nil, err
 	}
 
-	cfgJSON, err := GenerateRealityConfig(opts.Port, nodeUUID, opts.DestSNI, keyPair.PrivateKey, shortID)
+	cfgJSON, err := GenerateRealityConfigWithClients(opts.Port, nodeUUID, opts.DestSNI, keyPair.PrivateKey, shortID, opts.ExtraClients)
 	if err != nil {
 		return nil, fmt.Errorf("生成 Xray 配置文件失败: %w", err)
 	}

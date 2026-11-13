@@ -26,8 +26,10 @@ type DeployOptions struct {
 	Runner          func(string) (string, error)
 	BeforeInstall   func() error
 	// Preserve existing client identities during core migration and edits.
-	ExistingReality  *model.XrayNode
-	ExistingHysteria *model.XrayNode
+	ExistingReality    *model.XrayNode
+	ExistingHysteria   *model.XrayNode
+	ExtraRealityUsers  []SingBoxUser
+	ExtraHysteriaUsers []SingBoxUser
 }
 
 type DeployResult struct {
@@ -117,7 +119,10 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 				return nil, err
 			}
 		}
-		realityCfg = &RealityInboundOptions{Port: opts.RealityPort, UUID: uuid, Flow: "xtls-rprx-vision", ServerName: opts.DestSNI, PrivateKey: realityPrivate, ShortID: shortID}
+		realityCfg = &RealityInboundOptions{
+			Port: opts.RealityPort, UUID: uuid, Flow: "xtls-rprx-vision", ServerName: opts.DestSNI, PrivateKey: realityPrivate, ShortID: shortID,
+			ExtraUsers: opts.ExtraRealityUsers,
+		}
 	}
 	if opts.HysteriaEnabled {
 		if existing := opts.ExistingHysteria; existing != nil {
@@ -137,7 +142,10 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 				return nil, err
 			}
 		}
-		hysteriaCfg = &Hysteria2InboundOptions{Port: opts.HysteriaPort, Password: hyPassword, ServerName: tlsName, CertificatePath: "/usr/local/etc/sing-box/tls.crt", KeyPath: "/usr/local/etc/sing-box/tls.key"}
+		hysteriaCfg = &Hysteria2InboundOptions{
+			Port: opts.HysteriaPort, Password: hyPassword, ServerName: tlsName, CertificatePath: "/usr/local/etc/sing-box/tls.crt", KeyPath: "/usr/local/etc/sing-box/tls.key",
+			ExtraUsers: opts.ExtraHysteriaUsers,
+		}
 	}
 
 	cfgJSON, err := GenerateConfig(ConfigOptions{Reality: realityCfg, Hysteria: hysteriaCfg})

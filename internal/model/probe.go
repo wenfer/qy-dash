@@ -43,10 +43,11 @@ type ProbeStats struct {
 	TCPConnCount     int    `json:"tcp_conn_count"`
 
 	// Proxy Core Traffic Metrics (from Xray/Sing-box Stats API)
-	ProxyTotalSent      uint64 `json:"proxy_total_sent,omitempty"`        // 代理核心累计上行
-	ProxyTotalRecv      uint64 `json:"proxy_total_recv,omitempty"`        // 代理核心累计下行
-	MonthProxyTotalSent uint64 `json:"month_proxy_total_sent,omitempty"`  // 当月代理累计上行
-	MonthProxyTotalRecv uint64 `json:"month_proxy_total_recv,omitempty"`  // 当月代理累计下行
+	ProxyTotalSent      uint64            `json:"proxy_total_sent,omitempty"`        // 代理核心累计上行
+	ProxyTotalRecv      uint64            `json:"proxy_total_recv,omitempty"`        // 代理核心累计下行
+	MonthProxyTotalSent uint64            `json:"month_proxy_total_sent,omitempty"`  // 当月代理累计上行
+	MonthProxyTotalRecv uint64            `json:"month_proxy_total_recv,omitempty"`  // 当月代理累计下行
+	UserProxyTraffic    map[string]uint64 `json:"user_proxy_traffic,omitempty"`      // 各输出订阅的代理累计流量 (sub_{output_id} 聚合)
 
 	// Health & Service
 	PingLatencyMs int64  `json:"ping_latency_ms"`           // TCP latency

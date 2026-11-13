@@ -383,3 +383,12 @@ type OutputPreview struct {
 	Warnings []string `json:"warnings,omitempty"`
 	Error    string   `json:"error,omitempty"`
 }
+
+// SubClientCredential 定义单个输出订阅在特定节点上的专属凭证与统计标签
+type SubClientCredential struct {
+	OutputID string `json:"output_id"`
+	NodeID   string `json:"node_id"`
+	UserTag  string `json:"user_tag"` // "sub_" + output_id
+	UUID     string `json:"uuid"`     // 派生的专有 UUID (VLESS/VMess)
+	Password string `json:"password"` // 派生的专有密码 (Hysteria2/Trojan)
+}

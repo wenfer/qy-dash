@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"log"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -718,7 +719,55 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 		warnings = append(warnings, fmt.Sprintf("转换规则过滤后所有节点均被剔除（规则前 %d 个节点 -> 规则后 0 个节点），请检查分流与关键词过滤配置", beforeRulesCount))
 	}
 
+	// 为该输出订阅注入专有的自建节点客户端凭证 (UUID / Password)，保证多订阅流量单独计量
+	ruleProcessedNodes = specializeBuiltinNodesForOutput(out, ruleProcessedNodes)
+
 	return ruleProcessedNodes, warnings, sourceBreakdown, hasDegraded, nil
+}
+
+// specializeBuiltinNodesForOutput 为特定输出订阅注入专有的自建节点客户端凭据（UUID / Password），
+// 实现多订阅输出连接同一节点时的内核级凭据隔离与独立流量计量。
+func specializeBuiltinNodesForOutput(out *model.SubscriptionOutput, nodes []model.ProxyNode) []model.ProxyNode {
+	if out == nil || out.ID == "" || len(nodes) == 0 {
+		return nodes
+	}
+	result := make([]model.ProxyNode, len(nodes))
+	for i, n := range nodes {
+		if !n.IsBuiltin {
+			result[i] = n
+			continue
+		}
+		nodeCopy := n
+		// 复制 Params map，避免并发修改共享引用
+		nodeCopy.Params = make(map[string]string, len(n.Params)+2)
+		for k, v := range n.Params {
+			nodeCopy.Params[k] = v
+		}
+
+		nodeID := nodeCopy.Params["_builtin_node_id"]
+		if nodeID == "" {
+			nodeID = nodeCopy.Host + ":" + strconv.Itoa(nodeCopy.Port)
+		}
+
+		proto := CanonicalProtocol(nodeCopy.Protocol)
+		switch proto {
+		case "vless", "vmess":
+			exclusiveUUID := DeriveSubClientUUID(out.ID, nodeID)
+			nodeCopy.Params["uuid"] = exclusiveUUID
+			if uri, ok := nodeToURI(nodeCopy); ok {
+				nodeCopy.RawLink = uri
+			}
+		case "hysteria2", "trojan":
+			baseCred := nodeCopy.Params["password"]
+			exclusivePassword := DeriveSubClientPassword(out.ID, nodeID, baseCred)
+			nodeCopy.Params["password"] = exclusivePassword
+			if uri, ok := nodeToURI(nodeCopy); ok {
+				nodeCopy.RawLink = uri
+			}
+		}
+		result[i] = nodeCopy
+	}
+	return result
 }
 
 // rulesIncludeLocalNodes 判断规则集中是否有规则要求并入自建节点。

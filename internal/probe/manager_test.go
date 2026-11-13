@@ -424,3 +424,71 @@ func TestProxyTrafficDeltaAndHook(t *testing.T) {
 	}
 	hookMu.Unlock()
 }
+
+func TestUserProxyTrafficDeltaAndHook(t *testing.T) {
+	db, err := store.InitDB(":memory:")
+	if err != nil {
+		t.Fatalf("failed to init db: %v", err)
+	}
+	defer db.Close()
+
+	serverRepo := store.NewServerRepository(db)
+	crypto, _ := config.NewCryptoService("test-secret-key-32-chars-length!!")
+	nodeRepo := store.NewNodeRepository(db)
+	mgr := NewManager(serverRepo, nodeRepo, crypto, 10*time.Second)
+
+	var hookMu sync.Mutex
+	userDeltas := make(map[string]uint64)
+
+	mgr.SetUserProxyTrafficHook(func(serverID string, deltas map[string]uint64) {
+		hookMu.Lock()
+		defer hookMu.Unlock()
+		for k, v := range deltas {
+			userDeltas[k] += v
+		}
+	})
+
+	srv := &model.Server{
+		ID:          "srv-user-proxy",
+		Name:        "User-Proxy-Node",
+		Host:        "5.6.7.8",
+		SSHPort:     22,
+		AuthType:    model.AuthTypeAgent,
+		NetworkType: model.NetworkTypeIPv4Only,
+		Status:      model.ServerStatusOnline,
+	}
+	_ = serverRepo.Create(srv)
+
+	// 1. 基线
+	s1 := &model.ProbeStats{
+		ServerID:      srv.ID,
+		UptimeSeconds: 100,
+		UserProxyTraffic: map[string]uint64{
+			"out-1": 1000,
+			"out-2": 2000,
+		},
+	}
+	mgr.UpdateAgentStats(srv, s1)
+
+	// 2. 增量: out-1 +500, out-2 +300
+	s2 := &model.ProbeStats{
+		ServerID:      srv.ID,
+		UptimeSeconds: 110,
+		UserProxyTraffic: map[string]uint64{
+			"out-1": 1500,
+			"out-2": 2300,
+		},
+	}
+	mgr.UpdateAgentStats(srv, s2)
+
+	time.Sleep(50 * time.Millisecond)
+	hookMu.Lock()
+	defer hookMu.Unlock()
+
+	if userDeltas["out-1"] != 500 {
+		t.Fatalf("out-1 增量错误: want 500, got %d", userDeltas["out-1"])
+	}
+	if userDeltas["out-2"] != 300 {
+		t.Fatalf("out-2 增量错误: want 300, got %d", userDeltas["out-2"])
+	}
+}

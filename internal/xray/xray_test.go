@@ -62,6 +62,52 @@ func TestGenerateRealityConfig(t *testing.T) {
 	}
 }
 
+func TestGenerateRealityConfigWithClients(t *testing.T) {
+	extra := []VLESSClient{
+		{ID: "sub-client-uuid-1", Flow: "xtls-rprx-vision", Email: "sub_out-1"},
+		{ID: "sub-client-uuid-2", Flow: "xtls-rprx-vision", Email: "sub_out-2"},
+	}
+	cfgJSON, err := GenerateRealityConfigWithClients(443, "admin-uuid", "itunes.apple.com", "privkey", "shortid", extra)
+	if err != nil {
+		t.Fatalf("failed to generate reality config with clients: %v", err)
+	}
+
+	var parsed struct {
+		Policy struct {
+			Levels map[string]struct {
+				StatsUserUplink   bool `json:"statsUserUplink"`
+				StatsUserDownlink bool `json:"statsUserDownlink"`
+			} `json:"levels"`
+		} `json:"policy"`
+		Inbounds []struct {
+			Settings struct {
+				Clients []VLESSClient `json:"clients"`
+			} `json:"settings"`
+		} `json:"inbounds"`
+	}
+	if err := json.Unmarshal([]byte(cfgJSON), &parsed); err != nil {
+		t.Fatalf("unmarshal error: %v", err)
+	}
+
+	if !parsed.Policy.Levels["0"].StatsUserUplink || !parsed.Policy.Levels["0"].StatsUserDownlink {
+		t.Fatalf("policy levels.0 must have statsUserUplink and statsUserDownlink enabled")
+	}
+
+	clients := parsed.Inbounds[0].Settings.Clients
+	if len(clients) != 3 {
+		t.Fatalf("expected 3 clients (admin + 2 extra), got %d", len(clients))
+	}
+	if clients[0].ID != "admin-uuid" || clients[0].Email != "admin" {
+		t.Fatalf("clients[0] unexpected: %+v", clients[0])
+	}
+	if clients[1].ID != "sub-client-uuid-1" || clients[1].Email != "sub_out-1" {
+		t.Fatalf("clients[1] unexpected: %+v", clients[1])
+	}
+	if clients[2].ID != "sub-client-uuid-2" || clients[2].Email != "sub_out-2" {
+		t.Fatalf("clients[2] unexpected: %+v", clients[2])
+	}
+}
+
 func TestBuildRealityShareLink(t *testing.T) {
 	link := BuildRealityShareLink(ShareLinkParams{
 		UUID:      "a8098c1a-f86e-11da-bd1a-00112444be1e",

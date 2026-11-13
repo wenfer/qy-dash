@@ -22,7 +22,13 @@ type APIConfig struct {
 }
 
 type PolicyConfig struct {
-	System PolicySystem `json:"system"`
+	Levels map[string]PolicyLevel `json:"levels,omitempty"`
+	System PolicySystem           `json:"system"`
+}
+
+type PolicyLevel struct {
+	StatsUserUplink   bool `json:"statsUserUplink"`
+	StatsUserDownlink bool `json:"statsUserDownlink"`
 }
 
 type PolicySystem struct {
@@ -60,8 +66,9 @@ type VLESSSettings struct {
 }
 
 type VLESSClient struct {
-	ID   string `json:"id"`
-	Flow string `json:"flow,omitempty"`
+	ID    string `json:"id"`
+	Flow  string `json:"flow,omitempty"`
+	Email string `json:"email,omitempty"`
 }
 
 type StreamSettings struct {
@@ -133,8 +140,34 @@ var RecommendedSNIList = []string{
 
 // GenerateRealityConfig creates an Xray server JSON configuration for VLESS-Reality
 func GenerateRealityConfig(port int, uuid string, destSNI string, privateKey string, shortID string) (string, error) {
+	return GenerateRealityConfigWithClients(port, uuid, destSNI, privateKey, shortID, nil)
+}
+
+// GenerateRealityConfigWithClients creates an Xray server JSON configuration with multi-user client credentials support
+func GenerateRealityConfigWithClients(port int, uuid string, destSNI string, privateKey string, shortID string, extraClients []VLESSClient) (string, error) {
 	if destSNI == "" {
 		destSNI = DefaultDestSNI
+	}
+
+	clients := []VLESSClient{
+		{
+			ID:    uuid,
+			Flow:  "xtls-rprx-vision",
+			Email: "admin",
+		},
+	}
+	for _, c := range extraClients {
+		if c.ID != "" {
+			flow := c.Flow
+			if flow == "" {
+				flow = "xtls-rprx-vision"
+			}
+			clients = append(clients, VLESSClient{
+				ID:    c.ID,
+				Flow:  flow,
+				Email: c.Email,
+			})
+		}
 	}
 
 	cfg := ServerConfig{
@@ -144,9 +177,15 @@ func GenerateRealityConfig(port int, uuid string, destSNI string, privateKey str
 		Stats: map[string]any{},
 		Api: &APIConfig{
 			Tag:      "api",
-			Services: []string{"StatsService"},
+			Services: []string{"StatsService", "HandlerService"},
 		},
 		Policy: &PolicyConfig{
+			Levels: map[string]PolicyLevel{
+				"0": {
+					StatsUserUplink:   true,
+					StatsUserDownlink: true,
+				},
+			},
 			System: PolicySystem{
 				StatsInboundUplink:   true,
 				StatsInboundDownlink: true,
@@ -158,12 +197,7 @@ func GenerateRealityConfig(port int, uuid string, destSNI string, privateKey str
 				Port:     port,
 				Protocol: "vless",
 				Settings: VLESSSettings{
-					Clients: []VLESSClient{
-						{
-							ID:   uuid,
-							Flow: "xtls-rprx-vision",
-						},
-					},
+					Clients:    clients,
 					Decryption: "none",
 				},
 				StreamSettings: &StreamSettings{

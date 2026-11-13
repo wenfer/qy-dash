@@ -21,6 +21,7 @@ type rawNetStats struct {
 	uptime    uint64
 	init      bool
 	proxyInit bool
+	userProxy map[string]uint64
 }
 
 type serverMonthCache struct {
@@ -51,8 +52,9 @@ type Manager struct {
 	listeners       map[BroadcastListener]struct{}
 	listenerMu      sync.RWMutex
 	stopChan            chan struct{}
-	onStatusChange      func(server *model.Server, oldStatus, newStatus model.ServerStatus)
-	onProxyTrafficDelta func(serverID string, deltaBytes uint64)
+	onStatusChange          func(server *model.Server, oldStatus, newStatus model.ServerStatus)
+	onProxyTrafficDelta     func(serverID string, deltaBytes uint64)
+	onUserProxyTrafficDelta func(serverID string, deltas map[string]uint64)
 
 	trafficRepo        *store.TrafficRepository
 	trafficMu          sync.Mutex
@@ -104,6 +106,13 @@ func (m *Manager) SetStatusChangeHook(fn func(server *model.Server, oldStatus, n
 func (m *Manager) SetProxyTrafficHook(fn func(serverID string, deltaBytes uint64)) {
 	m.mu.Lock()
 	m.onProxyTrafficDelta = fn
+	m.mu.Unlock()
+}
+
+// SetUserProxyTrafficHook sets an asynchronous listener called when per-user proxy traffic delta is recorded.
+func (m *Manager) SetUserProxyTrafficHook(fn func(serverID string, deltas map[string]uint64)) {
+	m.mu.Lock()
+	m.onUserProxyTrafficDelta = fn
 	m.mu.Unlock()
 }
 
@@ -507,6 +516,7 @@ func (m *Manager) recordTrafficDelta(serverID string, stats *model.ProbeStats) {
 			uptime:    curUptime,
 			init:      true,
 			proxyInit: proxyActive,
+			userProxy: cloneUserProxy(stats.UserProxyTraffic),
 		}
 		if cache := m.serverMonthTraffic[serverID]; cache != nil {
 			stats.MonthTotalSent = cache.sent
@@ -580,6 +590,26 @@ func (m *Manager) recordTrafficDelta(serverID string, stats *model.ProbeStats) {
 		dProxyTotal = dSent + dRecv
 	}
 
+	// 计算细粒度各订阅用户的代理流量增量 (多输出订阅独立计量)
+	dUserDeltas := make(map[string]uint64)
+	if len(stats.UserProxyTraffic) > 0 {
+		for outID, curTraffic := range stats.UserProxyTraffic {
+			prevTraffic, hasPrev := prev.userProxy[outID]
+			if !hasPrev {
+				// 首次观测到该输出订阅流量，建立基准，增量计 0
+				continue
+			}
+			if curTraffic >= prevTraffic {
+				delta := curTraffic - prevTraffic
+				if delta > 0 {
+					dUserDeltas[outID] = delta
+				}
+			} else if isReboot {
+				dUserDeltas[outID] = curTraffic
+			}
+		}
+	}
+
 	m.lastRawStats[serverID] = rawNetStats{
 		sent:      curSent,
 		recv:      curRecv,
@@ -588,6 +618,7 @@ func (m *Manager) recordTrafficDelta(serverID string, stats *model.ProbeStats) {
 		uptime:    curUptime,
 		init:      true,
 		proxyInit: proxyInit,
+		userProxy: cloneUserProxy(stats.UserProxyTraffic),
 	}
 
 	if dSent > 0 || dRecv > 0 {
@@ -624,8 +655,16 @@ func (m *Manager) recordTrafficDelta(serverID string, stats *model.ProbeStats) {
 	}
 	m.trafficMu.Unlock()
 
-	// 异步触发代理流量增量 Hook（更新订阅已用流量）
-	if dProxyTotal > 0 {
+	// 异步触发细粒度用户代理流量增量 Hook（精确扣除对应订阅输出流量）；
+	// 若无细粒度指标则回退至整机代理增量 Hook (广播兼容)
+	if len(dUserDeltas) > 0 {
+		m.mu.RLock()
+		userHook := m.onUserProxyTrafficDelta
+		m.mu.RUnlock()
+		if userHook != nil {
+			go userHook(serverID, dUserDeltas)
+		}
+	} else if dProxyTotal > 0 {
 		m.mu.RLock()
 		hook := m.onProxyTrafficDelta
 		m.mu.RUnlock()
@@ -633,6 +672,17 @@ func (m *Manager) recordTrafficDelta(serverID string, stats *model.ProbeStats) {
 			go hook(serverID, dProxyTotal)
 		}
 	}
+}
+
+func cloneUserProxy(m map[string]uint64) map[string]uint64 {
+	if m == nil {
+		return nil
+	}
+	cp := make(map[string]uint64, len(m))
+	for k, v := range m {
+		cp[k] = v
+	}
+	return cp
 }
 
 // FlushTraffic 将内存中所有待落盘的自然日流量增量以单次事务批量写入 SQLite。
