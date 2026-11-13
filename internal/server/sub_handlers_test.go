@@ -1340,6 +1340,21 @@ func TestSyncProxyClientsDynamicUpdate_Singbox(t *testing.T) {
 		t.Fatalf("创建节点失败: %v", err)
 	}
 
+	encHyPass, _ := srv.crypto.EncryptString("hy-base-secret")
+	hyNode := &model.XrayNode{
+		ID:                  "node-singbox-hy",
+		ServerID:            testServer.ID,
+		Core:                model.ProxyCoreSingBox,
+		Protocol:            model.ProtocolHysteria2,
+		ListenPort:          8443,
+		CredentialEncrypted: encHyPass,
+		Domain:              "hy.example.com",
+		IsRunning:           true,
+	}
+	if err := srv.nodeRepo.Create(hyNode); err != nil {
+		t.Fatalf("创建 Hy 节点失败: %v", err)
+	}
+
 	ruleWithLocal := &model.ConversionRule{
 		ID:              "rule-singbox-sync",
 		Name:            "Rule Singbox Sync",
@@ -1388,9 +1403,13 @@ func TestSyncProxyClientsDynamicUpdate_Singbox(t *testing.T) {
 	}
 
 	uuidA := subscriber.DeriveSubClientUUID(outA.ID, testNode.ID)
+	hyPassA := subscriber.DeriveSubClientPassword(outA.ID, hyNode.ID, "hy-base-secret")
 	tagA := subscriber.SubClientUserTag(outA.ID)
 	if !hasInLastApply(uuidA) {
 		t.Fatalf("Singbox 同步生成的配置应包含 outA 的专有 UUID: %s", uuidA)
+	}
+	if !hasInLastApply(hyPassA) {
+		t.Fatalf("Singbox 同步生成的配置应包含 outA 的专有 Hysteria2 密码: %s", hyPassA)
 	}
 	if !hasInLastApply(tagA) {
 		t.Fatalf("Singbox 同步生成的配置应包含 outA 的专有 userTag/Name: %s", tagA)
@@ -1407,5 +1426,8 @@ func TestSyncProxyClientsDynamicUpdate_Singbox(t *testing.T) {
 	}
 	if hasInLastApply(uuidA) {
 		t.Fatalf("Singbox 超额阻断后，配置严禁继续包含 outA 的 UUID: %s", uuidA)
+	}
+	if hasInLastApply(hyPassA) {
+		t.Fatalf("Singbox 超额阻断后，配置严禁继续包含 outA 的 Hysteria2 密码: %s", hyPassA)
 	}
 }

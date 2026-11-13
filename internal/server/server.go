@@ -749,6 +749,13 @@ func (s *Server) getActiveSubClientsForServer(serverID string) []xray.VLESSClien
 			continue
 		}
 
+		// 检查每月自动重置配额
+		if out.TrafficResetDay > 0 {
+			if reset, _ := s.subOutputRepo.CheckAndAutoReset(out); reset {
+				out.TrafficUsedBytes = 0
+			}
+		}
+
 		// 检查是否过期
 		if out.TrafficExpireAt != nil && now.After(*out.TrafficExpireAt) {
 			continue
@@ -842,6 +849,13 @@ func (s *Server) getActiveSingBoxUsersForServer(serverID string) (realityUsers [
 			continue
 		}
 
+		// 检查每月自动重置配额
+		if out.TrafficResetDay > 0 {
+			if reset, _ := s.subOutputRepo.CheckAndAutoReset(out); reset {
+				out.TrafficUsedBytes = 0
+			}
+		}
+
 		if out.TrafficExpireAt != nil && now.After(*out.TrafficExpireAt) {
 			continue
 		}
@@ -883,7 +897,16 @@ func (s *Server) getActiveSingBoxUsersForServer(serverID string) (realityUsers [
 				})
 			}
 
-			pass := subscriber.DeriveSubClientPassword(out.ID, n.ID, string(n.CredentialEncrypted))
+			basePass := ""
+			if len(n.CredentialEncrypted) > 0 && s.crypto != nil {
+				basePass, _ = s.crypto.DecryptString(n.CredentialEncrypted)
+			}
+			if basePass == "" && n.ShareLink != "" {
+				if parsed, err := subscriber.ParseURI(n.ShareLink); err == nil && parsed.Params != nil {
+					basePass = parsed.Params["password"]
+				}
+			}
+			pass := subscriber.DeriveSubClientPassword(out.ID, n.ID, basePass)
 			if !seenPass[pass] {
 				seenPass[pass] = true
 				hyUsers = append(hyUsers, singbox.SingBoxUser{

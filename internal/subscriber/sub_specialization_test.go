@@ -147,3 +147,99 @@ func TestServeOutputSpecializesBuiltinNodeCredentials(t *testing.T) {
 		t.Fatalf("Singbox A should contain %s", expectedUUIDA)
 	}
 }
+
+func TestServeOutputSpecializesHysteria2Credentials(t *testing.T) {
+	f := newMgrFixture(t)
+
+	srvRepo := store.NewServerRepository(f.db)
+	srv := &model.Server{
+		Name: "Test-Server-Hy", Host: "hy.example.com", SSHPort: 22,
+		AuthType: model.AuthTypePassword, SSHUser: "root", NetworkType: model.NetworkTypeDualStack,
+	}
+	if err := srvRepo.Create(srv); err != nil {
+		t.Fatalf("Create server failed: %v", err)
+	}
+
+	basePass := "base-secret-12345"
+	shareLink := "hysteria2://" + basePass + "@hy.example.com:8443?sni=hy.example.com&insecure=1#HyNode [HYSTERIA2]"
+	node := &model.XrayNode{
+		ID:         "node-hy-1",
+		ServerID:   srv.ID,
+		Protocol:   model.ProtocolHysteria2,
+		ListenPort: 8443,
+		ShareLink:  shareLink,
+		IsRunning:  true,
+		CreatedAt:  time.Now(),
+		UpdatedAt:  time.Now(),
+	}
+	if err := f.nodeRepo.Create(node); err != nil {
+		t.Fatalf("Create node failed: %v", err)
+	}
+
+	rule := &model.ConversionRule{
+		ID:              "rule-local-hy",
+		Name:            "Rule local hy",
+		EmbedLocalNodes: true,
+		CreatedAt:       time.Now(),
+		UpdatedAt:       time.Now(),
+	}
+	if err := f.ruleRepo.Create(rule); err != nil {
+		t.Fatalf("Create rule failed: %v", err)
+	}
+
+	outA := &model.SubscriptionOutput{
+		ID:        "out-hy-A",
+		Name:      "Output Hy A",
+		Token:     "tok-hy-A",
+		Format:    model.OutputFormatClashMeta,
+		RuleIDs:   []string{rule.ID},
+		Enabled:   true,
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
+	}
+	if err := f.outputRepo.Create(outA); err != nil {
+		t.Fatalf("Create outA failed: %v", err)
+	}
+
+	outB := &model.SubscriptionOutput{
+		ID:        "out-hy-B",
+		Name:      "Output Hy B",
+		Token:     "tok-hy-B",
+		Format:    model.OutputFormatClashMeta,
+		RuleIDs:   []string{rule.ID},
+		Enabled:   true,
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
+	}
+	if err := f.outputRepo.Create(outB); err != nil {
+		t.Fatalf("Create outB failed: %v", err)
+	}
+
+	servedClashA, err := f.mgr.ServeOutput(context.Background(), outA.ID, model.OutputFormatClashMeta)
+	if err != nil {
+		t.Fatalf("ServeOutput ClashMeta A failed: %v", err)
+	}
+	servedClashB, err := f.mgr.ServeOutput(context.Background(), outB.ID, model.OutputFormatClashMeta)
+	if err != nil {
+		t.Fatalf("ServeOutput ClashMeta B failed: %v", err)
+	}
+
+	expectedPassA := DeriveSubClientPassword(outA.ID, node.ID, basePass)
+	expectedPassB := DeriveSubClientPassword(outB.ID, node.ID, basePass)
+
+	if expectedPassA == expectedPassB {
+		t.Fatalf("Password A and B must differ")
+	}
+	if !strings.Contains(servedClashA.Content, expectedPassA) {
+		t.Fatalf("Clash A should contain %s", expectedPassA)
+	}
+	if strings.Contains(servedClashA.Content, basePass) {
+		t.Fatalf("Clash A should NOT contain raw basePass %s", basePass)
+	}
+	if !strings.Contains(servedClashB.Content, expectedPassB) {
+		t.Fatalf("Clash B should contain %s", expectedPassB)
+	}
+	if strings.Contains(servedClashB.Content, expectedPassA) {
+		t.Fatalf("Clash B should NOT contain expectedPassA %s", expectedPassA)
+	}
+}
