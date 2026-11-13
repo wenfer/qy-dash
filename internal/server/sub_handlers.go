@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -395,6 +396,7 @@ func (s *Server) handleSubRuleByID(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		go s.SyncProxyClientsForAllServers(context.Background())
 		s.writeJSON(w, http.StatusOK, req)
 	case http.MethodDelete:
 		// 清理引用与删除规则由 RuleRepo.Delete 在同一事务内完成
@@ -402,6 +404,7 @@ func (s *Server) handleSubRuleByID(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		go s.SyncProxyClientsForAllServers(context.Background())
 		s.writeJSON(w, http.StatusOK, map[string]string{"message": "转换规则已删除"})
 	default:
 		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
@@ -540,6 +543,7 @@ func (s *Server) createSubOutput(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	go s.SyncProxyClientsForAllServers(context.Background())
 	out.SubURL = buildSubURL(s.getServerURL(r), out)
 	s.writeJSON(w, http.StatusCreated, out)
 }
@@ -564,6 +568,7 @@ func (s *Server) handleSubOutputByID(w http.ResponseWriter, r *http.Request) {
 				s.writeError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
+			go s.SyncProxyClientsForAllServers(context.Background())
 			out, err := s.subOutputRepo.GetByID(id)
 			if err != nil || out == nil {
 				s.writeError(w, http.StatusNotFound, "输出订阅不存在")
@@ -634,6 +639,7 @@ func (s *Server) handleSubOutputByID(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		go s.SyncProxyClientsForAllServers(context.Background())
 		s.writeJSON(w, http.StatusOK, map[string]string{"message": "输出订阅已删除"})
 	default:
 		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
@@ -760,6 +766,7 @@ func (s *Server) updateSubOutput(w http.ResponseWriter, r *http.Request, id stri
 		s.writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	go s.SyncProxyClientsForAllServers(context.Background())
 	existing.SubURL = buildSubURL(s.getServerURL(r), existing)
 	s.writeJSON(w, http.StatusOK, existing)
 }

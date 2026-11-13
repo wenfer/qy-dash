@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -1182,5 +1183,229 @@ func TestUserProxyTrafficAccountingIsolation(t *testing.T) {
 	gotB2, _ := srv.subOutputRepo.GetByID(outB.ID)
 	if gotB2.TrafficUsedBytes != int64(deltaB) {
 		t.Fatalf("outB 已用流量应累加为 %d, got %d", deltaB, gotB2.TrafficUsedBytes)
+	}
+}
+
+func TestSyncProxyClientsDynamicUpdate(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	testServer := &model.Server{
+		ID:          "srv-sync-test",
+		Name:        "Sync Test Server",
+		Host:        "1.2.3.4",
+		SSHPort:     22,
+		AuthType:    model.AuthTypeAgent,
+		NetworkType: model.NetworkTypeDualStack,
+		Status:      model.ServerStatusOnline,
+	}
+	if err := srv.serverRepo.Create(testServer); err != nil {
+		t.Fatalf("创建服务器失败: %v", err)
+	}
+
+	testNode := &model.XrayNode{
+		ID:         "node-sync-test",
+		ServerID:   testServer.ID,
+		Core:       model.ProxyCoreXray,
+		Protocol:   model.ProtocolVLESSReality,
+		ListenPort: 443,
+		UUID:       "00000000-0000-0000-0000-000000000001",
+		ServerName: "test.example.com",
+		ShortID:    "abcd1234",
+		IsRunning:  true,
+	}
+	if err := srv.nodeRepo.Create(testNode); err != nil {
+		t.Fatalf("创建节点失败: %v", err)
+	}
+
+	ruleWithLocal := &model.ConversionRule{
+		ID:              "rule-sync-test",
+		Name:            "Rule Sync Test",
+		EmbedLocalNodes: true,
+	}
+	if err := srv.subRuleRepo.Create(ruleWithLocal); err != nil {
+		t.Fatalf("创建规则失败: %v", err)
+	}
+
+	outA := &model.SubscriptionOutput{
+		ID:                "out-sync-A",
+		Name:              "Output A",
+		Token:             "token-sync-A",
+		Format:            model.OutputFormatClashMeta,
+		RuleIDs:           []string{ruleWithLocal.ID},
+		Enabled:           true,
+		TrafficLimitBytes: 10 * 1024 * 1024,
+		TrafficUsedBytes:  0,
+		OverQuotaAction:   "block",
+	}
+	if err := srv.subOutputRepo.Create(outA); err != nil {
+		t.Fatalf("创建输出 A 失败: %v", err)
+	}
+
+	// 记录远端执行的脚本
+	var appliedScripts []string
+	srv.runnerProvider = func(ctx context.Context, s *model.Server) (func(string) (string, error), string, error) {
+		return func(script string) (string, error) {
+			appliedScripts = append(appliedScripts, script)
+			if strings.Contains(script, "echo \"BIN:") {
+				return "BIN:/usr/local/bin/xray\nCONF:/usr/local/etc/xray/config.json\n", nil
+			}
+			return "ok", nil
+		}, "", nil
+	}
+
+	hasInLastApply := func(target string) bool {
+		// 寻找最近一次带有配置写入的 apply 脚本
+		for i := len(appliedScripts) - 1; i >= 0; i-- {
+			if strings.Contains(appliedScripts[i], "EOF") {
+				return strings.Contains(appliedScripts[i], target)
+			}
+		}
+		return false
+	}
+
+	// 1. 同步初始状态：配置中应包含 outA 的专属凭据
+	err := srv.SyncProxyClientsForServer(context.Background(), testServer.ID)
+	if err != nil {
+		t.Fatalf("SyncProxyClientsForServer failed: %v", err)
+	}
+
+	uuidA := subscriber.DeriveSubClientUUID(outA.ID, testNode.ID)
+	tagA := subscriber.SubClientUserTag(outA.ID)
+	if !hasInLastApply(uuidA) {
+		t.Fatalf("同步生成的配置应包含 outA 的专有 UUID: %s", uuidA)
+	}
+	if !hasInLastApply(tagA) {
+		t.Fatalf("同步生成的配置应包含 outA 的专有 userTag/Email: %s", tagA)
+	}
+
+	// 2. 将 outA 标记为超额阻断
+	outA.TrafficUsedBytes = 20 * 1024 * 1024
+	if err := srv.subOutputRepo.Update(outA); err != nil {
+		t.Fatalf("Update outA failed: %v", err)
+	}
+
+	err = srv.SyncProxyClientsForServer(context.Background(), testServer.ID)
+	if err != nil {
+		t.Fatalf("SyncProxyClientsForServer failed: %v", err)
+	}
+	if hasInLastApply(uuidA) {
+		t.Fatalf("超额阻断后，配置严禁继续包含 outA 的 UUID: %s", uuidA)
+	}
+
+	// 3. 重置流量，再次同步应恢复凭据
+	if err := srv.subOutputRepo.ResetTraffic(outA.ID); err != nil {
+		t.Fatalf("ResetTraffic outA failed: %v", err)
+	}
+	err = srv.SyncProxyClientsForServer(context.Background(), testServer.ID)
+	if err != nil {
+		t.Fatalf("SyncProxyClientsForServer failed: %v", err)
+	}
+	if !hasInLastApply(uuidA) {
+		t.Fatalf("流量重置后，配置应恢复包含 outA 的 UUID: %s", uuidA)
+	}
+}
+
+func TestSyncProxyClientsDynamicUpdate_Singbox(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	testServer := &model.Server{
+		ID:          "srv-singbox-sync",
+		Name:        "Singbox Sync Host",
+		Host:        "1.2.3.4",
+		SSHPort:     22,
+		AuthType:    model.AuthTypeAgent,
+		NetworkType: model.NetworkTypeDualStack,
+		Status:      model.ServerStatusOnline,
+	}
+	if err := srv.serverRepo.Create(testServer); err != nil {
+		t.Fatalf("创建服务器失败: %v", err)
+	}
+
+	encPriv, _ := srv.crypto.EncryptString("dGVzdC1wcml2YXRlLWtleS0zMi1ieXRlcw==")
+	testNode := &model.XrayNode{
+		ID:                  "node-singbox-sync",
+		ServerID:            testServer.ID,
+		Core:                model.ProxyCoreSingBox,
+		Protocol:            model.ProtocolVLESSReality,
+		ListenPort:          443,
+		UUID:                "00000000-0000-0000-0000-000000000002",
+		PrivateKeyEncrypted: encPriv,
+		ServerName:          "singbox.example.com",
+		ShortID:             "abcd5678",
+		IsRunning:           true,
+	}
+	if err := srv.nodeRepo.Create(testNode); err != nil {
+		t.Fatalf("创建节点失败: %v", err)
+	}
+
+	ruleWithLocal := &model.ConversionRule{
+		ID:              "rule-singbox-sync",
+		Name:            "Rule Singbox Sync",
+		EmbedLocalNodes: true,
+	}
+	if err := srv.subRuleRepo.Create(ruleWithLocal); err != nil {
+		t.Fatalf("创建规则失败: %v", err)
+	}
+
+	outA := &model.SubscriptionOutput{
+		ID:                "out-singbox-A",
+		Name:              "Output Singbox A",
+		Token:             "token-singbox-A",
+		Format:            model.OutputFormatSingbox,
+		RuleIDs:           []string{ruleWithLocal.ID},
+		Enabled:           true,
+		TrafficLimitBytes: 10 * 1024 * 1024,
+		TrafficUsedBytes:  0,
+		OverQuotaAction:   "block",
+	}
+	if err := srv.subOutputRepo.Create(outA); err != nil {
+		t.Fatalf("创建输出 A 失败: %v", err)
+	}
+
+	var appliedScripts []string
+	srv.runnerProvider = func(ctx context.Context, s *model.Server) (func(string) (string, error), string, error) {
+		return func(script string) (string, error) {
+			appliedScripts = append(appliedScripts, script)
+			return "ok", nil
+		}, "", nil
+	}
+
+	hasInLastApply := func(target string) bool {
+		for i := len(appliedScripts) - 1; i >= 0; i-- {
+			if strings.Contains(appliedScripts[i], "config.json") {
+				return strings.Contains(appliedScripts[i], target)
+			}
+		}
+		return false
+	}
+
+	// 1. 初始同步
+	err := srv.SyncProxyClientsForServer(context.Background(), testServer.ID)
+	if err != nil {
+		t.Fatalf("SyncProxyClientsForServer failed: %v", err)
+	}
+
+	uuidA := subscriber.DeriveSubClientUUID(outA.ID, testNode.ID)
+	tagA := subscriber.SubClientUserTag(outA.ID)
+	if !hasInLastApply(uuidA) {
+		t.Fatalf("Singbox 同步生成的配置应包含 outA 的专有 UUID: %s", uuidA)
+	}
+	if !hasInLastApply(tagA) {
+		t.Fatalf("Singbox 同步生成的配置应包含 outA 的专有 userTag/Name: %s", tagA)
+	}
+
+	// 2. 超额阻断
+	outA.TrafficUsedBytes = 25 * 1024 * 1024
+	if err := srv.subOutputRepo.Update(outA); err != nil {
+		t.Fatalf("Update outA failed: %v", err)
+	}
+	err = srv.SyncProxyClientsForServer(context.Background(), testServer.ID)
+	if err != nil {
+		t.Fatalf("SyncProxyClientsForServer failed: %v", err)
+	}
+	if hasInLastApply(uuidA) {
+		t.Fatalf("Singbox 超额阻断后，配置严禁继续包含 outA 的 UUID: %s", uuidA)
 	}
 }

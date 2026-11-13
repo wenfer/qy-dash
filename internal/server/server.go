@@ -645,6 +645,7 @@ func (s *Server) handleProxyTrafficDelta(serverID string, deltaBytes uint64) {
 		}
 	}
 
+	needsSync := false
 	for _, out := range outputs {
 		if out == nil || !out.Enabled {
 			continue
@@ -676,7 +677,19 @@ func (s *Server) handleProxyTrafficDelta(serverID string, deltaBytes uint64) {
 		// 检查每月自动重置配额
 		_, _ = s.subOutputRepo.CheckAndAutoReset(out)
 
+		wasBlocked := (out.TrafficLimitBytes > 0 && out.TrafficUsedBytes >= out.TrafficLimitBytes && out.OverQuotaAction == "block") ||
+			(out.TrafficExpireAt != nil && time.Now().After(*out.TrafficExpireAt))
+
 		_ = s.subOutputRepo.AddTrafficUsed(out.ID, int64(deltaBytes))
+
+		nowBlocked := (out.TrafficLimitBytes > 0 && (out.TrafficUsedBytes+int64(deltaBytes)) >= out.TrafficLimitBytes && out.OverQuotaAction == "block")
+		if !wasBlocked && nowBlocked {
+			needsSync = true
+		}
+	}
+
+	if needsSync {
+		go s.SyncProxyClientsForAllServers(context.Background())
 	}
 }
 
@@ -882,4 +895,131 @@ func (s *Server) getActiveSingBoxUsersForServer(serverID string) (realityUsers [
 	}
 
 	return realityUsers, hyUsers
+}
+
+// SyncProxyClientsForServer 动态同步指定服务器上代理核心（Xray/Sing-box）的各订阅输出专属客户端凭据，并平滑热重载
+func (s *Server) SyncProxyClientsForServer(ctx context.Context, serverID string) error {
+	if s.serverRepo == nil || s.nodeRepo == nil {
+		return nil
+	}
+
+	srv, err := s.serverRepo.GetByID(serverID)
+	if err != nil || srv == nil {
+		return nil
+	}
+
+	// 仅在 Agent 在线或配置了 SSH 凭据时执行同步
+	runner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	if err != nil {
+		return nil // 主机暂时无法连接，等待后续上线时同步
+	}
+
+	nodes, err := s.nodeRepo.ListByServerID(serverID)
+	if err != nil || len(nodes) == 0 {
+		return nil
+	}
+
+	core := nodes[0].Core
+	if core == model.ProxyCoreSingBox {
+		realityUsers, hyUsers := s.getActiveSingBoxUsersForServer(serverID)
+		var realityOpt *singbox.RealityInboundOptions
+		var hyOpt *singbox.Hysteria2InboundOptions
+
+		for _, n := range nodes {
+			if n.Protocol == model.ProtocolVLESSReality || strings.Contains(strings.ToLower(string(n.Protocol)), "reality") {
+				privKey := ""
+				if len(n.PrivateKeyEncrypted) > 0 && s.crypto != nil {
+					privKey, _ = s.crypto.DecryptString(n.PrivateKeyEncrypted)
+				}
+				realityOpt = &singbox.RealityInboundOptions{
+					Port:       n.ListenPort,
+					UUID:       n.UUID,
+					Flow:       "xtls-rprx-vision",
+					ServerName: n.ServerName,
+					PrivateKey: privKey,
+					ShortID:    n.ShortID,
+					ExtraUsers: realityUsers,
+				}
+			} else if n.Protocol == model.ProtocolHysteria2 || strings.Contains(strings.ToLower(string(n.Protocol)), "hysteria") {
+				pwd := ""
+				if len(n.CredentialEncrypted) > 0 && s.crypto != nil {
+					pwd, _ = s.crypto.DecryptString(n.CredentialEncrypted)
+				}
+				tlsName := n.ServerName
+				if tlsName == "" {
+					tlsName = n.Domain
+				}
+				hyOpt = &singbox.Hysteria2InboundOptions{
+					Port:            n.ListenPort,
+					Password:        pwd,
+					ServerName:      tlsName,
+					CertificatePath: "/usr/local/etc/sing-box/tls.crt",
+					KeyPath:         "/usr/local/etc/sing-box/tls.key",
+					ExtraUsers:      hyUsers,
+				}
+			}
+		}
+
+		if realityOpt != nil || hyOpt != nil {
+			newCfg, err := singbox.GenerateConfig(singbox.ConfigOptions{
+				Reality:  realityOpt,
+				Hysteria: hyOpt,
+			})
+			if err == nil {
+				applyScript := fmt.Sprintf(`
+set -e
+mkdir -p /tmp/qy_singbox_test
+cat << 'EOF' > /tmp/qy_singbox_test/config.json
+%s
+EOF
+if [ -x /usr/local/bin/sing-box ]; then
+    /usr/local/bin/sing-box check -c /tmp/qy_singbox_test/config.json >/dev/null 2>&1 || exit 1
+fi
+cp -f /tmp/qy_singbox_test/config.json /usr/local/etc/sing-box/config.json
+chmod 600 /usr/local/etc/sing-box/config.json
+rm -rf /tmp/qy_singbox_test
+systemctl reload sing-box 2>/dev/null || systemctl restart sing-box 2>/dev/null || rc-service sing-box restart 2>/dev/null || true
+`, newCfg)
+				_, _ = runner(applyScript)
+			}
+		}
+	} else {
+		extraClients := s.getActiveSubClientsForServer(serverID)
+		for _, n := range nodes {
+			if n.Protocol == model.ProtocolVLESSReality || n.Protocol == model.ProtocolVLESS {
+				privKey := ""
+				if len(n.PrivateKeyEncrypted) > 0 && s.crypto != nil {
+					privKey, _ = s.crypto.DecryptString(n.PrivateKeyEncrypted)
+				}
+				newCfg, err := xray.GenerateRealityConfigWithClients(n.ListenPort, n.UUID, n.ServerName, privKey, n.ShortID, extraClients)
+				if err == nil {
+					_, _ = xray.UpdateServerXrayConfig(ctx, srv, rawCred, newCfg, true, runner)
+				}
+			}
+		}
+	}
+
+	return nil
+}
+
+// SyncProxyClientsForAllServers 遍历所有配置了自建节点的服务器，并发同步最新的专属客户端凭据。
+func (s *Server) SyncProxyClientsForAllServers(ctx context.Context) {
+	if s.serverRepo == nil {
+		return
+	}
+	servers, err := s.serverRepo.List()
+	if err != nil || len(servers) == 0 {
+		return
+	}
+	for _, srv := range servers {
+		if srv == nil {
+			continue
+		}
+		serverID := srv.ID
+		go func(sid string) {
+			timeoutCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			_ = s.SyncProxyClientsForServer(timeoutCtx, sid)
+		}(serverID)
+	}
 }

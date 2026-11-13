@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
@@ -909,6 +910,13 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 
 	client := s.agentHub.RegisterAgent(clientID, conn)
 	defer s.agentHub.UnregisterAgent(clientID, conn)
+
+	// Agent 上线时，自动异步同步专属代理客户端配置
+	go func(sid string) {
+		timeoutCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		_ = s.SyncProxyClientsForServer(timeoutCtx, sid)
+	}(clientID)
 
 	// 设置 60 秒读超时（Agent 默认 20s 发一次 Ping，3s 一次 Report），
 	// 若 60 秒未收到任何数据则视为底层网络已半开断开，主动释放连接资源，杜绝僵死 socket 累积
