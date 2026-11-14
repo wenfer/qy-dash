@@ -47,13 +47,13 @@ export const Modal: React.FC<ModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+        className="fixed inset-0 bg-slate-950/60 dark:bg-slate-950/85 transition-opacity duration-150"
         onClick={onClose}
       />
 
       {/* Modal Dialog Box */}
       <div
-        className={`relative w-full ${maxWidthClasses} bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-750 overflow-hidden z-10 animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh] ${className}`}
+        className={`relative w-full ${maxWidthClasses} bg-white dark:bg-slate-900 rounded-lg shadow-lg border border-slate-200 dark:border-slate-750 overflow-hidden z-10 duration-150 flex flex-col max-h-[90vh] ${className}`}
         role="dialog"
         aria-modal="true"
       >

@@ -244,7 +244,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
 
                       {ips.ipv6 && (
                         <div className="flex items-center space-x-1.5 whitespace-nowrap">
-                          <span className="text-2xs font-mono px-1 py-0.5 rounded-sm font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 shrink-0">
+                          <span className="text-2xs font-mono px-1 py-0.5 rounded-sm font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
                             v6
                           </span>
                           <button

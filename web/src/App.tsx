@@ -739,7 +739,7 @@ export const App: React.FC = () => {
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
-              <ShieldCheck size={12} className="text-indigo-500 dark:text-indigo-400" />
+              <ShieldCheck size={12} className="text-sky-500 dark:text-sky-400" />
               <span>代理节点</span>
               <span className="text-2xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{xrayCount}</span>
             </button>

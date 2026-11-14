@@ -43,8 +43,8 @@ export class PluginErrorBoundary extends Component<PluginErrorBoundaryProps, Sta
         return this.props.fallback;
       }
       return (
-        <div className="p-4 rounded-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50/60 dark:bg-amber-950/20 text-slate-800 dark:text-slate-200 text-xs shadow-xs">
-          <div className="flex items-center space-x-2 text-amber-700 dark:text-amber-400 font-semibold">
+        <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs shadow-xs">
+          <div className="flex items-center space-x-2 text-amber-600 dark:text-amber-400 font-semibold">
             <AlertTriangle size={16} />
             <span>插件组件渲染异常: {this.props.pluginId}</span>
           </div>
@@ -53,12 +53,12 @@ export class PluginErrorBoundary extends Component<PluginErrorBoundaryProps, Sta
               组件: <span className="font-mono">{this.props.componentName}</span>
             </div>
           )}
-          <p className="mt-1.5 font-mono text-2xs text-slate-600 dark:text-slate-300 break-all bg-white/70 dark:bg-slate-900/50 p-2 rounded border border-amber-200/50 dark:border-amber-900/30">
+          <p className="mt-2 font-mono text-2xs text-slate-600 dark:text-slate-300 break-all bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded-md border border-slate-200 dark:border-slate-800">
             {this.state.error?.message || '未知运行时异常'}
           </p>
           <button
             onClick={this.handleRetry}
-            className="mt-3 px-2.5 py-1 rounded bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/50 dark:hover:bg-amber-900/80 text-amber-800 dark:text-amber-200 flex items-center space-x-1.5 cursor-pointer text-xs font-medium transition"
+            className="mt-3 px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center space-x-1.5 cursor-pointer text-xs font-medium transition"
           >
             <RotateCw size={12} />
             <span>重新加载组件</span>
