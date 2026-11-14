@@ -887,224 +887,209 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               )}
             </div>
 
-            {/* 3. Agent Maintenance & Host Controls */}
-            <div className="space-y-2.5">
-              <div className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                探针维护与系统管理
+            {/* 3. QY-Agent Telemetry Status */}
+            <div className="py-2.5 px-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs gap-2">
+              <div className="flex items-center space-x-2 min-w-0">
+                <span className="font-medium text-slate-800 dark:text-slate-200 shrink-0">探针 Agent</span>
+                <span
+                  className={`text-2xs font-mono px-1.5 py-0.5 rounded-sm shrink-0 ${
+                    canUpgrade
+                      ? 'bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 border border-slate-300 dark:border-slate-700 font-semibold'
+                      : 'bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-400 border border-slate-200 dark:border-transparent'
+                  }`}
+                  title={`当前探针 Agent 运行版本: v${stats?.agent_version || '未知'}${canUpgrade ? ` (可升级至 v${APP_VERSION})` : ''}`}
+                >
+                  v{stats?.agent_version || '--'}
+                </span>
+                {canUpgrade && (
+                  <span className="text-2xs font-semibold text-amber-600 dark:text-amber-400 shrink-0">
+                    可升级
+                  </span>
+                )}
               </div>
-              <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-xs font-medium text-slate-900 dark:text-white flex items-center space-x-1.5">
-                    <span>QY-Agent 客户端</span>
-                    <span
-                      className={`text-2xs font-mono px-1.5 py-0.5 rounded-sm ${
-                        canUpgrade
-                          ? 'bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 border border-slate-300 dark:border-slate-700 font-semibold'
-                          : 'bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-400 border border-slate-200 dark:border-transparent'
-                      }`}
-                      title={`当前探针 Agent 运行版本: v${stats?.agent_version || '未知'}${canUpgrade ? ` (可升级至 v${APP_VERSION})` : ''}`}
-                    >
-                      v{stats?.agent_version || '--'}
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 space-y-0.5">
-                    <div>运行时间: {formatUptime(stats?.uptime_seconds ?? 0)}</div>
-                    <div className="text-slate-500" title={`最后上报时间: ${lastReport.full}`}>
-                      最后上报: <span className="text-slate-700 dark:text-slate-300 font-mono">{lastReport.full}</span> ({lastReport.relative})
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center space-x-2 shrink-0">
-                  {onOpenLogs && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenLogs(item, 'agent')}
-                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer shadow-xs"
-                      title="查看 Agent 探针运行日志"
-                    >
-                      <FileText size={12} className="text-sky-500 dark:text-sky-400" />
-                      <span>探针日志</span>
-                    </button>
-                  )}
-                  {canUpgrade && (
-                    <button
-                      type="button"
-                      onClick={() => onUpgradeAgent(item)}
-                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-white border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer shrink-0 shadow-xs"
-                      title={`更新探针至最新 v${APP_VERSION}`}
-                    >
-                      <ArrowUpCircle size={13} className="text-amber-500 dark:text-amber-400" />
-                      <span>更新探针</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Host Power Management (Reboot & Shutdown) */}
-              <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-col space-y-2.5">
-                <div className="flex flex-col gap-3">
-                  <div>
-                    <div className="text-xs font-medium text-slate-900 dark:text-white flex items-center space-x-1.5">
-                      <Power size={13} className="text-slate-500 dark:text-slate-400" />
-                      <span>主机电源管理</span>
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      重启会短暂中断连接；关机后需从服务商控制台重新开机
-                    </div>
-                  </div>
-                  <div className="flex items-center space-x-2 shrink-0">
-                    <button
-                      type="button"
-                      disabled={powerLoading !== null || !isOnline}
-                      onClick={() => setPowerConfirmAction('reboot')}
-                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer disabled:opacity-50 shadow-xs"
-                      title={!isOnline ? '主机已离线，无法下发电源指令' : '向系统下发重启指令 (reboot)'}
-                    >
-                      <RotateCw size={12} className={powerLoading === 'reboot' ? 'animate-spin' : ''} />
-                      <span>重启主机</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={powerLoading !== null || !isOnline}
-                      onClick={() => setPowerConfirmAction('shutdown')}
-                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer disabled:opacity-50 shadow-xs"
-                      title={!isOnline ? '主机已离线，无法下发电源指令' : '向系统下发关机指令 (poweroff)'}
-                    >
-                      <Power size={12} className={powerLoading === 'shutdown' ? 'animate-spin' : ''} />
-                      <span>安全关机</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Inline Confirmation Card */}
-                {powerConfirmAction && (
-                  <div className="p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs space-y-2">
-                    <div className="flex items-start space-x-2">
-                      <AlertTriangle
-                        size={14}
-                        className={
-                          powerConfirmAction === 'reboot'
-                            ? 'text-amber-600 dark:text-amber-400 mt-0.5 shrink-0'
-                            : 'text-rose-600 dark:text-rose-400 mt-0.5 shrink-0'
-                        }
-                      />
-                      <div className="flex-1 text-slate-700 dark:text-slate-300 leading-snug">
-                        {powerConfirmAction === 'reboot' ? (
-                          <>
-                            确定要<span className="font-semibold text-amber-700 dark:text-amber-400">重启</span>主机「{s.name}」吗？
-                            <span className="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                              重启过程中网络通信、SSH 以及代理节点服务将短暂中断。
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            确定要<span className="font-semibold text-rose-700 dark:text-rose-400">关闭</span>主机「{s.name}」吗？
-                            <span className="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                              关机后系统将完全下电停止运行，可能需要前往云服务商控制台手动开机。
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex justify-end space-x-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setPowerConfirmAction(null)}
-                        className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium transition cursor-pointer"
-                      >
-                        取消
-                      </button>
-                      <button
-                        type="button"
-                        disabled={powerLoading !== null}
-                        onClick={() => handleExecutePower(powerConfirmAction)}
-                        className={`px-3 py-1 rounded-md text-xs font-medium text-white transition cursor-pointer flex items-center space-x-1 shadow-xs ${
-                          powerConfirmAction === 'reboot'
-                            ? 'bg-amber-600 hover:bg-amber-500'
-                            : 'bg-rose-600 hover:bg-rose-500'
-                        }`}
-                      >
-                        {powerLoading ? (
-                          <>
-                            <Loader2 size={11} className="animate-spin" />
-                            <span>下发中...</span>
-                          </>
-                        ) : (
-                          <span>确认{powerConfirmAction === 'reboot' ? '重启' : '关机'}</span>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* Feedback Notification */}
-                {powerFeedback && (
-                  <div
-                    className={`text-xs px-2.5 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 ${
-                      powerFeedback.isError
-                        ? 'text-rose-600 dark:text-rose-400 font-medium'
-                        : 'text-emerald-700 dark:text-emerald-400 font-medium'
-                    }`}
-                  >
-                    {powerFeedback.text}
-                  </div>
-                )}
-
-                {/* 4. 插件功能与扩展 (Plugin Drawer Actions) */}
-                {drawerActions.length > 0 && (
-                  <div className="space-y-2.5 pt-2">
-                    <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                      <div className="flex items-center space-x-1.5">
-                        <Boxes size={14} className="text-sky-500" />
-                        <span>插件功能与扩展</span>
-                      </div>
-                      <span className="text-2xs text-slate-400 dark:text-slate-500 font-mono">
-                        {drawerActions.length} 个扩展
-                      </span>
-                    </div>
-                    <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
-                      {drawerActions.map((action) => (
-                        <PluginDrawerActionButton
-                          key={action.id}
-                          action={action}
-                          context={drawerContext}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
+              <div className="text-2xs text-slate-500 dark:text-slate-400 font-mono truncate text-right">
+                运行 {formatUptime(stats?.uptime_seconds ?? 0)} &bull; 上报 {lastReport.relative}
               </div>
             </div>
+
+            {/* 4. 插件功能与扩展 (Plugin Drawer Actions) */}
+            {drawerActions.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                  <div className="flex items-center space-x-1.5">
+                    <Boxes size={14} className="text-sky-500" />
+                    <span>插件功能与扩展</span>
+                  </div>
+                  <span className="text-2xs text-slate-400 dark:text-slate-500 font-mono">
+                    {drawerActions.length} 个扩展
+                  </span>
+                </div>
+                <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
+                  {drawerActions.map((action) => (
+                    <PluginDrawerActionButton
+                      key={action.id}
+                      action={action}
+                      context={drawerContext}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Drawer Footer */}
-          <div className="p-4 border-t border-slate-200 dark:border-slate-750 bg-slate-50/70 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2 whitespace-nowrap">
-            <div className="flex items-center space-x-2">
+          {/* Drawer Footer: 探针维护、系统管理与操作 */}
+          <div className="border-t border-slate-200 dark:border-slate-750 bg-slate-50/90 dark:bg-slate-950/90 p-3.5 space-y-2.5 shrink-0 shadow-xs">
+            {/* Inline Power Confirmation Dialog */}
+            {powerConfirmAction && (
+              <div className="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs space-y-2 shadow-sm">
+                <div className="flex items-start space-x-2">
+                  <AlertTriangle
+                    size={14}
+                    className={
+                      powerConfirmAction === 'reboot'
+                        ? 'text-amber-600 dark:text-amber-400 mt-0.5 shrink-0'
+                        : 'text-rose-600 dark:text-rose-400 mt-0.5 shrink-0'
+                    }
+                  />
+                  <div className="flex-1 text-slate-700 dark:text-slate-300 leading-snug">
+                    {powerConfirmAction === 'reboot' ? (
+                      <>
+                        确定要<span className="font-semibold text-amber-700 dark:text-amber-400">重启</span>主机「{s.name}」吗？
+                        <span className="block text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          重启过程中网络通信、SSH 以及代理节点服务将短暂中断。
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        确定要<span className="font-semibold text-rose-700 dark:text-rose-400">关闭</span>主机「{s.name}」吗？
+                        <span className="block text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          关机后系统将完全下电停止运行，需前往服务商控制台手动开机。
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <div className="flex justify-end space-x-2 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setPowerConfirmAction(null)}
+                    className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium transition cursor-pointer"
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    disabled={powerLoading !== null}
+                    onClick={() => handleExecutePower(powerConfirmAction)}
+                    className={`px-3 py-1 rounded-md text-xs font-medium text-white transition cursor-pointer flex items-center space-x-1 shadow-xs ${
+                      powerConfirmAction === 'reboot'
+                        ? 'bg-amber-600 hover:bg-amber-500'
+                        : 'bg-rose-600 hover:bg-rose-500'
+                    }`}
+                  >
+                    {powerLoading ? (
+                      <>
+                        <Loader2 size={11} className="animate-spin" />
+                        <span>下发中...</span>
+                      </>
+                    ) : (
+                      <span>确认{powerConfirmAction === 'reboot' ? '重启' : '关机'}</span>
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Power Command Feedback Notification */}
+            {powerFeedback && (
+              <div
+                className={`text-xs px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 ${
+                  powerFeedback.isError
+                    ? 'text-rose-600 dark:text-rose-400 font-medium'
+                    : 'text-emerald-700 dark:text-emerald-400 font-medium'
+                }`}
+              >
+                {powerFeedback.text}
+              </div>
+            )}
+
+            {/* Row 1: 探针维护与系统电源操作 */}
+            <div className="flex items-center justify-between gap-1.5 flex-wrap">
+              <div className="flex items-center space-x-1.5 flex-wrap gap-y-1.5">
+                {onOpenLogs && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenLogs(item, 'agent')}
+                    className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1 cursor-pointer shadow-xs"
+                    title="查看 Agent 探针运行日志"
+                  >
+                    <FileText size={12} className="text-sky-500 dark:text-sky-400" />
+                    <span>探针日志</span>
+                  </button>
+                )}
+                {canUpgrade && (
+                  <button
+                    type="button"
+                    onClick={() => onUpgradeAgent(item)}
+                    className="px-2.5 py-1.5 rounded-md bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-xs font-medium text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 transition flex items-center space-x-1 cursor-pointer shrink-0 shadow-xs"
+                    title={`更新探针至最新 v${APP_VERSION}`}
+                  >
+                    <ArrowUpCircle size={12} className="text-amber-500 dark:text-amber-400" />
+                    <span>更新探针</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={powerLoading !== null || !isOnline}
+                  onClick={() => setPowerConfirmAction('reboot')}
+                  className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
+                  title={!isOnline ? '主机已离线，无法下发电源指令' : '向系统下发重启指令 (reboot)'}
+                >
+                  <RotateCw size={12} className={powerLoading === 'reboot' ? 'animate-spin' : ''} />
+                  <span>重启主机</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={powerLoading !== null || !isOnline}
+                  onClick={() => setPowerConfirmAction('shutdown')}
+                  className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
+                  title={!isOnline ? '主机已离线，无法下发电源指令' : '向系统下发关机指令 (poweroff)'}
+                >
+                  <Power size={12} className={powerLoading === 'shutdown' ? 'animate-spin' : ''} />
+                  <span>安全关机</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Row 2: 主机配置操作与关闭 */}
+            <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between gap-2 whitespace-nowrap">
+              <div className="flex items-center space-x-2">
+                <button
+                  type="button"
+                  onClick={() => onEdit(item)}
+                  className="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                >
+                  <Edit2 size={12} />
+                  <span>编辑主机</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDelete(item)}
+                  disabled={isDeleting}
+                  className="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 border border-slate-200 dark:border-slate-700/80 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isDeleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+                  <span>{isDeleting ? '删除中...' : '删除主机'}</span>
+                </button>
+              </div>
               <button
                 type="button"
-                onClick={() => onEdit(item)}
-                className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                onClick={onClose}
+                className="px-3.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700/80 text-xs font-medium transition cursor-pointer shadow-xs"
               >
-                <Edit2 size={12} />
-                <span>编辑主机</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onDelete(item)}
-                disabled={isDeleting}
-                className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 border border-slate-300 dark:border-slate-700 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isDeleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
-                <span>{isDeleting ? '删除中...' : '删除主机'}</span>
+                关闭
               </button>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent text-xs font-medium transition cursor-pointer shadow-xs"
-            >
-              关闭
-            </button>
           </div>
         </div>
       </div>
