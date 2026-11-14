@@ -28,7 +28,7 @@ export function MetricsTab() {
         'div',
         { className: 'flex items-center space-x-2.5' },
         React.createElement(Activity, { className: 'w-5 h-5 text-sky-500' }),
-        React.createElement('h2', { className: 'text-base font-semibold text-slate-900 dark:text-white' }, 'Metrics Analyzer 实时遥测分析')
+        React.createElement('h2', { className: 'text-base font-semibold text-slate-900 dark:text-white' }, '流量分析与突发告警')
       ),
       React.createElement('span', { className: 'text-2xs font-mono text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded' }, 'v1.0.0 · ESM Hot-Mounted')
     ),

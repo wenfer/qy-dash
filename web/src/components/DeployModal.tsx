@@ -45,7 +45,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [copiedLogs, setCopiedLogs] = useState(false);
 
-  // 记录当前弹窗已初始化的服务器 ID，防止 WebSocket 遥测数据更新触发重渲染时冲掉用户正在修改的端口和域名
+  // 记录当前弹窗已初始化的服务器 ID，防止 WebSocket 监控数据更新触发重渲染时冲掉用户正在修改的端口和域名
   const initializedServerIdRef = useRef<string | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 

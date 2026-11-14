@@ -45,7 +45,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // 记录当前弹窗已初始化的服务器 ID，防止 WebSocket 遥测或心跳数据刷新时冲掉用户正在编辑的表单输入
+  // 记录当前弹窗已初始化的服务器 ID，防止 WebSocket 探针数据或心跳刷新时冲掉用户正在编辑的表单输入
   const initializedServerIdRef = useRef<string | null>(null);
 
   useEffect(() => {
