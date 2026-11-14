@@ -24,6 +24,13 @@ ENV LISTEN=":2026" \
     WEB_USER="admin" \
     WEB_PASS="admin123"
 
+# Link container image to public documentation repository
+LABEL org.opencontainers.image.title="QY-DASH" \
+      org.opencontainers.image.description="Linux 节点监控 · 代理核心托管 · 声明式订阅分流转换系统" \
+      org.opencontainers.image.source="https://github.com/wenfer/qy-plugins" \
+      org.opencontainers.image.url="https://github.com/wenfer/qy-plugins" \
+      org.opencontainers.image.documentation="https://github.com/wenfer/qy-plugins/blob/main/docs/USER_GUIDE.md"
+
 EXPOSE 2026
 
 ENTRYPOINT ["/app/qy-dash-core"]
