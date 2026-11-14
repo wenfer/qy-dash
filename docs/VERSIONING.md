@@ -91,6 +91,9 @@ git tag -a v2.0.1 -m "Release v2.0.1: 增加 Cloudflare Token 校验与托管域
 
 # 3. 推送 Release Tag 至远程仓库 (触发 GitHub Actions 编译、镜像构建与 VPS 部署)
 git push origin v2.0.1
+
+# 4. 实时监控 GitHub Actions 构建流程，确保打包通过
+gh run watch $(gh run list --workflow="docker.yml" --limit 1 --json databaseId -q '.[0].databaseId')
 ```
 
 ---
@@ -102,3 +105,4 @@ git push origin v2.0.1
 2. **默认只递增第三位版本号（Patch: `x.y.Z`）**。
 3. **除非用户显式要求升级第一位，或者本次提交确实涉及跨模块重大架构重写并向用户明确说明升级第二位，否则坚决只递增第三位**。
 4. **确保本地构建、测试和代码提交完成且工作区干净后，再创建 Tag 并推送**。
+5. **每次发版后必须使用 `gh` 命令实时监控 GitHub Actions 打包过程**：推送 Release Tag 后，必须立即执行 `gh run watch` 监控编译与部署流程，直至流水线状态为 `completed / success`；若流水线报错失败，必须立即拉取失败日志定位根因并修复，坚决避免发版失败悬空。

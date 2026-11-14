@@ -17,6 +17,7 @@ PLAIN='\033[0m'
 
 BUMP_TYPE="patch"
 CONFIRM_FLAG=""
+DO_PUSH="false"
 MSG=""
 
 while [[ $# -gt 0 ]]; do
@@ -27,6 +28,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --confirm-refactor|--force-major)
             CONFIRM_FLAG="$1"
+            shift
+            ;;
+        -p|--push)
+            DO_PUSH="true"
             shift
             ;;
         -m|--message)
@@ -119,18 +124,56 @@ if [[ -f "web/package.json" ]]; then
     fi
 fi
 
-# 4. 检查当前本地工作区是否有未提交修改
+# 4. 执行本地预检单元测试，拦截任何潜在错误
+echo -e "🧪 正在执行本地预检单元测试 (CGO_ENABLED=0 go test ./...)..."
+if ! CGO_ENABLED=0 go test ./...; then
+    echo -e "${RED}❌ 【测试失败拦截】: 本地单元测试未全部通过，已中止发版流程！请修复后再试。${PLAIN}"
+    exit 1
+fi
+echo -e "${GREEN}✓ 本地单元测试 100% 通过！${PLAIN}"
+
+# 5. 检查当前本地工作区是否有未提交修改
 if ! git diff-index --quiet HEAD -- 2>/dev/null; then
     echo -e "${YELLOW}⚠️  检测到当前工作区有未提交的改动，请先提交至 main 分支再打 tag！${PLAIN}"
     exit 1
 fi
 
-# 5. 创建 Tag
+# 6. 创建 Tag
 echo -e "🏷️ 正在创建 Git 标签: ${GREEN}${NEW_TAG}${PLAIN} ..."
 git tag -a "${NEW_TAG}" -m "${MSG}"
 echo -e "${GREEN}✓ 标签 ${NEW_TAG} 创建成功！${PLAIN}"
 
-echo -e "${SKY}----------------------------------------------------${PLAIN}"
-echo -e "🚀 执行以下命令推送标签并触发 GitHub Actions 流水线:"
-echo -e "${GREEN}git push origin ${NEW_TAG}${PLAIN}"
+# 7. 自动推送与流水线监控 (若传入 --push 或 -p)
+if [[ "$DO_PUSH" == "true" ]]; then
+    echo -e "${SKY}----------------------------------------------------${PLAIN}"
+    echo -e "🚀 正在自动推送 main 分支与标签 ${NEW_TAG} 到远程仓库..."
+    git push origin main
+    git push origin "${NEW_TAG}"
+    echo -e "${GREEN}✓ 代码与标签已推送完毕！${PLAIN}"
+
+    if command -v gh >/dev/null 2>&1; then
+        echo -e "${SKY}👀 正在使用 gh 命令检索并监控 GitHub Actions 构建流程...${PLAIN}"
+        sleep 5
+        RUN_ID=$(gh run list --workflow="docker.yml" --limit 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || true)
+        if [[ -n "$RUN_ID" ]]; then
+            echo -e "🔗 正在实时跟踪流水线 Run ID: ${GREEN}${RUN_ID}${PLAIN}"
+            gh run watch "$RUN_ID"
+            CONCLUSION=$(gh run view "$RUN_ID" --json conclusion -q '.conclusion' 2>/dev/null || true)
+            if [[ "$CONCLUSION" == "success" ]]; then
+                echo -e "${GREEN}🎉 GitHub Actions 多架构打包与 VPS 自动部署全部圆满成功！${PLAIN}"
+            else
+                echo -e "${RED}❌ GitHub Actions 打包流水线未成功 (状态: ${CONCLUSION})！${PLAIN}"
+                echo -e "${YELLOW}💡 请运行: gh run view ${RUN_ID} --log-failed 查看错误详情并修复${PLAIN}"
+                exit 1
+            fi
+        else
+            echo -e "${YELLOW}⚠️ 未能获取到新的 Run ID，请通过 'gh run list' 手动查看。${PLAIN}"
+        fi
+    fi
+else
+    echo -e "${SKY}----------------------------------------------------${PLAIN}"
+    echo -e "🚀 执行以下命令推送代码、标签并使用 gh 监控流水线:"
+    echo -e "${GREEN}git push origin main && git push origin ${NEW_TAG}${PLAIN}"
+    echo -e "${GREEN}gh run watch \$(gh run list --workflow=\"docker.yml\" --limit 1 --json databaseId -q '.[0].databaseId')${PLAIN}"
+fi
 echo -e "${SKY}====================================================${PLAIN}"

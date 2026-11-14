@@ -178,7 +178,7 @@ func TestPluginHandlers_InstallSymlinkAndMultipart(t *testing.T) {
 	devDir := t.TempDir()
 	_ = os.MkdirAll(filepath.Join(devDir, "bin"), 0755)
 	_ = os.WriteFile(filepath.Join(devDir, "plugin.json"), []byte(`{"id":"dev-plugin","name":"Dev","version":"0.1.0","main":"bin/run"}`), 0644)
-	_ = os.WriteFile(filepath.Join(devDir, "bin/run"), []byte("#!/bin/sh\nexit 0"), 0755)
+	_ = os.WriteFile(filepath.Join(devDir, "bin/run"), []byte("#!/bin/sh\ntrap 'exit 0' TERM INT\nwhile true; do sleep 0.1; done\n"), 0755)
 
 	installBody, _ := json.Marshal(map[string]any{
 		"source_type": "symlink",
@@ -198,7 +198,7 @@ func TestPluginHandlers_InstallSymlinkAndMultipart(t *testing.T) {
 	// 2. Install via Multipart ZIP upload
 	zipData := buildTestZip(map[string][]byte{
 		"plugin.json": []byte(`{"id":"zip-plugin","name":"Zip Upload","version":"1.0.0","main":"bin/run"}`),
-		"bin/run":     []byte("#!/bin/sh\nexit 0"),
+		"bin/run":     []byte("#!/bin/sh\ntrap 'exit 0' TERM INT\nwhile true; do sleep 0.1; done\n"),
 	})
 	h := sha256.Sum256(zipData)
 	shaHex := hex.EncodeToString(h[:])
@@ -228,7 +228,7 @@ func TestPluginHandlers_EnableDisableDelete(t *testing.T) {
 	handler := srv.Router()
 
 	dummyBin := filepath.Join(t.TempDir(), "dummy-bin")
-	_ = os.WriteFile(dummyBin, []byte("#!/bin/sh\nexit 0"), 0755)
+	_ = os.WriteFile(dummyBin, []byte("#!/bin/sh\ntrap 'exit 0' TERM INT\nwhile true; do sleep 0.1; done\n"), 0755)
 
 	p := &model.Plugin{
 		ID:          "p-toggle",
