@@ -9,7 +9,7 @@ import (
 const SupportedCatalogVersion = 1
 
 // DefaultCatalogURL points to the official qy-plugins index repository.
-const DefaultCatalogURL = "https://raw.githubusercontent.com/qy-plugins/index/main/index.json"
+const DefaultCatalogURL = "https://raw.githubusercontent.com/wenfer/qy-plugins/main/index.json"
 
 // MarketRelease defines a platform-specific downloadable archive in index.json.
 type MarketRelease struct {

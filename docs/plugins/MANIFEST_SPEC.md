@@ -18,7 +18,7 @@ Official specification for `plugin.json` manifest structure, multi-architecture 
    - [SHA-256 Checksum Calculation](#sha-256-checksum-calculation)
 3. [GitHub Marketplace Catalog (`index.json`)](#3-github-marketplace-catalog-indexjson)
    - [Catalog Schema Version 1](#catalog-schema-version-1)
-   - [Official Catalog Repository: `qy-plugins/index`](#official-catalog-repository-qy-pluginsindex)
+   - [Official Catalog Repository: `wenfer/qy-plugins`](#official-catalog-repository-qy-pluginsindex)
    - [Mirror Acceleration Engine (`ghproxy.net` & Fallbacks)](#mirror-acceleration-engine-ghproxynet--fallbacks)
 4. [Installation Vectors & Lifecycle Workflows](#4-installation-vectors--lifecycle-workflows)
    - [Vector 1: One-Click Marketplace Installation](#vector-1-one-click-marketplace-installation)
@@ -45,8 +45,8 @@ The `plugin.json` file resides in the root directory of the plugin archive. It d
   "version": "1.0.0",
   "author": "QY-DASH Core Team",
   "description": "High-throughput real-time probe telemetry analyzer with worker pool, sync.Pool buffer recycling, EWMA traffic rate computation, and anomaly alert dispatching.",
-  "homepage": "https://github.com/qy-plugins/metrics-analyzer",
-  "repository": "https://github.com/qy-plugins/metrics-analyzer",
+  "homepage": "https://github.com/wenfer/qy-plugins",
+  "repository": "https://github.com/wenfer/qy-plugins",
   "license": "MIT",
   "min_host_version": "2.0.0",
   "main": "bin/metrics-analyzer",
@@ -232,7 +232,7 @@ Example output:
 
 ## 3. GitHub Marketplace Catalog (`index.json`)
 
-Official catalog index is hosted at `https://raw.githubusercontent.com/qy-plugins/index/main/index.json`.
+Official catalog index is hosted at `https://raw.githubusercontent.com/wenfer/qy-plugins/main/index.json`.
 
 ### Catalog Schema Version 1
 ```json
@@ -246,8 +246,8 @@ Official catalog index is hosted at `https://raw.githubusercontent.com/qy-plugin
       "version": "1.0.0",
       "description": "High-throughput real-time probe telemetry analyzer with worker pool, sync.Pool buffer recycling, EWMA traffic rate computation, and anomaly alert dispatching.",
       "author": "QY-DASH Core Team",
-      "homepage": "https://github.com/qy-plugins/metrics-analyzer",
-      "repository": "https://github.com/qy-plugins/metrics-analyzer",
+      "homepage": "https://github.com/wenfer/qy-plugins",
+      "repository": "https://github.com/wenfer/qy-plugins",
       "license": "MIT",
       "tags": ["telemetry", "metrics", "ewma", "analytics"],
       "min_host_version": "2.0.0",
@@ -256,7 +256,7 @@ Official catalog index is hosted at `https://raw.githubusercontent.com/qy-plugin
           "version": "1.0.0",
           "target_os": "linux",
           "target_arch": "amd64",
-          "download_url": "https://github.com/qy-plugins/metrics-analyzer/releases/download/v1.0.0/metrics-analyzer-linux-amd64.zip",
+          "download_url": "https://github.com/wenfer/qy-plugins/releases/download/v1.0.0/metrics-analyzer-linux-amd64.zip",
           "sha256": "4a5e3b6189b21f37ccb839a2d1283948ec78913210abced45678912345678901",
           "size_bytes": 12845920,
           "published_at": "2026-11-14T00:00:00Z"
@@ -265,7 +265,7 @@ Official catalog index is hosted at `https://raw.githubusercontent.com/qy-plugin
           "version": "1.0.0",
           "target_os": "linux",
           "target_arch": "arm64",
-          "download_url": "https://github.com/qy-plugins/metrics-analyzer/releases/download/v1.0.0/metrics-analyzer-linux-arm64.zip",
+          "download_url": "https://github.com/wenfer/qy-plugins/releases/download/v1.0.0/metrics-analyzer-linux-arm64.zip",
           "sha256": "8f9a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a",
           "size_bytes": 11984210,
           "published_at": "2026-11-14T00:00:00Z"
@@ -274,7 +274,7 @@ Official catalog index is hosted at `https://raw.githubusercontent.com/qy-plugin
           "version": "1.0.0",
           "target_os": "darwin",
           "target_arch": "arm64",
-          "download_url": "https://github.com/qy-plugins/metrics-analyzer/releases/download/v1.0.0/metrics-analyzer-darwin-arm64.zip",
+          "download_url": "https://github.com/wenfer/qy-plugins/releases/download/v1.0.0/metrics-analyzer-darwin-arm64.zip",
           "sha256": "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b",
           "size_bytes": 12345678,
           "published_at": "2026-11-14T00:00:00Z"
@@ -285,10 +285,10 @@ Official catalog index is hosted at `https://raw.githubusercontent.com/qy-plugin
 }
 ```
 
-### Official Catalog Repository: `qy-plugins/index`
+### Official Catalog Repository: `wenfer/qy-plugins`
 To list a new plugin in the official market:
 1. Create a release on your GitHub repository attaching cross-compiled `.zip` files.
-2. Submit a Pull Request to `qy-plugins/index` adding your entry to `index.json`.
+2. Submit a Pull Request to `wenfer/qy-plugins` adding your entry to `index.json`.
 3. Provide valid SHA-256 hashes generated from the release assets.
 
 ### Mirror Acceleration Engine (`ghproxy.net` & Fallbacks)

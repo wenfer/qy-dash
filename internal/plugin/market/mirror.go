@@ -155,7 +155,7 @@ func (m *MirrorManager) GetMirrorURL() string {
 // TestConnectivity checks if the mirror endpoint is reachable and reports latency.
 func (m *MirrorManager) TestConnectivity(ctx context.Context, testURL string) (time.Duration, error) {
 	if testURL == "" {
-		testURL = "https://raw.githubusercontent.com/qy-plugins/index/main/index.json"
+		testURL = "https://raw.githubusercontent.com/wenfer/qy-plugins/main/index.json"
 	}
 	target := m.Rewrite(testURL)
 

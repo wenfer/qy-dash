@@ -997,7 +997,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                         type="url"
                         value={gitUrl}
                         onChange={(e) => setGitUrl(e.target.value)}
-                        placeholder="https://github.com/qy-plugins/metrics-analyzer"
+                        placeholder="https://github.com/wenfer/qy-plugins"
                         required
                         className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
                       />
