@@ -690,7 +690,7 @@ export const App: React.FC = () => {
         {/* Section Header & Interactive Filter Bar */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
           {/* Status Filter Tabs */}
-          <div className="flex items-center space-x-1 overflow-x-auto pb-1 lg:pb-0 scrollbar-none bg-slate-100 dark:bg-slate-950/80 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800">
+          <div className="flex items-center space-x-1 overflow-x-auto pb-1 lg:pb-0 scrollbar-none bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800">
             <button
               onClick={() => setStatusFilter('all')}
               className={`px-3 py-1.5 rounded-md text-xs transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${

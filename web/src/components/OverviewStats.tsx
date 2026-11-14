@@ -51,7 +51,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview, servers 
     <>
       <div className={`grid grid-cols-2 lg:grid-cols-4 gap-4 ${widgets.length > 0 ? 'mb-4' : 'mb-6'}`}>
         {/* 1. Host Health Overview */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg p-4 flex flex-col justify-between shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)] hover:border-slate-300 dark:hover:border-slate-650 transition-colors">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
             集群在线状态
           </div>
@@ -79,7 +79,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview, servers 
         </div>
 
         {/* 2. Bandwidth Rates */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg p-4 flex flex-col justify-between shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)] hover:border-slate-300 dark:hover:border-slate-650 transition-colors">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
             实时带宽吞吐
           </div>
@@ -106,7 +106,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview, servers 
         </div>
 
         {/* 3. Cumulative Traffic (Current Natural Month) */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg p-4 flex flex-col justify-between shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)] hover:border-slate-300 dark:hover:border-slate-650 transition-colors">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
             当月累计流量
           </div>
@@ -133,7 +133,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview, servers 
         </div>
 
         {/* 4. Protocol Service Overview */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg p-4 flex flex-col justify-between shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)] hover:border-slate-300 dark:hover:border-slate-650 transition-colors">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
             <span>代理核心实例</span>
             <ShieldCheck size={14} className="text-sky-500 dark:text-sky-400" />

@@ -85,8 +85,8 @@ export const ServerCard: React.FC<ServerCardProps> = ({
     <div
       className={`min-w-0 rounded-lg p-3.5 flex flex-col justify-between transition-[border-color,box-shadow] duration-150 group relative ${
         isOnline
-          ? 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 hover:border-slate-300 dark:hover:border-slate-650 shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)]'
-          : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 hover:border-slate-300 dark:hover:border-slate-650 shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)]'
+          ? 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-xs'
+          : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-xs'
       }`}
     >
       <div>
@@ -388,9 +388,9 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   {cpuPercent.toFixed(0)}%
                 </span>
               </div>
-              <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-xs h-1 overflow-hidden">
+              <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1 overflow-hidden">
                 <div
-                  className={`h-1 rounded-xs transition-[width] duration-150 ease-out ${isOnline ? cpuBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
+                  className={`h-1 rounded-full transition-[width] duration-150 ease-out ${isOnline ? cpuBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
                   style={{ width: `${Math.min(100, Math.max(0, cpuPercent))}%` }}
                 />
               </div>
@@ -407,9 +407,9 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   {(stats?.mem_percent ?? 0).toFixed(0)}%
                 </span>
               </div>
-              <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-xs h-1 overflow-hidden">
+              <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1 overflow-hidden">
                 <div
-                  className={`h-1 rounded-xs transition-[width] duration-150 ease-out ${isOnline ? memBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
+                  className={`h-1 rounded-full transition-[width] duration-150 ease-out ${isOnline ? memBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
                   style={{ width: `${Math.min(100, Math.max(0, stats?.mem_percent ?? 0))}%` }}
                 />
               </div>
@@ -425,13 +425,13 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   <HardDrive size={10} className="text-slate-500 dark:text-slate-400" />
                   <span>磁盘</span>
                 </span>
-                <span className="tabular-nums text-slate-900 dark:text-slate-100 text-2xs">
+                <span className="tabular-nums text-slate-900 dark:text-white text-2xs">
                   {(stats?.disk_percent ?? 0).toFixed(0)}%
                 </span>
               </div>
-              <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-xs h-1 overflow-hidden">
+              <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1 overflow-hidden">
                 <div
-                  className={`h-1 rounded-xs transition-[width] duration-150 ease-out ${isOnline ? diskBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
+                  className={`h-1 rounded-full transition-[width] duration-150 ease-out ${isOnline ? diskBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
                   style={{ width: `${Math.min(100, Math.max(0, stats?.disk_percent ?? 0))}%` }}
                 />
               </div>

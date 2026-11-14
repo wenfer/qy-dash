@@ -51,10 +51,10 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg overflow-hidden shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)]">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-xs">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs min-w-[1150px]">
-          <thead className="bg-slate-100/90 dark:bg-slate-950/90 border-b border-slate-200 dark:border-slate-750 text-slate-600 dark:text-slate-300 font-medium">
+          <thead className="bg-slate-100/90 dark:bg-slate-950/90 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-medium">
             <tr>
               <th className="py-2.5 px-3 whitespace-nowrap min-w-[200px] w-[220px]">节点</th>
               <th className="py-2.5 px-3 whitespace-nowrap min-w-[140px] w-[150px]">商家 / 续费到期</th>

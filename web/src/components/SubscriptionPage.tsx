@@ -175,9 +175,9 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
   return (
     <div className="space-y-4">
       {/* 顶部 Tab 导航与快捷操作栏 */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg p-1.5 sm:px-2.5 sm:py-2 flex flex-wrap items-center justify-between gap-2.5 shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)]">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-1.5 sm:px-2.5 sm:py-2 flex flex-wrap items-center justify-between gap-2.5 shadow-xs">
         {/* 左侧：Tab 标签选择 */}
-        <div className="flex items-center space-x-1 overflow-x-auto bg-slate-100 dark:bg-slate-950/80 p-0.5 rounded-md border border-slate-200 dark:border-slate-750">
+        <div className="flex items-center space-x-1 overflow-x-auto bg-slate-100 dark:bg-slate-950 p-0.5 rounded-md border border-slate-200 dark:border-slate-800">
           <button
             onClick={() => handleTabSwitch('nodes')}
             className={`px-3 py-1.5 rounded text-xs transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
