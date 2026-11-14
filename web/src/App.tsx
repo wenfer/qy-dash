@@ -805,11 +805,11 @@ export const App: React.FC = () => {
                     : 'border-slate-200 dark:border-slate-750 text-slate-700 dark:text-slate-300'
                 }`}
               >
-                <option value="created_asc">添加顺序 (默认)</option>
+                <option value="created_asc">默认排序 (最早添加)</option>
                 <option value="created_desc">最新添加优先</option>
                 <option value="name_asc">按名称 (A-Z)</option>
                 <option value="latency_asc">按检测延迟 (低到高)</option>
-                <option value="traffic_desc">按累计流量 (高到低)</option>
+                <option value="traffic_desc">按月流量 (高到低)</option>
               </select>
             </div>
 
