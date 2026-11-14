@@ -37,11 +37,11 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview, servers 
   const getSpanClass = (span?: number) => {
     switch (span) {
       case 2:
-        return 'col-span-1 sm:col-span-2 lg:col-span-2';
+        return 'col-span-1 sm:col-span-2 lg:col-span-2 min-[2240px]:col-span-2';
       case 3:
-        return 'col-span-1 sm:col-span-2 lg:col-span-3';
+        return 'col-span-1 sm:col-span-2 lg:col-span-3 min-[2240px]:col-span-3';
       case 4:
-        return 'col-span-1 sm:col-span-2 lg:col-span-4';
+        return 'col-span-1 sm:col-span-2 lg:col-span-4 min-[2240px]:col-span-4';
       default:
         return 'col-span-1';
     }
@@ -164,7 +164,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview, servers 
 
       {/* Dynamic Plugin Overview Widgets Grid */}
       {widgets.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 min-[1760px]:grid-cols-5 min-[2240px]:grid-cols-6 gap-4 mb-6">
           {widgets.map((widget) => {
             const Component = widget.component;
             return (

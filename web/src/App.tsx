@@ -637,7 +637,7 @@ export const App: React.FC = () => {
         onToggleTheme={handleToggleTheme}
       />
 
-      <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-5 w-full flex-1">
+      <main className="max-w-[1600px] 2xl:max-w-[1840px] min-[1920px]:max-w-[2200px] min-[2240px]:max-w-[2560px] mx-auto px-4 sm:px-6 lg:px-8 min-[1920px]:px-10 py-5 w-full flex-1">
         {(() => {
           const activePluginTab = pluginTabs.find((t) => t.id === currentPage);
           if (activePluginTab) {
@@ -812,7 +812,7 @@ export const App: React.FC = () => {
             </div>
 
             {/* Search Box */}
-            <div className="relative w-full sm:w-56">
+            <div className="relative w-full sm:w-56 2xl:w-64 min-[1920px]:w-72">
               <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-500 dark:text-slate-400">
                 <Search size={13} />
               </div>
@@ -890,7 +890,7 @@ export const App: React.FC = () => {
             </button>
           </div>
         ) : viewMode === 'grid' ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1760px]:grid-cols-5 min-[2240px]:grid-cols-6 gap-3">
             {filteredServers.map((item) => (
               <ServerCard
                 key={item.server.id}

@@ -11,6 +11,10 @@
 
 /* v3 tailwind.config.js theme.extend, migrated to v4 CSS-first config */
 @theme {
+  /* 响应式宽屏断点：适配 1080p、2K (2560px) 及带鱼屏超宽显示器 */
+  --breakpoint-3xl: 120rem; /* 1920px */
+  --breakpoint-4xl: 160rem; /* 2560px */
+
   /* 字号梯度：10px 是密集元信息（徽章、表格副标注）的下限，
      正文从 12px 起，标题在其上逐级放大。 */
   --text-2xs: 0.625rem;
