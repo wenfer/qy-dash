@@ -199,7 +199,7 @@ make test
 ## 拓展文档
 
 - [详细使用与运维指南](docs/USER_GUIDE.md)：涵盖各功能模块操作指南、双内核协议实操、链式代理排障与 FAQ。
-- [插件规范与开发手册](docs/plugins/MANIFEST_SPEC.md)：插件清单契约、IPC 协议通信与开发示例。
+- [官方插件生态与开发手册](https://github.com/wenfer/qy-plugins)：官方插件市场、插件清单规范、Go SDK 与开发示例。
 - [版本号规范与发版流程](docs/VERSIONING.md)：语义化版本控制规范与 CI/CD 说明。
 
 ---
