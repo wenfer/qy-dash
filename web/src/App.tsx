@@ -91,8 +91,9 @@ export const App: React.FC = () => {
     if (hash.includes('source')) return 'sources';
     if (hash.includes('rule')) return 'rules';
     if (hash.includes('profile')) return 'profiles';
+    if (hash.includes('node')) return 'nodes';
     if (hash.includes('output')) return 'outputs';
-    return 'nodes';
+    return 'outputs';
   });
 
   useEffect(() => {
@@ -107,8 +108,9 @@ export const App: React.FC = () => {
         if (hashLower.includes('source')) setInitialSubTab('sources');
         else if (hashLower.includes('rule')) setInitialSubTab('rules');
         else if (hashLower.includes('profile')) setInitialSubTab('profiles');
+        else if (hashLower.includes('node')) setInitialSubTab('nodes');
         else if (hashLower.includes('output')) setInitialSubTab('outputs');
-        else setInitialSubTab('nodes');
+        else setInitialSubTab('outputs');
       } else {
         setCurrentPage('servers');
       }
