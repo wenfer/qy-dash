@@ -11,6 +11,32 @@ const SupportedCatalogVersion = 1
 // DefaultCatalogURL points to the official qy-plugins index repository.
 const DefaultCatalogURL = "https://raw.githubusercontent.com/wenfer/qy-plugins/main/index.json"
 
+// SettingKeyPluginRepositories is the SQLite settings key for custom plugin repositories.
+const SettingKeyPluginRepositories = "plugin_repositories"
+
+// PluginRepository defines a configured marketplace repository source.
+type PluginRepository struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	URL         string `json:"url"`
+	Enabled     bool   `json:"enabled"`
+	IsDefault   bool   `json:"is_default"`
+	UpdatedAt   string `json:"updated_at,omitempty"`
+	PluginCount int    `json:"plugin_count,omitempty"`
+	LastError   string `json:"last_error,omitempty"`
+}
+
+// DefaultRepository returns the official default repository definition.
+func DefaultRepository() PluginRepository {
+	return PluginRepository{
+		ID:        "official",
+		Name:      "官方插件源 (wenfer/qy-plugins)",
+		URL:       DefaultCatalogURL,
+		Enabled:   true,
+		IsDefault: true,
+	}
+}
+
 // MarketRelease defines a platform-specific downloadable archive in index.json.
 type MarketRelease struct {
 	Version     string `json:"version"`
@@ -35,6 +61,11 @@ type MarketPlugin struct {
 	Tags           []string        `json:"tags,omitempty"`
 	MinHostVersion string          `json:"min_host_version,omitempty"`
 	Releases       []MarketRelease `json:"releases"`
+
+	// Multi-repository provenance
+	RepoID   string `json:"repo_id,omitempty"`
+	RepoName string `json:"repo_name,omitempty"`
+	RepoURL  string `json:"repo_url,omitempty"`
 }
 
 // MarketCatalog defines the root structure of index.json.

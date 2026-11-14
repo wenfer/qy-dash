@@ -22,11 +22,12 @@ import {
   Clock,
   X,
   FileCode,
+  Plus,
 } from 'lucide-react';
 import { requestJson, requestPostJson, requestDelete, apiFetch } from '../utils/api';
 import { formatBytes } from '../utils/format';
 import { loadPlugin, unloadPlugin } from '../plugins/loader';
-import { PluginItem, MarketPluginItem, MarketResponse, MirrorConfig } from '../plugins/types';
+import { PluginItem, MarketPluginItem, MarketResponse, MirrorConfig, PluginRepositoryItem } from '../plugins/types';
 
 interface PluginMarketModalProps {
   isOpen: boolean;
@@ -34,7 +35,7 @@ interface PluginMarketModalProps {
   onPluginsChanged?: () => void;
 }
 
-type TabType = 'installed' | 'market' | 'manual' | 'mirror';
+type TabType = 'installed' | 'market' | 'repos' | 'manual' | 'mirror';
 
 export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
   isOpen,
@@ -54,6 +55,24 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string>('all');
   const [catalogVersion, setCatalogVersion] = useState<string>('');
+
+  // Repositories state
+  const [repositories, setRepositories] = useState<PluginRepositoryItem[]>([]);
+  const [loadingRepos, setLoadingRepos] = useState(false);
+  const [selectedRepo, setSelectedRepo] = useState<string>('all');
+  const [showAddRepo, setShowAddRepo] = useState(false);
+  const [newRepoName, setNewRepoName] = useState('');
+  const [newRepoUrl, setNewRepoUrl] = useState('');
+  const [testingRepo, setTestingRepo] = useState(false);
+  const [testResult, setTestResult] = useState<{
+    success: boolean;
+    error?: string;
+    normalized_url?: string;
+    catalog_version?: number;
+    plugin_count?: number;
+    plugins?: any[];
+  } | null>(null);
+  const [submittingRepo, setSubmittingRepo] = useState(false);
 
   // Manual install state
   const [manualMode, setManualMode] = useState<'zip' | 'git' | 'symlink'>('zip');
@@ -111,6 +130,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
       if (refresh) params.set('refresh', 'true');
       if (searchQuery.trim()) params.set('q', searchQuery.trim());
       if (selectedTag && selectedTag !== 'all') params.set('tag', selectedTag);
+      if (selectedRepo && selectedRepo !== 'all') params.set('repo', selectedRepo);
 
       const qs = params.toString();
       const url = `/api/v1/plugins/market${qs ? `?${qs}` : ''}`;
@@ -118,15 +138,37 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
       if (data && Array.isArray(data.plugins)) {
         setMarketPlugins(data.plugins);
         if (data.catalog_version) setCatalogVersion(data.catalog_version);
+        if (data.repositories && Array.isArray(data.repositories)) {
+          setRepositories(data.repositories);
+        }
       }
     } catch (err: any) {
       console.error('[PluginMarketModal] fetchMarketPlugins err:', err);
     } finally {
       setLoadingMarket(false);
     }
-  }, [searchQuery, selectedTag]);
+  }, [searchQuery, selectedTag, selectedRepo]);
 
-  // 3. Fetch Mirror Settings
+  // 3. Fetch Repositories
+  const fetchRepositories = useCallback(async () => {
+    setLoadingRepos(true);
+    try {
+      const data = await requestJson<{ repositories: PluginRepositoryItem[] }>(
+        '/api/v1/plugins/market/repositories',
+        undefined,
+        '获取插件源列表失败'
+      );
+      if (data && Array.isArray(data.repositories)) {
+        setRepositories(data.repositories);
+      }
+    } catch (err: any) {
+      console.error('[PluginMarketModal] fetchRepositories err:', err);
+    } finally {
+      setLoadingRepos(false);
+    }
+  }, []);
+
+  // 4. Fetch Mirror Settings
   const fetchMirrorSettings = useCallback(async () => {
     setLoadingMirror(true);
     try {
@@ -155,10 +197,108 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
       fetchInstalledPlugins();
     } else if (activeTab === 'market') {
       fetchMarketPlugins();
+    } else if (activeTab === 'repos') {
+      fetchRepositories();
     } else if (activeTab === 'mirror') {
       fetchMirrorSettings();
     }
-  }, [isOpen, activeTab, fetchInstalledPlugins, fetchMarketPlugins, fetchMirrorSettings]);
+  }, [isOpen, activeTab, fetchInstalledPlugins, fetchMarketPlugins, fetchRepositories, fetchMirrorSettings]);
+
+  // Handle Toggle Repository (Enable / Disable)
+  const handleToggleRepo = async (repo: PluginRepositoryItem) => {
+    try {
+      const nextState = !repo.enabled;
+      await requestPostJson(`/api/v1/plugins/market/repositories/${repo.id}/toggle`, {
+        enabled: nextState,
+      });
+      showFeedback(`插件源 "${repo.name}" 已${nextState ? '启用' : '停用'}`);
+      await fetchRepositories();
+      if (activeTab === 'market') {
+        await fetchMarketPlugins(true);
+      }
+    } catch (err: any) {
+      showFeedback(`切换插件源状态失败: ${err.message}`, true);
+    }
+  };
+
+  // Handle Delete Repository
+  const handleDeleteRepo = async (repo: PluginRepositoryItem) => {
+    if (repo.is_default || repo.id === 'official') {
+      alert('官方默认插件源不可删除');
+      return;
+    }
+    if (!window.confirm(`确定要删除插件源 "${repo.name}" 吗？该源下的未安装插件将不再显示。`)) {
+      return;
+    }
+    try {
+      await requestDelete(`/api/v1/plugins/market/repositories/${repo.id}`);
+      showFeedback(`插件源 "${repo.name}" 已删除`);
+      await fetchRepositories();
+      if (selectedRepo === repo.id) {
+        setSelectedRepo('all');
+      }
+      if (activeTab === 'market') {
+        await fetchMarketPlugins(true);
+      }
+    } catch (err: any) {
+      showFeedback(`删除插件源失败: ${err.message}`, true);
+    }
+  };
+
+  // Handle Test New Repository
+  const handleTestNewRepo = async () => {
+    if (!newRepoUrl.trim()) {
+      showFeedback('请输入插件仓库地址', true);
+      return;
+    }
+    setTestingRepo(true);
+    setTestResult(null);
+    try {
+      const res = await requestPostJson<any>('/api/v1/plugins/market/repositories/test', {
+        url: newRepoUrl.trim(),
+      });
+      setTestResult(res);
+      if (res.success) {
+        showFeedback(`连通性测试通过！收录 ${res.plugin_count ?? 0} 个插件`);
+      } else {
+        showFeedback(`测试失败: ${res.error || '无法读取 index.json'}`, true);
+      }
+    } catch (err: any) {
+      setTestResult({ success: false, error: err.message });
+      showFeedback(`测试失败: ${err.message}`, true);
+    } finally {
+      setTestingRepo(false);
+    }
+  };
+
+  // Handle Add Repository
+  const handleAddRepo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newRepoName.trim() || !newRepoUrl.trim()) {
+      showFeedback('请填写插件源名称和地址', true);
+      return;
+    }
+    setSubmittingRepo(true);
+    try {
+      await requestPostJson('/api/v1/plugins/market/repositories', {
+        name: newRepoName.trim(),
+        url: newRepoUrl.trim(),
+        enabled: true,
+        test_first: false,
+      });
+      showFeedback(`成功添加插件源 "${newRepoName}"！`);
+      setNewRepoName('');
+      setNewRepoUrl('');
+      setTestResult(null);
+      setShowAddRepo(false);
+      await fetchRepositories();
+      await fetchMarketPlugins(true);
+    } catch (err: any) {
+      showFeedback(`添加插件源失败: ${err.message}`, true);
+    } finally {
+      setSubmittingRepo(false);
+    }
+  };
 
   // Handle Toggle Plugin (Enable / Disable)
   const handleTogglePlugin = async (plugin: PluginItem) => {
@@ -453,6 +593,26 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
 
             <button
               onClick={() => {
+                setActiveTab('repos');
+                setInspectingPlugin(null);
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
+                activeTab === 'repos'
+                  ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 font-semibold border border-sky-200/60 dark:border-sky-800/60'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Globe size={14} />
+              <span>插件源设置</span>
+              {repositories.length > 0 && (
+                <span className="text-2xs bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-1.5 py-0.2 rounded-sm font-mono">
+                  {repositories.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={() => {
                 setActiveTab('manual');
                 setInspectingPlugin(null);
               }}
@@ -501,6 +661,17 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
               title="强制拉取最新市场索引"
             >
               <RefreshCw size={13} className={loadingMarket ? 'animate-spin' : ''} />
+            </button>
+          )}
+
+          {activeTab === 'repos' && (
+            <button
+              onClick={() => fetchRepositories()}
+              disabled={loadingRepos}
+              className="p-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              title="刷新插件源列表"
+            >
+              <RefreshCw size={13} className={loadingRepos ? 'animate-spin' : ''} />
             </button>
           )}
         </div>
@@ -741,9 +912,26 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="在官方仓库搜索插件名称、描述或标签..."
+                    placeholder="搜索插件名称、描述或标签..."
                     className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
                   />
+                </div>
+
+                {/* Repository Filter Selector */}
+                <div className="flex items-center space-x-1.5 shrink-0">
+                  <select
+                    value={selectedRepo}
+                    onChange={(e) => setSelectedRepo(e.target.value)}
+                    className="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 text-slate-700 dark:text-slate-200 focus:ring-1 focus:ring-sky-500 focus:outline-hidden cursor-pointer"
+                    title="按插件源筛选"
+                  >
+                    <option value="all">全部插件源 ({marketPlugins.length})</option>
+                    {repositories.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} {r.is_default ? '(官方)' : ''}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 {/* Filter Tags */}
@@ -792,13 +980,24 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                         <div>
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <div className="flex items-center space-x-2">
+                              <div className="flex items-center space-x-2 flex-wrap gap-y-1">
                                 <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
                                   {item.name}
                                 </h4>
                                 <span className="text-2xs font-mono text-slate-500">
                                   v{item.version}
                                 </span>
+                                {item.repo_name && (
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded text-2xs font-medium border ${
+                                      item.repo_id === 'official' || item.repo_name.includes('官方')
+                                        ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
+                                        : 'bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800'
+                                    }`}
+                                  >
+                                    {item.repo_name}
+                                  </span>
+                                )}
                               </div>
                               <span className="text-2xs text-slate-400">
                                 开发者: {item.author}
@@ -884,6 +1083,215 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
               {catalogVersion && (
                 <div className="text-2xs text-slate-400 text-right font-mono">
                   市场目录版本: {catalogVersion}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB: PLUGIN REPOSITORIES */}
+          {activeTab === 'repos' && (
+            <div className="space-y-4 max-w-4xl mx-auto">
+              {/* Header Description Banner */}
+              <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-xs text-slate-700 dark:text-slate-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center space-x-2 font-semibold text-sky-700 dark:text-sky-300 mb-1">
+                    <Globe size={16} />
+                    <span>插件仓库源设置 (Plugin Repositories)</span>
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-400 leading-relaxed text-2xs sm:text-xs">
+                    系统默认接入官方插件源 <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">wenfer/qy-plugins</span>，同时支持扩展接入第三方插件仓库。主控将自动多路聚合全部已启用插件源。
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowAddRepo((prev) => !prev)}
+                  className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-semibold transition shrink-0 flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                >
+                  <Plus size={14} />
+                  <span>添加第三方源</span>
+                </button>
+              </div>
+
+              {/* Add Repository Inline Form */}
+              {showAddRepo && (
+                <div className="p-4 rounded-lg border border-sky-200 dark:border-sky-800/60 bg-sky-50/50 dark:bg-sky-950/30 space-y-3 animate-in fade-in duration-200">
+                  <div className="flex items-center justify-between pb-2 border-b border-sky-100 dark:border-sky-900/50">
+                    <h4 className="text-xs font-semibold text-slate-900 dark:text-white flex items-center space-x-1.5">
+                      <Plus size={14} className="text-sky-500" />
+                      <span>添加新的第三方插件仓库</span>
+                    </h4>
+                    <button
+                      onClick={() => {
+                        setShowAddRepo(false);
+                        setTestResult(null);
+                      }}
+                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleAddRepo} className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-2xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                          插件源名称 *
+                        </label>
+                        <input
+                          type="text"
+                          value={newRepoName}
+                          onChange={(e) => setNewRepoName(e.target.value)}
+                          placeholder="例如: 社区精选插件源"
+                          required
+                          className="w-full px-3 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-2xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                          仓库地址 (支持 GitHub 仓库或 index.json) *
+                        </label>
+                        <input
+                          type="text"
+                          value={newRepoUrl}
+                          onChange={(e) => setNewRepoUrl(e.target.value)}
+                          placeholder="https://github.com/owner/repo 或 raw 链接"
+                          required
+                          className="w-full px-3 py-1.5 text-xs font-mono rounded-md border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                        />
+                      </div>
+                    </div>
+
+                    {testResult && (
+                      <div
+                        className={`p-2.5 rounded text-xs flex items-start space-x-2 border ${
+                          testResult.success
+                            ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                            : 'bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                        }`}
+                      >
+                        {testResult.success ? (
+                          <CheckCircle2 size={16} className="text-emerald-500 shrink-0 mt-0.5" />
+                        ) : (
+                          <AlertTriangle size={16} className="text-rose-500 shrink-0 mt-0.5" />
+                        )}
+                        <div className="space-y-0.5">
+                          <div className="font-semibold">
+                            {testResult.success ? '连通性测试通过！' : '连通性测试失败'}
+                          </div>
+                          {testResult.success ? (
+                            <div className="text-2xs text-emerald-700 dark:text-emerald-400">
+                              规范版本: v{testResult.catalog_version} · 收录插件数: {testResult.plugin_count ?? 0} 个
+                            </div>
+                          ) : (
+                            <div className="text-2xs text-rose-700 dark:text-rose-400 break-all">
+                              {testResult.error}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-end space-x-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleTestNewRepo}
+                        disabled={testingRepo || !newRepoUrl.trim()}
+                        className="px-3 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-750 transition disabled:opacity-50 flex items-center space-x-1.5 cursor-pointer"
+                      >
+                        {testingRepo && <RefreshCw size={12} className="animate-spin" />}
+                        <span>测试连通性</span>
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={submittingRepo || !newRepoName.trim() || !newRepoUrl.trim()}
+                        className="px-4 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-md text-xs font-semibold transition disabled:opacity-50 cursor-pointer shadow-xs"
+                      >
+                        {submittingRepo ? '添加中...' : '确认添加'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {/* Repositories List */}
+              {loadingRepos && repositories.length === 0 ? (
+                <div className="py-12 text-center text-xs text-slate-400">
+                  <RefreshCw size={20} className="animate-spin mx-auto mb-2 text-sky-500" />
+                  <span>正在读取插件源...</span>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {repositories.map((repo) => (
+                    <div
+                      key={repo.id}
+                      className="p-4 rounded-lg border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:border-slate-300 dark:hover:border-slate-700 transition"
+                    >
+                      <div className="space-y-1.5 min-w-0 flex-1">
+                        <div className="flex items-center space-x-2 flex-wrap gap-y-1">
+                          <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                            {repo.name}
+                          </h4>
+                          {repo.is_default ? (
+                            <span className="px-1.5 py-0.5 rounded text-2xs font-medium bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                              官方默认源
+                            </span>
+                          ) : (
+                            <span className="px-1.5 py-0.5 rounded text-2xs font-medium bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                              第三方扩展源
+                            </span>
+                          )}
+                          {repo.enabled ? (
+                            <span className="px-1.5 py-0.5 rounded text-2xs font-medium bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                              已启用
+                            </span>
+                          ) : (
+                            <span className="px-1.5 py-0.5 rounded text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700">
+                              已停用
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="text-2xs font-mono text-slate-500 dark:text-slate-400 truncate max-w-xl">
+                          {repo.url}
+                        </div>
+
+                        <div className="flex items-center space-x-4 text-2xs text-slate-400 dark:text-slate-500 pt-0.5">
+                          <span>收录插件: {repo.plugin_count ?? 0} 个</span>
+                          {repo.updated_at && (
+                            <span>最后同步: {new Date(repo.updated_at).toLocaleString()}</span>
+                          )}
+                          {repo.last_error && (
+                            <span className="text-rose-500 flex items-center space-x-1" title={repo.last_error}>
+                              <AlertTriangle size={11} />
+                              <span>同步异常</span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center space-x-2 self-end sm:self-center shrink-0">
+                        <button
+                          onClick={() => handleToggleRepo(repo)}
+                          className={`px-3 py-1.5 rounded-md text-xs font-medium transition cursor-pointer shadow-xs ${
+                            repo.enabled
+                              ? 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+                              : 'bg-sky-600 hover:bg-sky-500 text-white'
+                          }`}
+                        >
+                          {repo.enabled ? '停用' : '启用'}
+                        </button>
+
+                        {!repo.is_default && (
+                          <button
+                            onClick={() => handleDeleteRepo(repo)}
+                            className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-900/40 transition cursor-pointer"
+                            title="删除该插件源"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

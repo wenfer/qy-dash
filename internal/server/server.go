@@ -135,6 +135,7 @@ type Server struct {
 	pluginRepo         *store.PluginRepository
 	pluginEngine       *plugin.PluginEngine
 	pluginMarket       *market.CatalogClient
+	pluginRepoManager  *market.RepositoryManager
 	mirrorManager      *market.MirrorManager
 	pluginInstaller    *installer.PluginInstaller
 }
@@ -305,9 +306,13 @@ func NewServer(
 		}, settingsRepo)
 		srv.mirrorManager = mirrorMgr
 
+		repoMgr := market.NewRepositoryManager(settingsRepo)
+		srv.pluginRepoManager = repoMgr
+
 		catClient := market.NewCatalogClient(market.CatalogConfig{
 			DiskCachePath: filepath.Join("./data", "cache", "plugin_catalog.json"),
 			HostVersion:   ver,
+			RepoManager:   repoMgr,
 		}, mirrorMgr, nil)
 		srv.pluginMarket = catClient
 
@@ -415,6 +420,8 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/plugins/install", s.handlePluginInstall)
 	mux.HandleFunc("/api/v1/plugins/market", s.handlePluginMarket)
 	mux.HandleFunc("/api/v1/plugins/market/mirror", s.handlePluginMarketMirror)
+	mux.HandleFunc("/api/v1/plugins/market/repositories", s.handlePluginMarketRepositoriesRoute)
+	mux.HandleFunc("/api/v1/plugins/market/repositories/", s.handlePluginMarketRepositoriesRoute)
 	mux.HandleFunc("/api/v1/plugins/", s.handlePluginByID)
 
 	// WebSocket Routes (Protected)
@@ -652,6 +659,8 @@ func (s *Server) handleProxyTrafficDelta(serverID string, deltaBytes uint64) {
 func (s *Server) SetPluginRepo(repo *store.PluginRepository) { s.pluginRepo = repo }
 func (s *Server) SetPluginEngine(engine *plugin.PluginEngine) { s.pluginEngine = engine }
 func (s *Server) SetPluginMarket(m *market.CatalogClient) { s.pluginMarket = m }
+func (s *Server) SetPluginRepoManager(m *market.RepositoryManager) { s.pluginRepoManager = m }
+func (s *Server) PluginRepoManager() *market.RepositoryManager    { return s.pluginRepoManager }
 func (s *Server) SetMirrorManager(m *market.MirrorManager) { s.mirrorManager = m }
 func (s *Server) SetPluginInstaller(i *installer.PluginInstaller) { s.pluginInstaller = i }
 

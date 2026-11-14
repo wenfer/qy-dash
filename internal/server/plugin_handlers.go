@@ -274,6 +274,10 @@ func (s *Server) handlePluginByID(w http.ResponseWriter, r *http.Request) {
 			s.handlePluginMarketMirror(w, r)
 			return
 		}
+		if len(parts) >= 2 && parts[1] == "repositories" {
+			s.handlePluginMarketRepositories(w, r, parts[2:])
+			return
+		}
 		s.writeError(w, http.StatusNotFound, "Not found")
 		return
 	}
@@ -469,6 +473,10 @@ func (s *Server) handlePluginMarket(w http.ResponseWriter, r *http.Request) {
 	refresh := r.URL.Query().Get("refresh") == "true"
 	tag := r.URL.Query().Get("tag")
 	query := r.URL.Query().Get("q")
+	repoFilter := strings.TrimSpace(r.URL.Query().Get("repo"))
+	if repoFilter == "" {
+		repoFilter = strings.TrimSpace(r.URL.Query().Get("repo_id"))
+	}
 
 	cat, err := s.pluginMarket.FetchCatalog(r.Context(), refresh)
 	if err != nil {
@@ -487,6 +495,12 @@ func (s *Server) handlePluginMarket(w http.ResponseWriter, r *http.Request) {
 
 	plugins := make([]enhancedMarketPlugin, 0, len(cat.Plugins))
 	for _, p := range cat.Plugins {
+		if repoFilter != "" && repoFilter != "all" {
+			if p.RepoID != repoFilter {
+				continue
+			}
+		}
+
 		if query != "" {
 			qLower := strings.ToLower(query)
 			if !strings.Contains(strings.ToLower(p.Name), qLower) &&
@@ -524,12 +538,255 @@ func (s *Server) handlePluginMarket(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
+	var repos []market.PluginRepository
+	if s.pluginRepoManager != nil {
+		repos = s.pluginRepoManager.List()
+	} else {
+		repos = []market.PluginRepository{market.DefaultRepository()}
+	}
+
 	s.writeJSON(w, http.StatusOK, map[string]any{
 		"catalog_version": cat.Version,
 		"updated_at":      cat.UpdatedAt,
 		"cached":          !refresh,
+		"repositories":    repos,
 		"plugins":         plugins,
 	})
+}
+
+func (s *Server) handlePluginMarketRepositoriesRoute(w http.ResponseWriter, r *http.Request) {
+	trimmed := strings.TrimPrefix(r.URL.Path, "/api/v1/plugins/market/repositories")
+	trimmed = strings.Trim(trimmed, "/")
+	var subpath []string
+	if trimmed != "" {
+		subpath = strings.Split(trimmed, "/")
+	}
+	s.handlePluginMarketRepositories(w, r, subpath)
+}
+
+func (s *Server) handlePluginMarketRepositories(w http.ResponseWriter, r *http.Request, subpath []string) {
+	if s.pluginRepoManager == nil {
+		s.writeError(w, http.StatusInternalServerError, "Repository manager not initialized")
+		return
+	}
+
+	// 1. Root: /api/v1/plugins/market/repositories
+	if len(subpath) == 0 {
+		switch r.Method {
+		case http.MethodGet:
+			s.writeJSON(w, http.StatusOK, map[string]any{
+				"repositories": s.pluginRepoManager.List(),
+			})
+			return
+
+		case http.MethodPost:
+			var req struct {
+				Name      string `json:"name"`
+				URL       string `json:"url"`
+				Enabled   *bool  `json:"enabled"`
+				TestFirst bool   `json:"test_first"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				s.writeError(w, http.StatusBadRequest, fmt.Sprintf("Invalid JSON request body: %v", err))
+				return
+			}
+
+			req.Name = strings.TrimSpace(req.Name)
+			req.URL = strings.TrimSpace(req.URL)
+			if req.Name == "" {
+				s.writeError(w, http.StatusBadRequest, "插件源名称不能为空")
+				return
+			}
+			if req.URL == "" {
+				s.writeError(w, http.StatusBadRequest, "插件源地址不能为空")
+				return
+			}
+
+			if req.TestFirst {
+				_, _, testErr := s.pluginRepoManager.TestRepository(r.Context(), req.URL, nil, s.mirrorManager)
+				if testErr != nil {
+					s.writeError(w, http.StatusBadRequest, fmt.Sprintf("插件源连通性测试未通过: %v", testErr))
+					return
+				}
+			}
+
+			enabled := true
+			if req.Enabled != nil {
+				enabled = *req.Enabled
+			}
+
+			added, err := s.pluginRepoManager.Add(market.PluginRepository{
+				Name:    req.Name,
+				URL:     req.URL,
+				Enabled: enabled,
+			})
+			if err != nil {
+				s.writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+
+			if s.pluginMarket != nil {
+				go func() {
+					_, _ = s.pluginMarket.FetchCatalog(context.Background(), true)
+				}()
+			}
+
+			s.writeJSON(w, http.StatusCreated, map[string]any{
+				"repository": added,
+			})
+			return
+
+		default:
+			s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+			return
+		}
+	}
+
+	// 2. /api/v1/plugins/market/repositories/test
+	if len(subpath) == 1 && subpath[0] == "test" {
+		if r.Method != http.MethodPost {
+			s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+			return
+		}
+
+		var req struct {
+			URL string `json:"url"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			s.writeError(w, http.StatusBadRequest, fmt.Sprintf("Invalid JSON request body: %v", err))
+			return
+		}
+
+		if strings.TrimSpace(req.URL) == "" {
+			s.writeError(w, http.StatusBadRequest, "Missing 'url' field")
+			return
+		}
+
+		cat, normURL, err := s.pluginRepoManager.TestRepository(r.Context(), req.URL, nil, s.mirrorManager)
+		if err != nil {
+			s.writeJSON(w, http.StatusOK, map[string]any{
+				"success":        false,
+				"error":          err.Error(),
+				"normalized_url": normURL,
+			})
+			return
+		}
+
+		s.writeJSON(w, http.StatusOK, map[string]any{
+			"success":         true,
+			"normalized_url":  normURL,
+			"catalog_version": cat.Version,
+			"plugin_count":    len(cat.Plugins),
+			"plugins":         cat.Plugins,
+		})
+		return
+	}
+
+	// 3. /api/v1/plugins/market/repositories/:id/toggle
+	if len(subpath) == 2 && subpath[1] == "toggle" {
+		if r.Method != http.MethodPost {
+			s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+			return
+		}
+		repoID := subpath[0]
+		var req struct {
+			Enabled bool `json:"enabled"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			s.writeError(w, http.StatusBadRequest, fmt.Sprintf("Invalid JSON request body: %v", err))
+			return
+		}
+
+		if err := s.pluginRepoManager.Toggle(repoID, req.Enabled); err != nil {
+			s.writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+
+		if s.pluginMarket != nil {
+			go func() {
+				_, _ = s.pluginMarket.FetchCatalog(context.Background(), true)
+			}()
+		}
+
+		s.writeJSON(w, http.StatusOK, map[string]any{
+			"success": true,
+			"enabled": req.Enabled,
+		})
+		return
+	}
+
+	// 4. /api/v1/plugins/market/repositories/:id
+	if len(subpath) == 1 {
+		repoID := subpath[0]
+		switch r.Method {
+		case http.MethodGet:
+			repo, found := s.pluginRepoManager.Get(repoID)
+			if !found {
+				s.writeError(w, http.StatusNotFound, "Repository not found")
+				return
+			}
+			s.writeJSON(w, http.StatusOK, repo)
+			return
+
+		case http.MethodPut:
+			var req struct {
+				Name    string `json:"name"`
+				URL     string `json:"url"`
+				Enabled *bool  `json:"enabled"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				s.writeError(w, http.StatusBadRequest, fmt.Sprintf("Invalid JSON: %v", err))
+				return
+			}
+			existing, found := s.pluginRepoManager.Get(repoID)
+			if !found {
+				s.writeError(w, http.StatusNotFound, "Repository not found")
+				return
+			}
+			if req.Name != "" {
+				existing.Name = req.Name
+			}
+			if req.URL != "" {
+				existing.URL = req.URL
+			}
+			if req.Enabled != nil {
+				existing.Enabled = *req.Enabled
+			}
+			if err := s.pluginRepoManager.Update(*existing); err != nil {
+				s.writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			if s.pluginMarket != nil {
+				go func() {
+					_, _ = s.pluginMarket.FetchCatalog(context.Background(), true)
+				}()
+			}
+			s.writeJSON(w, http.StatusOK, existing)
+			return
+
+		case http.MethodDelete:
+			if err := s.pluginRepoManager.Delete(repoID); err != nil {
+				s.writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			if s.pluginMarket != nil {
+				go func() {
+					_, _ = s.pluginMarket.FetchCatalog(context.Background(), true)
+				}()
+			}
+			s.writeJSON(w, http.StatusOK, map[string]any{
+				"success": true,
+				"message": "插件源已删除",
+			})
+			return
+
+		default:
+			s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+			return
+		}
+	}
+
+	s.writeError(w, http.StatusNotFound, "Not found")
 }
 
 // GET / POST /api/v1/plugins/market/mirror

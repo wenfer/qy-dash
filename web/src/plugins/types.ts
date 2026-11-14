@@ -188,6 +188,17 @@ export interface PluginModule {
   [key: string]: any;
 }
 
+export interface PluginRepositoryItem {
+  id: string;
+  name: string;
+  url: string;
+  enabled: boolean;
+  is_default: boolean;
+  updated_at?: string;
+  plugin_count?: number;
+  last_error?: string;
+}
+
 export interface MarketPluginItem {
   id: string;
   name: string;
@@ -204,12 +215,16 @@ export interface MarketPluginItem {
   installed?: boolean;
   installed_version?: string;
   update_available?: boolean;
+  repo_id?: string;
+  repo_name?: string;
+  repo_url?: string;
 }
 
 export interface MarketResponse {
   catalog_version?: string;
   updated_at?: string;
   cached?: boolean;
+  repositories?: PluginRepositoryItem[];
   plugins: MarketPluginItem[];
 }
 
