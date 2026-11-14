@@ -95,7 +95,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ${{ env.GHCR_REGISTRY }}/${{ github.repository }}
+          images: ${{ env.GHCR_REGISTRY }}/${{ github.repository_owner }}/qy-dash
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
