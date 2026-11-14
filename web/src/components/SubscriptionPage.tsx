@@ -396,7 +396,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
 
             {/* 2. 订阅源列表 */}
             {activeTab === 'sources' && (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {sources.length === 0 && !loading && (
                   <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg space-y-3">
                     <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto">

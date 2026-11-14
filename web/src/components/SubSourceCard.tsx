@@ -129,77 +129,62 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-2.5 min-w-0">
-          {/* 状态由颜色 + 文字共同表达；刷新中另有明确文案，无需脉冲动效 */}
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 sm:p-3.5 space-y-2.5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+      {/* 顶栏：状态灯 + 源名称 + 格式/状态标签 + 关键指标 (节点数/更新时间) + 快捷操作组 */}
+      <div className="flex items-center justify-between gap-3 min-w-0">
+        <div className="flex items-center gap-2 min-w-0 flex-wrap">
           <div
-            className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${status.dot}`}
-            title={status.text}
+            className={`w-2 h-2 rounded-full shrink-0 ${status.dot}`}
+            title={`状态: ${status.text}`}
           />
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{source.name}</span>
-              <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 font-medium">
-                {isBuiltin ? '内置' : source.format}
-              </span>
-              {!source.enabled && (
-                <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 shrink-0 font-medium">
-                  已停用
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-1.5 mt-1 text-xs text-slate-600 dark:text-slate-400 min-w-0">
-              {isBuiltin ? <Database size={11} className="shrink-0" /> : <Globe size={11} className="shrink-0" />}
-              <span
-                className="font-mono text-slate-800 dark:text-slate-300 truncate select-all"
-                title={isBuiltin ? 'xray_nodes.share_link' : (showPlain && plainUrl ? plainUrl : source.url_masked || '未配置 URL')}
+          <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate" title={source.name}>
+            {source.name}
+          </span>
+          <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 font-medium">
+            {isBuiltin ? '内置' : source.format}
+          </span>
+          {!source.enabled && (
+            <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 shrink-0 font-medium">
+              已停用
+            </span>
+          )}
+
+          {/* 节点数与上次拉取时间（紧凑内联展示） */}
+          <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 pl-0.5 shrink-0">
+            <span className="text-slate-300 dark:text-slate-700 font-mono">/</span>
+            {onViewNodes && !isBuiltin ? (
+              <button
+                type="button"
+                onClick={() => onViewNodes(source.id)}
+                className="tabular-nums hover:text-sky-600 dark:hover:text-sky-400 cursor-pointer flex items-center gap-1 group text-left"
+                title="点击跳转至节点池查看该源所有节点"
               >
-                {isBuiltin
-                  ? 'xray_nodes.share_link'
-                  : showPlain && plainUrl
-                  ? plainUrl
-                  : source.url_masked || '未配置 URL'}
+                <span>节点</span>
+                <span className="text-slate-900 dark:text-slate-100 font-semibold group-hover:text-sky-600 dark:group-hover:text-sky-400 underline underline-offset-2">
+                  {source.node_count}
+                </span>
+                <ExternalLink size={10} className="text-slate-400 group-hover:text-sky-500 opacity-60 group-hover:opacity-100 transition-opacity" />
+              </button>
+            ) : (
+              <span className="tabular-nums">
+                节点 <span className="text-slate-900 dark:text-slate-100 font-semibold">{source.node_count}</span>
               </span>
-              {!isBuiltin && (
-                <div className="flex items-center gap-1 shrink-0 ml-1">
-                  <button
-                    type="button"
-                    onClick={handleToggleReveal}
-                    disabled={loadingUrl}
-                    title={showPlain ? '隐藏完整链接' : '查看完整链接'}
-                    className="p-0.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                  >
-                    {loadingUrl ? (
-                      <Loader2 size={11} className="animate-spin" />
-                    ) : showPlain ? (
-                      <EyeOff size={11} />
-                    ) : (
-                      <Eye size={11} />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCopyUrl}
-                    disabled={loadingUrl}
-                    title={copied ? '已复制' : '复制完整链接'}
-                    className="p-0.5 rounded text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                  >
-                    {copied ? <Check size={11} className="text-emerald-500" /> : <Copy size={11} />}
-                  </button>
-                </div>
-              )}
-            </div>
+            )}
+            <span className="text-slate-300 dark:text-slate-700 font-mono">&bull;</span>
+            <span className="text-2xs font-mono" title={formatTime(source.last_success_at)}>
+              拉取 {relativeTime(source.last_success_at) || '从未'}
+            </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        {/* 右侧操作按钮组 */}
+        <div className="flex items-center gap-0.5 shrink-0">
           {!isBuiltin && (
             <button
               onClick={handleCopyUrl}
               disabled={loadingUrl}
               title={copied ? '已复制订阅链接' : '复制订阅链接'}
-              className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+              className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
             >
               {loadingUrl ? (
                 <Loader2 size={13} className="animate-spin" />
@@ -214,21 +199,21 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
             onClick={handleRefresh}
             disabled={refreshing}
             title="立即拉取并刷新节点"
-            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+            className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
           >
             {refreshing ? <Loader2 size={13} className="animate-spin" /> : <RotateCw size={13} />}
           </button>
           <button
             onClick={() => onPreview(source)}
             title="试拉取并预览解析结果"
-            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <Eye size={13} />
           </button>
           <button
             onClick={onEdit.bind(null, source)}
             title="编辑"
-            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <Edit3 size={13} />
           </button>
@@ -236,50 +221,77 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
             onClick={handleDelete}
             disabled={deleting}
             title="删除"
-            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+            className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
           >
             {deleting ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
           </button>
         </div>
       </div>
 
-      <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400 pl-4">
-        {onViewNodes && !isBuiltin ? (
-          <button
-            type="button"
-            onClick={() => onViewNodes(source.id)}
-            className="tabular-nums hover:text-sky-600 dark:hover:text-sky-400 cursor-pointer flex items-center gap-1 group text-left"
-            title="点击跳转至节点池查看该源所有节点"
+      {/* URL 区域：紧凑单行胶囊栏 */}
+      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-slate-50/80 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800/80 text-xs">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+          {isBuiltin ? (
+            <Database size={11} className="shrink-0 text-slate-400" />
+          ) : (
+            <Globe size={11} className="shrink-0 text-slate-400" />
+          )}
+          <span
+            className="font-mono text-2xs sm:text-xs text-slate-700 dark:text-slate-300 truncate select-all"
+            title={isBuiltin ? 'xray_nodes.share_link' : (showPlain && plainUrl ? plainUrl : source.url_masked || '未配置 URL')}
           >
-            <span>节点</span>
-            <span className="text-slate-900 dark:text-slate-100 font-semibold group-hover:text-sky-600 dark:group-hover:text-sky-400 underline underline-offset-2">
-              {source.node_count}
-            </span>
-            <ExternalLink size={11} className="text-slate-400 group-hover:text-sky-500 opacity-60 group-hover:opacity-100 transition-opacity" />
-          </button>
-        ) : (
-          <span className="tabular-nums">
-            节点 <span className="text-slate-900 dark:text-slate-100 font-semibold">{source.node_count}</span>
+            {isBuiltin
+              ? 'xray_nodes.share_link (从系统自建节点池自动拉取)'
+              : showPlain && plainUrl
+              ? plainUrl
+              : source.url_masked || '未配置 URL'}
           </span>
+        </div>
+        {!isBuiltin && (
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={handleToggleReveal}
+              disabled={loadingUrl}
+              title={showPlain ? '隐藏完整链接' : '查看完整链接'}
+              className="p-0.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition cursor-pointer"
+            >
+              {loadingUrl ? (
+                <Loader2 size={11} className="animate-spin" />
+              ) : showPlain ? (
+                <EyeOff size={11} />
+              ) : (
+                <Eye size={11} />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyUrl}
+              disabled={loadingUrl}
+              title={copied ? '已复制' : '复制完整链接'}
+              className="p-0.5 rounded text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition cursor-pointer"
+            >
+              {copied ? <Check size={11} className="text-emerald-500" /> : <Copy size={11} />}
+            </button>
+          </div>
         )}
-        <span title={formatTime(source.last_success_at)}>
-          上次拉取 {relativeTime(source.last_success_at) || '—'}
-        </span>
       </div>
 
+      {/* 流量信息（如果有） */}
       {source.last_userinfo && (
         <SubTrafficInfo userinfo={source.last_userinfo} />
       )}
 
+      {/* 错误提示 */}
       {source.last_status === 'error' && source.last_error && (
-        <div className="flex items-start gap-1.5 text-xs text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 font-medium">
+        <div className="flex items-start gap-1.5 text-xs text-rose-600 dark:text-rose-400 bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 rounded-sm px-2.5 py-1.5 font-medium">
           <AlertCircle size={12} className="mt-0.5 shrink-0 text-rose-500" />
           <span className="break-all">{source.last_error}</span>
         </div>
       )}
 
       {error && (
-        <div className="flex items-start gap-1.5 text-xs text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 font-medium">
+        <div className="flex items-start gap-1.5 text-xs text-rose-600 dark:text-rose-400 bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 rounded-sm px-2.5 py-1.5 font-medium">
           <AlertCircle size={12} className="mt-0.5 shrink-0 text-rose-500" />
           <span className="break-all">{error}</span>
         </div>
