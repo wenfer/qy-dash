@@ -1007,18 +1007,6 @@ func (m *Manager) PreviewOutput(ctx context.Context, outputID string, formatOver
 		return preview
 	}
 
-	m.mu.RLock()
-	trafficGetter := m.trafficGetter
-	m.mu.RUnlock()
-	if out.TrafficLimitBytes > 0 || out.TrafficExpireAt != nil {
-		trafficNode := BuildOutputTrafficInfoNode(out.TrafficUsedBytes, out.TrafficLimitBytes, out.TrafficExpireAt)
-		nodes = append([]model.ProxyNode{trafficNode}, nodes...)
-	} else if trafficGetter != nil {
-		sent, recv := trafficGetter()
-		trafficNode := buildTrafficInfoNode(sent, recv)
-		nodes = append([]model.ProxyNode{trafficNode}, nodes...)
-	}
-
 	// 预览必须与服务路径用同一套整形方案，否则「预览看到的」与
 	// 「客户端实际拿到的」会静默分叉——而预览的全部价值就是让用户
 	// 在发布前看到真实结果。
@@ -1109,18 +1097,6 @@ func (m *Manager) ServeOutput(ctx context.Context, outputID string, formatOverri
 			return m.finishServe(out, cached, format, true), nil
 		}
 		return nil, err
-	}
-
-	m.mu.RLock()
-	trafficGetter := m.trafficGetter
-	m.mu.RUnlock()
-	if out.TrafficLimitBytes > 0 || out.TrafficExpireAt != nil {
-		trafficNode := BuildOutputTrafficInfoNode(out.TrafficUsedBytes, out.TrafficLimitBytes, out.TrafficExpireAt)
-		nodes = append([]model.ProxyNode{trafficNode}, nodes...)
-	} else if trafficGetter != nil {
-		sent, recv := trafficGetter()
-		trafficNode := buildTrafficInfoNode(sent, recv)
-		nodes = append([]model.ProxyNode{trafficNode}, nodes...)
 	}
 
 	profile, err := m.loadProfile(out)

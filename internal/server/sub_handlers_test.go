@@ -717,16 +717,19 @@ func TestSubOutputPreviewAPI(t *testing.T) {
 	if preview["ok"] != true {
 		t.Fatalf("预览应成功: %v", preview)
 	}
-	if int(preview["node_count"].(float64)) != 3 {
-		t.Fatalf("节点数应为 3 (含本月流量信息节点): %v", preview)
+	if int(preview["node_count"].(float64)) != 2 {
+		t.Fatalf("节点数应为 2 (不含虚假流量信息节点): %v", preview)
 	}
 	nodes := preview["nodes"].([]any)
-	if len(nodes) == 0 {
-		t.Fatalf("节点列表为空")
+	if len(nodes) != 2 {
+		t.Fatalf("节点列表数量错误: got %d", len(nodes))
 	}
 	firstNode := nodes[0].(map[string]any)
-	if !strings.Contains(firstNode["name"].(string), "本月流量") {
-		t.Fatalf("首个节点应为本月流量信息节点: %v", firstNode["name"])
+	if strings.Contains(firstNode["name"].(string), "本月流量") || strings.Contains(firstNode["name"].(string), "订阅流量") {
+		t.Fatalf("节点列表中严禁包含虚假流量提示节点: %v", firstNode["name"])
+	}
+	if !strings.Contains(firstNode["name"].(string), "香港 01") {
+		t.Fatalf("首个节点应为实际代理节点: %v", firstNode["name"])
 	}
 	if preview["format"] != "clash_meta" {
 		t.Fatalf("格式错误: %v", preview["format"])

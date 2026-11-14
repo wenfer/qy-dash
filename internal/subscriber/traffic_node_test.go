@@ -10,7 +10,7 @@ import (
 	"qy-dash/internal/model"
 )
 
-func TestTrafficInfoNodeInjectionAndRender(t *testing.T) {
+func TestTrafficInfoNodeNotInjectIntoProxies(t *testing.T) {
 	f := newMgrFixture(t)
 	url := f.newUpstream(t, b64Sub(
 		"vless://u1@a.example.com:443#香港 01",
@@ -19,74 +19,53 @@ func TestTrafficInfoNodeInjectionAndRender(t *testing.T) {
 	src := f.seedRemoteSource(t, "测试源", url, 0)
 
 	out := &model.SubscriptionOutput{
-		Name:        "测试输出",
-		Token:       "tok_traffic_test",
-		Format:      model.OutputFormatClashMeta,
-		SourceIDs:   []string{src.ID},
-		RuleIDs:     []string{},
-		CacheTTLSec: 300,
-		Enabled:     true,
+		Name:              "测试输出",
+		Token:             "tok_traffic_test",
+		Format:            model.OutputFormatClashMeta,
+		SourceIDs:         []string{src.ID},
+		RuleIDs:           []string{},
+		CacheTTLSec:       300,
+		Enabled:           true,
+		TrafficLimitBytes: 10 * 1024 * 1024 * 1024,
+		TrafficUsedBytes:  2 * 1024 * 1024 * 1024,
 	}
 	if err := f.outputRepo.Create(out); err != nil {
 		t.Fatalf("创建输出失败: %v", err)
 	}
 
-	// 1. Without trafficGetter: no traffic node
-	pv1 := f.mgr.PreviewOutput(context.Background(), out.ID, "")
-	if !pv1.OK {
-		t.Fatalf("PreviewOutput failed: %s", pv1.Error)
+	// 1. PreviewOutput should NOT inject fake traffic nodes into proxy list
+	pv := f.mgr.PreviewOutput(context.Background(), out.ID, "")
+	if !pv.OK {
+		t.Fatalf("PreviewOutput failed: %s", pv.Error)
 	}
-	if pv1.NodeCount != 2 {
-		t.Fatalf("未设置流量获取函数时应为 2 个节点, got %d", pv1.NodeCount)
+	if pv.NodeCount != 2 {
+		t.Fatalf("不应向节点列表插入虚假流量节点，期望 2 个实际节点, got %d", pv.NodeCount)
 	}
-
-	// 2. Set trafficGetter: 1.5 GB sent, 3.5 GB recv -> total 5.0 GB
-	var fakeSent uint64 = 1536 * 1024 * 1024
-	var fakeRecv uint64 = 3584 * 1024 * 1024
-	f.mgr.SetTrafficGetter(func() (uint64, uint64) {
-		return fakeSent, fakeRecv
-	})
-
-	pv2 := f.mgr.PreviewOutput(context.Background(), out.ID, "")
-	if !pv2.OK {
-		t.Fatalf("PreviewOutput with trafficGetter failed: %s", pv2.Error)
-	}
-	if pv2.NodeCount != 3 {
-		t.Fatalf("注入流量信息节点后应为 3 个节点, got %d", pv2.NodeCount)
-	}
-	firstNode := pv2.Nodes[0]
-	if !firstNode.IsTrafficInfo {
-		t.Fatalf("首个节点应标记为 IsTrafficInfo")
-	}
-	if !strings.Contains(firstNode.Name, "本月流量") {
-		t.Fatalf("首个节点名称错误: %s", firstNode.Name)
-	}
-	if !strings.Contains(firstNode.Name, "5.00 GB") {
-		t.Fatalf("首个节点应显示总流量 5.00 GB, got: %s", firstNode.Name)
-	}
-	if !strings.Contains(firstNode.Name, "↑1.50 GB") || !strings.Contains(firstNode.Name, "↓3.50 GB") {
-		t.Fatalf("首个节点出入站格式错误: %s", firstNode.Name)
+	for _, n := range pv.Nodes {
+		if strings.Contains(n.Name, "流量") || n.IsTrafficInfo {
+			t.Fatalf("节点列表中不应包含虚假流量提示节点: %s", n.Name)
+		}
 	}
 
-	// 3. ServeOutput for ClashMeta: check proxies and groups
+	// 2. ServeOutput for ClashMeta: check proxies and ensure no fake traffic node exists
 	servedClash, err := f.mgr.ServeOutput(context.Background(), out.ID, model.OutputFormatClashMeta)
 	if err != nil {
 		t.Fatalf("ServeOutput ClashMeta failed: %v", err)
 	}
-	if !strings.Contains(servedClash.Content, "📊 本月流量") {
-		t.Fatalf("Clash 配置应包含流量信息节点: %s", servedClash.Content)
+	if strings.Contains(servedClash.Content, "📊") || strings.Contains(servedClash.Content, "订阅流量") {
+		t.Fatalf("Clash 配置严禁包含虚假流量信息节点: %s", servedClash.Content)
 	}
 
-	// 4. ServeOutput for Singbox: check JSON output
+	// 3. ServeOutput for Singbox: check JSON output
 	servedSingbox, err := f.mgr.ServeOutput(context.Background(), out.ID, model.OutputFormatSingbox)
 	if err != nil {
 		t.Fatalf("ServeOutput Singbox failed: %v", err)
 	}
-	if !strings.Contains(servedSingbox.Content, "本月流量") {
-		t.Fatalf("Singbox 配置应包含流量信息节点: %s", servedSingbox.Content)
+	if strings.Contains(servedSingbox.Content, "订阅流量") || strings.Contains(servedSingbox.Content, "📊") {
+		t.Fatalf("Singbox 配置严禁包含虚假流量信息节点: %s", servedSingbox.Content)
 	}
 
-	// 5. ServeOutput for V2Ray: check decoded plain URIs
+	// 4. ServeOutput for V2Ray: check decoded plain URIs
 	servedV2ray, err := f.mgr.ServeOutput(context.Background(), out.ID, model.OutputFormatV2ray)
 	if err != nil {
 		t.Fatalf("ServeOutput V2Ray failed: %v", err)
