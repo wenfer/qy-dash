@@ -335,6 +335,8 @@ func (m *RepositoryManager) TestRepository(ctx context.Context, rawURL string, c
 		return nil, normURL, err
 	}
 	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Cache-Control", "no-cache, no-store, must-revalidate")
+	req.Header.Set("Pragma", "no-cache")
 
 	resp, err := client.Do(req)
 	// Fallback to direct URL if mirror failed or returned non-200

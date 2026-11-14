@@ -89,7 +89,7 @@ func (c *CatalogClient) FetchCatalog(ctx context.Context, forceRefresh bool) (*M
 			if !repo.Enabled {
 				continue
 			}
-			cat, err := c.fetchRemoteURL(ctx, repo.URL)
+			cat, err := c.fetchRemoteURL(ctx, repo.URL, forceRefresh)
 			if err != nil {
 				log.Printf("[CatalogClient] Fetch from repository %s (%s) failed: %v", repo.Name, repo.URL, err)
 				c.repoMgr.UpdateStatus(repo.ID, 0, err.Error())
@@ -155,7 +155,7 @@ func (c *CatalogClient) FetchCatalog(ctx context.Context, forceRefresh bool) (*M
 	}
 
 	// Single remote index fallback (when repoMgr is nil)
-	cat, err := c.fetchRemote(ctx)
+	cat, err := c.fetchRemote(ctx, forceRefresh)
 	if err != nil {
 		log.Printf("[CatalogClient] Remote catalog fetch failed: %v, attempting disk cache fallback", err)
 		diskCat, diskErr := c.readDiskCache()
@@ -205,28 +205,44 @@ func (c *CatalogClient) FetchCatalog(ctx context.Context, forceRefresh bool) (*M
 	return cat, nil
 }
 
-func (c *CatalogClient) fetchRemote(ctx context.Context) (*MarketCatalog, error) {
-	return c.fetchRemoteURL(ctx, c.cfg.IndexURL)
+func (c *CatalogClient) fetchRemote(ctx context.Context, forceRefresh bool) (*MarketCatalog, error) {
+	return c.fetchRemoteURL(ctx, c.cfg.IndexURL, forceRefresh)
 }
 
-func (c *CatalogClient) fetchRemoteURL(ctx context.Context, targetURL string) (*MarketCatalog, error) {
+func (c *CatalogClient) fetchRemoteURL(ctx context.Context, targetURL string, forceRefresh bool) (*MarketCatalog, error) {
 	if c.mirrorMgr != nil && c.mirrorMgr.IsEnabled() {
 		mirrorURL := c.mirrorMgr.Rewrite(targetURL)
-		cat, err := c.doFetch(ctx, mirrorURL)
+		// Limit mirror attempt for index.json to 4s to prevent UI freeze before falling back
+		mirrorCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
+		cat, err := c.doFetch(mirrorCtx, mirrorURL, forceRefresh)
+		cancel()
 		if err == nil {
 			return cat, nil
 		}
 		log.Printf("[CatalogClient] Mirror fetch for catalog failed (%v), falling back to direct URL %s", err, targetURL)
 	}
-	return c.doFetch(ctx, targetURL)
+	return c.doFetch(ctx, targetURL, forceRefresh)
 }
 
-func (c *CatalogClient) doFetch(ctx context.Context, targetURL string) (*MarketCatalog, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
+func (c *CatalogClient) doFetch(ctx context.Context, targetURL string, forceRefresh bool) (*MarketCatalog, error) {
+	reqURL := targetURL
+	if forceRefresh {
+		sep := "?"
+		if strings.Contains(reqURL, "?") {
+			sep = "&"
+		}
+		reqURL = fmt.Sprintf("%s%s_t=%d", reqURL, sep, time.Now().UnixMilli())
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
+	if forceRefresh {
+		req.Header.Set("Cache-Control", "no-cache, no-store, must-revalidate")
+		req.Header.Set("Pragma", "no-cache")
+	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {

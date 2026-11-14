@@ -127,7 +127,10 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
     setLoadingMarket(true);
     try {
       const params = new URLSearchParams();
-      if (refresh) params.set('refresh', 'true');
+      if (refresh) {
+        params.set('refresh', 'true');
+        params.set('_t', String(Date.now()));
+      }
       if (searchQuery.trim()) params.set('q', searchQuery.trim());
       if (selectedTag && selectedTag !== 'all') params.set('tag', selectedTag);
       if (selectedRepo && selectedRepo !== 'all') params.set('repo', selectedRepo);
