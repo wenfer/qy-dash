@@ -636,6 +636,10 @@ func TestAdversarial_HostCooperativeShutdown(t *testing.T) {
 	if !plugin.stopped.Load() {
 		t.Fatalf("expected plugin.Stop() to be called on TypeShutdownReq")
 	}
+	deadline := time.Now().Add(1 * time.Second)
+	for plugin.workerActive.Load() && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
 	if plugin.workerActive.Load() {
 		t.Fatalf("expected plugin background worker to terminate upon shutdown")
 	}
