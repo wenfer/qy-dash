@@ -813,7 +813,9 @@ func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource
 		s.LastUserInfo = res.UserInfo
 	}
 	_ = m.sourceRepo.UpdateFetchStatus(s)
-	go m.DetectSongzhongForNodes(nodes)
+	nodesCopy := make([]model.ProxyNode, len(nodes))
+	copy(nodesCopy, nodes)
+	go m.DetectSongzhongForNodes(nodesCopy)
 	return annotate(nodes, s.ID, s.Name, s.SortOrder), false, nil
 }
 

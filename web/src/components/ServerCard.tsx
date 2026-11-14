@@ -451,7 +451,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         <div className={`grid grid-cols-2 gap-3 text-xs py-2 mb-1 ${isOnline ? '' : 'opacity-65'}`}>
           <div>
             <div className="flex items-center text-xs font-semibold text-slate-800 dark:text-slate-200">
-              <span className="mr-1 text-sky-500 dark:text-sky-400 font-bold">↑</span>
+              <span className="mr-1 text-sky-500 dark:text-sky-400 font-medium">↑</span>
               <span className="font-mono tabular-nums">{formatSpeed(isOnline ? (stats?.net_upload_speed ?? 0) : 0)}</span>
             </div>
             <div
@@ -463,7 +463,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           </div>
           <div>
             <div className="flex items-center text-xs font-semibold text-slate-800 dark:text-slate-200">
-              <span className="mr-1 text-emerald-500 dark:text-emerald-400 font-bold">↓</span>
+              <span className="mr-1 text-emerald-500 dark:text-emerald-400 font-medium">↓</span>
               <span className="font-mono tabular-nums">{formatSpeed(isOnline ? (stats?.net_download_speed ?? 0) : 0)}</span>
             </div>
             <div

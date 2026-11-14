@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -21,6 +22,9 @@ import (
 	"qy-dash/internal/ddns"
 	"qy-dash/internal/model"
 	"qy-dash/internal/notification"
+	"qy-dash/internal/plugin"
+	"qy-dash/internal/plugin/installer"
+	"qy-dash/internal/plugin/market"
 	"qy-dash/internal/probe"
 	"qy-dash/internal/singbox"
 	"qy-dash/internal/store"
@@ -128,6 +132,11 @@ type Server struct {
 	gfwChecker         *probe.GFWChecker
 	lastUpgradeAttempt sync.Map // serverID -> time.Time
 	lastAutoDiskClean  sync.Map // serverID -> time.Time
+	pluginRepo         *store.PluginRepository
+	pluginEngine       *plugin.PluginEngine
+	pluginMarket       *market.CatalogClient
+	mirrorManager      *market.MirrorManager
+	pluginInstaller    *installer.PluginInstaller
 }
 
 func NewServer(
@@ -275,6 +284,45 @@ func NewServer(
 	subMgr.SetServerQualityGetter(func(ctx context.Context, serverID string, host string) *model.IPQualityResult {
 		return srv.resolveServerQuality(ctx, serverID, host)
 	})
+
+	if db != nil {
+		pluginRepo := store.NewPluginRepository(db)
+		srv.pluginRepo = pluginRepo
+
+		engineCfg := plugin.EngineConfig{
+			PluginRepo: pluginRepo,
+			ServerRepo: serverRepo,
+			ProbeMgr:   probeManager,
+			NotifyMgr:  notifyMgr,
+		}
+		if pe, err := plugin.NewPluginEngine(engineCfg); err == nil {
+			srv.pluginEngine = pe
+		}
+
+		mirrorMgr := market.NewMirrorManager(market.MirrorConfig{
+			Prefix:  market.DefaultMirrorURL,
+			Enabled: true,
+		}, settingsRepo)
+		srv.mirrorManager = mirrorMgr
+
+		catClient := market.NewCatalogClient(market.CatalogConfig{
+			DiskCachePath: filepath.Join("./data", "cache", "plugin_catalog.json"),
+			HostVersion:   ver,
+		}, mirrorMgr, nil)
+		srv.pluginMarket = catClient
+
+		releaseFetcher := market.NewReleaseFetcher(market.FetcherConfig{}, mirrorMgr, nil)
+
+		if inst, err := installer.NewPluginInstaller(installer.Config{
+			PluginsDir:    "./plugins",
+			PluginRepo:    pluginRepo,
+			MarketService: &MarketServiceAdapter{Catalog: catClient, Fetcher: releaseFetcher},
+			MirrorService: mirrorMgr,
+		}); err == nil {
+			srv.pluginInstaller = inst
+		}
+	}
+
 	return srv
 }
 
@@ -296,6 +344,9 @@ func (s *Server) StartBackgroundJobs(ctx context.Context) {
 	if s.notifyManager != nil {
 		s.notifyManager.Start(ctx)
 	}
+	if s.pluginEngine != nil {
+		_ = s.pluginEngine.Start(ctx)
+	}
 }
 
 // Stop gracefully terminates all background managers owned by the server.
@@ -308,6 +359,9 @@ func (s *Server) Stop() {
 	}
 	if s.notifyManager != nil {
 		s.notifyManager.Stop()
+	}
+	if s.pluginEngine != nil {
+		_ = s.pluginEngine.Shutdown(context.Background())
 	}
 }
 
@@ -355,6 +409,13 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/subscriptions/nodes/detect", s.handleSubNodesDetect)
 	mux.HandleFunc("/api/v1/subscriptions/export", s.handleSubExport)
 	mux.HandleFunc("/api/v1/subscriptions/import", s.handleSubImport)
+
+	// Plugin System REST API Routes (Protected)
+	mux.HandleFunc("/api/v1/plugins", s.handlePlugins)
+	mux.HandleFunc("/api/v1/plugins/install", s.handlePluginInstall)
+	mux.HandleFunc("/api/v1/plugins/market", s.handlePluginMarket)
+	mux.HandleFunc("/api/v1/plugins/market/mirror", s.handlePluginMarketMirror)
+	mux.HandleFunc("/api/v1/plugins/", s.handlePluginByID)
 
 	// WebSocket Routes (Protected)
 	mux.HandleFunc("/ws/metrics", s.handleWSMetrics)
@@ -586,3 +647,11 @@ func (s *Server) handleProxyTrafficDelta(serverID string, deltaBytes uint64) {
 		_ = s.subOutputRepo.AddTrafficUsed(out.ID, int64(deltaBytes))
 	}
 }
+
+// Plugin subsystem setters for custom initialization and test harnesses
+func (s *Server) SetPluginRepo(repo *store.PluginRepository) { s.pluginRepo = repo }
+func (s *Server) SetPluginEngine(engine *plugin.PluginEngine) { s.pluginEngine = engine }
+func (s *Server) SetPluginMarket(m *market.CatalogClient) { s.pluginMarket = m }
+func (s *Server) SetMirrorManager(m *market.MirrorManager) { s.mirrorManager = m }
+func (s *Server) SetPluginInstaller(i *installer.PluginInstaller) { s.pluginInstaller = i }
+

@@ -279,6 +279,9 @@ func migrateSchema(db *sql.DB) error {
 	if err := migrateTrafficSchema(db); err != nil {
 		return err
 	}
+	if err := migratePluginSchema(db); err != nil {
+		return err
+	}
 	return migrateNodeCountryPrefix(db)
 }
 
@@ -994,4 +997,82 @@ func hasTable(q querier, table string) bool {
 	}
 	defer rows.Close()
 	return rows.Next()
+}
+
+// migratePluginSchema creates the plugins and plugin_storage tables and ensures
+// idempotent incremental migrations for plugin metadata.
+func migratePluginSchema(db *sql.DB) error {
+	schema := `
+	CREATE TABLE IF NOT EXISTS plugins (
+		id              TEXT PRIMARY KEY,
+		name            TEXT NOT NULL,
+		version         TEXT NOT NULL,
+		description     TEXT NOT NULL DEFAULT '',
+		author          TEXT NOT NULL DEFAULT '',
+		homepage        TEXT NOT NULL DEFAULT '',
+		repository      TEXT NOT NULL DEFAULT '',
+		status          TEXT NOT NULL DEFAULT 'INSTALLED',
+		manifest_json   TEXT NOT NULL DEFAULT '{}',
+		binary_path     TEXT NOT NULL DEFAULT '',
+		ui_bundle_path  TEXT NOT NULL DEFAULT '',
+		install_type    TEXT NOT NULL DEFAULT 'marketplace',
+		install_source  TEXT NOT NULL DEFAULT '',
+		restart_count   INTEGER NOT NULL DEFAULT 0,
+		last_error      TEXT NOT NULL DEFAULT '',
+		config_json     TEXT NOT NULL DEFAULT '{}',
+		last_started_at DATETIME,
+		last_stopped_at DATETIME,
+		created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+	CREATE INDEX IF NOT EXISTS idx_plugins_status ON plugins(status);
+
+	CREATE TABLE IF NOT EXISTS plugin_storage (
+		plugin_id   TEXT NOT NULL,
+		key         TEXT NOT NULL,
+		value       BLOB NOT NULL,
+		created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		PRIMARY KEY (plugin_id, key),
+		FOREIGN KEY (plugin_id) REFERENCES plugins(id) ON DELETE CASCADE
+	);
+	CREATE INDEX IF NOT EXISTS idx_plugin_storage_plugin_id ON plugin_storage(plugin_id);
+	`
+	if _, err := db.Exec(schema); err != nil {
+		return fmt.Errorf("创建插件相关表结构失败: %w", err)
+	}
+
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("开启插件表字段迁移事务失败: %w", err)
+	}
+	defer tx.Rollback()
+
+	pluginColumns := []struct{ name, ddl string }{
+		{"description", "ALTER TABLE plugins ADD COLUMN description TEXT NOT NULL DEFAULT ''"},
+		{"author", "ALTER TABLE plugins ADD COLUMN author TEXT NOT NULL DEFAULT ''"},
+		{"homepage", "ALTER TABLE plugins ADD COLUMN homepage TEXT NOT NULL DEFAULT ''"},
+		{"repository", "ALTER TABLE plugins ADD COLUMN repository TEXT NOT NULL DEFAULT ''"},
+		{"manifest_json", "ALTER TABLE plugins ADD COLUMN manifest_json TEXT NOT NULL DEFAULT '{}'"},
+		{"binary_path", "ALTER TABLE plugins ADD COLUMN binary_path TEXT NOT NULL DEFAULT ''"},
+		{"ui_bundle_path", "ALTER TABLE plugins ADD COLUMN ui_bundle_path TEXT NOT NULL DEFAULT ''"},
+		{"install_type", "ALTER TABLE plugins ADD COLUMN install_type TEXT NOT NULL DEFAULT 'marketplace'"},
+		{"install_source", "ALTER TABLE plugins ADD COLUMN install_source TEXT NOT NULL DEFAULT ''"},
+		{"restart_count", "ALTER TABLE plugins ADD COLUMN restart_count INTEGER NOT NULL DEFAULT 0"},
+		{"last_error", "ALTER TABLE plugins ADD COLUMN last_error TEXT NOT NULL DEFAULT ''"},
+		{"config_json", "ALTER TABLE plugins ADD COLUMN config_json TEXT NOT NULL DEFAULT '{}'"},
+		{"last_started_at", "ALTER TABLE plugins ADD COLUMN last_started_at DATETIME"},
+		{"last_stopped_at", "ALTER TABLE plugins ADD COLUMN last_stopped_at DATETIME"},
+	}
+
+	for _, col := range pluginColumns {
+		if hasColumn(tx, "plugins", col.name) {
+			continue
+		}
+		if _, err := tx.Exec(col.ddl); err != nil {
+			return fmt.Errorf("迁移 plugins.%s 失败: %w", col.name, err)
+		}
+	}
+
+	return tx.Commit()
 }

@@ -277,7 +277,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
       <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center space-x-1.5 text-xs text-slate-800 dark:text-slate-200">
-            <span className="font-bold">分流规则快捷配置</span>
+            <span className="font-semibold">分流规则快捷配置</span>
           </div>
 
           <div className="flex items-center space-x-2 text-xs">
@@ -644,7 +644,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
         <div className="flex items-center justify-between text-xs px-1">
           <div className="flex items-center space-x-2">
             <Code2 size={13} className="text-slate-500" />
-            <span className="font-bold text-slate-800 dark:text-slate-200">
+            <span className="font-semibold text-slate-800 dark:text-slate-200">
               分流规则代码区 (按顺序匹配)
             </span>
             <span className="text-xs text-slate-500">

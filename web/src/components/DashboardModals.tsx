@@ -17,6 +17,7 @@ import { ServerDrawer } from './ServerDrawer';
 import { ServerLogModal } from './ServerLogModal';
 import { AgentUpgradeModal } from './AgentUpgradeModal';
 import { PurgeReportModal } from './PurgeReportModal';
+import { PluginMarketModal } from './PluginMarketModal';
 
 const TerminalModal = React.lazy(() =>
   import('./TerminalModal').then((m) => ({ default: m.TerminalModal }))
@@ -201,6 +202,13 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         onClose={modals.closeLogModal}
         item={getFreshServer(modals.logItem)}
         initialTab={modals.logInitialTab}
+      />
+
+      {/* Plugin Center & Extension Market Modal */}
+      <PluginMarketModal
+        isOpen={modals.pluginMarketModalOpen}
+        onClose={modals.closePluginMarketModal}
+        onPluginsChanged={fetchAllData}
       />
     </>
   );

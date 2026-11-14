@@ -54,7 +54,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg overflow-hidden shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)]">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs min-w-[1150px]">
-          <thead className="bg-slate-100/90 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-750 text-slate-700 dark:text-slate-200 font-semibold">
+          <thead className="bg-slate-100/90 dark:bg-slate-950/90 border-b border-slate-200 dark:border-slate-750 text-slate-600 dark:text-slate-300 font-medium">
             <tr>
               <th className="py-2.5 px-3 whitespace-nowrap min-w-[200px] w-[220px]">节点</th>
               <th className="py-2.5 px-3 whitespace-nowrap min-w-[140px] w-[150px]">商家 / 续费到期</th>
@@ -68,7 +68,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
               <th className="py-2.5 px-3 text-right whitespace-nowrap min-w-[80px] w-[80px]">操作</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/50">
+          <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800">
             {items.map((item) => {
               const { server: s, stats, node } = item;
               const proxyNodes = getProxyNodes(item);
@@ -90,11 +90,11 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   key={s.id}
                   className={`transition-colors ${
                     isOnline
-                      ? 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                      ? 'hover:bg-slate-50 dark:hover:bg-slate-850/70'
                       : 'bg-rose-50/50 dark:bg-rose-950/20 hover:bg-rose-50/80 dark:hover:bg-rose-950/30 text-slate-600 dark:text-slate-400'
                   }`}
                 >
-                  <td className={`py-2 px-3 font-bold whitespace-nowrap ${isOnline ? 'text-slate-900 dark:text-white' : 'text-slate-700 dark:text-slate-200'}`}>
+                  <td className={`py-2 px-3 font-semibold whitespace-nowrap ${isOnline ? 'text-slate-900 dark:text-white' : 'text-slate-700 dark:text-slate-200'}`}>
                     <div className="flex items-center gap-1.5 min-w-0 whitespace-nowrap">
                       <span
                         className={`w-2 h-2 rounded-full shrink-0 ${

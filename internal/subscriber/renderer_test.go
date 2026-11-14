@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"gopkg.in/yaml.v3"
+
 	"qy-dash/internal/model"
 )
 
@@ -587,5 +589,118 @@ func TestClashHTTPOptsPathIsList(t *testing.T) {
 	}
 	if reparsed[0].Params["host"] != "httphost.example.com" {
 		t.Errorf("回解析 host 错误: %q", reparsed[0].Params["host"])
+	}
+}
+
+func TestRenderShadowsocksPlugins(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{
+			Protocol: "ss",
+			Name:     "SS-OBFS-Full",
+			Host:     "118.163.198.43",
+			Port:     2377,
+			Params: map[string]string{
+				"method":      "aes-128-gcm",
+				"password":    "testpass",
+				"plugin":      "obfs-local;obfs=tls;obfs-host=bing.com",
+				"plugin_name": "obfs",
+				"plugin_mode": "tls",
+				"plugin_host": "bing.com",
+			},
+		},
+		{
+			Protocol: "ss",
+			Name:     "SS-OBFS-Bare",
+			Host:     "118.163.198.43",
+			Port:     2377,
+			Params: map[string]string{
+				"method":   "aes-128-gcm",
+				"password": "testpass",
+				"plugin":   "obfs", // 模拟历史残留或上游仅声明 plugin: obfs 的异常节点
+			},
+		},
+		{
+			Protocol: "ss",
+			Name:     "SS-V2Ray-Plugin",
+			Host:     "ss-v2.example.com",
+			Port:     443,
+			Params: map[string]string{
+				"method":      "aes-128-gcm",
+				"password":    "testpass",
+				"plugin_name": "v2ray-plugin",
+				"plugin_mode": "websocket",
+				"plugin_host": "ss-v2.example.com",
+				"plugin_path": "/ws",
+				"plugin_tls":  "true",
+			},
+		},
+	}
+
+	// 1. Clash 格式渲染
+	clashOut, err := Render(nodes, model.OutputFormatClash)
+	if err != nil {
+		t.Fatalf("Render Clash failed: %v", err)
+	}
+
+	// 验证 YAML 文本结构
+	if !strings.Contains(clashOut.Content, "plugin: obfs") {
+		t.Errorf("Clash 输出应包含 plugin: obfs:\n%s", clashOut.Content)
+	}
+	if !strings.Contains(clashOut.Content, "mode: tls") {
+		t.Errorf("Clash 输出应包含 mode: tls:\n%s", clashOut.Content)
+	}
+	if !strings.Contains(clashOut.Content, "tls: true") {
+		t.Errorf("v2ray-plugin 的 tls 应渲染为布尔字面量 tls: true:\n%s", clashOut.Content)
+	}
+
+	// 2. 模拟 Clash / OpenClash 内核加载与严格校验逻辑
+	var clashDoc struct {
+		Proxies []map[string]any `yaml:"proxies"`
+	}
+	if err := yaml.Unmarshal([]byte(clashOut.Content), &clashDoc); err != nil {
+		t.Fatalf("Clash YAML 解析失败: %v", err)
+	}
+	if len(clashDoc.Proxies) != 3 {
+		t.Fatalf("解析得到的代理数不正确: %d", len(clashDoc.Proxies))
+	}
+
+	for i, proxy := range clashDoc.Proxies {
+		plugin, _ := proxy["plugin"].(string)
+		if plugin == "obfs" || plugin == "obfs-local" || plugin == "simple-obfs" {
+			opts, ok := proxy["plugin-opts"].(map[string]any)
+			if !ok {
+				t.Fatalf("proxy %d: 缺少 plugin-opts，将导致 OpenClash 启动崩溃: %+v", i, proxy)
+			}
+			mode, ok := opts["mode"].(string)
+			if !ok || (mode != "tls" && mode != "http") {
+				t.Fatalf("proxy %d: obfs mode error: %s (OpenClash 报错根因断言)", i, mode)
+			}
+		}
+	}
+
+	// 3. sing-box 渲染
+	sbOut, err := Render(nodes, model.OutputFormatSingbox)
+	if err != nil {
+		t.Fatalf("Render sing-box failed: %v", err)
+	}
+	if !strings.Contains(sbOut.Content, `"plugin": "obfs-local"`) {
+		t.Errorf("sing-box 应包含 obfs-local 插件: %s", sbOut.Content)
+	}
+	if !strings.Contains(sbOut.Content, `"plugin_opts": "obfs=tls;obfs-host=bing.com"`) {
+		t.Errorf("sing-box 应包含完整的 plugin_opts: %s", sbOut.Content)
+	}
+
+	// 4. v2ray 订阅（SIP003 URI 链接）
+	v2Out, err := Render(nodes, model.OutputFormatV2ray)
+	if err != nil {
+		t.Fatalf("Render v2ray failed: %v", err)
+	}
+	v2Dec, err := base64.StdEncoding.DecodeString(v2Out.Content)
+	if err != nil {
+		t.Fatalf("解码 v2ray 订阅失败: %v", err)
+	}
+	uriStr := string(v2Dec)
+	if !strings.Contains(uriStr, "plugin=obfs-local%3Bobfs%3Dtls") {
+		t.Errorf("v2ray 输出应包含 URL 编码的标准 SIP003 插件参数: %s", uriStr)
 	}
 }

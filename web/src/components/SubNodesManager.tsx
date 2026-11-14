@@ -282,10 +282,10 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
         <button
           type="button"
           onClick={() => setStatusFilter('all')}
-          className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
+          className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)] transition cursor-pointer ${
             statusFilter === 'all'
               ? 'border-sky-500 dark:border-sky-400'
-              : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+              : 'border-slate-200 dark:border-slate-750 hover:border-slate-300 dark:hover:border-slate-650'
           }`}
           title="点击查看全部节点"
         >
@@ -293,7 +293,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
             <span>总节点数</span>
             <Server size={13} className="text-sky-600 dark:text-sky-400" />
           </div>
-          <div className="text-xl font-bold text-slate-900 dark:text-white mt-1 tabular-nums">
+          <div className="text-xl font-semibold text-slate-900 dark:text-white mt-1 tabular-nums">
             {stats.total}
           </div>
         </button>
@@ -301,10 +301,10 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
         <button
           type="button"
           onClick={() => setStatusFilter(statusFilter === 'alive' ? 'all' : 'alive')}
-          className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
+          className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)] transition cursor-pointer ${
             statusFilter === 'alive'
               ? 'border-emerald-500 dark:border-emerald-400'
-              : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+              : 'border-slate-200 dark:border-slate-750 hover:border-slate-300 dark:hover:border-slate-650'
           }`}
           title="点击筛选存活正常的节点"
         >
@@ -312,7 +312,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
             <span>正常存活</span>
             <CheckCircle2 size={13} className="text-emerald-500" />
           </div>
-          <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+          <div className="text-xl font-semibold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
             {stats.alive_count}
           </div>
         </button>
@@ -320,10 +320,10 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
         <button
           type="button"
           onClick={() => setStatusFilter(statusFilter === 'dead' ? 'all' : 'dead')}
-          className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
+          className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)] transition cursor-pointer ${
             statusFilter === 'dead'
               ? 'border-rose-500 dark:border-rose-400'
-              : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+              : 'border-slate-200 dark:border-slate-750 hover:border-slate-300 dark:hover:border-slate-650'
           }`}
           title="点击筛选离线不可达的节点"
         >
@@ -331,7 +331,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
             <span>离线/不可达</span>
             <AlertCircle size={13} className="text-rose-500" />
           </div>
-          <div className="text-xl font-bold text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
+          <div className="text-xl font-semibold text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
             {stats.dead_count}
           </div>
         </button>
@@ -339,10 +339,10 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
         <button
           type="button"
           onClick={() => setStatusFilter(statusFilter === 'songzhong' ? 'all' : 'songzhong')}
-          className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
+          className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)] transition cursor-pointer ${
             statusFilter === 'songzhong'
               ? 'border-amber-500 dark:border-amber-400'
-              : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+              : 'border-slate-200 dark:border-slate-750 hover:border-slate-300 dark:hover:border-slate-650'
           }`}
           title="点击筛选判定送中的节点"
         >
@@ -350,7 +350,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
             <span>判定送中</span>
             <ShieldAlert size={13} className="text-amber-500" />
           </div>
-          <div className="text-xl font-bold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
+          <div className="text-xl font-semibold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
             {stats.songzhong_count}
           </div>
         </button>
@@ -358,10 +358,10 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
         <button
           type="button"
           onClick={() => setSortBy((prev) => (prev === 'latency_asc' ? 'latency_desc' : 'latency_asc'))}
-          className={`col-span-2 sm:col-span-1 text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
+          className={`col-span-2 sm:col-span-1 text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)] transition cursor-pointer ${
             sortBy.startsWith('latency')
               ? 'border-sky-500 dark:border-sky-400'
-              : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+              : 'border-slate-200 dark:border-slate-750 hover:border-slate-300 dark:hover:border-slate-650'
           }`}
           title="点击按延迟升序/降序排列节点"
         >
@@ -369,14 +369,14 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
             <span>平均延迟 {sortBy === 'latency_asc' ? '↑' : sortBy === 'latency_desc' ? '↓' : ''}</span>
             <Activity size={13} className="text-slate-500 dark:text-slate-400" />
           </div>
-          <div className="text-xl font-bold text-slate-900 dark:text-white mt-1 tabular-nums">
+          <div className="text-xl font-semibold text-slate-900 dark:text-white mt-1 tabular-nums">
             {stats.avg_latency > 0 ? `${Math.round(stats.avg_latency)} ms` : '—'}
           </div>
         </button>
       </div>
 
       {/* 操作与筛选栏 */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs space-y-2.5">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg p-3 shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)] space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           {/* 搜索框 */}
           <div className="relative flex-1 min-w-[200px] max-w-sm">

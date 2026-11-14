@@ -198,14 +198,14 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
       className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4"
       {...backdropProps}
     >
-      <div role="dialog" aria-modal="true" aria-labelledby="xray-probe-title" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full flex flex-col shadow-lg relative overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[92vh]">
+      <div role="dialog" aria-modal="true" aria-labelledby="xray-probe-title" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg max-w-2xl w-full flex flex-col shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] relative overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[92vh]">
         {/* Header */}
-        <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-950/40">
+        <div className="p-5 border-b border-slate-200 dark:border-slate-750 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-950/60">
           <div className="flex items-center space-x-3 min-w-0">
-            <Zap size={20} className="text-sky-500 dark:text-sky-400 shrink-0" />
+            <Zap size={18} className="text-sky-500 dark:text-sky-400 shrink-0" />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 id="xray-probe-title" className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+                <h3 id="xray-probe-title" className="text-base font-semibold text-slate-900 dark:text-white tracking-tight">
                   Xray 节点连通性诊断
                 </h3>
                 <span className="text-xs font-mono px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-400 border border-slate-200 dark:border-slate-700">

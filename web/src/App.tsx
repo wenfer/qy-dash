@@ -10,6 +10,8 @@ import { useDashboardModals } from './hooks/useDashboardModals';
 import { isServerOnline } from './utils/format';
 import { apiFetch, getWsUrl, checkAuth, logout } from './utils/api';
 import { Theme, getStoredTheme, applyThemeToDocument } from './utils/theme';
+import { usePluginTabs } from './plugins/registry';
+import { PluginErrorBoundary } from './plugins/PluginErrorBoundary';
 import {
   Plus,
   Search,
@@ -70,10 +72,17 @@ export const App: React.FC = () => {
   // Modal & Drawer State Management Hook
   const modals = useDashboardModals();
 
+  // Dynamic Plugin Tabs from registry
+  const pluginTabs = usePluginTabs();
+
   // Top-level Navigation Page State with URL hash sync
   const [currentPage, setCurrentPage] = useState<NavPage>(() => {
-    const hash = window.location.hash.toLowerCase();
-    if (hash.includes('sub') || hash.includes('node')) return 'subscriptions';
+    const hash = window.location.hash;
+    const hashLower = hash.toLowerCase();
+    if (hashLower.startsWith('#/plugin/')) {
+      return hash.slice(9);
+    }
+    if (hashLower.includes('sub') || hashLower.includes('node')) return 'subscriptions';
     return 'servers';
   });
 
@@ -88,13 +97,17 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const handleHashChange = () => {
-      const hash = window.location.hash.toLowerCase();
-      if (hash.includes('sub') || hash.includes('node')) {
+      const hash = window.location.hash;
+      const hashLower = hash.toLowerCase();
+      if (hashLower.startsWith('#/plugin/')) {
+        const tabId = hash.slice(9);
+        setCurrentPage(tabId);
+      } else if (hashLower.includes('sub') || hashLower.includes('node')) {
         setCurrentPage('subscriptions');
-        if (hash.includes('source')) setInitialSubTab('sources');
-        else if (hash.includes('rule')) setInitialSubTab('rules');
-        else if (hash.includes('profile')) setInitialSubTab('profiles');
-        else if (hash.includes('output')) setInitialSubTab('outputs');
+        if (hashLower.includes('source')) setInitialSubTab('sources');
+        else if (hashLower.includes('rule')) setInitialSubTab('rules');
+        else if (hashLower.includes('profile')) setInitialSubTab('profiles');
+        else if (hashLower.includes('output')) setInitialSubTab('outputs');
         else setInitialSubTab('nodes');
       } else {
         setCurrentPage('servers');
@@ -108,10 +121,23 @@ export const App: React.FC = () => {
     setCurrentPage(page);
     if (page === 'subscriptions') {
       window.location.hash = '#/subscriptions';
-    } else {
+    } else if (page === 'servers') {
       window.location.hash = '#/servers';
+    } else {
+      window.location.hash = `#/plugin/${page}`;
     }
   };
+
+  // Automatic fallback: If active tab is an unmounted plugin tab, fallback to 'servers'
+  useEffect(() => {
+    if (currentPage !== 'servers' && currentPage !== 'subscriptions') {
+      const exists = pluginTabs.some((t) => t.id === currentPage);
+      if (!exists) {
+        setCurrentPage('servers');
+        window.location.hash = '#/servers';
+      }
+    }
+  }, [currentPage, pluginTabs]);
 
   // Dual-sided purge progress feedback (host ID currently being purged)
   const [purgingId, setPurgingId] = useState<string | null>(null);
@@ -343,7 +369,7 @@ export const App: React.FC = () => {
           existing.name = s.server.country_name;
         }
       } else {
-        const flag = rawCode ? flagOf(rawCode) : '🌐';
+        const flag = rawCode ? flagOf(rawCode) : '';
         const name = code === 'UNKNOWN' ? '未识别地区' : (s.server.country_name || rawCode);
         map.set(code, {
           code,
@@ -601,6 +627,7 @@ export const App: React.FC = () => {
         onOpenCloudflare={modals.openCfModal}
         onOpenNotification={modals.openNotificationModal}
         onOpenPortCheck={() => modals.openPortCheckModal(null)}
+        onOpenPluginMarket={modals.openPluginMarketModal}
         viewMode={viewMode}
         onToggleViewMode={setViewMode}
         wsConnected={wsConnected}
@@ -611,18 +638,41 @@ export const App: React.FC = () => {
       />
 
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-5 w-full flex-1">
-        {currentPage === 'subscriptions' ? (
-          <SubscriptionPage
-            servers={servers}
-            initialTab={initialSubTab}
-            onTabChange={(tab) => {
-              window.location.hash = `#/subscriptions/${tab}`;
-            }}
-          />
-        ) : (
-          <>
-            {/* Top High-Density Overview Bar */}
-            <OverviewStats overview={overview} />
+        {(() => {
+          const activePluginTab = pluginTabs.find((t) => t.id === currentPage);
+          if (activePluginTab) {
+            const Component = activePluginTab.component;
+            return (
+              <PluginErrorBoundary
+                pluginId={activePluginTab.pluginId}
+                componentName={activePluginTab.title || activePluginTab.id}
+              >
+                <Component
+                  servers={servers}
+                  overview={overview}
+                  fetchAllData={fetchAllData}
+                  pluginId={activePluginTab.pluginId}
+                />
+              </PluginErrorBoundary>
+            );
+          }
+
+          if (currentPage === 'subscriptions') {
+            return (
+              <SubscriptionPage
+                servers={servers}
+                initialTab={initialSubTab}
+                onTabChange={(tab) => {
+                  window.location.hash = `#/subscriptions/${tab}`;
+                }}
+              />
+            );
+          }
+
+          return (
+            <>
+              {/* Top High-Density Overview Bar */}
+              <OverviewStats overview={overview} servers={servers} />
 
         {/* VPS 续费到期预警横幅（提前 7 天） */}
         {expiringServers.length > 0 && (
@@ -861,8 +911,9 @@ export const App: React.FC = () => {
             onSelectCountry={(cc) => setCountryFilter((prev) => (prev === cc ? 'all' : cc))}
           />
         )}
-          </>
-        )}
+            </>
+          );
+        })()}
       </main>
 
       {/* Unified Dashboard Modals, Dialogs & Drawers */}

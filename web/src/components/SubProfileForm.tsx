@@ -805,9 +805,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   const backdropProps = useModalBackdrop(onClose || (() => {}));
 
   const formCard = (
-    <div className={isEmbedded ? "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg w-full h-[780px] max-h-[85vh] flex flex-col overflow-hidden shadow-xs relative" : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-4xl w-full h-[90vh] max-h-[90vh] flex flex-col overflow-hidden shadow-lg relative"}>
+    <div className={isEmbedded ? "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg w-full h-[780px] max-h-[85vh] flex flex-col overflow-hidden shadow-xs relative" : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg max-w-4xl w-full h-[90vh] max-h-[90vh] flex flex-col overflow-hidden shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] relative"}>
       {/* 顶部标题与快捷预设栏 */}
-      <div className={`border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex flex-wrap items-center justify-between gap-2 shrink-0 ${isEmbedded ? 'px-4 py-2' : 'px-5 py-3'}`}>
+      <div className={`border-b border-slate-200 dark:border-slate-750 bg-slate-50/70 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2 shrink-0 ${isEmbedded ? 'px-4 py-2' : 'px-5 py-3'}`}>
         <div className="flex items-center space-x-2 min-w-0">
           <Layers size={16} className="text-sky-500 dark:text-sky-400 shrink-0" />
           {!isEmbedded ? (

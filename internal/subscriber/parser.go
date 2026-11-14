@@ -379,6 +379,9 @@ func parseSSURI(scheme, rest, raw string) (model.ProxyNode, error) {
 			}
 		}
 	}
+	if plugin, ok := node.Params["plugin"]; ok && plugin != "" {
+		parseClashSSPlugin(map[string]any{"plugin": plugin}, &node)
+	}
 	return node, nil
 }
 
@@ -804,9 +807,7 @@ func clashProxyToNode(p map[string]any) (model.ProxyNode, error) {
 		setStr(opts, "grpc-service-name", &node, "grpc_service_name")
 	}
 	// ss plugin
-	if plugin, ok := p["plugin"].(string); ok && plugin != "" {
-		node.Params["plugin"] = plugin
-	}
+	parseClashSSPlugin(p, &node)
 	// dialer-proxy
 	setStr(p, "dialer-proxy", &node, "dialer_proxy")
 	if node.Params["dialer_proxy"] == "" {
@@ -817,6 +818,151 @@ func clashProxyToNode(p map[string]any) (model.ProxyNode, error) {
 		node.Params["dialer-proxy"] = node.DialerProxy
 	}
 	return node, nil
+}
+
+// parseClashSSPlugin 从 Clash proxy map 中提取并保留 Shadowsocks 插件及参数。
+func parseClashSSPlugin(p map[string]any, node *model.ProxyNode) {
+	rawPlugin, _ := p["plugin"].(string)
+	rawPlugin = strings.TrimSpace(rawPlugin)
+	if rawPlugin == "" {
+		return
+	}
+
+	var pluginOpts map[string]any
+	if opts, ok := p["plugin-opts"].(map[string]any); ok {
+		pluginOpts = opts
+	} else if opts, ok := p["plugin_opts"].(map[string]any); ok {
+		pluginOpts = opts
+	} else if opts, ok := p["plugin-opts"].(map[any]any); ok {
+		pluginOpts = make(map[string]any, len(opts))
+		for k, v := range opts {
+			pluginOpts[fmt.Sprint(k)] = v
+		}
+	} else if opts, ok := p["plugin_opts"].(map[any]any); ok {
+		pluginOpts = make(map[string]any, len(opts))
+		for k, v := range opts {
+			pluginOpts[fmt.Sprint(k)] = v
+		}
+	}
+
+	parts := strings.Split(rawPlugin, ";")
+	pluginName := strings.TrimSpace(parts[0])
+
+	optsMap := make(map[string]string)
+	// 1. 若 rawPlugin 包含内嵌 SIP003 参数（如 "obfs-local;obfs=tls;obfs-host=..."）
+	for _, part := range parts[1:] {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if eq := strings.Index(part, "="); eq >= 0 {
+			k := strings.ToLower(strings.TrimSpace(part[:eq]))
+			v := strings.TrimSpace(part[eq+1:])
+			optsMap[k] = v
+		} else {
+			optsMap[strings.ToLower(part)] = "true"
+		}
+	}
+
+	// 2. 从 plugin-opts map 提取
+	for k, v := range pluginOpts {
+		kLower := strings.ToLower(strings.TrimSpace(k))
+		optsMap[kLower] = fmt.Sprint(v)
+	}
+
+	node.Params["plugin_name"] = pluginName
+
+	canonicalPluginName := strings.ToLower(pluginName)
+	switch canonicalPluginName {
+	case "obfs", "obfs-local", "simple-obfs":
+		node.Params["plugin_name"] = "obfs"
+		mode := optsMap["mode"]
+		if mode == "" {
+			mode = optsMap["obfs"]
+		}
+		mode = strings.ToLower(strings.TrimSpace(mode))
+		if mode != "tls" && mode != "http" {
+			if node.Port == 80 {
+				mode = "http"
+			} else {
+				mode = "tls"
+			}
+		}
+		node.Params["plugin_mode"] = mode
+
+		host := optsMap["host"]
+		if host == "" {
+			host = optsMap["obfs-host"]
+		}
+		if host == "" {
+			host = node.Params["sni"]
+		}
+		if host != "" {
+			node.Params["plugin_host"] = host
+		}
+
+		// 存入符合 SIP003 规范的标准字符串，确保导出到 URI 或 sing-box 时无损
+		sip003 := fmt.Sprintf("obfs-local;obfs=%s", mode)
+		if host != "" {
+			sip003 += ";obfs-host=" + host
+		}
+		node.Params["plugin"] = sip003
+
+	case "v2ray-plugin":
+		node.Params["plugin_name"] = "v2ray-plugin"
+		mode := optsMap["mode"]
+		if mode == "" {
+			mode = "websocket"
+		}
+		node.Params["plugin_mode"] = mode
+		host := optsMap["host"]
+		if host == "" {
+			host = node.Params["sni"]
+		}
+		if host == "" {
+			host = node.Params["host"]
+		}
+		if host != "" {
+			node.Params["plugin_host"] = host
+		}
+		path := optsMap["path"]
+		if path == "" {
+			path = node.Params["path"]
+		}
+		if path != "" {
+			node.Params["plugin_path"] = path
+		}
+		if tlsVal := optsMap["tls"]; tlsVal == "true" || tlsVal == "1" || node.Params["security"] == "tls" {
+			node.Params["plugin_tls"] = "true"
+		}
+		if muxVal := optsMap["mux"]; muxVal == "true" || muxVal == "1" {
+			node.Params["plugin_mux"] = "true"
+		}
+		if skipCert := optsMap["skip-cert-verify"]; skipCert == "true" || skipCert == "1" || node.Params["allow_insecure"] == "1" {
+			node.Params["plugin_skip_cert_verify"] = "true"
+		}
+
+		sip003 := "v2ray-plugin"
+		if mode != "" {
+			sip003 += ";mode=" + mode
+		}
+		if node.Params["plugin_tls"] == "true" {
+			sip003 += ";tls"
+		}
+		if host != "" {
+			sip003 += ";host=" + host
+		}
+		if path != "" {
+			sip003 += ";path=" + path
+		}
+		if node.Params["plugin_mux"] == "true" {
+			sip003 += ";mux"
+		}
+		node.Params["plugin"] = sip003
+
+	default:
+		node.Params["plugin"] = rawPlugin
+	}
 }
 
 // ---- sing-box JSON 解析 ----
@@ -994,6 +1140,15 @@ func singboxOutboundToNode(ob map[string]any) (model.ProxyNode, error) {
 		node.Params["dialer-proxy"] = dp
 	}
 
+	// ss plugin (sing-box)
+	if plugin, ok := ob["plugin"].(string); ok && plugin != "" {
+		raw := plugin
+		if opts, ok := ob["plugin_opts"].(string); ok && opts != "" {
+			raw = plugin + ";" + opts
+		}
+		parseClashSSPlugin(map[string]any{"plugin": raw}, &node)
+	}
+
 	return node, nil
 }
 
@@ -1002,6 +1157,9 @@ func singboxOutboundToNode(ob map[string]any) (model.ProxyNode, error) {
 // splitHostPort 拆分 host:port，兼容 IPv6 方括号与省略端口两种形态。
 func splitHostPort(hostPort string) (host string, port int, err error) {
 	hostPort = strings.TrimSpace(hostPort)
+	if slash := strings.Index(hostPort, "/"); slash >= 0 {
+		hostPort = hostPort[:slash]
+	}
 	if host, portStr, splitErr := net.SplitHostPort(hostPort); splitErr == nil {
 		p, convErr := strconv.Atoi(portStr)
 		if convErr != nil {

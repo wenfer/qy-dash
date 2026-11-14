@@ -107,17 +107,17 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
       className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
       {...backdropProps}
     >
-      <div className="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-lg shadow-lg border border-slate-200 dark:border-slate-800 flex flex-col max-h-[92vh] overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
+      <div className="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-lg shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] border border-slate-200 dark:border-slate-750 flex flex-col max-h-[92vh] overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
         
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900 sticky top-0 z-10">
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-750 flex items-center justify-between bg-white dark:bg-slate-900 sticky top-0 z-10">
           <div className="flex items-center space-x-3 min-w-0 pr-3">
             <div className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
               <GitFork size={18} />
             </div>
             <div className="min-w-0">
               <div className="flex items-center space-x-2">
-                <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate">
                   三网回程线路测试
                 </h3>
                 {result?.tested_at && (
@@ -193,7 +193,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                     <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                       综合线路评级
                     </div>
-                    <div className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 mt-0.5 flex items-center gap-2">
+                    <div className="text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100 mt-0.5 flex items-center gap-2">
                       <span>{result.overall_summary || '普通公网 / 国际绕路'}</span>
                       {result.overall_summary && (result.overall_summary.includes('9929') || result.overall_summary.includes('CN2') || result.overall_summary.includes('CMIN2')) && (
                         <span className="text-2xs px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 font-medium">

@@ -238,10 +238,10 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
       className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
       {...backdropProps}
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full p-6 relative shadow-lg animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg max-w-lg w-full p-6 relative shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] animate-in fade-in zoom-in-95 duration-150">
         <div className="flex justify-between items-center mb-4">
           <div>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Cloudflare API 配置</h3>
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">Cloudflare API 配置</h3>
           </div>
           <button
             onClick={onClose}

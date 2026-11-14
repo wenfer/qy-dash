@@ -207,13 +207,13 @@ export const ServerModal: React.FC<ServerModalProps> = ({
       className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
       {...backdropProps}
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-xl w-full max-h-[92vh] flex flex-col p-6 relative overflow-hidden shadow-lg">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg max-w-xl w-full max-h-[92vh] flex flex-col p-6 relative overflow-hidden shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)]">
         {/* Header */}
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center space-x-2.5">
-            <Terminal size={20} className="text-sky-500 dark:text-sky-400 shrink-0" />
+            <Terminal size={18} className="text-sky-500 dark:text-sky-400 shrink-0" />
             <div>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {initialServer ? '编辑主机' : '添加主机'}
               </h3>
             </div>

@@ -22,3 +22,4 @@ cmd/subverify/
 
 # AI 助手的会话记忆与工作记录，不随仓库分发
 .workbuddy/
+.agents/

@@ -126,9 +126,9 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
   const backdropProps = useModalBackdrop(onClose || (() => {}));
 
   const formCard = (
-    <div className={isEmbedded ? "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg w-full flex flex-col overflow-hidden shadow-xs" : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-lg"}>
+    <div className={isEmbedded ? "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg w-full flex flex-col overflow-hidden shadow-xs" : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)]"}>
       {/* 标题栏 */}
-      <div className={`flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 shrink-0 ${isEmbedded ? 'px-4 py-2' : 'px-5 py-3'}`}>
+      <div className={`flex items-center justify-between border-b border-slate-200 dark:border-slate-750 bg-slate-50/70 dark:bg-slate-950/60 shrink-0 ${isEmbedded ? 'px-4 py-2' : 'px-5 py-3'}`}>
         <div className="flex items-center space-x-2">
           <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
             {isEmbedded ? '全局节点转换规则' : isEdit ? '编辑转换规则' : '新增转换规则'}

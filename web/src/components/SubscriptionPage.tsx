@@ -177,7 +177,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
       {/* 顶部 Tab 导航与快捷操作栏 */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg p-1.5 sm:px-2.5 sm:py-2 flex flex-wrap items-center justify-between gap-2.5 shadow-xs dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)]">
         {/* 左侧：Tab 标签选择 */}
-        <div className="flex items-center space-x-1 overflow-x-auto bg-slate-100 dark:bg-slate-950/80 p-0.5 rounded-md border border-slate-200 dark:border-slate-800">
+        <div className="flex items-center space-x-1 overflow-x-auto bg-slate-100 dark:bg-slate-950/80 p-0.5 rounded-md border border-slate-200 dark:border-slate-750">
           <button
             onClick={() => handleTabSwitch('nodes')}
             className={`px-3 py-1.5 rounded text-xs transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
@@ -338,7 +338,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
 
       {/* 错误提示 */}
       {error && (
-        <div className="flex items-start gap-2 text-xs text-rose-600 dark:text-rose-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 font-medium">
+        <div className="flex items-start gap-2 text-xs text-rose-600 dark:text-rose-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg p-3 font-medium">
           <AlertCircle size={14} className="mt-0.5 shrink-0 text-rose-500" />
           <span>{error}</span>
         </div>
@@ -351,7 +351,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
         outputs.length === 0 &&
         rules.length === 0 &&
         profiles.length === 0 ? (
-          <div className="flex items-center justify-center gap-2 py-20 text-slate-500 dark:text-slate-400 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+          <div className="flex items-center justify-center gap-2 py-20 text-slate-500 dark:text-slate-400 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg">
             <Loader2 size={18} className="animate-spin text-sky-500" />
             <span>加载订阅数据中...</span>
           </div>
@@ -370,7 +370,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             {activeTab === 'sources' && (
               <div className="space-y-3">
                 {sources.length === 0 && !loading && (
-                  <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg space-y-3">
+                  <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg space-y-3">
                     <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto">
                       还没有订阅源。添加机场订阅链接后，可在「转换规则」中勾选「并入本系统自建节点」，
                       让自建节点一起进入输出订阅。
@@ -415,7 +415,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                   />
                 </div>
                 {/* 右侧：转换处理流水线说明卡片 */}
-                <div className="w-72 shrink-0 hidden lg:flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs sticky top-3 text-xs space-y-2.5">
+                <div className="w-72 shrink-0 hidden lg:flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg p-3 shadow-xs sticky top-3 text-xs space-y-2.5">
                   <div className="flex items-center space-x-1.5 font-semibold text-slate-900 dark:text-slate-100 pb-2 border-b border-slate-100 dark:border-slate-800">
                     <Filter size={14} className="text-sky-500" />
                     <span>转换流水线说明</span>
@@ -468,7 +468,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             {activeTab === 'outputs' && (
               <div className="space-y-3">
                 {outputs.length === 0 && !loading && (
-                  <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg space-y-3">
+                  <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg space-y-3">
                     <p className="text-xs text-slate-600 dark:text-slate-400">
                       还没有输出订阅。选择源与规则后即可生成一条可直接导入客户端的订阅链接。
                     </p>

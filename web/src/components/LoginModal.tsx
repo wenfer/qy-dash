@@ -37,11 +37,11 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80">
-      <div className="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-lg animate-in fade-in zoom-in-95 duration-150">
+      <div className="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg overflow-hidden shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="p-6 pb-4 border-b border-slate-200 dark:border-slate-800/80 text-center">
+        <div className="p-6 pb-4 border-b border-slate-200 dark:border-slate-750 text-center">
           <Activity size={28} className="mx-auto mb-3 text-sky-500 dark:text-sky-400" />
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">QY-DASH 控制台</h2>
+          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">QY-DASH 控制台</h2>
         </div>
 
         {/* Form */}

@@ -211,6 +211,11 @@ export function useDashboardModals() {
   const [purgeReport, setPurgeReport] = useState<PurgeReportData | null>(null);
   const closePurgeReport = useCallback(() => setPurgeReport(null), []);
 
+  // Plugin Market modal
+  const [pluginMarketModalOpen, setPluginMarketModalOpen] = useState(false);
+  const openPluginMarketModal = useCallback(() => setPluginMarketModalOpen(true), []);
+  const closePluginMarketModal = useCallback(() => setPluginMarketModalOpen(false), []);
+
   return {
     // Server modal
     serverModalOpen,
@@ -302,6 +307,11 @@ export function useDashboardModals() {
     purgeReport,
     setPurgeReport,
     closePurgeReport,
+
+    // Plugin Market modal
+    pluginMarketModalOpen,
+    openPluginMarketModal,
+    closePluginMarketModal,
   };
 }
 

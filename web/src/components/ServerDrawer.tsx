@@ -1,5 +1,5 @@
 import { getProxyNodes, nodeProtocolLabel, nodeTransport } from '../utils/proxyNodes';
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { ServerWithStats } from '../types';
 import {
   X,
@@ -26,12 +26,17 @@ import {
   Calendar,
   ExternalLink,
   Network,
+  Boxes,
 } from 'lucide-react';
+import * as LucideIcons from 'lucide-react';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch, getServerIPs } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
-import { cleanServerDisk, controlServerPower, getServerRouteTest, runFullGFWDetection, getServerIPStack, setServerIPStack, ServerIPStackStatus } from '../utils/api';
+import { cleanServerDisk, controlServerPower, getServerRouteTest, runFullGFWDetection, getServerIPStack, setServerIPStack, ServerIPStackStatus, requestJson, requestPostJson, requestDelete } from '../utils/api';
 import { formatPrice, getRenewalInfo } from '../utils/billing';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
+import { usePluginDrawerActions } from '../plugins/registry';
+import { PluginDrawerActionDefinition, DrawerActionContext } from '../plugins/types';
+import { PluginErrorBoundary } from '../plugins/PluginErrorBoundary';
 
 interface ServerDrawerProps {
   isOpen: boolean;
@@ -53,6 +58,51 @@ interface ServerDrawerProps {
   isDeleting?: boolean;
 }
 
+const PluginDrawerActionButton: React.FC<{
+  action: PluginDrawerActionDefinition;
+  context: DrawerActionContext;
+}> = ({ action, context }) => {
+  const renderActionIcon = (icon?: string | React.ComponentType<{ className?: string; size?: number }>) => {
+    if (!icon) return null;
+    if (typeof icon === 'function') {
+      const IconComp = icon;
+      return <IconComp size={12} className="shrink-0" />;
+    }
+    const LucideIcon = (LucideIcons as any)[icon];
+    if (LucideIcon) {
+      return <LucideIcon size={12} className="shrink-0" />;
+    }
+    return null;
+  };
+
+  if (action.component) {
+    const Component = action.component;
+    return (
+      <PluginErrorBoundary pluginId={action.pluginId} componentName={action.title || action.id}>
+        <Component server={context.item} onClose={context.onCloseDrawer} context={context} />
+      </PluginErrorBoundary>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        try {
+          action.onClick?.(context);
+        } catch (e) {
+          console.error(`[PluginDrawerAction] Error executing ${action.id}:`, e);
+        }
+      }}
+      className="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+      title={action.title}
+    >
+      {renderActionIcon(action.icon)}
+      <span>{action.title}</span>
+    </button>
+  );
+};
+
 export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   isOpen,
   onClose,
@@ -72,6 +122,23 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   onDelete,
   isDeleting = false,
 }) => {
+  const drawerActions = usePluginDrawerActions();
+
+  const drawerContext: DrawerActionContext = useMemo(() => {
+    return {
+      server: item?.server,
+      stats: item?.stats,
+      node: item?.node,
+      item: item,
+      onCloseDrawer: onClose,
+      refreshHostData: onRefresh,
+      api: {
+        get: <T = any>(url: string) => requestJson<T>(url),
+        post: <T = any>(url: string, body?: any) => requestPostJson<T>(url, body),
+        delete: <T = any>(url: string) => requestDelete(url) as Promise<T>,
+      },
+    };
+  }, [item, onClose, onRefresh]);
   const [cleaningDisk, setCleaningDisk] = React.useState(false);
   const [cleanFeedback, setCleanFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
   const [powerLoading, setPowerLoading] = React.useState<'reboot' | 'shutdown' | null>(null);
@@ -285,7 +352,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     isOnline ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-rose-500'
                   }`}
                 />
-                <h2 id="server-drawer-title" className="text-xl font-bold text-slate-900 dark:text-white tracking-tight truncate" title={s.name}>
+                <h2 id="server-drawer-title" className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight truncate" title={s.name}>
                   {s.name}
                 </h2>
                 <span
@@ -980,6 +1047,30 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     }`}
                   >
                     {powerFeedback.text}
+                  </div>
+                )}
+
+                {/* 4. 插件功能与扩展 (Plugin Drawer Actions) */}
+                {drawerActions.length > 0 && (
+                  <div className="space-y-2.5 pt-2">
+                    <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                      <div className="flex items-center space-x-1.5">
+                        <Boxes size={14} className="text-sky-500" />
+                        <span>插件功能与扩展</span>
+                      </div>
+                      <span className="text-2xs text-slate-400 dark:text-slate-500 font-mono">
+                        {drawerActions.length} 个扩展
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
+                      {drawerActions.map((action) => (
+                        <PluginDrawerActionButton
+                          key={action.id}
+                          action={action}
+                          context={drawerContext}
+                        />
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

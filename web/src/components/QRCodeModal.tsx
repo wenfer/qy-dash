@@ -51,10 +51,10 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
       className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
       {...backdropProps}
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-6 relative text-center shadow-lg">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg max-w-md w-full p-6 relative text-center shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)]">
         <div className="flex justify-between items-center mb-4 text-left">
           <div>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">客户端连接与二维码</h3>
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">客户端连接与二维码</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">{title}</p>
           </div>
           <button

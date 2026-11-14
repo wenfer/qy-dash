@@ -252,14 +252,14 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
             title="点击跳转至节点池查看该源所有节点"
           >
             <span>节点</span>
-            <span className="text-slate-900 dark:text-slate-100 font-bold group-hover:text-sky-600 dark:group-hover:text-sky-400 underline underline-offset-2">
+            <span className="text-slate-900 dark:text-slate-100 font-semibold group-hover:text-sky-600 dark:group-hover:text-sky-400 underline underline-offset-2">
               {source.node_count}
             </span>
             <ExternalLink size={11} className="text-slate-400 group-hover:text-sky-500 opacity-60 group-hover:opacity-100 transition-opacity" />
           </button>
         ) : (
           <span className="tabular-nums">
-            节点 <span className="text-slate-900 dark:text-slate-100 font-bold">{source.node_count}</span>
+            节点 <span className="text-slate-900 dark:text-slate-100 font-semibold">{source.node_count}</span>
           </span>
         )}
         <span title={formatTime(source.last_success_at)}>

@@ -145,11 +145,11 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({ isOpen, onClose,
   const inputClass = 'w-full min-w-0 px-3 py-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs';
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60" {...backdropProps}>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="port-check-title" className="w-full max-w-2xl max-h-[92vh] flex flex-col min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-lg">
-        <div className="p-4 flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 dark:bg-slate-950/85" {...backdropProps}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="port-check-title" className="w-full max-w-2xl max-h-[92vh] flex flex-col min-w-0 rounded-lg border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-900 shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] overflow-hidden">
+        <div className="p-4 flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-750 bg-slate-50/70 dark:bg-slate-950/60">
           <div className="min-w-0">
-            <h3 id="port-check-title" className="font-semibold text-slate-900 dark:text-white">端口连通性检查</h3>
+            <h3 id="port-check-title" className="text-base font-semibold text-slate-900 dark:text-white">端口连通性检查</h3>
             <p className="text-xs text-slate-500 mt-1 break-words">{serverItem?.server.name || '自定义主机'} · TCP 握手 / QUIC UDP 应答与本地监听</p>
           </div>
           <button onClick={onClose} aria-label="关闭端口检查" className="p-1.5 shrink-0 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800"><X size={18} /></button>

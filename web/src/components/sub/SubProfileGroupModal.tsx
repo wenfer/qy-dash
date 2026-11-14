@@ -166,9 +166,9 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
         className="fixed inset-0 z-[70] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
         {...backdropProps}
       >
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-lg animate-in zoom-in-95 duration-150">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] animate-in zoom-in-95 duration-150">
           {/* Header */}
-          <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 shrink-0">
+          <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-slate-750 bg-slate-50/80 dark:bg-slate-950/60 shrink-0">
             <div className="flex items-center space-x-2 min-w-0">
               <Layers size={16} className="text-sky-500 shrink-0" />
               <div className="min-w-0">

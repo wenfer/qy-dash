@@ -654,3 +654,104 @@ proxies:
 func base64Encode(s string) string {
 	return base64.StdEncoding.EncodeToString([]byte(s))
 }
+
+func TestParseShadowsocksPlugins(t *testing.T) {
+	// 1. Clash YAML 完整 obfs plugin-opts
+	clashYaml := `
+proxies:
+  - name: "SS-OBFS"
+    type: ss
+    server: 118.163.198.43
+    port: 2377
+    cipher: aes-128-gcm
+    password: testpassword
+    plugin: obfs
+    plugin-opts:
+      mode: tls
+      host: bing.com
+`
+	nodes, err := ParseClashYAML(clashYaml)
+	if err != nil {
+		t.Fatalf("ParseClashYAML 失败: %v", err)
+	}
+	if len(nodes) != 1 {
+		t.Fatalf("节点数量错误: %d", len(nodes))
+	}
+	n := nodes[0]
+	if n.Params["plugin_name"] != "obfs" || n.Params["plugin_mode"] != "tls" || n.Params["plugin_host"] != "bing.com" {
+		t.Errorf("SS obfs 参数未完整保留: %+v", n.Params)
+	}
+
+	// 2. Clash YAML 缺失 plugin-opts 的 obfs 节点（对齐导致 OpenClash 崩溃的源头格式）
+	clashYamlBare := `
+proxies:
+  - name: "SS-Bare-OBFS"
+    type: ss
+    server: 118.163.198.43
+    port: 2377
+    cipher: aes-128-gcm
+    password: testpassword
+    plugin: obfs
+`
+	bareNodes, err := ParseClashYAML(clashYamlBare)
+	if err != nil {
+		t.Fatalf("ParseClashYAML bare 失败: %v", err)
+	}
+	if len(bareNodes) != 1 {
+		t.Fatalf("bare 节点数量错误: %d", len(bareNodes))
+	}
+	bn := bareNodes[0]
+	// 必须自动补全安全兜底 mode: tls，绝不能留空
+	if bn.Params["plugin_mode"] != "tls" {
+		t.Errorf("bare obfs 节点未能自动推断 mode=tls: %+v", bn.Params)
+	}
+
+	// 3. SIP002/SIP003 URI 携带标准 obfs 参数
+	uri := "ss://YWVzLTEyOC1nY206dGVzdHBhc3N3b3Jk@118.163.198.43:2377/?plugin=obfs-local%3Bobfs%3Dtls%3Bobfs-host%3Dexample.com#SS-URI-OBFS"
+	uriNode, err := ParseURI(uri)
+	if err != nil {
+		t.Fatalf("ParseURI 失败: %v", err)
+	}
+	if uriNode.Params["plugin_name"] != "obfs" || uriNode.Params["plugin_mode"] != "tls" || uriNode.Params["plugin_host"] != "example.com" {
+		t.Errorf("URI obfs 解析错误: %+v", uriNode.Params)
+	}
+
+	// 4. SIP002/SIP003 URI 缺失 obfs= 参数（仅有 obfs-host）
+	uriMissingMode := "ss://YWVzLTEyOC1nY206dGVzdHBhc3N3b3Jk@118.163.198.43:2377/?plugin=obfs-local%3Bobfs-host%3Dexample.com#SS-URI-Fallback"
+	uriFallbackNode, err := ParseURI(uriMissingMode)
+	if err != nil {
+		t.Fatalf("ParseURI missing mode 失败: %v", err)
+	}
+	if uriFallbackNode.Params["plugin_mode"] != "tls" || uriFallbackNode.Params["plugin_host"] != "example.com" {
+		t.Errorf("URI obfs 缺失 mode 时未能自动兜底: %+v", uriFallbackNode.Params)
+	}
+
+	// 5. Sing-box JSON 携带 plugin 和 plugin_opts
+	singboxJSON := `
+{
+  "outbounds": [
+    {
+      "type": "shadowsocks",
+      "tag": "SS-SB",
+      "server": "118.163.198.43",
+      "server_port": 2377,
+      "method": "aes-128-gcm",
+      "password": "testpassword",
+      "plugin": "obfs-local",
+      "plugin_opts": "obfs=tls;obfs-host=bing.com"
+    }
+  ]
+}
+`
+	sbNodes, err := ParseSingboxJSON(singboxJSON)
+	if err != nil {
+		t.Fatalf("ParseSingboxJSON 失败: %v", err)
+	}
+	if len(sbNodes) != 1 {
+		t.Fatalf("Singbox 节点数量错误: %d", len(sbNodes))
+	}
+	sbn := sbNodes[0]
+	if sbn.Params["plugin_name"] != "obfs" || sbn.Params["plugin_mode"] != "tls" || sbn.Params["plugin_host"] != "bing.com" {
+		t.Errorf("Singbox SS obfs 解析错误: %+v", sbn.Params)
+	}
+}

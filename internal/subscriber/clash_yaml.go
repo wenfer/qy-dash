@@ -275,7 +275,19 @@ func writeClashProxy(w *yamlWriter, p clashProxy) {
 		if len(p.PluginOpts) > 0 {
 			w.key(4, "plugin-opts")
 			for _, k := range sortedAnyKeys(p.PluginOpts) {
-				w.kvString(6, k, fmt.Sprintf("%v", p.PluginOpts[k]))
+				v := p.PluginOpts[k]
+				switch val := v.(type) {
+				case bool:
+					w.kvBool(6, k, val)
+				case int:
+					w.kvInt(6, k, val)
+				case int64:
+					w.kv(6, k, strconv.FormatInt(val, 10))
+				case float64:
+					w.kv(6, k, strconv.FormatFloat(val, 'f', -1, 64))
+				default:
+					w.kvString(6, k, fmt.Sprint(val))
+				}
 			}
 		}
 	}

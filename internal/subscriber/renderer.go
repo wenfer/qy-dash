@@ -206,7 +206,13 @@ func nodeToURI(n model.ProxyNode) (string, bool) {
 		}
 		userInfo := base64.StdEncoding.EncodeToString([]byte(method + ":" + password))
 		uri := fmt.Sprintf("ss://%s@%s", userInfo, hostPortStr(n.Host, n.Port))
-		if plugin, ok := n.Params["plugin"]; ok && plugin != "" {
+		if plugin, opts := resolveSingboxSSPlugin(n); plugin != "" {
+			pluginStr := plugin
+			if opts != "" {
+				pluginStr += ";" + opts
+			}
+			uri += "?plugin=" + url.QueryEscape(pluginStr)
+		} else if plugin, ok := n.Params["plugin"]; ok && plugin != "" {
 			uri += "?plugin=" + url.QueryEscape(plugin)
 		}
 		if name != "" {
@@ -790,23 +796,9 @@ func nodeToClashProxy(n model.ProxyNode) (clashProxy, bool) {
 		if p.Cipher == "" || p.Password == "" {
 			return clashProxy{}, false
 		}
-		if plugin, ok := n.Params["plugin"]; ok && plugin != "" {
-			p.Plugin = plugin
-			// plugin 形如 "obfs-local;obfs=tls"，拆出 plugin-opts
-			parts := strings.SplitN(plugin, ";", 2)
-			if len(parts) == 2 {
-				opts := map[string]any{"mode": parts[1]}
-				for _, kv := range strings.Split(parts[1], ";") {
-					if eq := strings.Index(kv, "="); eq > 0 {
-						opts[kv[:eq]] = kv[eq+1:]
-					}
-				}
-				if mode, ok := opts["obfs"]; ok {
-					delete(opts, "obfs")
-					opts["mode"] = mode
-				}
-				p.PluginOpts = opts
-			}
+		if pluginName, pluginOpts := resolveClashSSPlugin(n); pluginName != "" {
+			p.Plugin = pluginName
+			p.PluginOpts = pluginOpts
 		}
 	case "http":
 		p.Type = "http"
@@ -921,6 +913,206 @@ func nodeToClashProxy(n model.ProxyNode) (clashProxy, bool) {
 	return p, true
 }
 
+// resolveClashSSPlugin 解析并归一化 Shadowsocks 插件配置，确保生成的 Clash 配置符合内核严格校验规范：
+// 1. plugin 归一为 "obfs" 或 "v2ray-plugin" 等内核标准名称；
+// 2. 对 obfs 插件，严格保证 plugin-opts.mode 为非空的 "tls" 或 "http"，绝不输出空值或非法值导致 OpenClash 启动崩溃；
+// 3. 对 v2ray-plugin 等插件，正确映射 mode、host、path、tls 等参数。
+func resolveClashSSPlugin(n model.ProxyNode) (string, map[string]any) {
+	rawPlugin := strings.TrimSpace(n.Params["plugin"])
+	pluginName := strings.TrimSpace(n.Params["plugin_name"])
+
+	if rawPlugin == "" && pluginName == "" {
+		return "", nil
+	}
+
+	optsMap := make(map[string]string)
+
+	// 1. 如果 rawPlugin 包含分号，解析分号参数（SIP003 形式）
+	if rawPlugin != "" {
+		parts := strings.Split(rawPlugin, ";")
+		if pluginName == "" {
+			pluginName = strings.TrimSpace(parts[0])
+		}
+		for _, part := range parts[1:] {
+			part = strings.TrimSpace(part)
+			if part == "" {
+				continue
+			}
+			if eq := strings.Index(part, "="); eq >= 0 {
+				k := strings.ToLower(strings.TrimSpace(part[:eq]))
+				v := strings.TrimSpace(part[eq+1:])
+				optsMap[k] = v
+			} else {
+				optsMap[strings.ToLower(part)] = "true"
+			}
+		}
+	}
+
+	// 2. 从 Params 中的显式字段覆盖补充
+	if m := n.Params["plugin_mode"]; m != "" {
+		optsMap["mode"] = m
+	}
+	if h := n.Params["plugin_host"]; h != "" {
+		optsMap["host"] = h
+	}
+	if p := n.Params["plugin_path"]; p != "" {
+		optsMap["path"] = p
+	}
+	if t := n.Params["plugin_tls"]; t != "" {
+		optsMap["tls"] = t
+	}
+	if mux := n.Params["plugin_mux"]; mux != "" {
+		optsMap["mux"] = mux
+	}
+	if skip := n.Params["plugin_skip_cert_verify"]; skip != "" {
+		optsMap["skip-cert-verify"] = skip
+	}
+
+	canonicalName := strings.ToLower(pluginName)
+	switch canonicalName {
+	case "obfs", "obfs-local", "simple-obfs":
+		// Clash 标准插件名为 "obfs"
+		mode := optsMap["mode"]
+		if mode == "" {
+			mode = optsMap["obfs"]
+		}
+		mode = strings.ToLower(strings.TrimSpace(mode))
+		// 关键防护：Clash 内核要求 mode 必须是 "tls" 或 "http"
+		// 任何其他值或空值都会导致 OpenClash 致命错误：Parse config error: proxy ... obfs mode error:
+		if mode != "tls" && mode != "http" {
+			if n.Port == 80 {
+				mode = "http"
+			} else {
+				mode = "tls"
+			}
+		}
+
+		host := optsMap["host"]
+		if host == "" {
+			host = optsMap["obfs-host"]
+		}
+		if host == "" {
+			host = n.Params["sni"]
+		}
+
+		opts := map[string]any{
+			"mode": mode,
+		}
+		if host != "" {
+			opts["host"] = host
+		}
+		return "obfs", opts
+
+	case "v2ray-plugin":
+		mode := optsMap["mode"]
+		if mode == "" {
+			mode = "websocket"
+		}
+		opts := map[string]any{
+			"mode": mode,
+		}
+		host := optsMap["host"]
+		if host == "" {
+			host = n.Params["sni"]
+		}
+		if host == "" {
+			host = n.Params["host"]
+		}
+		if host != "" {
+			opts["host"] = host
+		}
+		path := optsMap["path"]
+		if path == "" {
+			path = n.Params["path"]
+		}
+		if path != "" {
+			opts["path"] = path
+		}
+		if optsMap["tls"] == "true" || optsMap["tls"] == "1" || n.Params["security"] == "tls" {
+			opts["tls"] = true
+		}
+		if optsMap["skip-cert-verify"] == "true" || optsMap["skip-cert-verify"] == "1" || n.Params["allow_insecure"] == "1" {
+			opts["skip-cert-verify"] = true
+		}
+		if optsMap["mux"] == "true" || optsMap["mux"] == "1" {
+			opts["mux"] = true
+		}
+		return "v2ray-plugin", opts
+
+	case "shadow-tls":
+		opts := make(map[string]any)
+		if host := optsMap["host"]; host != "" {
+			opts["host"] = host
+		} else if sni := n.Params["sni"]; sni != "" {
+			opts["host"] = sni
+		}
+		if pwd := optsMap["password"]; pwd != "" {
+			opts["password"] = pwd
+		}
+		return "shadow-tls", opts
+
+	case "restls":
+		opts := make(map[string]any)
+		for k, v := range optsMap {
+			opts[k] = v
+		}
+		return "restls", opts
+
+	default:
+		if pluginName == "" {
+			return "", nil
+		}
+		var opts map[string]any
+		if len(optsMap) > 0 {
+			opts = make(map[string]any, len(optsMap))
+			for k, v := range optsMap {
+				opts[k] = v
+			}
+		}
+		return pluginName, opts
+	}
+}
+
+func resolveSingboxSSPlugin(n model.ProxyNode) (string, string) {
+	plugin, opts := resolveClashSSPlugin(n)
+	if plugin == "" {
+		return "", ""
+	}
+	if plugin == "obfs" {
+		plugin = "obfs-local"
+		mode, _ := opts["mode"].(string)
+		if mode == "" {
+			mode = "tls"
+		}
+		var optParts []string
+		optParts = append(optParts, "obfs="+mode)
+		if host, _ := opts["host"].(string); host != "" {
+			optParts = append(optParts, "obfs-host="+host)
+		}
+		return plugin, strings.Join(optParts, ";")
+	}
+	if plugin == "v2ray-plugin" {
+		var optParts []string
+		if mode, _ := opts["mode"].(string); mode != "" {
+			optParts = append(optParts, "mode="+mode)
+		}
+		if host, _ := opts["host"].(string); host != "" {
+			optParts = append(optParts, "host="+host)
+		}
+		if path, _ := opts["path"].(string); path != "" {
+			optParts = append(optParts, "path="+path)
+		}
+		if tls, _ := opts["tls"].(bool); tls {
+			optParts = append(optParts, "tls")
+		}
+		if mux, _ := opts["mux"].(bool); mux {
+			optParts = append(optParts, "mux")
+		}
+		return plugin, strings.Join(optParts, ";")
+	}
+	return plugin, ""
+}
+
 // ---- sing-box ----
 
 type sbOutbound struct {
@@ -933,6 +1125,8 @@ type sbOutbound struct {
 	Password          string       `json:"password,omitempty"`
 	AuthStr           string       `json:"auth_str,omitempty"`
 	Method            string       `json:"method,omitempty"`
+	Plugin            string       `json:"plugin,omitempty"`
+	PluginOpts        string       `json:"plugin_opts,omitempty"`
 	Flow              string       `json:"flow,omitempty"`
 	CongestionControl string       `json:"congestion_control,omitempty"`
 	TLS               *sbTLS       `json:"tls,omitempty"`
@@ -1051,6 +1245,10 @@ func nodeToSingboxOutbound(n model.ProxyNode) (sbOutbound, bool) {
 		ob.Password = n.Params["password"]
 		if ob.Method == "" || ob.Password == "" {
 			return sbOutbound{}, false
+		}
+		if plugin, opts := resolveSingboxSSPlugin(n); plugin != "" {
+			ob.Plugin = plugin
+			ob.PluginOpts = opts
 		}
 	case "http":
 		ob.Type = "http"

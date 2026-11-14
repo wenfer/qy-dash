@@ -1,9 +1,11 @@
 import React from 'react';
-import { Settings, Plus, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Sun, Moon, Server, Bell } from 'lucide-react';
+import { Settings, Plus, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Sun, Moon, Server, Bell, Boxes } from 'lucide-react';
+import * as LucideIcons from 'lucide-react';
 import { APP_VERSION } from '../utils/version';
 import { Theme } from '../utils/theme';
+import { usePluginTabs } from '../plugins/registry';
 
-export type NavPage = 'servers' | 'subscriptions';
+export type NavPage = 'servers' | 'subscriptions' | string;
 
 interface HeaderProps {
   currentPage: NavPage;
@@ -12,6 +14,7 @@ interface HeaderProps {
   onOpenCloudflare: () => void;
   onOpenNotification?: () => void;
   onOpenPortCheck?: () => void;
+  onOpenPluginMarket?: () => void;
   viewMode: 'grid' | 'table';
   onToggleViewMode: (mode: 'grid' | 'table') => void;
   wsConnected: boolean;
@@ -28,6 +31,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenCloudflare,
   onOpenNotification,
   onOpenPortCheck,
+  onOpenPluginMarket,
   viewMode,
   onToggleViewMode,
   wsConnected,
@@ -36,6 +40,20 @@ export const Header: React.FC<HeaderProps> = ({
   theme,
   onToggleTheme,
 }) => {
+  const pluginTabs = usePluginTabs();
+
+  const renderTabIcon = (icon?: string | React.ComponentType<{ className?: string; size?: number }>) => {
+    if (!icon) return <Boxes size={13} />;
+    if (typeof icon === 'function') {
+      const IconComp = icon;
+      return <IconComp size={13} />;
+    }
+    const LucideIcon = (LucideIcons as any)[icon];
+    if (LucideIcon) {
+      return <LucideIcon size={13} />;
+    }
+    return <Boxes size={13} />;
+  };
   return (
     <header className="border-b border-slate-200 dark:border-slate-750 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs sticky top-0 z-40 transition-colors shadow-xs dark:shadow-[0_2px_12px_rgba(0,0,0,0.4)]">
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 min-h-14 py-2.5 flex flex-wrap items-center justify-between gap-3">
@@ -61,10 +79,10 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          <div className="h-5 w-[1px] bg-slate-200 dark:border-slate-800 hidden sm:block mx-1" />
+          <div className="h-5 w-[1px] bg-slate-200 dark:bg-slate-750 hidden sm:block mx-1" />
 
           {/* Navigation Tabs: 主机监控 & 订阅转换 */}
-          <nav className="flex items-center space-x-1 bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800">
+          <nav className="flex items-center space-x-1 bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-750">
             <button
               onClick={() => onNavigatePage('servers')}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer ${
@@ -87,6 +105,28 @@ export const Header: React.FC<HeaderProps> = ({
               <Share2 size={13} className={currentPage === 'subscriptions' ? 'text-sky-500 dark:text-sky-400' : ''} />
               <span>订阅转换</span>
             </button>
+
+            {/* Dynamic Plugin Navigation Tabs */}
+            {pluginTabs.map((tab) => {
+              const isActive = currentPage === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => onNavigatePage(tab.id)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                  }`}
+                  title={tab.title}
+                >
+                  <span className={isActive ? 'text-sky-500 dark:text-sky-400' : ''}>
+                    {renderTabIcon(tab.icon)}
+                  </span>
+                  <span>{tab.title}</span>
+                </button>
+              );
+            })}
           </nav>
         </div>
 
@@ -108,7 +148,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Grid / Table View Switcher (Only on Servers page) */}
           {currentPage === 'servers' && (
-            <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-0.5 rounded-md border border-slate-200 dark:border-slate-800">
+            <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-0.5 rounded-md border border-slate-200 dark:border-slate-750">
               <button
                 onClick={() => onToggleViewMode('grid')}
                 className={`p-1 rounded text-xs transition cursor-pointer ${
@@ -170,6 +210,18 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
+          {/* Plugin Marketplace & Center */}
+          {onOpenPluginMarket && (
+            <button
+              onClick={onOpenPluginMarket}
+              className="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
+              title="插件中心与扩展市场"
+            >
+              <Boxes size={13} className="text-sky-500 dark:text-sky-400" />
+              <span className="hidden sm:inline">插件市场</span>
+            </button>
+          )}
+
           {/* Add VPS Node (Only on Servers page) */}
           {currentPage === 'servers' && (
             <button
@@ -184,14 +236,14 @@ export const Header: React.FC<HeaderProps> = ({
           )}
 
           {/* User Profile & Logout */}
-          <div className="h-4 w-[1px] bg-slate-200 dark:bg-slate-800 mx-0.5 hidden sm:block" />
-          <div className="hidden md:flex items-center space-x-1.5 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 text-xs font-mono">
+          <div className="h-4 w-[1px] bg-slate-200 dark:bg-slate-750 mx-0.5 hidden sm:block" />
+          <div className="hidden md:flex items-center space-x-1.5 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-750 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 text-xs font-mono">
             <User size={12} className="text-slate-400 dark:text-slate-500" />
             <span>{username || 'admin'}</span>
           </div>
           <button
             onClick={onLogout}
-            className="p-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:border-rose-200 dark:hover:border-rose-800/60 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
+            className="p-1.5 rounded-md border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:border-rose-200 dark:hover:border-rose-800/60 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
             title="退出登录"
           >
             <LogOut size={14} />

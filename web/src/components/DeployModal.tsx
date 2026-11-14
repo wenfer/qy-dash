@@ -254,10 +254,10 @@ export const DeployModal: React.FC<DeployModalProps> = ({
       aria-labelledby="deploy-modal-title"
       {...backdropProps}
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full p-4 sm:p-6 flex flex-col max-h-[90vh] shadow-lg">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg max-w-2xl w-full p-4 sm:p-6 flex flex-col max-h-[90vh] shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)]">
         <div className="flex justify-between items-start gap-3 mb-4">
           <div className="min-w-0">
-            <h3 id="deploy-modal-title" className="text-lg font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+            <h3 id="deploy-modal-title" className="text-base font-semibold text-slate-900 dark:text-white flex items-center space-x-2">
               <Terminal size={18} className="text-sky-500 dark:text-sky-400 shrink-0" />
               <span>{item.node ? '重新安装代理核心' : '部署代理核心'} - [{item.server.name}]</span>
             </h3>

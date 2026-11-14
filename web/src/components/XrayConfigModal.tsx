@@ -133,14 +133,14 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80"
       {...backdropProps}
     >
-      <div className="w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-750 bg-slate-50/70 dark:bg-slate-950/60 flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3">
-            <Radio size={20} className="text-sky-500 dark:text-sky-400 shrink-0" />
+            <Radio size={18} className="text-sky-500 dark:text-sky-400 shrink-0" />
             <div>
               <div className="flex items-center space-x-2">
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white tracking-tight">
                   Xray 配置与连接管理
                 </h3>
                 <span className="text-xs px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
