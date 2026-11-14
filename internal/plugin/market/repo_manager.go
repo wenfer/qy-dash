@@ -337,25 +337,33 @@ func (m *RepositoryManager) TestRepository(ctx context.Context, rawURL string, c
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := client.Do(req)
-	if err != nil {
-		// Fallback to direct URL if mirror failed
+	// Fallback to direct URL if mirror failed or returned non-200
+	if err != nil || (effectiveURL != normURL && resp.StatusCode != http.StatusOK) {
+		if resp != nil {
+			_ = resp.Body.Close()
+		}
 		if effectiveURL != normURL {
 			reqDirect, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, normURL, nil)
 			if reqErr == nil {
 				reqDirect.Header.Set("Accept", "application/json")
-				if respDirect, errDirect := client.Do(reqDirect); errDirect == nil && respDirect.StatusCode == http.StatusOK {
+				if respDirect, errDirect := client.Do(reqDirect); errDirect == nil {
 					defer respDirect.Body.Close()
-					var cat MarketCatalog
-					if err := json.NewDecoder(respDirect.Body).Decode(&cat); err == nil {
-						if cat.Version > SupportedCatalogVersion {
-							return nil, normURL, fmt.Errorf("不支持的索引版本 %d (最高支持 %d)", cat.Version, SupportedCatalogVersion)
+					if respDirect.StatusCode == http.StatusOK {
+						var cat MarketCatalog
+						if err := json.NewDecoder(respDirect.Body).Decode(&cat); err == nil {
+							if cat.Version > SupportedCatalogVersion {
+								return nil, normURL, fmt.Errorf("不支持的索引版本 %d (最高支持 %d)", cat.Version, SupportedCatalogVersion)
+							}
+							return &cat, normURL, nil
 						}
-						return &cat, normURL, nil
 					}
 				}
 			}
 		}
-		return nil, normURL, fmt.Errorf("请求仓库地址失败: %w", err)
+		if err != nil {
+			return nil, normURL, fmt.Errorf("请求仓库地址失败: %w", err)
+		}
+		return nil, normURL, fmt.Errorf("仓库返回 HTTP %d (%s)", resp.StatusCode, resp.Status)
 	}
 	defer resp.Body.Close()
 

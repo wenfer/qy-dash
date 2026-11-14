@@ -66,7 +66,7 @@ func setupPluginTestServer(t *testing.T) (*Server, string, *store.PluginReposito
 
 	mirrorMgr := market.NewMirrorManager(market.MirrorConfig{
 		Prefix:  market.DefaultMirrorURL,
-		Enabled: true,
+		Enabled: false,
 	}, settingsRepo)
 	srv.mirrorManager = mirrorMgr
 

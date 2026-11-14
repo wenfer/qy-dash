@@ -71,7 +71,7 @@ func TestPluginMarketRepositories_APIs(t *testing.T) {
 	}
 	_ = json.Unmarshal(wTest.Body.Bytes(), &testResp)
 	if !testResp.Success || testResp.PluginCount != 1 {
-		t.Fatalf("Test endpoint returned unexpected: %+v", testResp)
+		t.Fatalf("Test endpoint returned unexpected: %+v, raw body: %s", testResp, wTest.Body.String())
 	}
 
 	// 3. POST /api/v1/plugins/market/repositories -> add new repo
