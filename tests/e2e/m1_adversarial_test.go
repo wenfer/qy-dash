@@ -246,8 +246,13 @@ func TestAdversarial_GracefulTerminationEscalation(t *testing.T) {
 		}
 		defer l.Close()
 
+		connected := make(chan struct{})
 		go func() {
-			c, _ := l.Accept()
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			close(connected)
 			if c != nil {
 				defer c.Close()
 				// Read frames until connection drops
@@ -276,7 +281,11 @@ func TestAdversarial_GracefulTerminationEscalation(t *testing.T) {
 		if err := supCoop.Start(context.Background()); err != nil {
 			t.Fatalf("coop Start failed: %v", err)
 		}
-		time.Sleep(50 * time.Millisecond)
+		select {
+		case <-connected:
+		case <-time.After(3 * time.Second):
+			t.Fatalf("coop process failed to connect in time")
+		}
 
 		start := time.Now()
 		if err := supCoop.Stop(2 * time.Second); err != nil {
@@ -308,8 +317,13 @@ func TestAdversarial_GracefulTerminationEscalation(t *testing.T) {
 		}
 		defer l.Close()
 
+		connected := make(chan struct{})
 		go func() {
-			c, _ := l.Accept()
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			close(connected)
 			if c != nil {
 				defer c.Close()
 				buf := make([]byte, 256)
@@ -340,7 +354,11 @@ func TestAdversarial_GracefulTerminationEscalation(t *testing.T) {
 		if err := supHung.Start(context.Background()); err != nil {
 			t.Fatalf("hung Start failed: %v", err)
 		}
-		time.Sleep(50 * time.Millisecond)
+		select {
+		case <-connected:
+		case <-time.After(3 * time.Second):
+			t.Fatalf("hung process failed to connect in time")
+		}
 
 		start := time.Now()
 		if err := supHung.Stop(gracePeriod); err != nil {
