@@ -787,6 +787,10 @@ func (s *Server) getActiveSubClientsForServer(serverID string) []xray.VLESSClien
 		}
 
 		for _, n := range nodes {
+			proto := strings.ToLower(string(n.Protocol))
+			if !strings.Contains(proto, "vless") {
+				continue
+			}
 			uuid := subscriber.DeriveSubClientUUID(out.ID, n.ID)
 			if !seen[uuid] {
 				seen[uuid] = true
@@ -887,32 +891,40 @@ func (s *Server) getActiveSingBoxUsersForServer(serverID string) (realityUsers [
 		tag := subscriber.SubClientUserTag(out.ID)
 
 		for _, n := range nodes {
-			uuid := subscriber.DeriveSubClientUUID(out.ID, n.ID)
-			if !seenUUID[uuid] {
-				seenUUID[uuid] = true
-				realityUsers = append(realityUsers, singbox.SingBoxUser{
-					Name: tag,
-					UUID: uuid,
-					Flow: "xtls-rprx-vision",
-				})
-			}
+			proto := strings.ToLower(string(n.Protocol))
+			isReality := strings.Contains(proto, "reality") || strings.Contains(proto, "vless")
+			isHy2 := strings.Contains(proto, "hysteria")
 
-			basePass := ""
-			if len(n.CredentialEncrypted) > 0 && s.crypto != nil {
-				basePass, _ = s.crypto.DecryptString(n.CredentialEncrypted)
-			}
-			if basePass == "" && n.ShareLink != "" {
-				if parsed, err := subscriber.ParseURI(n.ShareLink); err == nil && parsed.Params != nil {
-					basePass = parsed.Params["password"]
+			if isReality {
+				uuid := subscriber.DeriveSubClientUUID(out.ID, n.ID)
+				if !seenUUID[uuid] {
+					seenUUID[uuid] = true
+					realityUsers = append(realityUsers, singbox.SingBoxUser{
+						Name: tag,
+						UUID: uuid,
+						Flow: "xtls-rprx-vision",
+					})
 				}
 			}
-			pass := subscriber.DeriveSubClientPassword(out.ID, n.ID, basePass)
-			if !seenPass[pass] {
-				seenPass[pass] = true
-				hyUsers = append(hyUsers, singbox.SingBoxUser{
-					Name:     tag,
-					Password: pass,
-				})
+
+			if isHy2 {
+				basePass := ""
+				if len(n.CredentialEncrypted) > 0 && s.crypto != nil {
+					basePass, _ = s.crypto.DecryptString(n.CredentialEncrypted)
+				}
+				if basePass == "" && n.ShareLink != "" {
+					if parsed, err := subscriber.ParseURI(n.ShareLink); err == nil && parsed.Params != nil {
+						basePass = parsed.Params["password"]
+					}
+				}
+				pass := subscriber.DeriveSubClientPassword(out.ID, n.ID, basePass)
+				if !seenPass[pass] {
+					seenPass[pass] = true
+					hyUsers = append(hyUsers, singbox.SingBoxUser{
+						Name:     tag,
+						Password: pass,
+					})
+				}
 			}
 		}
 	}
@@ -942,8 +954,15 @@ func (s *Server) SyncProxyClientsForServer(ctx context.Context, serverID string)
 		return nil
 	}
 
-	core := nodes[0].Core
-	if core == model.ProxyCoreSingBox {
+	isSingBox := false
+	for _, n := range nodes {
+		if n.Core == model.ProxyCoreSingBox {
+			isSingBox = true
+			break
+		}
+	}
+
+	if isSingBox {
 		realityUsers, hyUsers := s.getActiveSingBoxUsersForServer(serverID)
 		var realityOpt *singbox.RealityInboundOptions
 		var hyOpt *singbox.Hysteria2InboundOptions
@@ -967,6 +986,11 @@ func (s *Server) SyncProxyClientsForServer(ctx context.Context, serverID string)
 				pwd := ""
 				if len(n.CredentialEncrypted) > 0 && s.crypto != nil {
 					pwd, _ = s.crypto.DecryptString(n.CredentialEncrypted)
+				}
+				if pwd == "" && n.ShareLink != "" {
+					if parsed, err := subscriber.ParseURI(n.ShareLink); err == nil && parsed.Params != nil {
+						pwd = parsed.Params["password"]
+					}
 				}
 				tlsName := n.ServerName
 				if tlsName == "" {
@@ -1001,7 +1025,7 @@ fi
 cp -f /tmp/qy_singbox_test/config.json /usr/local/etc/sing-box/config.json
 chmod 600 /usr/local/etc/sing-box/config.json
 rm -rf /tmp/qy_singbox_test
-systemctl reload sing-box 2>/dev/null || systemctl restart sing-box 2>/dev/null || rc-service sing-box restart 2>/dev/null || true
+systemctl reload sing-box 2>/dev/null || systemctl restart sing-box 2>/dev/null || rc-service sing-box restart 2>/dev/null || pkill -HUP -x sing-box 2>/dev/null || true
 `, newCfg)
 				_, _ = runner(applyScript)
 			}

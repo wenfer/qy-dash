@@ -145,22 +145,6 @@ func GenerateConfig(opts ConfigOptions) (string, error) {
 		return "", fmt.Errorf("至少需要启用一种入站协议")
 	}
 
-	statsUsers := []string{"admin"}
-	if r := opts.Reality; r != nil {
-		for _, u := range r.ExtraUsers {
-			if u.Name != "" {
-				statsUsers = append(statsUsers, u.Name)
-			}
-		}
-	}
-	if h := opts.Hysteria; h != nil {
-		for _, u := range h.ExtraUsers {
-			if u.Name != "" {
-				statsUsers = append(statsUsers, u.Name)
-			}
-		}
-	}
-
 	cfg := map[string]any{
 		"log":      map[string]any{"level": "warn", "timestamp": true},
 		"inbounds": inbounds,
@@ -170,14 +154,6 @@ func GenerateConfig(opts ConfigOptions) (string, error) {
 		},
 		"route": map[string]any{"final": "direct"},
 		"experimental": map[string]any{
-			"v2ray_api": map[string]any{
-				"listen": "127.0.0.1:10085",
-				"stats": map[string]any{
-					"enabled":  true,
-					"inbounds": []string{"vless-reality-in", "hysteria2-in"},
-					"users":    statsUsers,
-				},
-			},
 			"clash_api": map[string]any{
 				"external_controller": "127.0.0.1:9090",
 			},

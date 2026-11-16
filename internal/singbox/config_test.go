@@ -108,11 +108,10 @@ func TestGenerateMultiUserConfig(t *testing.T) {
 			} `json:"users"`
 		} `json:"inbounds"`
 		Experimental struct {
-			V2RayAPI struct {
-				Stats struct {
-					Users []string `json:"users"`
-				} `json:"stats"`
-			} `json:"v2ray_api"`
+			V2RayAPI any `json:"v2ray_api"`
+			ClashAPI struct {
+				ExternalController string `json:"external_controller"`
+			} `json:"clash_api"`
 		} `json:"experimental"`
 	}
 	if err := json.Unmarshal([]byte(cfg), &decoded); err != nil {
@@ -125,8 +124,10 @@ func TestGenerateMultiUserConfig(t *testing.T) {
 	if len(decoded.Inbounds[1].Users) != 2 {
 		t.Fatalf("Hysteria2 应有 2 个用户 (admin + 1 extra), 实际 %d", len(decoded.Inbounds[1].Users))
 	}
-	statsUsers := decoded.Experimental.V2RayAPI.Stats.Users
-	if len(statsUsers) < 3 {
-		t.Fatalf("v2ray_api stats.users 至少应包含 admin, sub_out-1, sub_out-2, 实际: %v", statsUsers)
+	if decoded.Experimental.V2RayAPI != nil {
+		t.Fatalf("官方发布版 sing-box 默认未启用 with_v2ray_api 构建标签，严禁生成 v2ray_api 配置导致启动失败")
+	}
+	if decoded.Experimental.ClashAPI.ExternalController != "127.0.0.1:9090" {
+		t.Fatalf("sing-box clash_api 监听地址错误: %s", decoded.Experimental.ClashAPI.ExternalController)
 	}
 }
