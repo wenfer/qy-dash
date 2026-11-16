@@ -50,7 +50,7 @@ interface ServerDrawerProps {
   onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'agent' | 'system') => void;
   onDeploy: (item: ServerWithStats) => void;
   onManageXrayConfig: (item: ServerWithStats) => void;
-  onToggleXray: (item: ServerWithStats, action: 'start' | 'stop') => void;
+  onToggleXray: (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => void;
   onUninstallXray: (item: ServerWithStats) => void;
   onUpgradeAgent: (item: ServerWithStats) => void;
   onEdit: (item: ServerWithStats) => void;
@@ -869,6 +869,16 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                           <span>启动服务</span>
                         </>
                       )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onToggleXray(item, 'restart')}
+                      className="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-400 border border-slate-200 dark:border-slate-700 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                      title="平滑重载或重启代理核心服务"
+                    >
+                      <RotateCw size={12} />
+                      <span>重启服务</span>
                     </button>
 
                     <button

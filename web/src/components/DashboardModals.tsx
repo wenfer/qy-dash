@@ -32,7 +32,7 @@ interface DashboardModalsProps {
   onServerUpdated?: (updatedServer: Server) => void;
   isAuthenticated: boolean | null;
   onLoginSuccess: (user: string) => void;
-  onToggleXray: (item: ServerWithStats, action: 'start' | 'stop') => void;
+  onToggleXray: (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => void;
   onUninstallXray: (item: ServerWithStats) => void;
   onUpgradeAgent: (item: ServerWithStats) => void;
   onDeleteServer: (item: ServerWithStats) => void;

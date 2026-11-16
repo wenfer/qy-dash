@@ -541,7 +541,7 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleToggleXray = async (item: ServerWithStats, action: 'start' | 'stop') => {
+  const handleToggleXray = async (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => {
     try {
       const res = await apiFetch(`/api/v1/servers/${item.server.id}/xray/action`, {
         method: 'POST',
