@@ -168,7 +168,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                 </span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                目标主机: <span className="font-mono">{serverItem.server.host}</span>
+                目标主机: <span className="font-mono">{serverItem.server.host || serverItem.server.detected_ipv4 || serverItem.server.detected_ipv6 || '待获取'}</span>
               </p>
             </div>
           </div>
@@ -185,7 +185,24 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
           {error && (
             <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs flex items-start space-x-2.5">
               <AlertTriangle size={15} className="mt-0.5 shrink-0 text-rose-500" />
-              <div className="flex-1 leading-relaxed">{error}</div>
+              <div className="flex-1 leading-relaxed">
+                <div>{error}</div>
+                <button
+                  type="button"
+                  onClick={handleRunTest}
+                  disabled={loading}
+                  className="mt-2.5 px-3 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-800 dark:text-slate-200 rounded-md text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                >
+                  <RefreshCw size={12} className={loading ? 'animate-spin text-sky-500' : ''} />
+                  <span>{loading ? '正在重新检测...' : '重试检测'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!serverItem.server.host && !serverItem.server.detected_ipv4 && !serverItem.server.detected_ipv6 && !result && !error && !loading && (
+            <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              当前主机尚未探测到公网 IP 地址。若机器刚注册启动，Agent 正在后台异步探测公网出口，请稍候点击下方按钮重新检测。
             </div>
           )}
 

@@ -396,8 +396,18 @@ export const runFullGFWDetection = async (
 
   // 2. Perform client browser probe for domestic reachability
   const primaryPort = serverRes.ports_checked?.[0] || item.node?.listen_port || 443;
-  const v4 = item.server.detected_ipv4?.trim() || (!item.server.host.includes(':') ? item.server.host.trim() : '');
-  const v6 = item.server.detected_ipv6?.trim() || (item.server.host.includes(':') ? item.server.host.trim() : '');
+  let v4 = item.server.detected_ipv4?.trim() || (!item.server.host.includes(':') ? item.server.host.trim() : '');
+  let v6 = item.server.detected_ipv6?.trim() || (item.server.host.includes(':') ? item.server.host.trim() : '');
+
+  // 若未获取到 detected_ipv4/v6，但 host 存在，回退到 host 作为直接探测目标
+  if (!v4 && !v6 && item.server.host?.trim()) {
+    const rawHost = item.server.host.trim();
+    if (rawHost.includes(':')) {
+      v6 = rawHost;
+    } else {
+      v4 = rawHost;
+    }
+  }
 
   const netType = item.server.network_type;
   const hasV4 = netType !== 'ipv6_only' && !!v4;
@@ -497,7 +507,11 @@ export const runFullGFWDetection = async (
   if (hasV6 && serverRes.v6_result) {
     summaries.push(`IPv6: ${serverRes.v6_result.status === 'blocked' ? '被墙阻断' : serverRes.v6_result.status === 'normal' ? '通畅' : '未连通'}`);
   }
-  serverRes.summary = summaries.join('；') || '检测完成';
+  if (summaries.length === 0 && (serverRes.v4_result || serverRes.v6_result)) {
+    const res = serverRes.v4_result || serverRes.v6_result;
+    if (res) summaries.push(`目标主机: ${res.status === 'blocked' ? '被墙阻断' : res.status === 'normal' ? '通畅' : '未连通'}`);
+  }
+  serverRes.summary = summaries.join('；') || '未检测到可用公网 IP 目标';
 
   return serverRes;
 };

@@ -131,13 +131,14 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({ isOpen, onClose,
     ++sequence.current;
     setResult(null); setReports({}); setError(''); setLoading(false);
     if (!isOpen) return;
-    setCustom(!serverItem);
-    const host = targets[0]?.host || '';
+    const hasTargets = targets.length > 0;
+    setCustom(!serverItem || !hasTargets);
+    const host = targets[0]?.host || serverItem?.server.host || '';
     const ports = serverItem
       ? [...new Set([`tcp:${serverItem.server.ssh_port || 22}`, ...nodePortTargets(serverItem).split(', ').filter(Boolean)])].join(', ')
       : 'tcp:80, tcp:443';
     setTargetHost(host); setPortsInput(ports); setCheckLocal(true);
-    if (serverItem) void run(host, ports, false, true, false);
+    if (serverItem && host) void run(host, ports, false, true, false);
     return () => { ++sequence.current; };
   }, [isOpen, serverItem?.server.id]);
 
@@ -155,9 +156,12 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({ isOpen, onClose,
           <button onClick={onClose} aria-label="关闭端口检查" className="p-1.5 shrink-0 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800"><X size={18} /></button>
         </div>
         <div className="p-4 overflow-y-auto min-h-0 space-y-4 text-xs">
-          {serverItem && <div className="flex flex-wrap gap-3">
-            <label><input type="radio" name="port-check-mode" checked={!custom} onChange={() => { invalidate(); setCustom(false); setTargetHost(targets[0]?.host || ''); }} /> 本 VPS</label>
+          {serverItem && <div className="flex flex-wrap gap-3 items-center">
+            <label className={targets.length === 0 ? 'opacity-50 cursor-not-allowed' : ''}>
+              <input type="radio" name="port-check-mode" disabled={targets.length === 0} checked={!custom} onChange={() => { invalidate(); setCustom(false); setTargetHost(targets[0]?.host || ''); }} /> 本 VPS
+            </label>
             <label><input type="radio" name="port-check-mode" checked={custom} onChange={() => { invalidate(); setCustom(true); }} /> 自定义主机</label>
+            {targets.length === 0 && <span className="text-2xs text-amber-600 dark:text-amber-400">当前主机暂未获取到公网 IP，可手动输入目标 IP 探测</span>}
           </div>}
           <div className="space-y-1.5">
             <label htmlFor="port-target-host" className="block font-medium">目标 IP / 域名</label>

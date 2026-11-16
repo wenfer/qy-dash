@@ -568,6 +568,7 @@ func (c *Client) runControlLoop(ctx context.Context) {
 
 		dialer := websocket.Dialer{
 			HandshakeTimeout: 5 * time.Second,
+			Proxy:            http.ProxyFromEnvironment,
 		}
 		header := http.Header{}
 		header.Set("User-Agent", "qy-agent/2.0")

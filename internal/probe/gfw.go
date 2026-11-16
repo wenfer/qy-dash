@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -96,6 +97,34 @@ func (c *GFWChecker) CheckServer(
 
 	v4 := srv.ResolvedIPv4()
 	v6 := srv.ResolvedIPv6()
+
+	// 若未解析出独立 IPv4/IPv6，但存在 host（如域名或未标定网络类型的主机），进行域名解析或回退探测
+	if v4 == "" && v6 == "" && strings.TrimSpace(srv.Host) != "" {
+		host := strings.TrimSpace(srv.Host)
+		if parsed := net.ParseIP(host); parsed != nil {
+			if parsed.To4() != nil {
+				v4 = parsed.String()
+			} else {
+				v6 = parsed.String()
+			}
+		} else {
+			lookupCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+			ips, err := net.DefaultResolver.LookupIP(lookupCtx, "ip", host)
+			cancel()
+			if err == nil {
+				for _, ip := range ips {
+					if v4 == "" && ip.To4() != nil {
+						v4 = ip.String()
+					} else if v6 == "" && ip.To4() == nil {
+						v6 = ip.String()
+					}
+				}
+			}
+			if v4 == "" && v6 == "" {
+				v4 = host
+			}
+		}
+	}
 
 	var wg sync.WaitGroup
 

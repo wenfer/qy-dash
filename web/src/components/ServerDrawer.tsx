@@ -186,13 +186,20 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
   const handleCheckGFW = async () => {
     if (!item) return;
+    const ips = getServerIPs(item.server);
+    const hasV4 = !!ips.ipv4;
+    const hasV6 = !!ips.ipv6;
+    const hasDomain = !hasV4 && !hasV6 && Boolean(ips.domain || item.server.host);
+
+    if (!hasV4 && !hasV6 && !hasDomain) {
+      setGfwFeedback('未检测到主机的有效公网 IP 或域名，无法执行 GFW 阻断探测');
+      return;
+    }
+
     setCheckingGFW(true);
     setGfwFeedback('正在进行双向探测 (海外连通性 + 本地直连握手)...');
     try {
       const res = await runFullGFWDetection(item);
-      const ips = getServerIPs(item.server);
-      const hasV4 = !!ips.ipv4;
-      const hasV6 = !!ips.ipv6;
 
       const parts: string[] = [];
       if (hasV4 && res.v4_result) {
@@ -210,6 +217,17 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
           ? 'IPv6 通畅'
           : 'IPv6 未连通';
         parts.push(v6Label);
+      }
+      if (hasDomain && (res.v4_result || res.v6_result)) {
+        const targetRes = res.v4_result || res.v6_result;
+        if (targetRes) {
+          const label = targetRes.status === 'blocked'
+            ? '目标主机已被墙阻断'
+            : targetRes.status === 'normal'
+            ? '目标主机直连通畅'
+            : '目标主机未连通';
+          parts.push(label);
+        }
       }
       setGfwFeedback(parts.join('；') || res.summary || '检测完成');
       onRefresh?.();
@@ -367,7 +385,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono truncate flex items-center gap-1.5">
-                <span>{s.host}</span>
+                <span>{s.host || '待分配/未探测到公网 IP'}</span>
                 <span>&bull;</span>
                 <span title={stats?.os || 'Linux'}>{formatOS(stats?.os)}{stats?.arch ? ` (${formatArch(stats.arch)})` : ''}</span>
                 <span>&bull;</span>
@@ -513,7 +531,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        if (useProtocolProbe) onProbeXray?.(item);
+                        if (useProtocolProbe && item.node?.is_running !== false) onProbeXray?.(item);
                         else onCheckPortConnectivity?.(item);
                       }}
                       className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-xs"
@@ -535,6 +553,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                             const ips = getServerIPs(item.server);
                             const hasV4 = !!ips.ipv4;
                             const hasV6 = !!ips.ipv6;
+                            const domain = !hasV4 && !hasV6 ? (ips.domain || item.server.host || '') : '';
+                            const statusV4 = item.server.gfw_status_v4;
+                            const statusV6 = item.server.gfw_status_v6;
+                            const domainStatus = statusV4 && statusV4 !== 'unknown' ? statusV4 : statusV6;
 
                             return (
                               <>
@@ -543,14 +565,14 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                                     className={`text-2xs px-1.5 py-0.5 rounded-xs border border-slate-200 dark:border-slate-700/60 bg-slate-100 dark:bg-slate-800/80 shrink-0 ${
                                       checkingGFW
                                         ? 'text-sky-600 dark:text-sky-400 font-medium'
-                                        : item.server.gfw_status_v4 === 'blocked'
+                                        : statusV4 === 'blocked'
                                         ? 'text-rose-600 dark:text-rose-400 font-medium'
-                                        : item.server.gfw_status_v4 === 'normal'
+                                        : statusV4 === 'normal'
                                         ? 'text-emerald-700 dark:text-emerald-400 font-normal'
                                         : 'text-slate-500 dark:text-slate-400'
                                     }`}
                                   >
-                                    v4: {checkingGFW ? '检测中...' : item.server.gfw_status_v4 === 'blocked' ? '被阻断' : item.server.gfw_status_v4 === 'normal' ? '通畅' : '未检测'}
+                                    v4: {checkingGFW ? '检测中...' : statusV4 === 'blocked' ? '被阻断' : statusV4 === 'normal' ? '通畅' : '未检测'}
                                   </span>
                                 )}
                                 {hasV6 && (
@@ -558,14 +580,34 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                                     className={`text-2xs px-1.5 py-0.5 rounded-xs border border-slate-200 dark:border-slate-700/60 bg-slate-100 dark:bg-slate-800/80 shrink-0 ${
                                       checkingGFW
                                         ? 'text-sky-600 dark:text-sky-400 font-medium'
-                                        : item.server.gfw_status_v6 === 'blocked'
+                                        : statusV6 === 'blocked'
                                         ? 'text-rose-600 dark:text-rose-400 font-medium'
-                                        : item.server.gfw_status_v6 === 'normal'
+                                        : statusV6 === 'normal'
                                         ? 'text-emerald-700 dark:text-emerald-400 font-normal'
                                         : 'text-slate-500 dark:text-slate-400'
                                     }`}
                                   >
-                                    v6: {checkingGFW ? '检测中...' : item.server.gfw_status_v6 === 'blocked' ? '被阻断' : item.server.gfw_status_v6 === 'normal' ? '通畅' : '未检测'}
+                                    v6: {checkingGFW ? '检测中...' : statusV6 === 'blocked' ? '被阻断' : statusV6 === 'normal' ? '通畅' : '未检测'}
+                                  </span>
+                                )}
+                                {!hasV4 && !hasV6 && domain && (
+                                  <span
+                                    className={`text-2xs px-1.5 py-0.5 rounded-xs border border-slate-200 dark:border-slate-700/60 bg-slate-100 dark:bg-slate-800/80 shrink-0 ${
+                                      checkingGFW
+                                        ? 'text-sky-600 dark:text-sky-400 font-medium'
+                                        : domainStatus === 'blocked'
+                                        ? 'text-rose-600 dark:text-rose-400 font-medium'
+                                        : domainStatus === 'normal'
+                                        ? 'text-emerald-700 dark:text-emerald-400 font-normal'
+                                        : 'text-slate-500 dark:text-slate-400'
+                                    }`}
+                                  >
+                                    目标: {checkingGFW ? '检测中...' : domainStatus === 'blocked' ? '被阻断' : domainStatus === 'normal' ? '通畅' : '未检测'}
+                                  </span>
+                                )}
+                                {!hasV4 && !hasV6 && !domain && (
+                                  <span className="text-2xs px-1.5 py-0.5 rounded-xs border border-slate-200 dark:border-slate-700/60 bg-slate-100 dark:bg-slate-800/80 text-slate-400 shrink-0">
+                                    未配置目标 IP
                                   </span>
                                 )}
                               </>

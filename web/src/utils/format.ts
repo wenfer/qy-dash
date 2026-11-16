@@ -260,8 +260,10 @@ export function formatRelativeTime(dateInput?: string | Date | null): string {
   const now = Date.now();
   const diffSec = Math.floor((now - date.getTime()) / 1000);
 
-  if (diffSec < 5 && diffSec >= -5) return '刚刚';
-  if (diffSec < 0) return '刚刚'; // 本地时钟略微超前
+  // 包容心跳调度采样间隔 (Agent 默认 3~6s)、网络传输往返延迟以及客户端与服务端 5~10 秒内的时钟误差，
+  // 避免在 5 秒、6 秒与刚刚之间反复横跳抖动。
+  if (diffSec < 15 && diffSec >= -15) return '刚刚';
+  if (diffSec < 0) return '刚刚'; // 本地时钟超前于服务端时钟
   if (diffSec < 60) return `${diffSec} 秒前`;
   const diffMin = Math.floor(diffSec / 60);
   if (diffMin < 60) return `${diffMin} 分钟前`;
