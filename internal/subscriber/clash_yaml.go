@@ -209,7 +209,16 @@ func writeClashProxy(w *yamlWriter, p clashProxy) {
 		w.kvBool(4, "tls", true)
 	}
 	if p.Servername != "" {
-		w.kvString(4, "servername", p.Servername)
+		// Hysteria2 / TUIC 在 Clash.Meta(Mihomo) 里的 TLS SNI 字段名是 sni，
+		// 而 VLESS/VMess/Trojan 用的是 servername。写错字段会让内核按空 SNI
+		// 握手：自签证书 + skip-cert-verify 时可能侥幸可用，一旦要求 SNI 匹配
+		// 就整类节点全部失败，且客户端无任何报错提示。
+		sniKey := "servername"
+		switch p.Type {
+		case "hysteria2", "hysteria", "tuic":
+			sniKey = "sni"
+		}
+		w.kvString(4, sniKey, p.Servername)
 	}
 	if p.Flow != "" {
 		w.kvString(4, "flow", p.Flow)

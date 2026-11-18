@@ -143,28 +143,42 @@ func expandSingboxGroups(specs []ProxyGroupSpec, nodeOutbounds []sbOutbound) ([]
 		// 若策略组指定了 DialerProxy，自动为其成员建立带有 detour 的链式 outbound
 		if strings.TrimSpace(s.DialerProxy) != "" {
 			entryName := strings.TrimSpace(s.DialerProxy)
-			var chainedMembers []string
-			for _, m := range members {
-				if m == entryName || m == "reject" || m == sbDirectTag {
-					chainedMembers = append(chainedMembers, m)
-					continue
-				}
-				if node, isNode := nodeMap[m]; isNode {
-					chainedTag := fmt.Sprintf("%s ➔ %s", entryName, m)
-					if _, exists := nodeMap[chainedTag]; !exists {
-						chained := node
-						chained.Tag = chainedTag
-						chained.Detour = entryName
-						extraNodes = append(extraNodes, chained)
-						nodeMap[chainedTag] = chained
-					}
-					chainedMembers = append(chainedMembers, chainedTag)
+			if entryName == s.Name {
+				warnings = append(warnings, fmt.Sprintf(
+					"策略组「%s」的前置代理不能指向自身，已跳过链式代理注入", s.Name))
+			} else {
+				_, isNode := nodeMap[entryName]
+				_, isGroup := defined[entryName]
+				_, isBuiltin := singboxBuiltinTags[entryName]
+				if !isNode && !isGroup && !isBuiltin {
+					warnings = append(warnings, fmt.Sprintf(
+						"策略组「%s」指定的前置代理「%s」既不是已知节点也不是已知策略组，无法建立链式代理，已跳过链式注入",
+						s.Name, entryName))
 				} else {
-					chainedMembers = append(chainedMembers, m)
+					var chainedMembers []string
+					for _, m := range members {
+						if m == entryName || m == "reject" || m == sbDirectTag {
+							chainedMembers = append(chainedMembers, m)
+							continue
+						}
+						if node, isNode := nodeMap[m]; isNode {
+							chainedTag := fmt.Sprintf("%s ➔ %s", entryName, m)
+							if _, exists := nodeMap[chainedTag]; !exists {
+								chained := node
+								chained.Tag = chainedTag
+								chained.Detour = entryName
+								extraNodes = append(extraNodes, chained)
+								nodeMap[chainedTag] = chained
+							}
+							chainedMembers = append(chainedMembers, chainedTag)
+						} else {
+							chainedMembers = append(chainedMembers, m)
+						}
+					}
+					if len(chainedMembers) > 0 {
+						members = chainedMembers
+					}
 				}
-			}
-			if len(chainedMembers) > 0 {
-				members = chainedMembers
 			}
 		}
 
@@ -580,6 +594,11 @@ func renderSingboxWithProfile(nodes []model.ProxyNode, profile *RenderProfile) (
 		groupOutbounds = append(groupOutbounds, sbOutbound{Type: "block", Tag: "reject"})
 	}
 
+	// 调和节点 detour：清理悬空或自引用的 detour 目标，防止 sing-box 内核校验报错
+	var detourWarnings []string
+	nodeOutbounds, detourWarnings = reconcileDetours(nodeOutbounds, groupOutbounds)
+	warnings = append(warnings, detourWarnings...)
+
 	route := sbRoute{Final: final}
 	if len(routeRules) > 0 {
 		route.Rules = routeRules
@@ -641,3 +660,43 @@ func toAnySlice[T any](in []T) []any {
 	}
 	return out
 }
+
+// reconcileDetours 校验并调和所有 outbound 的 detour。
+// 若 outbound 指定的 detour 在最终配置中不存在（既非节点 outbound 也非策略组 outbound 或内置 tag），
+// 或指向自身成环，则自动移除该 outbound 的 detour 并追加警告，
+// 彻底杜绝 sing-box 启动报 "outbound [...] not found" 导致整份订阅失效。
+func reconcileDetours(nodeOutbounds []sbOutbound, groupOutbounds []sbOutbound) ([]sbOutbound, []string) {
+	validTags := make(map[string]struct{}, len(nodeOutbounds)+len(groupOutbounds)+len(singboxBuiltinTags))
+	for k := range singboxBuiltinTags {
+		validTags[k] = struct{}{}
+	}
+	for _, ob := range nodeOutbounds {
+		validTags[ob.Tag] = struct{}{}
+	}
+	for _, g := range groupOutbounds {
+		validTags[g.Tag] = struct{}{}
+	}
+
+	var warnings []string
+	for i := range nodeOutbounds {
+		dt := strings.TrimSpace(nodeOutbounds[i].Detour)
+		if dt == "" {
+			continue
+		}
+		if dt == nodeOutbounds[i].Tag {
+			warnings = append(warnings, fmt.Sprintf(
+				"节点「%s」的 detour 指向自身，已自动清除", nodeOutbounds[i].Tag))
+			nodeOutbounds[i].Detour = ""
+			continue
+		}
+		if _, ok := validTags[dt]; !ok {
+			warnings = append(warnings, fmt.Sprintf(
+				"节点「%s」引用的前置代理 (detour)「%s」不存在，已自动移除避免内核报错",
+				nodeOutbounds[i].Tag, dt))
+			nodeOutbounds[i].Detour = ""
+			continue
+		}
+	}
+	return nodeOutbounds, warnings
+}
+

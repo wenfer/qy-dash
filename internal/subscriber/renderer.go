@@ -502,6 +502,11 @@ func renderClash(nodes []model.ProxyNode, meta bool, profile RenderProfile) (*Re
 	groups, reconcileWarnings := reconcileGroups(groups, profile.Rules)
 	warnings = append(warnings, reconcileWarnings...)
 
+	// 调和节点 dialer-proxy：清理悬空或自引用的 dialer-proxy 目标，防止 Mihomo 内核校验报错
+	var dialerWarnings []string
+	proxies, dialerWarnings = reconcileDialerProxies(proxies, groups)
+	warnings = append(warnings, dialerWarnings...)
+
 	// 规则可能指向被整组删掉的组，改指到第一个存活的组。
 	// 顺序：先调和组，再修规则——规则要知道最终还剩哪些组。
 	fallbackGroup := ""
@@ -595,6 +600,21 @@ func applyDialerProxies(proxies []clashProxy, groups []clashGroup, specs []Proxy
 		// 场景 A: 现代 dialer-proxy 策略组（组内指定了 dialer_proxy: "前置代理名"）
 		if hasSpec && strings.TrimSpace(spec.DialerProxy) != "" && g.Type != "relay" {
 			entryName := strings.TrimSpace(spec.DialerProxy)
+			if entryName == g.Name {
+				warnings = append(warnings, fmt.Sprintf(
+					"策略组「%s」的前置代理不能指向自身，已跳过链式代理注入", g.Name))
+				newGroups = append(newGroups, g)
+				continue
+			}
+			_, hasProxy := proxyMap[entryName]
+			_, hasGroup := groupMap[entryName]
+			if !hasProxy && !hasGroup {
+				warnings = append(warnings, fmt.Sprintf(
+					"策略组「%s」指定的前置代理「%s」既不是已知节点也不是已知策略组，无法建立链式代理，已跳过链式代理注入",
+					g.Name, entryName))
+				newGroups = append(newGroups, g)
+				continue
+			}
 			var chainedProxies []string
 			for _, targetName := range g.Proxies {
 				if targetName == entryName || targetName == "DIRECT" || targetName == "REJECT" {
@@ -736,6 +756,42 @@ func applyDialerProxies(proxies []clashProxy, groups []clashGroup, specs []Proxy
 	}
 
 	return proxies, newGroups, warnings
+}
+
+// reconcileDialerProxies 校验并调和所有节点的 dialer-proxy。
+// 若节点指定的 dialer-proxy 在最终配置中不存在（既非 proxy 也非策略组），
+// 或指向自身成环，则自动移除该节点的 dialer-proxy 并追加警告，
+// 彻底杜绝 Mihomo 启动报 "proxy [...] dialer-proxy [...] not found" 导致整份订阅失效。
+func reconcileDialerProxies(proxies []clashProxy, groups []clashGroup) ([]clashProxy, []string) {
+	validTargets := make(map[string]struct{}, len(proxies)+len(groups))
+	for _, p := range proxies {
+		validTargets[p.Name] = struct{}{}
+	}
+	for _, g := range groups {
+		validTargets[g.Name] = struct{}{}
+	}
+
+	var warnings []string
+	for i := range proxies {
+		dp := strings.TrimSpace(proxies[i].DialerProxy)
+		if dp == "" {
+			continue
+		}
+		if dp == proxies[i].Name {
+			warnings = append(warnings, fmt.Sprintf(
+				"节点「%s」的 dialer-proxy 指向自身，已自动清除", proxies[i].Name))
+			proxies[i].DialerProxy = ""
+			continue
+		}
+		if _, ok := validTargets[dp]; !ok {
+			warnings = append(warnings, fmt.Sprintf(
+				"节点「%s」引用的前置代理「%s」不存在，已自动移除 dialer-proxy 避免内核报错",
+				proxies[i].Name, dp))
+			proxies[i].DialerProxy = ""
+			continue
+		}
+	}
+	return proxies, warnings
 }
 
 // nodeToClashProxy 将 ProxyNode 映射为 Clash proxy 项。

@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -694,13 +695,13 @@ func (s *Server) handleProxyTrafficDelta(serverID string, deltaBytes uint64) {
 }
 
 // Plugin subsystem setters for custom initialization and test harnesses
-func (s *Server) SetPluginRepo(repo *store.PluginRepository) { s.pluginRepo = repo }
-func (s *Server) SetPluginEngine(engine *plugin.PluginEngine) { s.pluginEngine = engine }
-func (s *Server) SetPluginMarket(m *market.CatalogClient) { s.pluginMarket = m }
+func (s *Server) SetPluginRepo(repo *store.PluginRepository)       { s.pluginRepo = repo }
+func (s *Server) SetPluginEngine(engine *plugin.PluginEngine)      { s.pluginEngine = engine }
+func (s *Server) SetPluginMarket(m *market.CatalogClient)          { s.pluginMarket = m }
 func (s *Server) SetPluginRepoManager(m *market.RepositoryManager) { s.pluginRepoManager = m }
-func (s *Server) PluginRepoManager() *market.RepositoryManager    { return s.pluginRepoManager }
-func (s *Server) SetMirrorManager(m *market.MirrorManager) { s.mirrorManager = m }
-func (s *Server) SetPluginInstaller(i *installer.PluginInstaller) { s.pluginInstaller = i }
+func (s *Server) PluginRepoManager() *market.RepositoryManager     { return s.pluginRepoManager }
+func (s *Server) SetMirrorManager(m *market.MirrorManager)         { s.mirrorManager = m }
+func (s *Server) SetPluginInstaller(i *installer.PluginInstaller)  { s.pluginInstaller = i }
 
 // getActiveSubClientsForServer 获取分配给指定服务器节点的所有有效输出订阅专属 VLESS clients
 func (s *Server) getActiveSubClientsForServer(serverID string) []xray.VLESSClient {
@@ -908,14 +909,10 @@ func (s *Server) getActiveSingBoxUsersForServer(serverID string) (realityUsers [
 			}
 
 			if isHy2 {
-				basePass := ""
-				if len(n.CredentialEncrypted) > 0 && s.crypto != nil {
-					basePass, _ = s.crypto.DecryptString(n.CredentialEncrypted)
-				}
-				if basePass == "" && n.ShareLink != "" {
-					if parsed, err := subscriber.ParseURI(n.ShareLink); err == nil && parsed.Params != nil {
-						basePass = parsed.Params["password"]
-					}
+				basePass, err := s.hysteriaBaseSecret(n)
+				if err != nil {
+					log.Printf("[代理同步] %v，跳过该订阅用户的派生", err)
+					continue
 				}
 				pass := subscriber.DeriveSubClientPassword(out.ID, n.ID, basePass)
 				if !seenPass[pass] {
@@ -930,6 +927,232 @@ func (s *Server) getActiveSingBoxUsersForServer(serverID string) (realityUsers [
 	}
 
 	return realityUsers, hyUsers
+}
+
+// hysteriaBaseSecret 返回 Hysteria2 的 base secret，供核心侧派生订阅专有密码。
+// 关键：必须与订阅渲染侧 specializeBuiltinNodesForOutput 使用**同一个来源**
+// （即 ShareLink 中解析出的 password）。若核心侧用 CredentialEncrypted 而订阅侧用
+// ShareLink，一旦数据库密文与分享链接分叉，所有订阅客户端的派生密码都会认证失败。
+func (s *Server) hysteriaBaseSecret(n *model.XrayNode) (string, error) {
+	if n.ShareLink != "" {
+		if parsed, err := subscriber.ParseURI(n.ShareLink); err == nil && parsed.Params != nil {
+			if pwd := strings.TrimSpace(parsed.Params["password"]); pwd != "" {
+				return pwd, nil
+			}
+		}
+	}
+	if len(n.CredentialEncrypted) > 0 && s.crypto != nil {
+		pwd, err := s.crypto.DecryptString(n.CredentialEncrypted)
+		if err != nil {
+			return "", fmt.Errorf("节点 %q Hysteria2 密码解密失败: %w", nodeLabel(n), err)
+		}
+		if strings.TrimSpace(pwd) != "" {
+			return strings.TrimSpace(pwd), nil
+		}
+	}
+	return "", fmt.Errorf("节点 %q Hysteria2 base secret 为空（分享链接与数据库均无可用密码）", nodeLabel(n))
+}
+
+// nodeLabel 为日志提供稳定可读的节点标识（XrayNode 没有 Name 字段）。
+func nodeLabel(n *model.XrayNode) string {
+	if n == nil {
+		return "<nil>"
+	}
+	label := string(n.Protocol)
+	if n.ListenPort > 0 {
+		label += fmt.Sprintf(":%d", n.ListenPort)
+	}
+	if n.ID != "" {
+		label += " (" + n.ID + ")"
+	}
+	return label
+}
+
+// syncNodeSecret 解密节点凭据。历史上这里用 `privKey, _ = DecryptString(...)` 吞掉错误，
+// 解密失败时静默写入空私钥/空密码，轻则配置生成失败被丢弃、重则以错误凭据覆盖线上配置，
+// 客户端表现为「节点全部连不上」而服务端毫无日志。现在任何解密失败都硬失败并上报。
+func (s *Server) syncNodeSecret(label string, encrypted []byte, shareLink, shareParam string) (string, error) {
+	if len(encrypted) > 0 && s.crypto != nil {
+		v, err := s.crypto.DecryptString(encrypted)
+		if err != nil {
+			return "", fmt.Errorf("%s 解密失败: %w", label, err)
+		}
+		if strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v), nil
+		}
+	}
+	// 老数据可能只有分享链接里保存了明文凭据（4d0b546 之后的兜底逻辑）。
+	if shareLink != "" && shareParam != "" {
+		if parsed, err := subscriber.ParseURI(shareLink); err == nil && parsed.Params != nil {
+			if v := strings.TrimSpace(parsed.Params[shareParam]); v != "" {
+				return v, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("%s 为空且分享链接无可用兜底", label)
+}
+
+// validateRealityIdentity 校验服务端即将写入的 Reality 私钥与订阅分发的公钥是同一对，
+// 且 short-id / SNI 与分享链接一致。REALITY 在 TLS 握手阶段就完成认证，
+// 任何一处不一致都会让客户端收到 "REALITY: processed invalid connection"，
+// 与用户 UUID 无关——因此必须在覆盖线上配置之前拦截。
+func validateRealityIdentity(n *model.XrayNode, privKey string, params map[string]string) error {
+	recorded := strings.TrimSpace(n.PublicKey)
+	pbk := strings.TrimSpace(params["pbk"])
+	// 老数据可能没有记录公钥（只有私钥），无法做密钥对交叉校验；此时跳过该检查，
+	// 但 short-id / SNI 仍照常校验，避免把「完全无校验」当成兼容策略。
+	if recorded != "" || pbk != "" {
+		derived, err := xray.DerivePublicKeyFromPrivate(privKey)
+		if err != nil {
+			return fmt.Errorf("节点 %q Reality 私钥无效: %w", nodeLabel(n), err)
+		}
+		if recorded != "" && !strings.EqualFold(recorded, derived) {
+			return fmt.Errorf("节点 %q Reality 私钥与记录公钥不匹配（私钥推导=%s，记录=%s），拒绝覆盖线上配置",
+				nodeLabel(n), derived, recorded)
+		}
+		if pbk != "" && !strings.EqualFold(pbk, derived) {
+			return fmt.Errorf("节点 %q Reality 私钥与订阅公钥不匹配（私钥推导=%s，订阅=%s），拒绝覆盖线上配置",
+				nodeLabel(n), derived, pbk)
+		}
+	}
+	if sid := strings.TrimSpace(params["sid"]); sid != "" && strings.TrimSpace(n.ShortID) != "" &&
+		!strings.EqualFold(sid, strings.TrimSpace(n.ShortID)) {
+		return fmt.Errorf("节点 %q Reality short-id 不一致（线上=%s，订阅=%s），拒绝覆盖线上配置",
+			nodeLabel(n), n.ShortID, sid)
+	}
+	if sni := strings.TrimSpace(params["sni"]); sni != "" && strings.TrimSpace(n.ServerName) != "" &&
+		!strings.EqualFold(sni, strings.TrimSpace(n.ServerName)) {
+		return fmt.Errorf("节点 %q Reality SNI 不一致（线上=%s，订阅=%s），拒绝覆盖线上配置",
+			nodeLabel(n), n.ServerName, sni)
+	}
+	return nil
+}
+
+func (s *Server) syncSingBoxNodes(ctx context.Context, serverID string, nodes []*model.XrayNode, runner func(string) (string, error)) error {
+	realityUsers, hyUsers := s.getActiveSingBoxUsersForServer(serverID)
+	var realities []singbox.RealityInboundOptions
+	var hysterias []singbox.Hysteria2InboundOptions
+
+	for _, n := range nodes {
+		proto := strings.ToLower(string(n.Protocol))
+		switch {
+		case n.Protocol == model.ProtocolVLESSReality || strings.Contains(proto, "reality"):
+			privKey, err := s.syncNodeSecret("Reality 私钥", n.PrivateKeyEncrypted, "", "")
+			if err != nil {
+				return fmt.Errorf("节点 %s: %w", nodeLabel(n), err)
+			}
+			params := map[string]string{}
+			if n.ShareLink != "" {
+				if parsed, err := subscriber.ParseURI(n.ShareLink); err == nil && parsed.Params != nil {
+					params = parsed.Params
+				}
+			}
+			if err := validateRealityIdentity(n, privKey, params); err != nil {
+				return err
+			}
+			realities = append(realities, singbox.RealityInboundOptions{
+				Port:       n.ListenPort,
+				UUID:       n.UUID,
+				Flow:       "xtls-rprx-vision",
+				ServerName: n.ServerName,
+				PrivateKey: privKey,
+				ShortID:    n.ShortID,
+				ExtraUsers: realityUsers,
+			})
+		case n.Protocol == model.ProtocolHysteria2 || strings.Contains(proto, "hysteria"):
+			pwd, err := s.hysteriaBaseSecret(n)
+			if err != nil {
+				return fmt.Errorf("节点 %s: %w", nodeLabel(n), err)
+			}
+			tlsName := n.ServerName
+			if tlsName == "" {
+				tlsName = n.Domain
+			}
+			hysterias = append(hysterias, singbox.Hysteria2InboundOptions{
+				Port:            n.ListenPort,
+				Password:        pwd,
+				ServerName:      tlsName,
+				CertificatePath: "/usr/local/etc/sing-box/tls.crt",
+				KeyPath:         "/usr/local/etc/sing-box/tls.key",
+				ExtraUsers:      hyUsers,
+			})
+		}
+	}
+
+	if len(realities) == 0 && len(hysterias) == 0 {
+		return nil
+	}
+	newCfg, err := singbox.GenerateConfig(singbox.ConfigOptions{
+		Realities: realities,
+		Hysterias: hysterias,
+	})
+	if err != nil {
+		return fmt.Errorf("生成 sing-box 配置失败: %w", err)
+	}
+
+	applyScript := fmt.Sprintf(`
+set -e
+TMPDIR=/tmp/qy_singbox_test
+mkdir -p "$TMPDIR"
+cat << 'EOF' > "$TMPDIR/config.json"
+%s
+EOF
+if [ -x /usr/local/bin/sing-box ]; then
+    if ! CHECK_OUT=$(/usr/local/bin/sing-box check -c "$TMPDIR/config.json" 2>&1); then
+        echo "QY_CHECK_FAILED: $CHECK_OUT" >&2
+        rm -rf "$TMPDIR"
+        exit 1
+    fi
+fi
+if cmp -s "$TMPDIR/config.json" /usr/local/etc/sing-box/config.json 2>/dev/null; then
+    echo "QY_CONFIG_UNCHANGED"
+    rm -rf "$TMPDIR"
+    exit 0
+fi
+cp -f "$TMPDIR/config.json" /usr/local/etc/sing-box/config.json
+chmod 600 /usr/local/etc/sing-box/config.json
+rm -rf "$TMPDIR"
+systemctl reload sing-box 2>/dev/null || systemctl restart sing-box 2>/dev/null || rc-service sing-box restart 2>/dev/null || pkill -HUP -x sing-box 2>/dev/null || true
+`, newCfg)
+	out, err := runner(applyScript)
+	if err != nil {
+		return fmt.Errorf("下发 sing-box 配置失败: %w（输出: %s）", err, out)
+	}
+	if strings.Contains(out, "QY_CHECK_FAILED") {
+		return fmt.Errorf("sing-box check 未通过: %s", out)
+	}
+	if !strings.Contains(out, "QY_CONFIG_UNCHANGED") {
+		log.Printf("[代理同步] 服务器 %s 的 sing-box 配置已更新并重载", serverID)
+	}
+	return nil
+}
+
+func (s *Server) syncXrayNodes(ctx context.Context, srv *model.Server, rawCred string, nodes []*model.XrayNode, runner func(string) (string, error)) error {
+	extraClients := s.getActiveSubClientsForServer(srv.ID)
+	var errs []error
+	for _, n := range nodes {
+		if n.Protocol != model.ProtocolVLESSReality && n.Protocol != model.ProtocolVLESS {
+			continue
+		}
+		privKey := ""
+		if len(n.PrivateKeyEncrypted) > 0 && s.crypto != nil {
+			var err error
+			privKey, err = s.crypto.DecryptString(n.PrivateKeyEncrypted)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("节点 %s Reality 私钥解密失败: %w", nodeLabel(n), err))
+				continue
+			}
+		}
+		newCfg, err := xray.GenerateRealityConfigWithClients(n.ListenPort, n.UUID, n.ServerName, privKey, n.ShortID, extraClients)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("节点 %s 生成 Xray 配置失败: %w", nodeLabel(n), err))
+			continue
+		}
+		if _, err := xray.UpdateServerXrayConfig(ctx, srv, rawCred, newCfg, true, runner); err != nil {
+			errs = append(errs, fmt.Errorf("节点 %s 下发 Xray 配置失败: %w", nodeLabel(n), err))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // SyncProxyClientsForServer 动态同步指定服务器上代理核心（Xray/Sing-box）的各订阅输出专属客户端凭据，并平滑热重载
@@ -954,99 +1177,29 @@ func (s *Server) SyncProxyClientsForServer(ctx context.Context, serverID string)
 		return nil
 	}
 
-	isSingBox := false
+	// 按节点实际 Core 分流。历史上只要服务器上有任意一个 sing-box 节点，
+	// 整台服务器的所有节点（含 Xray）都被塞进 sing-box 配置，混合核心部署会互相覆盖。
+	var singBoxNodes, xrayNodes []*model.XrayNode
 	for _, n := range nodes {
 		if n.Core == model.ProxyCoreSingBox {
-			isSingBox = true
-			break
+			singBoxNodes = append(singBoxNodes, n)
+		} else {
+			xrayNodes = append(xrayNodes, n)
 		}
 	}
 
-	if isSingBox {
-		realityUsers, hyUsers := s.getActiveSingBoxUsersForServer(serverID)
-		var realityOpt *singbox.RealityInboundOptions
-		var hyOpt *singbox.Hysteria2InboundOptions
-
-		for _, n := range nodes {
-			if n.Protocol == model.ProtocolVLESSReality || strings.Contains(strings.ToLower(string(n.Protocol)), "reality") {
-				privKey := ""
-				if len(n.PrivateKeyEncrypted) > 0 && s.crypto != nil {
-					privKey, _ = s.crypto.DecryptString(n.PrivateKeyEncrypted)
-				}
-				realityOpt = &singbox.RealityInboundOptions{
-					Port:       n.ListenPort,
-					UUID:       n.UUID,
-					Flow:       "xtls-rprx-vision",
-					ServerName: n.ServerName,
-					PrivateKey: privKey,
-					ShortID:    n.ShortID,
-					ExtraUsers: realityUsers,
-				}
-			} else if n.Protocol == model.ProtocolHysteria2 || strings.Contains(strings.ToLower(string(n.Protocol)), "hysteria") {
-				pwd := ""
-				if len(n.CredentialEncrypted) > 0 && s.crypto != nil {
-					pwd, _ = s.crypto.DecryptString(n.CredentialEncrypted)
-				}
-				if pwd == "" && n.ShareLink != "" {
-					if parsed, err := subscriber.ParseURI(n.ShareLink); err == nil && parsed.Params != nil {
-						pwd = parsed.Params["password"]
-					}
-				}
-				tlsName := n.ServerName
-				if tlsName == "" {
-					tlsName = n.Domain
-				}
-				hyOpt = &singbox.Hysteria2InboundOptions{
-					Port:            n.ListenPort,
-					Password:        pwd,
-					ServerName:      tlsName,
-					CertificatePath: "/usr/local/etc/sing-box/tls.crt",
-					KeyPath:         "/usr/local/etc/sing-box/tls.key",
-					ExtraUsers:      hyUsers,
-				}
-			}
-		}
-
-		if realityOpt != nil || hyOpt != nil {
-			newCfg, err := singbox.GenerateConfig(singbox.ConfigOptions{
-				Reality:  realityOpt,
-				Hysteria: hyOpt,
-			})
-			if err == nil {
-				applyScript := fmt.Sprintf(`
-set -e
-mkdir -p /tmp/qy_singbox_test
-cat << 'EOF' > /tmp/qy_singbox_test/config.json
-%s
-EOF
-if [ -x /usr/local/bin/sing-box ]; then
-    /usr/local/bin/sing-box check -c /tmp/qy_singbox_test/config.json >/dev/null 2>&1 || exit 1
-fi
-cp -f /tmp/qy_singbox_test/config.json /usr/local/etc/sing-box/config.json
-chmod 600 /usr/local/etc/sing-box/config.json
-rm -rf /tmp/qy_singbox_test
-systemctl reload sing-box 2>/dev/null || systemctl restart sing-box 2>/dev/null || rc-service sing-box restart 2>/dev/null || pkill -HUP -x sing-box 2>/dev/null || true
-`, newCfg)
-				_, _ = runner(applyScript)
-			}
-		}
-	} else {
-		extraClients := s.getActiveSubClientsForServer(serverID)
-		for _, n := range nodes {
-			if n.Protocol == model.ProtocolVLESSReality || n.Protocol == model.ProtocolVLESS {
-				privKey := ""
-				if len(n.PrivateKeyEncrypted) > 0 && s.crypto != nil {
-					privKey, _ = s.crypto.DecryptString(n.PrivateKeyEncrypted)
-				}
-				newCfg, err := xray.GenerateRealityConfigWithClients(n.ListenPort, n.UUID, n.ServerName, privKey, n.ShortID, extraClients)
-				if err == nil {
-					_, _ = xray.UpdateServerXrayConfig(ctx, srv, rawCred, newCfg, true, runner)
-				}
-			}
+	var errs []error
+	if len(singBoxNodes) > 0 {
+		if err := s.syncSingBoxNodes(ctx, serverID, singBoxNodes, runner); err != nil {
+			errs = append(errs, err)
 		}
 	}
-
-	return nil
+	if len(xrayNodes) > 0 {
+		if err := s.syncXrayNodes(ctx, srv, rawCred, xrayNodes, runner); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // SyncProxyClientsForAllServers 遍历所有配置了自建节点的服务器，并发同步最新的专属客户端凭据。
@@ -1066,7 +1219,9 @@ func (s *Server) SyncProxyClientsForAllServers(ctx context.Context) {
 		go func(sid string) {
 			timeoutCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
-			_ = s.SyncProxyClientsForServer(timeoutCtx, sid)
+			if err := s.SyncProxyClientsForServer(timeoutCtx, sid); err != nil {
+				log.Printf("[代理同步] 服务器 %s 同步失败: %v", sid, err)
+			}
 		}(serverID)
 	}
 }

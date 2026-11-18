@@ -915,7 +915,9 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 	go func(sid string) {
 		timeoutCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		_ = s.SyncProxyClientsForServer(timeoutCtx, sid)
+		if err := s.SyncProxyClientsForServer(timeoutCtx, sid); err != nil {
+			log.Printf("[代理同步] Agent 上线后服务器 %s 同步失败: %v", sid, err)
+		}
 	}(clientID)
 
 	// 设置 60 秒读超时（Agent 默认 20s 发一次 Ping，3s 一次 Report），

@@ -155,6 +155,20 @@ func validateClashConfig(proxies []clashProxy, groups []clashGroup, rules []stri
 		groupNames[g.Name] = struct{}{}
 	}
 
+	// 校验 dialer-proxy 引用完整性：目标必须存在且不能指向自身，否则 Mihomo 会拒绝加载
+	for _, p := range proxies {
+		if dp := strings.TrimSpace(p.DialerProxy); dp != "" {
+			if dp == p.Name {
+				return fmt.Errorf("节点 %q 的 dialer-proxy 不能指向自身", p.Name)
+			}
+			_, inProxies := proxyNames[dp]
+			_, inGroups := groupNames[dp]
+			if !inProxies && !inGroups {
+				return fmt.Errorf("节点 %q 引用的 dialer-proxy %q 既不是已声明的 proxy 也不是策略组", p.Name, dp)
+			}
+		}
+	}
+
 	// 成员解析：组成员只能是 proxy、别的组、或内置策略
 	for _, g := range groups {
 		if len(g.Proxies) == 0 {
@@ -314,12 +328,23 @@ func uniquifyOutboundTags(outbounds []sbOutbound, usedNames ...string) int {
 	return renamed
 }
 
+// singboxBuiltinTags 声明 sing-box 内核所有合法的内置 outbound tag。
+var singboxBuiltinTags = map[string]struct{}{
+	"direct":  {},
+	"DIRECT":  {},
+	"bypass":  {},
+	"block":   {},
+	"reject":  {},
+	"dns-out": {},
+}
+
 // validateSingboxConfig 断言一份 sing-box 配置的引用完整性。
 //
 // sing-box 在遇到以下任何问题时都会拒绝加载整份配置（表现为节点全空且无报错）：
 //   - outbound tag 重名
 //   - selector / urltest 成员包含未声明的 tag
 //   - selector / urltest 的 outbounds 为空
+//   - outbound 的 detour 悬空或指向自身
 //   - 策略组循环引用成环
 //   - route.final 指向未声明的 outbound tag
 //   - route.rules 指向未声明的 outbound 或未声明的 rule_set
@@ -344,6 +369,20 @@ func validateSingboxConfig(nodeOutbounds []sbOutbound, groupOutbounds []sbOutbou
 			return fmt.Errorf("策略组 tag 重名 %q —— sing-box 会拒绝加载整份配置", g.Tag)
 		}
 		allTags[g.Tag] = struct{}{}
+	}
+
+	// 校验 detour 引用完整性：目标必须存在且不能指向自身，否则 sing-box 会拒绝加载
+	for _, ob := range nodeOutbounds {
+		if dt := strings.TrimSpace(ob.Detour); dt != "" {
+			if dt == ob.Tag {
+				return fmt.Errorf("outbound %q 的 detour 不能指向自身", ob.Tag)
+			}
+			if _, ok := allTags[dt]; !ok {
+				if _, ok := singboxBuiltinTags[dt]; !ok {
+					return fmt.Errorf("outbound %q 引用的 detour %q 未在 outbounds 中声明", ob.Tag, dt)
+				}
+			}
+		}
 	}
 
 	for _, g := range groupOutbounds {

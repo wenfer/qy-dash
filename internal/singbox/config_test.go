@@ -131,3 +131,74 @@ func TestGenerateMultiUserConfig(t *testing.T) {
 		t.Fatalf("sing-box clash_api 监听地址错误: %s", decoded.Experimental.ClashAPI.ExternalController)
 	}
 }
+
+// TestGenerateMultiNodeConfig 保证同一主机上同协议的多个节点都能生成独立 inbound，
+// 不再出现「循环里反复赋值 -> 只有最后一个节点生效」导致整类节点无监听端口的问题。
+func TestGenerateMultiNodeConfig(t *testing.T) {
+	cfg, err := GenerateConfig(ConfigOptions{
+		Realities: []RealityInboundOptions{
+			{Port: 443, UUID: "u-1", ServerName: "cdn.jsdelivr.net", PrivateKey: "priv-1", ShortID: "aaaa1111"},
+			{Port: 8443, UUID: "u-2", ServerName: "www.nvidia.com", PrivateKey: "priv-2", ShortID: "bbbb2222"},
+		},
+		Hysterias: []Hysteria2InboundOptions{
+			{Port: 9443, Password: "pw-1", ServerName: "hy1.example.com", CertificatePath: "/tls.crt", KeyPath: "/tls.key"},
+			{Port: 9444, Password: "pw-2", ServerName: "hy2.example.com", CertificatePath: "/tls.crt", KeyPath: "/tls.key"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("GenerateConfig 失败: %v", err)
+	}
+
+	var decoded struct {
+		Inbounds []struct {
+			Tag        string `json:"tag"`
+			Type       string `json:"type"`
+			ListenPort int    `json:"listen_port"`
+		} `json:"inbounds"`
+	}
+	if err := json.Unmarshal([]byte(cfg), &decoded); err != nil {
+		t.Fatalf("配置不是合法 JSON: %v", err)
+	}
+	if len(decoded.Inbounds) != 4 {
+		t.Fatalf("应有 4 个 inbound，实际 %d", len(decoded.Inbounds))
+	}
+
+	ports := map[string]int{}
+	tags := map[string]bool{}
+	for _, in := range decoded.Inbounds {
+		if tags[in.Tag] {
+			t.Errorf("inbound tag 重复: %s", in.Tag)
+		}
+		tags[in.Tag] = true
+		ports[in.Type+":"+in.Tag] = in.ListenPort
+	}
+	for _, want := range []struct {
+		key  string
+		port int
+	}{
+		{"vless:vless-reality-in-1", 443},
+		{"vless:vless-reality-in-2", 8443},
+		{"hysteria2:hysteria2-in-1", 9443},
+		{"hysteria2:hysteria2-in-2", 9444},
+	} {
+		if got := ports[want.key]; got != want.port {
+			t.Errorf("inbound %s 端口应为 %d，实际 %d（配置: %s）", want.key, want.port, got, cfg)
+		}
+	}
+}
+
+// TestGenerateSingleNodeKeepsStableTag 保证单节点时 tag 不变，避免打断 agent 的流量采集断点。
+func TestGenerateSingleNodeKeepsStableTag(t *testing.T) {
+	cfg, err := GenerateConfig(ConfigOptions{
+		Reality: &RealityInboundOptions{Port: 443, UUID: "u", ServerName: "cdn.jsdelivr.net", PrivateKey: "priv", ShortID: "aaaa1111"},
+	})
+	if err != nil {
+		t.Fatalf("GenerateConfig 失败: %v", err)
+	}
+	if !strings.Contains(cfg, `"tag": "vless-reality-in"`) {
+		t.Errorf("单节点 Reality tag 必须保持 vless-reality-in:\n%s", cfg)
+	}
+	if !strings.Contains(cfg, `"listen_port": 443`) {
+		t.Errorf("单节点 Reality 端口缺失:\n%s", cfg)
+	}
+}

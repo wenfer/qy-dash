@@ -94,7 +94,7 @@ proxies:
     port: 443
     password: hy2-pw-06
     udp: true
-    servername: kr06.example.com
+    sni: kr06.example.com
 proxy-groups:
   - name: 🚀 节点选择
     type: select

@@ -257,6 +257,26 @@ func TestValidateClashConfigRejectsBrokenReferences(t *testing.T) {
 			rules:    []string{"MATCH"},
 			wantHint: "解析不出",
 		},
+		{
+			name: "dialer-proxy 指向自身",
+			proxies: []clashProxy{
+				{Name: "节点A", Server: "1.1.1.1", Port: 443, DialerProxy: "节点A"},
+				{Name: "节点B", Server: "2.2.2.2", Port: 443},
+			},
+			groups:   okGroups(),
+			rules:    []string{"MATCH,主组"},
+			wantHint: "不能指向自身",
+		},
+		{
+			name: "dialer-proxy 目标不存在",
+			proxies: []clashProxy{
+				{Name: "节点A", Server: "1.1.1.1", Port: 443, DialerProxy: "前置-机场"},
+				{Name: "节点B", Server: "2.2.2.2", Port: 443},
+			},
+			groups:   okGroups(),
+			rules:    []string{"MATCH,主组"},
+			wantHint: "既不是已声明的 proxy 也不是策略组",
+		},
 	}
 
 	for _, c := range cases {

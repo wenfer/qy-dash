@@ -563,6 +563,21 @@ func TestSingboxIntegrityValidationRejectsHostileConfigs(t *testing.T) {
 			t.Fatalf("应拦截悬空 final，实际 err: %v", err)
 		}
 	})
+
+	t.Run("拦截自引用或悬空 detour", func(t *testing.T) {
+		groupObs := []sbOutbound{{Type: "selector", Tag: "主组", Outbounds: []string{"HK01"}}}
+		route := sbRoute{Final: "主组"}
+
+		nodeSelf := []sbOutbound{{Type: "vless", Tag: "HK01", Detour: "HK01"}}
+		if err := validateSingboxConfig(nodeSelf, groupObs, route); err == nil || !strings.Contains(err.Error(), "不能指向自身") {
+			t.Fatalf("应拦截自引用 detour，实际 err: %v", err)
+		}
+
+		nodeDangling := []sbOutbound{{Type: "vless", Tag: "HK01", Detour: "前置-机场"}}
+		if err := validateSingboxConfig(nodeDangling, groupObs, route); err == nil || !strings.Contains(err.Error(), "未在 outbounds 中声明") {
+			t.Fatalf("应拦截悬空 detour，实际 err: %v", err)
+		}
+	})
 }
 
 // TestSingboxDeadRulesAfterMatchIgnored 回归 P1.4：

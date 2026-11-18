@@ -252,6 +252,83 @@ func TestRenderModernGroupDialerProxy(t *testing.T) {
 	}
 }
 
+func TestReconcileOrphanDialerProxyAndDetour(t *testing.T) {
+	// 场景：节点带有 dialer_proxy: "前置-机场"（来自清洗规则附加或上游订阅），
+	// 但当前订阅方案中不存在名为 "前置-机场" 的节点或策略组。
+	// 修复前：Clash 会直接输出 dialer-proxy: 前置-机场，导致 Mihomo 报 proxy [...] dialer-proxy [...] not found 并拒绝启动；
+	// 修复后：系统在渲染期自动调和并移除悬空的 dialer-proxy/detour，记录告警，并通过完整性校验。
+	nodes := []model.ProxyNode{
+		{
+			Name:        "US-静态151「洛杉矶」",
+			Protocol:    "http",
+			Host:        "brd.superproxy.io",
+			Port:        44445,
+			DialerProxy: "前置-机场",
+			Params:      map[string]string{"username": "u", "password": "p"},
+		},
+		{
+			Name:     "正常直连节点",
+			Protocol: "vless",
+			Host:     "1.1.1.1",
+			Port:     443,
+			Params:   map[string]string{"uuid": "abc-123"},
+		},
+	}
+	p := &model.SubProfile{
+		Name: "调和悬空前置测试方案",
+		Groups: []model.ProxyGroupDef{
+			{
+				Name:     "节点选择",
+				Type:     model.GroupTypeSelect,
+				Includes: []string{"US-静态151「洛杉矶」", "正常直连节点"},
+			},
+		},
+		Rules: []string{"MATCH,节点选择"},
+	}
+	rp, err := buildRenderProfile(p)
+	if err != nil {
+		t.Fatalf("编译方案失败: %v", err)
+	}
+
+	// 1. Clash 渲染验证
+	out, err := renderClash(nodes, true, rp)
+	if err != nil {
+		t.Fatalf("renderClash 不应报错: %v", err)
+	}
+	if strings.Contains(out.Content, "dialer-proxy: 前置-机场") {
+		t.Errorf("悬空的 dialer-proxy 应被清除，实际仍包含:\n%s", out.Content)
+	}
+	foundWarning := false
+	for _, w := range out.Warnings {
+		if strings.Contains(w, "前置-机场") && strings.Contains(w, "不存在") {
+			foundWarning = true
+			break
+		}
+	}
+	if !foundWarning {
+		t.Errorf("Clash 输出应记录前置代理不存在的警告，实际警告: %v", out.Warnings)
+	}
+
+	// 2. sing-box 渲染验证
+	sbOut, err := renderSingboxWithProfile(nodes, &rp)
+	if err != nil {
+		t.Fatalf("renderSingboxWithProfile 不应报错: %v", err)
+	}
+	if strings.Contains(sbOut.Content, "前置-机场") {
+		t.Errorf("sing-box 输出悬空的 detour 应被清除，实际仍包含:\n%s", sbOut.Content)
+	}
+	foundSbWarning := false
+	for _, w := range sbOut.Warnings {
+		if strings.Contains(w, "前置-机场") && strings.Contains(w, "不存在") {
+			foundSbWarning = true
+			break
+		}
+	}
+	if !foundSbWarning {
+		t.Errorf("sing-box 输出应记录 detour 不存在的警告，实际警告: %v", sbOut.Warnings)
+	}
+}
+
 // TestCompileSelectorSemantics 覆盖「什么时候算全选、什么时候完全不选」。
 //
 // 这两个边界最容易写错，且错了都是静默的：要么组里凭空多出全部节点，
@@ -1016,4 +1093,60 @@ func TestSelfBuiltGroupSelector(t *testing.T) {
 			t.Errorf("组名 %s 应自动匹配所有自建节点，实际匹配: %v", groupName, matched2)
 		}
 	}
+}
+
+// TestRenderHysteria2SNIField 防止 hysteria2 的 SNI 被写成 servername。
+// Mihomo 的 hysteria2 只解析 sni 字段；写错会让客户端以空 SNI 握手，
+// 在要求 SNI 匹配的部署上表现为整类节点连不上且无报错。
+func TestRenderHysteria2SNIField(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{
+			Name: "US-HY2", Protocol: "hysteria2", Host: "hy.example.com", Port: 8443,
+			Params: map[string]string{"password": "pw", "sni": "hy.example.com", "insecure": "1"},
+		},
+		{
+			Name: "US-REALITY", Protocol: "vless", Host: "vless.example.com", Port: 443,
+			Params: map[string]string{
+				"uuid": "a8098c1a-f86e-11da-bd1a-00112444be1e", "security": "reality",
+				"pbk": "pubkey123", "sid": "ab12", "sni": "cdn.example.com", "flow": "xtls-rprx-vision",
+			},
+		},
+	}
+	out, err := renderClash(nodes, true, defaultRenderProfile())
+	if err != nil {
+		t.Fatalf("renderClash 失败: %v", err)
+	}
+
+	hyBlock := proxyBlock(t, out.Content, "US-HY2")
+	if !strings.Contains(hyBlock, "sni: hy.example.com") {
+		t.Errorf("hysteria2 必须输出 sni 字段:\n%s", hyBlock)
+	}
+	if strings.Contains(hyBlock, "servername:") {
+		t.Errorf("hysteria2 严禁输出 servername 字段:\n%s", hyBlock)
+	}
+
+	vlessBlock := proxyBlock(t, out.Content, "US-REALITY")
+	if !strings.Contains(vlessBlock, "servername: cdn.example.com") {
+		t.Errorf("VLESS-REALITY 应继续输出 servername:\n%s", vlessBlock)
+	}
+	if strings.Contains(vlessBlock, "sni:") {
+		t.Errorf("VLESS-REALITY 不应输出 sni 字段:\n%s", vlessBlock)
+	}
+}
+
+func proxyBlock(t *testing.T, content, name string) string {
+	t.Helper()
+	marker := "- name: " + name + "\n"
+	start := strings.Index(content, marker)
+	if start < 0 {
+		t.Fatalf("输出中找不到节点 %q:\n%s", name, content)
+	}
+	rest := content[start+len(marker):]
+	if end := strings.Index(rest, "\n  - name: "); end >= 0 {
+		return rest[:end]
+	}
+	if end := strings.Index(rest, "\nproxy-groups:"); end >= 0 {
+		return rest[:end]
+	}
+	return rest
 }

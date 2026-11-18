@@ -37,15 +37,35 @@ type Hysteria2InboundOptions struct {
 }
 
 type ConfigOptions struct {
+	// Reality / Hysteria 保留为单节点入口，供首次部署等场景使用（tag 稳定为 vless-reality-in / hysteria2-in）。
 	Reality  *RealityInboundOptions
 	Hysteria *Hysteria2InboundOptions
+
+	// Realities / Hysterias 用于同一台主机托管多个同协议节点。
+	// 历史实现用单个 *Options 在节点循环里反复赋值，导致同主机同协议只有最后一个节点生效，
+	// 其余节点的端口根本没有 inbound 监听——客户端表现为「节点全部连不上」。
+	// 两者与单数入口可共存；tag 会在超过一个时自动加序号后缀以保证唯一。
+	Realities []RealityInboundOptions
+	Hysterias []Hysteria2InboundOptions
 }
 
 func GenerateConfig(opts ConfigOptions) (string, error) {
 	inbounds := make([]any, 0, 2)
-	if r := opts.Reality; r != nil {
+
+	realities := append([]RealityInboundOptions(nil), opts.Realities...)
+	if opts.Reality != nil {
+		realities = append([]RealityInboundOptions{*opts.Reality}, realities...)
+	}
+	realityTags := inboundTags(len(realities), "vless-reality-in")
+	hysterias := append([]Hysteria2InboundOptions(nil), opts.Hysterias...)
+	if opts.Hysteria != nil {
+		hysterias = append([]Hysteria2InboundOptions{*opts.Hysteria}, hysterias...)
+	}
+	hyTags := inboundTags(len(hysterias), "hysteria2-in")
+
+	for idx, r := range realities {
 		if r.Port < 1 || r.Port > 65535 || r.UUID == "" || r.PrivateKey == "" || r.ShortID == "" {
-			return "", fmt.Errorf("VLESS Reality 配置参数不完整")
+			return "", fmt.Errorf("VLESS Reality 配置参数不完整 (端口 %d)", r.Port)
 		}
 		if !validServerName(r.ServerName) {
 			return "", fmt.Errorf("Reality SNI 不是有效的域名或 IP: %q", r.ServerName)
@@ -78,7 +98,7 @@ func GenerateConfig(opts ConfigOptions) (string, error) {
 		}
 		inbounds = append(inbounds, map[string]any{
 			"type":        "vless",
-			"tag":         "vless-reality-in",
+			"tag":         realityTags[idx],
 			"listen":      "::",
 			"listen_port": r.Port,
 			"users":       realityUsers,
@@ -98,9 +118,9 @@ func GenerateConfig(opts ConfigOptions) (string, error) {
 		})
 	}
 
-	if h := opts.Hysteria; h != nil {
+	for idx, h := range hysterias {
 		if h.Port < 1 || h.Port > 65535 || h.Password == "" {
-			return "", fmt.Errorf("Hysteria2 配置参数不完整")
+			return "", fmt.Errorf("Hysteria2 配置参数不完整 (端口 %d)", h.Port)
 		}
 		if !validServerName(h.ServerName) {
 			return "", fmt.Errorf("Hysteria2 TLS 名称不是有效的域名或 IP: %q", h.ServerName)
@@ -126,7 +146,7 @@ func GenerateConfig(opts ConfigOptions) (string, error) {
 		}
 		inbounds = append(inbounds, map[string]any{
 			"type":        "hysteria2",
-			"tag":         "hysteria2-in",
+			"tag":         hyTags[idx],
 			"listen":      "::",
 			"listen_port": h.Port,
 			"users":       hyUsers,
@@ -164,6 +184,23 @@ func GenerateConfig(opts ConfigOptions) (string, error) {
 		return "", fmt.Errorf("生成 sing-box 配置失败: %w", err)
 	}
 	return string(b), nil
+}
+
+// inboundTags 返回 n 个唯一 tag。单个节点时必须保留基础 tag，
+// 否则 agent 的流量采集与历史监控断点；多个节点才追加序号后缀。
+func inboundTags(n int, base string) []string {
+	if n <= 0 {
+		return nil
+	}
+	tags := make([]string, n)
+	for i := range tags {
+		if n == 1 {
+			tags[i] = base
+		} else {
+			tags[i] = fmt.Sprintf("%s-%d", base, i+1)
+		}
+	}
+	return tags
 }
 
 var hostnamePattern = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`)
