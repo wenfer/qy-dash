@@ -334,9 +334,16 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     try {
       const report = await repairServerNodes(item.server.id);
       const failed = report.results.filter((r) => r.action === 'failed' || r.error);
-      const text = failed.length > 0
-        ? `${report.message}；失败节点：${failed.map((f) => `${f.protocol}:${f.port}`).join('、')}`
-        : report.message;
+      let text = report.message;
+      if (failed.length > 0) {
+        text += `；失败节点：${failed.map((f) => `${f.protocol}:${f.port}`).join('、')}`;
+      } else if (report.sync_error) {
+        text += ` (${report.sync_error})`;
+      } else if (report.subscription_error) {
+        text += ` (${report.subscription_error})`;
+      } else if (report.restart_error) {
+        text += ` (${report.restart_error})`;
+      }
       setRepairFeedback({ text, isError: !report.success || failed.length > 0, report });
       if (report.success) onRefresh?.();
     } catch (err: any) {

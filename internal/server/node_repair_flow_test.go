@@ -11,6 +11,7 @@ import (
 	"qy-dash/internal/config"
 	"qy-dash/internal/model"
 	"qy-dash/internal/probe"
+	"qy-dash/internal/singbox"
 	"qy-dash/internal/store"
 	"qy-dash/internal/subscriber"
 	"qy-dash/internal/xray"
@@ -133,5 +134,102 @@ func TestRepairServerApplyBeforePersist(t *testing.T) {
 	joinedScripts := strings.Join(*okScripts, "\n")
 	if !strings.Contains(joinedScripts, newPriv) {
 		t.Error("下发的配置脚本未包含新私钥，说明仍在使用旧凭据")
+	}
+}
+
+// TestRepairServerWithDualProtocolRealityAndHysteria 复现线上故障：
+// Hysteria2 节点 PrivateKeyEncrypted 为空时，落库不得因 SQLite NOT NULL 约束失败。
+func TestRepairServerWithDualProtocolRealityAndHysteria(t *testing.T) {
+	tmpDir := t.TempDir()
+	db, err := store.InitDB(filepath.Join(tmpDir, "test.db"))
+	if err != nil {
+		t.Fatalf("InitDB: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	crypto, err := config.NewCryptoService("test-secret-32-chars-long-123456", tmpDir)
+	if err != nil {
+		t.Fatalf("NewCryptoService: %v", err)
+	}
+	serverRepo := store.NewServerRepository(db)
+	nodeRepo := store.NewNodeRepository(db)
+	settingsRepo := store.NewSettingsRepository(db)
+	probeManager := probe.NewManager(serverRepo, nodeRepo, crypto, 10*time.Second)
+	srv := NewServer(Config{Secret: "test-secret"}, db, serverRepo, nodeRepo, settingsRepo, crypto, probeManager)
+
+	host := &model.Server{ID: "srv-dual-test", Name: "US-01-nosla", Host: "us01-nosla.yijie.de"}
+	if err := serverRepo.Create(host); err != nil {
+		t.Fatalf("serverRepo.Create: %v", err)
+	}
+
+	realityNode := realityTestNode(t, &Server{crypto: crypto}, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+	realityNode.ID = "node-reality-01"
+	realityNode.ServerID = host.ID
+	if err := nodeRepo.Create(realityNode); err != nil {
+		t.Fatalf("nodeRepo.Create reality: %v", err)
+	}
+
+	hyOldPwd := "old-hysteria-password"
+	hyEnc, _ := crypto.EncryptString(hyOldPwd)
+	hyNode := &model.XrayNode{
+		ID:                  "node-hy-01",
+		ServerID:            host.ID,
+		Protocol:            model.ProtocolHysteria2,
+		Core:                model.ProxyCoreSingBox,
+		Transport:           "udp-quic",
+		ListenPort:          60142,
+		ServerName:          "us01-nosla.yijie.de",
+		PrivateKeyEncrypted: nil, // 模拟从数据库扫出的空私钥
+		CredentialEncrypted: hyEnc,
+		Domain:              "us01-nosla.yijie.de",
+		ShareLink: singbox.BuildHysteria2ShareLink(singbox.Hysteria2LinkOptions{
+			Password:   hyOldPwd,
+			Host:       "us01-nosla.yijie.de",
+			ServerName: "us01-nosla.yijie.de",
+			NodeName:   "US-01-nosla [HYSTERIA2]",
+			Port:       60142,
+		}),
+		TLSMode:   "self_signed",
+		IsRunning: true,
+	}
+	if err := nodeRepo.Create(hyNode); err != nil {
+		t.Fatalf("nodeRepo.Create hysteria: %v", err)
+	}
+
+	srv.runnerProvider = func(ctx context.Context, s *model.Server) (func(string) (string, error), string, error) {
+		return func(script string) (string, error) {
+			return "QY_OK", nil
+		}, "", nil
+	}
+
+	report, err := srv.RepairServer(context.Background(), host.ID, RepairOptions{
+		RotateCredentials: testBoolPtr(true),
+		RestartCore:       testBoolPtr(false),
+	})
+	if err != nil {
+		t.Fatalf("RepairServer 报错: %v", err)
+	}
+	if !report.Success {
+		t.Fatalf("双协议修复应成功，实际失败: message=%q sync_error=%q", report.Message, report.SyncError)
+	}
+
+	// 验证两节点均成功落库
+	nodes, err := nodeRepo.ListByServerID(host.ID)
+	if err != nil {
+		t.Fatalf("ListByServerID: %v", err)
+	}
+	if len(nodes) != 2 {
+		t.Fatalf("期望 2 个节点，实际 %d", len(nodes))
+	}
+	for _, n := range nodes {
+		if n.Protocol == model.ProtocolHysteria2 {
+			if n.ShareLink == hyNode.ShareLink {
+				t.Error("Hysteria2 节点的分享链接未落库更新")
+			}
+			decPwd, _ := crypto.DecryptString(n.CredentialEncrypted)
+			if decPwd == hyOldPwd {
+				t.Error("Hysteria2 节点数据库密码未轮换")
+			}
+		}
 	}
 }

@@ -107,6 +107,18 @@ func (r *NodeRepository) ListByServerID(serverID string) ([]*model.XrayNode, err
 
 func (r *NodeRepository) Update(n *model.XrayNode) error {
 	n.UpdatedAt = time.Now().UTC()
+	if n.Core == "" {
+		n.Core = model.ProxyCoreXray
+	}
+	if n.Transport == "" {
+		n.Transport = "tcp"
+	}
+	if n.PrivateKeyEncrypted == nil {
+		n.PrivateKeyEncrypted = []byte{}
+	}
+	if n.CredentialEncrypted == nil {
+		n.CredentialEncrypted = []byte{}
+	}
 	query := `
 	UPDATE xray_nodes SET
 		protocol = ?, core = ?, transport = ?, listen_port = ?, uuid = ?, flow = ?,

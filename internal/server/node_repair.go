@@ -140,12 +140,13 @@ func (s *Server) RepairServer(ctx context.Context, serverID string, opts RepairO
 	var persistErrs []error
 	for _, n := range changed {
 		if err := s.nodeRepo.Update(n); err != nil {
+			log.Printf("[节点修复] %s 落库失败: %v", nodeLabel(n), err)
 			persistErrs = append(persistErrs, fmt.Errorf("节点 %s 落库失败: %w", nodeLabel(n), err))
 		}
 	}
 	if len(persistErrs) > 0 {
 		report.SyncError = errors.Join(persistErrs...).Error()
-		report.Message = "核心配置已更新，但部分节点凭据未能写入数据库，请重新执行一次修复"
+		report.Message = fmt.Sprintf("核心配置已更新，但部分节点凭据未能写入数据库: %v", errors.Join(persistErrs...))
 		return report, nil
 	}
 
@@ -171,9 +172,20 @@ func (s *Server) RepairServer(ctx context.Context, serverID string, opts RepairO
 }
 
 func cloneXrayNode(n *model.XrayNode) *model.XrayNode {
+	if n == nil {
+		return nil
+	}
 	c := *n
-	c.PrivateKeyEncrypted = append([]byte(nil), n.PrivateKeyEncrypted...)
-	c.CredentialEncrypted = append([]byte(nil), n.CredentialEncrypted...)
+	if len(n.PrivateKeyEncrypted) > 0 {
+		c.PrivateKeyEncrypted = append([]byte(nil), n.PrivateKeyEncrypted...)
+	} else {
+		c.PrivateKeyEncrypted = []byte{}
+	}
+	if len(n.CredentialEncrypted) > 0 {
+		c.CredentialEncrypted = append([]byte(nil), n.CredentialEncrypted...)
+	} else {
+		c.CredentialEncrypted = []byte{}
+	}
 	return &c
 }
 
@@ -283,6 +295,9 @@ func (s *Server) repairNodeCredentials(n *model.XrayNode, rotate bool) (string, 
 		return "", fmt.Errorf("加密 Hysteria2 密码失败: %w", err)
 	}
 	n.CredentialEncrypted = enc
+	if n.PrivateKeyEncrypted == nil {
+		n.PrivateKeyEncrypted = []byte{}
+	}
 
 	sni := strings.TrimSpace(n.ServerName)
 	if sni == "" {
