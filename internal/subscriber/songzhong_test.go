@@ -438,3 +438,54 @@ func TestCalculateNodeWeight(t *testing.T) {
 		t.Fatalf("低延迟节点得分应当高于高延迟节点: low=%.1f, high=%.1f", lowLat, highLat)
 	}
 }
+
+func TestNodePatrolAndReport(t *testing.T) {
+	f := newMgrFixture(t)
+
+	// 初始状态下巡检报告不为空
+	rep := f.mgr.GetPatrolReport()
+	if rep.PatrolIntervalS <= 0 {
+		t.Fatalf("默认巡检周期应 > 0, got %d", rep.PatrolIntervalS)
+	}
+
+	// 注入节点并执行巡检
+	now := time.Now().UTC()
+	f.mgr.songzhongMap.Store("1.2.3.4:443", &model.SubSongzhongStatus{
+		NodeKey:   "1.2.3.4:443",
+		IsAlive:   true,
+		LatencyMs: 45.2,
+		CheckedAt: now,
+		Weight:    80,
+	})
+	f.mgr.songzhongMap.Store("5.6.7.8:443", &model.SubSongzhongStatus{
+		NodeKey:    "5.6.7.8:443",
+		IsAlive:    false,
+		CheckError: "TCP 连接握手超时",
+		CheckedAt:  now,
+		Weight:     0,
+	})
+
+	// 测试 SetPatrolInterval
+	f.mgr.SetPatrolInterval(5 * time.Minute)
+	if f.mgr.GetPatrolReport().PatrolIntervalS != 300 {
+		t.Fatalf("巡检周期应更新为 300s, got %d", f.mgr.GetPatrolReport().PatrolIntervalS)
+	}
+
+	// 禁用网络探测下的 PatrolAllNodes
+	report, err := f.mgr.PatrolAllNodes(context.Background(), true)
+	if err != nil {
+		t.Fatalf("PatrolAllNodes 出错: %v", err)
+	}
+	if report == nil {
+		t.Fatalf("report 应当非空")
+	}
+
+	// 异步触发巡检 TriggerPatrolAsync
+	asyncRep, err := f.mgr.TriggerPatrolAsync()
+	if err != nil {
+		t.Fatalf("TriggerPatrolAsync 出错: %v", err)
+	}
+	if asyncRep.PatrolIntervalS != 300 {
+		t.Fatalf("异步触发返回的报告周期应为 300s, got %d", asyncRep.PatrolIntervalS)
+	}
+}

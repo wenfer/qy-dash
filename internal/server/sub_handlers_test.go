@@ -855,11 +855,23 @@ func TestSubNodesAndDetectAPI(t *testing.T) {
 	if nodesResp["ok"] != true {
 		t.Fatalf("nodesResp ok should be true, got %v", nodesResp["ok"])
 	}
+	if _, ok := nodesResp["patrol"]; !ok {
+		t.Fatalf("nodesResp 应包含 patrol 字段")
+	}
 
 	// 2. POST /api/v1/subscriptions/nodes/detect
 	detectResp := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/nodes/detect", nil, http.StatusOK)
 	if detectResp["ok"] != true {
 		t.Fatalf("detectResp ok should be true, got %v", detectResp["ok"])
+	}
+
+	// 3. POST /api/v1/subscriptions/nodes/patrol
+	patrolResp := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/nodes/patrol", nil, http.StatusOK)
+	if patrolResp["ok"] != true {
+		t.Fatalf("patrolResp ok should be true, got %v", patrolResp["ok"])
+	}
+	if _, ok := patrolResp["patrol"]; !ok {
+		t.Fatalf("patrolResp 应包含 patrol 字段")
 	}
 }
 

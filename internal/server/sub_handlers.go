@@ -892,6 +892,10 @@ func (s *Server) handleSubNodes(w http.ResponseWriter, r *http.Request) {
 		s.handleSubNodesDetect(w, r)
 		return
 	}
+	if r.URL.Path == "/api/v1/subscriptions/nodes/patrol" {
+		s.handleSubNodesPatrol(w, r)
+		return
+	}
 	if r.Method != http.MethodGet {
 		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
@@ -942,6 +946,7 @@ func (s *Server) handleSubNodes(w http.ResponseWriter, r *http.Request) {
 		avgLatency = totalLatency / float64(latencySampleCount)
 	}
 
+	patrolRep := s.subManager.GetPatrolReport()
 	s.writeJSON(w, http.StatusOK, map[string]any{
 		"ok":              true,
 		"total":           len(nodes),
@@ -950,6 +955,7 @@ func (s *Server) handleSubNodes(w http.ResponseWriter, r *http.Request) {
 		"songzhong_count": songzhongCount,
 		"avg_latency":     avgLatency,
 		"nodes":           nodes,
+		"patrol":          patrolRep,
 	})
 }
 
@@ -975,5 +981,30 @@ func (s *Server) handleSubNodesDetect(w http.ResponseWriter, r *http.Request) {
 		"ok":         true,
 		"node_count": count,
 		"message":    fmt.Sprintf("已在后台启动 %d 个节点的存活与延迟异步检测", count),
+	})
+}
+
+// handleSubNodesPatrol 手动触发全量节点可用性巡检
+// POST /api/v1/subscriptions/nodes/patrol
+func (s *Server) handleSubNodesPatrol(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+	if s.subManager == nil {
+		s.writeError(w, http.StatusInternalServerError, "订阅管理器未就绪")
+		return
+	}
+
+	report, err := s.subManager.TriggerPatrolAsync()
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"message": "已在后台启动节点全量可用性巡检任务",
+		"patrol":  report,
 	})
 }

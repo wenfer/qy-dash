@@ -28,6 +28,8 @@ import (
 const (
 	// scanInterval 后台扫描周期。
 	scanInterval = 60 * time.Second
+	// defaultPatrolInterval 后台节点可用性定时巡检周期。
+	defaultPatrolInterval = 10 * time.Minute
 	// sourceRefreshInterval 同一源两次自动刷新的最小间隔。
 	// 上游机场站风控敏感，不宜过于频繁；客户端侧由 cache_ttl_sec 兜底新鲜度。
 	sourceRefreshInterval = 6 * time.Hour
@@ -125,6 +127,15 @@ type Manager struct {
 
 	// trafficGetter 获取当月实际计算流量回调函数
 	trafficGetter MonthTrafficGetter
+
+	// patrolMu 巡检任务并发锁与报表读写锁
+	patrolMu sync.RWMutex
+	// patrolReport 节点巡检执行状态与统计汇总
+	patrolReport model.NodePatrolReport
+	// isPatrolling 巡检正在运行中标记
+	isPatrolling bool
+	// patrolInterval 巡检周期
+	patrolInterval time.Duration
 }
 
 func NewManager(
@@ -144,6 +155,7 @@ func NewManager(
 		profileRepo:    profileRepo,
 		fetcher:        NewFetcher(),
 		interval:       scanInterval,
+		patrolInterval: defaultPatrolInterval,
 		inflight:       make(map[string]struct{}),
 		inflightOutput: make(map[string]*sync.Mutex),
 		hits:           newHitCounter(),
@@ -231,7 +243,7 @@ func (m *Manager) SetFetcher(f *Fetcher) {
 	m.mu.Unlock()
 }
 
-// Start 启动定时刷新循环。
+// Start 启动定时刷新循环与后台节点巡检任务。
 func (m *Manager) Start(ctx context.Context) {
 	go func() {
 		ticker := time.NewTicker(m.currentInterval())
@@ -256,6 +268,9 @@ func (m *Manager) Start(ctx context.Context) {
 			}
 		}
 	}()
+
+	// 启动后台定时节点可用性巡检
+	go m.startPatrolLoop(ctx)
 }
 
 // Stop 终止刷新循环（幂等）。
@@ -1364,7 +1379,7 @@ func (m *Manager) notify(sourceID, status string) {
 
 // ---- 节点存活与送中检测 ----
 
-// initSongzhongCache 从数据库预热节点检测状态到内存
+// initSongzhongCache 从数据库预热节点检测状态到内存，并初始化巡检报告汇总
 func (m *Manager) initSongzhongCache() {
 	if m.sourceRepo == nil {
 		return
@@ -1374,9 +1389,49 @@ func (m *Manager) initSongzhongCache() {
 		log.Printf("[订阅转换] 预热节点检测状态缓存失败: %v", err)
 		return
 	}
+	var alive, dead, sz, sampleCount int
+	var totalLat float64
+	var latestCheck time.Time
 	for k, v := range all {
 		m.songzhongMap.Store(k, v)
+		if strings.Contains(k, ":") {
+			if v.IsAlive {
+				alive++
+				if v.LatencyMs > 0 {
+					totalLat += v.LatencyMs
+					sampleCount++
+				}
+			} else {
+				dead++
+			}
+			if v.IsSongzhong {
+				sz++
+			}
+			if v.CheckedAt.After(latestCheck) {
+				latestCheck = v.CheckedAt
+			}
+		}
 	}
+	intervalSec := int(m.patrolInterval.Seconds())
+	if intervalSec <= 0 {
+		intervalSec = int(defaultPatrolInterval.Seconds())
+	}
+	m.patrolMu.Lock()
+	var avgLat float64
+	if sampleCount > 0 {
+		avgLat = totalLat / float64(sampleCount)
+	}
+	m.patrolReport = model.NodePatrolReport{
+		LastPatrolAt:    latestCheck,
+		IsPatrolling:    false,
+		TotalNodes:      alive + dead,
+		AliveNodes:      alive,
+		DeadNodes:       dead,
+		SongzhongNodes:  sz,
+		AvgLatencyMs:    avgLat,
+		PatrolIntervalS: intervalSec,
+	}
+	m.patrolMu.Unlock()
 }
 
 // IsNodeAlive 快速判断节点是否存活（未检测的节点默认保留视为存活，避免异步检测前误杀）
@@ -1482,6 +1537,10 @@ func (m *Manager) GetAllNodes(ctx context.Context) ([]model.ProxyNode, error) {
 			allNodes[i].CheckError = st.CheckError
 			allNodes[i].SongzhongReason = st.Reason
 			allNodes[i].Weight = st.Weight
+			if !st.CheckedAt.IsZero() {
+				chk := st.CheckedAt
+				allNodes[i].CheckedAt = &chk
+			}
 		} else {
 			allNodes[i].Weight = CalculateNodeWeight(allNodes[i], allNodes[i].IsAlive, allNodes[i].LatencyMs, allNodes[i].IsSongzhong)
 		}
@@ -1490,8 +1549,274 @@ func (m *Manager) GetAllNodes(ctx context.Context) ([]model.ProxyNode, error) {
 	return allNodes, nil
 }
 
+// GetPatrolReport 获取最新的节点巡检报告
+func (m *Manager) GetPatrolReport() model.NodePatrolReport {
+	m.patrolMu.RLock()
+	defer m.patrolMu.RUnlock()
+	report := m.patrolReport
+	report.IsPatrolling = m.isPatrolling
+	if report.PatrolIntervalS == 0 {
+		if m.patrolInterval > 0 {
+			report.PatrolIntervalS = int(m.patrolInterval.Seconds())
+		} else {
+			report.PatrolIntervalS = int(defaultPatrolInterval.Seconds())
+		}
+	}
+	return report
+}
+
+// SetPatrolInterval 设置巡检周期
+func (m *Manager) SetPatrolInterval(d time.Duration) {
+	m.patrolMu.Lock()
+	defer m.patrolMu.Unlock()
+	if d <= 0 {
+		d = defaultPatrolInterval
+	}
+	m.patrolInterval = d
+	m.patrolReport.PatrolIntervalS = int(d.Seconds())
+}
+
+func (m *Manager) getPatrolInterval() time.Duration {
+	m.patrolMu.RLock()
+	defer m.patrolMu.RUnlock()
+	if m.patrolInterval <= 0 {
+		return defaultPatrolInterval
+	}
+	return m.patrolInterval
+}
+
+// startPatrolLoop 后台定时巡检循环
+func (m *Manager) startPatrolLoop(ctx context.Context) {
+	if m.disableBackgroundProbe {
+		return
+	}
+
+	// 进程启动 10 秒后执行初次全量巡检
+	initialTimer := time.NewTimer(10 * time.Second)
+	select {
+	case <-ctx.Done():
+		initialTimer.Stop()
+		return
+	case <-m.stopChan:
+		initialTimer.Stop()
+		return
+	case <-initialTimer.C:
+		if _, err := m.PatrolAllNodes(ctx, false); err != nil {
+			log.Printf("[订阅转换] 首次节点巡检执行失败: %v", err)
+		}
+	}
+
+	ticker := time.NewTicker(m.getPatrolInterval())
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-m.stopChan:
+			return
+		case <-ticker.C:
+			if _, err := m.PatrolAllNodes(ctx, false); err != nil {
+				log.Printf("[订阅转换] 定时节点巡检执行失败: %v", err)
+			}
+		}
+	}
+}
+
+// TriggerPatrolAsync 异步触发一次全量节点巡检（若已在巡检中则不重复触发）
+func (m *Manager) TriggerPatrolAsync() (model.NodePatrolReport, error) {
+	m.patrolMu.Lock()
+	if m.isPatrolling {
+		rep := m.patrolReport
+		rep.IsPatrolling = true
+		m.patrolMu.Unlock()
+		return rep, nil
+	}
+	m.isPatrolling = true
+	rep := m.patrolReport
+	rep.IsPatrolling = true
+	m.patrolMu.Unlock()
+
+	go func() {
+		defer func() {
+			m.patrolMu.Lock()
+			m.isPatrolling = false
+			m.patrolMu.Unlock()
+		}()
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		if _, err := m.patrolAllNodesInternal(ctx, true); err != nil {
+			log.Printf("[订阅转换] 异步巡检执行出错: %v", err)
+		}
+	}()
+
+	return rep, nil
+}
+
+// PatrolAllNodes 同步执行全量节点巡检并返回最新报告
+func (m *Manager) PatrolAllNodes(ctx context.Context, force bool) (*model.NodePatrolReport, error) {
+	m.patrolMu.Lock()
+	if m.isPatrolling {
+		rep := m.patrolReport
+		rep.IsPatrolling = true
+		m.patrolMu.Unlock()
+		return &rep, nil
+	}
+	m.isPatrolling = true
+	m.patrolMu.Unlock()
+
+	defer func() {
+		m.patrolMu.Lock()
+		m.isPatrolling = false
+		m.patrolMu.Unlock()
+	}()
+
+	return m.patrolAllNodesInternal(ctx, force)
+}
+
+func (m *Manager) patrolAllNodesInternal(ctx context.Context, force bool) (*model.NodePatrolReport, error) {
+	start := time.Now()
+	nodes, err := m.GetAllNodes(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if m.disableBackgroundProbe {
+		intSec := int(m.patrolInterval.Seconds())
+		if intSec <= 0 {
+			intSec = int(defaultPatrolInterval.Seconds())
+		}
+		m.patrolMu.Lock()
+		m.patrolReport = model.NodePatrolReport{
+			LastPatrolAt:    time.Now().UTC(),
+			IsPatrolling:    false,
+			TotalNodes:      len(nodes),
+			AliveNodes:      len(nodes),
+			DeadNodes:       0,
+			SongzhongNodes:  0,
+			AvgLatencyMs:    50.0,
+			DurationMs:      time.Since(start).Milliseconds(),
+			PatrolIntervalS: intSec,
+		}
+		rep := m.patrolReport
+		m.patrolMu.Unlock()
+		return &rep, nil
+	}
+
+	// 找出所有需要巡检的唯一节点
+	seenKey := make(map[string]struct{})
+	var toCheck []model.ProxyNode
+	for _, n := range nodes {
+		if n.IsTrafficInfo {
+			continue
+		}
+		key := NodeKey(n)
+		if key == "" {
+			continue
+		}
+		if _, seen := seenKey[key]; seen {
+			continue
+		}
+		seenKey[key] = struct{}{}
+		toCheck = append(toCheck, n)
+	}
+
+	concurrency := 16
+	if len(toCheck) < concurrency {
+		concurrency = len(toCheck)
+	}
+	if concurrency <= 0 {
+		concurrency = 1
+	}
+
+	ch := make(chan model.ProxyNode, len(toCheck))
+	for _, n := range toCheck {
+		ch <- n
+	}
+	close(ch)
+
+	resultsCh := make(chan *model.SubSongzhongStatus, len(toCheck))
+	var wg sync.WaitGroup
+	for i := 0; i < concurrency; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for node := range ch {
+				select {
+				case <-ctx.Done():
+					return
+				default:
+				}
+				key := NodeKey(node)
+				st := m.checkNodeStatus(ctx, node)
+				m.songzhongMap.Store(key, st)
+				if node.Host != "" {
+					m.songzhongMap.Store(strings.ToLower(strings.TrimSpace(node.Host)), st)
+				}
+				resultsCh <- st
+			}
+		}()
+	}
+	wg.Wait()
+	close(resultsCh)
+
+	var toSave []*model.SubSongzhongStatus
+	var aliveCount, deadCount, szCount int
+	var totalLat float64
+	var latencyCount int
+
+	for st := range resultsCh {
+		toSave = append(toSave, st)
+		if st.IsAlive {
+			aliveCount++
+			if st.LatencyMs > 0 {
+				totalLat += st.LatencyMs
+				latencyCount++
+			}
+		} else {
+			deadCount++
+		}
+		if st.IsSongzhong {
+			szCount++
+		}
+	}
+
+	if len(toSave) > 0 && m.sourceRepo != nil {
+		_ = m.sourceRepo.SaveSongzhongStatusBatch(toSave)
+	}
+
+	var avgLat float64
+	if latencyCount > 0 {
+		avgLat = totalLat / float64(latencyCount)
+	}
+
+	durationMs := time.Since(start).Milliseconds()
+	nowUTC := time.Now().UTC()
+
+	intSec := int(m.patrolInterval.Seconds())
+	if intSec <= 0 {
+		intSec = int(defaultPatrolInterval.Seconds())
+	}
+	m.patrolMu.Lock()
+	m.patrolReport = model.NodePatrolReport{
+		LastPatrolAt:    nowUTC,
+		IsPatrolling:    false,
+		TotalNodes:      len(toCheck),
+		AliveNodes:      aliveCount,
+		DeadNodes:       deadCount,
+		SongzhongNodes:  szCount,
+		AvgLatencyMs:    avgLat,
+		DurationMs:      durationMs,
+		PatrolIntervalS: intSec,
+	}
+	rep := m.patrolReport
+	m.patrolMu.Unlock()
+
+	return &rep, nil
+}
+
 // DetectAllNodes 对所有自建与订阅源节点触发后台异步存活、延迟与送中检测。
-// force 为 true 时强制重新探测（忽略 1 小时内测过的缓存）。
+// force 为 true 时强制重新探测。
 func (m *Manager) DetectAllNodes(ctx context.Context, force bool) (int, error) {
 	nodes, err := m.GetAllNodes(ctx)
 	if err != nil {
@@ -1500,7 +1825,9 @@ func (m *Manager) DetectAllNodes(ctx context.Context, force bool) (int, error) {
 	if len(nodes) == 0 {
 		return 0, nil
 	}
-	go m.detectSongzhongForNodesInternal(nodes, force)
+	if _, err := m.TriggerPatrolAsync(); err != nil {
+		return 0, err
+	}
 	return len(nodes), nil
 }
 
@@ -1659,19 +1986,5 @@ func (m *Manager) checkNodeStatus(ctx context.Context, node model.ProxyNode) *mo
 
 // sweepSongzhongCheck 周期巡检所有源中未打标或打标过期的节点
 func (m *Manager) sweepSongzhongCheck(ctx context.Context) {
-	sources, err := m.sourceRepo.ListEnabled()
-	if err != nil {
-		return
-	}
-	var allNodes []model.ProxyNode
-	// 自建节点
-	if builtin, err := m.sourceRepo.GetSourceNodes("builtin_xray"); err == nil {
-		allNodes = append(allNodes, builtin...)
-	}
-	for _, s := range sources {
-		if nodes, err := m.sourceRepo.GetSourceNodes(s.ID); err == nil {
-			allNodes = append(allNodes, nodes...)
-		}
-	}
-	m.DetectSongzhongForNodes(allNodes)
+	_, _ = m.PatrolAllNodes(ctx, false)
 }

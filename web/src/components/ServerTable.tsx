@@ -101,7 +101,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                           isOnline ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-rose-500'
                         }`}
                       />
-                      <span className="truncate max-w-[120px] 2xl:max-w-[200px] min-[1920px]:max-w-[300px] min-[2240px]:max-w-[400px]" title={s.name}>
+                      <span className="truncate max-w-[120px] 2xl:max-w-[200px] 4xl:max-w-[300px] 5xl:max-w-[400px]" title={s.name}>
                         {s.name}
                       </span>
                       {s.country_code ? (
@@ -164,7 +164,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={(e) => e.stopPropagation()}
-                              className="font-medium text-slate-800 dark:text-slate-200 hover:text-sky-600 dark:hover:text-sky-400 truncate max-w-[110px] 2xl:max-w-[160px] min-[1920px]:max-w-[240px] inline-flex items-center gap-1 group/tbl"
+                              className="font-medium text-slate-800 dark:text-slate-200 hover:text-sky-600 dark:hover:text-sky-400 truncate max-w-[110px] 2xl:max-w-[160px] 4xl:max-w-[240px] inline-flex items-center gap-1 group/tbl"
                               title={`访问官网: ${s.provider_url}`}
                             >
                               <span className="truncate">{s.provider || '官网'}</span>
@@ -172,7 +172,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                             </a>
                           ) : (
                             <span
-                              className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[110px] 2xl:max-w-[160px] min-[1920px]:max-w-[240px]"
+                              className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[110px] 2xl:max-w-[160px] 4xl:max-w-[240px]"
                               title={s.provider || '未注明'}
                             >
                               {s.provider || 'VPS'}
@@ -250,7 +250,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                           <button
                             type="button"
                             onClick={() => handleCopy(`${s.id}-v6`, ips.ipv6)}
-                            className="inline-flex items-center space-x-1 hover:text-sky-600 dark:hover:text-sky-400 transition cursor-pointer truncate max-w-[150px] 2xl:max-w-[240px] min-[1920px]:max-w-[360px] min-[2240px]:max-w-none whitespace-nowrap"
+                            className="inline-flex items-center space-x-1 hover:text-sky-600 dark:hover:text-sky-400 transition cursor-pointer truncate max-w-[150px] 2xl:max-w-[240px] 4xl:max-w-[360px] 5xl:max-w-none whitespace-nowrap"
                             title={`点击复制 IPv6: ${ips.ipv6}`}
                           >
                             <span className="truncate">{ips.ipv6}</span>

@@ -316,15 +316,29 @@ type ProxyNode struct {
 	IsBuiltin   bool   `json:"is_builtin,omitempty"`
 
 	// 存活与送中判定状态（由后台任务异步检测打标）
-	IsAlive         bool    `json:"is_alive"`
-	LatencyMs       float64 `json:"latency_ms,omitempty"`
-	CheckError      string  `json:"check_error,omitempty"`
-	IsSongzhong     bool    `json:"is_songzhong,omitempty"`
-	SongzhongReason string  `json:"songzhong_reason,omitempty"`
-	Weight          float64 `json:"weight,omitempty"` // 综合质量权重 (0 ~ 100)
+	IsAlive         bool       `json:"is_alive"`
+	LatencyMs       float64    `json:"latency_ms,omitempty"`
+	CheckError      string     `json:"check_error,omitempty"`
+	IsSongzhong     bool       `json:"is_songzhong,omitempty"`
+	SongzhongReason string     `json:"songzhong_reason,omitempty"`
+	Weight          float64    `json:"weight,omitempty"` // 综合质量权重 (0 ~ 100)
+	CheckedAt       *time.Time `json:"checked_at,omitempty"`
 
 	// IsTrafficInfo 标记该节点为流量提示信息节点（非实际路由节点）
 	IsTrafficInfo bool `json:"is_traffic_info,omitempty"`
+}
+
+// NodePatrolReport 记录节点巡检任务的执行状态与汇总统计
+type NodePatrolReport struct {
+	LastPatrolAt    time.Time `json:"last_patrol_at"`
+	IsPatrolling    bool      `json:"is_patrolling"`
+	TotalNodes      int       `json:"total_nodes"`
+	AliveNodes      int       `json:"alive_nodes"`
+	DeadNodes       int       `json:"dead_nodes"`
+	SongzhongNodes  int       `json:"songzhong_nodes"`
+	AvgLatencyMs    float64   `json:"avg_latency_ms"`
+	DurationMs      int64     `json:"duration_ms"`
+	PatrolIntervalS int       `json:"patrol_interval_s"`
 }
 
 // SubSongzhongStatus 记录单节点的检测结果缓存（包含存活与送中判定及综合权重）

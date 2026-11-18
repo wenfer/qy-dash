@@ -484,6 +484,21 @@ export interface SubPreviewNode {
   is_builtin?: boolean;
   /** 前置代理 (dialer-proxy / detour) */
   dialer_proxy?: string;
+  checked_at?: string;
+  is_traffic_info?: boolean;
+}
+
+/** 节点巡检任务执行状态与汇总统计 */
+export interface NodePatrolReport {
+  last_patrol_at?: string;
+  is_patrolling?: boolean;
+  total_nodes?: number;
+  alive_nodes?: number;
+  dead_nodes?: number;
+  songzhong_nodes?: number;
+  avg_latency_ms?: number;
+  duration_ms?: number;
+  patrol_interval_s?: number;
 }
 
 /** GET /api/v1/subscriptions/nodes 响应 */
@@ -495,6 +510,7 @@ export interface SubNodesResponse {
   songzhong_count: number;
   avg_latency: number;
   nodes: SubPreviewNode[];
+  patrol?: NodePatrolReport;
 }
 
 /** POST /api/v1/subscriptions/nodes/detect 响应 */
@@ -502,6 +518,13 @@ export interface SubNodesDetectResponse {
   ok: boolean;
   node_count: number;
   message: string;
+}
+
+/** POST /api/v1/subscriptions/nodes/patrol 响应 */
+export interface SubNodesPatrolResponse {
+  ok: boolean;
+  message: string;
+  patrol?: NodePatrolReport;
 }
 
 /** POST /api/v1/subscriptions/sources/:id/preview 响应 */

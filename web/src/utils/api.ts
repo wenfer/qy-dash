@@ -13,6 +13,7 @@ import {
   SubOutputPreview,
   SubNodesResponse,
   SubNodesDetectResponse,
+  SubNodesPatrolResponse,
   ServerRouteTestResult,
 } from '../types';
 
@@ -727,6 +728,11 @@ export const getSubNodes = (): Promise<SubNodesResponse> => {
 /** 触发全量底层节点存活与延迟异步检测 */
 export const detectSubNodes = (): Promise<SubNodesDetectResponse> => {
   return requestPostJson('/api/v1/subscriptions/nodes/detect', undefined, '触发节点存活与延迟检测失败');
+};
+
+/** 触发全量底层节点可用性定时巡检任务 */
+export const patrolSubNodes = (): Promise<SubNodesPatrolResponse> => {
+  return requestPostJson('/api/v1/subscriptions/nodes/patrol', undefined, '触发节点可用性巡检失败');
 };
 
 export interface CleanDiskResult {
