@@ -73,6 +73,12 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Route: POST /api/v1/servers/:id/repair
+	if len(parts) >= 2 && parts[1] == "repair" {
+		s.handleRepairServer(w, r, serverID)
+		return
+	}
+
 	// Route: POST /api/v1/servers/:id/reality-sni
 	if len(parts) >= 2 && parts[1] == "reality-sni" {
 		s.handleRealitySNIRecommendation(w, r, serverID)

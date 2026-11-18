@@ -395,6 +395,7 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/overview", s.handleOverview)
 	mux.HandleFunc("/api/v1/servers", s.handleServers)
 	mux.HandleFunc("/api/v1/servers/", s.handleServerByID)
+	mux.HandleFunc("/api/v1/repair", s.handleRepairAllServers)
 	mux.HandleFunc("/api/v1/settings/cloudflare", s.handleCloudflareSettings)
 	mux.HandleFunc("/api/v1/settings/cloudflare/verify", s.handleVerifyCloudflareToken)
 	mux.HandleFunc("/api/v1/notifications", s.handleNotifications)
@@ -807,14 +808,22 @@ func (s *Server) getActiveSubClientsForServer(serverID string) []xray.VLESSClien
 	return clients
 }
 
-// getActiveSingBoxUsersForServer 获取分配给指定服务器节点的所有有效输出订阅专属 SingBox 用户 (Reality + Hysteria2)
+// getActiveSingBoxUsersForServer 是 activeSingBoxUsersForNodes 的数据库版本，
+// 供常规同步路径使用。修复流程会先轮换内存中的凭据再下发配置，因此必须使用
+// 接受 nodes 参数的版本，否则派生用户仍会按旧密码计算，造成新一轮认证失败。
 func (s *Server) getActiveSingBoxUsersForServer(serverID string) (realityUsers []singbox.SingBoxUser, hyUsers []singbox.SingBoxUser) {
-	if s.subOutputRepo == nil || s.nodeRepo == nil {
+	if s.nodeRepo == nil {
 		return nil, nil
 	}
-
 	nodes, err := s.nodeRepo.ListByServerID(serverID)
 	if err != nil || len(nodes) == 0 {
+		return nil, nil
+	}
+	return s.activeSingBoxUsersForNodes(serverID, nodes)
+}
+
+func (s *Server) activeSingBoxUsersForNodes(serverID string, nodes []*model.XrayNode) (realityUsers []singbox.SingBoxUser, hyUsers []singbox.SingBoxUser) {
+	if s.subOutputRepo == nil || len(nodes) == 0 {
 		return nil, nil
 	}
 
@@ -1029,7 +1038,7 @@ func validateRealityIdentity(n *model.XrayNode, privKey string, params map[strin
 }
 
 func (s *Server) syncSingBoxNodes(ctx context.Context, serverID string, nodes []*model.XrayNode, runner func(string) (string, error)) error {
-	realityUsers, hyUsers := s.getActiveSingBoxUsersForServer(serverID)
+	realityUsers, hyUsers := s.activeSingBoxUsersForNodes(serverID, nodes)
 	var realities []singbox.RealityInboundOptions
 	var hysterias []singbox.Hysteria2InboundOptions
 
@@ -1155,30 +1164,74 @@ func (s *Server) syncXrayNodes(ctx context.Context, srv *model.Server, rawCred s
 	return errors.Join(errs...)
 }
 
-// SyncProxyClientsForServer 动态同步指定服务器上代理核心（Xray/Sing-box）的各订阅输出专属客户端凭据，并平滑热重载
+// SyncProxyClientsForServer 动态同步指定服务器上代理核心（Xray/Sing-box）的各订阅输出专属客户端凭据，并平滑热重载。
+// 主机离线/服务器不存在属于预期情况，按历史行为静默跳过；需要明确失败原因的调用方请使用 Strict 版本。
 func (s *Server) SyncProxyClientsForServer(ctx context.Context, serverID string) error {
+	return s.syncProxyClientsForServer(ctx, serverID, false)
+}
+
+// SyncProxyClientsForServerStrict 与 SyncProxyClientsForServer 相同，但主机不可达、
+// 服务器不存在、节点为空等都会返回明确错误，供「一键修复」等需要向用户报告结果的流程使用。
+func (s *Server) SyncProxyClientsForServerStrict(ctx context.Context, serverID string) error {
+	return s.syncProxyClientsForServer(ctx, serverID, true)
+}
+
+func (s *Server) syncProxyClientsForServer(ctx context.Context, serverID string, strict bool) error {
 	if s.serverRepo == nil || s.nodeRepo == nil {
+		if strict {
+			return fmt.Errorf("服务未初始化节点仓储，无法同步")
+		}
 		return nil
 	}
 
 	srv, err := s.serverRepo.GetByID(serverID)
 	if err != nil || srv == nil {
+		if strict {
+			if err != nil {
+				return fmt.Errorf("读取服务器 %s 失败: %w", serverID, err)
+			}
+			return fmt.Errorf("服务器 %s 不存在", serverID)
+		}
 		return nil
 	}
 
 	// 仅在 Agent 在线或配置了 SSH 凭据时执行同步
 	runner, rawCred, err := s.getRunnerAndCred(ctx, srv)
 	if err != nil {
+		if strict {
+			return fmt.Errorf("服务器 %s 无法连接: %w", serverID, err)
+		}
 		return nil // 主机暂时无法连接，等待后续上线时同步
+	}
+	// Agent 离线但配置了 SSH 时，getRunnerAndCred 只返回凭据而不返回 runner；
+	// 这里必须适配成可执行脚本的 runner，否则 sing-box 下发会空调用。
+	runner = singBoxScriptRunner(ctx, srv, rawCred, runner)
+	if runner == nil {
+		if strict {
+			return fmt.Errorf("服务器 %s 没有可用的脚本执行通道", serverID)
+		}
+		return nil
 	}
 
 	nodes, err := s.nodeRepo.ListByServerID(serverID)
 	if err != nil || len(nodes) == 0 {
+		if strict {
+			if err != nil {
+				return fmt.Errorf("读取服务器 %s 节点失败: %w", serverID, err)
+			}
+			return fmt.Errorf("服务器 %s 没有可同步的节点", serverID)
+		}
 		return nil
 	}
 
-	// 按节点实际 Core 分流。历史上只要服务器上有任意一个 sing-box 节点，
-	// 整台服务器的所有节点（含 Xray）都被塞进 sing-box 配置，混合核心部署会互相覆盖。
+	return s.applyProxyClients(ctx, srv, runner, rawCred, nodes)
+}
+
+// applyProxyClients 按节点实际 Core 分流并下发配置。nodes 可以是数据库中的节点，
+// 也可以是修复流程中已轮换凭据但尚未落库的节点——这是保证「先下发、后落库」的关键。
+func (s *Server) applyProxyClients(ctx context.Context, srv *model.Server, runner func(string) (string, error), rawCred string, nodes []*model.XrayNode) error {
+	// 历史上只要服务器上有任意一个 sing-box 节点，整台服务器的所有节点（含 Xray）
+	// 都被塞进 sing-box 配置，混合核心部署会互相覆盖。
 	var singBoxNodes, xrayNodes []*model.XrayNode
 	for _, n := range nodes {
 		if n.Core == model.ProxyCoreSingBox {
@@ -1190,7 +1243,7 @@ func (s *Server) SyncProxyClientsForServer(ctx context.Context, serverID string)
 
 	var errs []error
 	if len(singBoxNodes) > 0 {
-		if err := s.syncSingBoxNodes(ctx, serverID, singBoxNodes, runner); err != nil {
+		if err := s.syncSingBoxNodes(ctx, srv.ID, singBoxNodes, runner); err != nil {
 			errs = append(errs, err)
 		}
 	}

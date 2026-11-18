@@ -22,6 +22,7 @@ import {
   Power,
   AlertTriangle,
   GitFork,
+  Wrench,
   Store,
   Calendar,
   ExternalLink,
@@ -31,7 +32,7 @@ import {
 import * as LucideIcons from 'lucide-react';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch, getServerIPs } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
-import { cleanServerDisk, controlServerPower, getServerRouteTest, runFullGFWDetection, getServerIPStack, setServerIPStack, ServerIPStackStatus, requestJson, requestPostJson, requestDelete } from '../utils/api';
+import { cleanServerDisk, controlServerPower, getServerRouteTest, runFullGFWDetection, getServerIPStack, setServerIPStack, ServerIPStackStatus, repairServerNodes, RepairReport, requestJson, requestPostJson, requestDelete } from '../utils/api';
 import { formatPrice, getRenewalInfo } from '../utils/billing';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
 import { usePluginDrawerActions } from '../plugins/registry';
@@ -141,6 +142,9 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   }, [item, onClose, onRefresh]);
   const [cleaningDisk, setCleaningDisk] = React.useState(false);
   const [cleanFeedback, setCleanFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
+  const [repairConfirm, setRepairConfirm] = React.useState(false);
+  const [repairing, setRepairing] = React.useState(false);
+  const [repairFeedback, setRepairFeedback] = React.useState<{ text: string; isError?: boolean; report?: RepairReport } | null>(null);
   const [powerLoading, setPowerLoading] = React.useState<'reboot' | 'shutdown' | null>(null);
   const [powerFeedback, setPowerFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
   const [powerConfirmAction, setPowerConfirmAction] = React.useState<'reboot' | 'shutdown' | null>(null);
@@ -319,6 +323,26 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
       setTimeout(() => setCleanFeedback(null), 6000);
     } finally {
       setCleaningDisk(false);
+    }
+  };
+
+  const handleRepairNodes = async () => {
+    if (!item?.server.id || repairing) return;
+    setRepairing(true);
+    setRepairFeedback(null);
+    setRepairConfirm(false);
+    try {
+      const report = await repairServerNodes(item.server.id);
+      const failed = report.results.filter((r) => r.action === 'failed' || r.error);
+      const text = failed.length > 0
+        ? `${report.message}；失败节点：${failed.map((f) => `${f.protocol}:${f.port}`).join('、')}`
+        : report.message;
+      setRepairFeedback({ text, isError: !report.success || failed.length > 0, report });
+      if (report.success) onRefresh?.();
+    } catch (err: any) {
+      setRepairFeedback({ text: err.message || '一键修复失败', isError: true });
+    } finally {
+      setRepairing(false);
     }
   };
 
@@ -873,6 +897,17 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
                     <button
                       type="button"
+                      onClick={() => setRepairConfirm(true)}
+                      disabled={!isOnline || repairing}
+                      className="px-3 py-1.5 rounded-md bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                      title="重新生成节点密钥与密码，重建分享链接，下发核心配置并重启服务"
+                    >
+                      {repairing ? <Loader2 size={12} className="animate-spin" /> : <Wrench size={12} />}
+                      <span>{repairing ? '修复中...' : '一键修复'}</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => onToggleXray(item, 'restart')}
                       className="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-400 border border-slate-200 dark:border-slate-700 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
                       title="平滑重载或重启代理核心服务"
@@ -921,6 +956,46 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       <span>卸载扩展</span>
                     </button>
                   </div>
+
+                  {repairConfirm && (
+                    <div className="rounded-md border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-2.5 space-y-2">
+                      <div className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+                        将重新生成该主机上所有节点的 Reality 密钥 / Hysteria2 密码，重建分享链接并下发配置、刷新订阅、重启核心。
+                        现有订阅链接需要重新导入客户端，确定继续？
+                      </div>
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setRepairConfirm(false)}
+                          className="px-2.5 py-1 rounded-md text-xs border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+                        >
+                          取消
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleRepairNodes}
+                          className="px-2.5 py-1 rounded-md text-xs bg-amber-600 hover:bg-amber-500 text-white cursor-pointer"
+                        >
+                          确认修复
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {repairFeedback && (
+                    <div className={`text-xs px-2.5 py-2 rounded-sm border ${
+                      repairFeedback.isError
+                        ? 'text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30'
+                        : 'text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/30'
+                    }`}>
+                      <div className="font-medium leading-relaxed">{repairFeedback.text}</div>
+                      {repairFeedback.report?.results.filter((r) => r.share_link).map((r) => (
+                        <div key={r.node_id} className="mt-1.5 text-2xs font-mono break-all opacity-80" title={r.share_link}>
+                          {r.protocol}:{r.port} → {r.share_link}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="bg-slate-50/70 dark:bg-slate-950/60 border border-dashed border-slate-300 dark:border-slate-800 rounded-lg p-4 text-center space-y-2.5">

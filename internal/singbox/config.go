@@ -47,6 +47,10 @@ type ConfigOptions struct {
 	// 两者与单数入口可共存；tag 会在超过一个时自动加序号后缀以保证唯一。
 	Realities []RealityInboundOptions
 	Hysterias []Hysteria2InboundOptions
+
+	// BlockCN 控制是否阻断出站回国流量 (CN IP / CN 域名) 及私有内网 IP，默认启用。
+	// nil 时默认取 true。
+	BlockCN *bool
 }
 
 func GenerateConfig(opts ConfigOptions) (string, error) {
@@ -165,6 +169,59 @@ func GenerateConfig(opts ConfigOptions) (string, error) {
 		return "", fmt.Errorf("至少需要启用一种入站协议")
 	}
 
+	rules := make([]any, 0, 2)
+	ruleSets := make([]any, 0, 2)
+	blockCN := opts.BlockCN == nil || *opts.BlockCN
+	if blockCN {
+		rules = append(rules,
+			map[string]any{
+				"ip_is_private": true,
+				"outbound":      "block",
+			},
+			map[string]any{
+				"rule_set": []string{"geoip-cn", "geosite-cn"},
+				"outbound": "block",
+			},
+		)
+		ruleSets = append(ruleSets,
+			map[string]any{
+				"tag":             "geoip-cn",
+				"type":            "remote",
+				"format":          "binary",
+				"url":             "https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/geoip-cn.srs",
+				"download_detour": "direct",
+			},
+			map[string]any{
+				"tag":             "geosite-cn",
+				"type":            "remote",
+				"format":          "binary",
+				"url":             "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-cn.srs",
+				"download_detour": "direct",
+			},
+		)
+	}
+
+	routeCfg := map[string]any{
+		"final": "direct",
+	}
+	if len(rules) > 0 {
+		routeCfg["rules"] = rules
+	}
+	if len(ruleSets) > 0 {
+		routeCfg["rule_set"] = ruleSets
+	}
+
+	experimentalCfg := map[string]any{
+		"clash_api": map[string]any{
+			"external_controller": "127.0.0.1:9090",
+		},
+	}
+	if blockCN {
+		experimentalCfg["cache_file"] = map[string]any{
+			"enabled": true,
+		}
+	}
+
 	cfg := map[string]any{
 		"log":      map[string]any{"level": "warn", "timestamp": true},
 		"inbounds": inbounds,
@@ -172,12 +229,8 @@ func GenerateConfig(opts ConfigOptions) (string, error) {
 			map[string]any{"type": "direct", "tag": "direct"},
 			map[string]any{"type": "block", "tag": "block"},
 		},
-		"route": map[string]any{"final": "direct"},
-		"experimental": map[string]any{
-			"clash_api": map[string]any{
-				"external_controller": "127.0.0.1:9090",
-			},
-		},
+		"route":        routeCfg,
+		"experimental": experimentalCfg,
 	}
 	b, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {

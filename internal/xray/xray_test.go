@@ -151,3 +151,45 @@ func TestBuildRealityShareLink(t *testing.T) {
 		t.Fatalf("expected bracketed IPv6 in url, got: %s", ipv6Link)
 	}
 }
+
+func TestGenerateRealityConfig_BlockCN(t *testing.T) {
+	cfgJSON, err := GenerateRealityConfig(443, "test-uuid-1234", "itunes.apple.com", "privkey", "shortid")
+	if err != nil {
+		t.Fatalf("failed to generate reality config: %v", err)
+	}
+
+	var parsed ServerConfig
+	if err := json.Unmarshal([]byte(cfgJSON), &parsed); err != nil {
+		t.Fatalf("unmarshal error: %v", err)
+	}
+
+	if parsed.Routing == nil {
+		t.Fatalf("routing config must be present")
+	}
+	if parsed.Routing.DomainStrategy != "IPIfNonMatch" {
+		t.Errorf("domainStrategy expected IPIfNonMatch, got: %s", parsed.Routing.DomainStrategy)
+	}
+
+	hasGeoIPBlock := false
+	hasGeoSiteBlock := false
+	for _, rule := range parsed.Routing.Rules {
+		if rule.OutboundTag == "block" {
+			for _, ip := range rule.IP {
+				if ip == "geoip:cn" {
+					hasGeoIPBlock = true
+				}
+			}
+			for _, domain := range rule.Domain {
+				if domain == "geosite:cn" {
+					hasGeoSiteBlock = true
+				}
+			}
+		}
+	}
+	if !hasGeoIPBlock {
+		t.Errorf("expected geoip:cn block rule in Xray config: %s", cfgJSON)
+	}
+	if !hasGeoSiteBlock {
+		t.Errorf("expected geosite:cn block rule in Xray config: %s", cfgJSON)
+	}
+}

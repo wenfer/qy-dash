@@ -202,3 +202,38 @@ func TestGenerateSingleNodeKeepsStableTag(t *testing.T) {
 		t.Errorf("单节点 Reality 端口缺失:\n%s", cfg)
 	}
 }
+
+func TestGenerateConfig_BlockCN(t *testing.T) {
+	// 默认启用 BlockCN
+	cfgDefault, err := GenerateConfig(ConfigOptions{
+		Reality: &RealityInboundOptions{Port: 443, UUID: "u", ServerName: "cdn.jsdelivr.net", PrivateKey: "priv", ShortID: "aaaa1111"},
+	})
+	if err != nil {
+		t.Fatalf("GenerateConfig 失败: %v", err)
+	}
+	if !strings.Contains(cfgDefault, `"ip_is_private": true`) {
+		t.Errorf("默认应包含 ip_is_private 阻断规则: %s", cfgDefault)
+	}
+	if !strings.Contains(cfgDefault, `"geoip-cn"`) || !strings.Contains(cfgDefault, `"geosite-cn"`) {
+		t.Errorf("默认应包含 geoip-cn/geosite-cn 阻断规则与规则集: %s", cfgDefault)
+	}
+	if !strings.Contains(cfgDefault, `"cache_file"`) {
+		t.Errorf("启用 BlockCN 时应开启 cache_file: %s", cfgDefault)
+	}
+
+	// 显式禁用 BlockCN
+	disabled := false
+	cfgDisabled, err := GenerateConfig(ConfigOptions{
+		Reality: &RealityInboundOptions{Port: 443, UUID: "u", ServerName: "cdn.jsdelivr.net", PrivateKey: "priv", ShortID: "aaaa1111"},
+		BlockCN: &disabled,
+	})
+	if err != nil {
+		t.Fatalf("GenerateConfig 禁用 BlockCN 失败: %v", err)
+	}
+	if strings.Contains(cfgDisabled, `"ip_is_private"`) {
+		t.Errorf("禁用 BlockCN 时不应包含 ip_is_private 规则: %s", cfgDisabled)
+	}
+	if strings.Contains(cfgDisabled, `"geoip-cn"`) {
+		t.Errorf("禁用 BlockCN 时不应包含 geoip-cn 规则集: %s", cfgDisabled)
+	}
+}

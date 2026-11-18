@@ -37,13 +37,16 @@ type PolicySystem struct {
 }
 
 type RoutingConfig struct {
-	Rules []RoutingRule `json:"rules"`
+	DomainStrategy string        `json:"domainStrategy,omitempty"`
+	Rules          []RoutingRule `json:"rules"`
 }
 
 type RoutingRule struct {
 	Type        string   `json:"type"`
-	InboundTag  []string `json:"inboundTag"`
+	InboundTag  []string `json:"inboundTag,omitempty"`
 	OutboundTag string   `json:"outboundTag"`
+	IP          []string `json:"ip,omitempty"`
+	Domain      []string `json:"domain,omitempty"`
 }
 
 type LogConfig struct {
@@ -238,11 +241,22 @@ func GenerateRealityConfigWithClients(port int, uuid string, destSNI string, pri
 			},
 		},
 		Routing: &RoutingConfig{
+			DomainStrategy: "IPIfNonMatch",
 			Rules: []RoutingRule{
 				{
 					Type:        "field",
 					InboundTag:  []string{"api-in"},
 					OutboundTag: "api",
+				},
+				{
+					Type:        "field",
+					OutboundTag: "block",
+					IP:          []string{"geoip:private", "geoip:cn"},
+				},
+				{
+					Type:        "field",
+					OutboundTag: "block",
+					Domain:      []string{"geosite:cn"},
 				},
 			},
 		},
