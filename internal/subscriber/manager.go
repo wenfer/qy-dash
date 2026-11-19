@@ -467,8 +467,12 @@ func (m *Manager) fetchAndParse(ctx context.Context, src *model.SubscriptionSour
 		return nil, fetchMeta{}, err
 	}
 	if res.NotModified {
-		// 上游 304：内容未变，沿用已记录的节点数与内容哈希
-		return nil, fetchMeta{etag: src.LastETag, userInfo: src.LastUserInfo}, errNotModified
+		// 上游 304：内容未变，若上游本次仍携带 userinfo 则更新，否则沿用旧值
+		userInfo := src.LastUserInfo
+		if res.UserInfo != "" {
+			userInfo = res.UserInfo
+		}
+		return nil, fetchMeta{etag: src.LastETag, userInfo: userInfo}, errNotModified
 	}
 
 	nodes, err := m.parseByFormat(src.Format, res.Content)
@@ -873,9 +877,7 @@ func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource
 	s.LastStatus = model.SubStatusOK
 	s.LastError = ""
 	s.NodeCount = len(nodes)
-	if res.UserInfo != "" {
-		s.LastUserInfo = res.UserInfo
-	}
+	s.LastUserInfo = res.UserInfo
 	_ = m.sourceRepo.UpdateFetchStatus(s)
 	nodesCopy := make([]model.ProxyNode, len(nodes))
 	copy(nodesCopy, nodes)

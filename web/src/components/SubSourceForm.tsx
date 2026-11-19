@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Check, Copy, Eye, EyeOff, Loader2, Save, X } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Check, Copy, Loader2, Save, X } from 'lucide-react';
 import { createSubSource, getSubSourceURL, updateSubSource } from '../utils/api';
 import type { SubscriptionSource } from '../types';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
@@ -18,11 +18,39 @@ const FORMAT_OPTIONS = [
   { value: 'singbox', label: 'sing-box JSON' },
 ];
 
+/**
+ * 规范化用户输入或粘贴的订阅 URL：
+ * 1. 提取客户端一键导入链接 (如 clash://install-config?url=...) 内的真实 HTTP(S) 地址
+ * 2. 补全误丢失或未携带的 https:// 协议头，防止 https 被过滤
+ */
+export function normalizeSubUrl(raw: string): string {
+  let val = raw.trim();
+  if (!val) return '';
+
+  // 1. 如果是从客户端一键导入链接 (如 clash:// / stash:// / sub:// 等) 提取真实 URL 参数
+  if (/^[a-zA-Z0-9_-]+:\/\//i.test(val) && !val.startsWith('http://') && !val.startsWith('https://')) {
+    try {
+      const match = val.match(/[?&]url=([^&]+)/i);
+      if (match && match[1]) {
+        val = decodeURIComponent(match[1]).trim();
+      }
+    } catch {}
+  }
+
+  // 2. 如果误丢了 https (如粘贴为 ://sub.example.com/...) 或缺少协议头 (如 sub.example.com/...)
+  if (val.startsWith('://')) {
+    val = 'https' + val;
+  } else if (!val.startsWith('http://') && !val.startsWith('https://')) {
+    val = 'https://' + val;
+  }
+
+  return val;
+}
+
 export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, onSaved }) => {
   const isEdit = !!source;
   const [name, setName] = useState(source?.name || '');
-  // 源类型创建后不可更改，且新建只允许 remote（见下方源类型区块的说明），
-  // 因此这里只读不写
+  // 源类型创建后不可更改，且新建只允许 remote（见下方源类型区块的说明），因此这里只读不写
   const [sourceType] = useState<'remote' | 'builtin_xray'>(
     source?.source_type || 'remote'
   );
@@ -35,32 +63,40 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [plainUrl, setPlainUrl] = useState<string | null>(null);
-  const [showPlain, setShowPlain] = useState(false);
-  const [loadingUrl, setLoadingUrl] = useState(false);
+  const [loadingUrl, setLoadingUrl] = useState(isEdit && sourceType === 'remote');
   const [copiedUrl, setCopiedUrl] = useState(false);
 
-  const fetchCurrentUrl = async (): Promise<string> => {
-    if (plainUrl) return plainUrl;
-    if (!source) return '';
-    setLoadingUrl(true);
-    try {
-      const res = await getSubSourceURL(source.id);
-      setPlainUrl(res.url);
-      return res.url;
-    } catch (e) {
-      setError(e instanceof Error ? e.message : '获取完整 URL 失败');
-      return '';
-    } finally {
-      setLoadingUrl(false);
+  // 编辑模式下挂载时直接拉取完整、未脱敏的真实地址，无需隐藏或手动展开
+  useEffect(() => {
+    if (isEdit && source && source.source_type !== 'builtin_xray') {
+      let isMounted = true;
+      setLoadingUrl(true);
+      getSubSourceURL(source.id)
+        .then((res) => {
+          if (isMounted && res.url) {
+            setUrl(res.url);
+          }
+        })
+        .catch((e) => {
+          if (isMounted) {
+            setError(e instanceof Error ? e.message : '获取完整订阅链接失败');
+          }
+        })
+        .finally(() => {
+          if (isMounted) {
+            setLoadingUrl(false);
+          }
+        });
+      return () => {
+        isMounted = false;
+      };
     }
-  };
+  }, [isEdit, source]);
 
   const handleCopyCurrentUrl = async () => {
-    const full = await fetchCurrentUrl();
-    if (!full) return;
+    if (!url) return;
     try {
-      await navigator.clipboard.writeText(full);
+      await navigator.clipboard.writeText(url);
       setCopiedUrl(true);
       setTimeout(() => setCopiedUrl(false), 2000);
     } catch {
@@ -68,21 +104,12 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
     }
   };
 
-  const handleToggleReveal = async () => {
-    if (showPlain) {
-      setShowPlain(false);
-      return;
-    }
-    const full = await fetchCurrentUrl();
-    if (full) {
-      setShowPlain(true);
-    }
-  };
-
-  const handleFillCurrentUrl = async () => {
-    const full = await fetchCurrentUrl();
-    if (full) {
-      setUrl(full);
+  const handleUrlPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const text = e.clipboardData.getData('text');
+    if (text) {
+      e.preventDefault();
+      const normalized = normalizeSubUrl(text);
+      setUrl(normalized);
     }
   };
 
@@ -91,7 +118,8 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
       setError('请填写订阅源名称');
       return;
     }
-    if (sourceType === 'remote' && !isEdit && !url.trim()) {
+    const finalUrl = sourceType === 'remote' ? normalizeSubUrl(url) : '';
+    if (sourceType === 'remote' && !finalUrl) {
       setError('远端订阅源必须填写 URL');
       return;
     }
@@ -113,10 +141,9 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
     setError('');
     try {
       if (isEdit && source) {
-        // 编辑时留空 URL 表示保持原地址（服务端不会覆盖密文）
         await updateSubSource(source.id, {
           name: name.trim(),
-          ...(url.trim() ? { url: url.trim() } : {}),
+          url: finalUrl,
           format,
           sort_order: sortOrder,
           request_headers: requestHeaders.trim(),
@@ -127,7 +154,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
         await createSubSource({
           name: name.trim(),
           source_type: sourceType,
-          url: url.trim(),
+          url: finalUrl,
           format,
           sort_order: sortOrder,
           request_headers: requestHeaders.trim(),
@@ -155,7 +182,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">{isEdit ? '编辑订阅源' : '新增订阅源'}</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {isEdit ? 'URL 留空表示保持原有地址不变' : '上游 URL 含凭据，服务端加密存储且仅脱敏展示'}
+              {isEdit ? '修改订阅源配置与上游地址' : '配置远端机场订阅链接与更新参数'}
             </p>
           </div>
           <button
@@ -192,64 +219,29 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
           {sourceType === 'remote' && (
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  上游 URL {isEdit && <span className="text-slate-500 font-normal">（留空则不修改）</span>}
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <span>上游 URL *</span>
+                  {loadingUrl && <Loader2 size={11} className="animate-spin text-sky-500" />}
                 </label>
-                {isEdit && source && (
-                  <div className="flex items-center gap-2 text-2xs">
-                    <button
-                      type="button"
-                      onClick={handleCopyCurrentUrl}
-                      disabled={loadingUrl}
-                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer disabled:opacity-50"
-                      title="复制完整链接"
-                    >
-                      {copiedUrl ? <Check size={11} className="text-emerald-500" /> : <Copy size={11} />}
-                      <span>{copiedUrl ? '已复制' : '复制原链接'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleToggleReveal}
-                      disabled={loadingUrl}
-                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer disabled:opacity-50"
-                      title={showPlain ? '隐藏原链接' : '查看原链接'}
-                    >
-                      {loadingUrl ? (
-                        <Loader2 size={11} className="animate-spin" />
-                      ) : showPlain ? (
-                        <EyeOff size={11} />
-                      ) : (
-                        <Eye size={11} />
-                      )}
-                      <span>{showPlain ? '隐藏原链接' : '查看原链接'}</span>
-                    </button>
-                    {!url && (
-                      <button
-                        type="button"
-                        onClick={handleFillCurrentUrl}
-                        disabled={loadingUrl}
-                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer disabled:opacity-50"
-                        title="将当前完整链接填入输入框，方便修改"
-                      >
-                        填入以编辑
-                      </button>
-                    )}
-                  </div>
+                {url && (
+                  <button
+                    type="button"
+                    onClick={handleCopyCurrentUrl}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer text-2xs"
+                    title="复制完整链接"
+                  >
+                    {copiedUrl ? <Check size={11} className="text-emerald-500" /> : <Copy size={11} />}
+                    <span>{copiedUrl ? '已复制' : '复制链接'}</span>
+                  </button>
                 )}
               </div>
               <input
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
+                onPaste={handleUrlPaste}
                 placeholder="https://sub.example.com/link/xxxxxx"
                 className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
               />
-              {isEdit && source?.url_masked && (
-                <div className="flex items-center justify-between text-2xs text-slate-500 mt-1 font-mono">
-                  <span className="truncate select-all" title={showPlain && plainUrl ? plainUrl : source.url_masked}>
-                    当前：{showPlain && plainUrl ? plainUrl : source.url_masked}
-                  </span>
-                </div>
-              )}
             </div>
           )}
 
@@ -333,7 +325,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
           </button>
           <button
             onClick={handleSubmit}
-            disabled={saving}
+            disabled={saving || loadingUrl}
             className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-500 hover:bg-sky-600 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
           >
             {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}

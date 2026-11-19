@@ -170,6 +170,50 @@ func TestSubSourceValidation(t *testing.T) {
 	}, http.StatusBadRequest)
 }
 
+func TestSubSourceURLNormalization(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	// 1. 无 scheme 自动补全 https://
+	res1 := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources", map[string]any{
+		"name":        "源1",
+		"source_type": "remote",
+		"url":         "sub.example.com/link1",
+	}, http.StatusCreated)
+	id1, _ := res1["id"].(string)
+
+	urlResp1 := doJSON(t, srv, http.MethodGet, "/api/v1/subscriptions/sources/"+id1+"/url", nil, http.StatusOK)
+	if urlResp1["url"] != "https://sub.example.com/link1" {
+		t.Fatalf("自动补齐 https 失败: %v", urlResp1)
+	}
+
+	// 2. 剪切丢失 scheme 只剩 ://
+	res2 := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources", map[string]any{
+		"name":        "源2",
+		"source_type": "remote",
+		"url":         "://sub.example.com/link2",
+	}, http.StatusCreated)
+	id2, _ := res2["id"].(string)
+
+	urlResp2 := doJSON(t, srv, http.MethodGet, "/api/v1/subscriptions/sources/"+id2+"/url", nil, http.StatusOK)
+	if urlResp2["url"] != "https://sub.example.com/link2" {
+		t.Fatalf("补全 :// 失败: %v", urlResp2)
+	}
+
+	// 3. 客户端一键导入链接提取 URL
+	res3 := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources", map[string]any{
+		"name":        "源3",
+		"source_type": "remote",
+		"url":         "clash://install-config?url=https%3A%2F%2Fsub.example.com%2Flink3",
+	}, http.StatusCreated)
+	id3, _ := res3["id"].(string)
+
+	urlResp3 := doJSON(t, srv, http.MethodGet, "/api/v1/subscriptions/sources/"+id3+"/url", nil, http.StatusOK)
+	if urlResp3["url"] != "https://sub.example.com/link3" {
+		t.Fatalf("解析客户端一键导入链接失败: %v", urlResp3)
+	}
+}
+
 // TestSubSourceBuiltinTypeRejected 验证 builtin_xray 伪源入口已被关闭。
 //
 // 该类型曾用于并入自建节点，但与转换规则上的 embed_local_nodes 开关读取

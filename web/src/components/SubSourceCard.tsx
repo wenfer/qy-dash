@@ -3,6 +3,7 @@ import { AlertCircle, Check, Copy, Database, Edit3, ExternalLink, Eye, EyeOff, G
 import { deleteSubSource, getSubSourceURL, refreshSubSource } from '../utils/api';
 import type { SubscriptionSource } from '../types';
 import { SubTrafficInfo } from './SubTrafficInfo';
+import { hasTrafficStats, parseSubUserInfo } from '../utils/subUserinfo';
 
 interface SubSourceCardProps {
   source: SubscriptionSource;
@@ -277,8 +278,8 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
         )}
       </div>
 
-      {/* 流量信息（如果有） */}
-      {source.last_userinfo && (
+      {/* 流量信息（仅当上游响应了统计流量时展示） */}
+      {hasTrafficStats(parseSubUserInfo(source.last_userinfo)) && (
         <SubTrafficInfo userinfo={source.last_userinfo} />
       )}
 

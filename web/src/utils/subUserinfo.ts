@@ -42,3 +42,19 @@ export function parseSubUserInfo(raw?: string): ParsedSubUserInfo | null {
   if (!hasValidField) return null;
   return result;
 }
+
+/**
+ * 校验解析出的 subscription-userinfo 是否包含上游实际响应的有效流量统计数据。
+ *
+ * 核心判定准则（对齐用户诉求）：
+ * 1. 订阅源上游如果响应了统计流量才显示；
+ * 2. 未响应、不支持、或全为 0 (如 upload=0; download=0; total=0)、或仅含到期时间而无流量限额/用量统计时，均不显示流量统计。
+ */
+export function hasTrafficStats(parsed: ParsedSubUserInfo | null): boolean {
+  if (!parsed) return false;
+  const hasTotal = typeof parsed.total === 'number' && parsed.total > 0;
+  const hasUsage =
+    (typeof parsed.upload === 'number' && parsed.upload > 0) ||
+    (typeof parsed.download === 'number' && parsed.download > 0);
+  return hasTotal || hasUsage;
+}

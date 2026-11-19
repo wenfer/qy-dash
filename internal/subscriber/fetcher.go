@@ -136,7 +136,11 @@ func (f *Fetcher) Fetch(ctx context.Context, rawURL string, headers map[string]s
 
 	// 3. 304 协商：内容未变化
 	if resp.StatusCode == http.StatusNotModified {
-		return &FetchResult{NotModified: true, ETag: resp.Header.Get("ETag")}, nil
+		return &FetchResult{
+			NotModified: true,
+			ETag:        resp.Header.Get("ETag"),
+			UserInfo:    extractUserInfo(resp),
+		}, nil
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("上游返回异常状态码 %d", resp.StatusCode)
@@ -153,9 +157,36 @@ func (f *Fetcher) Fetch(ctx context.Context, rawURL string, headers map[string]s
 
 	return &FetchResult{
 		Content:  string(body),
-		UserInfo: resp.Header.Get("subscription-userinfo"),
+		UserInfo: extractUserInfo(resp),
 		ETag:     resp.Header.Get("ETag"),
 	}, nil
+}
+
+// extractUserInfo 从 HTTP 响应头提取上游 subscription-userinfo。
+// 兼容主流机场及变体头名，过滤空串及伪值（如 "null", "undefined", "none"）。
+func extractUserInfo(resp *http.Response) string {
+	if resp == nil || resp.Header == nil {
+		return ""
+	}
+	candidates := []string{
+		"subscription-userinfo",
+		"Subscription-Userinfo",
+		"Subscription-UserInfo",
+		"x-subscription-userinfo",
+		"userinfo",
+	}
+	for _, k := range candidates {
+		val := strings.TrimSpace(resp.Header.Get(k))
+		if val == "" {
+			continue
+		}
+		lower := strings.ToLower(val)
+		if lower == "null" || lower == "undefined" || lower == "none" || lower == "nil" || lower == "{}" {
+			continue
+		}
+		return val
+	}
+	return ""
 }
 
 // preValidateHost 请求前解析主机名并逐个校验 IP（快速失败）。

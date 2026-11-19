@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -82,8 +83,8 @@ func (s *Server) createSubSource(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, "不支持的源类型")
 		return
 	}
-	url := strings.TrimSpace(req.URL)
-	if sourceType == model.SubSourceRemote && url == "" {
+	subURL := normalizeSubSourceURL(req.URL)
+	if sourceType == model.SubSourceRemote && subURL == "" {
 		s.writeError(w, http.StatusBadRequest, "远端订阅源必须填写 URL")
 		return
 	}
@@ -91,7 +92,7 @@ func (s *Server) createSubSource(w http.ResponseWriter, r *http.Request) {
 	src := &model.SubscriptionSource{
 		Name:           strings.TrimSpace(req.Name),
 		SourceType:     sourceType,
-		URLPlain:       url,
+		URLPlain:       subURL,
 		Format:         subSourceFormatOrDefault(req.Format),
 		Enabled:        true,
 		SortOrder:      req.SortOrder,
@@ -230,7 +231,13 @@ func (s *Server) updateSubSource(w http.ResponseWriter, r *http.Request, id stri
 
 	// URL 仅在显式传入非空值时更新（留空表示保持原密文）
 	if req.URL != nil && strings.TrimSpace(*req.URL) != "" {
-		existing.URLPlain = strings.TrimSpace(*req.URL)
+		newURL := normalizeSubSourceURL(*req.URL)
+		if newURL != existing.URLPlain {
+			existing.URLPlain = newURL
+			// URL 变更后，旧的 ETag、内容哈希与用户流量信息均失效，清理以避免悬挂旧源状态
+			existing.LastETag = ""
+			existing.LastUserInfo = ""
+		}
 	}
 	if req.Name != nil && strings.TrimSpace(*req.Name) != "" {
 		existing.Name = strings.TrimSpace(*req.Name)
@@ -256,6 +263,34 @@ func (s *Server) updateSubSource(w http.ResponseWriter, r *http.Request, id stri
 		return
 	}
 	s.writeJSON(w, http.StatusOK, existing)
+}
+
+// normalizeSubSourceURL 规整订阅源 URL：
+// 1. 如果是从客户端一键导入链接 (如 clash://install-config?url=...) 提取真实 HTTP(S) 地址
+// 2. 补全误丢失或未携带的 https:// 协议头，防止 https 被过滤
+func normalizeSubSourceURL(raw string) string {
+	val := strings.TrimSpace(raw)
+	if val == "" {
+		return ""
+	}
+
+	// 1. 尝试从 clash:// / stash:// / sub:// 等客户端一键导入链接中提取 url 参数
+	if strings.Contains(val, "://") && !strings.HasPrefix(strings.ToLower(val), "http://") && !strings.HasPrefix(strings.ToLower(val), "https://") {
+		if parsed, err := url.Parse(val); err == nil {
+			if target := parsed.Query().Get("url"); target != "" {
+				val = strings.TrimSpace(target)
+			}
+		}
+	}
+
+	// 2. 补齐 https://
+	if strings.HasPrefix(val, "://") {
+		val = "https" + val
+	} else if !strings.HasPrefix(strings.ToLower(val), "http://") && !strings.HasPrefix(strings.ToLower(val), "https://") {
+		val = "https://" + val
+	}
+
+	return val
 }
 
 // validateOutputReferences 校验输出引用的源、规则与整形方案均真实存在。

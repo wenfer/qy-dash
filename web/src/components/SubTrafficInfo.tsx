@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
-import { Activity, ArrowDownRight, ArrowUpRight, Calendar, Info } from 'lucide-react';
-import { parseSubUserInfo } from '../utils/subUserinfo';
+import { Activity, ArrowDownRight, ArrowUpRight, Calendar } from 'lucide-react';
+import { hasTrafficStats, parseSubUserInfo } from '../utils/subUserinfo';
 import { formatBytes } from '../utils/format';
 
 interface SubTrafficInfoProps {
@@ -12,30 +12,12 @@ interface SubTrafficInfoProps {
 export const SubTrafficInfo: React.FC<SubTrafficInfoProps> = ({
   userinfo,
   className = '',
-  title = '上游流量信息',
 }) => {
   const parsed = useMemo(() => parseSubUserInfo(userinfo), [userinfo]);
 
-  if (!userinfo || !userinfo.trim()) {
+  // 上游未响应、不支持或无有效流量统计时一律不渲染
+  if (!userinfo || !userinfo.trim() || !hasTrafficStats(parsed) || !parsed) {
     return null;
-  }
-
-  // 如果无法解析出标准键值，降级展示原始字符串
-  if (!parsed) {
-    return (
-      <div
-        className={`bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-md p-2.5 text-xs ${className}`}
-        title="上游 subscription-userinfo 原始数据"
-      >
-        <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 mb-1">
-          <Info size={12} className="shrink-0" />
-          <span className="font-semibold">{title}</span>
-        </div>
-        <code className="font-mono text-2xs text-slate-800 dark:text-slate-200 break-all select-all block">
-          {userinfo}
-        </code>
-      </div>
-    );
   }
 
   const { upload = 0, download = 0, total, expire } = parsed;

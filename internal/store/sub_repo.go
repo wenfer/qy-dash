@@ -47,6 +47,8 @@ func (r *SubscriptionSourceRepo) Create(s *model.SubscriptionSource) error {
 			return fmt.Errorf("加密订阅源 URL 失败: %w", err)
 		}
 		urlEnc = enc
+		s.URLEncrypted = urlEnc
+		s.URLMasked = maskURL(s.URLPlain)
 	}
 
 	query := `
@@ -83,6 +85,8 @@ func (r *SubscriptionSourceRepo) Update(s *model.SubscriptionSource) error {
 		}
 		urlEnc = enc
 		updateURL = true
+		s.URLEncrypted = urlEnc
+		s.URLMasked = maskURL(s.URLPlain)
 	}
 
 	query := `

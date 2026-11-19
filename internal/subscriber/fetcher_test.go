@@ -49,6 +49,37 @@ func TestFetcherSuccess(t *testing.T) {
 	}
 }
 
+func TestFetcherExtractUserInfo(t *testing.T) {
+	cases := []struct {
+		name     string
+		header   string
+		val      string
+		expected string
+	}{
+		{"standard", "subscription-userinfo", "upload=10; download=20; total=100", "upload=10; download=20; total=100"},
+		{"title-case", "Subscription-Userinfo", "upload=10; download=20; total=100", "upload=10; download=20; total=100"},
+		{"camel-case", "Subscription-UserInfo", "upload=10; download=20; total=100", "upload=10; download=20; total=100"},
+		{"userinfo-header", "userinfo", "upload=10; download=20; total=100", "upload=10; download=20; total=100"},
+		{"dummy-null", "subscription-userinfo", "null", ""},
+		{"dummy-undefined", "subscription-userinfo", "undefined", ""},
+		{"dummy-none", "subscription-userinfo", "none", ""},
+		{"whitespace", "subscription-userinfo", "   ", ""},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := &http.Response{
+				Header: http.Header{},
+			}
+			resp.Header.Set(tc.header, tc.val)
+			got := extractUserInfo(resp)
+			if got != tc.expected {
+				t.Fatalf("extractUserInfo() got %q, want %q", got, tc.expected)
+			}
+		})
+	}
+}
+
 func TestFetcherETagNegotiation(t *testing.T) {
 	var gotINM string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

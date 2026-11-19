@@ -3,6 +3,7 @@ import { AlertCircle, AlertTriangle, CheckCircle2, Link as LinkIcon, Loader2, Ti
 import type { SubOutputPreview, SubPreviewNode, SubSourcePreview } from '../types';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
 import { SubTrafficInfo } from './SubTrafficInfo';
+import { hasTrafficStats, parseSubUserInfo } from '../utils/subUserinfo';
 
 interface SubPreviewModalProps {
   isOpen: boolean;
@@ -252,10 +253,10 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
                     </div>
                   )}
 
-                  {sourcePreview?.userinfo && (
+                  {hasTrafficStats(parseSubUserInfo(sourcePreview?.userinfo)) && (
                     <div className="space-y-1.5">
                       <div className="text-xs font-semibold text-slate-700 dark:text-slate-400">上游流量信息</div>
-                      <SubTrafficInfo userinfo={sourcePreview.userinfo} />
+                      <SubTrafficInfo userinfo={sourcePreview?.userinfo} />
                     </div>
                   )}
 
