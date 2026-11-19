@@ -141,6 +141,7 @@ func migrateSchema(db *sql.DB) error {
 	CREATE TABLE IF NOT EXISTS sub_sources (
 		id                  TEXT PRIMARY KEY,
 		name                TEXT NOT NULL,
+		prefix              TEXT NOT NULL DEFAULT '',
 		source_type         TEXT NOT NULL DEFAULT 'remote',
 		url_encrypted       BLOB,
 		format              TEXT NOT NULL DEFAULT 'auto',
@@ -735,6 +736,13 @@ func migrateSubSchemaTx(q querier) error {
 			if _, err := q.Exec(`ALTER TABLE sub_songzhong_status ADD COLUMN weight REAL NOT NULL DEFAULT 0`); err != nil {
 				return fmt.Errorf("迁移 sub_songzhong_status.weight 失败: %w", err)
 			}
+		}
+	}
+
+	// 6.4 订阅源新增节点名称前缀列
+	if hasTable(q, "sub_sources") && !hasColumn(q, "sub_sources", "prefix") {
+		if _, err := q.Exec(`ALTER TABLE sub_sources ADD COLUMN prefix TEXT NOT NULL DEFAULT ''`); err != nil {
+			return fmt.Errorf("迁移 sub_sources.prefix 失败: %w", err)
 		}
 	}
 

@@ -620,7 +620,7 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 					})
 					return nil, nil, nil, false, err
 				}
-				nodes = append(nodes, annotate(builtin, s.ID, s.Name, s.SortOrder)...)
+				nodes = append(nodes, annotate(builtin, s.ID, s.Name, s.SortOrder, s.Prefix)...)
 				builtinMerged = true
 				sourceBreakdown = append(sourceBreakdown, model.OutputSourceStatus{
 					ID:        s.ID,
@@ -826,7 +826,7 @@ func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource
 	if strings.TrimSpace(s.URLPlain) == "" {
 		// 若无 URL 但存在历史节点缓存，直接降级返回
 		if cached, err := m.sourceRepo.GetSourceNodes(s.ID); err == nil && len(cached) > 0 {
-			return annotate(cached, s.ID, s.Name, s.SortOrder), true, nil
+			return annotate(cached, s.ID, s.Name, s.SortOrder, s.Prefix), true, nil
 		}
 		err := fmt.Errorf("订阅源未配置 URL")
 		m.recordSourceError(s, err)
@@ -836,7 +836,7 @@ func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource
 	if err != nil {
 		m.recordSourceError(s, err)
 		if cached, cerr := m.sourceRepo.GetSourceNodes(s.ID); cerr == nil && len(cached) > 0 {
-			return annotate(cached, s.ID, s.Name, s.SortOrder), true, err
+			return annotate(cached, s.ID, s.Name, s.SortOrder, s.Prefix), true, err
 		}
 		return nil, false, err
 	}
@@ -848,7 +848,7 @@ func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource
 	if err != nil {
 		m.recordSourceError(s, err)
 		if cached, cerr := m.sourceRepo.GetSourceNodes(s.ID); cerr == nil && len(cached) > 0 {
-			return annotate(cached, s.ID, s.Name, s.SortOrder), true, err
+			return annotate(cached, s.ID, s.Name, s.SortOrder, s.Prefix), true, err
 		}
 		return nil, false, err
 	}
@@ -857,7 +857,7 @@ func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource
 		err304 := fmt.Errorf("上游在未协商 ETag 的情况下返回 304（协议违规）")
 		m.recordSourceError(s, err304)
 		if cached, cerr := m.sourceRepo.GetSourceNodes(s.ID); cerr == nil && len(cached) > 0 {
-			return annotate(cached, s.ID, s.Name, s.SortOrder), true, err304
+			return annotate(cached, s.ID, s.Name, s.SortOrder, s.Prefix), true, err304
 		}
 		return nil, false, err304
 	}
@@ -866,7 +866,7 @@ func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource
 		parseErr := fmt.Errorf("内容解析失败(%s): %w", s.Format, err)
 		m.recordSourceError(s, parseErr)
 		if cached, cerr := m.sourceRepo.GetSourceNodes(s.ID); cerr == nil && len(cached) > 0 {
-			return annotate(cached, s.ID, s.Name, s.SortOrder), true, parseErr
+			return annotate(cached, s.ID, s.Name, s.SortOrder, s.Prefix), true, parseErr
 		}
 		return nil, false, parseErr
 	}
@@ -882,7 +882,7 @@ func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource
 	nodesCopy := make([]model.ProxyNode, len(nodes))
 	copy(nodesCopy, nodes)
 	go m.DetectSongzhongForNodes(nodesCopy)
-	return annotate(nodes, s.ID, s.Name, s.SortOrder), false, nil
+	return annotate(nodes, s.ID, s.Name, s.SortOrder, s.Prefix), false, nil
 }
 
 // currentFetcher 返回当前取源器（可被 SetFetcher 替换）。
@@ -892,12 +892,19 @@ func (m *Manager) currentFetcher() *Fetcher {
 	return m.fetcher
 }
 
-// annotate 为节点补充溯源信息。
-func annotate(nodes []model.ProxyNode, sourceID, sourceName string, order int) []model.ProxyNode {
+// annotate 为节点补充溯源信息并拼接源前缀。
+func annotate(nodes []model.ProxyNode, sourceID, sourceName string, order int, prefix ...string) []model.ProxyNode {
+	p := ""
+	if len(prefix) > 0 {
+		p = prefix[0]
+	}
 	for i := range nodes {
 		nodes[i].SourceID = sourceID
 		nodes[i].SourceName = sourceName
 		nodes[i].SourceOrder = order
+		if p != "" {
+			nodes[i].Name = p + nodes[i].Name
+		}
 	}
 	return nodes
 }
@@ -959,6 +966,7 @@ func (m *Manager) PreviewSource(ctx context.Context, sourceID string) *model.Sou
 	preview.OK = true
 	preview.NodeCount = len(nodes)
 	preview.UserInfo = userInfo
+	nodes = annotate(nodes, src.ID, src.Name, src.SortOrder, src.Prefix)
 	for i := range nodes {
 		nodes[i].IsSongzhong = m.IsNodeSongzhong(nodes[i])
 		nodes[i].IsAlive = m.IsNodeAlive(nodes[i])
@@ -1360,6 +1368,8 @@ func sourceConfigFingerprint(s *model.SubscriptionSource) string {
 	fmt.Fprintf(h, "|%d|", s.SortOrder)
 	h.Write([]byte(s.Name))
 	h.Write([]byte("|"))
+	h.Write([]byte(s.Prefix))
+	h.Write([]byte("|"))
 	fmt.Fprintf(h, "%d|", s.TimeoutSec)
 	h.Write([]byte(s.RequestHeaders))
 	h.Write([]byte("|"))
@@ -1524,7 +1534,7 @@ func (m *Manager) GetAllNodes(ctx context.Context) ([]model.ProxyNode, error) {
 				}
 				nodes, err := m.sourceRepo.GetSourceNodes(s.ID)
 				if err == nil && len(nodes) > 0 {
-					allNodes = append(allNodes, annotate(nodes, s.ID, s.Name, s.SortOrder)...)
+					allNodes = append(allNodes, annotate(nodes, s.ID, s.Name, s.SortOrder, s.Prefix)...)
 				}
 			}
 		}

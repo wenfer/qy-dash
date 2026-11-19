@@ -40,6 +40,7 @@ func TestSubSourceRepoCRUD(t *testing.T) {
 	rawURL := "https://sub.example.com/link/abc123?token=secret&mu=0"
 	src := &model.SubscriptionSource{
 		Name:           "机场 A",
+		Prefix:         "[香港专线] ",
 		SourceType:     model.SubSourceRemote,
 		URLPlain:       rawURL,
 		Format:         model.SubFormatAuto,
@@ -62,6 +63,9 @@ func TestSubSourceRepoCRUD(t *testing.T) {
 	if err != nil || fetched == nil {
 		t.Fatalf("failed to get source: %v", err)
 	}
+	if fetched.Prefix != "[香港专线] " {
+		t.Fatalf("Prefix 丢失: got %q want %q", fetched.Prefix, "[香港专线] ")
+	}
 	// 加密字段往返一致性
 	if fetched.URLPlain != rawURL {
 		t.Fatalf("URL 解密往返不一致: got %q want %q", fetched.URLPlain, rawURL)
@@ -83,6 +87,7 @@ func TestSubSourceRepoCRUD(t *testing.T) {
 
 	// Update：不带 URLPlain 应保持原密文
 	fetched.Name = "机场 A 改名"
+	fetched.Prefix = "[VIP] "
 	fetched.NodeCount = 42
 	fetched.LastStatus = model.SubStatusOK
 	if err := repo.Update(fetched); err != nil {
@@ -92,7 +97,7 @@ func TestSubSourceRepoCRUD(t *testing.T) {
 	if err != nil || again == nil {
 		t.Fatalf("failed to re-get source: %v", err)
 	}
-	if again.Name != "机场 A 改名" || again.NodeCount != 42 || again.LastStatus != model.SubStatusOK {
+	if again.Name != "机场 A 改名" || again.Prefix != "[VIP] " || again.NodeCount != 42 || again.LastStatus != model.SubStatusOK {
 		t.Fatalf("update 未生效: %+v", again)
 	}
 	if again.URLPlain != rawURL {

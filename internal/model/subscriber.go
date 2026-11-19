@@ -72,6 +72,7 @@ const (
 type SubscriptionSource struct {
 	ID           string        `json:"id"`
 	Name         string        `json:"name"`
+	Prefix       string        `json:"prefix"` // 节点前缀：拼接在该源下全部节点名称前面
 	SourceType   SubSourceType `json:"source_type"`
 	URLEncrypted []byte        `json:"-"` // AES-256-GCM，仅 source_type=remote
 	// URLPlain 瞬态字段：创建/更新时携带明文 URL，读取时为解密结果；不落库、不序列化

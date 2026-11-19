@@ -50,6 +50,7 @@ export function normalizeSubUrl(raw: string): string {
 export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, onSaved }) => {
   const isEdit = !!source;
   const [name, setName] = useState(source?.name || '');
+  const [prefix, setPrefix] = useState(source?.prefix || '');
   // 源类型创建后不可更改，且新建只允许 remote（见下方源类型区块的说明），因此这里只读不写
   const [sourceType] = useState<'remote' | 'builtin_xray'>(
     source?.source_type || 'remote'
@@ -143,6 +144,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
       if (isEdit && source) {
         await updateSubSource(source.id, {
           name: name.trim(),
+          prefix,
           url: finalUrl,
           format,
           sort_order: sortOrder,
@@ -153,6 +155,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
       } else {
         await createSubSource({
           name: name.trim(),
+          prefix,
           source_type: sourceType,
           url: finalUrl,
           format,
@@ -200,6 +203,19 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="例如：主力机场"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              节点前缀（可选）
+              <span className="text-slate-500 font-normal ml-1">拼接在该订阅源下全部节点名称的前面</span>
+            </label>
+            <input
+              value={prefix}
+              onChange={(e) => setPrefix(e.target.value)}
+              placeholder="例如：[香港专线] 或 VIP-"
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
             />
           </div>

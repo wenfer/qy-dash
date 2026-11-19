@@ -53,14 +53,14 @@ func (r *SubscriptionSourceRepo) Create(s *model.SubscriptionSource) error {
 
 	query := `
 	INSERT INTO sub_sources (
-		id, name, source_type, url_encrypted, format, enabled, sort_order,
+		id, name, prefix, source_type, url_encrypted, format, enabled, sort_order,
 		request_headers, timeout_sec,
 		last_fetch_at, last_success_at, last_status, last_error, last_etag, last_userinfo,
 		node_count, content_hash, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err := r.db.Exec(query,
-		s.ID, s.Name, string(s.SourceType), urlEnc, string(s.Format), boolInt(s.Enabled), s.SortOrder,
+		s.ID, s.Name, s.Prefix, string(s.SourceType), urlEnc, string(s.Format), boolInt(s.Enabled), s.SortOrder,
 		nullStr(s.RequestHeaders), s.TimeoutSec,
 		nullTime(s.LastFetchAt), nullTime(s.LastSuccessAt), string(s.LastStatus), nullStr(s.LastError),
 		nullStr(s.LastETag), nullStr(s.LastUserInfo),
@@ -91,13 +91,13 @@ func (r *SubscriptionSourceRepo) Update(s *model.SubscriptionSource) error {
 
 	query := `
 	UPDATE sub_sources SET
-		name = ?, source_type = ?, format = ?, enabled = ?, sort_order = ?,
+		name = ?, prefix = ?, source_type = ?, format = ?, enabled = ?, sort_order = ?,
 		request_headers = ?, timeout_sec = ?,
 		last_fetch_at = ?, last_success_at = ?, last_status = ?, last_error = ?,
 		last_etag = ?, last_userinfo = ?, node_count = ?, content_hash = ?, updated_at = ?
 	`
 	args := []any{
-		s.Name, string(s.SourceType), string(s.Format), boolInt(s.Enabled), s.SortOrder,
+		s.Name, s.Prefix, string(s.SourceType), string(s.Format), boolInt(s.Enabled), s.SortOrder,
 		nullStr(s.RequestHeaders), s.TimeoutSec,
 		nullTime(s.LastFetchAt), nullTime(s.LastSuccessAt), string(s.LastStatus), nullStr(s.LastError),
 		nullStr(s.LastETag), nullStr(s.LastUserInfo),
@@ -859,7 +859,7 @@ func (r *SubCacheRepo) PurgeExpired() error {
 
 // ---- 共享扫描函数 ----
 
-const subSourceColumns = `id, name, source_type, url_encrypted, format, enabled, sort_order,
+const subSourceColumns = `id, name, prefix, source_type, url_encrypted, format, enabled, sort_order,
 	       request_headers, timeout_sec,
 	       last_fetch_at, last_success_at, last_status, last_error, last_etag, last_userinfo,
 	       node_count, content_hash, created_at, updated_at`
@@ -872,7 +872,7 @@ func scanSubSource(scan func(dest ...any) error) (*model.SubscriptionSource, err
 	var headers, lastError, lastETag, lastUserInfo, contentHash sql.NullString
 	var lastFetch, lastSuccess sql.NullTime
 
-	if err := scan(&s.ID, &s.Name, &sourceType, &urlEnc, &format, &enabled, &s.SortOrder,
+	if err := scan(&s.ID, &s.Name, &s.Prefix, &sourceType, &urlEnc, &format, &enabled, &s.SortOrder,
 		&headers, &s.TimeoutSec,
 		&lastFetch, &lastSuccess, &status, &lastError, &lastETag, &lastUserInfo,
 		&s.NodeCount, &contentHash, &s.CreatedAt, &s.UpdatedAt); err != nil {

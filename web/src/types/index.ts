@@ -337,6 +337,8 @@ export interface PurgeResult {
 export interface SubscriptionSource {
   id: string;
   name: string;
+  /** 节点前缀：拼接在该源下全部节点名称前面 */
+  prefix?: string;
   source_type: 'remote' | 'builtin_xray';
   /** 脱敏后的上游 URL，仅作展示；编辑时需重新输入 */
   url_masked?: string;

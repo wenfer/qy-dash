@@ -48,6 +48,7 @@ func (s *Server) handleSubSources(w http.ResponseWriter, r *http.Request) {
 func (s *Server) createSubSource(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name           string `json:"name"`
+		Prefix         string `json:"prefix"`
 		SourceType     string `json:"source_type"`
 		URL            string `json:"url"`
 		Format         string `json:"format"`
@@ -91,6 +92,7 @@ func (s *Server) createSubSource(w http.ResponseWriter, r *http.Request) {
 
 	src := &model.SubscriptionSource{
 		Name:           strings.TrimSpace(req.Name),
+		Prefix:         strings.Trim(req.Prefix, "\r\n"),
 		SourceType:     sourceType,
 		URLPlain:       subURL,
 		Format:         subSourceFormatOrDefault(req.Format),
@@ -217,6 +219,7 @@ func (s *Server) updateSubSource(w http.ResponseWriter, r *http.Request, id stri
 
 	var req struct {
 		Name           *string `json:"name"`
+		Prefix         *string `json:"prefix"`
 		URL            *string `json:"url"`
 		Format         *string `json:"format"`
 		Enabled        *bool   `json:"enabled"`
@@ -241,6 +244,9 @@ func (s *Server) updateSubSource(w http.ResponseWriter, r *http.Request, id stri
 	}
 	if req.Name != nil && strings.TrimSpace(*req.Name) != "" {
 		existing.Name = strings.TrimSpace(*req.Name)
+	}
+	if req.Prefix != nil {
+		existing.Prefix = strings.Trim(*req.Prefix, "\r\n")
 	}
 	if req.Format != nil {
 		existing.Format = subSourceFormatOrDefault(*req.Format)

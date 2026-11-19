@@ -583,6 +583,7 @@ export const getSubSources = async (): Promise<SubscriptionSource[]> => {
 
 export const createSubSource = (params: {
   name: string;
+  prefix?: string;
   source_type: 'remote' | 'builtin_xray';
   url?: string;
   format?: string;
@@ -598,6 +599,7 @@ export const updateSubSource = (
   id: string,
   params: Partial<{
     name: string;
+    prefix: string;
     url: string;
     format: string;
     enabled: boolean;
