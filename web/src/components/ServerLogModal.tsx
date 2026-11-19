@@ -202,12 +202,12 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="server-log-title"
-        className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg flex flex-col overflow-hidden shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] ${
+        className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg flex flex-col overflow-hidden shadow-xl dark:shadow-2xl ${
           isMaximized ? 'w-full h-full rounded-none' : 'w-full max-w-5xl h-[85vh] max-h-[850px]'
         }`}
       >
         {/* Header */}
-        <div className="px-5 py-3.5 bg-slate-50/70 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-750 flex items-center justify-between shrink-0">
+        <div className="px-5 py-3.5 bg-slate-50/70 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3 min-w-0">
             <FileText size={18} className="text-sky-500 dark:text-sky-400 shrink-0" />
             <div className="min-w-0">

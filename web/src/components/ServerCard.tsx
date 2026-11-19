@@ -83,7 +83,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
   return (
     <div
-      className={`min-w-0 rounded-lg p-3.5 flex flex-col justify-between transition-[border-color,box-shadow] duration-150 group relative ${
+      className={`min-w-0 rounded-lg p-4 flex flex-col justify-between transition-[border-color,box-shadow] duration-150 group relative ${
         isOnline
           ? 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-xs'
           : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-xs'
@@ -491,7 +491,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           type="button"
           onClick={() => onOpenTTY(item)}
           disabled={!isOnline}
-          className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 flex items-center gap-1 disabled:opacity-40 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition font-medium shadow-xs"
+          className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-center gap-1 disabled:opacity-40 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition font-medium shadow-xs"
         >
           <SquareTerminal size={12} className="text-slate-400" /><span>终端</span>
         </button>
@@ -500,7 +500,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             <button
               type="button"
               onClick={() => onEdit(item)}
-              className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1 cursor-pointer font-medium shadow-xs"
+              className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 transition flex items-center gap-1 cursor-pointer font-medium shadow-xs"
               title="编辑主机信息"
             >
               <Edit2 size={12} className="text-slate-400" /><span>编辑</span>
@@ -509,7 +509,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           <button
             type="button"
             onClick={() => onOpenDrawer(item)}
-            className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 transition flex items-center gap-1 cursor-pointer font-medium shadow-xs"
+            className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 transition flex items-center gap-1 cursor-pointer font-medium shadow-xs"
           >
             <SlidersHorizontal size={12} className="text-slate-400" /><span>管理</span>
           </button>

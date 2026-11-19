@@ -458,7 +458,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
             <span className="flex items-center gap-1.5">
               <span>不可用节点</span>
               {stats.dead_count > 0 && (
-                <span className="px-1.5 py-0.2 text-3xs font-bold rounded-xs bg-rose-600 text-white tracking-wider">
+                <span className="px-1.5 py-0.5 text-2xs font-semibold rounded-xs bg-rose-600 text-white tracking-wider">
                   已标记
                 </span>
               )}
@@ -741,7 +741,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
                           {flag && <span className="text-sm shrink-0 select-none">{flag}</span>}
                           {isDead && (
                             <span
-                              className="px-1.5 py-0.2 text-3xs font-bold rounded-xs bg-rose-600 text-white shrink-0 tracking-wider select-none shadow-3xs"
+                              className="px-1.5 py-0.5 text-2xs font-semibold rounded-xs bg-rose-600 text-white shrink-0 tracking-wider select-none shadow-xs"
                               title={`巡检已标记为不可用: ${n.check_error || '无法连通'}`}
                             >
                               不可用

@@ -90,7 +90,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   key={s.id}
                   className={`transition-colors ${
                     isOnline
-                      ? 'hover:bg-slate-50 dark:hover:bg-slate-850/70'
+                      ? 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
                       : 'bg-rose-50/50 dark:bg-rose-950/20 hover:bg-rose-50/80 dark:hover:bg-rose-950/30 text-slate-600 dark:text-slate-400'
                   }`}
                 >

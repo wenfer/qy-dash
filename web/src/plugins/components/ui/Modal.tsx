@@ -53,7 +53,7 @@ export const Modal: React.FC<ModalProps> = ({
 
       {/* Modal Dialog Box */}
       <div
-        className={`relative w-full ${maxWidthClasses} bg-white dark:bg-slate-900 rounded-lg shadow-lg border border-slate-200 dark:border-slate-750 overflow-hidden z-10 duration-150 flex flex-col max-h-[90vh] ${className}`}
+        className={`relative w-full ${maxWidthClasses} bg-white dark:bg-slate-900 rounded-lg shadow-xl dark:shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden z-10 duration-150 flex flex-col max-h-[90vh] ${className}`}
         role="dialog"
         aria-modal="true"
       >

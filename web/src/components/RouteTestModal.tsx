@@ -107,10 +107,10 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
       className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
       {...backdropProps}
     >
-      <div className="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-lg shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] border border-slate-200 dark:border-slate-750 flex flex-col max-h-[92vh] overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
+      <div className="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-lg shadow-xl dark:shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[92vh] overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
         
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-750 flex items-center justify-between bg-white dark:bg-slate-900 sticky top-0 z-10">
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900 sticky top-0 z-10">
           <div className="flex items-center space-x-3 min-w-0 pr-3">
             <div className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
               <GitFork size={18} />

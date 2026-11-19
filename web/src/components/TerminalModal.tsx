@@ -205,12 +205,12 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
       {...backdropProps}
     >
       <div
-        className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg flex flex-col overflow-hidden shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] relative ${
+        className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg flex flex-col overflow-hidden shadow-xl dark:shadow-2xl relative ${
           isMaximized ? 'w-full h-full' : 'max-w-5xl w-full h-[85vh]'
         }`}
       >
         {/* Terminal Header */}
-        <div className="bg-slate-50 dark:bg-slate-950 px-4 py-2.5 border-b border-slate-200 dark:border-slate-750 flex items-center justify-between select-none">
+        <div className="bg-slate-50 dark:bg-slate-950 px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between select-none">
           <div className="flex items-center space-x-3 min-w-0">
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${

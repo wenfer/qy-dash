@@ -147,8 +147,8 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({ isOpen, onClose,
   if (!isOpen) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 dark:bg-slate-950/85" {...backdropProps}>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="port-check-title" className="w-full max-w-2xl max-h-[92vh] flex flex-col min-w-0 rounded-lg border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-900 shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] overflow-hidden">
-        <div className="p-4 flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-750 bg-slate-50/70 dark:bg-slate-950/60">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="port-check-title" className="w-full max-w-2xl max-h-[92vh] flex flex-col min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl dark:shadow-2xl overflow-hidden">
+        <div className="p-4 flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
           <div className="min-w-0">
             <h3 id="port-check-title" className="text-base font-semibold text-slate-900 dark:text-white">端口连通性检查</h3>
             <p className="text-xs text-slate-500 mt-1 break-words">{serverItem?.server.name || '自定义主机'} · TCP 握手 / QUIC UDP 应答与本地监听</p>

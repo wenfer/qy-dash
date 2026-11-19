@@ -95,7 +95,7 @@ const PluginDrawerActionButton: React.FC<{
           console.error(`[PluginDrawerAction] Error executing ${action.id}:`, e);
         }
       }}
-      className="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+      className="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
       title={action.title}
     >
       {renderActionIcon(action.icon)}
@@ -392,13 +392,13 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
       <div className="fixed inset-y-0 right-0 w-full sm:w-auto max-w-full flex sm:pl-10">
         <div
-          className="w-full sm:w-screen max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-750 flex flex-col justify-between shadow-2xl animate-in slide-in-from-right duration-200"
+          className="w-full sm:w-screen max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-2xl animate-in slide-in-from-right duration-200"
           role="dialog"
           aria-modal="true"
           aria-labelledby="server-drawer-title"
         >
           {/* Drawer Header */}
-          <div className="p-5 border-b border-slate-200 dark:border-slate-750 bg-slate-50/70 dark:bg-slate-950/60 flex items-start justify-between">
+          <div className="p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex items-start justify-between">
             <div className="min-w-0 pr-3">
               <div className="flex items-center space-x-2.5">
                 <span
@@ -1077,7 +1077,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
           </div>
 
           {/* Drawer Footer: 探针维护、系统管理与操作 */}
-          <div className="border-t border-slate-200 dark:border-slate-750 bg-slate-50/90 dark:bg-slate-950/90 p-3.5 space-y-2.5 shrink-0 shadow-xs">
+          <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/90 p-4 space-y-3 shrink-0 shadow-xs">
             {/* Inline Power Confirmation Dialog */}
             {powerConfirmAction && (
               <div className="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs space-y-2 shadow-sm">

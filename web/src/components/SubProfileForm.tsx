@@ -805,9 +805,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   const backdropProps = useModalBackdrop(onClose || (() => {}));
 
   const formCard = (
-    <div className={isEmbedded ? "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg w-full h-[780px] max-h-[85vh] flex flex-col overflow-hidden shadow-xs relative" : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg max-w-4xl w-full h-[90vh] max-h-[90vh] flex flex-col overflow-hidden shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] relative"}>
+    <div className={isEmbedded ? "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg w-full h-[780px] max-h-[85vh] flex flex-col overflow-hidden shadow-xs relative" : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-4xl w-full h-[90vh] max-h-[90vh] flex flex-col overflow-hidden shadow-xl dark:shadow-2xl relative"}>
       {/* 顶部标题与快捷预设栏 */}
-      <div className={`border-b border-slate-200 dark:border-slate-750 bg-slate-50/70 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2 shrink-0 ${isEmbedded ? 'px-4 py-2' : 'px-5 py-3'}`}>
+      <div className={`border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2 shrink-0 ${isEmbedded ? 'px-4 py-2' : 'px-5 py-3'}`}>
         <div className="flex items-center space-x-2 min-w-0">
           <Layers size={16} className="text-sky-500 dark:text-sky-400 shrink-0" />
           {!isEmbedded ? (
@@ -1119,7 +1119,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
       {/* 快捷批量操作与新建 */}
       <div className="flex items-center justify-between gap-1 text-2xs shrink-0">
-        <span className="text-slate-500 dark:text-slate-400 text-3xs">
+        <span className="text-slate-500 dark:text-slate-400 text-2xs">
           点击条目弹窗编辑
         </span>
         <button
@@ -1185,7 +1185,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               </div>
 
               <span
-                className={`text-3xs px-1 py-0.5 rounded font-mono shrink-0 ${
+                className={`text-2xs px-1 py-0.5 rounded font-mono shrink-0 ${
                   GROUP_TYPE_COLORS[g.type] || 'bg-slate-100 dark:bg-slate-800'
                 }`}
               >

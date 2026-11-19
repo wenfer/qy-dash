@@ -195,11 +195,11 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
       {...backdropProps}
     >
       <div
-        className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] w-full max-w-xl overflow-hidden my-8"
+        className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xl dark:shadow-2xl w-full max-w-xl overflow-hidden my-8"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-750 bg-slate-50/70 dark:bg-slate-950/60">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center space-x-2">
               <Bell size={20} className="text-sky-600 dark:text-sky-400" />
@@ -282,7 +282,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                 {activeTab === 'telegram' && (
                   <div className="space-y-4">
                     {/* Enable Toggle */}
-                    <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/40">
+                    <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
                       <div>
                         <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                           启用 Telegram 告警推送
@@ -431,7 +431,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                 {activeTab === 'webhook' && (
                   <div className="space-y-4">
                     {/* Enable Toggle */}
-                    <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/40">
+                    <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
                       <div>
                         <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                           启用 Webhook 推送
@@ -555,7 +555,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                     </div>
 
                     {/* Event: Server Offline */}
-                    <div className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/40">
+                    <div className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
                       <div className="pr-4">
                         <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                           服务器离线失联报警
@@ -576,7 +576,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                     </div>
 
                     {/* Event: Server Online */}
-                    <div className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/40">
+                    <div className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
                       <div className="pr-4">
                         <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                           服务器恢复上线提醒
@@ -597,7 +597,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                     </div>
 
                     {/* Event: Server Expiry */}
-                    <div className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/40">
+                    <div className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
                       <div className="pr-4">
                         <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                           VPS 账单到期续费提醒
@@ -641,7 +641,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
           </div>
 
           {/* Modal Footer */}
-          <div className="flex items-center justify-end space-x-3 px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850/50">
+          <div className="flex items-center justify-end space-x-3 px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
             <button
               type="button"
               onClick={onClose}

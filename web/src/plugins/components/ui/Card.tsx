@@ -22,7 +22,7 @@ export const Card: React.FC<CardProps> = ({
 
   return (
     <div
-      className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg shadow-xs overflow-hidden transition-colors ${className}`}
+      className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs overflow-hidden transition-colors ${className}`}
       {...rest}
     >
       {hasHeader && (

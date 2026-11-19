@@ -777,7 +777,7 @@ export const App: React.FC = () => {
                   className={`w-full sm:w-auto pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border rounded-md text-xs transition cursor-pointer focus:outline-none focus:border-sky-500 dark:focus:border-sky-400 ${
                     countryFilter !== 'all'
                       ? 'border-sky-500 dark:border-sky-500 text-slate-900 dark:text-white font-medium'
-                      : 'border-slate-200 dark:border-slate-750 text-slate-700 dark:text-slate-300'
+                      : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
                   }`}
                 >
                   <option value="all">全部地区 ({servers.length})</option>
@@ -802,7 +802,7 @@ export const App: React.FC = () => {
                 className={`w-full sm:w-auto pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border rounded-md text-xs transition cursor-pointer focus:outline-none focus:border-sky-500 dark:focus:border-sky-400 ${
                   sortBy !== 'created_asc'
                     ? 'border-sky-500 dark:border-sky-500 text-slate-900 dark:text-white font-medium'
-                    : 'border-slate-200 dark:border-slate-750 text-slate-700 dark:text-slate-300'
+                    : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
                 }`}
               >
                 <option value="created_asc">默认排序 (最早添加)</option>
@@ -824,7 +824,7 @@ export const App: React.FC = () => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="搜索别名、IP 或地区..."
-                className="w-full pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-md text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-sky-500/20 shadow-xs transition"
+                className="w-full pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-sky-500/20 shadow-xs transition"
               />
               {searchQuery && (
                 <button
@@ -843,7 +843,7 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="px-2.5 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition cursor-pointer flex items-center gap-1 shrink-0"
+                className="px-2.5 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition cursor-pointer flex items-center gap-1 shrink-0"
                 title="重置所有筛选与排序"
               >
                 <X size={12} />

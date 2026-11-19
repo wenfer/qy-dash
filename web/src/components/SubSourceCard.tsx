@@ -130,7 +130,7 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 sm:p-3.5 space-y-2.5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 sm:p-4 space-y-3 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
       {/* 顶栏：状态灯 + 源名称 + 格式/状态标签 + 关键指标 (节点数/更新时间) + 快捷操作组 */}
       <div className="flex items-center justify-between gap-3 min-w-0">
         <div className="flex items-center gap-2 min-w-0 flex-wrap">
@@ -235,8 +235,8 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
         </div>
       </div>
 
-      {/* URL 区域：紧凑单行胶囊栏 */}
-      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-slate-50/80 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800/80 text-xs">
+      {/* URL 区域：紧凑单行栏 */}
+      <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-md bg-slate-50/80 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800/80 text-xs">
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
           {isBuiltin ? (
             <Database size={11} className="shrink-0 text-slate-400" />

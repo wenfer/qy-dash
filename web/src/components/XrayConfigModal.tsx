@@ -133,9 +133,9 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80"
       {...backdropProps}
     >
-      <div className="w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xl dark:shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-750 bg-slate-50/70 dark:bg-slate-950/60 flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3">
             <Radio size={18} className="text-sky-500 dark:text-sky-400 shrink-0" />
             <div>

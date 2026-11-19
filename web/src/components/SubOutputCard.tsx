@@ -259,7 +259,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
       </div>
 
       {hasTrafficManagement && (
-        <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 space-y-1.5 text-xs">
+        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2 text-xs">
           <div className="flex items-center justify-between text-2xs font-normal text-slate-600 dark:text-slate-400">
             <span className="flex items-center gap-1.5">
               <Gauge size={12} className="text-slate-400 shrink-0" />
@@ -337,7 +337,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
       </div>
 
       {showQR && url && (
-        <div className="bg-white p-3.5 rounded-lg inline-block my-1 border border-slate-200 shadow-xs">
+        <div className="bg-white p-3 rounded-lg inline-block my-1 border border-slate-200 shadow-xs">
           <QRCodeSVG value={url} size={180} level="M" />
         </div>
       )}
@@ -354,7 +354,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
       </p>
 
       {error && (
-        <div className="text-xs text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 font-medium">
+        <div className="text-xs text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-3 py-2 font-medium">
           {error}
         </div>
       )}

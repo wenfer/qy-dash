@@ -79,7 +79,7 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          <div className="h-5 w-px bg-slate-200 dark:border-slate-800 hidden sm:block mx-1" />
+          <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block mx-1" />
 
           {/* Navigation Tabs: 主机监控 & 订阅转换 */}
           <nav className="flex items-center space-x-1 bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800">
@@ -131,11 +131,11 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Global Action Controls */}
-        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {/* Theme Switcher (Light / Dark) */}
           <button
             onClick={onToggleTheme}
-            className="p-1.5 rounded-md border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
+            className="p-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/60 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
             title={theme === 'light' ? '切换至深色模式' : '切换至浅色模式'}
             aria-label="切换明亮/深色主题"
           >
@@ -148,7 +148,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Grid / Table View Switcher (Only on Servers page) */}
           {currentPage === 'servers' && (
-            <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-0.5 rounded-md border border-slate-200 dark:border-slate-750">
+            <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-0.5 rounded-md border border-slate-200 dark:border-slate-800">
               <button
                 onClick={() => onToggleViewMode('grid')}
                 className={`p-1 rounded text-xs transition cursor-pointer ${
@@ -180,7 +180,7 @@ export const Header: React.FC<HeaderProps> = ({
           {onOpenPortCheck && (
             <button
               onClick={onOpenPortCheck}
-              className="hidden sm:flex px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition items-center space-x-1.5 cursor-pointer shadow-xs"
+              className="hidden sm:flex px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/60 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition items-center space-x-1.5 cursor-pointer shadow-xs"
               title="端口连通性检查 (TCPing)"
             >
               <Network size={13} className="text-slate-500 dark:text-slate-400" />
@@ -191,7 +191,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Cloudflare Integration */}
           <button
             onClick={onOpenCloudflare}
-            className="hidden sm:flex px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition items-center space-x-1.5 cursor-pointer shadow-xs"
+            className="hidden sm:flex px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/60 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition items-center space-x-1.5 cursor-pointer shadow-xs"
             title="Cloudflare DNS 自动化配置"
           >
             <Settings size={13} className="text-slate-500 dark:text-slate-400" />
@@ -202,7 +202,7 @@ export const Header: React.FC<HeaderProps> = ({
           {onOpenNotification && (
             <button
               onClick={onOpenNotification}
-              className="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
+              className="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/60 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
               title="告警通知配置 (Telegram / Webhook)"
             >
               <Bell size={13} className="text-slate-500 dark:text-slate-400" />
@@ -214,7 +214,7 @@ export const Header: React.FC<HeaderProps> = ({
           {onOpenPluginMarket && (
             <button
               onClick={onOpenPluginMarket}
-              className="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
+              className="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/60 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
               title="插件中心与扩展市场"
             >
               <Boxes size={13} className="text-sky-500 dark:text-sky-400" />
@@ -236,14 +236,14 @@ export const Header: React.FC<HeaderProps> = ({
           )}
 
           {/* User Profile & Logout */}
-          <div className="h-4 w-[1px] bg-slate-200 dark:bg-slate-750 mx-0.5 hidden sm:block" />
-          <div className="hidden md:flex items-center space-x-1.5 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-750 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 text-xs font-mono">
+          <div className="h-4 w-px bg-slate-200 dark:bg-slate-800 mx-0.5 hidden sm:block" />
+          <div className="hidden md:flex items-center space-x-1.5 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 text-xs font-mono">
             <User size={12} className="text-slate-400 dark:text-slate-500" />
             <span>{username || 'admin'}</span>
           </div>
           <button
             onClick={onLogout}
-            className="p-1.5 rounded-md border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:border-rose-200 dark:hover:border-rose-800/60 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
+            className="p-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:border-rose-200 dark:hover:border-rose-800/60 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
             title="退出登录"
           >
             <LogOut size={14} />

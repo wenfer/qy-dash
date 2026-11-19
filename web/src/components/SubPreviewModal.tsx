@@ -108,8 +108,8 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
       className="fixed inset-0 z-[70] bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4 animate-in fade-in duration-150"
       {...backdropProps}
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)]">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-750 bg-slate-50/70 dark:bg-slate-950/60">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-xl dark:shadow-2xl">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
           </div>
@@ -135,7 +135,7 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
 
           {!loading && preview && (
             <>
-              <div className="flex items-center gap-2 rounded-lg px-3 py-2.5 border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-xs text-slate-850 dark:text-slate-200">
+              <div className="flex items-center gap-2 rounded-lg px-3 py-2.5 border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-200">
                 {ok ? (
                   <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                 ) : (

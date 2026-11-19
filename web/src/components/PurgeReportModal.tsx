@@ -31,7 +31,7 @@ export const PurgeReportModal: React.FC<PurgeReportModalProps> = ({ report, onCl
       className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
       {...backdropProps}
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg max-w-md w-full p-5 shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-5 shadow-xl dark:shadow-2xl animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center space-x-2 mb-4">
           {hasWarnings ? (
             <AlertTriangle size={18} className="text-amber-500 shrink-0" />

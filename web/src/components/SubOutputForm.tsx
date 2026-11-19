@@ -145,8 +145,8 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
       className="fixed inset-0 z-[60] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150"
       {...backdropProps}
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-lg max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-lg dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)]">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-750 bg-slate-50/70 dark:bg-slate-950/60">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-xl dark:shadow-2xl">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">
               {isEdit ? '编辑输出订阅' : '新建输出订阅'}
@@ -230,11 +230,11 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">引用外部机场源</label>
             {sources.length === 0 ? (
-              <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/30 text-xs text-slate-600 dark:text-slate-400">
+              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/30 text-xs text-slate-600 dark:text-slate-400">
                 未配置外部机场源（若勾选了含自建规则，此输出订阅将作为纯自建 VPS 节点专线使用）。
               </div>
             ) : (
-              <div className="space-y-1.5 max-h-40 overflow-y-auto bg-slate-50/60 dark:bg-slate-950/40 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800/80">
+              <div className="space-y-1.5 max-h-40 overflow-y-auto bg-slate-50/60 dark:bg-slate-950/40 p-3 rounded-lg border border-slate-200 dark:border-slate-800/80">
                 {sources.map((s) => (
                   <label
                     key={s.id}
@@ -257,7 +257,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
           </div>
 
           {/* 全局转换规则与分流规则统一自动生效说明 */}
-          <div className="p-3.5 rounded-lg border border-sky-200 dark:border-sky-800/80 bg-sky-50/70 dark:bg-sky-950/40 space-y-1.5 text-xs">
+          <div className="p-3 rounded-lg border border-sky-200 dark:border-sky-800/80 bg-sky-50/70 dark:bg-sky-950/40 space-y-1.5 text-xs">
             <div className="flex items-center space-x-2 font-semibold text-sky-900 dark:text-sky-200">
               <CheckCircle2 size={15} className="text-sky-600 dark:text-sky-400 shrink-0" />
               <span>已自动绑定全局转换规则与全局分流规则</span>
@@ -279,7 +279,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
           </div>
 
           {/* 流量配额与控制 */}
-          <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 space-y-3">
+          <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 space-y-3">
             <div className="flex items-center space-x-1.5 font-semibold text-xs text-slate-800 dark:text-slate-200">
               <Gauge size={14} className="text-sky-500 shrink-0" />
               <span>流量配额与控制</span>

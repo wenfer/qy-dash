@@ -953,9 +953,9 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             <div
               className={`p-2 rounded text-xs flex items-center justify-between border transition bg-white dark:bg-slate-900 ${
                 testResult.matched
-                  ? 'border-emerald-300 dark:border-emerald-800 text-slate-850 dark:text-slate-100'
+                  ? 'border-emerald-300 dark:border-emerald-800 text-slate-900 dark:text-slate-100'
                   : testResult.status === 'excluded'
-                  ? 'border-rose-300 dark:border-rose-800 text-slate-850 dark:text-slate-100'
+                  ? 'border-rose-300 dark:border-rose-800 text-slate-900 dark:text-slate-100'
                   : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
               }`}
             >
