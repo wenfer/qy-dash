@@ -210,12 +210,14 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               节点前缀（可选）
-              <span className="text-slate-500 font-normal ml-1">拼接在该订阅源下全部节点名称的前面</span>
+              <span className="text-slate-500 font-normal ml-1">
+                拼接在该订阅源下全部节点名称的前面；未填写则默认使用源名称
+              </span>
             </label>
             <input
               value={prefix}
               onChange={(e) => setPrefix(e.target.value)}
-              placeholder="例如：[香港专线] 或 VIP-"
+              placeholder={name.trim() ? `未填写则默认使用：${name.trim()}` : '未填写则默认使用源名称，例如：[香港专线] 或 VIP-'}
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
             />
           </div>
