@@ -236,7 +236,12 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
       setGfwFeedback(parts.join('；') || res.summary || '检测完成');
       onRefresh?.();
     } catch (err: any) {
-      setGfwFeedback('检测失败: ' + (err.message || '未知错误'));
+      const errMsg = err?.message || '未知错误';
+      if (errMsg.includes('Failed to fetch') || errMsg.includes('NetworkError')) {
+        setGfwFeedback('检测失败: 网络连接被中断 (Failed to fetch)。若控制台未配置 HTTPS，明文 HTTP 易受网络策略干扰，请尝试通过 HTTPS 访问或检查本地网络代理/插件。');
+      } else {
+        setGfwFeedback('检测失败: ' + errMsg);
+      }
     } finally {
       setCheckingGFW(false);
     }

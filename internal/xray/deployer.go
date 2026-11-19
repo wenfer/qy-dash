@@ -235,9 +235,17 @@ else
     exit 1
 fi
 
-mkdir -p /usr/local/bin /usr/local/etc/xray
+mkdir -p /usr/local/bin /usr/local/etc/xray /usr/local/share/xray
 cp -f xray /usr/local/bin/xray
 chmod 755 /usr/local/bin/xray
+if [ -f geoip.dat ]; then
+    cp -f geoip.dat /usr/local/share/xray/ 2>/dev/null || true
+    cp -f geoip.dat /usr/local/bin/ 2>/dev/null || true
+fi
+if [ -f geosite.dat ]; then
+    cp -f geosite.dat /usr/local/share/xray/ 2>/dev/null || true
+    cp -f geosite.dat /usr/local/bin/ 2>/dev/null || true
+fi
 
 cd /
 rm -rf /tmp/xray_install
@@ -297,6 +305,7 @@ Documentation=https://github.com/xtls
 After=network.target nss-lookup.target
 
 [Service]
+Environment="XRAY_LOCATION_ASSET=/usr/local/share/xray"
 User=root
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
 AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE

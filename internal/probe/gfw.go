@@ -228,7 +228,7 @@ func (c *GFWChecker) probeViaDomesticEndpoint(
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "qy-dash-gfw-checker/2.0")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; qy-dash-checker/2.0)")
 
 	resp, err := c.HTTPClient.Do(req)
 	if err != nil {

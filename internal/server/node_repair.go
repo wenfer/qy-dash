@@ -121,13 +121,23 @@ func (s *Server) RepairServer(ctx context.Context, serverID string, opts RepairO
 
 	// 2) 用「新旧混合」的节点列表下发配置：未选中节点保持原样，选中节点用新凭据。
 	// 派生订阅用户也基于这份列表计算，保证 Hysteria2 base secret 与核心配置同源。
+	hasSingBox := false
+	for _, n := range dbNodes {
+		if n.Core == model.ProxyCoreSingBox || n.Protocol == model.ProtocolHysteria2 || strings.Contains(strings.ToLower(string(n.Protocol)), "hysteria") {
+			hasSingBox = true
+			break
+		}
+	}
 	applyNodes := make([]*model.XrayNode, 0, len(dbNodes))
 	for _, n := range dbNodes {
+		target := n
 		if replacement := rotated[n.ID]; replacement != nil {
-			applyNodes = append(applyNodes, replacement)
-		} else {
-			applyNodes = append(applyNodes, n)
+			target = replacement
 		}
+		if hasSingBox {
+			target.Core = model.ProxyCoreSingBox
+		}
+		applyNodes = append(applyNodes, target)
 	}
 
 	if err := s.applyProxyClients(ctx, srv, runner, rawCred, applyNodes); err != nil {
@@ -276,6 +286,8 @@ func (s *Server) repairNodeCredentials(n *model.XrayNode, rotate bool) (string, 
 	}
 
 	// Hysteria2：核心侧与订阅侧统一从分享链接取 base secret，因此必须两处一起更新。
+	n.Core = model.ProxyCoreSingBox
+	n.Transport = "udp-quic"
 	password := ""
 	if rotate {
 		var err error

@@ -109,14 +109,14 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Route: POST /api/v1/servers/:id/gfw-check
-	if len(parts) >= 2 && parts[1] == "gfw-check" {
+	// Route: POST /api/v1/servers/:id/block-check or /api/v1/servers/:id/gfw-check
+	if len(parts) >= 2 && (parts[1] == "block-check" || parts[1] == "gfw-check") {
 		s.handleServerGFWCheck(w, r, serverID)
 		return
 	}
 
-	// Route: POST /api/v1/servers/:id/gfw-status
-	if len(parts) >= 2 && parts[1] == "gfw-status" {
+	// Route: POST /api/v1/servers/:id/block-status or /api/v1/servers/:id/gfw-status
+	if len(parts) >= 2 && (parts[1] == "block-status" || parts[1] == "gfw-status") {
 		s.handleServerGFWStatus(w, r, serverID)
 		return
 	}

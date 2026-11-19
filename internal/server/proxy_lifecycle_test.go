@@ -13,6 +13,7 @@ import (
 
 	"qy-dash/internal/model"
 	"qy-dash/internal/subscriber"
+	"qy-dash/internal/xray"
 )
 
 func seedLifecycleServer(t *testing.T, s *Server) *model.Server {
@@ -359,5 +360,117 @@ func TestSingBoxConfigDisplaysAllProtocols(t *testing.T) {
 	}
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &data) != nil || len(data.Nodes) != 2 || data.Core != "sing-box" || !json.Valid([]byte(data.Raw)) {
 		t.Fatalf("incomplete sing-box config: %s", w.Body.String())
+	}
+}
+
+// TestApplyProxyClientsUnifiesDualProtocolSingBox 验证当主机包含 Hysteria2 节点时，
+// 即使同主机的 Reality 节点 Core 字段标为 'xray'，applyProxyClients 也会将其统一下发至 sing-box，
+// 避免双协议主机被错误拆散导致 Reality 入站丢失。
+func TestApplyProxyClientsUnifiesDualProtocolSingBox(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	srv := seedLifecycleServer(t, s)
+
+	kp, _ := xray.GenerateRealityKeyPair()
+	encPriv, _ := s.crypto.EncryptString(kp.PrivateKey)
+	encHyPass, _ := s.crypto.EncryptString("test-hy-pass")
+
+	realityNode := &model.XrayNode{
+		ID:                  "node-reality-45483",
+		ServerID:            srv.ID,
+		Core:                model.ProxyCoreXray, // 模拟存量库默认值 'xray'
+		Protocol:            model.ProtocolVLESSReality,
+		ListenPort:          45483,
+		UUID:                "00000000-0000-0000-0000-000000000001",
+		PrivateKeyEncrypted: encPriv,
+		ServerName:          "www.yahoo.com",
+		ShortID:             "7a73ee5c",
+		PublicKey:           kp.PublicKey,
+		IsRunning:           true,
+	}
+	hyNode := &model.XrayNode{
+		ID:                  "node-hy-44411",
+		ServerID:            srv.ID,
+		Core:                model.ProxyCoreSingBox,
+		Protocol:            model.ProtocolHysteria2,
+		ListenPort:          44411,
+		CredentialEncrypted: encHyPass,
+		Domain:              "de-kfc.example.com",
+		ServerName:          "de-kfc.example.com",
+		IsRunning:           true,
+	}
+
+	var appliedScripts []string
+	runner := func(script string) (string, error) {
+		appliedScripts = append(appliedScripts, script)
+		return "QY_OK", nil
+	}
+
+	nodes := []*model.XrayNode{realityNode, hyNode}
+	err := s.applyProxyClients(context.Background(), srv, runner, "", nodes)
+	if err != nil {
+		t.Fatalf("applyProxyClients failed: %v", err)
+	}
+
+	if len(appliedScripts) == 0 {
+		t.Fatal("未执行任何下发脚本")
+	}
+
+	lastScript := appliedScripts[len(appliedScripts)-1]
+	if !strings.Contains(lastScript, "sing-box") {
+		t.Fatalf("双协议主机应下发 sing-box，实际脚本: %s", lastScript)
+	}
+	if !strings.Contains(lastScript, "45483") {
+		t.Error("sing-box 配置中缺少 Reality 端口 45483")
+	}
+	if !strings.Contains(lastScript, "44411") {
+		t.Error("sing-box 配置中缺少 Hysteria2 端口 44411")
+	}
+	if realityNode.Core != model.ProxyCoreSingBox {
+		t.Errorf("Reality 节点 Core 应被自动纠正为 sing-box，实际: %s", realityNode.Core)
+	}
+}
+
+// TestApplyProxyClientsHysteriaOnlyWithLegacyXrayCore 验证单 Hysteria2 主机即使库中 core 为 'xray'，
+// 也能正确识别并下发 sing-box，而不会被误分入 xrayNodes 导致被静默跳过。
+func TestApplyProxyClientsHysteriaOnlyWithLegacyXrayCore(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	srv := seedLifecycleServer(t, s)
+
+	encHyPass, _ := s.crypto.EncryptString("test-hy-pass")
+	hyNode := &model.XrayNode{
+		ID:                  "node-hy-38981",
+		ServerID:            srv.ID,
+		Core:                model.ProxyCoreXray, // 模拟历史未迁移字段
+		Protocol:            model.ProtocolHysteria2,
+		ListenPort:          38981,
+		CredentialEncrypted: encHyPass,
+		Domain:              "de-nc.example.com",
+		ServerName:          "de-nc.example.com",
+		IsRunning:           true,
+	}
+
+	var appliedScripts []string
+	runner := func(script string) (string, error) {
+		appliedScripts = append(appliedScripts, script)
+		return "QY_OK", nil
+	}
+
+	nodes := []*model.XrayNode{hyNode}
+	err := s.applyProxyClients(context.Background(), srv, runner, "", nodes)
+	if err != nil {
+		t.Fatalf("applyProxyClients failed: %v", err)
+	}
+
+	if len(appliedScripts) == 0 {
+		t.Fatal("未执行任何下发脚本，Hysteria2 节点被漏下发")
+	}
+	lastScript := appliedScripts[len(appliedScripts)-1]
+	if !strings.Contains(lastScript, "38981") {
+		t.Error("下发的 sing-box 配置未包含 Hysteria2 端口 38981")
+	}
+	if hyNode.Core != model.ProxyCoreSingBox {
+		t.Errorf("Hysteria2 节点 Core 应纠正为 sing-box，实际: %s", hyNode.Core)
 	}
 }

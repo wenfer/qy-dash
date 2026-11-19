@@ -1230,14 +1230,25 @@ func (s *Server) syncProxyClientsForServer(ctx context.Context, serverID string,
 
 // applyProxyClients 按节点实际 Core 分流并下发配置。nodes 可以是数据库中的节点，
 // 也可以是修复流程中已轮换凭据但尚未落库的节点——这是保证「先下发、后落库」的关键。
+// 单台主机只运行一个代理核心（sing-box 或 xray）。若主机部署了 Hysteria2 或有节点属于 sing-box，
+// 则整台主机统一由 sing-box 承载并下发（包含 Reality 入站），避免双协议主机被拆散导致配置漏下发或核心冲突。
 func (s *Server) applyProxyClients(ctx context.Context, srv *model.Server, runner func(string) (string, error), rawCred string, nodes []*model.XrayNode) error {
-	// 历史上只要服务器上有任意一个 sing-box 节点，整台服务器的所有节点（含 Xray）
-	// 都被塞进 sing-box 配置，混合核心部署会互相覆盖。
-	var singBoxNodes, xrayNodes []*model.XrayNode
+	hasSingBox := false
 	for _, n := range nodes {
-		if n.Core == model.ProxyCoreSingBox {
+		if n.Core == model.ProxyCoreSingBox || n.Protocol == model.ProtocolHysteria2 || strings.Contains(strings.ToLower(string(n.Protocol)), "hysteria") {
+			hasSingBox = true
+			break
+		}
+	}
+
+	var singBoxNodes, xrayNodes []*model.XrayNode
+	if hasSingBox {
+		for _, n := range nodes {
+			n.Core = model.ProxyCoreSingBox
 			singBoxNodes = append(singBoxNodes, n)
-		} else {
+		}
+	} else {
+		for _, n := range nodes {
 			xrayNodes = append(xrayNodes, n)
 		}
 	}

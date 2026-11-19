@@ -110,5 +110,21 @@ func TestHandleServerGFWCheckAndStatus(t *testing.T) {
 	if checkResp.CheckedAt.IsZero() {
 		t.Errorf("expected CheckedAt to be non-zero")
 	}
+
+	// 3. Test desensitized routes via handleServerByID: POST /api/v1/servers/:id/block-check & block-status
+	reqBlockCheck := httptest.NewRequest(http.MethodPost, "/api/v1/servers/"+srv.ID+"/block-check", bytes.NewReader(checkBody))
+	wBlockCheck := httptest.NewRecorder()
+	s.handleServerByID(wBlockCheck, reqBlockCheck)
+	if wBlockCheck.Code != http.StatusOK {
+		t.Fatalf("expected status 200 for /block-check, got %d: %s", wBlockCheck.Code, wBlockCheck.Body.String())
+	}
+
+	reqBlockStatus := httptest.NewRequest(http.MethodPost, "/api/v1/servers/"+srv.ID+"/block-status", bytes.NewReader(reqBody))
+	wBlockStatus := httptest.NewRecorder()
+	s.handleServerByID(wBlockStatus, reqBlockStatus)
+	if wBlockStatus.Code != http.StatusOK {
+		t.Fatalf("expected status 200 for /block-status, got %d: %s", wBlockStatus.Code, wBlockStatus.Body.String())
+	}
+
 	_ = time.Second
 }

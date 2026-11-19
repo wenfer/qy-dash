@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"qy-dash/internal/model"
@@ -26,7 +27,12 @@ func (r *NodeRepository) Create(n *model.XrayNode) error {
 	now := time.Now().UTC()
 	n.CreatedAt = now
 	n.UpdatedAt = now
-	if n.Core == "" {
+	if n.Protocol == model.ProtocolHysteria2 || strings.Contains(strings.ToLower(string(n.Protocol)), "hysteria") {
+		n.Core = model.ProxyCoreSingBox
+		if n.Transport == "" || n.Transport == "tcp" {
+			n.Transport = "udp-quic"
+		}
+	} else if n.Core == "" {
 		n.Core = model.ProxyCoreXray
 	}
 	if n.Transport == "" {
@@ -107,7 +113,12 @@ func (r *NodeRepository) ListByServerID(serverID string) ([]*model.XrayNode, err
 
 func (r *NodeRepository) Update(n *model.XrayNode) error {
 	n.UpdatedAt = time.Now().UTC()
-	if n.Core == "" {
+	if n.Protocol == model.ProtocolHysteria2 || strings.Contains(strings.ToLower(string(n.Protocol)), "hysteria") {
+		n.Core = model.ProxyCoreSingBox
+		if n.Transport == "" || n.Transport == "tcp" {
+			n.Transport = "udp-quic"
+		}
+	} else if n.Core == "" {
 		n.Core = model.ProxyCoreXray
 	}
 	if n.Transport == "" {
@@ -237,7 +248,12 @@ func scanNode(scan func(dest ...any) error) (*model.XrayNode, error) {
 
 	n.Protocol = model.ProtocolType(protocol)
 	n.Core = model.ProxyCore(core)
-	if n.Core == "" {
+	if n.Protocol == model.ProtocolHysteria2 || strings.Contains(strings.ToLower(string(n.Protocol)), "hysteria") {
+		n.Core = model.ProxyCoreSingBox
+		if n.Transport == "" || n.Transport == "tcp" {
+			n.Transport = "udp-quic"
+		}
+	} else if n.Core == "" {
 		n.Core = model.ProxyCoreXray
 	}
 	n.CredentialEncrypted = credential

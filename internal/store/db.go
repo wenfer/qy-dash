@@ -324,6 +324,10 @@ func migrateProxyNodeSchema(db *sql.DB) error {
 			return fmt.Errorf("迁移 xray_nodes.%s 失败: %w", col.name, err)
 		}
 	}
+	// 纠正存量表中因 DEFAULT 'xray' 导致的 Hysteria2 核心归属错误
+	if _, err := tx.Exec("UPDATE xray_nodes SET core = 'sing-box' WHERE protocol = 'hysteria2' AND (core != 'sing-box' OR core IS NULL OR core = '')"); err != nil {
+		return fmt.Errorf("修正 Hysteria2 节点 core 归属失败: %w", err)
+	}
 	return tx.Commit()
 }
 

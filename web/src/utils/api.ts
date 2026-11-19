@@ -315,6 +315,16 @@ export const probeBrowserToNode = async (
   timeoutMs = 3500
 ): Promise<BrowserProbeResult> => {
   const testedAt = new Date().toISOString();
+  if (!host || !port) {
+    return {
+      status: 'error',
+      latency_ms: 0,
+      target_host: host || '',
+      target_port: port || 0,
+      diagnosis: '探测目标地址或端口为空',
+      tested_at: testedAt,
+    };
+  }
   const start = performance.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -363,37 +373,72 @@ export const probeBrowserToNode = async (
 };
 
 /* ============================================================
- * GFW 阻断检测 API
+ * GFW 阻断检测 API (脱敏安全路由与双向容错机制)
  * ============================================================ */
 
-export const checkServerGFW = (
+export const checkServerGFW = async (
   serverId: string,
   customProbeUrl?: string
 ): Promise<GFWCheckResponse> => {
-  return requestPostJson(
-    `/api/v1/servers/${serverId}/gfw-check`,
-    { custom_probe_url: customProbeUrl },
-    'GFW 阻断检测失败'
-  );
+  try {
+    return await requestPostJson<GFWCheckResponse>(
+      `/api/v1/servers/${serverId}/block-check`,
+      { custom_probe_url: customProbeUrl },
+      '阻断检测失败'
+    );
+  } catch (err: any) {
+    // 兼容旧版服务端路由
+    if (err.message && (err.message.includes('404') || err.message.includes('Not Found') || err.message.includes('Method not allowed'))) {
+      return requestPostJson<GFWCheckResponse>(
+        `/api/v1/servers/${serverId}/gfw-check`,
+        { custom_probe_url: customProbeUrl },
+        'GFW 阻断检测失败'
+      );
+    }
+    throw err;
+  }
 };
 
-export const reportServerGFWStatus = (
+export const reportServerGFWStatus = async (
   serverId: string,
   data: { ipv4_status?: GFWStatus; ipv6_status?: GFWStatus; reason?: string }
 ): Promise<{ success: boolean; server: Server }> => {
-  return requestPostJson(
-    `/api/v1/servers/${serverId}/gfw-status`,
-    data,
-    '同步 GFW 状态失败'
-  );
+  try {
+    return await requestPostJson<{ success: boolean; server: Server }>(
+      `/api/v1/servers/${serverId}/block-status`,
+      data,
+      '同步阻断状态失败'
+    );
+  } catch (err: any) {
+    if (err.message && (err.message.includes('404') || err.message.includes('Not Found'))) {
+      return requestPostJson<{ success: boolean; server: Server }>(
+        `/api/v1/servers/${serverId}/gfw-status`,
+        data,
+        '同步 GFW 状态失败'
+      );
+    }
+    throw err;
+  }
 };
 
 export const runFullGFWDetection = async (
   item: ServerWithStats,
   customProbeUrl?: string
 ): Promise<GFWCheckResponse> => {
-  // 1. First trigger server check (overseas verification + optional domestic probe URL)
-  const serverRes = await checkServerGFW(item.server.id, customProbeUrl);
+  // 1. 发起服务端海外与双向测活（若因明文 HTTP 审查、广告拦截插件或网络问题导致服务端调用受阻，自动降级为本地客户端纯直连探测）
+  let serverRes: GFWCheckResponse;
+  let serverCheckFailed = false;
+  try {
+    serverRes = await checkServerGFW(item.server.id, customProbeUrl);
+  } catch (err: any) {
+    serverCheckFailed = true;
+    serverRes = {
+      server_id: item.server.id,
+      checked_at: new Date().toISOString() as any,
+      ports_checked: item.node?.listen_port ? [item.node.listen_port] : [443],
+      summary: '服务端握手测试受阻，已降级为本地直连探测模式',
+    };
+  }
 
   // 2. Perform client browser probe for domestic reachability
   const primaryPort = serverRes.ports_checked?.[0] || item.node?.listen_port || 443;
@@ -430,10 +475,15 @@ export const runFullGFWDetection = async (
           diagnosis: '本地网络直连通畅 (未被 GFW 阻断)',
         };
       } else if (probeRes.status === 'timeout' || probeRes.status === 'blocked') {
-        if (serverRes.v4_result?.overseas_open) {
+        if (serverRes.v4_result?.overseas_open || serverCheckFailed) {
           v4Status = 'blocked';
-          serverRes.v4_result.status = 'blocked';
-          serverRes.v4_result.diagnosis = '海外连接正常但本地直连握手超时，已被 GFW 阻断';
+          serverRes.v4_result = {
+            ip: v4,
+            ip_version: 'v4',
+            overseas_open: serverRes.v4_result?.overseas_open ?? true,
+            status: 'blocked',
+            diagnosis: '本地直连握手超时，疑似已被 GFW 阻断',
+          };
         } else {
           v4Status = 'unknown';
           serverRes.v4_result = {
@@ -466,10 +516,15 @@ export const runFullGFWDetection = async (
           diagnosis: '本地网络 IPv6 直连通畅 (未被 GFW 阻断)',
         };
       } else if (probeRes.status === 'timeout' || probeRes.status === 'blocked') {
-        if (serverRes.v6_result?.overseas_open) {
+        if (serverRes.v6_result?.overseas_open || serverCheckFailed) {
           v6Status = 'blocked';
-          serverRes.v6_result.status = 'blocked';
-          serverRes.v6_result.diagnosis = '海外 IPv6 连接正常但本地直连握手超时，已被 GFW 阻断';
+          serverRes.v6_result = {
+            ip: v6,
+            ip_version: 'v6',
+            overseas_open: serverRes.v6_result?.overseas_open ?? false,
+            status: 'blocked',
+            diagnosis: '本地直连 IPv6 握手超时，疑似已被 GFW 阻断',
+          };
         } else {
           v6Status = 'unknown';
           serverRes.v6_result = {
