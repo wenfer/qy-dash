@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # QY-DASH 规范化发版脚本
-# 遵循版本号规范：
-#   - 第一位 (Major): 用户未明确要求，绝对不得增加
-#   - 第二位 (Minor): 无大规模重构，绝对不得增加
-#   - 第三位 (Patch): 默认一律只变更第三位
+# 遵循 CalVer 版本号规范：
+#   格式：年(四位)周(两位)自增号(两位) -> YYYYWWNN (例如 v20264701)
+#   - 年 (4位): 当前年份（如 2026）
+#   - 周 (2位): 当前自然周序号（ISO 8601，如第 47 周为 47）
+#   - 自增号 (2位): 当周内从 01 开始递增 (01, 02, ...)，跨周自动重置为 01
 # ==============================================================================
 
 set -euo pipefail
@@ -15,21 +16,12 @@ YELLOW='\033[0;33m'
 SKY='\033[0;36m'
 PLAIN='\033[0m'
 
-BUMP_TYPE="patch"
-CONFIRM_FLAG=""
 DO_PUSH="false"
 MSG=""
+MANUAL_VER=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        patch|minor|major)
-            BUMP_TYPE="$1"
-            shift
-            ;;
-        --confirm-refactor|--force-major)
-            CONFIRM_FLAG="$1"
-            shift
-            ;;
         -p|--push)
             DO_PUSH="true"
             shift
@@ -38,73 +30,70 @@ while [[ $# -gt 0 ]]; do
             MSG="$2"
             shift 2
             ;;
+        -v|--version)
+            MANUAL_VER="$2"
+            shift 2
+            ;;
+        patch|minor|major)
+            # 兼容旧指令：统一切换为标准自增发版
+            shift
+            ;;
+        --confirm-refactor|--force-major)
+            shift
+            ;;
         *)
-            echo -e "${RED}未知参数: $1${PLAIN}"
-            exit 1
+            if [[ "$1" =~ ^v?[0-9]{8}$ ]]; then
+                MANUAL_VER="${1#v}"
+                shift
+            else
+                echo -e "${RED}未知参数: $1${PLAIN}"
+                exit 1
+            fi
             ;;
     esac
 done
 
-# 1. 获取当前最新 Tag
-LATEST_TAG=$(git tag -l 'v*.*.*' 2>/dev/null | sort -V | tail -n1 || true)
-if [[ -z "$LATEST_TAG" ]]; then
-    LATEST_TAG="v2.0.0"
-fi
-
-RAW_VER="${LATEST_TAG#v}"
-IFS='.' read -r MAJOR MINOR PATCH <<< "$RAW_VER"
-
-MAJOR=${MAJOR:-2}
-MINOR=${MINOR:-0}
-PATCH=${PATCH:-0}
-
 echo -e "${SKY}====================================================${PLAIN}"
 echo -e "${SKY}        🚀 QY-DASH 规范化版本发布辅助工具          ${PLAIN}"
 echo -e "${SKY}====================================================${PLAIN}"
-echo -e "📌 当前线上最新版本: ${GREEN}${LATEST_TAG}${PLAIN}"
 
-# 2. 依据红线规则进行校验与递增
-case "$BUMP_TYPE" in
-    patch)
-        PATCH=$((PATCH + 1))
-        NEW_TAG="v${MAJOR}.${MINOR}.${PATCH}"
-        echo -e "⚡ 变更类型: ${GREEN}Patch (第三位递增，日常标准发版)${PLAIN}"
-        ;;
-    minor)
-        if [[ "$CONFIRM_FLAG" != "--confirm-refactor" ]]; then
-            echo -e "${RED}❌ 【版本号规范拦截】: 无大规模重构不得增加第二位版本号！${PLAIN}"
-            echo -e "${YELLOW}💡 提示: 日常新增特性、组件优化与功能迭代请默认使用 patch 发版。${PLAIN}"
-            echo -e "${YELLOW}   若本次确认涉及跨模块大规模深度重构，请使用: ./scripts/release.sh minor --confirm-refactor${PLAIN}"
-            exit 1
-        fi
-        MINOR=$((MINOR + 1))
-        PATCH=0
-        NEW_TAG="v${MAJOR}.${MINOR}.${PATCH}"
-        echo -e "⚠️  变更类型: ${YELLOW}Minor (第二位递增，大规模重构确认)${PLAIN}"
-        ;;
-    major)
-        if [[ "$CONFIRM_FLAG" != "--force-major" ]]; then
-            echo -e "${RED}❌ 【版本号规范拦截】: 用户未明确要求，绝对不得增加第一位版本号！${PLAIN}"
-            echo -e "${YELLOW}💡 提示: 主版本号受最高权限保护，必须由用户亲口明确要求后方可升级。${PLAIN}"
-            echo -e "${YELLOW}   若已确认收到用户明确指示，请使用: ./scripts/release.sh major --force-major${PLAIN}"
-            exit 1
-        fi
-        MAJOR=$((MAJOR + 1))
-        MINOR=0
-        PATCH=0
-        NEW_TAG="v${MAJOR}.${MINOR}.${PATCH}"
-        echo -e "🔒 变更类型: ${RED}Major (第一位递增，用户授权主版本代际更迭)${PLAIN}"
-        ;;
-esac
+# 1. 计算目标版本号：年(四位)周(两位)自增号(两位)
+YEAR=$(date +%Y)
+WEEK=$(date +%V)
+PREFIX="${YEAR}${WEEK}"
 
-echo -e "🎯 即将发布的目标版本: ${GREEN}${NEW_TAG}${PLAIN}"
+if [[ -n "$MANUAL_VER" ]]; then
+    TARGET_VER="${MANUAL_VER#v}"
+    NEW_TAG="v${TARGET_VER}"
+    echo -e "🎯 手动指定目标版本: ${GREEN}${NEW_TAG}${PLAIN}"
+else
+    # 查找当周已存在的最新 Git 线上发布 Tag (唯一已发布真实源)
+    EXISTING_TAG=$(git tag -l "v${PREFIX}*" "${PREFIX}*" 2>/dev/null | sed -E 's/^v//' | grep -E "^${PREFIX}[0-9]{2}$" | sort -V | tail -n1 || true)
+
+    MAX_SEQ=0
+    if [[ -n "$EXISTING_TAG" && "$EXISTING_TAG" =~ ^${PREFIX}([0-9]{2})$ ]]; then
+        MAX_SEQ=$((10#${BASH_REMATCH[1]}))
+    fi
+
+    NEXT_SEQ=$((MAX_SEQ + 1))
+    TARGET_VER=$(printf "%s%02d" "$PREFIX" "$NEXT_SEQ")
+    NEW_TAG="v${TARGET_VER}"
+    echo -e "📅 自然周期: ${SKY}${YEAR} 年第 ${WEEK} 周 (前缀: ${PREFIX})${PLAIN}"
+    if (( MAX_SEQ > 0 )); then
+        echo -e "📌 当周已发布最新序号: ${YELLOW}$(printf "%02d" "$MAX_SEQ")${PLAIN} (Tag: v${PREFIX}$(printf "%02d" "$MAX_SEQ"))"
+    else
+        echo -e "📌 当周尚未发布线上 Tag，首发版本序号为 ${YELLOW}01${PLAIN}"
+    fi
+    echo -e "🎯 目标发布版本: ${GREEN}${NEW_TAG}${PLAIN}"
+fi
+
+echo -e "📌 版本号规则: ${SKY}年(四位)周(两位)自增号(两位)${PLAIN} -> ${GREEN}${NEW_TAG}${PLAIN}"
 
 if [[ -z "$MSG" ]]; then
     MSG="Release ${NEW_TAG}"
 fi
 
-# 3. 自动同步 Single Source of Truth (web/package.json)
-TARGET_VER="${MAJOR}.${MINOR}.${PATCH}"
+# 2. 自动同步 Single Source of Truth (web/package.json)
 if [[ -f "web/package.json" ]]; then
     CURRENT_PKG_VER=$(node -p "require('./web/package.json').version" 2>/dev/null || grep '"version"' web/package.json | head -1 | awk -F '"' '{print $4}')
     if [[ "$CURRENT_PKG_VER" != "$TARGET_VER" ]]; then
@@ -124,7 +113,7 @@ if [[ -f "web/package.json" ]]; then
     fi
 fi
 
-# 4. 执行本地预检单元测试，拦截任何潜在错误
+# 3. 执行本地预检单元测试，拦截任何潜在错误
 echo -e "🧪 正在执行本地预检单元测试 (CGO_ENABLED=0 go test ./...)..."
 if ! CGO_ENABLED=0 go test ./...; then
     echo -e "${RED}❌ 【测试失败拦截】: 本地单元测试未全部通过，已中止发版流程！请修复后再试。${PLAIN}"
@@ -132,18 +121,18 @@ if ! CGO_ENABLED=0 go test ./...; then
 fi
 echo -e "${GREEN}✓ 本地单元测试 100% 通过！${PLAIN}"
 
-# 5. 检查当前本地工作区是否有未提交修改
+# 4. 检查当前本地工作区是否有未提交修改
 if ! git diff-index --quiet HEAD -- 2>/dev/null; then
     echo -e "${YELLOW}⚠️  检测到当前工作区有未提交的改动，请先提交至 main 分支再打 tag！${PLAIN}"
     exit 1
 fi
 
-# 6. 创建 Tag
+# 5. 创建 Tag
 echo -e "🏷️ 正在创建 Git 标签: ${GREEN}${NEW_TAG}${PLAIN} ..."
 git tag -a "${NEW_TAG}" -m "${MSG}"
 echo -e "${GREEN}✓ 标签 ${NEW_TAG} 创建成功！${PLAIN}"
 
-# 7. 自动推送与流水线监控 (若传入 --push 或 -p)
+# 6. 自动推送与流水线监控 (若传入 --push 或 -p)
 if [[ "$DO_PUSH" == "true" ]]; then
     echo -e "${SKY}----------------------------------------------------${PLAIN}"
     echo -e "🚀 正在自动推送 main 分支与标签 ${NEW_TAG} 到远程仓库..."

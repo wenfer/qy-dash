@@ -393,7 +393,7 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 	return srv, nil
 }
 
-// compareVersions compares two semver strings (e.g. "2.0.6" vs "2.0.5").
+// compareVersions compares two version strings (supports both semver e.g. "2.2.55" and CalVer e.g. "20264701").
 // Returns 1 if v1 > v2, -1 if v1 < v2, and 0 if equal or uncomparable.
 func compareVersions(v1, v2 string) int {
 	clean1 := strings.TrimPrefix(strings.TrimSpace(v1), "v")
@@ -404,8 +404,8 @@ func compareVersions(v1, v2 string) int {
 	if clean1 == "dev" || clean2 == "dev" || clean1 == "" || clean2 == "" {
 		return 0
 	}
-	parts1 := strings.Split(clean1, ".")
-	parts2 := strings.Split(clean2, ".")
+	parts1 := parseVersionParts(clean1)
+	parts2 := parseVersionParts(clean2)
 	maxLen := len(parts1)
 	if len(parts2) > maxLen {
 		maxLen = len(parts2)
@@ -413,10 +413,10 @@ func compareVersions(v1, v2 string) int {
 	for i := 0; i < maxLen; i++ {
 		var n1, n2 int
 		if i < len(parts1) {
-			n1, _ = strconv.Atoi(parts1[i])
+			n1 = parts1[i]
 		}
 		if i < len(parts2) {
-			n2, _ = strconv.Atoi(parts2[i])
+			n2 = parts2[i]
 		}
 		if n1 > n2 {
 			return 1
@@ -426,6 +426,31 @@ func compareVersions(v1, v2 string) int {
 		}
 	}
 	return 0
+}
+
+func parseVersionParts(v string) []int {
+	// 8-digit CalVer format: YYYYWWNN (Year 4 digits, Week 2 digits, Seq 2 digits)
+	if len(v) == 8 && isAllDigits(v) {
+		y, _ := strconv.Atoi(v[:4])
+		w, _ := strconv.Atoi(v[4:6])
+		s, _ := strconv.Atoi(v[6:8])
+		return []int{y, w, s}
+	}
+	raw := strings.Split(v, ".")
+	res := make([]int, len(raw))
+	for i, p := range raw {
+		res[i], _ = strconv.Atoi(p)
+	}
+	return res
+}
+
+func isAllDigits(s string) bool {
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // POST /api/v1/agent/report

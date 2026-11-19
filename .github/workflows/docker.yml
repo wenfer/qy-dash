@@ -97,9 +97,10 @@ jobs:
         with:
           images: ${{ env.GHCR_REGISTRY }}/${{ github.repository_owner }}/qy-dash
           tags: |
+            type=ref,event=tag
+            type=raw,value=latest
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
           labels: |
             org.opencontainers.image.title=QY-DASH
             org.opencontainers.image.description=Linux 节点监控 · 代理核心托管 · 声明式订阅分流转换系统
