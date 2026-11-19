@@ -8,10 +8,10 @@ RUN apk add --no-cache ca-certificates tzdata openssh-client curl
 
 WORKDIR /app
 
-# Copy pre-compiled multi-arch Linux binaries directly
-COPY bin/dist/${TARGETARCH}/qy-core /app/qy-dash-core
+# Copy pre-compiled Linux amd64 binaries directly
+COPY bin/dist/amd64/qy-core /app/qy-dash-core
 COPY bin/dist/agents /app/agents
-RUN cp /app/agents/qy-agent-linux-${TARGETARCH} /app/qy-dash-agent 2>/dev/null || true && \
+RUN cp /app/agents/qy-agent-linux-amd64 /app/qy-dash-agent 2>/dev/null || true && \
     ln -sf /app/qy-dash-core /app/qy-core && \
     ln -sf /app/qy-dash-agent /app/qy-agent
 

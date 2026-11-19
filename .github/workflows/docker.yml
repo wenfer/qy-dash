@@ -54,31 +54,26 @@ jobs:
         run: |
           CGO_ENABLED=0 go test -v ./...
 
-      # 3. High-Speed Native Cross-Compilation (Directly on Runner with warm Go cache)
-      - name: Fast Cross-Compile Linux Binaries
+      # 3. High-Speed Native Compilation (Directly on Runner with warm Go cache)
+      - name: Fast Compile Linux Binaries
         run: |
-          mkdir -p bin/dist/amd64 bin/dist/arm64 bin/dist/agents
+          mkdir -p bin/dist/amd64 bin/dist/agents
           REL_VER="${GITHUB_REF_NAME#v}"
           if [[ -z "$REL_VER" || "$REL_VER" == "main" || "$REL_VER" == "master" ]]; then
             REL_VER=$(node -p "require('./web/package.json').version" 2>/dev/null || grep '"version"' web/package.json | head -1 | awk -F '"' '{print $4}')
           fi
-          echo "⚡ 正在并行编译 Linux 二进制 (amd64 / arm64)，版本号: v${REL_VER}..."
+          echo "⚡ 正在并行编译 Linux 二进制 (amd64)，版本号: v${REL_VER}..."
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/amd64/qy-dash-core ./cmd/qy-core && cp -f bin/dist/amd64/qy-dash-core bin/dist/amd64/qy-core &
           P1=$!
-          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/arm64/qy-dash-core ./cmd/qy-core && cp -f bin/dist/arm64/qy-dash-core bin/dist/arm64/qy-core &
-          P2=$!
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/agents/qy-dash-agent-linux-amd64 ./cmd/qy-agent && cp -f bin/dist/agents/qy-dash-agent-linux-amd64 bin/dist/agents/qy-agent-linux-amd64 &
-          P3=$!
+          P2=$!
           CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/agents/qy-dash-agent-linux-arm64 ./cmd/qy-agent && cp -f bin/dist/agents/qy-dash-agent-linux-arm64 bin/dist/agents/qy-agent-linux-arm64 &
-          P4=$!
-          wait $P1 && wait $P2 && wait $P3 && wait $P4
+          P3=$!
+          wait $P1 && wait $P2 && wait $P3
           echo "✔ 编译完成，二进制产物尺寸:"
-          ls -lh bin/dist/amd64/ bin/dist/arm64/ bin/dist/agents/
+          ls -lh bin/dist/amd64/ bin/dist/agents/
 
-      # 4. Setup Docker Build Environment
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
-
+      # 4. Setup Docker Build Environment (Native amd64, no slow QEMU emulation)
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -108,14 +103,14 @@ jobs:
             org.opencontainers.image.url=https://github.com/wenfer/qy-plugins
             org.opencontainers.image.documentation=https://github.com/wenfer/qy-plugins/blob/main/docs/USER_GUIDE.md
 
-      # 7. Lightning-fast Docker Packaging & Push (Only copies precompiled binaries into Alpine, ~15s)
-      - name: Build and Push Multi-Arch Docker Image
+      # 7. Lightning-fast Docker Packaging & Push (~10s, pure native amd64)
+      - name: Build and Push Docker Image
         id: build-and-push
         uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: ${{ github.event_name != 'workflow_dispatch' || inputs.push }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -147,7 +142,7 @@ jobs:
         run: |
           echo "### 🚀 Docker 镜像极速构建并自动部署成功！" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**支持平台架构**: \`linux/amd64\`, \`linux/arm64\` (纯 Linux 服务器专用)" >> $GITHUB_STEP_SUMMARY
+          echo "**支持平台架构**: \`linux/amd64\` (纯 Linux 服务器专用)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "#### 生成的镜像标签:" >> $GITHUB_STEP_SUMMARY
           echo '```text' >> $GITHUB_STEP_SUMMARY
