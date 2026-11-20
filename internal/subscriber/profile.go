@@ -33,6 +33,10 @@ type NodeSelector struct {
 	// Protocols / Regions 为空表示不限；键一律小写 / 大写归一后比较
 	Protocols map[string]struct{}
 	Regions   map[string]struct{}
+	// SourceIDs 非空时仅纳入这些来源的节点（自建节点来源 ID 为 "builtin_xray"）。
+	// 用于「每个订阅源、自建节点各自成组」：来源组靠它选中本源节点，
+	// 与 Filter/Regions 是 AND 关系，为空表示不限来源。
+	SourceIDs map[string]struct{}
 	// ExcludeSongzhong 是否排除送中节点
 	ExcludeSongzhong bool
 	// ExcludeInvalid 是否排除未存活或无效节点
@@ -56,6 +60,11 @@ func isGoogleGroup(name string) bool {
 func (s *NodeSelector) matches(p clashProxy) bool {
 	if s == nil {
 		return false
+	}
+	if len(s.SourceIDs) > 0 {
+		if _, ok := s.SourceIDs[p.SourceID]; !ok {
+			return false
+		}
 	}
 	if p.IsTrafficInfo && len(s.Regions) > 0 {
 		return false
@@ -109,6 +118,11 @@ func (s *NodeSelector) matchesSingbox(ob sbOutbound) bool {
 	if s == nil {
 		return false
 	}
+	if len(s.SourceIDs) > 0 {
+		if _, ok := s.SourceIDs[ob.SourceID]; !ok {
+			return false
+		}
+	}
 	if ob.IsTrafficInfo && len(s.Regions) > 0 {
 		return false
 	}
@@ -156,6 +170,11 @@ func (s *NodeSelector) matchesSingbox(ob sbOutbound) bool {
 func (s *NodeSelector) matchesShoes(n shoesNode) bool {
 	if s == nil {
 		return false
+	}
+	if len(s.SourceIDs) > 0 {
+		if _, ok := s.SourceIDs[n.SourceID]; !ok {
+			return false
+		}
 	}
 	if n.IsTrafficInfo && len(s.Regions) > 0 {
 		return false

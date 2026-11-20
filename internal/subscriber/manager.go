@@ -45,7 +45,7 @@ const (
 	// 到 TTL 到期（最长 24h），用户看到「升级了但订阅没变」。
 	//
 	// 没有任何自动机制能发现你忘记递增，只能靠这条注释和 code review。
-	pipelineVersion = 1
+	pipelineVersion = 2
 )
 
 // hitCounter 是命中数的内存累加器。

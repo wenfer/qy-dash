@@ -146,7 +146,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           {!isGoogle && g.exclude_songzhong && (
             <span
               className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
-              title="已过滤送中受限节点"
+              title="已过滤送中节点"
             >
               <ShieldAlert size={10} className="text-amber-600 dark:text-amber-400 shrink-0" />
               <span className="whitespace-nowrap">过滤送中</span>
@@ -207,7 +207,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           {LATENCY_TYPES.includes(g.type) && (
             <span
               className="hidden lg:inline-flex items-center space-x-1 text-2xs text-slate-500 dark:text-slate-400 shrink-0"
-              title={`测速探针: ${g.url || '默认'} (间隔 ${g.interval ?? 300}s / 容差 ${g.tolerance ?? 50}ms)`}
+              title={`测速地址: ${g.url || '默认'} (间隔 ${g.interval ?? 300}s / 容差 ${g.tolerance ?? 50}ms)`}
             >
               <Gauge size={10} className="text-slate-400 shrink-0" />
               <span>{matchedTestPreset ? matchedTestPreset.label.split(' ')[0] : '测速'}</span>

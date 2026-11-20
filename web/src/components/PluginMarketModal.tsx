@@ -332,7 +332,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
 
   // Handle Uninstall Plugin
   const handleUninstallPlugin = async (plugin: PluginItem) => {
-    if (!window.confirm(`确定要彻底卸载插件 "${plugin.name}" (${plugin.id}) 吗？所有隔离数据和扩展将被移除。`)) {
+    if (!window.confirm(`确定卸载插件 "${plugin.name}" (${plugin.id})？其数据和扩展将一并删除。`)) {
       return;
     }
 
@@ -340,7 +340,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
     try {
       unloadPlugin(plugin.id);
       await requestDelete(`/api/v1/plugins/${plugin.id}`);
-      showFeedback(`插件 ${plugin.name} 已彻底卸载`);
+      showFeedback(`插件 ${plugin.name} 已卸载`);
       await fetchInstalledPlugins();
       onPluginsChanged?.();
     } catch (err: any) {
@@ -526,7 +526,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                 </span>
               </div>
               <p className="text-2xs text-slate-500 dark:text-slate-400">
-                支持进程级物理隔离、原生 ESM 运行时挂载、SQLite 独立存储与多源安装
+                插件独立进程运行，支持 ESM 扩展、SQLite 存储与多来源安装
               </p>
             </div>
           </div>
@@ -696,7 +696,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                     暂未安装任何插件
                   </p>
                   <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                    你可以前往插件市场一键安装常用监控与分析扩展，或通过 Zip / Git 快速部署。
+                    可前往插件市场安装扩展，或通过 Zip / Git 部署。
                   </p>
                   <button
                     onClick={() => setActiveTab('market')}
@@ -1102,7 +1102,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                     <span>插件仓库源设置 (Plugin Repositories)</span>
                   </div>
                   <p className="text-slate-600 dark:text-slate-400 leading-relaxed text-2xs sm:text-xs">
-                    系统默认接入官方插件源 <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">wenfer/qy-plugins</span>，同时支持扩展接入第三方插件仓库。主控将自动多路聚合全部已启用插件源。
+                    默认接入官方源 <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">wenfer/qy-plugins</span>，也可添加第三方仓库。系统会自动汇总所有已启用的源。
                   </p>
                 </div>
                 <button
@@ -1498,7 +1498,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                   <Globe size={16} />
                   <span>GitHub 镜像加速服务</span>
                 </div>
-                针对中国大陆地区网络环境，配置 GitHub Release Zip 与目录索引的高速代理镜像（默认使用 ghproxy.net）。若镜像请求超时，宿主将自动平滑降级至官方源。
+                为中国大陆网络配置 GitHub 下载加速镜像（默认 ghproxy.net）。镜像超时会自动回退到官方源。
               </div>
 
               {loadingMirror ? (

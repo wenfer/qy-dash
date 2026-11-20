@@ -17,127 +17,127 @@ export const TEST_URL_PRESETS: TestUrlPreset[] = [
   // 1. AI 服务
   {
     id: 'openai-trace',
-    label: 'OpenAI / ChatGPT 连通性测活',
+    label: 'OpenAI / ChatGPT',
     url: 'https://chatgpt.com/cdn-cgi/trace',
     category: 'ai',
     categoryLabel: 'AI 服务',
-    desc: '探测 ChatGPT CDN 节点连通性，过滤受限与送中节点',
+    desc: '测 ChatGPT，过滤送中与离线',
     suggestedGroupName: 'OpenAI/AI',
   },
   {
     id: 'openai-api',
-    label: 'OpenAI 官方 API 接口',
+    label: 'OpenAI API',
     url: 'https://api.openai.com/dashboard/onboarding',
     category: 'ai',
     categoryLabel: 'AI 服务',
-    desc: '探测 api.openai.com 连通性，适合代码助手与 API 代理',
+    desc: '测 API 连通性，适合代码助手与代理',
     suggestedGroupName: 'OpenAI/AI',
   },
   {
     id: 'claude-ai',
-    label: 'Claude AI / Anthropic 探针',
+    label: 'Claude',
     url: 'https://claude.ai/login',
     category: 'ai',
     categoryLabel: 'AI 服务',
-    desc: '探测 Claude Web 登录网关入口',
+    desc: '测 Claude 登录页连通性',
     suggestedGroupName: 'OpenAI/AI',
   },
 
   // 2. 流媒体
   {
     id: 'youtube-generate',
-    label: 'YouTube 视频缓冲与调度',
+    label: 'YouTube',
     url: 'https://www.youtube.com/generate_204',
     category: 'media',
     categoryLabel: '流媒体',
-    desc: '测试 YouTube 官方视频调度生成延迟',
+    desc: '测 YouTube 视频调度延迟',
     suggestedGroupName: '海外流媒体',
   },
   {
     id: 'netflix-title',
-    label: 'Netflix 官方影片页测活',
+    label: 'Netflix',
     url: 'https://www.netflix.com/title/80018499',
     category: 'media',
     categoryLabel: '流媒体',
-    desc: '探测 Netflix 影片页连通性与解锁状态',
+    desc: '测影片页连通性与解锁状态',
     suggestedGroupName: '海外流媒体',
   },
   {
     id: 'spotify-public',
-    label: 'Spotify 音乐接口',
+    label: 'Spotify',
     url: 'https://spclient.wg.spotify.com/signup/public/v1/account',
     category: 'media',
     categoryLabel: '流媒体',
-    desc: '探测 Spotify 客户端接口响应与流媒体传输',
+    desc: '测客户端接口响应',
     suggestedGroupName: '海外流媒体',
   },
 
   // 3. 社交通信
   {
     id: 'telegram-web',
-    label: 'Telegram Web 消息网关',
+    label: 'Telegram',
     url: 'https://web.telegram.org',
     category: 'im',
     categoryLabel: '社交通信',
-    desc: '探测 Telegram 网页与 API 网关延迟',
+    desc: '测网页与 API 网关延迟',
     suggestedGroupName: 'Telegram',
   },
 
   // 4. 通用基准
   {
     id: 'gstatic-generate',
-    label: '通用基准 (Google Gstatic - 默认)',
+    label: 'Gstatic 204（默认）',
     url: 'http://www.gstatic.com/generate_204',
     category: 'common',
     categoryLabel: '通用基准',
-    desc: '经典 204 低延迟探针，适合通用延迟排序',
+    desc: '经典 204，适合通用延迟排序',
     suggestedGroupName: '自动测速',
   },
   {
     id: 'cloudflare-generate',
-    label: '通用基准 (Cloudflare CDN 全球网络)',
+    label: 'Cloudflare 204',
     url: 'https://cp.cloudflare.com/generate_204',
     category: 'common',
     categoryLabel: '通用基准',
-    desc: '测试全球 Anycast CDN 网络延迟',
+    desc: '测 Anycast CDN 延迟',
     suggestedGroupName: '自动测速',
   },
   {
     id: 'google-generate',
-    label: 'Google 国际搜索',
+    label: 'Google',
     url: 'https://www.google.com/generate_204',
     category: 'common',
     categoryLabel: '通用基准',
-    desc: '测试 Google 国际服务主干网延迟',
+    desc: '测 Google 服务延迟',
     suggestedGroupName: 'Google',
   },
   {
     id: 'msft-connect',
-    label: 'Microsoft / 必应网络探针',
+    label: 'Microsoft',
     url: 'http://www.msftconnecttest.com/connecttest.txt',
     category: 'common',
     categoryLabel: '通用基准',
-    desc: '测试微软云服务连通性',
+    desc: '测微软服务连通性',
     suggestedGroupName: 'Microsoft',
   },
   {
     id: 'apple-captive',
-    label: 'Apple 国际服务 (Captive)',
+    label: 'Apple',
     url: 'http://captive.apple.com/hotspot-detect.html',
     category: 'common',
     categoryLabel: '通用基准',
-    desc: '测试 Apple CDN 服务与 iCloud 延迟',
+    desc: '测 Apple 服务与 iCloud 延迟',
     suggestedGroupName: 'Apple',
   },
 
   // 5. 开发者服务
   {
     id: 'github-web',
-    label: 'GitHub 国际代码仓库',
+    label: 'GitHub',
     url: 'https://github.com',
     category: 'dev',
     categoryLabel: '开发者服务',
-    desc: '测试 GitHub 网页与 git clone 连通性',
+    desc: '测 GitHub 网页与 git clone 连通性',
     suggestedGroupName: 'GitHub',
   },
 ];
@@ -172,7 +172,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     exclude_invalid: true,
     interval: 300,
     tolerance: 50,
-    desc: '针对 ChatGPT 测活，自动过滤送中与离线，优选可用节点',
+    desc: '测 ChatGPT，过滤送中与离线节点',
     category: 'website',
   },
   {
@@ -185,7 +185,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     exclude_invalid: true,
     interval: 300,
     tolerance: 50,
-    desc: '针对 YouTube 测速，自动过滤送中与离线节点',
+    desc: '测 YouTube，过滤送中与离线节点',
     category: 'website',
   },
   {
@@ -197,7 +197,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     exclude_invalid: true,
     interval: 300,
     tolerance: 50,
-    desc: '针对 Netflix 影片页测活，自动过滤离线节点',
+    desc: '测 Netflix 影片页，过滤离线节点',
     category: 'website',
   },
   {
@@ -209,7 +209,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     exclude_invalid: true,
     interval: 300,
     tolerance: 50,
-    desc: '针对 Telegram 网关测速，优选低延迟存活节点',
+    desc: '测 Telegram 网关，优选低延迟节点',
     category: 'website',
   },
   {
@@ -219,7 +219,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     filter: '',
     exclude_songzhong: true,
     exclude_invalid: true,
-    desc: '单选物理节点，自动排除送中与离线',
+    desc: '手动单选节点，排除送中与离线',
     category: 'website',
   },
   {
@@ -229,7 +229,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     filter: '',
     exclude_songzhong: true,
     exclude_invalid: true,
-    desc: '单选物理节点，自动排除送中与离线',
+    desc: '手动单选节点，排除送中与离线',
     category: 'website',
   },
   {
@@ -240,7 +240,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     exclude_invalid: true,
     interval: 300,
     tolerance: 50,
-    desc: '针对 GitHub 测速，自动过滤离线节点',
+    desc: '测 GitHub，过滤离线节点',
     category: 'website',
   },
   {
@@ -248,7 +248,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     type: 'select',
     only_self_built: true,
     filter: '',
-    desc: '系统内全部自建节点汇集组（自动匹配全部 VPS 节点）',
+    desc: '全部自建节点汇集',
     category: 'system',
   },
   {
@@ -256,7 +256,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     type: 'select',
     only_self_built: true,
     filter: '',
-    desc: '纯自建 VPS 节点专线',
+    desc: '仅自建节点',
     category: 'system',
   },
   {
@@ -266,7 +266,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     includes: ['自建节点', '自动测速', 'DIRECT'],
     interval: 180,
     tolerance: 100,
-    desc: '首选自建节点，故障自动切换至机场自动测速',
+    desc: '首选自建节点，故障时切到自动测速组',
     category: 'system',
   },
   {
@@ -275,7 +275,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     includes: [],
     filter: '',
     dialer_proxy: '',
-    desc: '基于 dialer-proxy 的链式中继代理组（前置跳板 ➔ 落地节点）',
+    desc: '前置跳板 ➔ 落地节点',
     category: 'system',
   },
   {
@@ -285,7 +285,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     filter: '',
     interval: 300,
     tolerance: 50,
-    desc: '所有节点按通用延迟自动竞争优选',
+    desc: '全部节点按延迟自动优选',
     category: 'system',
   },
   {
@@ -361,7 +361,7 @@ export const PRESET_PROVIDERS = [
     behavior: 'domain' as const,
     format: 'text' as const,
     url: 'https://raw.githubusercontent.com/Loyalsoldier/clash-rules/release/direct.txt',
-    desc: '精准收录大陆常见域名，用于直连',
+    desc: '大陆常见域名，用于直连',
   },
   {
     label: 'LoyalSoldier - 常用广告拦截 (geosite:category-ads-all)',
@@ -370,7 +370,7 @@ export const PRESET_PROVIDERS = [
     behavior: 'domain' as const,
     format: 'text' as const,
     url: 'https://raw.githubusercontent.com/Loyalsoldier/clash-rules/release/reject.txt',
-    desc: '高效拦截常见广告与隐私追踪域名',
+    desc: '拦截常见广告与隐私追踪',
   },
   {
     label: 'LoyalSoldier - GFWList 代理列表',
@@ -397,7 +397,7 @@ export const PRESET_PROVIDERS = [
     behavior: 'domain' as const,
     format: 'yaml' as const,
     url: 'https://raw.githubusercontent.com/privacy-protection-tools/anti-AD/master/anti-ad-clash.yaml',
-    desc: '全面过滤中文互联网广告',
+    desc: '过滤中文互联网广告',
   },
 ];
 
@@ -405,10 +405,10 @@ export const PRESET_PROVIDERS = [
 // 4. 选项与显示定义 (Options, Colors, Labels)
 // ============================================================
 export const GROUP_TYPE_OPTIONS: { value: SubProxyGroupType; label: string; desc: string }[] = [
-  { value: 'url-test', label: 'url-test (自动测速)', desc: '定时发起针对性测速，自动选择延迟最低的可用节点' },
-  { value: 'select', label: 'select (手动选择)', desc: '客户端手动点选切换节点' },
-  { value: 'fallback', label: 'fallback (故障转移)', desc: '按顺序首选第 1 个，故障时自动切备用' },
-  { value: 'load-balance', label: 'load-balance (负载均衡)', desc: '多节点轮询分担流量' },
+  { value: 'url-test', label: 'url-test（自动测速）', desc: '定时测速，选延迟最低的节点' },
+  { value: 'select', label: 'select（手动选择）', desc: '手动点选切换节点' },
+  { value: 'fallback', label: 'fallback（故障转移）', desc: '按序用第一个，故障时切换' },
+  { value: 'load-balance', label: 'load-balance（负载均衡）', desc: '多节点轮询分担流量' },
 ];
 
 export const GROUP_TYPE_COLORS: Record<SubProxyGroupType, string> = {

@@ -117,7 +117,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
       {groups.length === 0 && (
         <div className="text-center py-12 bg-slate-50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 rounded-lg">
           <p className="text-xs text-slate-600 dark:text-slate-400 font-medium">
-            未配置策略组。不配置时将默认采用系统内置方案（手动主组 + 自动测速组）。
+            未配置策略组，将采用内置方案（主组 + 自动测速）。
           </p>
           <button
             onClick={() => onAddGroup()}

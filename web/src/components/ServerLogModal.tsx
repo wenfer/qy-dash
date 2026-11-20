@@ -69,7 +69,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
       }
 
       const content = data.content || '';
-      setLogText(content.trim() ? content : '暂无运行日志输出 (输出流为空或进程未产生新记录)。');
+      setLogText(content.trim() ? content : '暂无日志输出');
     } catch (err: any) {
       setErrorMsg(err.message || '无法拉取日志');
     } finally {

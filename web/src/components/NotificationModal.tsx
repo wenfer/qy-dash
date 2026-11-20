@@ -128,7 +128,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
       if (!res.ok) {
         throw new Error(data.error || '保存通知配置失败');
       }
-      setSaveStatus({ type: 'success', text: '通知配置已安全保存并生效' });
+      setSaveStatus({ type: 'success', text: '通知配置已保存并生效' });
       setTimeout(() => setSaveStatus(null), 3000);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -496,9 +496,9 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
 
                     {/* Payload Compatibility Note */}
                     <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-2xs text-slate-600 dark:text-slate-400 space-y-1">
-                      <div className="font-semibold text-slate-700 dark:text-slate-300">通用格式兼容说明:</div>
+                      <div className="font-semibold text-slate-700 dark:text-slate-300">请求字段:</div>
                       <p>
-                        载荷包含标准字段: <code className="font-mono">event</code>, <code className="font-mono">title</code>, <code className="font-mono">message</code>, <code className="font-mono">server_name</code>, <code className="font-mono">server_host</code>。同时内置 <code className="font-mono">content</code>（适配 Discord）与 <code className="font-mono">text</code>（适配 Slack），无需中间件即可直接对接各类群聊机器人。
+                        <code className="font-mono">event</code>、<code className="font-mono">title</code>、<code className="font-mono">message</code>、<code className="font-mono">server_name</code>、<code className="font-mono">server_host</code>，另含 <code className="font-mono">content</code>（Discord）与 <code className="font-mono">text</code>（Slack）。
                       </p>
                     </div>
 
@@ -561,7 +561,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           服务器离线失联报警
                         </div>
                         <div className="text-2xs text-slate-500 mt-1 leading-relaxed">
-                          被控端连续心跳中断超过 15 秒脱机时立即发出告警。内置防抖机制，避免因网络瞬断反复轰炸。
+                          心跳中断超过 15 秒即告警。内置防抖，避免网络抖动时反复推送。
                         </div>
                       </div>
                       <label className="relative inline-flex items-center cursor-pointer shrink-0">
@@ -582,7 +582,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           服务器恢复上线提醒
                         </div>
                         <div className="text-2xs text-slate-500 mt-1 leading-relaxed">
-                          原先处于离线状态的主机重新恢复网络连接并成功上报心跳时，发送恢复通知。
+                          离线主机恢复并重新上报心跳时，发送恢复通知。
                         </div>
                       </div>
                       <label className="relative inline-flex items-center cursor-pointer shrink-0">
@@ -603,7 +603,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           VPS 账单到期续费提醒
                         </div>
                         <div className="text-2xs text-slate-500 mt-1 leading-relaxed">
-                          后台每日自动巡检，在主机到期前 7 天、3 天、1 天以及当天通过通知渠道推送预警，防范 VPS 忘缴欠费被销毁。
+                          每日检查，在到期前 7 天、3 天、1 天及当天提醒，避免欠费被销毁。
                         </div>
                       </div>
                       <label className="relative inline-flex items-center cursor-pointer shrink-0">

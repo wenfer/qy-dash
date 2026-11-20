@@ -65,7 +65,7 @@ export const RealitySNIField: React.FC<RealitySNIFieldProps> = ({
             title="从当前 VPS 验证 TLS 1.3、HTTP/2、证书、网络前缀与连接延迟"
           >
             {testing ? <Loader2 size={10} className="animate-spin" /> : <Activity size={10} />}
-            <span>{testing ? '实测中' : '节点实测推荐'}</span>
+            <span>{testing ? '实测中' : '实测推荐'}</span>
           </button>
           <button
             type="button"

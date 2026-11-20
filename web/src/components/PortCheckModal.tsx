@@ -44,7 +44,7 @@ export const getAvailableTargets = (item: ServerWithStats | null): HostTarget[] 
       type: 'ipv4',
       label: '公网 IPv4',
       host: v4,
-      description: '节点探针探测到的公网 IPv4 地址',
+      description: '节点上报的公网 IPv4 地址',
     });
   }
 
@@ -57,7 +57,7 @@ export const getAvailableTargets = (item: ServerWithStats | null): HostTarget[] 
       type: 'ipv6',
       label: '公网 IPv6',
       host: v6,
-      description: '节点探针探测到的公网 IPv6 地址',
+      description: '节点上报的公网 IPv6 地址',
     });
   }
 

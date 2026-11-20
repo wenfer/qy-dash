@@ -188,22 +188,22 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                 }}
                 className="text-2xs px-2 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer font-medium"
               >
-                <option value="">载入预设模板...</option>
-                <optgroup label="核心与系统策略组">
+                <option value="">载入模板</option>
+                <optgroup label="系统">
                   {GROUP_TEMPLATES.filter((t) => t.category === 'system').map((t) => (
                     <option key={t.name} value={t.name}>
                       {t.name} ({t.type})
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="常用测速组">
+                <optgroup label="常用">
                   {GROUP_TEMPLATES.filter((t) => t.category === 'website').map((t) => (
                     <option key={t.name} value={t.name}>
                       {t.name} ({t.type})
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="地区测速组">
+                <optgroup label="地区">
                   {GROUP_TEMPLATES.filter((t) => t.category === 'region').map((t) => (
                     <option key={t.name} value={t.name}>
                       {t.name} ({t.type})
@@ -232,7 +232,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                     内核已废弃
                   </span>
                   <span>
-                    Clash / Mihomo 已废弃 relay 策略组，请切换为 <strong>select</strong> 或 <strong>url-test</strong>。
+                    Clash / Mihomo 已移除 relay，请改用 <strong>select</strong> 或 <strong>url-test</strong>。
                   </span>
                 </div>
                 <button
@@ -249,13 +249,13 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
               <div className="sm:col-span-7 space-y-1">
                 <label className="block text-xs font-semibold text-slate-800 dark:text-slate-300">
-                  策略组名称 *
+                  名称 *
                 </label>
                 <input
                   id={`sub-profile-group-modal-name`}
                   value={draft.name}
                   onChange={(e) => patchDraft({ name: e.target.value })}
-                  placeholder="例如：OpenAI/AI / 海外流媒体 / 链式代理"
+                  placeholder="如：OpenAI、海外流媒体、链式代理"
                   className={`w-full bg-white dark:bg-slate-900 border rounded-md px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition font-medium ${
                     currentNameError
                       ? 'border-rose-400 dark:border-rose-600 focus:border-rose-500'
@@ -272,11 +272,11 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
 
               <div className="sm:col-span-5 space-y-1">
                 <label className="block text-xs font-semibold text-slate-800 dark:text-slate-300">
-                  策略组模式 (Type)
+                  类型
                 </label>
                 {isGoogle ? (
                   <div className="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300 font-medium flex items-center justify-between">
-                    <span>手动单选 (select)</span>
+                    <span>手动单选</span>
                     <span className="text-2xs text-sky-600 dark:text-sky-400 font-medium">防送中锁定</span>
                   </div>
                 ) : (
@@ -305,16 +305,16 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                 )}
                 <p className="text-2xs text-slate-500 dark:text-slate-400">
                   {isGoogle
-                    ? 'Google 专属组强制单选模式，防止测速漂移导致送中'
+                    ? '固定单选，避免自动选到送中节点'
                     : draft.type === 'url-test'
-                    ? '后台定时测速，自动选择延迟最低的可用节点'
+                    ? '定时测速，自动选延迟最低的节点'
                     : draft.type === 'select'
-                    ? '客户端手动点选切换节点'
+                    ? '手动点选切换节点'
                     : draft.type === 'fallback'
-                    ? '按顺序首选第 1 个节点，故障时顺延自动切换'
+                    ? '按顺序用第一个，故障时依次切换'
                     : draft.type === 'relay'
-                    ? 'relay 类型已废弃，建议立即转为 select'
-                    : '多节点轮询随机分摊流量'}
+                    ? '已废弃，请转为 select'
+                    : '多节点轮询分担流量'}
                 </p>
               </div>
             </div>
@@ -324,7 +324,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
                   <LinkIcon size={13} className="text-sky-500" />
-                  <span>前置代理 (dialer-proxy)</span>
+                  <span>前置代理</span>
                 </label>
                 {draft.dialer_proxy && (
                   <button
@@ -335,7 +335,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                     }}
                     className="text-2xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
                   >
-                    清空前置
+                    清空
                   </button>
                 )}
               </div>
@@ -346,7 +346,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                     type="text"
                     value={draft.dialer_proxy || ''}
                     onChange={(e) => patchDraft({ dialer_proxy: e.target.value.trim() })}
-                    placeholder="输入自定义前置节点或策略组名称"
+                    placeholder="输入前置节点或组名"
                     className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-900 dark:text-white font-mono outline-none focus:border-sky-500 transition"
                     autoFocus
                   />
@@ -355,7 +355,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                     onClick={() => setIsCustomDialerProxy(false)}
                     className="shrink-0 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-2xs text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
                   >
-                    返回下拉选择
+                    返回选择
                   </button>
                 </div>
               ) : (
@@ -371,33 +371,33 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                   }}
                   className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition cursor-pointer"
                 >
-                  <option value="">直连出海（不使用前置代理）</option>
+                  <option value="">直连（不用前置）</option>
                   {candidateGroups.length > 0 && (
-                    <optgroup label="策略组 (Proxy Group)">
+                    <optgroup label="策略组">
                       {candidateGroups.map((g) => (
                         <option key={g.name} value={g.name}>
-                          组: {g.name} ({g.type})
+                          组：{g.name}（{g.type}）
                         </option>
                       ))}
                     </optgroup>
                   )}
                   {selfBuiltNodes.length > 0 && (
-                    <optgroup label="自建节点 (Self-Built Node)">
+                    <optgroup label="自建节点">
                       {selfBuiltNodes.map((node) => (
                         <option key={node.id} value={node.name}>
-                          {node.flag ? `${node.flag} ` : ''}自建: {node.name}
+                          {node.flag ? `${node.flag} ` : ''}自建：{node.name}
                         </option>
                       ))}
                     </optgroup>
                   )}
                   {Boolean(draft.dialer_proxy && !isKnownDialerProxy) && (
-                    <optgroup label="当前已设值">
+                    <optgroup label="当前值">
                       <option value={draft.dialer_proxy}>
-                        当前: {draft.dialer_proxy}
+                        当前：{draft.dialer_proxy}
                       </option>
                     </optgroup>
                   )}
-                  <option value="__CUSTOM__">自定义输入代理名...</option>
+                  <option value="__CUSTOM__">自定义输入…</option>
                 </select>
               )}
             </div>
@@ -407,7 +407,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
               <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950 text-slate-700 dark:text-slate-300 text-xs flex items-center justify-between gap-2">
                 <div className="flex items-center space-x-2">
                   <ShieldAlert size={14} className="text-slate-500 dark:text-slate-400 shrink-0" />
-                  <span>Google 防送中组：仅限单选物理节点，不支持嵌套策略组。</span>
+                  <span>防送中组仅选物理节点，不支持嵌套组。</span>
                 </div>
                 {(draft.includes || []).length > 0 && (
                   <button
@@ -415,7 +415,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                     onClick={() => patchDraft({ includes: [] })}
                     className="px-2 py-0.5 rounded-sm bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs shrink-0 font-medium cursor-pointer transition"
                   >
-                    清除历史包含组
+                    清除
                   </button>
                 )}
               </div>
@@ -423,9 +423,9 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
               <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                    <span>首选固定置顶成员与联动组</span>
+                    <span>置顶成员</span>
                     <span className="text-2xs text-slate-500 font-normal">
-                      （将 DIRECT、其它策略组、或自建节点置顶，并支持调整先后顺序）
+                      （DIRECT、其它组或自建节点，可排序）
                     </span>
                   </label>
 
@@ -441,17 +441,17 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                     className="text-xs px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer font-medium max-w-xs"
                   >
                     <option value="">
-                      + 添加固定成员/策略组...
+                      + 添加置顶成员…
                     </option>
-                    <optgroup label="核心出网动作">
+                    <optgroup label="动作">
                       <option value="DIRECT" disabled={(draft.includes || []).includes('DIRECT')}>
-                        DIRECT (直连出网)
+                        DIRECT（直连）
                       </option>
                       <option value="REJECT" disabled={(draft.includes || []).includes('REJECT')}>
-                        REJECT (拒绝/广告拦截)
+                        REJECT（拒绝 / 拦截广告）
                       </option>
                     </optgroup>
-                    <optgroup label="其它可用策略组">
+                    <optgroup label="其它策略组">
                       {allGroups
                         .filter((otherG, idx) => idx !== groupIndex && otherG.name.trim())
                         .map((otherG) => (
@@ -460,7 +460,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                             value={otherG.name}
                             disabled={(draft.includes || []).includes(otherG.name)}
                           >
-                            策略组: {otherG.name} ({otherG.type})
+                            组：{otherG.name}（{otherG.type}）
                           </option>
                         ))}
                     </optgroup>
@@ -474,7 +474,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                               value={sName}
                               disabled={(draft.includes || []).includes(sName)}
                             >
-                              {sn.flag} 自建: {sn.name} ({sn.host})
+                              {sn.flag} 自建：{sn.name}（{sn.host}）
                             </option>
                           );
                         })}
@@ -487,7 +487,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                 <div className="flex flex-wrap items-center gap-1.5 min-h-[32px] p-2 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                   {(draft.includes || []).length === 0 ? (
                     <span className="text-xs text-slate-400 dark:text-slate-500 italic pl-1">
-                      无固定置顶成员（全部节点按下方范围自动筛选）
+                      无置顶成员（全部节点按下方范围筛选）
                     </span>
                   ) : (
                     draft.includes.map((inc, incIdx) => (
@@ -574,7 +574,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
                     <Gauge size={13} className="text-slate-500" />
-                    <span>测速探针配置</span>
+                    <span>测速设置</span>
                   </label>
 
                   <div className="flex items-center space-x-1.5">
@@ -583,7 +583,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                       onClick={() => setIsUrlPickerOpen(true)}
                       className="text-2xs px-2 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 font-medium hover:bg-sky-100 transition cursor-pointer"
                     >
-                      浏览探针库...
+                      浏览测速地址…
                     </button>
                     {/* 测速 URL 预设下拉选择框 */}
                     <select
@@ -595,7 +595,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                       }}
                       className="text-xs px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium outline-none cursor-pointer max-w-xs"
                     >
-                      <option value="custom">快捷选择预设探针...</option>
+                      <option value="custom">选择预设地址…</option>
                       <optgroup label="AI 服务">
                         {TEST_URL_PRESETS.filter((p) => p.category === 'ai').map((p) => (
                           <option key={p.id} value={p.url}>
@@ -631,7 +631,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                   <div className="sm:col-span-7 space-y-1">
                     <label className="block text-2xs font-semibold text-slate-700 dark:text-slate-300">
-                      测速 URL 探针地址
+                      测速地址
                     </label>
                     <input
                       value={draft.url || ''}
@@ -682,7 +682,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
 
                 {matchedTestPreset && (
                   <div className="p-2 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 flex items-center space-x-1.5">
-                    <span className="font-medium text-slate-700 dark:text-slate-300">探针目标:</span>
+                    <span className="font-medium text-slate-700 dark:text-slate-300">测试目标：</span>
                     <span>{matchedTestPreset.desc}</span>
                   </div>
                 )}
@@ -713,7 +713,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
               className="px-4 py-1.5 rounded-md text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-wait"
             >
               <Check size={13} />
-              <span>{saving ? '正在保存...' : '保存策略组配置'}</span>
+              <span>{saving ? '保存中…' : '保存'}</span>
             </button>
           </div>
         </div>

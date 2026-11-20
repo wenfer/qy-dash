@@ -833,7 +833,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                 全局分流规则
               </span>
               <span className="text-2xs text-slate-400 dark:text-slate-500 hidden sm:inline">
-                （管理客户端策略组与流量路由分流，支持 dialer-proxy 链式代理）
+                （管理策略组与分流规则）
               </span>
             </div>
           )}
@@ -848,7 +848,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             type="button"
             onClick={loadStandardPreset}
             className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1"
-            title="载入标准分流预设（含常用服务测速组与地区组）"
+            title="载入标准分流方案（常用服务与地区测速组）"
           >
             <Layers size={11} className="text-sky-500" />
             <span>双分流预设</span>
@@ -857,7 +857,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             type="button"
             onClick={loadFallbackPreset}
             className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1"
-            title="生成自建 VPS 优先、机场备用的故障转移方案"
+            title="生成自建优先、机场备用的故障转移方案"
           >
             <ShieldCheck size={11} className="text-slate-500" />
             <span>自建优先</span>

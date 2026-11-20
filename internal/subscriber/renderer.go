@@ -381,6 +381,7 @@ type clashProxy struct {
 	IsAlive              bool
 	IsBuiltin            bool
 	IsTrafficInfo        bool
+	SourceID             string
 }
 
 type clashReality struct {
@@ -465,6 +466,11 @@ func renderClash(nodes []model.ProxyNode, meta bool, profile RenderProfile) (*Re
 			Skipped:     skipped,
 		}, nil
 	}
+
+	// 按订阅源自动生成来源组（每个订阅源 + 自建节点各一组），挂到主选择组下。
+	// 必须在唯一化之前注入，好让组名参与撞名保护；节点已在上面按 meta 过滤，
+	// 空来源不会生成空组。无来源标注的节点（测试构造）不触发注入。
+	profile = injectSourceGroups(profile, nodes, clashSourceIDs(proxies))
 
 	// 名称唯一化必须在展开策略组之前：重名会让 mihomo 拒绝整份配置，
 	// 而上游不保证唯一（rename_template 用 {region} 就会塌缩同地区节点）。
@@ -808,15 +814,16 @@ func nodeToClashProxy(n model.ProxyNode) (clashProxy, bool) {
 		dp = paramAny(n.Params, "dialer_proxy", "dialer-proxy")
 	}
 	p := clashProxy{
-		Name:        name,
-		Server:      n.Host,
-		Port:        n.Port,
-		DialerProxy: dp,
-		UDP:         true,
+		Name:          name,
+		Server:        n.Host,
+		Port:          n.Port,
+		DialerProxy:   dp,
+		UDP:           true,
 		IsSongzhong:   n.IsSongzhong,
 		IsAlive:       n.IsAlive,
 		IsBuiltin:     n.IsBuiltin || n.SourceID == "builtin_xray" || n.SourceName == "本系统自建节点",
 		IsTrafficInfo: n.IsTrafficInfo || isTrafficInfoNode(n.Name, n.Host),
+		SourceID:      sourceIDOf(n),
 	}
 
 	proto := CanonicalProtocol(n.Protocol)
@@ -1201,6 +1208,8 @@ type sbOutbound struct {
 	IsBuiltin bool `json:"-"`
 	// 流量提示节点标记（仅内部筛选使用，不序列化）
 	IsTrafficInfo bool `json:"-"`
+	// 来源订阅源 ID（仅内部筛选使用，不序列化）
+	SourceID string `json:"-"`
 }
 
 type sbTLS struct {
@@ -1260,14 +1269,15 @@ func nodeToSingboxOutbound(n model.ProxyNode) (sbOutbound, bool) {
 		dt = paramAny(n.Params, "dialer_proxy", "dialer-proxy", "detour")
 	}
 	ob := sbOutbound{
-		Tag:         tag,
-		Server:      n.Host,
-		ServerPort:  n.Port,
-		Detour:      dt,
+		Tag:           tag,
+		Server:        n.Host,
+		ServerPort:    n.Port,
+		Detour:        dt,
 		IsSongzhong:   n.IsSongzhong,
 		IsAlive:       n.IsAlive,
 		IsBuiltin:     n.IsBuiltin || n.SourceID == "builtin_xray" || n.SourceName == "本系统自建节点",
 		IsTrafficInfo: n.IsTrafficInfo || isTrafficInfoNode(n.Name, n.Host),
+		SourceID:      sourceIDOf(n),
 	}
 
 	proto := CanonicalProtocol(n.Protocol)

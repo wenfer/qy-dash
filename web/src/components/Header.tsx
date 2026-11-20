@@ -64,7 +64,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div>
               <div className="flex items-center space-x-2">
                 <h1 className="text-base font-semibold text-slate-900 dark:text-white tracking-tight font-sans">QY-DASH</h1>
-                <span className="text-2xs font-mono text-slate-400 dark:text-slate-500 tabular-nums" title={`控制台版本: v${APP_VERSION}`}>
+                <span className="text-xs font-mono text-slate-400 dark:text-slate-500 tabular-nums" title={`控制台版本: v${APP_VERSION}`}>
                   v{APP_VERSION}
                 </span>
               </div>

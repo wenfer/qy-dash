@@ -229,8 +229,8 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
             </div>
             <p className="text-2xs text-slate-500 mt-1.5">
               {sourceType === 'builtin_xray'
-                ? '该源为旧版冗余入口，已不建议使用。建议改由「转换规则」的「并入本系统自建节点」控制'
-                : '自建节点请在「转换规则」中勾选「并入本系统自建节点」，无需单独建源'}
+                ? '旧版入口，不建议再用。请改用「转换规则」中的「并入自建节点」'
+                : '自建节点在「转换规则」中勾选「并入自建节点」即可，无需单独建源'}
             </p>
           </div>
 

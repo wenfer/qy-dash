@@ -363,7 +363,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                 {outputs.length === 0 && !loading && (
                   <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg space-y-3">
                     <p className="text-xs text-slate-600 dark:text-slate-400">
-                      还没有输出订阅。选择源与规则后即可生成一条可直接导入客户端的订阅链接。
+                      还没有输出订阅。选择源与规则后即可生成客户端订阅链接。
                     </p>
                     <button
                       onClick={() => {
@@ -446,10 +446,10 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                 <div className="w-72 shrink-0 hidden lg:flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs sticky top-3 text-xs space-y-2.5">
                   <div className="flex items-center space-x-1.5 font-semibold text-slate-900 dark:text-slate-100 pb-2 border-b border-slate-100 dark:border-slate-800">
                     <Filter size={14} className="text-sky-500" />
-                    <span>转换流水线说明</span>
+                    <span>处理顺序</span>
                   </div>
                   <p className="text-2xs text-slate-500 dark:text-slate-400">
-                    外部节点拉取后将按以下标准流水线依次执行清洗、去重与重命名：
+                    外部节点按以下顺序处理：
                   </p>
                   <div className="space-y-1.5 text-2xs text-slate-700 dark:text-slate-300">
                     <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">

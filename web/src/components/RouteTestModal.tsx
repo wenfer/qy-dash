@@ -174,10 +174,10 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                 <Loader2 size={24} className="animate-spin" />
               </div>
               <div className="text-sm font-medium text-slate-800 dark:text-slate-200">
-                正在执行三网回程多路径并发嗅探...
+                正在测试三网回程线路...
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400 max-w-md">
-                正在向中国电信、中国联通、中国移动的北京、上海、广州、成都等核心节点发送 TTL 探测并分析骨干路由特征（约需 3-5 秒）
+                向三大运营商在北上广成的节点发送探测包并分析回程路由，约需 3-5 秒
               </div>
             </div>
           )}
@@ -263,13 +263,13 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                           </span>
                         </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400">
-                          {c.line_code === 'cu_9929' && '联通 A 网 / VIP 优质骨干网，晚高峰低延迟高稳定'}
-                          {c.line_code === 'cu_10099' && '中国联通国际 CUG 精品专线，跨境低损耗'}
-                          {c.line_code === 'cu_4837' && '中国联通 169 骨干网直连，高性价比大带宽'}
-                          {c.line_code === 'ct_cn2_gia' && '电信 CN2 GIA 顶级专线，全程 59.43 无拥堵'}
-                          {c.line_code === 'ct_cn2_gt' && '电信 CN2 GT，国际段 59.43 + 国内段 163 骨干'}
+                          {c.line_code === 'cu_9929' && '联通 A 网 / 9929 优质骨干'}
+                          {c.line_code === 'cu_10099' && '联通国际 CUG 专线'}
+                          {c.line_code === 'cu_4837' && '联通 169 骨干网直连'}
+                          {c.line_code === 'ct_cn2_gia' && '电信 CN2 GIA 专线（全程 59.43）'}
+                          {c.line_code === 'ct_cn2_gt' && '电信 CN2 GT（国际 59.43 + 国内 163）'}
                           {c.line_code === 'ct_163' && '电信 ChinaNet 163 骨干网，直连回国'}
-                          {c.line_code === 'cm_cmin2' && '移动 CMIN2 精品网，对标电信 GIA 与联通 9929'}
+                          {c.line_code === 'cm_cmin2' && '移动 CMIN2 精品网'}
                           {c.line_code === 'cm_cmi' && '中国移动国际 CMI 骨干直连'}
                           {c.line_code === 'cm_cmnet' && '中国移动国内 CMNET 骨干网'}
                           {c.line_code.includes('other') && '国际公网普通绕路，无特定优质骨干直连'}

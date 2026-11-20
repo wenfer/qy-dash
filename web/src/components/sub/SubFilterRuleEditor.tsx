@@ -269,7 +269,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
       return {
         matched: false,
         status: 'excluded',
-        reason: '命中送中过滤 (包含 [送中] 特征)',
+        reason: '命中送中标记',
       };
     }
 
@@ -279,7 +279,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
       return {
         matched: false,
         status: 'excluded',
-        reason: hitToken ? `命中排除词: "${hitToken}"` : '命中排除正则',
+        reason: hitToken ? `排除词「${hitToken}」` : '命中排除正则',
       };
     }
 
@@ -289,13 +289,13 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
         return {
           matched: true,
           status: 'included',
-          reason: '仅自建模式，自动包含所有自建节点',
+          reason: '自建节点',
         };
       } else {
         return {
           matched: false,
           status: 'ignored',
-          reason: '仅自建模式下，隔离外部节点',
+          reason: '非自建节点',
         };
       }
     }
@@ -305,7 +305,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
       return {
         matched: true,
         status: 'included',
-        reason: '全部节点模式，默认包含所有可用节点',
+        reason: '全部节点',
       };
     }
 
@@ -315,7 +315,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
       return {
         matched: false,
         status: 'ignored',
-        reason: '未配置包含规则 (请在上方添加关键词标签或正则)',
+        reason: '无包含词',
       };
     }
 
@@ -324,13 +324,13 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
       return {
         matched: true,
         status: 'included',
-        reason: hitToken ? `命中包含规则: "${hitToken}"` : '符合包含规则正则',
+        reason: hitToken ? `包含词「${hitToken}」` : '命中包含正则',
       };
     } else {
       return {
         matched: false,
         status: 'ignored',
-        reason: '未匹配包含规则关键词',
+        reason: '未命中包含词',
       };
     }
   };
@@ -384,10 +384,10 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
         <div>
           <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
             <Tag size={13} className="text-sky-600 dark:text-sky-400" />
-            <span>节点包含与排除规则 (filter / exclude)</span>
+            <span>节点筛选</span>
           </label>
           <p className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
-            设置策略组的节点包含与排除过滤，支持标签筛选或原生正则
+            按关键词或正则筛选入组节点
           </p>
         </div>
 
@@ -403,7 +403,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             }`}
           >
             <SlidersHorizontal size={11} />
-            <span>可视化标签模式</span>
+            <span>标签筛选</span>
           </button>
           <button
             type="button"
@@ -415,14 +415,14 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             }`}
           >
             <Code size={11} />
-            <span>高级原生正则</span>
+            <span>正则</span>
           </button>
         </div>
       </div>
 
       {/* 第一部分：目标范围快速单选 */}
       <div className="space-y-1.5">
-        <div className="text-2xs font-medium text-slate-500 dark:text-slate-400">基础范围设定:</div>
+        <div className="text-2xs font-medium text-slate-500 dark:text-slate-400">节点范围</div>
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -436,7 +436,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                 : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
             }`}
           >
-            <span>全部节点 (自建 + 外部订阅)</span>
+            <span>全部节点</span>
           </button>
 
           <button
@@ -450,9 +450,9 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                 ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-900 dark:border-slate-100 shadow-2xs font-semibold'
                 : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
             }`}
-            title="完全隔离外部机场节点，仅包含本系统自建 VPS 节点"
+            title="不含外部订阅节点"
           >
-            <span>仅限自建节点 (系统全量自建)</span>
+            <span>仅自建节点</span>
           </button>
 
           <button
@@ -467,7 +467,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                 : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
             }`}
           >
-            <span>条件筛选模式 (关键词 / 正则)</span>
+            <span>条件筛选</span>
           </button>
         </div>
       </div>
@@ -475,18 +475,16 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
       {/* 模式状态说明 */}
       {scopeMode === 'self' && (
         <div className="p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 space-y-1">
-          <div className="font-semibold text-slate-800 dark:text-slate-200">已设定为「仅限自建节点」模式</div>
-          <p className="text-2xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            本策略组已完全隔离外部机场订阅，系统全量自建 VPS 节点将直接自动加入。
+          <p className="text-2xs text-slate-500 dark:text-slate-400">
+            只纳入自建节点，不含外部订阅。
           </p>
         </div>
       )}
 
       {scopeMode === 'all' && (
         <div className="p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 space-y-1">
-          <div className="font-semibold text-slate-800 dark:text-slate-200">已设定为「全部节点」模式</div>
-          <p className="text-2xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            本策略组不设包含关键词限制，默认全量接入所有可用节点（自建 + 外部订阅）。下方可继续配置排除规则或送中过滤。如需指定地区或关键词筛选，请切换为「条件筛选模式」。
+          <p className="text-2xs text-slate-500 dark:text-slate-400">
+            纳入全部节点。可继续设排除与送中过滤；按地区或关键词筛选请切到「条件筛选」。
           </p>
         </div>
       )}
@@ -499,7 +497,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
           <div className="space-y-1.5 p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <div className="flex flex-wrap items-center justify-between gap-1">
               <span className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
-                包含关键词标签 (命中任一即加入此组):
+                包含词（命中任一即入组）:
               </span>
               {includeTokens.length > 0 && (
                 <button
@@ -507,7 +505,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                   onClick={() => onChange({ filter: '', only_self_built: false })}
                   className="text-2xs text-rose-500 hover:underline cursor-pointer"
                 >
-                  清空包含标签
+                  清空
                 </button>
               )}
             </div>
@@ -524,7 +522,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                     e.stopPropagation();
                     handleEditIncludeToken(token);
                   }}
-                  title="双击快速编辑，点击右侧 × 删除"
+                  title="双击编辑，点 × 删除"
                   className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:border-sky-300 dark:hover:border-sky-700 transition-colors select-none cursor-pointer"
                 >
                   <span className="font-mono text-2xs">{token}</span>
@@ -544,7 +542,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
 
               {includeTokens.length === 0 && (
                 <span className="text-2xs text-slate-400 italic px-1 select-none">
-                  未配置包含标签（当前无节点命中，请在下方输入关键词添加标签）
+                  未添加关键词
                 </span>
               )}
             </div>
@@ -559,7 +557,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                   onChange={handleIncludeInputChange}
                   onKeyDown={handleIncludeKeyDown}
                   onBlur={handleIncludeBlur}
-                  placeholder="输入关键词，按逗号或回车快速转为标签..."
+                  placeholder="输入关键词，逗号或回车分隔"
                   className="flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-sky-500 font-mono"
                 />
                 <button
@@ -575,23 +573,15 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
               </div>
 
               {/* 快捷键提示条 */}
-              <div className="flex flex-wrap items-center justify-between text-2xs text-slate-500 dark:text-slate-400 px-0.5">
-                <div className="flex flex-wrap items-center gap-1">
-                  <span>快捷键：输入</span>
-                  <kbd className="px-1 py-[1px] rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-slate-700 dark:text-slate-300">逗号 ,</kbd>
-                  <span>或</span>
-                  <kbd className="px-1 py-[1px] rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-slate-700 dark:text-slate-300">Enter</kbd>
-                  <span>转标签 · 空输入按</span>
-                  <kbd className="px-1 py-[1px] rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-slate-700 dark:text-slate-300">Backspace</kbd>
-                  <span>删除末尾 · 双击标签重编</span>
-                </div>
+              <div className="flex flex-wrap items-center text-2xs text-slate-500 dark:text-slate-400 px-0.5">
+                逗号 / 回车添加 · 退格删末项 · 双击标签改
               </div>
             </div>
 
             {/* 生成的底层正则实时预览 */}
             {filter && (
               <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center space-x-1.5 text-2xs">
-                <span className="text-slate-400 shrink-0">实时生成正则:</span>
+                <span className="text-slate-400 shrink-0">生成正则:</span>
                 <code
                   className="font-mono text-slate-600 dark:text-slate-400 truncate bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded max-w-full"
                   title={filter}
@@ -608,7 +598,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-1">
               <span className="text-2xs font-semibold text-rose-700 dark:text-rose-400 flex items-center space-x-1">
                 <ShieldAlert size={12} />
-                <span>排除关键词标签 (命中任一即直接剔除，优先级高于包含):</span>
+                <span>排除词（命中即剔除，优先于包含）:</span>
               </span>
               {excludeTokens.length > 0 && (
                 <button
@@ -616,7 +606,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                   onClick={() => onChange({ exclude: '' })}
                   className="text-2xs text-rose-500 hover:underline cursor-pointer"
                 >
-                  清空排除标签
+                  清空
                 </button>
               )}
             </div>
@@ -633,7 +623,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                     e.stopPropagation();
                     handleEditExcludeToken(token);
                   }}
-                  title="双击快速编辑，点击右侧 × 删除"
+                  title="双击编辑，点 × 删除"
                   className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 hover:border-rose-300 dark:hover:border-rose-700 transition-colors select-none cursor-pointer"
                 >
                   <span className="font-mono text-2xs">{token}</span>
@@ -653,7 +643,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
 
               {excludeTokens.length === 0 && (
                 <span className="text-2xs text-slate-400 italic px-1 select-none">
-                  未配置排除规则（不主动剔除任何节点）
+                  未添加排除词
                 </span>
               )}
             </div>
@@ -668,7 +658,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                   onChange={handleExcludeInputChange}
                   onKeyDown={handleExcludeKeyDown}
                   onBlur={handleExcludeBlur}
-                  placeholder="输入需排除的关键词，按逗号或回车快速转为标签..."
+                  placeholder="输入排除词，逗号或回车分隔"
                   className="flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-rose-500 font-mono"
                 />
                 <button
@@ -684,23 +674,15 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
               </div>
 
               {/* 快捷键提示条 */}
-              <div className="flex flex-wrap items-center justify-between text-2xs text-slate-500 dark:text-slate-400 px-0.5">
-                <div className="flex flex-wrap items-center gap-1">
-                  <span>快捷键：输入</span>
-                  <kbd className="px-1 py-[1px] rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-slate-700 dark:text-slate-300">逗号 ,</kbd>
-                  <span>或</span>
-                  <kbd className="px-1 py-[1px] rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-slate-700 dark:text-slate-300">Enter</kbd>
-                  <span>转标签 · 空输入按</span>
-                  <kbd className="px-1 py-[1px] rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-slate-700 dark:text-slate-300">Backspace</kbd>
-                  <span>删除末尾 · 双击标签重编</span>
-                </div>
+              <div className="flex flex-wrap items-center text-2xs text-slate-500 dark:text-slate-400 px-0.5">
+                逗号 / 回车添加 · 退格删末项 · 双击标签改
               </div>
             </div>
 
             {/* 生成的排除正则实时预览 */}
             {exclude && (
               <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center space-x-1.5 text-2xs">
-                <span className="text-slate-400 shrink-0">实时排除正则:</span>
+                <span className="text-slate-400 shrink-0">排除正则:</span>
                 <code
                   className="font-mono text-rose-600 dark:text-rose-400 truncate bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded max-w-full"
                   title={exclude}
@@ -721,7 +703,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <label className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
-                  包含规则正则 (filter)
+                  包含正则
                 </label>
                 {filter && (
                   <span
@@ -765,7 +747,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <label className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
-                  底层排除正则 (exclude)
+                  排除正则
                 </label>
                 {exclude && (
                   <span
@@ -808,7 +790,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
 
           {/* 正则速查便签 */}
           <div className="flex flex-wrap items-center gap-2 text-2xs text-slate-500 dark:text-slate-400 px-1">
-            <span className="font-semibold text-slate-600 dark:text-slate-300">语法提示:</span>
+            <span className="font-semibold text-slate-600 dark:text-slate-300">语法:</span>
             <span><code className="font-mono bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">(?i)</code> 忽略大小写</span>
             <span><code className="font-mono bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">A|B</code> 或逻辑</span>
             <span><code className="font-mono bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">.*</code> 匹配任意内容</span>
@@ -829,24 +811,24 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
           <div className="space-y-0.5 flex-1">
             <div className="flex items-center space-x-2">
               <span className="font-semibold text-xs text-slate-800 dark:text-slate-200">
-                过滤送中受限节点
+                过滤送中节点
               </span>
               {lockExcludeSongzhong ? (
                 <span className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-400 border border-slate-200 dark:border-slate-700 shrink-0">
-                  防送中组强制开启
+                  已锁定
                 </span>
               ) : (
                 excludeSongzhong && (
                   <span className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 shrink-0">
-                    已排除送中
+                    已开启
                   </span>
                 )
               )}
             </div>
-            <p className="text-2xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            <p className="text-2xs text-slate-500 dark:text-slate-400">
               {lockExcludeSongzhong
-                ? 'Google 防送中专属组始终过滤送中节点，此开关由策略强制锁定'
-                : '自动剔除被 Google / YouTube 识别为中国大陆的受限节点，避免引发风控与服务封锁'}
+                ? '防送中组固定开启，不可修改'
+                : '剔除被判定为送中的节点，避免风控'}
             </p>
           </div>
         </label>
@@ -859,17 +841,9 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <div className="flex items-center space-x-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
               <FlaskConical size={13} className="text-sky-600 dark:text-sky-400" />
-              <span>当前自建节点匹配沙盒:</span>
+              <span>自建节点预览</span>
               <span className="text-slate-500 dark:text-slate-400 text-2xs font-normal">
-                (系统自建共 {selfBuiltNodes.length} 个:
-                <span className="text-emerald-600 dark:text-emerald-400 font-semibold mx-1">
-                  包含 {selfNodeStats.included.length}
-                </span>
-                /
-                <span className="text-rose-500 font-semibold mx-1">
-                  排除 {selfNodeStats.excluded.length}
-                </span>
-                / 未命中 {selfNodeStats.ignored.length})
+                {selfBuiltNodes.length} 个：包含 {selfNodeStats.included.length} · 排除 {selfNodeStats.excluded.length} · 未命中 {selfNodeStats.ignored.length}
               </span>
             </div>
 
@@ -879,7 +853,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                 onClick={() => setShowAllNodes(!showAllNodes)}
                 className="text-2xs text-sky-600 dark:text-sky-400 hover:underline cursor-pointer font-medium"
               >
-                {showAllNodes ? '收起列表 ▲' : `展开全部 (${selfNodeStats.list.length}) ▼`}
+                {showAllNodes ? '收起' : `全部 ${selfNodeStats.list.length}`}
               </button>
             )}
           </div>
@@ -915,7 +889,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             </div>
           ) : (
             <div className="text-2xs text-slate-400 italic">
-              当前系统内暂无自建节点，规则将主要对外部机场订阅节点生效
+              暂无自建节点
             </div>
           )}
         </div>
@@ -924,7 +898,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
         <div className="p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
-              节点匹配测试 (输入或粘贴节点名称即时预览匹配效果):
+              节点匹配测试
             </span>
           </div>
 
@@ -933,7 +907,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
               type="text"
               value={testNodeName}
               onChange={(e) => setTestNodeName(e.target.value)}
-              placeholder="输入待测试的节点名称..."
+              placeholder="输入节点名称"
               className="flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 font-mono outline-none focus:border-sky-500"
             />
             {testNodeName && (
@@ -969,10 +943,10 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                 )}
                 <span className="font-semibold shrink-0">
                   {testResult.matched
-                    ? '匹配结果: 包含 (已加入策略组)'
+                    ? '包含'
                     : testResult.status === 'excluded'
-                    ? '匹配结果: 排除 (命中排除规则)'
-                    : '匹配结果: 未命中 (不符合包含条件)'}
+                    ? '排除'
+                    : '未命中'}
                 </span>
                 <span className="text-2xs truncate opacity-85">({testResult.reason})</span>
               </div>

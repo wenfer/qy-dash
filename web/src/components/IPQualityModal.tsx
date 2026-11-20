@@ -202,7 +202,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
 
           {!serverItem.server.host && !serverItem.server.detected_ipv4 && !serverItem.server.detected_ipv6 && !result && !error && !loading && (
             <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              当前主机尚未探测到公网 IP 地址。若机器刚注册启动，Agent 正在后台异步探测公网出口，请稍候点击下方按钮重新检测。
+              尚未探测到公网 IP。刚接入的主机，Agent 仍在后台探测出口，请稍候或点击下方重试。
             </div>
           )}
 
@@ -343,7 +343,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs flex items-start space-x-2">
                     <AlertTriangle size={14} className="shrink-0 mt-0.5 text-rose-500" />
                     <span>
-                      系统默认优先走 IPv6 出口，而 IPv6 出口已被 Google 标记送中！即使 IPv4 正常，所有支持双栈的 Google/YouTube 流量均会被重定向至中国区。
+                      默认走 IPv6，但该出口被 Google 判定送中。即使 IPv4 正常，双栈的 Google/YouTube 流量仍会被导向中国区。
                     </span>
                   </div>
                 )}

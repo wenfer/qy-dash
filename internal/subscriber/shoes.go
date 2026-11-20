@@ -39,6 +39,7 @@ type shoesNode struct {
 	IsAlive       bool
 	IsBuiltin     bool
 	IsTrafficInfo bool
+	SourceID      string
 }
 
 type shoesGroup struct {
@@ -917,6 +918,7 @@ func renderShoesWithProfile(nodes []model.ProxyNode, profile *RenderProfile) (*R
 		sn.IsAlive = n.IsAlive
 		sn.IsBuiltin = n.IsBuiltin || n.SourceID == "builtin_xray" || n.SourceName == "本系统自建节点"
 		sn.IsTrafficInfo = n.IsTrafficInfo || isTrafficInfoNode(n.Name, n.Host)
+		sn.SourceID = sourceIDOf(n)
 		shoesNodes = append(shoesNodes, *sn)
 	}
 
@@ -927,6 +929,10 @@ func renderShoesWithProfile(nodes []model.ProxyNode, profile *RenderProfile) (*R
 			Skipped:     skipped,
 		}, nil
 	}
+
+	// 按订阅源自动生成来源组，挂到主选择组下（与 Clash/Sing-box 行为一致）。
+	injected := injectSourceGroups(*profile, nodes, shoesSourceIDs(shoesNodes))
+	profile = &injected
 
 	// 收集策略组名，防止节点名与策略组同名撞车
 	groupNamesList := make([]string, 0, len(profile.Groups))

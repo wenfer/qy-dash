@@ -400,8 +400,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                 {showAIAssistant && (
                   <div className="px-3.5 pb-3.5 pt-1 border-t border-slate-200 dark:border-slate-800/80 space-y-2.5 text-slate-600 dark:text-slate-300">
                     <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                      你可以将你现有的分流规则或 Clash/Surge/Loon 策略组配置与下方预设的 Prompt
-                      一同发给 ChatGPT、Claude 或 Gemini，AI 会自动输出本系统可直接导入的 JSON 数据：
+                      把现有规则或 Clash/Surge/Loon 配置连同下方提示词发给 AI，即可生成可直接导入的 JSON：
                     </p>
                     <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-3 py-2">
                       <span className="text-xs text-slate-600 dark:text-slate-400">

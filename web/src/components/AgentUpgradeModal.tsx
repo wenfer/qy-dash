@@ -60,7 +60,7 @@ export const AgentUpgradeModal: React.FC<AgentUpgradeModalProps> = ({
               {upgradeInfo.command}
             </div>
             <p className="text-xs text-slate-500 leading-relaxed">
-              提示：若在线更新未生效，可登录主机执行上方命令平滑覆盖并重新加载守护进程。
+              在线更新未生效时，可登录主机执行上方命令重新安装并重载守护进程。
             </p>
           </div>
         )}

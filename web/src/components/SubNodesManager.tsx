@@ -173,7 +173,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
   const handleStartPatrol = async () => {
     if (patrolling || detecting) return;
     setPatrolling(true);
-    setDetectMessage('已启动全量节点可用性巡检任务，正在深度探测每个节点可用性并打标...');
+    setDetectMessage('正在巡检所有节点，检测可用性并标记...');
     try {
       const res = await patrolSubNodes();
       if (res.patrol) {

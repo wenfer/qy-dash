@@ -217,7 +217,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
 
       setStatusMsg({
         type: 'success',
-        text: `配置保存成功！已关联 Zone: ${data.zone_id || zoneId.trim() || domain.trim() || '已生效'}`,
+        text: `配置已保存：${domain.trim() || '已生效'}`,
       });
       onSuccess(updatedCfg);
       setTimeout(() => {
@@ -280,7 +280,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                 onClick={handleVerify}
                 disabled={verifying}
                 className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 disabled:opacity-50 transition border border-slate-300 dark:border-slate-700/80 cursor-pointer shadow-xs"
-                title="向 Cloudflare API 发起鉴权以验证有效性"
+                title="验证 Token 是否有效"
               >
                 {verifying ? (
                   <>
@@ -315,7 +315,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
           {verifying && (
             <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 flex items-center space-x-2 text-slate-600 dark:text-slate-400">
               <Loader2 size={14} className="animate-spin text-sky-500 shrink-0" />
-              <span>正在向 Cloudflare API 校验 Token 鉴权状态并检索托管 Zone...</span>
+              <span>正在验证 Token 并查询托管域名...</span>
             </div>
           )}
 
@@ -385,7 +385,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                     </div>
                   ) : (
                     <div className="text-2xs text-slate-500 pt-1">
-                      提示: Token 鉴权正常；该 Token 权限已收敛，未开启全局 Zone 列表读取权限。
+                      Token 有效，但没有读取全部域名的权限，请手动填写。
                     </div>
                   )}
 

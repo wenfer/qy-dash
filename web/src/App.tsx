@@ -511,14 +511,13 @@ export const App: React.FC = () => {
   const handleDelete = async (item: ServerWithStats) => {
     const hasNode = !!item.node;
     const confirmed = window.confirm(
-      `确定要删除主机 [${item.server.name}] 吗？\n\n` +
-        `此操作将执行「双端卸载」：\n` +
-        `  1. 远程停止并清除代理核心服务${hasNode ? '' : '（该主机未部署代理核心，将跳过）'}\n` +
-        `  2. 远程停止并清除 qy-agent 探针\n` +
-        `  3. 删除 Cloudflare 上关联的 DNS 解析记录\n` +
-        `  4. 清除控制台内的主机与节点记录\n\n` +
-        `卸载探针后该主机将停止监控与管理，需重新执行安装命令才能再次接入。\n` +
-        `若主机当前失联，远端文件可能无法清除，但解析记录与本地记录仍会被清理。`
+      `确定删除主机 [${item.server.name}]？将同时执行：\n\n` +
+        `  1. 远程卸载代理核心${hasNode ? '' : '（未部署，跳过）'}\n` +
+        `  2. 远程卸载 qy-agent\n` +
+        `  3. 删除关联的 Cloudflare DNS 记录\n` +
+        `  4. 清除本机主机与节点记录\n\n` +
+        `删除后该主机停止监控，需重新安装才能接入。\n` +
+        `若主机失联，远端文件可能残留，但 DNS 与本机记录会被清除。`
     );
     if (!confirmed) return;
 
@@ -561,7 +560,7 @@ export const App: React.FC = () => {
   const handleUninstallXray = async (item: ServerWithStats) => {
     if (
       !confirm(
-        `确定要彻底卸载主机 [${item.server.name}] 上的代理核心服务吗？\n\n此操作将远程停止并清除代理核心、删除配置文件，并同步清理关联的 Cloudflare DNS 解析。主机将恢复为纯探针监控状态。`
+        `确定卸载主机 [${item.server.name}] 的代理核心？\n\n将远程停止核心、删除配置文件与关联的 Cloudflare DNS 记录。主机保留 qy-agent 监控。`
       )
     ) {
       return;
@@ -614,7 +613,7 @@ export const App: React.FC = () => {
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 text-xs">
         <div className="flex items-center space-x-2">
           <RotateCw size={15} className="animate-spin text-sky-500 dark:text-sky-400" />
-          <span>正在检验安全凭据...</span>
+          <span>正在验证登录状态...</span>
         </div>
       </div>
     );
@@ -683,7 +682,7 @@ export const App: React.FC = () => {
               <AlertTriangle size={14} className="text-amber-500 shrink-0" />
               <span>
                 <span className="font-medium text-slate-900 dark:text-white">续费提醒：</span>
-                有 <strong className="text-amber-600 dark:text-amber-400 font-semibold">{expiringServers.length}</strong> 台 VPS 账单将在 7 天内到期或已过期，请留意续费。
+                <strong className="text-amber-600 dark:text-amber-400 font-semibold">{expiringServers.length}</strong> 台 VPS 将在 7 天内到期或已过期。
               </span>
             </div>
           </div>
@@ -857,7 +856,7 @@ export const App: React.FC = () => {
         {loading && servers.length === 0 ? (
           <div className="py-24 text-center text-slate-500 text-xs flex flex-col items-center justify-center space-y-2">
             <RotateCw size={18} className="animate-spin text-sky-400" />
-            <span>正在建立连接并加载主机探针数据...</span>
+            <span>正在连接并加载主机数据...</span>
           </div>
         ) : servers.length === 0 ? (
           /* Empty State: No servers registered yet */

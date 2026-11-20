@@ -222,8 +222,8 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               {selfBuiltNodes.length > 0
-                ? '自建节点由 QY-DASH 自动管理。只要下方勾选了带有「含自建」的转换规则，所有自建节点就会自动进入该订阅及对应策略组中。'
-                : '当前系统暂未部署或运行 Xray 节点。'}
+                ? '自建节点由系统管理。勾选下方「含自建」的转换规则后，它们会自动进入该订阅及对应策略组。'
+                : '当前没有运行中的自建节点。'}
             </p>
           </div>
 
@@ -263,7 +263,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               <span>已自动绑定全局转换规则与全局分流规则</span>
             </div>
             <p className="text-2xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              本订阅自动应用全局节点转换规则（清洗、过滤、去重、重命名与自建并入）及分流规则（策略组与路由表）。
+              该订阅自动应用全局转换与分流规则，无需单独配置。
             </p>
           </div>
 

@@ -166,9 +166,9 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
     if (action === 'disable') {
       const warning = state.control_channel
-        ? `${label} 承载着面板管理通道，系统将自动配置管理通道豁免规则（保障面板与主机通信不中断）。\n` +
-          `但禁用后主机向外访问互联网的 ${label} 出站流量将被全面阻断（用于解决 IPv6 送中、GFW 污染等场景）。\n`
-        : `禁用后主机经 ${label} 的出站流量将被全面阻断（用于解决 IPv6 送中、GFW 污染等场景），入站连接与管理通道不受影响。\n`;
+        ? `${label} 承载面板管理通道，系统已配置豁免，面板通信不受影响。\n` +
+          `禁用后，主机经 ${label} 出站访问互联网将被阻断（用于规避 IPv6 送中、GFW 污染）。\n`
+        : `禁用后，主机经 ${label} 出站将被阻断（用于规避 IPv6 送中、GFW 污染），入站与管理通道不受影响。\n`;
       if (!window.confirm(`确认禁用 ${label} 出网？\n\n${warning}`)) {
         return;
       }
@@ -922,7 +922,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       type="button"
                       onClick={() => onToggleXray(item, 'restart')}
                       className="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-400 border border-slate-200 dark:border-slate-700 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-                      title="平滑重载或重启代理核心服务"
+                      title="重载或重启代理核心服务"
                     >
                       <RotateCw size={12} />
                       <span>重启服务</span>
@@ -1102,7 +1102,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       <>
                         确定要<span className="font-semibold text-rose-700 dark:text-rose-400">关闭</span>主机「{s.name}」吗？
                         <span className="block text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
-                          关机后系统将完全下电停止运行，需前往服务商控制台手动开机。
+                          关机后主机停止运行，需到服务商控制台手动开机。
                         </span>
                       </>
                     )}

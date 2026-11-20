@@ -20,7 +20,7 @@ export const SubProfileUrlTestPickerModal: React.FC<SubProfileUrlTestPickerModal
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
   const categories = useMemo(() => [
-    { key: 'all', label: '全部探针' },
+    { key: 'all', label: '全部' },
     { key: 'ai', label: 'AI 服务' },
     { key: 'media', label: '流媒体' },
     { key: 'im', label: '社交/通信' },
@@ -56,7 +56,7 @@ export const SubProfileUrlTestPickerModal: React.FC<SubProfileUrlTestPickerModal
           <div className="flex items-center space-x-2">
             <Globe size={16} className="text-sky-500" />
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-              选择 URL-TEST 测速与测活探针
+              选择测速地址
             </h3>
           </div>
           <button
@@ -75,7 +75,7 @@ export const SubProfileUrlTestPickerModal: React.FC<SubProfileUrlTestPickerModal
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="搜索探针名称、域名、场景描述..."
+              placeholder="搜索名称、域名、用途"
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md pl-9 pr-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
             />
           </div>
