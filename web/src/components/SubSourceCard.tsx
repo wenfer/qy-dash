@@ -129,6 +129,13 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
     }
   };
 
+  const effectivePrefix = source.prefix || (
+    ((source.name.startsWith('[') && source.name.endsWith(']')) ||
+     (source.name.startsWith('【') && source.name.endsWith('】')))
+      ? source.name
+      : `[${source.name}]`
+  );
+
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 sm:p-4 space-y-3 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
       {/* 顶栏：状态灯 + 源名称 + 格式/状态标签 + 关键指标 (节点数/更新时间) + 快捷操作组 */}
@@ -146,9 +153,9 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
           </span>
           <span
             className="text-2xs px-1.5 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 shrink-0 font-medium font-mono"
-            title={`节点名称前缀: ${source.prefix ? source.prefix : `${source.name} (默认)`}`}
+            title={`节点名称前缀: ${source.prefix ? source.prefix : `${effectivePrefix} (默认)`}`}
           >
-            前缀: {source.prefix ? source.prefix : source.name}
+            前缀: {effectivePrefix}
           </span>
           {!source.enabled && (
             <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 shrink-0 font-medium">

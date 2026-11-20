@@ -102,7 +102,7 @@ type SubscriptionSource struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-// EffectivePrefix 返回订阅源生效的节点名称前缀：未填写前缀时默认使用订阅源名称。
+// EffectivePrefix 返回订阅源生效的节点名称前缀：未填写前缀时默认使用带有符号包装的订阅源名称（例如：[XX机场]）。
 func (s *SubscriptionSource) EffectivePrefix() string {
 	if s == nil {
 		return ""
@@ -110,7 +110,16 @@ func (s *SubscriptionSource) EffectivePrefix() string {
 	if strings.TrimSpace(s.Prefix) != "" {
 		return s.Prefix
 	}
-	return s.Name
+	name := strings.TrimSpace(s.Name)
+	if name == "" {
+		return ""
+	}
+	// 若名称已包含方括号或全角方括号包装，直接返回避免多重嵌套包装
+	if (strings.HasPrefix(name, "[") && strings.HasSuffix(name, "]")) ||
+		(strings.HasPrefix(name, "【") && strings.HasSuffix(name, "】")) {
+		return name
+	}
+	return "[" + name + "]"
 }
 
 // ConversionRule 转换规则：过滤/去重/重命名/排序规则集，可被多个输出复用。

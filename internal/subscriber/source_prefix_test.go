@@ -18,28 +18,45 @@ func TestSourceEffectivePrefix(t *testing.T) {
 		t.Errorf("expected '[VIP] ', got %q", srcWithPrefix.EffectivePrefix())
 	}
 
-	// 2. 未填写前缀（空字符串）默认使用 Name 作为前缀
+	// 2. 未填写前缀（空字符串）默认使用包装后的 Name 作为前缀
 	srcNoPrefix := &model.SubscriptionSource{
 		Name:   "主力机场",
 		Prefix: "",
 	}
-	if srcNoPrefix.EffectivePrefix() != "主力机场" {
-		t.Errorf("expected '主力机场', got %q", srcNoPrefix.EffectivePrefix())
+	if srcNoPrefix.EffectivePrefix() != "[主力机场]" {
+		t.Errorf("expected '[主力机场]', got %q", srcNoPrefix.EffectivePrefix())
 	}
 
-	// 3. 纯空白字符视同未填写，默认使用 Name 作为前缀
+	// 3. 纯空白字符视同未填写，默认使用包装后的 Name 作为前缀
 	srcWhitespacePrefix := &model.SubscriptionSource{
 		Name:   "主力机场",
 		Prefix: "   ",
 	}
-	if srcWhitespacePrefix.EffectivePrefix() != "主力机场" {
-		t.Errorf("expected '主力机场', got %q", srcWhitespacePrefix.EffectivePrefix())
+	if srcWhitespacePrefix.EffectivePrefix() != "[主力机场]" {
+		t.Errorf("expected '[主力机场]', got %q", srcWhitespacePrefix.EffectivePrefix())
 	}
 
 	// 4. nil 指针防御
 	var nilSrc *model.SubscriptionSource
 	if nilSrc.EffectivePrefix() != "" {
 		t.Errorf("expected empty string for nil source, got %q", nilSrc.EffectivePrefix())
+	}
+
+	// 5. 若名称已包含方括号包装，避免二次包装
+	srcAlreadyBracketed := &model.SubscriptionSource{
+		Name:   "[主力机场]",
+		Prefix: "",
+	}
+	if srcAlreadyBracketed.EffectivePrefix() != "[主力机场]" {
+		t.Errorf("expected '[主力机场]', got %q", srcAlreadyBracketed.EffectivePrefix())
+	}
+
+	srcFullWidthBracketed := &model.SubscriptionSource{
+		Name:   "【主力机场】",
+		Prefix: "",
+	}
+	if srcFullWidthBracketed.EffectivePrefix() != "【主力机场】" {
+		t.Errorf("expected '【主力机场】', got %q", srcFullWidthBracketed.EffectivePrefix())
 	}
 }
 
@@ -62,14 +79,14 @@ func TestSourcePrefixAnnotate(t *testing.T) {
 		t.Errorf("expected '[VIP] 日本 01', got %q", annotated[1].Name)
 	}
 
-	// 未填写前缀，默认使用 Name 作为前缀
+	// 未填写前缀，默认使用包装后的 Name 作为前缀
 	srcNoPrefix := &model.SubscriptionSource{Name: "机场B", Prefix: ""}
 	nodesNoPrefix := []model.ProxyNode{
 		{Name: "美国 01", Protocol: "trojan", Host: "us01.example.com", Port: 443},
 	}
 	annotatedNoPrefix := annotate(nodesNoPrefix, "src-2", srcNoPrefix.Name, 2, srcNoPrefix.EffectivePrefix())
-	if annotatedNoPrefix[0].Name != "机场B美国 01" {
-		t.Errorf("expected '机场B美国 01', got %q", annotatedNoPrefix[0].Name)
+	if annotatedNoPrefix[0].Name != "[机场B]美国 01" {
+		t.Errorf("expected '[机场B]美国 01', got %q", annotatedNoPrefix[0].Name)
 	}
 }
 
@@ -156,9 +173,9 @@ func TestSourcePrefixPreviewAndMerge(t *testing.T) {
 		t.Errorf("expected sample name '[前缀] JP-01', got %q", preview.Samples[1].Name)
 	}
 
-	// 2. 未填写前缀的源：自动以源名称作为前缀
+	// 2. 未填写前缀的源：自动以包装后的源名称作为前缀
 	srcDefault := &model.SubscriptionSource{
-		Name:       "备用源-",
+		Name:       "备用源",
 		Prefix:     "",
 		SourceType: model.SubSourceRemote,
 		URLPlain:   url,
@@ -177,11 +194,11 @@ func TestSourcePrefixPreviewAndMerge(t *testing.T) {
 	if len(previewDefault.Samples) != 2 {
 		t.Fatalf("expected 2 samples, got %d", len(previewDefault.Samples))
 	}
-	if previewDefault.Samples[0].Name != "备用源-HK-01" {
-		t.Errorf("expected sample name '备用源-HK-01', got %q", previewDefault.Samples[0].Name)
+	if previewDefault.Samples[0].Name != "[备用源]HK-01" {
+		t.Errorf("expected sample name '[备用源]HK-01', got %q", previewDefault.Samples[0].Name)
 	}
-	if previewDefault.Samples[1].Name != "备用源-JP-01" {
-		t.Errorf("expected sample name '备用源-JP-01', got %q", previewDefault.Samples[1].Name)
+	if previewDefault.Samples[1].Name != "[备用源]JP-01" {
+		t.Errorf("expected sample name '[备用源]JP-01', got %q", previewDefault.Samples[1].Name)
 	}
 
 	// 3. 测试 nodesOfSource 解析
@@ -195,10 +212,10 @@ func TestSourcePrefixPreviewAndMerge(t *testing.T) {
 	if len(nodes) != 2 {
 		t.Fatalf("expected 2 nodes, got %d", len(nodes))
 	}
-	if nodes[0].Name != "备用源-HK-01" {
-		t.Errorf("expected '备用源-HK-01', got %q", nodes[0].Name)
+	if nodes[0].Name != "[备用源]HK-01" {
+		t.Errorf("expected '[备用源]HK-01', got %q", nodes[0].Name)
 	}
-	if nodes[1].Name != "备用源-JP-01" {
-		t.Errorf("expected '备用源-JP-01', got %q", nodes[1].Name)
+	if nodes[1].Name != "[备用源]JP-01" {
+		t.Errorf("expected '[备用源]JP-01', got %q", nodes[1].Name)
 	}
 }

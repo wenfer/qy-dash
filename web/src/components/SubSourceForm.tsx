@@ -67,6 +67,15 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
   const [loadingUrl, setLoadingUrl] = useState(isEdit && sourceType === 'remote');
   const [copiedUrl, setCopiedUrl] = useState(false);
 
+  const fallbackPrefix = (() => {
+    const trimmed = name.trim();
+    if (!trimmed) return '';
+    if ((trimmed.startsWith('[') && trimmed.endsWith(']')) || (trimmed.startsWith('【') && trimmed.endsWith('】'))) {
+      return trimmed;
+    }
+    return `[${trimmed}]`;
+  })();
+
   // 编辑模式下挂载时直接拉取完整、未脱敏的真实地址，无需隐藏或手动展开
   useEffect(() => {
     if (isEdit && source && source.source_type !== 'builtin_xray') {
@@ -211,13 +220,13 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               节点前缀（可选）
               <span className="text-slate-500 font-normal ml-1">
-                拼接在该订阅源下全部节点名称的前面；未填写则默认使用源名称
+                拼接在该订阅源下全部节点名称的前面；未填写则默认使用源名称包装，如 {fallbackPrefix || '[源名称]'}
               </span>
             </label>
             <input
               value={prefix}
               onChange={(e) => setPrefix(e.target.value)}
-              placeholder={name.trim() ? `未填写则默认使用：${name.trim()}` : '未填写则默认使用源名称，例如：[香港专线] 或 VIP-'}
+              placeholder={fallbackPrefix ? `未填写则默认使用：${fallbackPrefix}` : '未填写则默认包装源名称，例如：[香港专线] 或 VIP-'}
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
             />
           </div>
