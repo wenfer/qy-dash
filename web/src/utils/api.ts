@@ -810,40 +810,6 @@ export const cleanServerDisk = (serverId: string): Promise<CleanDiskResult> => {
   return requestPostJson(`/api/v1/servers/${serverId}/clean-disk`, undefined, '执行磁盘清理失败');
 };
 
-export interface NodeRepairResult {
-  node_id: string;
-  protocol: string;
-  port: number;
-  action?: string;
-  share_link?: string;
-  error?: string;
-}
-
-export interface RepairReport {
-  server_id: string;
-  success: boolean;
-  message: string;
-  results: NodeRepairResult[];
-  sync_error?: string;
-  subscription_error?: string;
-  restart_error?: string;
-}
-
-/** 一键修复：重建节点凭据、下发核心配置、刷新订阅并重启核心 */
-export const repairServerNodes = (
-  serverId: string,
-  options?: { rotate_credentials?: boolean; restart_core?: boolean; node_ids?: string[] }
-): Promise<RepairReport> => {
-  return requestPostJson(`/api/v1/servers/${serverId}/repair`, options ?? {}, '一键修复节点失败');
-};
-
-/** 一键修复全部服务器节点 */
-export const repairAllServers = (
-  options?: { rotate_credentials?: boolean; restart_core?: boolean; node_ids?: string[] }
-): Promise<{ success: boolean; reports: RepairReport[] }> => {
-  return requestPostJson('/api/v1/repair', options ?? {}, '批量修复节点失败');
-};
-
 export interface ServerPowerResult {
   success: boolean;
   action: 'reboot' | 'shutdown';

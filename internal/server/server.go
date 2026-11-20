@@ -395,7 +395,6 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/overview", s.handleOverview)
 	mux.HandleFunc("/api/v1/servers", s.handleServers)
 	mux.HandleFunc("/api/v1/servers/", s.handleServerByID)
-	mux.HandleFunc("/api/v1/repair", s.handleRepairAllServers)
 	mux.HandleFunc("/api/v1/settings/cloudflare", s.handleCloudflareSettings)
 	mux.HandleFunc("/api/v1/settings/cloudflare/verify", s.handleVerifyCloudflareToken)
 	mux.HandleFunc("/api/v1/notifications", s.handleNotifications)
