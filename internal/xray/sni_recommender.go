@@ -21,10 +21,9 @@ type SNICandidate struct {
 }
 
 var realitySNICatalog = []struct{ domain, name string }{
-	{"www.yahoo.com", "Yahoo 全球站"},
+	{"cdn.jsdelivr.net", "jsDelivr 全球 CDN"},
 	{"www.cloudflare.com", "Cloudflare 全球边缘"},
 	{"cp.cloudflare.com", "Cloudflare 连通性服务"},
-	{"cdn.jsdelivr.net", "jsDelivr 全球 CDN"},
 	{"www.fastly.com", "Fastly 全球边缘"},
 	{"www.digitalocean.com", "DigitalOcean"},
 	{"www.vultr.com", "Vultr"},

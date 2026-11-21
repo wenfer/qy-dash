@@ -22,16 +22,15 @@ export const REALITY_SNI_PRESETS: RealitySNIOption[] = [
   { domain: 'gateway.icloud.com', name: 'iCloud 边缘网关', category: 'Apple' },
   { domain: 'www.icloud.com', name: 'iCloud 官网', category: 'Apple' },
   { domain: 'xp.apple.com', name: 'Apple 快速恢复', category: 'Apple' },
-  { domain: 'www.yahoo.com', name: 'Yahoo 全球站（默认）', category: 'Tech' },
-  { domain: 'cdn.jsdelivr.net', name: 'jsDelivr CDN（推荐）', category: 'CDN' },
-  { domain: 'www.gstatic.com', name: 'Google 静态资源', category: 'CDN' },
+  { domain: 'cdn.jsdelivr.net', name: 'jsDelivr CDN（默认推荐）', category: 'CDN' },
   { domain: 'cp.cloudflare.com', name: 'Cloudflare 边缘节点', category: 'CDN' },
   { domain: 'www.cloudflare.com', name: 'Cloudflare 官网', category: 'CDN' },
+  { domain: 'www.gstatic.com', name: 'Google 静态资源', category: 'CDN' },
   { domain: 'www.nvidia.com', name: '英伟达全球站', category: 'Tech' },
   { domain: 'www.lenovo.com', name: '联想全球站', category: 'Tech' },
 ];
 
-export const DEFAULT_REALITY_SNI = 'www.yahoo.com';
+export const DEFAULT_REALITY_SNI = 'cdn.jsdelivr.net';
 
 export function describeSNIProximity(value: MeasuredSNI['proximity']): string {
   switch (value) {

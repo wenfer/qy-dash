@@ -100,9 +100,9 @@ type OutboundConfig struct {
 }
 
 // DefaultDestSNI is the fallback SNI used when none is specified.
-// Use Yahoo as the compatibility fallback. The web deployment flow can
+// Use jsDelivr CDN as the compatibility fallback. The web deployment flow can
 // measure and replace it with a destination closer to the actual VPS.
-const DefaultDestSNI = "www.yahoo.com"
+const DefaultDestSNI = "cdn.jsdelivr.net"
 
 // RecommendedSNIList is the static compatibility list used by non-web clients.
 // The web deployment flow should prefer RecommendRealitySNI, which measures
@@ -121,10 +121,9 @@ const DefaultDestSNI = "www.yahoo.com"
 // mainland China, so a node stays diagnosable even if a client resolves it.
 var RecommendedSNIList = []string{
 	// Non-Apple defaults.
-	"www.yahoo.com",
+	"cdn.jsdelivr.net",
 	"www.cloudflare.com",
 	"cp.cloudflare.com",
-	"cdn.jsdelivr.net",
 	"www.gstatic.com",
 	"www.nvidia.com",
 	"www.lenovo.com",
