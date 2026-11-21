@@ -12,7 +12,9 @@ import {
   Copy,
   Check,
   Radio,
+  Share2,
 } from 'lucide-react';
+import { TerminalShareModal } from './TerminalShareModal';
 import { getWsUrl } from '../utils/api';
 import { getServerIPs } from '../utils/format';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
@@ -32,6 +34,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
   const [status, setStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
   const [isMaximized, setIsMaximized] = useState(false);
   const [copiedIP, setCopiedIP] = useState(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
 
   // Connect / Reconnect function using Agent passive reverse tunnel
   const connectTerminal = useCallback(() => {
@@ -250,6 +253,17 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
           </div>
 
           <div className="flex items-center space-x-1.5 shrink-0">
+            {/* Share Terminal for AI Diagnosis */}
+            <button
+              type="button"
+              onClick={() => setShareModalOpen(true)}
+              className="px-2 py-1 text-2xs font-medium text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 rounded-md hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer flex items-center space-x-1"
+              title="生成临时免密分享链接 (可直接给 AI 排查问题)"
+            >
+              <Share2 size={12} />
+              <span className="hidden sm:inline">分享终端 (AI)</span>
+            </button>
+
             {/* Reconnect */}
             <button
               onClick={() => connectTerminal()}
@@ -307,6 +321,15 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
             <span>Ctrl+C 中断 / exit 退出</span>
           </div>
         </div>
+
+        {/* Terminal Share Modal */}
+        {shareModalOpen && (
+          <TerminalShareModal
+            isOpen={shareModalOpen}
+            onClose={() => setShareModalOpen(false)}
+            item={item}
+          />
+        )}
       </div>
     </div>
   );

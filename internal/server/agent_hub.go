@@ -215,9 +215,21 @@ func (h *AgentHub) CloseAllAgentSessions(clientID string, reason string) {
 
 // ExecScript executes a bash script on the remote agent through the multiplexed WebSocket tunnel
 func (h *AgentHub) ExecScript(ctx context.Context, clientID string, script string) (string, error) {
+	res, err := h.ExecScriptFull(ctx, clientID, script)
+	if err != nil {
+		return "", err
+	}
+	if res.ExitCode != 0 {
+		return res.Output, fmt.Errorf("执行失败 (退出码 %d): %s", res.ExitCode, res.Output)
+	}
+	return res.Output, nil
+}
+
+// ExecScriptFull executes a script on the remote agent and returns the complete ExecResult (ExitCode and Output)
+func (h *AgentHub) ExecScriptFull(ctx context.Context, clientID string, script string) (*ExecResult, error) {
 	agent := h.GetAgent(clientID)
 	if agent == nil {
-		return "", fmt.Errorf("目标主机 Agent (ID: %s) 处于离线状态", clientID)
+		return nil, fmt.Errorf("目标主机 Agent (ID: %s) 处于离线状态", clientID)
 	}
 
 	sessionID := atomic.AddUint32(&h.nextSessionID, 1)
@@ -237,17 +249,14 @@ func (h *AgentHub) ExecScript(ctx context.Context, clientID string, script strin
 	}()
 
 	if err := agent.SendFrame(model.FrameExecCmd, sessionID, []byte(script)); err != nil {
-		return "", fmt.Errorf("向 Agent 下发执行指令失败: %w", err)
+		return nil, fmt.Errorf("向 Agent 下发执行指令失败: %w", err)
 	}
 
 	select {
 	case <-ctx.Done():
-		return "", fmt.Errorf("执行超时或取消: %w", ctx.Err())
+		return nil, fmt.Errorf("执行超时或取消: %w", ctx.Err())
 	case res := <-ch:
-		if res.ExitCode != 0 {
-			return res.Output, fmt.Errorf("执行失败 (退出码 %d): %s", res.ExitCode, res.Output)
-		}
-		return res.Output, nil
+		return res, nil
 	}
 }
 

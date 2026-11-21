@@ -139,6 +139,8 @@ type Server struct {
 	pluginRepoManager  *market.RepositoryManager
 	mirrorManager      *market.MirrorManager
 	pluginInstaller    *installer.PluginInstaller
+	terminalSharesMu   sync.RWMutex
+	terminalShares     map[string]*TerminalShareSession
 }
 
 func NewServer(
@@ -258,6 +260,7 @@ func NewServer(
 		routeTester:     probe.NewRouteTester(),
 		portChecker:     probe.NewPortChecker(),
 		gfwChecker:      probe.NewGFWChecker(nil),
+		terminalShares:  make(map[string]*TerminalShareSession),
 	}
 	dnsMgr.SetChangeHook(srv.notifyDDNSChange)
 	var trafficRepo *store.TrafficRepository
@@ -432,6 +435,10 @@ func (s *Server) Router() http.Handler {
 	// WebSocket Routes (Protected)
 	mux.HandleFunc("/ws/metrics", s.handleWSMetrics)
 	mux.HandleFunc("/ws/tty", s.handleWSTTY)
+
+	// Public Terminal Share Routes (Protected by 256-bit capability token in URL)
+	mux.HandleFunc("/api/v1/terminal/share/", s.handlePublicTerminalShareAPI)
+	mux.HandleFunc("/ws/terminal/share/", s.handlePublicTerminalShareWS)
 
 	// Public Subscription Endpoint (Token in path; clients cannot set headers)
 	mux.HandleFunc("/sub/", s.handleSubPublic)

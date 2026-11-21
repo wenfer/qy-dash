@@ -15,6 +15,10 @@ import {
   SubNodesDetectResponse,
   SubNodesPatrolResponse,
   ServerRouteTestResult,
+  TerminalShareSession,
+  CreateTerminalShareResponse,
+  TerminalShareInfoResponse,
+  ExecShareCommandResponse,
 } from '../types';
 
 const TOKEN_KEY = 'qy_token';
@@ -828,3 +832,63 @@ export const controlServerPower = (
     action === 'reboot' ? '发送重启指令失败' : '发送关机指令失败'
   );
 };
+
+/* ============================================================
+ * 终端分享 (Terminal Share for AI Diagnosis)
+ * ============================================================ */
+
+/** 创建临时终端分享链接 */
+export const createTerminalShare = (
+  serverId: string,
+  durationMinutes: number
+): Promise<CreateTerminalShareResponse> => {
+  return requestPostJson(
+    `/api/v1/servers/${serverId}/terminal-share`,
+    { duration_minutes: durationMinutes },
+    '创建终端分享失败'
+  );
+};
+
+/** 获取指定 VPS 当前活跃的终端分享链接列表 */
+export const listTerminalShares = (serverId: string): Promise<TerminalShareSession[]> => {
+  return requestJson(`/api/v1/servers/${serverId}/terminal-share`, undefined, '获取终端分享列表失败');
+};
+
+/** 吊销指定 VPS 的终端分享链接 */
+export const revokeTerminalShare = (serverId: string, token: string): Promise<void> => {
+  return requestDelete(`/api/v1/servers/${serverId}/terminal-share/${token}`, '吊销终端分享失败');
+};
+
+/** 获取共享终端的公开元数据（无需管理员认证） */
+export const getSharedTerminalInfo = async (token: string): Promise<TerminalShareInfoResponse> => {
+  const res = await fetch(`/api/v1/terminal/share/${encodeURIComponent(token)}/info`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '获取终端分享信息失败或链接已失效');
+  }
+  return res.json();
+};
+
+/** 执行共享终端的单次诊断命令（无需管理员认证，供 AI/cURL 使用） */
+export const execSharedTerminalCommand = async (
+  token: string,
+  command: string,
+  timeoutSeconds = 30
+): Promise<ExecShareCommandResponse> => {
+  const res = await fetch(`/api/v1/terminal/share/${encodeURIComponent(token)}/exec`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      command,
+      timeout_seconds: timeoutSeconds,
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '执行诊断命令失败');
+  }
+  return res.json();
+};
+

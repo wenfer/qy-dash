@@ -315,6 +315,9 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			path == "/api/v1/auth/login" ||
 			path == "/api/v1/auth/status" ||
 			strings.HasPrefix(path, "/sub/") ||
+			strings.HasPrefix(path, "/terminal/share/") ||
+			strings.HasPrefix(path, "/api/v1/terminal/share/") ||
+			strings.HasPrefix(path, "/ws/terminal/share/") ||
 			((r.Method == http.MethodGet || r.Method == http.MethodHead) && isPluginAssetPath(path)) {
 			next.ServeHTTP(w, r)
 			return

@@ -7,6 +7,7 @@ import { ServerCard } from './components/ServerCard';
 import { ServerTable } from './components/ServerTable';
 import { DashboardModals } from './components/DashboardModals';
 import { useDashboardModals } from './hooks/useDashboardModals';
+import { SharedTerminalPage } from './components/SharedTerminalPage';
 import { isServerOnline } from './utils/format';
 import { apiFetch, getWsUrl, checkAuth, logout } from './utils/api';
 import { Theme, getStoredTheme, applyThemeToDocument } from './utils/theme';
@@ -41,7 +42,7 @@ const parseTimestamp = (iso?: string): number => {
   return Number.isNaN(t) ? 0 : t;
 };
 
-export const App: React.FC = () => {
+const DashboardMain: React.FC = () => {
   // Auth state: null means verifying on startup, false means logged out, true means authenticated
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [username, setUsername] = useState<string>('admin');
@@ -939,3 +940,15 @@ export const App: React.FC = () => {
     </div>
   );
 };
+
+export const App: React.FC = () => {
+  const pathname = window.location.pathname;
+  if (pathname.startsWith('/terminal/share/')) {
+    const match = pathname.match(/^\/terminal\/share\/([^/?#]+)/);
+    const token = match ? match[1] : '';
+    return <SharedTerminalPage token={token} />;
+  }
+
+  return <DashboardMain />;
+};
+

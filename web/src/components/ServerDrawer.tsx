@@ -27,6 +27,8 @@ import {
   ExternalLink,
   Network,
   Boxes,
+  Share2,
+  Bot,
 } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch, getServerIPs } from '../utils/format';
@@ -48,6 +50,7 @@ interface ServerDrawerProps {
   onCheckPortConnectivity?: (item: ServerWithStats) => void;
   onProbeXray?: (item: ServerWithStats) => void;
   onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'agent' | 'system') => void;
+  onOpenTerminalShare?: (item: ServerWithStats) => void;
   onDeploy: (item: ServerWithStats) => void;
   onManageXrayConfig: (item: ServerWithStats) => void;
   onToggleXray: (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => void;
@@ -113,6 +116,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   onCheckPortConnectivity,
   onProbeXray,
   onOpenLogs,
+  onOpenTerminalShare,
   onDeploy,
   onManageXrayConfig,
   onToggleXray,
@@ -1082,6 +1086,17 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   >
                     <FileText size={12} className="text-sky-500 dark:text-sky-400" />
                     <span>探针日志</span>
+                  </button>
+                )}
+                {onOpenTerminalShare && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenTerminalShare(item)}
+                    className="px-2.5 py-1.5 rounded-md bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-xs font-medium text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60 transition flex items-center space-x-1 cursor-pointer shadow-xs"
+                    title="生成临时免密终端分享链接 (可直接提供给 AI 排查问题)"
+                  >
+                    <Share2 size={12} className="text-sky-500 dark:text-sky-400" />
+                    <span>分享终端 (AI)</span>
                   </button>
                 )}
                 {canUpgrade && (

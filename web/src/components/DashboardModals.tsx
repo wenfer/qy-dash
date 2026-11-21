@@ -18,6 +18,7 @@ import { ServerLogModal } from './ServerLogModal';
 import { AgentUpgradeModal } from './AgentUpgradeModal';
 import { PurgeReportModal } from './PurgeReportModal';
 import { PluginMarketModal } from './PluginMarketModal';
+import { TerminalShareModal } from './TerminalShareModal';
 
 const TerminalModal = React.lazy(() =>
   import('./TerminalModal').then((m) => ({ default: m.TerminalModal }))
@@ -134,6 +135,15 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         </React.Suspense>
       )}
 
+      {/* Terminal Share Modal (for AI diagnosis) */}
+      {modals.terminalShareModalOpen && (
+        <TerminalShareModal
+          isOpen={modals.terminalShareModalOpen}
+          onClose={modals.closeTerminalShareModal}
+          item={modals.terminalShareItem}
+        />
+      )}
+
       {/* IP Quality Radar */}
       <IPQualityModal
         isOpen={modals.ipQualityModalOpen}
@@ -191,6 +201,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         onUninstallXray={onUninstallXray}
         onUpgradeAgent={onUpgradeAgent}
         onOpenLogs={modals.openLogModal}
+        onOpenTerminalShare={modals.openTerminalShareModal}
         onEdit={modals.openServerModal}
         onDelete={onDeleteServer}
         isDeleting={purgingId === modals.drawerItem?.server.id}

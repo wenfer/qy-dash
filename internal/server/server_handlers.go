@@ -73,6 +73,12 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Route: /api/v1/servers/:id/terminal-share
+	if len(parts) >= 2 && parts[1] == "terminal-share" {
+		s.handleServerTerminalShare(w, r, serverID, parts[2:])
+		return
+	}
+
 	// Route: POST /api/v1/servers/:id/reality-sni
 	if len(parts) >= 2 && parts[1] == "reality-sni" {
 		s.handleRealitySNIRecommendation(w, r, serverID)

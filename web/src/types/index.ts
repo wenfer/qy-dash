@@ -644,3 +644,48 @@ export interface NotificationTestResult {
   telegram?: NotificationChannelResult;
   webhook?: NotificationChannelResult;
 }
+
+/* ============================================================
+ * 终端分享 (Terminal Share for AI Diagnosis)
+ * ============================================================ */
+
+export interface TerminalShareSession {
+  token: string;
+  server_id: string;
+  server_name: string;
+  expires_at: string;
+  created_at: string;
+  created_by: string;
+  duration_minutes: number;
+}
+
+export interface CreateTerminalShareResponse {
+  token: string;
+  server_id: string;
+  server_name: string;
+  expires_at: string;
+  created_at: string;
+  duration_minutes: number;
+  share_url: string;
+  api_exec_url: string;
+}
+
+export interface TerminalShareInfoResponse {
+  valid: boolean;
+  token: string;
+  server_id: string;
+  server_name: string;
+  created_at: string;
+  expires_at: string;
+  remaining_seconds: number;
+  agent_online: boolean;
+  error?: string;
+}
+
+export interface ExecShareCommandResponse {
+  output: string;
+  exit_code: number;
+  duration_ms: number;
+  error?: string;
+}
+

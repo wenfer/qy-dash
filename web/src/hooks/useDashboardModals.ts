@@ -112,6 +112,19 @@ export function useDashboardModals() {
     setTerminalModalOpen(false);
   }, []);
 
+  // Terminal Share modal (for AI diagnosis)
+  const [terminalShareModalOpen, setTerminalShareModalOpen] = useState(false);
+  const [terminalShareItem, setTerminalShareItem] = useState<ServerWithStats | null>(null);
+
+  const openTerminalShareModal = useCallback((item: ServerWithStats) => {
+    setTerminalShareItem(item);
+    setTerminalShareModalOpen(true);
+  }, []);
+
+  const closeTerminalShareModal = useCallback(() => {
+    setTerminalShareModalOpen(false);
+  }, []);
+
   // Agent upgrade modal
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [upgradeInfo, setUpgradeInfo] = useState<UpgradeInfo | null>(null);
@@ -259,6 +272,12 @@ export function useDashboardModals() {
     terminalItem,
     openTerminalModal,
     closeTerminalModal,
+
+    // Terminal share modal
+    terminalShareModalOpen,
+    terminalShareItem,
+    openTerminalShareModal,
+    closeTerminalShareModal,
 
     // Upgrade modal
     upgradeModalOpen,
