@@ -113,10 +113,31 @@ func TestHandleServerGFWCheckAndStatus(t *testing.T) {
 
 	// 3. Test desensitized routes via handleServerByID: POST /api/v1/servers/:id/block-check & block-status
 	reqBlockCheck := httptest.NewRequest(http.MethodPost, "/api/v1/servers/"+srv.ID+"/block-check", bytes.NewReader(checkBody))
+	reqBlockCheck.Header.Set("CF-IPCountry", "hk")
 	wBlockCheck := httptest.NewRecorder()
 	s.handleServerByID(wBlockCheck, reqBlockCheck)
 	if wBlockCheck.Code != http.StatusOK {
 		t.Fatalf("expected status 200 for /block-check, got %d: %s", wBlockCheck.Code, wBlockCheck.Body.String())
+	}
+	var blockCheckResp probe.GFWCheckResponse
+	if err := json.NewDecoder(wBlockCheck.Body).Decode(&blockCheckResp); err != nil {
+		t.Fatalf("failed to decode /block-check response: %v", err)
+	}
+	if blockCheckResp.ClientCountry != "HK" {
+		t.Errorf("expected ClientCountry HK, got %q", blockCheckResp.ClientCountry)
+	}
+
+	// Verify invalid country codes such as XX/T1 are ignored
+	reqInvalidCountry := httptest.NewRequest(http.MethodPost, "/api/v1/servers/"+srv.ID+"/block-check", bytes.NewReader(checkBody))
+	reqInvalidCountry.Header.Set("CF-IPCountry", "XX")
+	wInvalidCountry := httptest.NewRecorder()
+	s.handleServerByID(wInvalidCountry, reqInvalidCountry)
+	var invalidCountryResp probe.GFWCheckResponse
+	if err := json.NewDecoder(wInvalidCountry.Body).Decode(&invalidCountryResp); err != nil {
+		t.Fatalf("failed to decode invalid country response: %v", err)
+	}
+	if invalidCountryResp.ClientCountry != "" {
+		t.Errorf("expected empty ClientCountry for XX, got %q", invalidCountryResp.ClientCountry)
 	}
 
 	reqBlockStatus := httptest.NewRequest(http.MethodPost, "/api/v1/servers/"+srv.ID+"/block-status", bytes.NewReader(reqBody))

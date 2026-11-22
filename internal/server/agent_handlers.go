@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
@@ -502,7 +503,8 @@ func (s *Server) handleAgentInstallScript(w http.ResponseWriter, r *http.Request
 	scriptTemplate := `#!/bin/sh
 # ==============================================================================
 # QY-DASH Agent 一键全自动安装脚本
-# 支持: Debian / Ubuntu / CentOS / RHEL / Rocky / Fedora (Systemd)
+# 支持: Debian / Ubuntu / CentOS / RHEL / Oracle Linux / Rocky / AlmaLinux /
+#       Fedora / Amazon Linux / openSUSE / SLES / Arch Linux (Systemd)
 #       Alpine Linux (OpenRC)
 # ==============================================================================
 set -e
@@ -516,6 +518,7 @@ PLAIN='\033[0m'
 # 服务端地址与注册密钥必须由命令行传入（见控制台生成的安装命令）
 SERVER_URL=""
 AGENT_SECRET=""
+CLIENT_ID=""
 NODE_NAME=""
 ACTION="install"
 CLEAN_INSTALL="false"
@@ -529,6 +532,10 @@ while [ $# -gt 0 ]; do
             ;;
         -p|-t|--secret|--token)
             AGENT_SECRET="$2"
+            shift 2
+            ;;
+        --id|--client-id)
+            CLIENT_ID="$2"
             shift 2
             ;;
         -n|--name)
@@ -601,10 +608,22 @@ if [ -z "$AGENT_SECRET" ]; then
     exit 1
 fi
 
+if [ -n "$CLIENT_ID" ]; then
+    case "$CLIENT_ID" in
+        *[!A-Za-z0-9._-]*)
+            printf "${RED}❌ 错误: 无效的节点唯一编码 (--id): %s${PLAIN}\n" "${CLIENT_ID}"
+            exit 1
+            ;;
+    esac
+fi
+
 printf "${SKY}====================================================${PLAIN}\n"
 printf "${SKY}       ⚡ 正在安装 / 覆盖更新 QY-DASH Agent        ${PLAIN}\n"
 printf "${SKY}====================================================${PLAIN}\n"
 printf "📍 服务端地址: ${GREEN}%s${PLAIN}\n" "${SERVER_URL}"
+if [ -n "$CLIENT_ID" ]; then
+    printf "🆔 节点唯一编码: ${GREEN}%s${PLAIN}\n" "${CLIENT_ID}"
+fi
 if [ -n "$NODE_NAME" ]; then
     printf "🏷️  节点别名: ${GREEN}%s${PLAIN}\n" "${NODE_NAME}"
 fi
@@ -637,35 +656,78 @@ else
     pkill -f "qy-agent" >/dev/null 2>&1 || true
 fi
 
-# 5. 检查并补齐下载工具、基础网络诊断工具 (traceroute/ping) 与 CA 根证书
-NEED_INSTALL=""
+# 5. 按需补齐下载工具、CA 根证书与基础网络诊断工具 (traceroute/ping)
+# 注意：Oracle Linux 8/9、RHEL 8/9、Rocky 8/9 等最小化镜像默认预装 curl-minimal，
+# 若已有 curl 命令却再安装 curl，会因包冲突导致 dnf/yum 整条命令失败；因此只安装缺失组件。
+NEED_DL=""
 if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
-    NEED_INSTALL="1"
+    NEED_DL="1"
 fi
+NEED_TRACEROUTE=""
 if ! command -v traceroute >/dev/null 2>&1; then
-    NEED_INSTALL="1"
+    NEED_TRACEROUTE="1"
+fi
+NEED_PING=""
+if ! command -v ping >/dev/null 2>&1; then
+    NEED_PING="1"
 fi
 
-if [ -n "$NEED_INSTALL" ]; then
+if [ -n "$NEED_DL" ] || [ -n "$NEED_TRACEROUTE" ] || [ -n "$NEED_PING" ]; then
+    PKGS=""
+    if [ -n "$NEED_DL" ]; then
+        PKGS="$PKGS curl"
+    fi
+    if [ -n "$NEED_TRACEROUTE" ]; then
+        PKGS="$PKGS traceroute"
+    fi
+
     if command -v apk >/dev/null 2>&1; then
-        printf "📦 正在补齐依赖组件 (curl, ca-certificates, traceroute, iputils)...\n"
-        apk add --no-cache curl ca-certificates traceroute iputils >/dev/null 2>&1 || true
+        if [ -n "$NEED_PING" ]; then PKGS="$PKGS iputils"; fi
+        PKGS="$PKGS ca-certificates"
+        printf "📦 正在补齐依赖组件 (%s)...\n" "${PKGS# }"
+        apk add --no-cache $PKGS >/dev/null 2>&1 || true
     elif command -v apt-get >/dev/null 2>&1; then
-        printf "📦 正在补齐依赖组件 (curl, ca-certificates, traceroute, iputils-ping)...\n"
+        if [ -n "$NEED_PING" ]; then PKGS="$PKGS iputils-ping"; fi
+        PKGS="$PKGS ca-certificates"
+        printf "📦 正在补齐依赖组件 (%s)...\n" "${PKGS# }"
         export DEBIAN_FRONTEND=noninteractive
-        apt-get install -y --no-install-recommends curl ca-certificates traceroute iputils-ping >/dev/null 2>&1 || {
-            apt-get update -y >/dev/null 2>&1 && apt-get install -y --no-install-recommends curl ca-certificates traceroute iputils-ping >/dev/null 2>&1 || true
+        apt-get install -y --no-install-recommends $PKGS >/dev/null 2>&1 || {
+            apt-get update -y >/dev/null 2>&1 && apt-get install -y --no-install-recommends $PKGS >/dev/null 2>&1 || true
         }
     elif command -v dnf >/dev/null 2>&1; then
-        printf "📦 正在补齐依赖组件 (curl, ca-certificates, traceroute, iputils)...\n"
-        dnf install -y -q curl ca-certificates traceroute iputils >/dev/null 2>&1 || true
+        if [ -n "$NEED_PING" ]; then PKGS="$PKGS iputils"; fi
+        PKGS="$PKGS ca-certificates"
+        printf "📦 正在补齐依赖组件 (%s)...\n" "${PKGS# }"
+        dnf install -y -q --setopt=timeout=10 $PKGS >/dev/null 2>&1 || true
+    elif command -v microdnf >/dev/null 2>&1; then
+        if [ -n "$NEED_PING" ]; then PKGS="$PKGS iputils"; fi
+        PKGS="$PKGS ca-certificates"
+        printf "📦 正在补齐依赖组件 (%s)...\n" "${PKGS# }"
+        microdnf install -y $PKGS >/dev/null 2>&1 || true
     elif command -v yum >/dev/null 2>&1; then
-        printf "📦 正在补齐依赖组件 (curl, ca-certificates, traceroute, iputils)...\n"
-        yum install -y -q curl ca-certificates traceroute iputils >/dev/null 2>&1 || true
+        if [ -n "$NEED_PING" ]; then PKGS="$PKGS iputils"; fi
+        PKGS="$PKGS ca-certificates"
+        printf "📦 正在补齐依赖组件 (%s)...\n" "${PKGS# }"
+        yum install -y -q --setopt=timeout=10 --setopt=retries=1 $PKGS >/dev/null 2>&1 || true
+    elif command -v zypper >/dev/null 2>&1; then
+        if [ -n "$NEED_PING" ]; then PKGS="$PKGS iputils"; fi
+        PKGS="$PKGS ca-certificates"
+        printf "📦 正在补齐依赖组件 (%s)...\n" "${PKGS# }"
+        zypper --non-interactive install --no-recommends $PKGS >/dev/null 2>&1 || true
+    elif command -v pacman >/dev/null 2>&1; then
+        if [ -n "$NEED_PING" ]; then PKGS="$PKGS iputils"; fi
+        PKGS="$PKGS ca-certificates"
+        printf "📦 正在补齐依赖组件 (%s)...\n" "${PKGS# }"
+        pacman -Sy --noconfirm --needed $PKGS >/dev/null 2>&1 || true
+    elif command -v tdnf >/dev/null 2>&1; then
+        if [ -n "$NEED_PING" ]; then PKGS="$PKGS iputils"; fi
+        PKGS="$PKGS ca-certificates"
+        printf "📦 正在补齐依赖组件 (%s)...\n" "${PKGS# }"
+        tdnf install -y $PKGS >/dev/null 2>&1 || true
     fi
 fi
 
-# 6. 下载 Agent 二进制至临时文件并原子替换
+# 6. 下载 Agent 二进制至临时文件并安全落盘（避免 mv 保留 /tmp 的 SELinux 上下文）
 INSTALL_DIR="/usr/local/bin"
 AGENT_BIN="${INSTALL_DIR}/qy-dash-agent"
 AGENT_TMP="/tmp/qy-dash-agent.tmp.$$"
@@ -677,10 +739,10 @@ printf "📥 正在从服务端下载最新 Agent: %s ...\n" "${DOWNLOAD_URL}"
 
 DOWNLOAD_SUCCESS=false
 if command -v curl >/dev/null 2>&1; then
-    if curl -fsSL "${DOWNLOAD_URL}" -o "${AGENT_TMP}"; then
+    if curl -fsSL --connect-timeout 10 --max-time 120 "${DOWNLOAD_URL}" -o "${AGENT_TMP}"; then
         DOWNLOAD_SUCCESS=true
     else
-        printf "${YELLOW}⚠️ curl 写入临时文件失败，尝试使用 wget 备用通道...${PLAIN}\n"
+        printf "${YELLOW}⚠️ curl 下载或校验失败，尝试使用 wget 备用通道...${PLAIN}\n"
     fi
 fi
 
@@ -694,30 +756,51 @@ if [ "$DOWNLOAD_SUCCESS" != "true" ] || [ ! -s "${AGENT_TMP}" ]; then
     printf "${RED}❌ 下载 Agent 客户端失败！${PLAIN}\n"
     printf "常见排查建议:\n"
     printf "1. 运行 'df -h /' 检查磁盘根目录是否已满 (需至少 15MB 可用空间)\n"
-    printf "2. 若系统使用 Snap 安装的 curl，可能受沙箱隔离限制，可执行 'apt install -y wget' 后重试\n"
-    printf "3. 检查 /tmp 与 /usr/local/bin 目录是否被挂载为只读或存在权限限制\n"
+    printf "2. 若为老旧 CentOS 7 / RHEL 7 提示证书错误，可先更新根证书: 'yum update -y ca-certificates && update-ca-trust'\n"
+    printf "3. 若系统使用 Snap 安装的 curl，可能受沙箱隔离限制，可安装 wget 后重试\n"
+    printf "4. 检查 /tmp 与 /usr/local/bin 目录是否被挂载为只读或存在权限限制\n"
     rm -f "${AGENT_TMP}" 2>/dev/null || true
     exit 1
 fi
 
-chmod +x "${AGENT_TMP}"
 rm -f "${AGENT_BIN}"
-mv -f "${AGENT_TMP}" "${AGENT_BIN}"
+if command -v install >/dev/null 2>&1; then
+    install -m 0755 "${AGENT_TMP}" "${AGENT_BIN}"
+else
+    cp -f "${AGENT_TMP}" "${AGENT_BIN}"
+    chmod 755 "${AGENT_BIN}"
+fi
+rm -f "${AGENT_TMP}"
 ln -sf "${AGENT_BIN}" "${INSTALL_DIR}/qy-agent"
+if command -v restorecon >/dev/null 2>&1; then
+    restorecon -F "${AGENT_BIN}" "${INSTALL_DIR}/qy-agent" >/dev/null 2>&1 || true
+fi
 printf "${GREEN}✓ 客户端二进制已就绪: %s${PLAIN}\n" "${AGENT_BIN}"
 
-# 7. 持久化配置目录与重置
+# 7. 持久化配置目录与节点编码绑定
 mkdir -p /etc/qy-dash-agent /etc/qy-agent
-if [ "$CLEAN_INSTALL" = "true" ]; then
+if [ -n "$CLIENT_ID" ]; then
+    printf "🆔 绑定节点唯一编码: ${GREEN}%s${PLAIN}\n" "${CLIENT_ID}"
+    rm -f /etc/qy-dash-agent/client_id /etc/qy-agent/client_id /etc/qy-agent/client.id \
+          /root/.qy-agent/client.id "${HOME}/.qy-agent/client.id" ./client.id 2>/dev/null || true
+    printf '%s' "${CLIENT_ID}" > /etc/qy-agent/client.id
+    chmod 644 /etc/qy-agent/client.id
+elif [ "$CLEAN_INSTALL" = "true" ]; then
     printf "🧹 正在清除旧节点 ID 以作为全新节点注册...\n"
     rm -f /etc/qy-dash-agent/client_id /etc/qy-agent/client_id /etc/qy-agent/client.id \
           /root/.qy-agent/client.id "${HOME}/.qy-agent/client.id" ./client.id 2>/dev/null || true
 fi
 
-# 8. 组装启动参数
+# 8. 组装启动参数（节点编码与别名通过环境变量注入，避免空格或旧版二进制 flag 兼容问题）
 ARGS="--server ${SERVER_URL} --secret ${AGENT_SECRET}"
+SYSTEMD_ENV_ID_LINE=""
+if [ -n "$CLIENT_ID" ]; then
+    SYSTEMD_ENV_ID_LINE="Environment=\"CLIENT_ID=${CLIENT_ID}\""
+fi
+SYSTEMD_ENV_NAME_LINE=""
 if [ -n "$NODE_NAME" ]; then
-    ARGS="${ARGS} --name \"${NODE_NAME}\""
+    ESCAPED_NODE_NAME="$(printf '%s' "$NODE_NAME" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+    SYSTEMD_ENV_NAME_LINE="Environment=\"NODE_NAME=${ESCAPED_NODE_NAME}\""
 fi
 
 # 9. 配置守护服务并启动
@@ -733,6 +816,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+${SYSTEMD_ENV_ID_LINE}
+${SYSTEMD_ENV_NAME_LINE}
 ExecStart=${AGENT_BIN} ${ARGS}
 Restart=always
 RestartSec=3s
@@ -744,6 +829,9 @@ StandardError=journal
 WantedBy=multi-user.target
 EOF
 
+    if command -v restorecon >/dev/null 2>&1; then
+        restorecon -F "${SERVICE_FILE}" >/dev/null 2>&1 || true
+    fi
     systemctl daemon-reload
     systemctl enable qy-agent >/dev/null 2>&1
     systemctl restart qy-agent
@@ -765,6 +853,15 @@ elif [ "$INIT_SYSTEM" = "openrc" ]; then
     INIT_FILE="/etc/init.d/qy-agent"
     printf "⚙️ 正在配置 OpenRC 系统守护服务 (Alpine Linux): %s ...\n" "${INIT_FILE}"
     mkdir -p /var/log
+    OPENRC_ENV_ID_LINE=""
+    if [ -n "$CLIENT_ID" ]; then
+        OPENRC_ENV_ID_LINE="export CLIENT_ID='${CLIENT_ID}'"
+    fi
+    OPENRC_ENV_NAME_LINE=""
+    if [ -n "$NODE_NAME" ]; then
+        ESCAPED_SQ_NAME="$(printf '%s' "$NODE_NAME" | sed "s/'/'\\\\''/g")"
+        OPENRC_ENV_NAME_LINE="export NODE_NAME='${ESCAPED_SQ_NAME}'"
+    fi
 
     if [ -x /sbin/supervise-daemon ] || command -v supervise-daemon >/dev/null 2>&1; then
         cat <<EOF > "${INIT_FILE}"
@@ -772,6 +869,8 @@ elif [ "$INIT_SYSTEM" = "openrc" ]; then
 
 name="qy-agent"
 description="QY-DASH Server Monitor Agent"
+${OPENRC_ENV_ID_LINE}
+${OPENRC_ENV_NAME_LINE}
 supervisor="supervise-daemon"
 command="${AGENT_BIN}"
 command_args="${ARGS}"
@@ -788,6 +887,8 @@ EOF
 
 name="qy-agent"
 description="QY-DASH Server Monitor Agent"
+${OPENRC_ENV_ID_LINE}
+${OPENRC_ENV_NAME_LINE}
 command="${AGENT_BIN}"
 command_args="${ARGS}"
 command_background=true
@@ -823,6 +924,12 @@ EOF
 else
     printf "⚠️ 未检测到 systemd 或 OpenRC 服务管理器，正在以后台常驻进程方式启动...\n"
     mkdir -p /var/log
+    if [ -n "$CLIENT_ID" ]; then
+        export CLIENT_ID
+    fi
+    if [ -n "$NODE_NAME" ]; then
+        export NODE_NAME
+    fi
     nohup "${AGENT_BIN}" ${ARGS} >/var/log/qy-agent.log 2>&1 &
     sleep 1
     printf "${SKY}====================================================${PLAIN}\n"
@@ -884,6 +991,14 @@ func (s *Server) handleAgentBinaryDownload(w http.ResponseWriter, r *http.Reques
 	s.writeError(w, http.StatusNotFound, fmt.Sprintf("未在服务端找到适用于 %s 架构的 qy-agent 二进制文件", arch))
 }
 
+func newRandomNodeID() string {
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		return fmt.Sprintf("%016x", time.Now().UnixNano())
+	}
+	return hex.EncodeToString(b)
+}
+
 // GET /api/v1/agent/install-info (Requires Web Auth)
 func (s *Server) handleAgentInstallInfo(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -894,16 +1009,35 @@ func (s *Server) handleAgentInstallInfo(w http.ResponseWriter, r *http.Request) 
 	serverURL := s.getServerURL(r)
 	secret := s.getAgentSecret()
 
-	installCmd := fmt.Sprintf("curl -fsSL %s/install.sh | sh -s -- --server %s --secret %s", serverURL, serverURL, secret)
-	dockerCmd := fmt.Sprintf("docker run -d --name qy-dash-agent --restart always --net=host ghcr.io/%s:latest /app/qy-dash-agent --server %s --secret %s",
-		"wenfer/qy-dash", serverURL, secret)
+	nodeID := ""
+	serverName := ""
+	if reqServerID := strings.TrimSpace(r.URL.Query().Get("server_id")); reqServerID != "" {
+		srv, err := s.serverRepo.GetByID(reqServerID)
+		if err != nil || srv == nil {
+			s.writeError(w, http.StatusNotFound, "指定节点不存在")
+			return
+		}
+		nodeID = srv.ID
+		serverName = srv.Name
+	} else {
+		nodeID = newRandomNodeID()
+	}
 
-	s.writeJSON(w, http.StatusOK, map[string]any{
+	installCmd := fmt.Sprintf("curl -fsSL %s/install.sh | sh -s -- --server %s --secret %s --id %s", serverURL, serverURL, secret, nodeID)
+	dockerCmd := fmt.Sprintf("docker run -d --name qy-dash-agent --restart always --net=host ghcr.io/%s:latest /app/qy-dash-agent --server %s --secret %s --id %s",
+		"wenfer/qy-dash", serverURL, secret, nodeID)
+
+	resp := map[string]any{
 		"server_url":  serverURL,
 		"secret":      secret,
+		"node_id":     nodeID,
 		"install_cmd": installCmd,
 		"docker_cmd":  dockerCmd,
-	})
+	}
+	if serverName != "" {
+		resp["server_name"] = serverName
+	}
+	s.writeJSON(w, http.StatusOK, resp)
 }
 
 // GET /api/v1/agent/ws?client_id=...&secret=...

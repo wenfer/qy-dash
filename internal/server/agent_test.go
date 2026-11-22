@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -83,6 +84,92 @@ func TestAgentInstallScriptEndpoint(t *testing.T) {
 	}
 	if bytes.Contains([]byte(body), []byte("&>/dev/null")) {
 		t.Errorf("script contains non-POSIX &>/dev/null redirection")
+	}
+	// SELinux / RHEL / Oracle Linux / CentOS / openSUSE / Arch 适配检查
+	if !strings.Contains(body, "install -m 0755") || !strings.Contains(body, "restorecon -F") {
+		t.Errorf("script should install binary with new inode and restorecon SELinux context")
+	}
+	if strings.Contains(body, `mv -f "${AGENT_TMP}"`) {
+		t.Errorf("script must not mv from /tmp because mv preserves tmp_t SELinux context")
+	}
+	for _, pkgMgr := range []string{"apk", "apt-get", "dnf", "microdnf", "yum", "zypper", "pacman", "tdnf"} {
+		if !strings.Contains(body, "command -v "+pkgMgr) {
+			t.Errorf("script missing package manager support for %s", pkgMgr)
+		}
+	}
+	if !strings.Contains(body, "--id|--client-id") || !strings.Contains(body, `/etc/qy-agent/client.id`) {
+		t.Errorf("script should accept --id/--client-id and persist /etc/qy-agent/client.id")
+	}
+	// 用真实 POSIX sh 做语法检查
+	if shPath, err := exec.LookPath("sh"); err == nil {
+		cmd := exec.Command(shPath, "-n")
+		cmd.Stdin = strings.NewReader(body)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("install.sh failed POSIX sh -n syntax check: %v\n%s", err, string(out))
+		}
+	}
+}
+
+func TestHandleAgentInstallInfoTargetedServer(t *testing.T) {
+	srv, serverRepo := setupAgentTestServer(t)
+
+	existing := &model.Server{
+		ID:          "reinstall-target-01",
+		Name:        "DE-KFC-SHLII",
+		Host:        "45.131.65.179",
+		AuthType:    model.AuthTypeAgent,
+		NetworkType: model.NetworkTypeIPv4NAT,
+		Status:      model.ServerStatusOffline,
+	}
+	if err := serverRepo.Create(existing); err != nil {
+		t.Fatalf("create server failed: %v", err)
+	}
+
+	// 1. Generic install-info generates a fresh non-empty node_id and includes --id
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/agent/install-info", nil)
+	rec := httptest.NewRecorder()
+	srv.handleAgentInstallInfo(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	var genericResp map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &genericResp); err != nil {
+		t.Fatalf("decode failed: %v", err)
+	}
+	if len(genericResp["node_id"]) < 8 {
+		t.Fatalf("expected generated node_id, got %q", genericResp["node_id"])
+	}
+	if !strings.Contains(genericResp["install_cmd"], "--id "+genericResp["node_id"]) {
+		t.Fatalf("expected install_cmd to contain --id %s, got %q", genericResp["node_id"], genericResp["install_cmd"])
+	}
+
+	// 2. Targeted install-info?server_id=... binds to existing server ID
+	reqTargeted := httptest.NewRequest(http.MethodGet, "/api/v1/agent/install-info?server_id="+existing.ID, nil)
+	recTargeted := httptest.NewRecorder()
+	srv.handleAgentInstallInfo(recTargeted, reqTargeted)
+	if recTargeted.Code != http.StatusOK {
+		t.Fatalf("expected 200 for targeted server, got %d: %s", recTargeted.Code, recTargeted.Body.String())
+	}
+	var targetedResp map[string]string
+	if err := json.Unmarshal(recTargeted.Body.Bytes(), &targetedResp); err != nil {
+		t.Fatalf("decode targeted failed: %v", err)
+	}
+	if targetedResp["node_id"] != existing.ID {
+		t.Fatalf("expected node_id %q, got %q", existing.ID, targetedResp["node_id"])
+	}
+	if !strings.Contains(targetedResp["install_cmd"], "--id "+existing.ID) {
+		t.Fatalf("expected targeted install_cmd to bind --id %s, got %q", existing.ID, targetedResp["install_cmd"])
+	}
+	if !strings.Contains(targetedResp["docker_cmd"], "--id "+existing.ID) {
+		t.Fatalf("expected targeted docker_cmd to bind --id %s, got %q", existing.ID, targetedResp["docker_cmd"])
+	}
+
+	// 3. Unknown server_id returns 404
+	reqMissing := httptest.NewRequest(http.MethodGet, "/api/v1/agent/install-info?server_id=does-not-exist", nil)
+	recMissing := httptest.NewRecorder()
+	srv.handleAgentInstallInfo(recMissing, reqMissing)
+	if recMissing.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for unknown server_id, got %d", recMissing.Code)
 	}
 }
 

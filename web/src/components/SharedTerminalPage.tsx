@@ -18,6 +18,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { getSharedTerminalInfo } from '../utils/api';
+import { buildTerminalShareCurl, buildTerminalSharePrompt } from '../utils/terminalShare';
 import { TerminalShareInfoResponse } from '../types';
 
 interface SharedTerminalPageProps {
@@ -219,26 +220,13 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
   // cURL & AI Prompt snippets
   const origin = window.location.origin;
   const apiExecUrl = `${origin}/api/v1/terminal/share/${encodeURIComponent(token)}/exec`;
-  const curlSnippet = `curl -s -X POST "${apiExecUrl}" \\
-  -H "Content-Type: application/json" \\
-  -d '{"command": "uname -a && ip a"}'`;
-
-  const aiPromptSnippet = `【VPS 临时终端排查授权】
-- 目标主机: ${shareInfo?.server_name || 'VPS'}
-- 有效期截止: ${shareInfo?.expires_at ? new Date(shareInfo.expires_at).toLocaleString() : '见网页'}
-- 网页终端: ${window.location.href}
-
-【AI 命令行执行接口】
-- API 地址: ${apiExecUrl}
-- 请求方式: POST
-- Header: Content-Type: application/json
-- 请求体: {"command": "你的 Linux 诊断命令"}
-
-cURL 示例:
-curl -s -X POST "${apiExecUrl}" -H "Content-Type: application/json" -d '{"command": "uname -a && ip a"}'
-
-响应格式:
-{"output": "命令标准输出及错误", "exit_code": 0, "duration_ms": 128}`;
+  const curlSnippet = buildTerminalShareCurl(apiExecUrl, true);
+  const aiPromptSnippet = buildTerminalSharePrompt({
+    serverName: shareInfo?.server_name || 'VPS',
+    expiresAt: shareInfo?.expires_at,
+    webUrl: window.location.href,
+    apiExecUrl,
+  });
 
   const copyToClipboard = (text: string, setter: (val: boolean) => void) => {
     navigator.clipboard.writeText(text);
@@ -250,12 +238,10 @@ curl -s -X POST "${apiExecUrl}" -H "Content-Type: application/json" -d '{"comman
   if (!loading && error) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
-        <div className="max-w-md w-full p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl text-center space-y-4">
-          <div className="w-12 h-12 rounded-full bg-rose-950/60 border border-rose-800/80 text-rose-500 mx-auto flex items-center justify-center">
-            <AlertTriangle size={24} />
-          </div>
+        <div className="max-w-md w-full p-6 rounded-lg bg-slate-900 border border-slate-800 shadow-xl text-center space-y-4">
+          <AlertTriangle size={24} className="text-rose-500 mx-auto" />
           <div>
-            <h2 className="text-base font-bold text-white">终端分享链接已失效</h2>
+            <h2 className="text-lg font-semibold text-white">终端分享链接已失效</h2>
             <p className="text-xs text-slate-400 mt-2 leading-relaxed">
               {error}
             </p>
@@ -263,7 +249,7 @@ curl -s -X POST "${apiExecUrl}" -H "Content-Type: application/json" -d '{"comman
           <div className="pt-2">
             <button
               onClick={() => (window.location.href = '/')}
-              className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 transition cursor-pointer"
+              className="px-4 py-2 rounded-md bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 transition cursor-pointer"
             >
               返回控制台首页
             </button>
@@ -277,42 +263,39 @@ curl -s -X POST "${apiExecUrl}" -H "Content-Type: application/json" -d '{"comman
     <div className="h-screen w-screen bg-[#070b14] text-slate-200 flex flex-col overflow-hidden font-sans select-none">
       {/* Top Navigation Bar */}
       <header className="h-11 bg-slate-950 border-b border-slate-800/80 px-3 sm:px-4 flex items-center justify-between shrink-0">
-        {/* Left: Server Name & Diagnostic Badge */}
+        {/* Left: Server Name & Diagnostic Context */}
         <div className="flex items-center space-x-3 min-w-0">
           <div className="flex items-center space-x-2">
-            <div className="w-6 h-6 rounded-md bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400">
-              <TerminalIcon size={13} />
-            </div>
-            <span className="font-bold text-xs sm:text-sm text-white truncate max-w-[160px] sm:max-w-[260px]">
+            <TerminalIcon size={14} className="text-sky-400 shrink-0" />
+            <span className="font-semibold text-xs sm:text-sm text-white truncate max-w-[160px] sm:max-w-[260px]">
               {shareInfo?.server_name || '连接中...'}
             </span>
           </div>
 
-          <span className="hidden sm:inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-2xs font-medium bg-sky-950/60 text-sky-300 border border-sky-800/60">
-            <Bot size={10} />
-            <span>临时排查终端</span>
+          <span className="hidden sm:inline text-2xs text-slate-400">
+            临时排查终端
           </span>
 
           {/* Connection Status Dot */}
           <div className="flex items-center space-x-1.5 text-2xs">
             <span
-              className={`w-2 h-2 rounded-full ${
+              className={`w-1.5 h-1.5 rounded-full ${
                 status === 'connected'
-                  ? 'bg-emerald-400 shadow-sm shadow-emerald-500/50'
+                  ? 'bg-emerald-400'
                   : status === 'connecting'
-                  ? 'bg-amber-400 animate-pulse'
+                  ? 'bg-amber-400'
                   : 'bg-rose-500'
               }`}
             />
             <span className="text-slate-400 hidden md:inline">
-              {status === 'connected' ? '在线已连接' : status === 'connecting' ? '正在建立通道...' : '已断开'}
+              {status === 'connected' ? '已连接' : status === 'connecting' ? '连接中...' : '已断开'}
             </span>
           </div>
         </div>
 
         {/* Center: Countdown Timer */}
         <div className="flex items-center space-x-1.5 text-2xs sm:text-xs font-mono font-medium px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-300">
-          <Clock size={12} className={remainingSeconds < 300 ? 'text-rose-400 animate-pulse' : 'text-amber-400'} />
+          <Clock size={12} className={remainingSeconds < 300 ? 'text-rose-400' : 'text-amber-400'} />
           <span className="text-slate-400 hidden sm:inline">剩余有效时间:</span>
           <span className={remainingSeconds < 300 ? 'text-rose-400 font-bold' : 'text-amber-300'}>
             {formattedRemaining}
@@ -321,14 +304,14 @@ curl -s -X POST "${apiExecUrl}" -H "Content-Type: application/json" -d '{"comman
 
         {/* Right: Actions */}
         <div className="flex items-center space-x-1 sm:space-x-2">
-          {/* AI Guide Button */}
+          {/* API Guide Button */}
           <button
             type="button"
             onClick={() => setShowAiModal(true)}
-            className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-md bg-indigo-950/80 border border-indigo-700/60 text-indigo-300 hover:bg-indigo-900 text-2xs sm:text-xs font-medium transition cursor-pointer"
+            className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-md bg-slate-900 border border-slate-700 text-sky-400 hover:bg-slate-800 hover:text-sky-300 text-2xs sm:text-xs font-medium transition cursor-pointer"
           >
             <Bot size={12} />
-            <span>AI 接口说明</span>
+            <span>API 说明</span>
           </button>
 
           {/* Reconnect */}
@@ -360,12 +343,12 @@ curl -s -X POST "${apiExecUrl}" -H "Content-Type: application/json" -d '{"comman
 
       {/* AI Help & cURL Modal */}
       {showAiModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-xl w-full p-5 space-y-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-xl w-full p-5 space-y-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div className="flex items-center space-x-2">
                 <Bot size={16} className="text-sky-400" />
-                <h3 className="font-bold text-sm text-white">AI 诊断接口调用说明</h3>
+                <h3 className="font-bold text-sm text-white">命令执行接口</h3>
               </div>
               <button
                 onClick={() => setShowAiModal(false)}
@@ -377,7 +360,7 @@ curl -s -X POST "${apiExecUrl}" -H "Content-Type: application/json" -d '{"comman
 
             <div className="space-y-3 text-xs text-slate-300">
               <p className="leading-relaxed text-slate-400">
-                本临时终端除了支持在当前网页上直接敲击命令行交互外，还向 AI Agent 开放了免认证的 HTTP POST 接口。AI 可直接发送诊断命令排查网络、路由与系统状态：
+                除了在当前页面直接操作终端，也可以通过 HTTP 接口执行命令，或把下方接入信息发给 AI 助手。
               </p>
 
               {/* cURL Snippet */}
@@ -385,7 +368,7 @@ curl -s -X POST "${apiExecUrl}" -H "Content-Type: application/json" -d '{"comman
                 <div className="flex items-center justify-between font-mono text-2xs text-slate-400">
                   <span className="flex items-center gap-1 font-semibold text-slate-200">
                     <Code2 size={12} className="text-sky-400" />
-                    <span>cURL 执行命令示例:</span>
+                    <span>cURL 示例</span>
                   </span>
                   <button
                     onClick={() => copyToClipboard(curlSnippet, setCopiedCurl)}
@@ -395,7 +378,7 @@ curl -s -X POST "${apiExecUrl}" -H "Content-Type: application/json" -d '{"comman
                     <span>{copiedCurl ? '已复制' : '复制命令'}</span>
                   </button>
                 </div>
-                <pre className="p-3 rounded-lg bg-slate-950 border border-slate-800 font-mono text-2xs text-sky-200 whitespace-pre-wrap overflow-x-auto select-all">
+                <pre className="p-3 rounded-md bg-slate-950 border border-slate-800 font-mono text-2xs text-sky-200 whitespace-pre-wrap overflow-x-auto select-all">
                   {curlSnippet}
                 </pre>
               </div>
@@ -404,18 +387,18 @@ curl -s -X POST "${apiExecUrl}" -H "Content-Type: application/json" -d '{"comman
               <div className="space-y-1.5 pt-1">
                 <div className="flex items-center justify-between font-mono text-2xs text-slate-400">
                   <span className="flex items-center gap-1 font-semibold text-slate-200">
-                    <Bot size={12} className="text-indigo-400" />
-                    <span>完整 AI 提示词 (可直接发给 AI):</span>
+                    <Bot size={12} className="text-sky-400" />
+                    <span>AI 接入提示词</span>
                   </span>
                   <button
                     onClick={() => copyToClipboard(aiPromptSnippet, setCopiedAiPrompt)}
-                    className="text-indigo-400 hover:underline flex items-center gap-1 cursor-pointer"
+                    className="text-sky-400 hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     {copiedAiPrompt ? <Check size={11} /> : <Copy size={11} />}
-                    <span>{copiedAiPrompt ? '已复制' : '一键复制'}</span>
+                    <span>{copiedAiPrompt ? '已复制' : '复制提示词'}</span>
                   </button>
                 </div>
-                <pre className="p-3 rounded-lg bg-slate-950 border border-slate-800 font-mono text-2xs text-slate-300 max-h-36 whitespace-pre-wrap overflow-y-auto select-all">
+                <pre className="p-3 rounded-md bg-slate-950 border border-slate-800 font-mono text-2xs text-slate-300 max-h-36 whitespace-pre-wrap overflow-y-auto select-all">
                   {aiPromptSnippet}
                 </pre>
               </div>
@@ -425,7 +408,7 @@ curl -s -X POST "${apiExecUrl}" -H "Content-Type: application/json" -d '{"comman
               <button
                 type="button"
                 onClick={() => setShowAiModal(false)}
-                className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-white font-medium transition cursor-pointer"
+                className="px-4 py-2 rounded-md bg-slate-800 hover:bg-slate-700 text-xs text-white font-medium transition cursor-pointer"
               >
                 我知道了
               </button>

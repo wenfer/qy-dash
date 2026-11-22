@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Server, NetworkType, AgentInstallInfo } from '../types';
-import { X, Copy, Check, Terminal, Radio, AlertCircle, Calendar, Store, AlertTriangle } from 'lucide-react';
-import { apiFetch } from '../utils/api';
+import { X, Copy, Check, Terminal, Radio, AlertCircle, Calendar, Store, AlertTriangle, RefreshCw } from 'lucide-react';
+import { apiFetch, getAgentInstallInfo } from '../utils/api';
+import { buildAgentInstallCommands, generateNodeClientId } from '../utils/agentInstall';
 import { formatDateTime, formatRelativeTime } from '../utils/format';
 import {
   BILLING_CYCLES,
@@ -27,8 +28,11 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   const [installInfo, setInstallInfo] = useState<AgentInstallInfo | null>(null);
   const [customServerUrl, setCustomServerUrl] = useState('');
   const [customNodeName, setCustomNodeName] = useState('');
-  const [copiedType, setCopiedType] = useState<'sh' | 'docker' | null>(null);
+  const [nodeId, setNodeId] = useState('');
+  const [copiedType, setCopiedType] = useState<'sh' | 'docker' | 'reinstall' | null>(null);
   const [shTool, setShTool] = useState<'curl' | 'wget'>('curl');
+  const [reinstallTool, setReinstallTool] = useState<'curl' | 'wget' | 'docker'>('curl');
+  const [showEditInstallCmd, setShowEditInstallCmd] = useState(false);
 
   // Edit states
   const [name, setName] = useState('');
@@ -60,6 +64,8 @@ export const ServerModal: React.FC<ServerModalProps> = ({
     }
     initializedServerIdRef.current = currentId;
 
+    const defaultOrigin = window.location.origin;
+
     if (initialServer) {
       setName(initialServer.name);
       setNetworkType(initialServer.network_type);
@@ -76,6 +82,19 @@ export const ServerModal: React.FC<ServerModalProps> = ({
       setBillingCurrency(initialServer.billing_currency || 'USD');
       setBillingCycle(initialServer.billing_cycle || 'annually');
       setExpiresAt(initialServer.expires_at ? initialServer.expires_at.slice(0, 10) : '');
+      setCustomServerUrl(defaultOrigin);
+      setShowEditInstallCmd(false);
+
+      getAgentInstallInfo(initialServer.id)
+        .then((data) => {
+          setInstallInfo(data);
+          if (data.server_url) {
+            setCustomServerUrl(data.server_url);
+          }
+        })
+        .catch(() => {
+          // 忽略拉取失败，展开时保留 fallback
+        });
     } else {
       setName('');
       setIpv4('');
@@ -88,27 +107,30 @@ export const ServerModal: React.FC<ServerModalProps> = ({
       setBillingCycle('annually');
       setExpiresAt('');
       setCustomNodeName('');
+      setNodeId(generateNodeClientId());
 
       // Fetch Agent Install Info
-      const defaultOrigin = window.location.origin;
       setCustomServerUrl(defaultOrigin);
 
-      apiFetch('/api/v1/agent/install-info')
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data: AgentInstallInfo | null) => {
-          if (data) {
-            setInstallInfo(data);
-            if (data.server_url) {
-              setCustomServerUrl(data.server_url);
-            }
+      getAgentInstallInfo()
+        .then((data) => {
+          setInstallInfo(data);
+          if (data.server_url) {
+            setCustomServerUrl(data.server_url);
+          }
+          if (data.node_id) {
+            setNodeId(data.node_id);
           }
         })
         .catch(() => {
+          const fallbackId = generateNodeClientId();
+          setNodeId(fallbackId);
           setInstallInfo({
             server_url: defaultOrigin,
             secret: 'qy-agent-token',
-            install_cmd: `curl -fsSL ${defaultOrigin}/install.sh | sh -s -- --server ${defaultOrigin}`,
-            docker_cmd: `docker run -d --name qy-dash-agent --restart always --net=host ghcr.io/wenfer/qy-dash:latest /app/qy-dash-agent --server ${defaultOrigin}`,
+            node_id: fallbackId,
+            install_cmd: `curl -fsSL ${defaultOrigin}/install.sh | sh -s -- --server ${defaultOrigin} --id ${fallbackId}`,
+            docker_cmd: `docker run -d --name qy-dash-agent --restart always --net=host ghcr.io/wenfer/qy-dash:latest /app/qy-dash-agent --server ${defaultOrigin} --id ${fallbackId}`,
           });
         });
     }
@@ -122,14 +144,24 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   // Build real-time install command based on user inputs
   const serverUrl = customServerUrl.trim() || window.location.origin;
   const secret = installInfo?.secret || '';
-  const nodeNameParam = customNodeName.trim() ? ` --name "${customNodeName.trim()}"` : '';
+  const activeNodeId = initialServer ? initialServer.id : nodeId;
+  const commands = buildAgentInstallCommands({
+    serverUrl,
+    secret,
+    nodeId: activeNodeId,
+    nodeName: initialServer ? undefined : customNodeName,
+  });
 
-  const shellCurlCommand = `curl -fsSL ${serverUrl}/install.sh | sh -s -- --server ${serverUrl} --secret ${secret}${nodeNameParam} --clean`;
-  const shellWgetCommand = `wget -qO- ${serverUrl}/install.sh | sh -s -- --server ${serverUrl} --secret ${secret}${nodeNameParam} --clean`;
-  const activeShellCommand = shTool === 'curl' ? shellCurlCommand : shellWgetCommand;
-  const dockerCommand = `docker run -d --name qy-dash-agent --restart always --net=host ghcr.io/wenfer/qy-dash:latest /app/qy-dash-agent --server ${serverUrl} --secret ${secret}${nodeNameParam}`;
+  const activeShellCommand = shTool === 'curl' ? commands.curlCommand : commands.wgetCommand;
+  const dockerCommand = commands.dockerCommand;
+  const editReinstallCommand =
+    reinstallTool === 'curl'
+      ? commands.curlCommand
+      : reinstallTool === 'wget'
+      ? commands.wgetCommand
+      : commands.dockerCommand;
 
-  const copyToClipboard = (text: string, type: 'sh' | 'docker') => {
+  const copyToClipboard = (text: string, type: 'sh' | 'docker' | 'reinstall') => {
     navigator.clipboard.writeText(text);
     setCopiedType(type);
     setTimeout(() => setCopiedType(null), 2500);
@@ -264,6 +296,28 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500 text-xs"
                 />
               </div>
+            </div>
+
+            {/* Bound Node ID Bar */}
+            <div className="px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center space-x-2">
+                  <span className="text-slate-500 dark:text-slate-400">绑定节点编码</span>
+                  <code className="font-mono font-semibold text-slate-900 dark:text-white select-all">{nodeId}</code>
+                </div>
+                <p className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  重复执行同一命令将复用此节点（不会重复创建）；接入下一台新主机请点击右侧换新编码。
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNodeId(generateNodeClientId())}
+                className="px-2 py-1 rounded-sm bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-2xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center space-x-1 shrink-0 transition cursor-pointer"
+                title="生成一个新的节点编码用于接入另一台主机"
+              >
+                <RefreshCw size={11} />
+                <span>换新编码</span>
+              </button>
             </div>
 
             {/* Shell Command */}
@@ -482,6 +536,72 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   </span>
                 )}
               </div>
+            </div>
+
+            {/* 指定节点重新接入命令（重装系统 / 迁移恢复原节点） */}
+            <div className="bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-medium text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
+                    <Terminal size={13} className="text-sky-500 dark:text-sky-400 shrink-0" />
+                    <span>重新接入此节点</span>
+                    <code className="font-mono text-2xs text-slate-500 dark:text-slate-400 select-all">{initialServer.id}</code>
+                  </div>
+                  <p className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    重装系统或更换目录后运行绑定当前编码的命令，原节点将恢复上线。
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowEditInstallCmd((v) => !v)}
+                  className="px-2.5 py-1 rounded-sm bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-2xs font-medium text-slate-700 dark:text-slate-200 shrink-0 transition cursor-pointer"
+                >
+                  {showEditInstallCmd ? '收起命令' : '查看接入命令'}
+                </button>
+              </div>
+
+              {showEditInstallCmd && (
+                <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm p-0.5 text-2xs">
+                      {(['curl', 'wget', 'docker'] as const).map((tool) => (
+                        <button
+                          key={tool}
+                          type="button"
+                          onClick={() => setReinstallTool(tool)}
+                          className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer ${
+                            reinstallTool === tool
+                              ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-400 font-semibold'
+                              : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                          }`}
+                        >
+                          {tool === 'curl' ? 'curl (通用)' : tool === 'wget' ? 'wget (精简)' : 'Docker'}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(editReinstallCommand, 'reinstall')}
+                      className="text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 flex items-center space-x-1 text-xs cursor-pointer"
+                    >
+                      {copiedType === 'reinstall' ? (
+                        <>
+                          <Check size={12} className="text-emerald-500 dark:text-emerald-400" />
+                          <span className="text-emerald-600 dark:text-emerald-400 font-medium">已复制</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={12} />
+                          <span>复制命令</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm p-2.5 font-mono text-2xs text-slate-700 dark:text-slate-300 break-all select-all leading-relaxed">
+                    {installInfo ? editReinstallCommand : '正在加载接入命令...'}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* VPS 商家与账单续费管理 */}

@@ -11,7 +11,6 @@ import {
   Trash2,
   Copy,
   Check,
-  Radio,
   Share2,
 } from 'lucide-react';
 import { TerminalShareModal } from './TerminalShareModal';
@@ -35,6 +34,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
   const [isMaximized, setIsMaximized] = useState(false);
   const [copiedIP, setCopiedIP] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [termSize, setTermSize] = useState<{ cols: number; rows: number } | null>(null);
 
   // Connect / Reconnect function using Agent passive reverse tunnel
   const connectTerminal = useCallback(() => {
@@ -128,6 +128,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
 
     setTimeout(() => {
       fitAddon.fit();
+      setTermSize({ cols: term.cols, rows: term.rows });
     }, 50);
 
     // Forward terminal input to WebSocket
@@ -141,6 +142,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
     const handleResize = () => {
       if (fitAddonRef.current && termInstance.current && wsRef.current?.readyState === WebSocket.OPEN) {
         fitAddonRef.current.fit();
+        setTermSize({ cols: termInstance.current.cols, rows: termInstance.current.rows });
         wsRef.current.send(
           JSON.stringify({
             type: 'resize',
@@ -172,6 +174,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
       setTimeout(() => {
         fitAddonRef.current?.fit();
         if (termInstance.current) {
+          setTermSize({ cols: termInstance.current.cols, rows: termInstance.current.rows });
           wsRef.current?.send(
             JSON.stringify({
               type: 'resize',
@@ -242,13 +245,8 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
               </button>
             </div>
 
-            <div className="hidden sm:inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-              <Radio size={10} className="text-emerald-500 dark:text-emerald-400" />
-              <span>多路复用安全直连</span>
-            </div>
-
             <span className="text-2xs text-slate-500 shrink-0">
-              ({status === 'connected' ? '在线已连接' : status === 'connecting' ? '正在建立通道...' : '已断开'})
+              {status === 'connected' ? '已连接' : status === 'connecting' ? '连接中...' : '已断开'}
             </span>
           </div>
 
@@ -258,10 +256,10 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
               type="button"
               onClick={() => setShareModalOpen(true)}
               className="px-2 py-1 text-2xs font-medium text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 rounded-md hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer flex items-center space-x-1"
-              title="生成临时免密分享链接 (可直接给 AI 排查问题)"
+              title="生成临时终端分享链接 (可用于 AI 排查问题)"
             >
               <Share2 size={12} />
-              <span className="hidden sm:inline">分享终端 (AI)</span>
+              <span className="hidden sm:inline">分享终端</span>
             </button>
 
             {/* Reconnect */}
@@ -308,18 +306,17 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ isOpen, onClose, i
         </div>
 
         {/* Terminal Footer info bar */}
-        <div className="bg-slate-950/90 border-t border-slate-800/80 px-3 py-1.5 flex items-center justify-between text-xs text-slate-500 select-none">
+        <div className="bg-slate-950/90 border-t border-slate-800/80 px-3 py-1.5 flex items-center justify-between text-2xs text-slate-400 font-mono select-none">
           <div className="flex items-center space-x-2">
-            <span className="flex items-center space-x-1 font-mono text-slate-400">
-              <span>模式:</span>
-              <span className="text-emerald-400 font-semibold">单连接多路复用</span>
-            </span>
-            <span>&bull;</span>
-            <span>Web 终端 • 免密登录</span>
+            <span>Agent PTY</span>
+            {termSize && (
+              <>
+                <span className="text-slate-600">&bull;</span>
+                <span>{termSize.cols} &times; {termSize.rows}</span>
+              </>
+            )}
           </div>
-          <div className="flex items-center space-x-3 text-slate-400 font-mono text-2xs">
-            <span>Ctrl+C 中断 / exit 退出</span>
-          </div>
+          <div>Ctrl+C 中断 / exit 退出</div>
         </div>
 
         {/* Terminal Share Modal */}

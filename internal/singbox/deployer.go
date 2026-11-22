@@ -181,13 +181,25 @@ rm -rf "$WORK"
 mkdir -p "$WORK" /usr/local/bin /usr/local/etc/sing-box
 cd "$WORK"
 if ! command -v curl >/dev/null 2>&1 || ! command -v tar >/dev/null 2>&1 || ! command -v openssl >/dev/null 2>&1; then
+  PKGS="ca-certificates"
+  if ! command -v curl >/dev/null 2>&1; then PKGS="$PKGS curl"; fi
+  if ! command -v tar >/dev/null 2>&1; then PKGS="$PKGS tar"; fi
+  if ! command -v openssl >/dev/null 2>&1; then PKGS="$PKGS openssl"; fi
   if command -v apt-get >/dev/null 2>&1; then
     apt-get update -qq >/dev/null 2>&1 || true
-    apt-get install -y -qq curl tar ca-certificates openssl >/dev/null 2>&1 || true
+    apt-get install -y -qq $PKGS >/dev/null 2>&1 || true
+  elif command -v dnf >/dev/null 2>&1; then
+    dnf install -y -q --setopt=timeout=10 $PKGS >/dev/null 2>&1 || true
+  elif command -v microdnf >/dev/null 2>&1; then
+    microdnf install -y $PKGS >/dev/null 2>&1 || true
   elif command -v yum >/dev/null 2>&1; then
-    yum install -y -q curl tar ca-certificates openssl >/dev/null 2>&1 || true
+    yum install -y -q --setopt=timeout=10 --setopt=retries=1 $PKGS >/dev/null 2>&1 || true
   elif command -v apk >/dev/null 2>&1; then
-    apk add --no-cache curl tar ca-certificates openssl >/dev/null 2>&1 || true
+    apk add --no-cache $PKGS >/dev/null 2>&1 || true
+  elif command -v zypper >/dev/null 2>&1; then
+    zypper --non-interactive install --no-recommends $PKGS >/dev/null 2>&1 || true
+  elif command -v pacman >/dev/null 2>&1; then
+    pacman -Sy --noconfirm --needed $PKGS >/dev/null 2>&1 || true
   fi
 fi
 FILE="sing-box-${VERSION}-linux-${ARCH}.tar.gz"
@@ -210,6 +222,9 @@ tar -xzf sing-box.tar.gz
 BIN="$(find . -type f -name sing-box | head -n 1)"
 test -n "$BIN"
 install -m 755 "$BIN" /usr/local/bin/sing-box
+if command -v restorecon >/dev/null 2>&1; then
+  restorecon -F /usr/local/bin/sing-box >/dev/null 2>&1 || true
+fi
 /usr/local/bin/sing-box version
 rm -rf "$WORK"
 `, opts.Version, arch)
@@ -290,6 +305,9 @@ LimitNOFILE=1048576
 [Install]
 WantedBy=multi-user.target
 QY_SYSTEMD
+  if command -v restorecon >/dev/null 2>&1; then
+    restorecon -F /etc/systemd/system/sing-box.service >/dev/null 2>&1 || true
+  fi
   systemctl daemon-reload
   systemctl enable sing-box >/dev/null 2>&1
   systemctl restart sing-box

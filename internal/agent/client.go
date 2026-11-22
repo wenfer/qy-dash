@@ -29,6 +29,7 @@ import (
 type Config struct {
 	ServerURL string        // e.g. "http://panel.example.com:2026"
 	Secret    string        // Agent Secret
+	ClientID  string        // Optional explicit client ID (overrides generated ID)
 	NodeName  string        // Optional custom node name
 	Interval  time.Duration // Sampling and report interval
 	Version   string        // Agent version, e.g. "2.0.0"
@@ -99,7 +100,7 @@ func NewClient(cfg Config) (*Client, error) {
 		}
 	}
 
-	clientID := loadOrGenerateClientID()
+	clientID := resolveClientID(cfg.ClientID)
 
 	return &Client{
 		cfg:        cfg,
@@ -475,12 +476,29 @@ func (c *Client) reportOnce(ctx context.Context) {
 	}
 }
 
-func loadOrGenerateClientID() string {
-	paths := []string{
+func defaultClientIDPaths() []string {
+	return []string{
 		"/etc/qy-agent/client.id",
 		filepath.Join(os.Getenv("HOME"), ".qy-agent", "client.id"),
 		"client.id",
 	}
+}
+
+func resolveClientID(explicitID string) string {
+	id := strings.TrimSpace(explicitID)
+	if len(id) >= 4 && !strings.ContainsAny(id, " \t\r\n/\\") {
+		for _, p := range defaultClientIDPaths() {
+			if saveClientID(p, id) {
+				break
+			}
+		}
+		return id
+	}
+	return loadOrGenerateClientID()
+}
+
+func loadOrGenerateClientID() string {
+	paths := defaultClientIDPaths()
 
 	for _, p := range paths {
 		if data, err := os.ReadFile(p); err == nil {

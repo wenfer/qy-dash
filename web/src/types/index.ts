@@ -42,6 +42,8 @@ export interface Server {
 export interface AgentInstallInfo {
   server_url: string;
   secret: string;
+  node_id?: string;
+  server_name?: string;
   install_cmd: string;
   docker_cmd: string;
   version?: string;
@@ -295,6 +297,22 @@ export interface BrowserProbeResult {
   tested_at: string;
 }
 
+export interface GFWPortResult {
+  port: number;
+  overseas_open: boolean;
+  china_open?: boolean;
+  status: GFWStatus;
+  latency_ms?: number;
+}
+
+export interface BrowserExitInfo {
+  ip: string;
+  country_code: string;
+  country?: string;
+  is_china: boolean;
+  source: string;
+}
+
 export interface GFWCheckTargetResult {
   ip: string;
   ip_version: 'v4' | 'v6';
@@ -303,12 +321,19 @@ export interface GFWCheckTargetResult {
   status: GFWStatus;
   latency_ms?: number;
   diagnosis: string;
+  port_results?: GFWPortResult[];
 }
 
 export interface GFWCheckResponse {
   server_id: string;
   checked_at: string;
   ports_checked: number[];
+  udp_ports_skipped?: number[];
+  client_ip?: string;
+  client_country?: string;
+  browser_exit?: BrowserExitInfo;
+  proxy_warning?: string;
+  browser_probe_skipped?: boolean;
   v4_result?: GFWCheckTargetResult;
   v6_result?: GFWCheckTargetResult;
   summary: string;

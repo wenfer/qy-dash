@@ -1083,6 +1083,8 @@ func (s *Server) handleServerGFWCheck(w http.ResponseWriter, r *http.Request, se
 	defer cancel()
 
 	resp := s.gfwChecker.CheckServer(ctx, srv, nodes, req.CustomProbeURL)
+	resp.ClientIP = s.getClientIP(r)
+	resp.ClientCountry = detectRequestCountryCode(r)
 
 	// 若提供了国内探测接口 (custom_probe_url)，说明服务端已完成双向完整测试，直接更新 DB 并广播
 	if strings.TrimSpace(req.CustomProbeURL) != "" {
@@ -1156,4 +1158,16 @@ func (s *Server) handleServerGFWStatus(w http.ResponseWriter, r *http.Request, s
 		"success": true,
 		"server":  updated,
 	})
+}
+
+// detectRequestCountryCode extracts an ISO 3166-1 alpha-2 country code from CDN/reverse-proxy headers
+// (e.g. Cloudflare CF-IPCountry). Returns empty string for unknown/Tor/unrecognized values.
+func detectRequestCountryCode(r *http.Request) string {
+	for _, header := range []string{"CF-IPCountry", "X-Country-Code", "X-Vercel-IP-Country"} {
+		code := strings.ToUpper(strings.TrimSpace(r.Header.Get(header)))
+		if len(code) == 2 && code[0] >= 'A' && code[0] <= 'Z' && code[1] >= 'A' && code[1] <= 'Z' && code != "XX" && code != "T1" {
+			return code
+		}
+	}
+	return ""
 }

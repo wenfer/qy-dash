@@ -541,17 +541,22 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
 
         {/* Global Feedback Banner */}
         {feedback && (
-          <div
-            className={`px-4 py-2 text-xs flex items-center justify-between transition-colors ${
-              feedback.isError
-                ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border-b border-rose-200 dark:border-rose-900/40'
-                : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-b border-emerald-200 dark:border-emerald-900/40'
-            }`}
-          >
-            <span className="font-medium">{feedback.text}</span>
+          <div className="px-4 py-2 text-xs flex items-center justify-between bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-800">
+            <span className="flex items-center space-x-2">
+              <span
+                className={`font-semibold ${
+                  feedback.isError
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-emerald-700 dark:text-emerald-400'
+                }`}
+              >
+                {feedback.isError ? '操作失败' : '已完成'}
+              </span>
+              <span>{feedback.text}</span>
+            </span>
             <button
               onClick={() => setFeedback(null)}
-              className="text-xs opacity-70 hover:opacity-100 cursor-pointer"
+              className="text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
             >
               关闭
             </button>
@@ -992,10 +997,10 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                                 </span>
                                 {item.repo_name && (
                                   <span
-                                    className={`px-1.5 py-0.5 rounded text-2xs font-medium border ${
+                                    className={`px-1.5 py-0.5 rounded-sm text-2xs font-medium border ${
                                       item.repo_id === 'official' || item.repo_name.includes('官方')
                                         ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
-                                        : 'bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800'
+                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                                     }`}
                                   >
                                     {item.repo_name}
@@ -1164,28 +1169,28 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                     </div>
 
                     {testResult && (
-                      <div
-                        className={`p-2.5 rounded text-xs flex items-start space-x-2 border ${
-                          testResult.success
-                            ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                            : 'bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-                        }`}
-                      >
+                      <div className="p-2.5 rounded-sm text-xs flex items-start space-x-2 border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300">
                         {testResult.success ? (
                           <CheckCircle2 size={16} className="text-emerald-500 shrink-0 mt-0.5" />
                         ) : (
                           <AlertTriangle size={16} className="text-rose-500 shrink-0 mt-0.5" />
                         )}
                         <div className="space-y-0.5">
-                          <div className="font-semibold">
-                            {testResult.success ? '连通性测试通过！' : '连通性测试失败'}
+                          <div
+                            className={`font-semibold ${
+                              testResult.success
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-rose-600 dark:text-rose-400'
+                            }`}
+                          >
+                            {testResult.success ? '连通性测试通过' : '连通性测试失败'}
                           </div>
                           {testResult.success ? (
-                            <div className="text-2xs text-emerald-700 dark:text-emerald-400">
+                            <div className="text-2xs text-slate-600 dark:text-slate-400">
                               规范版本: v{testResult.catalog_version} · 收录插件数: {testResult.plugin_count ?? 0} 个
                             </div>
                           ) : (
-                            <div className="text-2xs text-rose-700 dark:text-rose-400 break-all">
+                            <div className="text-2xs text-slate-600 dark:text-slate-400 break-all">
                               {testResult.error}
                             </div>
                           )}
@@ -1234,11 +1239,11 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                             {repo.name}
                           </h4>
                           {repo.is_default ? (
-                            <span className="px-1.5 py-0.5 rounded text-2xs font-medium bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                            <span className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
                               官方默认源
                             </span>
                           ) : (
-                            <span className="px-1.5 py-0.5 rounded text-2xs font-medium bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                            <span className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                               第三方扩展源
                             </span>
                           )}

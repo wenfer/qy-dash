@@ -28,9 +28,12 @@ func main() {
 	}
 
 	defaultName := os.Getenv("NODE_NAME")
+	defaultID := os.Getenv("CLIENT_ID")
 
 	serverFlag := flag.String("server", defaultServer, "QY-DASH 服务端地址 (例如 http://panel.example.com:2026, 支持环境变量 SERVER_URL)")
 	secretFlag := flag.String("secret", defaultSecret, "Agent 通信密钥 (支持环境变量 AGENT_SECRET)")
+	idFlag := flag.String("id", defaultID, "指定节点唯一编码 (支持环境变量 CLIENT_ID，留空则读取/生成 /etc/qy-agent/client.id)")
+	clientIDFlag := flag.String("client-id", "", "--id 的别名")
 	nameFlag := flag.String("name", defaultName, "自定义节点别名 (默认使用机器主机名, 支持环境变量 NODE_NAME)")
 	intervalFlag := flag.Duration("interval", 3*time.Second, "监控采样与上报间隔 (默认 3s)")
 	showVer := flag.Bool("v", false, "显示版本号")
@@ -55,9 +58,15 @@ func main() {
 	}
 	defer unlock()
 
+	explicitID := *idFlag
+	if explicitID == "" {
+		explicitID = *clientIDFlag
+	}
+
 	cfg := agent.Config{
 		ServerURL: *serverFlag,
 		Secret:    *secretFlag,
+		ClientID:  explicitID,
 		NodeName:  *nameFlag,
 		Interval:  *intervalFlag,
 		Version:   version,

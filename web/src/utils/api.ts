@@ -1,8 +1,13 @@
 import {
   Server,
+  AgentInstallInfo,
   GFWStatus,
+  GFWPortResult,
+  BrowserExitInfo,
+  GFWCheckTargetResult,
   GFWCheckResponse,
   ServerWithStats,
+  XrayNode,
   XrayProbeResult,
   BrowserProbeResult,
   SubscriptionSource,
@@ -115,6 +120,15 @@ export async function requestDelete(
     throw new Error(err.error || defaultErrMsg);
   }
 }
+
+export const getAgentInstallInfo = async (serverId?: string): Promise<AgentInstallInfo> => {
+  const query = serverId ? `?server_id=${encodeURIComponent(serverId)}` : '';
+  return requestJson<AgentInstallInfo>(
+    `/api/v1/agent/install-info${query}`,
+    undefined,
+    '获取接入命令失败'
+  );
+};
 
 export const getWsUrl = (path: string, params?: Record<string, string | number>): string => {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -425,31 +439,206 @@ export const reportServerGFWStatus = async (
   }
 };
 
+const isValidCountryCode = (code?: string): boolean => {
+  if (!code) return false;
+  const upper = code.trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(upper) && upper !== 'XX' && upper !== 'T1';
+};
+
+const firstNonNull = <T,>(promises: Promise<T | null>[]): Promise<T | null> => {
+  if (promises.length === 0) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let remaining = promises.length;
+    let settled = false;
+    promises.forEach((p) => {
+      p.then((val) => {
+        if (!settled && val !== null) {
+          settled = true;
+          resolve(val);
+          return;
+        }
+        remaining -= 1;
+        if (!settled && remaining === 0) {
+          resolve(null);
+        }
+      }).catch(() => {
+        remaining -= 1;
+        if (!settled && remaining === 0) {
+          resolve(null);
+        }
+      });
+    });
+  });
+};
+
+const fetchGeoIPEndpoint = async (
+  url: string,
+  source: string,
+  parser: (data: any) => { ip: string; country_code: string; country?: string } | null,
+  timeoutMs: number
+): Promise<BrowserExitInfo | null> => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const parsed = parser(data);
+    if (!parsed || !isValidCountryCode(parsed.country_code)) return null;
+    const code = parsed.country_code.trim().toUpperCase();
+    return {
+      ip: (parsed.ip || '').trim(),
+      country_code: code,
+      country: parsed.country?.trim() || undefined,
+      is_china: code === 'CN',
+      source,
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+/**
+ * 探测当前浏览器访问海外目标时的真实出口网络位置。
+ * 用于识别用户是否开启了代理（规则/全局模式）或身处海外网络，避免浏览器探测绕过 GFW 产生假阴性“通畅”误报。
+ */
+export const detectBrowserExitNetwork = async (
+  timeoutMs = 2500
+): Promise<BrowserExitInfo | null> => {
+  const primary = await firstNonNull([
+    fetchGeoIPEndpoint(
+      'https://api.ip.sb/geoip',
+      'ip.sb',
+      (d) =>
+        d && d.country_code
+          ? { ip: String(d.ip || ''), country_code: String(d.country_code), country: d.country }
+          : null,
+      timeoutMs
+    ),
+    fetchGeoIPEndpoint(
+      'https://ipinfo.io/json',
+      'ipinfo.io',
+      (d) =>
+        d && d.country
+          ? { ip: String(d.ip || ''), country_code: String(d.country), country: d.city || d.region }
+          : null,
+      timeoutMs
+    ),
+  ]);
+  if (primary) return primary;
+
+  return fetchGeoIPEndpoint(
+    'https://ipwho.is/',
+    'ipwho.is',
+    (d) =>
+      d && d.success !== false && d.country_code
+        ? { ip: String(d.ip || ''), country_code: String(d.country_code), country: d.country }
+        : null,
+    timeoutMs
+  );
+};
+
+const isUDPOnlyNode = (node?: Pick<XrayNode, 'protocol' | 'transport'> | null): boolean => {
+  if (!node) return false;
+  const proto = (node.protocol || '').trim().toLowerCase();
+  if (proto.includes('hysteria') || proto.includes('tuic')) return true;
+  const transport = (node.transport || '').trim().toLowerCase();
+  return transport.startsWith('udp') || transport === 'quic';
+};
+
+const extractClientTCPPorts = (item: ServerWithStats): { tcpPorts: number[]; udpPorts: number[] } => {
+  const allNodes: XrayNode[] = [];
+  if (Array.isArray(item.nodes) && item.nodes.length > 0) {
+    allNodes.push(...item.nodes);
+  } else if (item.node) {
+    allNodes.push(item.node);
+  }
+  const tcpPorts: number[] = [];
+  const udpPorts: number[] = [];
+  const seenTCP = new Set<number>();
+  const seenUDP = new Set<number>();
+
+  for (const n of allNodes) {
+    if (!n || !n.listen_port || n.listen_port <= 0) continue;
+    if (isUDPOnlyNode(n)) {
+      if (!seenUDP.has(n.listen_port)) {
+        seenUDP.add(n.listen_port);
+        udpPorts.push(n.listen_port);
+      }
+      continue;
+    }
+    if (!seenTCP.has(n.listen_port)) {
+      seenTCP.add(n.listen_port);
+      tcpPorts.push(n.listen_port);
+    }
+  }
+  if (tcpPorts.length === 0) {
+    const sshPort = item.server.ssh_port;
+    tcpPorts.push(sshPort && sshPort > 0 ? sshPort : 22);
+  }
+  return { tcpPorts, udpPorts };
+};
+
 export const runFullGFWDetection = async (
   item: ServerWithStats,
   customProbeUrl?: string
 ): Promise<GFWCheckResponse> => {
-  // 1. 发起服务端海外与双向测活（若因明文 HTTP 审查、广告拦截插件或网络问题导致服务端调用受阻，自动降级为本地客户端纯直连探测）
+  // 1. 并行发起服务端海外测活与浏览器出口环境检测（未指定外部国内探针时）
+  const shouldCheckBrowserExit = !customProbeUrl?.trim();
+  const browserExitPromise = shouldCheckBrowserExit
+    ? detectBrowserExitNetwork(2500)
+    : Promise.resolve(null);
+
   let serverRes: GFWCheckResponse;
   let serverCheckFailed = false;
   try {
     serverRes = await checkServerGFW(item.server.id, customProbeUrl);
-  } catch (err: any) {
+  } catch {
     serverCheckFailed = true;
+    const { tcpPorts, udpPorts } = extractClientTCPPorts(item);
     serverRes = {
       server_id: item.server.id,
       checked_at: new Date().toISOString() as any,
-      ports_checked: item.node?.listen_port ? [item.node.listen_port] : [443],
+      ports_checked: tcpPorts,
+      udp_ports_skipped: udpPorts.length > 0 ? udpPorts : undefined,
       summary: '服务端握手测试受阻，已降级为本地直连探测模式',
     };
   }
 
-  // 2. Perform client browser probe for domestic reachability
-  const primaryPort = serverRes.ports_checked?.[0] || item.node?.listen_port || 443;
+  // 若配置了服务端国内探针且服务端已完成双向测试，直接返回权威结果
+  if (
+    customProbeUrl?.trim() &&
+    !serverCheckFailed &&
+    (serverRes.v4_result?.china_open !== undefined || serverRes.v6_result?.china_open !== undefined)
+  ) {
+    return serverRes;
+  }
+
+  // 2. 校验浏览器出口环境：优先使用浏览器直连海外 GeoIP 的结果（可精准识别 Clash 规则模式分流）
+  const detectedBrowserExit = await browserExitPromise;
+  let exitInfo: BrowserExitInfo | null = detectedBrowserExit;
+  if (!exitInfo && isValidCountryCode(serverRes.client_country)) {
+    const code = serverRes.client_country!.trim().toUpperCase();
+    exitInfo = {
+      ip: serverRes.client_ip || '',
+      country_code: code,
+      is_china: code === 'CN',
+      source: 'panel-header',
+    };
+  }
+  if (exitInfo) {
+    serverRes.browser_exit = exitInfo;
+  }
+
+  // 解析目标 IP 栈
   let v4 = item.server.detected_ipv4?.trim() || (!item.server.host.includes(':') ? item.server.host.trim() : '');
   let v6 = item.server.detected_ipv6?.trim() || (item.server.host.includes(':') ? item.server.host.trim() : '');
-
-  // 若未获取到 detected_ipv4/v6，但 host 存在，回退到 host 作为直接探测目标
   if (!v4 && !v6 && item.server.host?.trim()) {
     const rawHost = item.server.host.trim();
     if (rawHost.includes(':')) {
@@ -463,44 +652,177 @@ export const runFullGFWDetection = async (
   const hasV4 = netType !== 'ipv6_only' && !!v4;
   const hasV6 = netType !== 'ipv4_only' && netType !== 'ipv4_nat' && !!v6;
 
-  let v4Status: GFWStatus = serverRes.v4_result?.status || 'unknown';
-  let v6Status: GFWStatus = serverRes.v6_result?.status || 'unknown';
+  // 3. 代理/海外出口防护：如果浏览器海外出口不在中国大陆，绝不能把代理绕过 GFW 的结果误报成“通畅”
+  if (exitInfo && !exitInfo.is_china) {
+    const locLabel = exitInfo.country
+      ? `${exitInfo.country} (${exitInfo.country_code})`
+      : exitInfo.country_code;
+    const ipPart = exitInfo.ip ? ` · ${exitInfo.ip}` : '';
+
+    serverRes.browser_probe_skipped = true;
+    serverRes.proxy_warning = `检测到浏览器海外出口位于 ${locLabel}${ipPart}（代理或海外网络），本地探测会绕过 GFW 导致误报“通畅”，已跳过浏览器直连校验。请临时关闭代理（或将节点 IP 加入直连规则）后重试。`;
+
+    const summaryParts: string[] = [];
+    if (hasV4 && serverRes.v4_result) {
+      summaryParts.push(
+        serverRes.v4_result.overseas_open
+          ? `IPv4: 海外端口通畅，国内待直连校验`
+          : `IPv4: 海外端口不可达`
+      );
+    }
+    if (hasV6 && serverRes.v6_result) {
+      summaryParts.push(
+        serverRes.v6_result.overseas_open
+          ? `IPv6: 海外端口通畅，国内待直连校验`
+          : `IPv6: 海外端口不可达`
+      );
+    }
+    if (serverRes.udp_ports_skipped && serverRes.udp_ports_skipped.length > 0) {
+      summaryParts.push(`已跳过纯 UDP 端口: ${serverRes.udp_ports_skipped.join(', ')}`);
+    }
+    serverRes.summary = summaryParts.join('；') || '已跳过代理环境下的本地探测';
+    return serverRes;
+  }
+
+  // 4. 国内直连（或无法确定出口归属地时）对全部 TCP 端口执行浏览器直连校验
+  const fallbackPorts = extractClientTCPPorts(item).tcpPorts;
+  const allTCPPorts =
+    serverRes.ports_checked && serverRes.ports_checked.length > 0
+      ? serverRes.ports_checked
+      : fallbackPorts;
+
+  const probeTargetAllPorts = async (
+    ip: string,
+    ipVersion: 'v4' | 'v6',
+    existing?: GFWCheckTargetResult
+  ): Promise<{ status: GFWStatus; result: GFWCheckTargetResult }> => {
+    const existingPortResults = existing?.port_results || [];
+    const overseasOpenMap = new Map<number, GFWPortResult>();
+    for (const pr of existingPortResults) {
+      overseasOpenMap.set(pr.port, pr);
+    }
+
+    // 仅对海外可达的 TCP 端口发起本地直连测试（若服务端检查失败则测试全部 TCP 端口）
+    const candidatePorts = serverCheckFailed
+      ? allTCPPorts
+      : existingPortResults.length > 0
+      ? existingPortResults.filter((pr) => pr.overseas_open).map((pr) => pr.port)
+      : existing?.overseas_open
+      ? allTCPPorts
+      : [];
+
+    if (!serverCheckFailed && candidatePorts.length === 0) {
+      const result: GFWCheckTargetResult = {
+        ip,
+        ip_version: ipVersion,
+        overseas_open: false,
+        status: 'unknown',
+        diagnosis:
+          ipVersion === 'v6'
+            ? '海外与本地均未连通 IPv6 端口 (可能未监听 IPv6 或无 IPv6 路由)'
+            : `海外直连 TCP 端口 ${allTCPPorts.join(', ')} 均不可达，服务可能未运行或安全组拦截`,
+        port_results: existingPortResults.length > 0 ? existingPortResults : undefined,
+      };
+      return { status: 'unknown', result };
+    }
+
+    const probeOutcomes = await Promise.all(
+      candidatePorts.map(async (port) => {
+        const probeRes = await probeBrowserToNode(ip, port, 3500);
+        return { port, probeRes };
+      })
+    );
+
+    const blockedPorts: number[] = [];
+    const reachablePorts: number[] = [];
+    const mergedPortResults: GFWPortResult[] = allTCPPorts.map((port) => {
+      const base = overseasOpenMap.get(port);
+      const outcome = probeOutcomes.find((o) => o.port === port);
+      if (!outcome) {
+        return (
+          base || {
+            port,
+            overseas_open: false,
+            status: 'unknown',
+          }
+        );
+      }
+      const overseasOpen = base ? base.overseas_open : true;
+      if (outcome.probeRes.status === 'timeout' || outcome.probeRes.status === 'blocked') {
+        blockedPorts.push(port);
+        return {
+          port,
+          overseas_open: overseasOpen,
+          china_open: false,
+          status: 'blocked',
+          latency_ms: outcome.probeRes.latency_ms,
+        };
+      }
+      if (outcome.probeRes.status === 'reachable') {
+        reachablePorts.push(port);
+        return {
+          port,
+          overseas_open: overseasOpen,
+          china_open: true,
+          status: 'normal',
+          latency_ms: outcome.probeRes.latency_ms,
+        };
+      }
+      return {
+        port,
+        overseas_open: overseasOpen,
+        status: 'unknown',
+        latency_ms: outcome.probeRes.latency_ms,
+      };
+    });
+
+    if (blockedPorts.length > 0) {
+      const result: GFWCheckTargetResult = {
+        ip,
+        ip_version: ipVersion,
+        overseas_open: existing?.overseas_open ?? true,
+        china_open: false,
+        status: 'blocked',
+        diagnosis: `TCP 端口 ${blockedPorts.join(', ')} 本地直连握手超时，疑似已被 GFW 阻断`,
+        port_results: mergedPortResults,
+      };
+      return { status: 'blocked', result };
+    }
+
+    if (reachablePorts.length > 0) {
+      const result: GFWCheckTargetResult = {
+        ip,
+        ip_version: ipVersion,
+        overseas_open: existing?.overseas_open ?? true,
+        china_open: true,
+        status: 'normal',
+        diagnosis: `本地网络直连 TCP 端口 ${reachablePorts.join(', ')} 通畅 (未被 GFW 阻断)`,
+        port_results: mergedPortResults,
+      };
+      return { status: 'normal', result };
+    }
+
+    const result: GFWCheckTargetResult = {
+      ip,
+      ip_version: ipVersion,
+      overseas_open: existing?.overseas_open ?? false,
+      status: 'unknown',
+      diagnosis: existing?.diagnosis || '未能完成国内直连校验',
+      port_results: mergedPortResults,
+    };
+    return { status: 'unknown', result };
+  };
+
+  let v4Status: GFWStatus = 'unknown';
+  let v6Status: GFWStatus = 'unknown';
 
   if (hasV4 && v4) {
     try {
-      const probeRes = await probeBrowserToNode(v4, primaryPort, 3500);
-      if (probeRes.status === 'reachable') {
-        v4Status = 'normal';
-        serverRes.v4_result = {
-          ip: v4,
-          ip_version: 'v4',
-          overseas_open: serverRes.v4_result?.overseas_open ?? true,
-          status: 'normal',
-          diagnosis: '本地网络直连通畅 (未被 GFW 阻断)',
-        };
-      } else if (probeRes.status === 'timeout' || probeRes.status === 'blocked') {
-        if (serverRes.v4_result?.overseas_open || serverCheckFailed) {
-          v4Status = 'blocked';
-          serverRes.v4_result = {
-            ip: v4,
-            ip_version: 'v4',
-            overseas_open: serverRes.v4_result?.overseas_open ?? true,
-            status: 'blocked',
-            diagnosis: '本地直连握手超时，疑似已被 GFW 阻断',
-          };
-        } else {
-          v4Status = 'unknown';
-          serverRes.v4_result = {
-            ip: v4,
-            ip_version: 'v4',
-            overseas_open: false,
-            status: 'unknown',
-            diagnosis: '海外与本地均无法连通端口，服务可能未运行或安全组拦截',
-          };
-        }
-      }
+      const out = await probeTargetAllPorts(v4, 'v4', serverRes.v4_result);
+      v4Status = out.status;
+      serverRes.v4_result = out.result;
     } catch {
-      // Keep server response
+      v4Status = 'unknown';
     }
   } else {
     v4Status = 'unknown';
@@ -509,67 +831,64 @@ export const runFullGFWDetection = async (
 
   if (hasV6 && v6) {
     try {
-      const probeRes = await probeBrowserToNode(v6, primaryPort, 3500);
-      if (probeRes.status === 'reachable') {
-        v6Status = 'normal';
-        serverRes.v6_result = {
-          ip: v6,
-          ip_version: 'v6',
-          overseas_open: serverRes.v6_result?.overseas_open ?? false,
-          status: 'normal',
-          diagnosis: '本地网络 IPv6 直连通畅 (未被 GFW 阻断)',
-        };
-      } else if (probeRes.status === 'timeout' || probeRes.status === 'blocked') {
-        if (serverRes.v6_result?.overseas_open || serverCheckFailed) {
-          v6Status = 'blocked';
-          serverRes.v6_result = {
-            ip: v6,
-            ip_version: 'v6',
-            overseas_open: serverRes.v6_result?.overseas_open ?? false,
-            status: 'blocked',
-            diagnosis: '本地直连 IPv6 握手超时，疑似已被 GFW 阻断',
-          };
-        } else {
-          v6Status = 'unknown';
-          serverRes.v6_result = {
-            ip: v6,
-            ip_version: 'v6',
-            overseas_open: false,
-            status: 'unknown',
-            diagnosis: '海外与本地均未连通 IPv6 端口 (可能未监听 IPv6 或无 IPv6 路由)',
-          };
-        }
-      }
+      const out = await probeTargetAllPorts(v6, 'v6', serverRes.v6_result);
+      v6Status = out.status;
+      serverRes.v6_result = out.result;
     } catch {
-      // Keep server response
+      v6Status = 'unknown';
     }
   } else {
     v6Status = 'unknown';
     serverRes.v6_result = undefined;
   }
 
-  // 3. Sync authoritative reachability findings back to server
+  // 5. Sync authoritative reachability findings back to server
   try {
     await reportServerGFWStatus(item.server.id, {
       ipv4_status: hasV4 ? v4Status : 'unknown',
       ipv6_status: hasV6 ? v6Status : 'unknown',
-      reason: '客户端完成双向 GFW 阻断探测',
+      reason: '客户端完成国内直连双向 GFW 阻断探测',
     });
   } catch {
     // ignore sync error
   }
 
-  // 4. Build clear, natural summary
+  // 6. Build clear, natural summary
   const summaries: string[] = [];
   if (hasV4 && serverRes.v4_result) {
-    summaries.push(`IPv4: ${serverRes.v4_result.status === 'blocked' ? '被墙阻断' : serverRes.v4_result.status === 'normal' ? '通畅' : '未连通'}`);
+    summaries.push(
+      `IPv4: ${
+        serverRes.v4_result.status === 'blocked'
+          ? '被墙阻断'
+          : serverRes.v4_result.status === 'normal'
+          ? '通畅'
+          : '未连通'
+      }`
+    );
   }
   if (hasV6 && serverRes.v6_result) {
-    summaries.push(`IPv6: ${serverRes.v6_result.status === 'blocked' ? '被墙阻断' : serverRes.v6_result.status === 'normal' ? '通畅' : '未连通'}`);
+    summaries.push(
+      `IPv6: ${
+        serverRes.v6_result.status === 'blocked'
+          ? '被墙阻断'
+          : serverRes.v6_result.status === 'normal'
+          ? '通畅'
+          : '未连通'
+      }`
+    );
   }
   if (summaries.length === 0 && (serverRes.v4_result || serverRes.v6_result)) {
     const res = serverRes.v4_result || serverRes.v6_result;
-    if (res) summaries.push(`目标主机: ${res.status === 'blocked' ? '被墙阻断' : res.status === 'normal' ? '通畅' : '未连通'}`);
+    if (res) {
+      summaries.push(
+        `目标主机: ${
+          res.status === 'blocked' ? '被墙阻断' : res.status === 'normal' ? '通畅' : '未连通'
+        }`
+      );
+    }
+  }
+  if (serverRes.udp_ports_skipped && serverRes.udp_ports_skipped.length > 0) {
+    summaries.push(`已跳过纯 UDP 端口 ${serverRes.udp_ports_skipped.join(', ')}`);
   }
   serverRes.summary = summaries.join('；') || '未检测到可用公网 IP 目标';
 

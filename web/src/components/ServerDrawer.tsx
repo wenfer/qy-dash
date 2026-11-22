@@ -1,6 +1,6 @@
 import { getProxyNodes, nodeProtocolLabel, nodeTransport } from '../utils/proxyNodes';
 import React, { useEffect, useMemo } from 'react';
-import { ServerWithStats } from '../types';
+import { ServerWithStats, AgentInstallInfo } from '../types';
 import {
   X,
   Globe,
@@ -29,11 +29,15 @@ import {
   Boxes,
   Share2,
   Bot,
+  Terminal,
+  Copy,
+  Check,
 } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch, getServerIPs } from '../utils/format';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
-import { cleanServerDisk, controlServerPower, getServerRouteTest, runFullGFWDetection, getServerIPStack, setServerIPStack, ServerIPStackStatus, requestJson, requestPostJson, requestDelete } from '../utils/api';
+import { cleanServerDisk, controlServerPower, getServerRouteTest, runFullGFWDetection, getServerIPStack, setServerIPStack, getAgentInstallInfo, ServerIPStackStatus, requestJson, requestPostJson, requestDelete } from '../utils/api';
+import { buildAgentInstallCommands } from '../utils/agentInstall';
 import { formatPrice, getRenewalInfo } from '../utils/billing';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
 import { usePluginDrawerActions } from '../plugins/registry';
@@ -151,11 +155,38 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   const [routeSummary, setRouteSummary] = React.useState<string | null>(null);
   const [checkingGFW, setCheckingGFW] = React.useState(false);
   const [gfwFeedback, setGfwFeedback] = React.useState<string | null>(null);
+  const [gfwProxyWarning, setGfwProxyWarning] = React.useState<string | null>(null);
   const [ipStack, setIPStack] = React.useState<ServerIPStackStatus | null>(null);
   const [ipStackLoading, setIPStackLoading] = React.useState(false);
   const [ipStackBusy, setIPStackBusy] = React.useState<'ipv4' | 'ipv6' | null>(null);
   const [ipStackFeedback, setIPStackFeedback] = React.useState<string | null>(null);
+  const [showReinstallCmd, setShowReinstallCmd] = React.useState(false);
+  const [reinstallTool, setReinstallTool] = React.useState<'curl' | 'wget' | 'docker'>('curl');
+  const [reinstallInfo, setReinstallInfo] = React.useState<AgentInstallInfo | null>(null);
+  const [reinstallLoading, setReinstallLoading] = React.useState(false);
+  const [reinstallError, setReinstallError] = React.useState<string | null>(null);
+  const [reinstallCopied, setReinstallCopied] = React.useState(false);
   const closeButtonRef = React.useRef<HTMLButtonElement | null>(null);
+
+  const handleToggleReinstallCmd = async () => {
+    if (!item) return;
+    if (showReinstallCmd) {
+      setShowReinstallCmd(false);
+      return;
+    }
+    setShowReinstallCmd(true);
+    setReinstallError(null);
+    if (reinstallInfo?.node_id === item.server.id) return;
+    setReinstallLoading(true);
+    try {
+      const info = await getAgentInstallInfo(item.server.id);
+      setReinstallInfo(info);
+    } catch (err: any) {
+      setReinstallError(err.message || '获取节点接入命令失败');
+    } finally {
+      setReinstallLoading(false);
+    }
+  };
 
   const handleToggleIPStack = async (family: 'ipv4' | 'ipv6') => {
     if (!item || ipStackBusy) return;
@@ -201,9 +232,16 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     }
 
     setCheckingGFW(true);
-    setGfwFeedback('正在进行双向探测 (海外连通性 + 本地直连握手)...');
+    setGfwProxyWarning(null);
+    setGfwFeedback('正在进行双向探测 (出口环境校验 + 海外连通性 + 本地直连握手)...');
     try {
       const res = await runFullGFWDetection(item);
+
+      if (res.proxy_warning) {
+        setGfwProxyWarning(res.proxy_warning);
+        setGfwFeedback(res.summary || '海外端口测活完成，已跳过代理环境下的国内直连校验');
+        return;
+      }
 
       const parts: string[] = [];
       if (hasV4 && res.v4_result) {
@@ -233,6 +271,12 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
           parts.push(label);
         }
       }
+      if (res.ports_checked && res.ports_checked.length > 0) {
+        parts.push(`已测 TCP 端口: ${res.ports_checked.join(', ')}`);
+      }
+      if (res.udp_ports_skipped && res.udp_ports_skipped.length > 0) {
+        parts.push(`已跳过纯 UDP 端口: ${res.udp_ports_skipped.join(', ')}`);
+      }
       setGfwFeedback(parts.join('；') || res.summary || '检测完成');
       onRefresh?.();
     } catch (err: any) {
@@ -249,6 +293,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
   useEffect(() => {
     if (isOpen && item?.server.id) {
+      setShowReinstallCmd(false);
+      setReinstallInfo(null);
+      setReinstallError(null);
+      setReinstallCopied(false);
       getServerRouteTest(item.server.id)
         .then((res: any) => {
           if (res && res.overall_summary) {
@@ -269,6 +317,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
       setPowerConfirmAction(null);
       setRouteSummary(null);
       setGfwFeedback(null);
+      setGfwProxyWarning(null);
       setIPStack(null);
       setIPStackFeedback(null);
       setIPStackBusy(null);
@@ -644,6 +693,12 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       )}
                     </button>
                   </div>
+                  {gfwProxyWarning && (
+                    <div className="text-xs px-2.5 py-2 rounded-sm border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 leading-relaxed">
+                      <span className="font-semibold text-amber-700 dark:text-amber-400 mr-1.5">代理环境提醒</span>
+                      {gfwProxyWarning}
+                    </div>
+                  )}
                   {gfwFeedback && (
                     <div className="text-xs px-2.5 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-medium">
                       {gfwFeedback}
@@ -1074,9 +1129,111 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               </div>
             )}
 
+            {/* Re-onboard / Reinstall Command Panel (Bound to current server.id) */}
+            {showReinstallCmd && (
+              <div className="p-3 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center space-x-2 min-w-0">
+                    <span className="font-semibold text-slate-900 dark:text-white shrink-0">重新接入当前节点</span>
+                    <code className="font-mono text-2xs text-slate-500 dark:text-slate-400 truncate select-all">{s.id}</code>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowReinstallCmd(false)}
+                    className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer shrink-0"
+                    aria-label="收起接入命令"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+                <p className="text-2xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  重装系统或迁移后执行此命令，将绑定原有节点编码恢复上线并保留账单与配置。
+                </p>
+                {reinstallLoading ? (
+                  <div className="py-2 text-2xs text-slate-500 flex items-center space-x-1.5">
+                    <Loader2 size={12} className="animate-spin text-sky-500" />
+                    <span>正在生成节点绑定命令...</span>
+                  </div>
+                ) : reinstallError ? (
+                  <div className="text-2xs text-rose-600 dark:text-rose-400">{reinstallError}</div>
+                ) : reinstallInfo ? (() => {
+                  const cmds = buildAgentInstallCommands({
+                    serverUrl: reinstallInfo.server_url || window.location.origin,
+                    secret: reinstallInfo.secret,
+                    nodeId: s.id,
+                  });
+                  const cmdText =
+                    reinstallTool === 'curl'
+                      ? cmds.curlCommand
+                      : reinstallTool === 'wget'
+                      ? cmds.wgetCommand
+                      : cmds.dockerCommand;
+                  return (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-sm p-0.5 text-2xs">
+                          {(['curl', 'wget', 'docker'] as const).map((tool) => (
+                            <button
+                              key={tool}
+                              type="button"
+                              onClick={() => setReinstallTool(tool)}
+                              className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer ${
+                                reinstallTool === tool
+                                  ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-400 font-semibold'
+                                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                              }`}
+                            >
+                              {tool === 'curl' ? 'curl' : tool === 'wget' ? 'wget' : 'Docker'}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(cmdText);
+                            setReinstallCopied(true);
+                            setTimeout(() => setReinstallCopied(false), 2000);
+                          }}
+                          className="text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 flex items-center space-x-1 text-2xs font-medium cursor-pointer"
+                        >
+                          {reinstallCopied ? (
+                            <>
+                              <Check size={12} className="text-emerald-500 dark:text-emerald-400" />
+                              <span className="text-emerald-600 dark:text-emerald-400">已复制</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy size={12} />
+                              <span>复制命令</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-sm p-2 font-mono text-2xs text-slate-700 dark:text-slate-300 break-all select-all leading-relaxed">
+                        {cmdText}
+                      </div>
+                    </div>
+                  );
+                })() : null}
+              </div>
+            )}
+
             {/* Row 1: 探针维护与系统电源操作 */}
             <div className="flex items-center justify-between gap-1.5 flex-wrap">
               <div className="flex items-center space-x-1.5 flex-wrap gap-y-1.5">
+                <button
+                  type="button"
+                  onClick={handleToggleReinstallCmd}
+                  className={`px-2.5 py-1.5 rounded-md text-xs font-medium border transition flex items-center space-x-1 cursor-pointer shadow-xs ${
+                    showReinstallCmd
+                      ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
+                      : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border-slate-200 dark:border-slate-700/80'
+                  }`}
+                  title="查看并复制绑定当前节点编码的重新接入命令"
+                >
+                  <Terminal size={12} className="text-sky-500 dark:text-sky-400" />
+                  <span>接入命令</span>
+                </button>
                 {onOpenLogs && (
                   <button
                     type="button"
@@ -1093,7 +1250,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     type="button"
                     onClick={() => onOpenTerminalShare(item)}
                     className="px-2.5 py-1.5 rounded-md bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-xs font-medium text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60 transition flex items-center space-x-1 cursor-pointer shadow-xs"
-                    title="生成临时免密终端分享链接 (可直接提供给 AI 排查问题)"
+                    title="生成临时终端分享链接 (可用于 AI 排查问题)"
                   >
                     <Share2 size={12} className="text-sky-500 dark:text-sky-400" />
                     <span>分享终端 (AI)</span>

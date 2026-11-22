@@ -91,3 +91,18 @@ func TestAgentRegistrationVsHeartbeatReporting(t *testing.T) {
 		t.Errorf("second report (heartbeat) MUST NOT send Stats.HostName, got %q", r2.Stats.HostName)
 	}
 }
+
+func TestNewClientUsesExplicitClientID(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	client, err := NewClient(Config{
+		ServerURL: "https://panel.example.com",
+		Secret:    "sec",
+		ClientID:  "92dcda0602a2ca29",
+	})
+	if err != nil {
+		t.Fatalf("NewClient failed: %v", err)
+	}
+	if client.clientID != "92dcda0602a2ca29" {
+		t.Fatalf("expected explicit clientID 92dcda0602a2ca29, got %q", client.clientID)
+	}
+}

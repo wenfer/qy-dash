@@ -15,6 +15,15 @@ import (
 	"qy-dash/internal/model"
 )
 
+// GFWPortResult holds per-port overseas and domestic reachability details.
+type GFWPortResult struct {
+	Port         int             `json:"port"`
+	OverseasOpen bool            `json:"overseas_open"`
+	ChinaOpen    *bool           `json:"china_open,omitempty"`
+	Status       model.GFWStatus `json:"status"`
+	LatencyMs    float64         `json:"latency_ms,omitempty"`
+}
+
 // GFWCheckTargetResult holds check details for a single IP address
 type GFWCheckTargetResult struct {
 	IP           string          `json:"ip"`
@@ -24,16 +33,20 @@ type GFWCheckTargetResult struct {
 	Status       model.GFWStatus `json:"status"`               // "normal", "blocked", "unknown"
 	LatencyMs    float64         `json:"latency_ms,omitempty"`
 	Diagnosis    string          `json:"diagnosis"`
+	PortResults  []GFWPortResult `json:"port_results,omitempty"`
 }
 
 // GFWCheckResponse is returned to caller / API
 type GFWCheckResponse struct {
-	ServerID     string                `json:"server_id"`
-	CheckedAt    time.Time             `json:"checked_at"`
-	PortsChecked []int                 `json:"ports_checked"`
-	V4Result     *GFWCheckTargetResult `json:"v4_result,omitempty"`
-	V6Result     *GFWCheckTargetResult `json:"v6_result,omitempty"`
-	Summary      string                `json:"summary"`
+	ServerID        string                `json:"server_id"`
+	CheckedAt       time.Time             `json:"checked_at"`
+	PortsChecked    []int                 `json:"ports_checked"`
+	UDPPortsSkipped []int                 `json:"udp_ports_skipped,omitempty"`
+	ClientIP        string                `json:"client_ip,omitempty"`
+	ClientCountry   string                `json:"client_country,omitempty"`
+	V4Result        *GFWCheckTargetResult `json:"v4_result,omitempty"`
+	V6Result        *GFWCheckTargetResult `json:"v6_result,omitempty"`
+	Summary         string                `json:"summary"`
 }
 
 // DomesticProbeResponse represents standard response from a domestic probe service
@@ -63,7 +76,32 @@ func NewGFWChecker(portChecker *PortChecker) *GFWChecker {
 	}
 }
 
-// CheckServer tests reachability of server's IPv4 and IPv6 ports from overseas and domestic vantage points
+// isUDPOnlyNode returns true for protocols/transports that only listen on UDP
+// and therefore cannot be meaningfully probed with a TCP handshake.
+func isUDPOnlyNode(n *model.XrayNode) bool {
+	if n == nil {
+		return false
+	}
+	if n.Protocol == model.ProtocolHysteria2 {
+		return true
+	}
+	proto := strings.ToLower(strings.TrimSpace(string(n.Protocol)))
+	if strings.Contains(proto, "hysteria") || strings.Contains(proto, "tuic") {
+		return true
+	}
+	transport := strings.ToLower(strings.TrimSpace(n.Transport))
+	return strings.HasPrefix(transport, "udp") || transport == "quic"
+}
+
+func formatPortList(ports []int) string {
+	parts := make([]string, len(ports))
+	for i, p := range ports {
+		parts[i] = strconv.Itoa(p)
+	}
+	return strings.Join(parts, ", ")
+}
+
+// CheckServer tests reachability of server's IPv4 and IPv6 TCP ports from overseas and domestic vantage points
 func (c *GFWChecker) CheckServer(
 	ctx context.Context,
 	srv *model.Server,
@@ -77,11 +115,22 @@ func (c *GFWChecker) CheckServer(
 		PortsChecked: []int{},
 	}
 
-	// 1. Determine ports to test
-	seenPorts := make(map[int]bool)
+	// 1. Determine TCP ports to test (filter out pure UDP protocols such as Hysteria2)
+	seenTCPPorts := make(map[int]bool)
+	seenUDPPorts := make(map[int]bool)
 	for _, n := range nodes {
-		if n.ListenPort > 0 && !seenPorts[n.ListenPort] {
-			seenPorts[n.ListenPort] = true
+		if n == nil || n.ListenPort <= 0 {
+			continue
+		}
+		if isUDPOnlyNode(n) {
+			if !seenUDPPorts[n.ListenPort] {
+				seenUDPPorts[n.ListenPort] = true
+				resp.UDPPortsSkipped = append(resp.UDPPortsSkipped, n.ListenPort)
+			}
+			continue
+		}
+		if !seenTCPPorts[n.ListenPort] {
+			seenTCPPorts[n.ListenPort] = true
 			resp.PortsChecked = append(resp.PortsChecked, n.ListenPort)
 		}
 	}
@@ -92,8 +141,6 @@ func (c *GFWChecker) CheckServer(
 		}
 		resp.PortsChecked = append(resp.PortsChecked, sshPort)
 	}
-
-	primaryPort := resp.PortsChecked[0]
 
 	v4 := srv.ResolvedIPv4()
 	v6 := srv.ResolvedIPv6()
@@ -132,7 +179,7 @@ func (c *GFWChecker) CheckServer(
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			resp.V4Result = c.checkTarget(ctx, v4, "v4", primaryPort, customProbeURL)
+			resp.V4Result = c.checkTarget(ctx, v4, "v4", resp.PortsChecked, customProbeURL)
 		}()
 	}
 
@@ -140,7 +187,7 @@ func (c *GFWChecker) CheckServer(
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			resp.V6Result = c.checkTarget(ctx, v6, "v6", primaryPort, customProbeURL)
+			resp.V6Result = c.checkTarget(ctx, v6, "v6", resp.PortsChecked, customProbeURL)
 		}()
 	}
 
@@ -163,47 +210,112 @@ func (c *GFWChecker) checkTarget(
 	ctx context.Context,
 	ip string,
 	ipVer string,
-	port int,
+	ports []int,
 	customProbeURL string,
 ) *GFWCheckTargetResult {
 	res := &GFWCheckTargetResult{
-		IP:        ip,
-		IPVersion: ipVer,
-		Status:    model.GFWStatusUnknown,
+		IP:          ip,
+		IPVersion:   ipVer,
+		Status:      model.GFWStatusUnknown,
+		PortResults: make([]GFWPortResult, len(ports)),
 	}
 
-	// Step 1: Overseas reachability check
-	overseasRes := c.PortChecker.CheckPort(ctx, ip, port, 3*time.Second)
-	res.OverseasOpen = overseasRes.Status == "open"
-	res.LatencyMs = overseasRes.LatencyMs
+	trimmedProbeURL := strings.TrimSpace(customProbeURL)
 
-	if !res.OverseasOpen {
-		res.Status = model.GFWStatusUnknown
-		res.Diagnosis = fmt.Sprintf("海外直连端口 %d 不可达 (%s)，服务可能未运行或安全组拦截", port, overseasRes.Status)
-		return res
-	}
-
-	// Step 2: Domestic reachability check
-	if strings.TrimSpace(customProbeURL) != "" {
-		probeRes, err := c.probeViaDomesticEndpoint(ctx, customProbeURL, ip, port)
-		if err == nil && probeRes != nil {
-			open := probeRes.Open || probeRes.Status == "open"
-			res.ChinaOpen = &open
-			if open {
-				res.Status = model.GFWStatusNormal
-				res.Diagnosis = fmt.Sprintf("海外与国内测试均通畅 (端口 %d 可达)", port)
-			} else {
-				res.Status = model.GFWStatusBlocked
-				res.Diagnosis = fmt.Sprintf("⚠️ 端口 %d 海外连接正常，但国内探测握手失败，疑似被 GFW 阻断", port)
+	var wg sync.WaitGroup
+	for idx, port := range ports {
+		wg.Add(1)
+		go func(i, p int) {
+			defer wg.Done()
+			pr := GFWPortResult{
+				Port:   p,
+				Status: model.GFWStatusUnknown,
 			}
-			return res
+
+			// Step 1: Overseas reachability check
+			overseasRes := c.PortChecker.CheckPort(ctx, ip, p, 3*time.Second)
+			pr.OverseasOpen = overseasRes.Status == "open"
+			pr.LatencyMs = overseasRes.LatencyMs
+
+			if !pr.OverseasOpen {
+				res.PortResults[i] = pr
+				return
+			}
+
+			// Step 2: Domestic reachability check (only when a domestic probe endpoint is configured)
+			if trimmedProbeURL != "" {
+				probeRes, err := c.probeViaDomesticEndpoint(ctx, trimmedProbeURL, ip, p)
+				if err == nil && probeRes != nil {
+					open := probeRes.Open || probeRes.Status == "open"
+					pr.ChinaOpen = &open
+					if open {
+						pr.Status = model.GFWStatusNormal
+					} else {
+						pr.Status = model.GFWStatusBlocked
+					}
+				}
+			}
+
+			res.PortResults[i] = pr
+		}(idx, port)
+	}
+	wg.Wait()
+
+	var (
+		openPorts    []int
+		blockedPorts []int
+		normalPorts  []int
+		bestLatency  float64
+	)
+
+	for _, pr := range res.PortResults {
+		if pr.OverseasOpen {
+			openPorts = append(openPorts, pr.Port)
+			if bestLatency == 0 || (pr.LatencyMs > 0 && pr.LatencyMs < bestLatency) {
+				bestLatency = pr.LatencyMs
+			}
+		}
+		switch pr.Status {
+		case model.GFWStatusBlocked:
+			blockedPorts = append(blockedPorts, pr.Port)
+		case model.GFWStatusNormal:
+			normalPorts = append(normalPorts, pr.Port)
 		}
 	}
 
-	// Step 3: Default behavior when no domestic probe endpoint is configured
-	// We report overseas status is open, and flag status as normal or unknown
-	res.Status = model.GFWStatusNormal
-	res.Diagnosis = fmt.Sprintf("海外端口 %d 通畅；未配置国内探测节点，可通过控制台直连校验", port)
+	res.OverseasOpen = len(openPorts) > 0
+	res.LatencyMs = bestLatency
+
+	if !res.OverseasOpen {
+		res.Status = model.GFWStatusUnknown
+		res.Diagnosis = fmt.Sprintf("海外直连端口 %s 均不可达，服务可能未运行或安全组拦截", formatPortList(ports))
+		return res
+	}
+
+	if len(blockedPorts) > 0 {
+		chinaOpen := false
+		res.ChinaOpen = &chinaOpen
+		res.Status = model.GFWStatusBlocked
+		res.Diagnosis = fmt.Sprintf("⚠️ 端口 %s 海外连接正常，但国内探测握手失败，疑似被 GFW 阻断", formatPortList(blockedPorts))
+		return res
+	}
+
+	if len(normalPorts) > 0 {
+		chinaOpen := true
+		res.ChinaOpen = &chinaOpen
+		res.Status = model.GFWStatusNormal
+		res.Diagnosis = fmt.Sprintf("海外与国内探测均通畅 (端口 %s 可达)", formatPortList(normalPorts))
+		return res
+	}
+
+	// Step 3: Overseas is open, but no domestic verification result is available.
+	// Never falsely mark as "normal" without domestic reachability evidence.
+	res.Status = model.GFWStatusUnknown
+	if trimmedProbeURL != "" {
+		res.Diagnosis = fmt.Sprintf("海外端口 %s 通畅，但国内探测接口调用失败，无法确认 GFW 状态", formatPortList(openPorts))
+	} else {
+		res.Diagnosis = fmt.Sprintf("海外端口 %s 通畅；未配置国内探测节点，需由国内直连客户端进一步校验", formatPortList(openPorts))
+	}
 	return res
 }
 

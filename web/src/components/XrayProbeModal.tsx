@@ -13,8 +13,8 @@ import {
   ShieldCheck,
   Loader2,
 } from 'lucide-react';
-import { ServerWithStats, XrayProbeResult, BrowserProbeResult } from '../types';
-import { probeXrayNode, probeBrowserToNode } from '../utils/api';
+import { ServerWithStats, XrayProbeResult, BrowserProbeResult, BrowserExitInfo } from '../types';
+import { probeXrayNode, probeBrowserToNode, detectBrowserExitNetwork } from '../utils/api';
 import { getAvailableTargets, HostTarget } from './PortCheckModal';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
@@ -35,6 +35,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
 
   const [browserProbeLoading, setBrowserProbeLoading] = useState(false);
   const [browserProbeResult, setBrowserProbeResult] = useState<BrowserProbeResult | null>(null);
+  const [browserExit, setBrowserExit] = useState<BrowserExitInfo | null>(null);
 
   const [targets, setTargets] = useState<HostTarget[]>([]);
   const [selectedTargetHost, setSelectedTargetHost] = useState<string>('');
@@ -54,6 +55,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
       setServerProbeResult(null);
       setServerProbeError(null);
       setBrowserProbeResult(null);
+      setBrowserExit(null);
     }
   }, [isOpen, serverItem]);
 
@@ -81,7 +83,11 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
       const port = serverItem.node.listen_port;
       setBrowserProbeLoading(true);
       try {
-        const res = await probeBrowserToNode(host, port, 3500);
+        const [exitInfo, res] = await Promise.all([
+          detectBrowserExitNetwork(2500),
+          probeBrowserToNode(host, port, 3500),
+        ]);
+        setBrowserExit(exitInfo);
         setBrowserProbeResult(res);
       } catch (err: any) {
         setBrowserProbeResult({
@@ -413,6 +419,14 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                 <p className="text-xs text-slate-600 dark:text-slate-400 mb-3 leading-relaxed">
                   从当前浏览器连接节点端口，确认本地网络是否可以直达。
                 </p>
+
+                {browserExit && !browserExit.is_china && (
+                  <div className="mb-3 px-2.5 py-2 rounded-sm border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                    <span className="font-semibold text-amber-700 dark:text-amber-400 mr-1.5">代理环境提醒</span>
+                    检测到当前浏览器海外出口为 {browserExit.country ? `${browserExit.country} (${browserExit.country_code})` : browserExit.country_code}
+                    {browserExit.ip ? ` · ${browserExit.ip}` : ''}（代理或海外网络），直连探测可能绕过 GFW，结果仅供参考。
+                  </div>
+                )}
 
                 {/* Metrics */}
                 <div className="grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800 mb-3">

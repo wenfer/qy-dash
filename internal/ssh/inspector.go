@@ -54,14 +54,28 @@ func (ins *Inspector) Inspect() (*SystemInfo, error) {
 	}
 
 	// 2. Detect OS Distribution
-	osOut, _, _ := ins.client.Run("cat /etc/os-release")
-	if strings.Contains(strings.ToLower(osOut), "ubuntu") {
+	osOut, _, _ := ins.client.Run("cat /etc/os-release 2>/dev/null || cat /etc/redhat-release 2>/dev/null || true")
+	osLower := strings.ToLower(osOut)
+	if strings.Contains(osLower, "ubuntu") {
 		info.OS = "ubuntu"
-	} else if strings.Contains(strings.ToLower(osOut), "debian") {
+	} else if strings.Contains(osLower, "debian") {
 		info.OS = "debian"
-	} else if strings.Contains(strings.ToLower(osOut), "centos") || strings.Contains(strings.ToLower(osOut), "rocky") || strings.Contains(strings.ToLower(osOut), "almalinux") {
+	} else if strings.Contains(osLower, "centos") ||
+		strings.Contains(osLower, "red hat") ||
+		strings.Contains(osLower, "rhel") ||
+		strings.Contains(osLower, "oracle") ||
+		strings.Contains(osLower, `id="ol"`) ||
+		strings.Contains(osLower, "rocky") ||
+		strings.Contains(osLower, "almalinux") ||
+		strings.Contains(osLower, "fedora") ||
+		strings.Contains(osLower, "amzn") ||
+		strings.Contains(osLower, "amazon linux") {
 		info.OS = "rhel"
-	} else if strings.Contains(strings.ToLower(osOut), "alpine") {
+	} else if strings.Contains(osLower, "suse") || strings.Contains(osLower, "sles") {
+		info.OS = "suse"
+	} else if strings.Contains(osLower, "arch") {
+		info.OS = "arch"
+	} else if strings.Contains(osLower, "alpine") {
 		info.OS = "alpine"
 	} else {
 		info.OS = "linux"

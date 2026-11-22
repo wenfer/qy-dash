@@ -181,13 +181,24 @@ cd /tmp/xray_install
 
 echo "准备检查并补齐安装工具 (curl, unzip, wget)..."
 if ! command -v curl >/dev/null 2>&1 || ! command -v unzip >/dev/null 2>&1; then
+    PKGS="ca-certificates"
+    if ! command -v curl >/dev/null 2>&1; then PKGS="$PKGS curl wget"; fi
+    if ! command -v unzip >/dev/null 2>&1; then PKGS="$PKGS unzip"; fi
     if command -v apt-get >/dev/null 2>&1; then
         apt-get update -qq >/dev/null 2>&1 || true
-        apt-get install -y -qq curl unzip wget ca-certificates >/dev/null 2>&1 || true
+        apt-get install -y -qq $PKGS >/dev/null 2>&1 || true
+    elif command -v dnf >/dev/null 2>&1; then
+        dnf install -y -q --setopt=timeout=10 $PKGS >/dev/null 2>&1 || true
+    elif command -v microdnf >/dev/null 2>&1; then
+        microdnf install -y $PKGS >/dev/null 2>&1 || true
     elif command -v yum >/dev/null 2>&1; then
-        yum install -y -q curl unzip wget ca-certificates >/dev/null 2>&1 || true
+        yum install -y -q --setopt=timeout=10 --setopt=retries=1 $PKGS >/dev/null 2>&1 || true
     elif command -v apk >/dev/null 2>&1; then
-        apk add --no-cache curl unzip wget ca-certificates >/dev/null 2>&1 || true
+        apk add --no-cache $PKGS >/dev/null 2>&1 || true
+    elif command -v zypper >/dev/null 2>&1; then
+        zypper --non-interactive install --no-recommends $PKGS >/dev/null 2>&1 || true
+    elif command -v pacman >/dev/null 2>&1; then
+        pacman -Sy --noconfirm --needed $PKGS >/dev/null 2>&1 || true
     fi
 fi
 
@@ -238,6 +249,9 @@ fi
 mkdir -p /usr/local/bin /usr/local/etc/xray /usr/local/share/xray
 cp -f xray /usr/local/bin/xray
 chmod 755 /usr/local/bin/xray
+if command -v restorecon >/dev/null 2>&1; then
+    restorecon -F /usr/local/bin/xray >/dev/null 2>&1 || true
+fi
 if [ -f geoip.dat ]; then
     cp -f geoip.dat /usr/local/share/xray/ 2>/dev/null || true
     cp -f geoip.dat /usr/local/bin/ 2>/dev/null || true
@@ -320,6 +334,9 @@ LimitNOFILE=1000000
 WantedBy=multi-user.target
 EOF
 
+    if command -v restorecon >/dev/null 2>&1; then
+        restorecon -F /etc/systemd/system/xray.service >/dev/null 2>&1 || true
+    fi
     systemctl daemon-reload
     systemctl enable xray >/dev/null 2>&1 || true
     systemctl restart xray
