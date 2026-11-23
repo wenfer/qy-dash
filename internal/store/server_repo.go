@@ -30,7 +30,7 @@ const serverSelectColumns = `id, name, host, ssh_port, auth_type, ssh_user,
 	country_code, country_name, geo_resolved_at, geo_resolved_ip,
 	provider, provider_url, billing_price, billing_currency, billing_cycle, billing_start_at, expires_at,
 	gfw_status_v4, gfw_status_v6, gfw_checked_at,
-	status, ping_latency_ms, created_at, updated_at`
+	status, ping_latency_ms, sort_order, created_at, updated_at`
 
 // scanServer 扫描一行服务器记录。
 // 入参必须与 serverSelectColumns 的列顺序严格一致。
@@ -52,7 +52,7 @@ func scanServer(rows interface{ Scan(...any) error }) (*model.Server, error) {
 		&countryCode, &countryName, &geoResolvedAt, &geoResolvedIP,
 		&provider, &providerURL, &billingPrice, &billingCurrency, &billingCycle, &billingStartAt, &expiresAt,
 		&gfwStatusV4, &gfwStatusV6, &gfwCheckedAt,
-		&status, &s.PingLatencyMs, &s.CreatedAt, &s.UpdatedAt,
+		&status, &s.PingLatencyMs, &s.SortOrder, &s.CreatedAt, &s.UpdatedAt,
 	); err != nil {
 		return nil, err
 	}
@@ -146,6 +146,16 @@ func (r *ServerRepository) Create(s *model.Server) error {
 		s.GFWStatusV6 = model.GFWStatusUnknown
 	}
 
+	if s.SortOrder <= 0 {
+		var maxOrder sql.NullInt64
+		_ = r.db.QueryRow("SELECT MAX(sort_order) FROM servers").Scan(&maxOrder)
+		if maxOrder.Valid {
+			s.SortOrder = int(maxOrder.Int64) + 1
+		} else {
+			s.SortOrder = 0
+		}
+	}
+
 	query := `
 	INSERT INTO servers (
 		id, name, host, ssh_port, auth_type, ssh_user,
@@ -154,8 +164,8 @@ func (r *ServerRepository) Create(s *model.Server) error {
 		country_code, country_name, geo_resolved_at, geo_resolved_ip,
 		provider, provider_url, billing_price, billing_currency, billing_cycle, billing_start_at, expires_at,
 		gfw_status_v4, gfw_status_v6, gfw_checked_at,
-		status, ping_latency_ms, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		status, ping_latency_ms, sort_order, created_at, updated_at
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err := r.db.Exec(query,
 		s.ID, s.Name, s.Host, s.SSHPort, string(s.AuthType), s.SSHUser,
@@ -164,7 +174,7 @@ func (r *ServerRepository) Create(s *model.Server) error {
 		nullStr(s.CountryCode), nullStr(s.CountryName), nullTime(s.GeoResolvedAt), nullStr(s.GeoResolvedIP),
 		s.Provider, s.ProviderURL, s.BillingPrice, s.BillingCurrency, s.BillingCycle, nullTime(s.BillingStartAt), nullTime(s.ExpiresAt),
 		string(s.GFWStatusV4), string(s.GFWStatusV6), nullTime(s.GFWCheckedAt),
-		string(s.Status), s.PingLatencyMs, s.CreatedAt, s.UpdatedAt,
+		string(s.Status), s.PingLatencyMs, s.SortOrder, s.CreatedAt, s.UpdatedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("插入服务器记录失败: %w", err)
@@ -185,7 +195,7 @@ func (r *ServerRepository) GetByID(id string) (*model.Server, error) {
 }
 
 func (r *ServerRepository) List() ([]*model.Server, error) {
-	query := `SELECT ` + serverSelectColumns + ` FROM servers ORDER BY created_at ASC, rowid ASC`
+	query := `SELECT ` + serverSelectColumns + ` FROM servers ORDER BY sort_order ASC, created_at ASC, rowid ASC`
 	rows, err := r.db.Query(query)
 	if err != nil {
 		return nil, fmt.Errorf("查询服务器列表失败: %w", err)
@@ -221,7 +231,7 @@ func (r *ServerRepository) Update(s *model.Server) error {
 		detected_ipv4 = ?, detected_ipv6 = ?,
 		provider = ?, provider_url = ?, billing_price = ?, billing_currency = ?, billing_cycle = ?,
 		billing_start_at = ?, expires_at = ?,
-		status = ?, ping_latency_ms = ?, updated_at = ?
+		status = ?, ping_latency_ms = ?, sort_order = ?, updated_at = ?
 	WHERE id = ?
 	`
 	_, err := r.db.Exec(query,
@@ -230,7 +240,7 @@ func (r *ServerRepository) Update(s *model.Server) error {
 		s.DetectedIPv4, s.DetectedIPv6,
 		s.Provider, s.ProviderURL, s.BillingPrice, s.BillingCurrency, s.BillingCycle,
 		nullTime(s.BillingStartAt), nullTime(s.ExpiresAt),
-		string(s.Status), s.PingLatencyMs, s.UpdatedAt,
+		string(s.Status), s.PingLatencyMs, s.SortOrder, s.UpdatedAt,
 		s.ID,
 	)
 	if err != nil {
@@ -240,6 +250,32 @@ func (r *ServerRepository) Update(s *model.Server) error {
 	// 若服务器改名，同步刷新该机器上所有节点（支持多协议）的 ShareLink
 	_ = r.syncNodeShareLinks(s.ID, "", s.Name)
 	return nil
+}
+
+// UpdateSortOrders 批量更新服务器的手动排序权重。
+// 按照传入的 serverIDs 切片顺序依次赋予递增的 sort_order (0, 1, 2, ...)。
+func (r *ServerRepository) UpdateSortOrders(serverIDs []string) error {
+	if len(serverIDs) == 0 {
+		return nil
+	}
+	tx, err := r.db.Begin()
+	if err != nil {
+		return fmt.Errorf("开启排序事务失败: %w", err)
+	}
+	defer tx.Rollback()
+
+	stmt, err := tx.Prepare("UPDATE servers SET sort_order = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+	if err != nil {
+		return fmt.Errorf("预编译排序语句失败: %w", err)
+	}
+	defer stmt.Close()
+
+	for i, id := range serverIDs {
+		if _, err := stmt.Exec(i, id); err != nil {
+			return fmt.Errorf("更新服务器 %s 排序失败: %w", id, err)
+		}
+	}
+	return tx.Commit()
 }
 
 // UpdateGeo 单独更新地理归属字段。

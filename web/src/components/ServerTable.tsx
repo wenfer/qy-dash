@@ -24,6 +24,7 @@ import {
   AlertTriangle,
   ExternalLink,
   Edit2,
+  GripVertical,
 } from 'lucide-react';
 import { formatPrice, getRenewalInfo } from '../utils/billing';
 
@@ -33,6 +34,13 @@ interface ServerTableProps {
   onOpenDrawer: (item: ServerWithStats) => void;
   onEdit?: (item: ServerWithStats) => void;
   onSelectCountry?: (countryCode: string) => void;
+  draggingId?: string | null;
+  dragOverId?: string | null;
+  onDragStart?: (id: string, e: React.DragEvent) => void;
+  onDragOver?: (id: string, e: React.DragEvent) => void;
+  onDragLeave?: (id: string) => void;
+  onDrop?: (id: string, e: React.DragEvent) => void;
+  onDragEnd?: () => void;
 }
 
 export const ServerTable: React.FC<ServerTableProps> = ({
@@ -41,8 +49,16 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   onOpenDrawer,
   onEdit,
   onSelectCountry,
+  draggingId,
+  dragOverId,
+  onDragStart,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onDragEnd,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [activeDraggableId, setActiveDraggableId] = useState<string | null>(null);
 
   const handleCopy = (id: string, text: string) => {
     navigator.clipboard.writeText(text);
@@ -56,6 +72,9 @@ export const ServerTable: React.FC<ServerTableProps> = ({
         <table className="w-full text-left text-xs min-w-[1150px]">
           <thead className="bg-slate-100/90 dark:bg-slate-950/90 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-medium">
             <tr>
+              <th className="py-2.5 px-2 w-7 text-center text-slate-400 font-normal select-none">
+                <GripVertical size={13} className="mx-auto opacity-40" />
+              </th>
               <th className="py-2.5 px-3 whitespace-nowrap min-w-[200px] w-[220px]">节点</th>
               <th className="py-2.5 px-3 whitespace-nowrap min-w-[140px] w-[150px]">商家 / 续费到期</th>
               <th className="py-2.5 px-3 whitespace-nowrap min-w-[210px] w-[230px]">主机地址</th>
@@ -88,12 +107,45 @@ export const ServerTable: React.FC<ServerTableProps> = ({
               return (
                 <tr
                   key={s.id}
+                  draggable={activeDraggableId === s.id}
+                  onDragStart={(e) => onDragStart?.(s.id, e)}
+                  onDragEnd={() => {
+                    setActiveDraggableId(null);
+                    onDragEnd?.();
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    onDragOver?.(s.id, e);
+                  }}
+                  onDragLeave={() => onDragLeave?.(s.id)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setActiveDraggableId(null);
+                    onDrop?.(s.id, e);
+                  }}
                   className={`transition-colors ${
-                    isOnline
+                    draggingId === s.id
+                      ? 'opacity-40 bg-slate-100 dark:bg-slate-800'
+                      : dragOverId === s.id
+                      ? 'bg-sky-50 dark:bg-sky-950/40 ring-1 ring-inset ring-sky-500'
+                      : isOnline
                       ? 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
                       : 'bg-rose-50/50 dark:bg-rose-950/20 hover:bg-rose-50/80 dark:hover:bg-rose-950/30 text-slate-600 dark:text-slate-400'
                   }`}
                 >
+                  <td className="py-2 px-1 text-center select-none w-7">
+                    <div
+                      data-drag-handle
+                      title="按住拖拽以调整节点排序"
+                      onMouseDown={() => setActiveDraggableId(s.id)}
+                      onMouseUp={() => setActiveDraggableId(null)}
+                      onTouchStart={() => setActiveDraggableId(s.id)}
+                      onTouchEnd={() => setActiveDraggableId(null)}
+                      className="inline-flex items-center justify-center p-1 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 cursor-grab active:cursor-grabbing rounded transition-colors touch-none"
+                    >
+                      <GripVertical size={13} />
+                    </div>
+                  </td>
                   <td className={`py-2 px-3 font-semibold whitespace-nowrap ${isOnline ? 'text-slate-900 dark:text-white' : 'text-slate-700 dark:text-slate-200'}`}>
                     <div className="flex items-center gap-1.5 min-w-0 whitespace-nowrap">
                       <span

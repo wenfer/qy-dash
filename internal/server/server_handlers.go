@@ -57,6 +57,34 @@ func (s *Server) handleServers(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// POST /api/v1/servers/reorder
+func (s *Server) handleServersReorder(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost && r.Method != http.MethodPut {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	var req struct {
+		ServerIDs []string `json:"server_ids"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	if len(req.ServerIDs) == 0 {
+		s.writeError(w, http.StatusBadRequest, "server_ids cannot be empty")
+		return
+	}
+
+	if err := s.serverRepo.UpdateSortOrders(req.ServerIDs); err != nil {
+		s.writeError(w, http.StatusInternalServerError, fmt.Sprintf("Failed to update sort orders: %v", err))
+		return
+	}
+
+	s.writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
 // /api/v1/servers/:id and /api/v1/servers/:id/deploy
 func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/servers/")
@@ -64,6 +92,10 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 	serverID := parts[0]
 	if serverID == "" {
 		s.writeError(w, http.StatusBadRequest, "Missing server ID")
+		return
+	}
+	if serverID == "reorder" {
+		s.handleServersReorder(w, r)
 		return
 	}
 
@@ -674,6 +706,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		Hysteria2Port   int             `json:"hysteria2_port"`
 		EnableReality   *bool           `json:"enable_reality"`
 		EnableHysteria2 *bool           `json:"enable_hysteria2"`
+		EnableBBR       *bool           `json:"enable_bbr"`
 		DestSNI         string          `json:"dest_sni"`
 		Subdomain       *string         `json:"subdomain"`
 		AutoBindCF      bool            `json:"auto_bind_cf"`
@@ -797,6 +830,10 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 
 	var nodes []*model.XrayNode
 	var links []string
+	enableBBR := true
+	if req.EnableBBR != nil {
+		enableBBR = *req.EnableBBR
+	}
 	if req.Core == model.ProxyCoreSingBox {
 		reality, hysteria := true, true
 		if req.EnableReality != nil {
@@ -807,7 +844,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		}
 		extraReality, extraHy := s.getActiveSingBoxUsersForServer(srv.ID)
 		result, deployErr := s.singboxDeployer.Deploy(ctx, singbox.DeployOptions{
-			Server: srv, RealityEnabled: reality, HysteriaEnabled: hysteria,
+			Server: srv, RealityEnabled: reality, HysteriaEnabled: hysteria, EnableBBR: enableBBR,
 			RealityPort: req.RealityPort, HysteriaPort: req.Hysteria2Port,
 			DestSNI: req.DestSNI, Subdomain: domain,
 			CryptoService: s.crypto, Runner: remoteRunner, LogFunc: logFunc, BeforeInstall: beforeInstall,
@@ -826,6 +863,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 			Port:          req.Port,
 			Subdomain:     domain,
 			DestSNI:       req.DestSNI,
+			EnableBBR:     enableBBR,
 			CryptoService: s.crypto,
 			AgentRunner:   agentRunner,
 			BeforeInstall: beforeInstall,

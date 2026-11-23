@@ -16,17 +16,39 @@ env:
   GHCR_REGISTRY: ghcr.io
 
 jobs:
-  build-and-deploy:
-    name: Fast Build, Package & Auto Deploy
-    # Pinned instead of ubuntu-latest: ubuntu-latest is migrating to Ubuntu 26,
-    # which would silently change the CI build environment.
-    runs-on: ubuntu-24.04
+  # ---------------------------------------------------------------------------
+  # 1. Native Build Job (Matrix: amd64 on x86 runner, arm64 on ARM runner)
+  # ---------------------------------------------------------------------------
+  build:
+    name: Native Build (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
       packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+
     steps:
       - name: Checkout Code
         uses: actions/checkout@v6
+
+      - name: Configure Image Name and Output
+        run: |
+          REG_IMG=$(echo "${{ env.GHCR_REGISTRY }}/${{ github.repository_owner }}/qy-dash" | tr '[:upper:]' '[:lower:]')
+          echo "REGISTRY_IMAGE=${REG_IMG}" >> $GITHUB_ENV
+          if [[ "${{ github.event_name }}" != "workflow_dispatch" || "${{ inputs.push }}" == "true" ]]; then
+            echo "BUILD_OUTPUT=type=image,name=${REG_IMG},push-by-digest=true,name-canonical=true,push=true" >> $GITHUB_ENV
+          else
+            echo "BUILD_OUTPUT=type=image,push=false" >> $GITHUB_ENV
+          fi
 
       - name: Setup Go
         uses: actions/setup-go@v6
@@ -49,21 +71,21 @@ jobs:
           npm ci || npm install
           npm run build
 
-      # 2. Run Go Unit Tests
+      # 2. Run Go Unit Tests (Native on runner architecture)
       - name: Run Go Unit Tests
         run: |
           CGO_ENABLED=0 go test -v ./...
 
-      # 3. High-Speed Native Compilation (Directly on Runner with warm Go cache)
+      # 3. High-Speed Native Compilation (Directly on native runner with warm Go cache)
       - name: Fast Compile Linux Binaries
         run: |
-          mkdir -p bin/dist/amd64 bin/dist/agents
+          mkdir -p bin/dist/${{ matrix.arch }} bin/dist/agents
           REL_VER="${GITHUB_REF_NAME#v}"
           if [[ -z "$REL_VER" || "$REL_VER" == "main" || "$REL_VER" == "master" ]]; then
             REL_VER=$(node -p "require('./web/package.json').version" 2>/dev/null || grep '"version"' web/package.json | head -1 | awk -F '"' '{print $4}')
           fi
-          echo "⚡ 正在并行编译 Linux 二进制 (amd64)，版本号: v${REL_VER}..."
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/amd64/qy-dash-core ./cmd/qy-core && cp -f bin/dist/amd64/qy-dash-core bin/dist/amd64/qy-core &
+          echo "⚡ 正在原生架构编译 Linux 二进制 (${{ matrix.arch }})，版本号: v${REL_VER}..."
+          CGO_ENABLED=0 GOOS=linux GOARCH=${{ matrix.arch }} go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/${{ matrix.arch }}/qy-dash-core ./cmd/qy-core && cp -f bin/dist/${{ matrix.arch }}/qy-dash-core bin/dist/${{ matrix.arch }}/qy-core &
           P1=$!
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/agents/qy-dash-agent-linux-amd64 ./cmd/qy-agent && cp -f bin/dist/agents/qy-dash-agent-linux-amd64 bin/dist/agents/qy-agent-linux-amd64 &
           P2=$!
@@ -71,13 +93,91 @@ jobs:
           P3=$!
           wait $P1 && wait $P2 && wait $P3
           echo "✔ 编译完成，二进制产物尺寸:"
-          ls -lh bin/dist/amd64/ bin/dist/agents/
+          ls -lh bin/dist/${{ matrix.arch }}/ bin/dist/agents/
 
-      # 4. Setup Docker Build Environment (Native amd64, no slow QEMU emulation)
+      # 4. Setup Docker Build Environment (Native runner, zero QEMU emulation overhead)
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
       # 5. Login to GitHub Container Registry
+      - name: Log in to GitHub Container Registry
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.push }}
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.GHCR_REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 6. Extract Docker metadata (for labels)
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.REGISTRY_IMAGE }}
+          labels: |
+            org.opencontainers.image.title=QY-DASH
+            org.opencontainers.image.description=Linux 节点监控 · 代理核心托管 · 声明式订阅分流转换系统
+            org.opencontainers.image.source=https://github.com/wenfer/qy-plugins
+            org.opencontainers.image.url=https://github.com/wenfer/qy-plugins
+            org.opencontainers.image.documentation=https://github.com/wenfer/qy-plugins/blob/main/docs/USER_GUIDE.md
+
+      # 7. Native Docker Packaging & Push by Digest (Pure native runner, no QEMU)
+      - name: Build and Push by Digest
+        id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: ${{ matrix.platform }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: ${{ env.BUILD_OUTPUT }}
+
+      # 8. Export and Upload Digest Artifact
+      - name: Export digest
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.push }}
+        run: |
+          mkdir -p /tmp/digests
+          digest="${{ steps.build.outputs.digest }}"
+          touch "/tmp/digests/${digest#sha256:}"
+
+      - name: Upload digest
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.push }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.arch }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # ---------------------------------------------------------------------------
+  # 2. Merge Manifests & Deploy Job (Combine amd64 + arm64 manifests)
+  # ---------------------------------------------------------------------------
+  merge-and-deploy:
+    name: Merge Multi-Arch Manifests & Auto Deploy
+    needs: build
+    runs-on: ubuntu-24.04
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.push }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+
+      - name: Configure Image Name
+        run: |
+          echo "REGISTRY_IMAGE=$(echo "${{ env.GHCR_REGISTRY }}/${{ github.repository_owner }}/qy-dash" | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
+
+      - name: Download digests
+        uses: actions/download-artifact@v4
+        with:
+          path: /tmp/digests
+          pattern: digests-*
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
         with:
@@ -85,12 +185,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # 6. Extract Docker metadata
       - name: Extract Docker metadata
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ${{ env.GHCR_REGISTRY }}/${{ github.repository_owner }}/qy-dash
+          images: ${{ env.REGISTRY_IMAGE }}
           tags: |
             type=ref,event=tag
             type=raw,value=latest
@@ -103,21 +202,30 @@ jobs:
             org.opencontainers.image.url=https://github.com/wenfer/qy-plugins
             org.opencontainers.image.documentation=https://github.com/wenfer/qy-plugins/blob/main/docs/USER_GUIDE.md
 
-      # 7. Lightning-fast Docker Packaging & Push (~10s, pure native amd64)
-      - name: Build and Push Docker Image
-        id: build-and-push
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: ./Dockerfile
-          platforms: linux/amd64
-          push: ${{ github.event_name != 'workflow_dispatch' || inputs.push }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+      - name: Create Multi-Arch Manifest List and Push
+        working-directory: /tmp/digests
+        run: |
+          echo "📥 已下载架构镜像摘要列表:"
+          ls -lh
+          TAGS=$(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+          echo "🏷️ 生成的目标镜像标签: $TAGS"
+          DIGESTS=""
+          for f in *; do
+            if [[ -f "$f" ]]; then
+              DIGESTS="${DIGESTS} ${{ env.REGISTRY_IMAGE }}@sha256:$f"
+            fi
+          done
+          echo "📦 关联的多架构摘要:${DIGESTS}"
+          set -x
+          docker buildx imagetools create $TAGS $DIGESTS
 
-      # 8. Auto Deploy to VPS via SSH
+      - name: Inspect Multi-Arch Manifest
+        run: |
+          echo "🔍 检查 multi-arch manifest 清单:"
+          docker buildx imagetools inspect ${{ env.REGISTRY_IMAGE }}:latest
+
+      # Auto Deploy to VPS via SSH
       - name: Auto Deploy to VPS
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.push }}
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.DEPLOY_HOST }}
@@ -137,14 +245,14 @@ jobs:
             docker image prune -f
             echo "✅ 自动部署更新完成！"
 
-      # 9. Output Summary
+      # Output Summary
       - name: Generate Deployment Summary
         run: |
-          echo "### 🚀 Docker 镜像极速构建并自动部署成功！" >> $GITHUB_STEP_SUMMARY
+          echo "### 🚀 Docker 镜像极速构建（原生 amd64 + arm64 双架构）并自动部署成功！" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**支持平台架构**: \`linux/amd64\` (纯 Linux 服务器专用)" >> $GITHUB_STEP_SUMMARY
+          echo "**支持平台架构**: \`linux/amd64\`, \`linux/arm64\` (纯原生架构编译与打包，无 QEMU 模拟性能损耗)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "#### 生成的镜像标签:" >> $GITHUB_STEP_SUMMARY
+          echo "#### 生成的镜像标签与清单:" >> $GITHUB_STEP_SUMMARY
           echo '```text' >> $GITHUB_STEP_SUMMARY
           echo "${{ steps.meta.outputs.tags }}" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY

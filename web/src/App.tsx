@@ -9,7 +9,7 @@ import { DashboardModals } from './components/DashboardModals';
 import { useDashboardModals } from './hooks/useDashboardModals';
 import { SharedTerminalPage } from './components/SharedTerminalPage';
 import { isServerOnline } from './utils/format';
-import { apiFetch, getWsUrl, checkAuth, logout } from './utils/api';
+import { apiFetch, getWsUrl, checkAuth, logout, reorderServers } from './utils/api';
 import { Theme, getStoredTheme, applyThemeToDocument } from './utils/theme';
 import { usePluginTabs } from './plugins/registry';
 import { PluginErrorBoundary } from './plugins/PluginErrorBoundary';
@@ -27,7 +27,13 @@ import {
 import { getRenewalInfo } from './utils/billing';
 import { flagOf } from './utils/geo';
 
-export type ServerSortOption = 'created_asc' | 'created_desc' | 'name_asc' | 'latency_asc' | 'traffic_desc';
+export type ServerSortOption =
+  | 'manual'
+  | 'created_asc'
+  | 'created_desc'
+  | 'name_asc'
+  | 'latency_asc'
+  | 'traffic_desc';
 
 interface CountryOption {
   code: string;
@@ -68,7 +74,25 @@ const DashboardMain: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'online' | 'offline' | 'xray' | 'expiring'>('all');
   const [countryFilter, setCountryFilter] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<ServerSortOption>('created_asc');
+  const [sortBy, setSortBy] = useState<ServerSortOption>(() => {
+    try {
+      const saved = localStorage.getItem('qy-dash:server-sort-by') as ServerSortOption;
+      if (
+        saved &&
+        ['manual', 'created_asc', 'created_desc', 'name_asc', 'latency_asc', 'traffic_desc'].includes(saved)
+      ) {
+        return saved;
+      }
+    } catch (_) {}
+    return 'manual';
+  });
+
+  const handleSortChange = (newSort: ServerSortOption) => {
+    setSortBy(newSort);
+    try {
+      localStorage.setItem('qy-dash:server-sort-by', newSort);
+    } catch (_) {}
+  };
 
   // Modal & Drawer State Management Hook
   const modals = useDashboardModals();
@@ -437,8 +461,17 @@ const DashboardMain: React.FC = () => {
       return true;
     });
 
-    // 排序逻辑：默认 'created_asc'（按添加时间升序，最早添加排在最前）
+    // 排序逻辑：默认 'manual'（按自定义排序序数，保持用户拖拽的排布）
     const sorted = [...filtered].sort((a, b) => {
+      if (sortBy === 'manual') {
+        const ordA = a.server.sort_order ?? 0;
+        const ordB = b.server.sort_order ?? 0;
+        if (ordA !== ordB) return ordA - ordB;
+        const tA = parseTimestamp(a.server.created_at);
+        const tB = parseTimestamp(b.server.created_at);
+        if (tA !== tB) return tA - tB;
+        return a.server.id.localeCompare(b.server.id);
+      }
       if (sortBy === 'created_desc') {
         const tA = parseTimestamp(a.server.created_at);
         const tB = parseTimestamp(b.server.created_at);
@@ -461,7 +494,7 @@ const DashboardMain: React.FC = () => {
         const trafB = (b.stats?.month_total_sent ?? b.stats?.net_total_sent ?? 0) + (b.stats?.month_total_recv ?? b.stats?.net_total_recv ?? 0);
         return trafB - trafA;
       }
-      // 'created_asc' (默认: 添加顺序，最早在先)
+      // 'created_asc' (添加顺序，最早在先)
       const tA = parseTimestamp(a.server.created_at);
       const tB = parseTimestamp(b.server.created_at);
       if (tA !== tB) return tA - tB;
@@ -481,14 +514,14 @@ const DashboardMain: React.FC = () => {
     statusFilter !== 'all' ||
     searchQuery.trim() !== '' ||
     countryFilter !== 'all' ||
-    sortBy !== 'created_asc';
+    (sortBy !== 'manual' && sortBy !== 'created_asc');
 
   // 一键重置所有搜索、筛选与排序
   const handleResetFilters = () => {
     setStatusFilter('all');
     setSearchQuery('');
     setCountryFilter('all');
-    setSortBy('created_asc');
+    handleSortChange('manual');
   };
 
   // 即时同步主机编辑后的基础信息至全局状态
@@ -507,6 +540,71 @@ const DashboardMain: React.FC = () => {
       )
     );
   }, []);
+
+  // 手动拖拽排序状态与逻辑
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+
+  const handleDragStart = useCallback((id: string, e: React.DragEvent) => {
+    e.dataTransfer.setData('text/plain', id);
+    e.dataTransfer.effectAllowed = 'move';
+    setDraggingId(id);
+  }, []);
+
+  const handleDragOver = useCallback((id: string, e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    setDragOverId((prev) => (prev !== id ? id : prev));
+  }, []);
+
+  const handleDragLeave = useCallback((id: string) => {
+    setDragOverId((prev) => (prev === id ? null : prev));
+  }, []);
+
+  const handleDragEnd = useCallback(() => {
+    setDraggingId(null);
+    setDragOverId(null);
+  }, []);
+
+  const handleDrop = useCallback(
+    (targetId: string, e: React.DragEvent) => {
+      e.preventDefault();
+      const sourceId = e.dataTransfer.getData('text/plain') || draggingId;
+      setDraggingId(null);
+      setDragOverId(null);
+
+      if (!sourceId || !targetId || sourceId === targetId) return;
+
+      setServers((prev) => {
+        const sourceIdx = prev.findIndex((item) => item.server.id === sourceId);
+        const targetIdx = prev.findIndex((item) => item.server.id === targetId);
+        if (sourceIdx === -1 || targetIdx === -1 || sourceIdx === targetIdx) return prev;
+
+        const next = [...prev];
+        const [moved] = next.splice(sourceIdx, 1);
+        next.splice(targetIdx, 0, moved);
+
+        const reordered = next.map((item, index) => ({
+          ...item,
+          server: {
+            ...item.server,
+            sort_order: index + 1,
+          },
+        }));
+
+        reorderServers(reordered.map((item) => item.server.id)).catch((err) => {
+          console.error('保存节点手动排序失败:', err);
+        });
+
+        return reordered;
+      });
+
+      if (sortBy !== 'manual') {
+        handleSortChange('manual');
+      }
+    },
+    [draggingId, sortBy]
+  );
 
   // Host and Service Lifecycle Actions
   const handleDelete = async (item: ServerWithStats) => {
@@ -798,14 +896,15 @@ const DashboardMain: React.FC = () => {
               <select
                 aria-label="主机排序规则"
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as ServerSortOption)}
+                onChange={(e) => handleSortChange(e.target.value as ServerSortOption)}
                 className={`w-full sm:w-auto pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border rounded-md text-xs transition cursor-pointer focus:outline-none focus:border-sky-500 dark:focus:border-sky-400 ${
-                  sortBy !== 'created_asc'
+                  sortBy !== 'manual' && sortBy !== 'created_asc'
                     ? 'border-sky-500 dark:border-sky-500 text-slate-900 dark:text-white font-medium'
                     : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
                 }`}
               >
-                <option value="created_asc">默认排序 (最早添加)</option>
+                <option value="manual">自定义排序 (手动拖拽)</option>
+                <option value="created_asc">最早添加优先</option>
                 <option value="created_desc">最新添加优先</option>
                 <option value="name_asc">按名称 (A-Z)</option>
                 <option value="latency_asc">按检测延迟 (低到高)</option>
@@ -897,6 +996,13 @@ const DashboardMain: React.FC = () => {
               <ServerCard
                 key={item.server.id}
                 item={item}
+                isDragging={draggingId === item.server.id}
+                isDragOver={dragOverId === item.server.id && draggingId !== item.server.id}
+                onDragStart={handleDragStart}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                onDragEnd={handleDragEnd}
                 onOpenTTY={modals.openTerminalModal}
                 onOpenDrawer={modals.openDrawer}
                 onEdit={modals.openServerModal}
@@ -907,6 +1013,13 @@ const DashboardMain: React.FC = () => {
         ) : (
           <ServerTable
             items={filteredServers}
+            draggingId={draggingId}
+            dragOverId={dragOverId}
+            onDragStart={handleDragStart}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            onDragEnd={handleDragEnd}
             onOpenTTY={modals.openTerminalModal}
             onOpenDrawer={modals.openDrawer}
             onEdit={modals.openServerModal}

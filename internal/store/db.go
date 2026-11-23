@@ -101,6 +101,7 @@ func migrateSchema(db *sql.DB) error {
 		gfw_checked_at DATETIME,
 		status TEXT NOT NULL DEFAULT 'unknown',
 		ping_latency_ms INTEGER DEFAULT -1,
+		sort_order INTEGER DEFAULT 0,
 		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 		updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 	);
@@ -272,6 +273,9 @@ func migrateSchema(db *sql.DB) error {
 		return err
 	}
 	if err := migrateGFWSchema(db); err != nil {
+		return err
+	}
+	if err := migrateSortOrderSchema(db); err != nil {
 		return err
 	}
 	if err := migrateProxyNodeSchema(db); err != nil {
@@ -500,6 +504,37 @@ func migrateGFWSchema(db *sql.DB) error {
 
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("提交 GFW 状态字段迁移事务失败: %w", err)
+	}
+	return nil
+}
+
+// ============================================================
+// VPS 排序字段迁移
+// ============================================================
+
+var sortOrderColumns = []struct{ name, ddl string }{
+	{"sort_order", "ALTER TABLE servers ADD COLUMN sort_order INTEGER DEFAULT 0"},
+}
+
+// migrateSortOrderSchema 为 servers 表补充手动排序列。
+func migrateSortOrderSchema(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("开启排序字段迁移事务失败: %w", err)
+	}
+	defer tx.Rollback()
+
+	for _, col := range sortOrderColumns {
+		if hasColumn(tx, "servers", col.name) {
+			continue
+		}
+		if _, err := tx.Exec(col.ddl); err != nil {
+			return fmt.Errorf("迁移 servers.%s 失败: %w", col.name, err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("提交排序字段迁移事务失败: %w", err)
 	}
 	return nil
 }

@@ -203,6 +203,14 @@ export const logout = async (): Promise<void> => {
 };
 
 /* ============================================================
+ * 服务器列表手动排序 API
+ * ============================================================ */
+
+export const reorderServers = (serverIds: string[]): Promise<{ status: string }> => {
+  return requestPostJson('/api/v1/servers/reorder', { server_ids: serverIds }, '保存节点排序失败');
+};
+
+/* ============================================================
  * IP 质量检测与防送中 API
  * ============================================================ */
 

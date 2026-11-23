@@ -397,6 +397,7 @@ func (s *Server) Router() http.Handler {
 	// REST API Routes (Protected)
 	mux.HandleFunc("/api/v1/overview", s.handleOverview)
 	mux.HandleFunc("/api/v1/servers", s.handleServers)
+	mux.HandleFunc("/api/v1/servers/reorder", s.handleServersReorder)
 	mux.HandleFunc("/api/v1/servers/", s.handleServerByID)
 	mux.HandleFunc("/api/v1/settings/cloudflare", s.handleCloudflareSettings)
 	mux.HandleFunc("/api/v1/settings/cloudflare/verify", s.handleVerifyCloudflareToken)

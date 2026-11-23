@@ -9,6 +9,7 @@ import (
 
 	"qy-dash/internal/config"
 	"qy-dash/internal/model"
+	"qy-dash/internal/proxycore"
 	"qy-dash/internal/xray"
 )
 
@@ -16,6 +17,7 @@ type DeployOptions struct {
 	Server          *model.Server
 	RealityEnabled  bool
 	HysteriaEnabled bool
+	EnableBBR       bool
 	RealityPort     int
 	HysteriaPort    int
 	DestSNI         string
@@ -352,6 +354,10 @@ fi`)
 		return nil, fmt.Errorf("sing-box 启动失败:\n%s", strings.TrimSpace(dump))
 	}
 	log("[6/7] 校验 sing-box 服务状态: active (running)")
+
+	if opts.EnableBBR {
+		_ = proxycore.EnableBBR(opts.Runner, log)
+	}
 
 	baseName := opts.Server.FormattedNodeName()
 	now := time.Now().UTC()

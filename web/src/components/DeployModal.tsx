@@ -37,6 +37,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
   const [sni, setSni] = useState(DEFAULT_REALITY_SNI);
   const [subdomain, setSubdomain] = useState('');
   const [autoCF, setAutoCF] = useState(false);
+  const [enableBBR, setEnableBBR] = useState(true);
 
   const [deploying, setDeploying] = useState(false);
   const [deployDone, setDeployDone] = useState(false);
@@ -78,6 +79,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
       setEnableReality(item.node ? Boolean(existingReality) : true);
       setEnableHysteria2(item.node?.core === 'sing-box' ? Boolean(existingHysteria) : true);
       setSni(existingReality?.server_name || DEFAULT_REALITY_SNI);
+      setEnableBBR(true);
 
       const hasCloudflare = Boolean(
         cfConfig?.domain?.trim() && (cfConfig?.api_token ? cfConfig.api_token.trim() !== '' : true)
@@ -180,7 +182,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
 
     setLogs([
       `[准备] ${item.server.name} (${item.server.host})`,
-      `[参数] ${core === 'sing-box' ? 'sing-box' : 'Xray-core'} · ${netStackDesc}`,
+      `[参数] ${core === 'sing-box' ? 'sing-box' : 'Xray-core'} · ${netStackDesc}${enableBBR ? ' · 启用 BBR' : ''}`,
     ]);
 
     try {
@@ -194,6 +196,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
           hysteria2_port: hysteria2Port,
           enable_reality: core === 'xray' ? true : enableReality,
           enable_hysteria2: core === 'sing-box' && enableHysteria2,
+          enable_bbr: enableBBR,
           dest_sni: sni.trim(),
           subdomain: domain,
           auto_bind_cf: autoCF,
@@ -455,6 +458,25 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   已关联 Cloudflare 域名: <span className="font-mono text-slate-700 dark:text-slate-300">{cfConfig.domain}</span>，部署时将自动同步 A / AAAA 记录。
                 </p>
               )}
+            </div>
+
+            {/* BBR Congestion Control Option */}
+            <div className="space-y-1 pt-1">
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="enableBBR"
+                  checked={enableBBR}
+                  onChange={(e) => setEnableBBR(e.target.checked)}
+                  className="w-4 h-4 rounded-sm text-sky-500 bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-800 focus:ring-0 cursor-pointer"
+                />
+                <label htmlFor="enableBBR" className="text-slate-700 dark:text-slate-300 text-xs cursor-pointer select-none font-medium">
+                  启用 BBR 拥塞控制算法（推荐）
+                </label>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 pl-6">
+                在 VPS 系统内核中配置并启用 BBR + fq 队列调度算法，优化跨国高延迟或丢包环境下的 TCP 节点连接速度。
+              </p>
             </div>
 
             <button

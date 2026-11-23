@@ -8,6 +8,7 @@ import (
 
 	"qy-dash/internal/config"
 	"qy-dash/internal/model"
+	"qy-dash/internal/proxycore"
 	"qy-dash/internal/ssh"
 )
 
@@ -18,6 +19,7 @@ type DeployOptions struct {
 	Port          int
 	Subdomain     string
 	DestSNI       string
+	EnableBBR     bool
 	XrayVersion   string
 	CryptoService *config.CryptoService
 	LogFunc       func(msg string)
@@ -455,6 +457,12 @@ fi
 		return nil, fmt.Errorf("Xray 启动失败，最近日志 / 配置自检信息:\n%s", dumpOut)
 	}
 	log("✔ Xray 服务状态: active (running)")
+
+	if opts.EnableBBR {
+		_ = proxycore.EnableBBR(runner, func(format string, args ...any) {
+			log(format, args...)
+		})
+	}
 
 	// Determine connection host: Subdomain if provided, else VPS Host
 	connHost := opts.Subdomain

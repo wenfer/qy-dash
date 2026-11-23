@@ -34,6 +34,7 @@ export interface Server {
   has_credential?: boolean;
   status: 'online' | 'offline' | 'unknown' | 'unreachable';
   ping_latency_ms: number;
+  sort_order?: number;
   last_reported_at?: string;
   created_at: string;
   updated_at: string;

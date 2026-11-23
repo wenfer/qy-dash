@@ -29,6 +29,7 @@ import {
   AlertTriangle,
   ExternalLink,
   Edit2,
+  GripVertical,
 } from 'lucide-react';
 import { formatPrice, getRenewalInfo } from '../utils/billing';
 
@@ -38,6 +39,13 @@ interface ServerCardProps {
   onOpenDrawer: (item: ServerWithStats) => void;
   onEdit?: (item: ServerWithStats) => void;
   onSelectCountry?: (countryCode: string) => void;
+  isDragging?: boolean;
+  isDragOver?: boolean;
+  onDragStart?: (id: string, e: React.DragEvent) => void;
+  onDragOver?: (id: string, e: React.DragEvent) => void;
+  onDragLeave?: (id: string) => void;
+  onDrop?: (id: string, e: React.DragEvent) => void;
+  onDragEnd?: () => void;
 }
 
 export const ServerCard: React.FC<ServerCardProps> = ({
@@ -46,6 +54,13 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   onOpenDrawer,
   onEdit,
   onSelectCountry,
+  isDragging = false,
+  isDragOver = false,
+  onDragStart,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onDragEnd,
 }) => {
   const { server: s, stats } = item;
   const proxyNodes = getProxyNodes(item);
@@ -55,6 +70,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   const ips = getServerIPs(s);
   const canUpgrade = isAgentUpgradable(APP_VERSION, stats?.agent_version);
   const [copiedField, setCopiedField] = useState<'ipv4' | 'ipv6' | 'domain' | null>(null);
+  const [isDraggable, setIsDraggable] = useState(false);
 
   const handleCopy = (e: React.MouseEvent, field: 'ipv4' | 'ipv6' | 'domain', text: string) => {
     e.stopPropagation();
@@ -83,9 +99,27 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
   return (
     <div
-      className={`min-w-0 rounded-lg p-4 flex flex-col justify-between transition-[border-color,box-shadow] duration-150 group relative ${
-        isOnline
-          ? 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-xs'
+      draggable={isDraggable}
+      onDragStart={(e) => onDragStart?.(s.id, e)}
+      onDragEnd={() => {
+        setIsDraggable(false);
+        onDragEnd?.();
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        onDragOver?.(s.id, e);
+      }}
+      onDragLeave={() => onDragLeave?.(s.id)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setIsDraggable(false);
+        onDrop?.(s.id, e);
+      }}
+      className={`min-w-0 rounded-lg p-4 flex flex-col justify-between transition-[border-color,box-shadow,opacity,transform] duration-150 group relative ${
+        isDragging
+          ? 'opacity-40 scale-[0.98] border-dashed border-sky-500 bg-sky-50/10 dark:bg-sky-950/20 shadow-none'
+          : isDragOver
+          ? 'border-sky-500 dark:border-sky-400 ring-2 ring-sky-500/40 dark:ring-sky-400/40 bg-sky-50/30 dark:bg-sky-950/30 shadow-md'
           : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-xs'
       }`}
     >
@@ -93,6 +127,17 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         {/* Top Header: Name, Status Indicator, Badges & Host Actions */}
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center space-x-1.5 min-w-0 pr-1">
+            <div
+              data-drag-handle
+              title="按住拖拽以调整节点排序"
+              onMouseDown={() => setIsDraggable(true)}
+              onMouseUp={() => setIsDraggable(false)}
+              onTouchStart={() => setIsDraggable(true)}
+              onTouchEnd={() => setIsDraggable(false)}
+              className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 cursor-grab active:cursor-grabbing p-0.5 -ml-1 rounded transition-colors touch-none select-none shrink-0"
+            >
+              <GripVertical size={13} />
+            </div>
             <span
               className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                 isOnline ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-rose-500'

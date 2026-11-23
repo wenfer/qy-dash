@@ -410,6 +410,7 @@ func (m AppModel) startDeployTask(
 			Port:          port,
 			Subdomain:     subdomain,
 			DestSNI:       sni,
+			EnableBBR:     true,
 			CryptoService: m.crypto,
 			LogFunc: func(msg string) {
 				// Logs can be pushed via channel or messages

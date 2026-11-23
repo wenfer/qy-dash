@@ -210,4 +210,38 @@ func TestServerRepository_ListOrder(t *testing.T) {
 	if list[0].Name != "Server-First" || list[1].Name != "Server-Second" || list[2].Name != "Server-Third" {
 		t.Fatalf("servers not returned in addition order: got [%s, %s, %s]", list[0].Name, list[1].Name, list[2].Name)
 	}
+
+	// Test UpdateSortOrders: reorder to Third, First, Second
+	if err := serverRepo.UpdateSortOrders([]string{srv3.ID, srv1.ID, srv2.ID}); err != nil {
+		t.Fatalf("failed to update sort orders: %v", err)
+	}
+
+	reordered, err := serverRepo.List()
+	if err != nil {
+		t.Fatalf("failed to list reordered servers: %v", err)
+	}
+	if reordered[0].Name != "Server-Third" || reordered[1].Name != "Server-First" || reordered[2].Name != "Server-Second" {
+		t.Fatalf("servers not returned in manual sort order: got [%s, %s, %s]", reordered[0].Name, reordered[1].Name, reordered[2].Name)
+	}
+
+	// Test new server created after manual ordering: should be appended to the end
+	srv4 := &model.Server{
+		Name:        "Server-Fourth",
+		Host:        "4.4.4.4",
+		AuthType:    model.AuthTypeAgent,
+		NetworkType: model.NetworkTypeIPv4Only,
+	}
+	if err := serverRepo.Create(srv4); err != nil {
+		t.Fatalf("failed to create srv4: %v", err)
+	}
+	afterAppend, err := serverRepo.List()
+	if err != nil {
+		t.Fatalf("failed to list servers after append: %v", err)
+	}
+	if len(afterAppend) != 4 {
+		t.Fatalf("expected 4 servers, got %d", len(afterAppend))
+	}
+	if afterAppend[3].Name != "Server-Fourth" {
+		t.Fatalf("expected newly created server at end, got %s", afterAppend[3].Name)
+	}
 }

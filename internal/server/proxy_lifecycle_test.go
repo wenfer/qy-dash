@@ -474,3 +474,54 @@ func TestApplyProxyClientsHysteriaOnlyWithLegacyXrayCore(t *testing.T) {
 		t.Errorf("Hysteria2 节点 Core 应纠正为 sing-box，实际: %s", hyNode.Core)
 	}
 }
+
+func TestDeployWithBBROption(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	srv := seedLifecycleServer(t, s)
+
+	var executedScripts []string
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+		return func(script string) (string, error) {
+			executedScripts = append(executedScripts, script)
+			if strings.Contains(script, "is-active sing-box") || strings.Contains(script, "is-active xray") {
+				return "active", nil
+			}
+			return "x86_64", nil
+		}, "", nil
+	}
+
+	// 1. Deploy with enable_bbr = false
+	executedScripts = nil
+	w := deployRequest(s, srv.ID, `{"core":"sing-box","reality_port":24443,"hysteria2_port":34443,"enable_bbr":false}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("deploy failed: %d %s", w.Code, w.Body.String())
+	}
+	hasBBR := false
+	for _, sc := range executedScripts {
+		if strings.Contains(sc, "QY_BBR_CONFIG") {
+			hasBBR = true
+			break
+		}
+	}
+	if hasBBR {
+		t.Errorf("expected no BBR script when enable_bbr=false")
+	}
+
+	// 2. Deploy with enable_bbr = true
+	executedScripts = nil
+	w = deployRequest(s, srv.ID, `{"core":"sing-box","reality_port":24443,"hysteria2_port":34443,"enable_bbr":true}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("deploy failed: %d %s", w.Code, w.Body.String())
+	}
+	hasBBR = false
+	for _, sc := range executedScripts {
+		if strings.Contains(sc, "QY_BBR_CONFIG") {
+			hasBBR = true
+			break
+		}
+	}
+	if !hasBBR {
+		t.Errorf("expected BBR script when enable_bbr=true")
+	}
+}

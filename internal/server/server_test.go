@@ -255,6 +255,64 @@ func TestServerRESTEndpoints(t *testing.T) {
 	}
 }
 
+func TestServersReorderEndpoint(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	handler := srv.Router()
+
+	// Login
+	loginPayload, _ := json.Marshal(map[string]string{"username": "admin", "password": "admin123"})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(loginPayload))
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	var loginResp struct {
+		Token string `json:"token"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &loginResp)
+	token := loginResp.Token
+
+	// Create 3 servers
+	s1 := &model.Server{ID: "srv-reorder-1", Name: "Node-1", Host: "1.1.1.1", AuthType: model.AuthTypeAgent, NetworkType: model.NetworkTypeIPv4Only}
+	s2 := &model.Server{ID: "srv-reorder-2", Name: "Node-2", Host: "2.2.2.2", AuthType: model.AuthTypeAgent, NetworkType: model.NetworkTypeIPv4Only}
+	s3 := &model.Server{ID: "srv-reorder-3", Name: "Node-3", Host: "3.3.3.3", AuthType: model.AuthTypeAgent, NetworkType: model.NetworkTypeIPv4Only}
+	_ = srv.serverRepo.Create(s1)
+	_ = srv.serverRepo.Create(s2)
+	_ = srv.serverRepo.Create(s3)
+
+	// Reorder to 3, 1, 2
+	reorderPayload, _ := json.Marshal(map[string][]string{
+		"server_ids": {"srv-reorder-3", "srv-reorder-1", "srv-reorder-2"},
+	})
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/servers/reorder", bytes.NewReader(reorderPayload))
+	req.Header.Set("Authorization", "Bearer "+token)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK for reorder, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// Fetch /api/v1/servers and verify order
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/servers", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK for GET /api/v1/servers, got %d", w.Code)
+	}
+
+	var list []*model.ServerWithStats
+	if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil {
+		t.Fatalf("failed to parse servers list: %v", err)
+	}
+	if len(list) != 3 {
+		t.Fatalf("expected 3 servers, got %d", len(list))
+	}
+	if list[0].Server.ID != "srv-reorder-3" || list[1].Server.ID != "srv-reorder-1" || list[2].Server.ID != "srv-reorder-2" {
+		t.Fatalf("servers not returned in reordered sequence: got [%s, %s, %s]", list[0].Server.ID, list[1].Server.ID, list[2].Server.ID)
+	}
+}
+
 func TestProbeManagerOverview(t *testing.T) {
 	srv, cleanup := setupTestServer(t)
 	defer cleanup()
