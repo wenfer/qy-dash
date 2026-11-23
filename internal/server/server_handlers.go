@@ -217,6 +217,8 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 			NATPortRange    string            `json:"nat_port_range"`
 			IPv4            *string           `json:"ipv4"`
 			DetectedIPv4    *string           `json:"detected_ipv4"`
+			IPv6            *string           `json:"ipv6"`
+			DetectedIPv6    *string           `json:"detected_ipv6"`
 			Provider        string            `json:"provider"`
 			ProviderURL     string            `json:"provider_url"`
 			BillingPrice    float64           `json:"billing_price"`
@@ -267,6 +269,27 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
+		var manualIPv6 *string
+		if req.IPv6 != nil {
+			manualIPv6 = req.IPv6
+		} else if req.DetectedIPv6 != nil {
+			manualIPv6 = req.DetectedIPv6
+		}
+
+		if manualIPv6 != nil {
+			rawV6 := strings.TrimSpace(*manualIPv6)
+			if rawV6 != "" {
+				ip := net.ParseIP(rawV6)
+				if ip == nil || ip.To4() != nil {
+					s.writeError(w, http.StatusBadRequest, "无效的 IPv6 地址: "+rawV6)
+					return
+				}
+				srv.DetectedIPv6 = ip.String()
+			} else {
+				srv.DetectedIPv6 = ""
+			}
+		}
+
 		srv.Name = req.Name
 		if req.NetworkType != "" {
 			srv.NetworkType = req.NetworkType
@@ -277,19 +300,28 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 					srv.Host = srv.DetectedIPv6
 				}
 			} else if srv.NetworkType == model.NetworkTypeIPv4Only || srv.NetworkType == model.NetworkTypeIPv4NAT {
-				srv.DetectedIPv6 = ""
+				if manualIPv6 != nil && strings.TrimSpace(*manualIPv6) == "" {
+					srv.DetectedIPv6 = ""
+				} else if srv.NetworkType == model.NetworkTypeIPv4Only && manualIPv6 == nil {
+					srv.DetectedIPv6 = ""
+				}
 				if srv.DetectedIPv4 != "" {
 					srv.Host = srv.DetectedIPv4
 				}
 			} else if srv.NetworkType == model.NetworkTypeDualStack {
 				if srv.DetectedIPv4 != "" && (srv.Host == "" || net.ParseIP(srv.Host) == nil || net.ParseIP(srv.Host).To4() == nil) {
 					srv.Host = srv.DetectedIPv4
+				} else if srv.Host == "" && srv.DetectedIPv6 != "" {
+					srv.Host = srv.DetectedIPv6
 				}
 			}
 		} else {
 			// 未修改网络类型，但更新了 IPv4 且当前为 IPv4/NAT 机器时，同步 Host
 			if srv.DetectedIPv4 != "" && (srv.NetworkType == model.NetworkTypeIPv4NAT || srv.NetworkType == model.NetworkTypeIPv4Only || srv.Host == "") {
 				srv.Host = srv.DetectedIPv4
+			}
+			if srv.DetectedIPv6 != "" && (srv.NetworkType == model.NetworkTypeIPv6Only || srv.Host == "") {
+				srv.Host = srv.DetectedIPv6
 			}
 		}
 		srv.NATPortRange = strings.TrimSpace(req.NATPortRange)

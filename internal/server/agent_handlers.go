@@ -232,10 +232,23 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 				changed = true
 			}
 		} else if srv.NetworkType == model.NetworkTypeIPv4Only || srv.NetworkType == model.NetworkTypeIPv4NAT {
-			// IPv4-only / NAT 节点：锁定只认 IPv4，清空不可用的 IPv6 并保持 Host 指向可用 IPv4
-			if srv.DetectedIPv6 != "" {
-				srv.DetectedIPv6 = ""
-				changed = true
+			// IPv4-only / NAT 节点
+			if report.IPv6 != "" {
+				if srv.DetectedIPv6 != report.IPv6 {
+					srv.DetectedIPv6 = report.IPv6
+					changed = true
+				}
+				// 若当前为纯 IPv4 机器且探针上报了合法公网 IPv6，自动升级为双栈节点
+				if srv.NetworkType == model.NetworkTypeIPv4Only {
+					srv.NetworkType = model.NetworkTypeDualStack
+					changed = true
+				}
+			} else if srv.NetworkType == model.NetworkTypeIPv4Only {
+				// 仅在探针未检测到 IPv6 时，清理可能残留的无效 IPv6
+				if srv.DetectedIPv6 != "" {
+					srv.DetectedIPv6 = ""
+					changed = true
+				}
 			}
 			if srv.NetworkType == model.NetworkTypeIPv4NAT {
 				// NAT 机器的 IPv4 通常为公网端口映射入口 IP，Agent 自测到的只能是出口网关 IP，

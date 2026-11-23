@@ -359,3 +359,203 @@ func TestAutoRegisteredIPv6NodeCanReportIPv4Later(t *testing.T) {
 		t.Fatalf("ResolvedIPv4() should return 89.185.24.30, got %s", after2.ResolvedIPv4())
 	}
 }
+
+// TestAutoRegisteredIPv4NodeCanReportIPv6LaterAndAutoUpgradeToDualStack 验证机器创建时仅有 IPv4，
+// 后续 VPS 配置了 IPv6 后，探针上报公网 IPv6 能自动存入 DetectedIPv6 并自动升级为双栈节点。
+func TestAutoRegisteredIPv4NodeCanReportIPv6LaterAndAutoUpgradeToDualStack(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.InitDB(dir + "/test_v4_to_v6.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	repo := store.NewServerRepository(db)
+	nodeRepo := store.NewNodeRepository(db)
+	probeMgr := probe.NewManager(repo, nodeRepo, nil, 10*time.Second)
+	s := &Server{
+		serverRepo:   repo,
+		probeManager: probeMgr,
+	}
+
+	clientID := "node-v4-to-v6-test"
+
+	// 1. 首次上报注册：仅有 IPv4，初始识别为 ipv4_only
+	firstReport := &model.AgentReport{
+		ClientID: clientID,
+		Secret:   s.getAgentSecret(),
+		Name:     "V4-Init-Node",
+		IPv4:     "154.21.34.56",
+		IPv6:     "",
+		Stats: &model.ProbeStats{
+			SSHReachable: true,
+		},
+	}
+	_, err = s.processAgentReport(firstReport, "154.21.34.56")
+	if err != nil {
+		t.Fatalf("first report failed: %v", err)
+	}
+
+	after1, err := repo.GetByID(clientID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after1.NetworkType != model.NetworkTypeIPv4Only {
+		t.Fatalf("首次上报仅有 IPv4 应为 ipv4_only, got %s", after1.NetworkType)
+	}
+	if after1.DetectedIPv4 != "154.21.34.56" {
+		t.Fatalf("DetectedIPv4 应为 154.21.34.56, got %s", after1.DetectedIPv4)
+	}
+	if after1.DetectedIPv6 != "" {
+		t.Fatalf("初始 DetectedIPv6 应为空, got %s", after1.DetectedIPv6)
+	}
+
+	// 2. 后续机器配置了 IPv6，Agent 探测到 IPv6 并上报
+	secondReport := &model.AgentReport{
+		ClientID: clientID,
+		Secret:   s.getAgentSecret(),
+		IPv4:     "154.21.34.56",
+		IPv6:     "2400:8902::55",
+		Stats: &model.ProbeStats{
+			SSHReachable: true,
+		},
+	}
+	_, err = s.processAgentReport(secondReport, "154.21.34.56")
+	if err != nil {
+		t.Fatalf("second report failed: %v", err)
+	}
+
+	after2, err := repo.GetByID(clientID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after2.DetectedIPv6 != "2400:8902::55" {
+		t.Fatalf("配置 IPv6 后 DetectedIPv6 应被自动更新为 2400:8902::55, got %s", after2.DetectedIPv6)
+	}
+	if after2.NetworkType != model.NetworkTypeDualStack {
+		t.Fatalf("上报 IPv6 后网络类型应自动升级为 dual_stack, got %s", after2.NetworkType)
+	}
+	if after2.DetectedIPv4 != "154.21.34.56" {
+		t.Fatalf("DetectedIPv4 必须保持保留, got %s", after2.DetectedIPv4)
+	}
+	if after2.ResolvedIPv6() != "2400:8902::55" {
+		t.Fatalf("ResolvedIPv6() 应返回 2400:8902::55, got %s", after2.ResolvedIPv6())
+	}
+	if after2.ResolvedIPv4() != "154.21.34.56" {
+		t.Fatalf("ResolvedIPv4() 应返回 154.21.34.56, got %s", after2.ResolvedIPv4())
+	}
+}
+
+// TestManualDualStackServerCanReceiveIPv6FromAgent 验证用户手动将服务器修改为双栈后，
+// Agent 后续心跳上报 IPv6 地址能顺利写入 DetectedIPv6，不会被丢弃。
+func TestManualDualStackServerCanReceiveIPv6FromAgent(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.InitDB(dir + "/test_manual_dualstack.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	repo := store.NewServerRepository(db)
+	nodeRepo := store.NewNodeRepository(db)
+	probeMgr := probe.NewManager(repo, nodeRepo, nil, 10*time.Second)
+	s := &Server{
+		serverRepo:   repo,
+		probeManager: probeMgr,
+	}
+
+	clientID := "node-manual-dualstack"
+	srv := &model.Server{
+		ID:           clientID,
+		Name:         "Manual-Dual-Node",
+		Host:         "198.51.100.22",
+		SSHPort:      22,
+		AuthType:     model.AuthTypeAgent,
+		SSHUser:      "root",
+		NetworkType:  model.NetworkTypeDualStack,
+		DetectedIPv4: "198.51.100.22",
+		DetectedIPv6: "",
+		Status:       model.ServerStatusOnline,
+	}
+	if err := repo.Create(srv); err != nil {
+		t.Fatal(err)
+	}
+
+	// 模拟 Agent 发送带有 IPv6 的心跳上报
+	report := &model.AgentReport{
+		ClientID: clientID,
+		Secret:   s.getAgentSecret(),
+		IPv4:     "198.51.100.22",
+		IPv6:     "2600:1f18::99",
+		Stats: &model.ProbeStats{
+			SSHReachable: true,
+		},
+	}
+	_, err = s.processAgentReport(report, "198.51.100.22")
+	if err != nil {
+		t.Fatalf("processAgentReport failed: %v", err)
+	}
+
+	after, err := repo.GetByID(clientID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.DetectedIPv6 != "2600:1f18::99" {
+		t.Fatalf("双栈模式下心跳上报的 IPv6 应写入 DetectedIPv6, got %s", after.DetectedIPv6)
+	}
+	if after.NetworkType != model.NetworkTypeDualStack {
+		t.Fatalf("网络类型应为 dual_stack, got %s", after.NetworkType)
+	}
+}
+
+// TestUpdateServerWithManualIPv6 验证通过管理后台手动指定 IPv6 并设为双栈时能成功保存
+func TestUpdateServerWithManualIPv6(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.InitDB(dir + "/test_manual_v6_api.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	repo := store.NewServerRepository(db)
+	s := &Server{serverRepo: repo}
+
+	srv := &model.Server{
+		ID:           "test-node-manual-v6",
+		Name:         "Test-Node-V6",
+		Host:         "198.51.100.33",
+		SSHPort:      22,
+		AuthType:     model.AuthTypeAgent,
+		NetworkType:  model.NetworkTypeIPv4Only,
+		DetectedIPv4: "198.51.100.33",
+		DetectedIPv6: "",
+		Status:       model.ServerStatusOnline,
+	}
+	if err := repo.Create(srv); err != nil {
+		t.Fatal(err)
+	}
+
+	body, _ := json.Marshal(map[string]any{
+		"name":         "Test-Node-V6",
+		"network_type": "dual_stack",
+		"ipv6":         "2400:8902::88",
+	})
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/servers/"+srv.ID, bytes.NewReader(body))
+	w := httptest.NewRecorder()
+
+	s.handleServerByID(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("更新服务器失败: %d %s", w.Code, w.Body.String())
+	}
+
+	after, err := repo.GetByID(srv.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.DetectedIPv6 != "2400:8902::88" {
+		t.Fatalf("手动指定的 IPv6 应保存至 DetectedIPv6, got %s", after.DetectedIPv6)
+	}
+	if after.NetworkType != model.NetworkTypeDualStack {
+		t.Fatalf("网络类型应为 dual_stack, got %s", after.NetworkType)
+	}
+}

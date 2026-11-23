@@ -37,6 +37,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   // Edit states
   const [name, setName] = useState('');
   const [ipv4, setIpv4] = useState('');
+  const [ipv6, setIpv6] = useState('');
   const [networkType, setNetworkType] = useState<NetworkType>('ipv4_only');
   const [natPortRange, setNatPortRange] = useState('');
   // VPS 商家与账单续费字段
@@ -72,6 +73,8 @@ export const ServerModal: React.FC<ServerModalProps> = ({
       setNatPortRange(initialServer.nat_port_range || '');
       const initialV4 = initialServer.detected_ipv4 || (/^(\d{1,3}\.){3}\d{1,3}$/.test(initialServer.host || '') ? initialServer.host : '');
       setIpv4(initialV4 || '');
+      const initialV6 = initialServer.detected_ipv6 || (initialServer.host?.includes(':') ? initialServer.host : '');
+      setIpv6(initialV6 || '');
       setProvider(initialServer.provider || '');
       setProviderUrl(initialServer.provider_url || '');
       setBillingPrice(
@@ -98,6 +101,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
     } else {
       setName('');
       setIpv4('');
+      setIpv6('');
       setNetworkType('ipv4_only');
       setNatPortRange('');
       setProvider('');
@@ -197,11 +201,24 @@ export const ServerModal: React.FC<ServerModalProps> = ({
       }
     }
 
+    const trimmedIPv6 = ipv6.trim();
+    if (trimmedIPv6) {
+      if (!trimmedIPv6.includes(':')) {
+        setErrorMsg('请输入合法的 IPv6 地址 (例如: 2400:8902::55)');
+        return;
+      }
+      if (networkType === 'ipv4_only') {
+        setErrorMsg('当前网络类型为“仅 IPv4”，不可配置 IPv6。如需使用 IPv6 请切换为“双栈”或“仅 IPv6”');
+        return;
+      }
+    }
+
     setLoading(true);
     try {
       const payload = {
         name: name.trim(),
         ipv4: trimmedIPv4,
+        ipv6: trimmedIPv6,
         network_type: networkType,
         nat_port_range: natPortRange.trim(),
         provider: provider.trim(),
@@ -499,6 +516,31 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               </p>
             </div>
 
+            {/* IPv6 手动编辑 */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-slate-700 dark:text-slate-300 font-medium">
+                  IPv6 地址 <span className="text-slate-400 dark:text-slate-500 font-normal">(公网 IPv6 地址)</span>
+                </label>
+                {initialServer.detected_ipv6 && (
+                  <span className="text-2xs text-slate-400 dark:text-slate-500 font-mono">
+                    探针上报: {initialServer.detected_ipv6}
+                  </span>
+                )}
+              </div>
+              <input
+                type="text"
+                placeholder="例如: 2400:8902::55 (留空由探针自动探测)"
+                value={ipv6}
+                onChange={(e) => setIpv6(e.target.value.trim())}
+                disabled={networkType === 'ipv4_only'}
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              />
+              <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
+                支持双栈或仅 IPv6 节点，留空将由探针心跳自动识别并上报。
+              </p>
+            </div>
+
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
@@ -513,28 +555,16 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               </div>
               <div>
                 <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
-                  已识别 IPv6 <span className="text-slate-400 dark:text-slate-500 font-normal">(公网 v6)</span>
+                  最后上报时间 <span className="text-slate-400 dark:text-slate-500 font-normal">(在线状态)</span>
                 </label>
-                <div
-                  className="w-full bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 rounded-lg px-3 py-2 text-slate-600 dark:text-slate-400 font-mono text-xs truncate select-all"
-                  title={initialServer.detected_ipv6 || '未检测到'}
-                >
-                  {initialServer.detected_ipv6 || '未检测到'}
+                <div className="w-full bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 rounded-lg px-3 py-2 text-slate-700 dark:text-slate-300 font-mono text-xs flex items-center justify-between">
+                  <span>{initialServer.last_reported_at ? formatDateTime(initialServer.last_reported_at) : '从未上报'}</span>
+                  {initialServer.last_reported_at && (
+                    <span className="text-slate-500 dark:text-slate-400 text-xs">
+                      ({formatRelativeTime(initialServer.last_reported_at)})
+                    </span>
+                  )}
                 </div>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
-                最后上报时间 <span className="text-slate-400 dark:text-slate-500 font-normal">(实时在线状态)</span>
-              </label>
-              <div className="w-full bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 rounded-lg px-3 py-2 text-slate-700 dark:text-slate-300 font-mono text-xs flex items-center justify-between">
-                <span>{initialServer.last_reported_at ? formatDateTime(initialServer.last_reported_at) : '从未上报'}</span>
-                {initialServer.last_reported_at && (
-                  <span className="text-slate-500 dark:text-slate-400 text-xs">
-                    ({formatRelativeTime(initialServer.last_reported_at)})
-                  </span>
-                )}
               </div>
             </div>
 

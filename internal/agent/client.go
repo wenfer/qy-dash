@@ -182,11 +182,8 @@ const (
 //
 // 探测接受 ctx：进程退出时未完成的 HTTP 请求会被立即取消，不会残留。
 func (c *Client) updatePublicIPs(ctx context.Context) {
-	if !c.beginIPCheck() {
-		return
-	}
-
-	// 1. 扫描本机网卡取全局单播 IPv6（纯本地操作，同步执行即可）
+	// 1. 扫描本机网卡取全局单播 IPv6（纯本地系统调用，耗时 < 0.1ms，轻量同步执行）
+	// 当用户在 VPS 上刚配置完 IPv6 时，网卡立即生效，心跳即可秒级感知，无需干等下个 5 分钟外部探测周期
 	if addrs, err := net.InterfaceAddrs(); err == nil {
 		for _, addr := range addrs {
 			ipNet, ok := addr.(*net.IPNet)
@@ -201,7 +198,11 @@ func (c *Client) updatePublicIPs(ctx context.Context) {
 		}
 	}
 
-	// 2. 公网 IP 需要走网络，放到后台，避免阻塞心跳
+	if !c.beginIPCheck() {
+		return
+	}
+
+	// 2. 外部公网 IP 需要走网络，放到后台，避免阻塞心跳
 	go c.discoverPublicIPs(ctx)
 }
 
@@ -349,7 +350,7 @@ func (c *Client) discoverPublicIPs(ctx context.Context) {
 	}
 
 	if _, ipv6 := c.publicIPs(); ipv6 == "" {
-		for _, ep := range []string{"https://api6.ipify.org", "https://ipv6.icanhazip.com", "https://6.ident.me"} {
+		for _, ep := range []string{"https://api6.ipify.org", "https://ipv6.icanhazip.com", "https://6.ident.me", "https://v6.ident.me"} {
 			if str := get(ep); str != "" {
 				if parsed := net.ParseIP(str); parsed != nil && parsed.To4() == nil {
 					c.setDetectedIP("", str)
@@ -391,8 +392,6 @@ func (c *Client) reportOnce(ctx context.Context) {
 
 	c.regMu.RLock()
 	isRegistered := c.registered
-	lastV4 := c.lastSentIPv4
-	lastV6 := c.lastSentIPv6
 	lastCC := c.lastSentCC
 	c.regMu.RUnlock()
 
@@ -412,16 +411,12 @@ func (c *Client) reportOnce(ctx context.Context) {
 		// 常规心跳：决不上报节点名称，避免污染或覆盖服务端用户自定义的命名；
 		// 主机名等系统静态信息仅初次注册时传递；
 		// 探针版本号统一由 stats.agent_version 携带，无需在根对象中重复传递；
-		// IP 与归属地仅在发生变动时增量上报
 		if stats != nil {
 			stats.HostName = ""
 		}
-		if ipv4 != lastV4 {
-			report.IPv4 = ipv4
-		}
-		if ipv6 != lastV6 {
-			report.IPv6 = ipv6
-		}
+		// 始终携带最新已探测到的公网 IP，确保服务端网络类型切换（如切为双栈）或重启后能即刻同步最新地址
+		report.IPv4 = ipv4
+		report.IPv6 = ipv6
 		if countryCode != lastCC {
 			report.CountryCode = countryCode
 		}
