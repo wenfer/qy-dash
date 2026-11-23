@@ -141,9 +141,16 @@ if [[ "$DO_PUSH" == "true" ]]; then
     echo -e "${GREEN}✓ 代码与标签已推送完毕！${PLAIN}"
 
     if command -v gh >/dev/null 2>&1; then
-        echo -e "${SKY}👀 正在使用 gh 命令检索并监控 GitHub Actions 构建流程...${PLAIN}"
-        sleep 5
-        RUN_ID=$(gh run list --workflow="docker.yml" --limit 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || true)
+        echo -e "${SKY}👀 正在检索 GitHub Actions 构建流水线 (Tag: ${NEW_TAG})...${PLAIN}"
+        RUN_ID=""
+        for i in {1..12}; do
+            sleep 3
+            RUN_ID=$(gh run list --workflow="docker.yml" --branch "${NEW_TAG}" --limit 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || true)
+            if [[ -n "$RUN_ID" ]]; then
+                break
+            fi
+            echo -e "${YELLOW}⏳ 等待 GitHub Actions 调度注册流水线 (重试 $i/12)...${PLAIN}"
+        done
         if [[ -n "$RUN_ID" ]]; then
             echo -e "🔗 正在实时跟踪流水线 Run ID: ${GREEN}${RUN_ID}${PLAIN}"
             gh run watch "$RUN_ID"
@@ -156,7 +163,7 @@ if [[ "$DO_PUSH" == "true" ]]; then
                 exit 1
             fi
         else
-            echo -e "${YELLOW}⚠️ 未能获取到新的 Run ID，请通过 'gh run list' 手动查看。${PLAIN}"
+            echo -e "${YELLOW}⚠️ 未能获取到 ${NEW_TAG} 的 Run ID，请通过 'gh run list' 手动查看。${PLAIN}"
         fi
     fi
 else
