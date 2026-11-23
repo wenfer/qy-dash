@@ -527,6 +527,7 @@ func renderSingboxWithProfile(nodes []model.ProxyNode, profile *RenderProfile) (
 	// 按订阅源自动生成来源组，挂到主选择组下（与 Clash 行为一致）。
 	// 必须在唯一化之前注入，让组名参与撞名保护。
 	injected := injectSourceGroups(*profile, nodes, singboxSourceIDs(nodeOutbounds))
+	injected = injectProbeDirectRules(injected, nodes)
 	profile = &injected
 
 	// 收集预置组名，防止节点 tag 与策略组 tag 撞车

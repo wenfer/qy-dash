@@ -383,6 +383,11 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
             type="button"
             onClick={() =>
               handleAddSceneRules([
+                `DOMAIN,api.ip.sb,DIRECT`,
+                `DOMAIN-SUFFIX,ip.sb,DIRECT`,
+                `DOMAIN,ipinfo.io,DIRECT`,
+                `DOMAIN,ipwho.is,DIRECT`,
+                `DOMAIN-SUFFIX,ipwho.is,DIRECT`,
                 `DOMAIN-SUFFIX,cn,DIRECT`,
                 `GEOIP,CN,DIRECT`,
               ])
@@ -391,10 +396,10 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
           >
             <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
               <Radio size={13} className="text-slate-500" />
-              <span>大陆流量直连 (DIRECT)</span>
+              <span>大陆与测活直连 (DIRECT)</span>
             </span>
             <span className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
-              → 流向: DIRECT 直连
+              → 大陆流量与 GFW 测活直连
             </span>
           </button>
 

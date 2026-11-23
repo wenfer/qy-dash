@@ -469,6 +469,12 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
     const standardRules = [
       'RULE-SET,applications,DIRECT',
+      // GFW 阻断检测与出口 IP 探测直连规则 (防止代理节点接管出口 IP 导致测活误判)
+      'DOMAIN,api.ip.sb,DIRECT',
+      'DOMAIN-SUFFIX,ip.sb,DIRECT',
+      'DOMAIN,ipinfo.io,DIRECT',
+      'DOMAIN,ipwho.is,DIRECT',
+      'DOMAIN-SUFFIX,ipwho.is,DIRECT',
       'DOMAIN-SUFFIX,google.com,Google',
       'DOMAIN-SUFFIX,google.com.hk,Google',
       'DOMAIN-KEYWORD,google,Google',

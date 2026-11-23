@@ -156,6 +156,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   const [checkingGFW, setCheckingGFW] = React.useState(false);
   const [gfwFeedback, setGfwFeedback] = React.useState<string | null>(null);
   const [gfwProxyWarning, setGfwProxyWarning] = React.useState<string | null>(null);
+  const [copiedDirectRules, setCopiedDirectRules] = React.useState(false);
   const [ipStack, setIPStack] = React.useState<ServerIPStackStatus | null>(null);
   const [ipStackLoading, setIPStackLoading] = React.useState(false);
   const [ipStackBusy, setIPStackBusy] = React.useState<'ipv4' | 'ipv6' | null>(null);
@@ -219,7 +220,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     }
   };
 
-  const handleCheckGFW = async () => {
+  const handleCheckGFW = async (forceDirect = false) => {
     if (!item) return;
     const ips = getServerIPs(item.server);
     const hasV4 = !!ips.ipv4;
@@ -232,15 +233,20 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     }
 
     setCheckingGFW(true);
-    setGfwProxyWarning(null);
-    setGfwFeedback('正在进行双向探测 (出口环境校验 + 海外连通性 + 本地直连握手)...');
+    if (!forceDirect) {
+      setGfwProxyWarning(null);
+    }
+    setGfwFeedback(forceDirect ? '正在直接探测本地直连握手 (跳过代理提示)...' : '正在进行双向探测 (出口环境校验 + 海外连通性 + 本地直连握手)...');
     try {
-      const res = await runFullGFWDetection(item);
+      const res = await runFullGFWDetection(item, undefined, forceDirect);
 
-      if (res.proxy_warning) {
+      if (res.proxy_warning && !forceDirect && res.browser_probe_skipped) {
         setGfwProxyWarning(res.proxy_warning);
         setGfwFeedback(res.summary || '海外端口测活完成，已跳过代理环境下的国内直连校验');
         return;
+      }
+      if (res.proxy_warning && forceDirect) {
+        setGfwProxyWarning(res.proxy_warning);
       }
 
       const parts: string[] = [];
@@ -680,7 +686,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <button
                       type="button"
                       disabled={checkingGFW}
-                      onClick={handleCheckGFW}
+                      onClick={() => handleCheckGFW()}
                       className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 disabled:opacity-50 flex items-center gap-1.5 shadow-xs"
                     >
                       {checkingGFW ? (
@@ -694,9 +700,43 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </button>
                   </div>
                   {gfwProxyWarning && (
-                    <div className="text-xs px-2.5 py-2 rounded-sm border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 leading-relaxed">
-                      <span className="font-semibold text-amber-700 dark:text-amber-400 mr-1.5">代理环境提醒</span>
-                      {gfwProxyWarning}
+                    <div className="text-xs px-2.5 py-2 rounded-sm border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 leading-relaxed space-y-1.5">
+                      <div>
+                        <span className="font-semibold text-amber-700 dark:text-amber-400 mr-1.5">代理环境提醒</span>
+                        {gfwProxyWarning}
+                      </div>
+                      <div className="pt-1 flex flex-wrap items-center gap-2 text-2xs">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const ips = getServerIPs(item.server);
+                            const lines = [
+                              '# QY-DASH 测活直连白名单',
+                              'DOMAIN,api.ip.sb,DIRECT',
+                              'DOMAIN-SUFFIX,ip.sb,DIRECT',
+                              'DOMAIN,ipinfo.io,DIRECT',
+                              'DOMAIN,ipwho.is,DIRECT',
+                            ];
+                            if (ips.ipv4) lines.push(`IP-CIDR,${ips.ipv4}/32,DIRECT,no-resolve`);
+                            if (ips.ipv6) lines.push(`IP-CIDR6,${ips.ipv6}/128,DIRECT`);
+                            if (ips.domain) lines.push(`DOMAIN,${ips.domain},DIRECT`);
+                            navigator.clipboard.writeText(lines.join('\n'));
+                            setCopiedDirectRules(true);
+                            setTimeout(() => setCopiedDirectRules(false), 2000);
+                          }}
+                          className="px-2 py-0.5 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 transition cursor-pointer"
+                        >
+                          {copiedDirectRules ? '✓ 已复制分流规则' : '📋 复制节点直连规则'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={checkingGFW}
+                          onClick={() => handleCheckGFW(true)}
+                          className="px-2 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900 border border-sky-300 dark:border-sky-800 text-sky-700 dark:text-sky-300 font-medium transition cursor-pointer disabled:opacity-50"
+                        >
+                          ⚡ 已配置直连，强制继续检测
+                        </button>
+                      </div>
                     </div>
                   )}
                   {gfwFeedback && (

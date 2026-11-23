@@ -471,6 +471,7 @@ func renderClash(nodes []model.ProxyNode, meta bool, profile RenderProfile) (*Re
 	// 必须在唯一化之前注入，好让组名参与撞名保护；节点已在上面按 meta 过滤，
 	// 空来源不会生成空组。无来源标注的节点（测试构造）不触发注入。
 	profile = injectSourceGroups(profile, nodes, clashSourceIDs(proxies))
+	profile = injectProbeDirectRules(profile, nodes)
 
 	// 名称唯一化必须在展开策略组之前：重名会让 mihomo 拒绝整份配置，
 	// 而上游不保证唯一（rename_template 用 {region} 就会塌缩同地区节点）。

@@ -932,6 +932,7 @@ func renderShoesWithProfile(nodes []model.ProxyNode, profile *RenderProfile) (*R
 
 	// 按订阅源自动生成来源组，挂到主选择组下（与 Clash/Sing-box 行为一致）。
 	injected := injectSourceGroups(*profile, nodes, shoesSourceIDs(shoesNodes))
+	injected = injectProbeDirectRules(injected, nodes)
 	profile = &injected
 
 	// 收集策略组名，防止节点名与策略组同名撞车

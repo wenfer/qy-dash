@@ -587,7 +587,8 @@ const extractClientTCPPorts = (item: ServerWithStats): { tcpPorts: number[]; udp
 
 export const runFullGFWDetection = async (
   item: ServerWithStats,
-  customProbeUrl?: string
+  customProbeUrl?: string,
+  allowProxyFallback = false
 ): Promise<GFWCheckResponse> => {
   // 1. 并行发起服务端海外测活与浏览器出口环境检测（未指定外部国内探针时）
   const shouldCheckBrowserExit = !customProbeUrl?.trim();
@@ -659,29 +660,32 @@ export const runFullGFWDetection = async (
       : exitInfo.country_code;
     const ipPart = exitInfo.ip ? ` · ${exitInfo.ip}` : '';
 
-    serverRes.browser_probe_skipped = true;
-    serverRes.proxy_warning = `检测到浏览器海外出口位于 ${locLabel}${ipPart}（代理或海外网络），本地探测会绕过 GFW 导致误报“通畅”，已跳过浏览器直连校验。请临时关闭代理（或将节点 IP 加入直连规则）后重试。`;
+    serverRes.proxy_warning = `检测到浏览器海外出口位于 ${locLabel}${ipPart}（代理或海外网络），请确保节点 IP 已加入客户端直连规则，以防测活绕过 GFW。`;
 
-    const summaryParts: string[] = [];
-    if (hasV4 && serverRes.v4_result) {
-      summaryParts.push(
-        serverRes.v4_result.overseas_open
-          ? `IPv4: 海外端口通畅，国内待直连校验`
-          : `IPv4: 海外端口不可达`
-      );
+    if (!allowProxyFallback) {
+      serverRes.browser_probe_skipped = true;
+      const summaryParts: string[] = [];
+      if (hasV4 && serverRes.v4_result) {
+        summaryParts.push(
+          serverRes.v4_result.overseas_open
+            ? `IPv4: 海外端口通畅，国内待直连校验`
+            : `IPv4: 海外端口不可达`
+        );
+      }
+      if (hasV6 && serverRes.v6_result) {
+        summaryParts.push(
+          serverRes.v6_result.overseas_open
+            ? `IPv6: 海外端口通畅，国内待直连校验`
+            : `IPv6: 海外端口不可达`
+        );
+      }
+      if (serverRes.udp_ports_skipped && serverRes.udp_ports_skipped.length > 0) {
+        summaryParts.push(`已跳过纯 UDP 端口: ${serverRes.udp_ports_skipped.join(', ')}`);
+      }
+      serverRes.summary = summaryParts.join('；') || '已跳过代理环境下的本地探测';
+      return serverRes;
     }
-    if (hasV6 && serverRes.v6_result) {
-      summaryParts.push(
-        serverRes.v6_result.overseas_open
-          ? `IPv6: 海外端口通畅，国内待直连校验`
-          : `IPv6: 海外端口不可达`
-      );
-    }
-    if (serverRes.udp_ports_skipped && serverRes.udp_ports_skipped.length > 0) {
-      summaryParts.push(`已跳过纯 UDP 端口: ${serverRes.udp_ports_skipped.join(', ')}`);
-    }
-    serverRes.summary = summaryParts.join('；') || '已跳过代理环境下的本地探测';
-    return serverRes;
+    serverRes.browser_probe_skipped = false;
   }
 
   // 4. 国内直连（或无法确定出口归属地时）对全部 TCP 端口执行浏览器直连校验
