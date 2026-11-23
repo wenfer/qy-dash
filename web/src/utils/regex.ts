@@ -31,6 +31,10 @@ export function validateRegex(pattern?: string | null): { valid: boolean; error?
   }
 }
 
+// 正则编译与匹配全局缓存，避免反复 new RegExp 造成的频繁 GC 与卡顿
+const regexCache = new Map<string, RegExp>();
+const MAX_REGEX_CACHE_SIZE = 500;
+
 /**
  * 安全地编译或测试正则表达式，若遇到语法错误或非法字符则返回 false，永不抛出崩溃异常
  */
@@ -41,8 +45,24 @@ export function safeRegexMatch(
 ): boolean {
   if (!pattern || !text) return false;
   try {
-    const cleanPattern = cleanGoRegexForJS(pattern);
-    return new RegExp(cleanPattern, flags).test(text);
+    const cacheKey = `${flags}:::${pattern}`;
+    let re = regexCache.get(cacheKey);
+    if (!re) {
+      const cleanPattern = cleanGoRegexForJS(pattern);
+      re = new RegExp(cleanPattern, flags);
+      if (regexCache.size >= MAX_REGEX_CACHE_SIZE) {
+        // 清理前 100 个旧条目，防止无界增长
+        const keysToDelete = Array.from(regexCache.keys()).slice(0, 100);
+        for (const k of keysToDelete) {
+          regexCache.delete(k);
+        }
+      }
+      regexCache.set(cacheKey, re);
+    }
+    if (re.global || re.sticky) {
+      re.lastIndex = 0;
+    }
+    return re.test(text);
   } catch {
     return false;
   }

@@ -4,6 +4,10 @@ import {
   AlertCircle,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   Clock,
   Copy,
   Filter,
@@ -32,32 +36,81 @@ function formatTimeAgo(dateStr?: string): string {
   return `${Math.floor(diffSec / 86400)} 天前`;
 }
 
-// 过滤 emoji 表情与国旗字符（与后端 StripEmoji 对齐）
+// 过滤 emoji 表情与国旗字符缓存（与后端 StripEmoji 对齐）
+const emojiCache = new Map<string, string>();
+const MAX_EMOJI_CACHE = 5000;
+
 export function stripEmoji(str: string): string {
   if (!str) return '';
+  const cached = emojiCache.get(str);
+  if (cached !== undefined) return cached;
+
   const stripped = str
     .replace(/[\uD83C][\uDDE6-\uDDFF][\uD83C][\uDDE6-\uDDFF]/g, '')
     .replace(/[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{27BF}]|[\u{FE00}-\u{FE0F}]|[\u{200D}]/gu, '')
     .replace(/\s+/g, ' ')
     .trim();
-  return stripped || str;
+  const res = stripped || str;
+  if (emojiCache.size >= MAX_EMOJI_CACHE) {
+    const keysToDelete = Array.from(emojiCache.keys()).slice(0, 500);
+    for (const k of keysToDelete) emojiCache.delete(k);
+  }
+  emojiCache.set(str, res);
+  return res;
 }
 
-// 从节点名尝试提取国旗 emoji 或匹配预设地区
+// 从节点名尝试提取国旗 emoji 或匹配预设地区缓存
+const flagCache = new Map<string, string>();
+const MAX_FLAG_CACHE = 5000;
+
 function extractNodeFlag(name: string): string {
   if (!name) return '';
+  const cached = flagCache.get(name);
+  if (cached !== undefined) return cached;
+
+  let flag = '';
   // 匹配自带的 flag emoji (如 🇭🇰, 🇯🇵, 🇺🇸 等)
   const emojiMatch = name.match(/[\uD83C][\uDDE6-\uDDFF][\uD83C][\uDDE6-\uDDFF]/);
   if (emojiMatch) {
-    return emojiMatch[0];
-  }
-  // 匹配常见国家地区关键词（经 safeRegexMatch 消除 Go 行内修饰符并安全容错）
-  for (const preset of QUICK_REGION_PRESETS) {
-    if (preset.flag && safeRegexMatch(preset.regex, name)) {
-      return preset.flag;
+    flag = emojiMatch[0];
+  } else {
+    // 匹配常见国家地区关键词（经 safeRegexMatch 消除 Go 行内修饰符并安全容错）
+    for (const preset of QUICK_REGION_PRESETS) {
+      if (preset.flag && safeRegexMatch(preset.regex, name)) {
+        flag = preset.flag;
+        break;
+      }
     }
   }
-  return '';
+
+  if (flagCache.size >= MAX_FLAG_CACHE) {
+    const keysToDelete = Array.from(flagCache.keys()).slice(0, 500);
+    for (const k of keysToDelete) flagCache.delete(k);
+  }
+  flagCache.set(name, flag);
+  return flag;
+}
+
+// 页码数字与省略号序列计算辅助函数
+function getPageNumbers(current: number, total: number): (number | 'dots')[] {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages: (number | 'dots')[] = [];
+  pages.push(1);
+  if (current > 3) {
+    pages.push('dots');
+  }
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  for (let i = start; i <= end; i++) {
+    pages.push(i);
+  }
+  if (current < total - 2) {
+    pages.push('dots');
+  }
+  pages.push(total);
+  return pages;
 }
 
 /** 协议标签低调中性风格 */
@@ -113,7 +166,31 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
     avg_latency: 0,
   });
 
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  // 180ms 防抖同步，避免高频输入时反复触发全量重排与重绘
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput);
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  // 分页状态管理（默认 50 条/页，支持本地持久化记忆）
+  const [pageSize, setPageSize] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem('qy_sub_nodes_pagesize');
+      if (saved) {
+        const val = parseInt(saved, 10);
+        if ([50, 100, 200, 500, 0].includes(val)) return val;
+      }
+    } catch {}
+    return 50;
+  });
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [jumpInput, setJumpInput] = useState<string>('');
+
   const [sourceFilter, setSourceFilter] = useState(initialSourceFilter || 'all');
   const [protoFilter, setProtoFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'alive' | 'dead' | 'songzhong' | 'normal'>('all');
@@ -285,8 +362,8 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
     return nodes
       .filter((n) => {
         // 搜索过滤
-        if (search.trim()) {
-          const q = search.trim().toLowerCase();
+        if (debouncedSearch.trim()) {
+          const q = debouncedSearch.trim().toLowerCase();
           const matchName = n.name && n.name.toLowerCase().includes(q);
           const matchHost = n.host && n.host.toLowerCase().includes(q);
           const matchProto = n.protocol && n.protocol.toLowerCase().includes(q);
@@ -331,22 +408,41 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
         }
         return (a.source_order ?? 0) - (b.source_order ?? 0);
       });
-  }, [nodes, search, sourceFilter, protoFilter, statusFilter, sortBy]);
+  }, [nodes, debouncedSearch, sourceFilter, protoFilter, statusFilter, sortBy]);
+
+  // 任何筛选、排序或分页条数改变时，自动将当前页复位至第 1 页
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [debouncedSearch, sourceFilter, protoFilter, statusFilter, sortBy, pageSize]);
+
+  // 分页计算
+  const totalPages = pageSize > 0 ? Math.max(1, Math.ceil(filteredNodes.length / pageSize)) : 1;
+  const validCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  // 当前页切片展示节点（仅渲染当前页 DOM，将 16000+ DOM 节点降至约 450 个）
+  const paginatedNodes = useMemo(() => {
+    if (pageSize <= 0) return filteredNodes;
+    const start = (validCurrentPage - 1) * pageSize;
+    return filteredNodes.slice(start, start + pageSize);
+  }, [filteredNodes, validCurrentPage, pageSize]);
 
   // 是否存在激活的筛选/排序条件
   const isFiltered =
-    search.trim() !== '' ||
+    searchInput.trim() !== '' ||
+    debouncedSearch.trim() !== '' ||
     sourceFilter !== 'all' ||
     protoFilter !== 'all' ||
     statusFilter !== 'all' ||
     sortBy !== 'default';
 
   const handleResetFilters = () => {
-    setSearch('');
+    setSearchInput('');
+    setDebouncedSearch('');
     setSourceFilter('all');
     setProtoFilter('all');
     setStatusFilter('all');
     setSortBy('default');
+    setCurrentPage(1);
   };
 
   return (
@@ -517,15 +613,25 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
             <Search size={14} className="absolute left-2.5 top-2.5 text-slate-400" />
             <input
               type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  setDebouncedSearch(searchInput);
+                }
+              }}
               placeholder="搜索节点名称、IP 或域名..."
               className="w-full pl-8 pr-7 py-1.5 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
             />
-            {search && (
+            {searchInput && (
               <button
-                onClick={() => setSearch('')}
-                className="absolute right-2 top-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                type="button"
+                onClick={() => {
+                  setSearchInput('');
+                  setDebouncedSearch('');
+                }}
+                className="absolute right-2 top-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                title="清空搜索"
               >
                 <X size={13} />
               </button>
@@ -646,8 +752,13 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
             </button>
           )}
 
-          {/* 排序方式 */}
-          <div className="ml-auto flex items-center gap-1.5">
+          {/* 排序方式与页码指示 */}
+          <div className="ml-auto flex items-center gap-2">
+            {pageSize > 0 && totalPages > 1 && (
+              <span className="text-2xs font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-md shrink-0 tabular-nums">
+                第 {validCurrentPage} / {totalPages} 页
+              </span>
+            )}
             <span className="text-xs text-slate-500 dark:text-slate-400">排序:</span>
             <select
               value={sortBy}
@@ -718,8 +829,9 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
-                {filteredNodes.map((n, idx) => {
-                  const nodeKey = `${n.protocol}-${n.host}-${n.port}-${idx}`;
+                {paginatedNodes.map((n, idx) => {
+                  const globalIndex = pageSize > 0 ? (validCurrentPage - 1) * pageSize + idx : idx;
+                  const nodeKey = `${n.protocol}-${n.host}-${n.port}-${globalIndex}`;
                   const rawName = n.name || '(无名称)';
                   const displayName = stripEmojiEnabled ? stripEmoji(rawName) : rawName;
                   const flag = stripEmojiEnabled ? '' : extractNodeFlag(n.name);
@@ -918,17 +1030,146 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
           </div>
         )}
 
-        {/* 底部数量提示 */}
-        <div className="px-4 py-2 bg-slate-50/60 dark:bg-slate-950/30 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
-          <span>
-            共 <span className="font-semibold text-slate-800 dark:text-slate-200">{nodes.length}</span> 个节点
-            {filteredNodes.length !== nodes.length && (
-              <>（当前筛选展示 <span className="font-semibold text-slate-800 dark:text-slate-200">{filteredNodes.length}</span> 个）</>
+        {/* 底部数量提示与分页控制器 */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-slate-50/80 dark:bg-slate-950/40 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">
+          {/* 左侧节点数量统计与显示范围 */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span>
+              共 <strong className="font-semibold text-slate-900 dark:text-white">{nodes.length}</strong> 个节点
+              {filteredNodes.length !== nodes.length && (
+                <>（筛选出 <strong className="font-semibold text-sky-600 dark:text-sky-400">{filteredNodes.length}</strong> 个）</>
+              )}
+            </span>
+            {pageSize > 0 && filteredNodes.length > 0 && (
+              <>
+                <span className="text-slate-300 dark:text-slate-700">·</span>
+                <span>
+                  显示第 <strong className="font-semibold text-slate-800 dark:text-slate-200">{(validCurrentPage - 1) * pageSize + 1}</strong> - <strong className="font-semibold text-slate-800 dark:text-slate-200">{Math.min(validCurrentPage * pageSize, filteredNodes.length)}</strong> 条
+                </span>
+              </>
             )}
-          </span>
-          <span className="text-2xs text-slate-400 dark:text-slate-500">
-            * 后台任务定时巡检每一个节点可用性，不可用节点将自动标记并在生成订阅时排除
-          </span>
+            {pageSize === 0 && filteredNodes.length > 500 && (
+              <span className="text-2xs text-amber-600 dark:text-amber-400 font-medium">
+                (当前展示全部节点，建议选用分页以获得极速流畅体验)
+              </span>
+            )}
+          </div>
+
+          {/* 中间页码按钮组（仅在启用分页且多于 1 页时展示） */}
+          {pageSize > 0 && totalPages > 1 && (
+            <div className="flex items-center gap-1 select-none">
+              <button
+                type="button"
+                disabled={validCurrentPage <= 1}
+                onClick={() => setCurrentPage(1)}
+                className="p-1 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+                title="第一页"
+              >
+                <ChevronsLeft size={14} />
+              </button>
+              <button
+                type="button"
+                disabled={validCurrentPage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="p-1 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+                title="上一页"
+              >
+                <ChevronLeft size={14} />
+              </button>
+
+              {getPageNumbers(validCurrentPage, totalPages).map((p, idx) => {
+                if (p === 'dots') {
+                  return (
+                    <span key={`dots-${idx}`} className="px-1 text-slate-400 dark:text-slate-600 select-none">
+                      …
+                    </span>
+                  );
+                }
+                const isCur = p === validCurrentPage;
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setCurrentPage(Number(p))}
+                    className={`min-w-[26px] h-6 px-1 rounded-md text-xs font-semibold tabular-nums transition cursor-pointer ${
+                      isCur
+                        ? 'bg-sky-600 text-white shadow-xs'
+                        : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                disabled={validCurrentPage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                className="p-1 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+                title="下一页"
+              >
+                <ChevronRight size={14} />
+              </button>
+              <button
+                type="button"
+                disabled={validCurrentPage >= totalPages}
+                onClick={() => setCurrentPage(totalPages)}
+                className="p-1 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+                title="最后一页"
+              >
+                <ChevronsRight size={14} />
+              </button>
+            </div>
+          )}
+
+          {/* 右侧每页行数下拉与跳页输入 */}
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
+              <span>每页:</span>
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  setPageSize(val);
+                  try {
+                    localStorage.setItem('qy_sub_nodes_pagesize', String(val));
+                  } catch {}
+                }}
+                className="px-2 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-sky-500 cursor-pointer"
+              >
+                <option value={50}>50 条</option>
+                <option value={100}>100 条</option>
+                <option value={200}>200 条</option>
+                <option value={500}>500 条</option>
+                <option value={0}>展示全部</option>
+              </select>
+            </div>
+
+            {pageSize > 0 && totalPages > 1 && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const num = parseInt(jumpInput, 10);
+                  if (!isNaN(num) && num >= 1 && num <= totalPages) {
+                    setCurrentPage(num);
+                    setJumpInput('');
+                  }
+                }}
+                className="flex items-center gap-1 text-slate-600 dark:text-slate-400"
+              >
+                <span>跳至</span>
+                <input
+                  type="text"
+                  value={jumpInput}
+                  onChange={(e) => setJumpInput(e.target.value.replace(/\D/g, ''))}
+                  placeholder={String(validCurrentPage)}
+                  className="w-10 px-1 py-0.5 text-center text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-sky-500 tabular-nums"
+                />
+                <span>页</span>
+              </form>
+            )}
+          </div>
         </div>
       </div>
     </div>
