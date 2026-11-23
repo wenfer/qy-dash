@@ -1,7 +1,7 @@
 # Minimal High-Performance Linux Runtime Container
 FROM alpine:3.20
 
-ARG TARGETARCH=amd64
+ARG TARGETARCH
 
 # Install essential runtime tools (ssh client for optional remote management, curl for probes)
 RUN apk add --no-cache ca-certificates tzdata openssh-client curl

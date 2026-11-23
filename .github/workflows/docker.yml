@@ -79,21 +79,23 @@ jobs:
       # 3. High-Speed Native Compilation (Directly on native runner with warm Go cache)
       - name: Fast Compile Linux Binaries
         run: |
-          mkdir -p bin/dist/${{ matrix.arch }} bin/dist/agents
+          mkdir -p bin/dist/amd64 bin/dist/arm64 bin/dist/agents
           REL_VER="${GITHUB_REF_NAME#v}"
           if [[ -z "$REL_VER" || "$REL_VER" == "main" || "$REL_VER" == "master" ]]; then
             REL_VER=$(node -p "require('./web/package.json').version" 2>/dev/null || grep '"version"' web/package.json | head -1 | awk -F '"' '{print $4}')
           fi
-          echo "⚡ 正在原生架构编译 Linux 二进制 (${{ matrix.arch }})，版本号: v${REL_VER}..."
-          CGO_ENABLED=0 GOOS=linux GOARCH=${{ matrix.arch }} go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/${{ matrix.arch }}/qy-dash-core ./cmd/qy-core && cp -f bin/dist/${{ matrix.arch }}/qy-dash-core bin/dist/${{ matrix.arch }}/qy-core &
+          echo "⚡ 正在编译 Linux 二进制 (amd64 / arm64)，宿主架构: $(uname -m)，版本号: v${REL_VER}..."
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/amd64/qy-dash-core ./cmd/qy-core && cp -f bin/dist/amd64/qy-dash-core bin/dist/amd64/qy-core &
           P1=$!
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/agents/qy-dash-agent-linux-amd64 ./cmd/qy-agent && cp -f bin/dist/agents/qy-dash-agent-linux-amd64 bin/dist/agents/qy-agent-linux-amd64 &
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/arm64/qy-dash-core ./cmd/qy-core && cp -f bin/dist/arm64/qy-dash-core bin/dist/arm64/qy-core &
           P2=$!
-          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/agents/qy-dash-agent-linux-arm64 ./cmd/qy-agent && cp -f bin/dist/agents/qy-dash-agent-linux-arm64 bin/dist/agents/qy-agent-linux-arm64 &
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/agents/qy-dash-agent-linux-amd64 ./cmd/qy-agent && cp -f bin/dist/agents/qy-dash-agent-linux-amd64 bin/dist/agents/qy-agent-linux-amd64 &
           P3=$!
-          wait $P1 && wait $P2 && wait $P3
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.version=${REL_VER}" -o bin/dist/agents/qy-dash-agent-linux-arm64 ./cmd/qy-agent && cp -f bin/dist/agents/qy-dash-agent-linux-arm64 bin/dist/agents/qy-agent-linux-arm64 &
+          P4=$!
+          wait $P1 && wait $P2 && wait $P3 && wait $P4
           echo "✔ 编译完成，二进制产物尺寸:"
-          ls -lh bin/dist/${{ matrix.arch }}/ bin/dist/agents/
+          ls -lh bin/dist/amd64/ bin/dist/arm64/ bin/dist/agents/
 
       # 4. Setup Docker Build Environment (Native runner, zero QEMU emulation overhead)
       - name: Set up Docker Buildx
@@ -129,6 +131,8 @@ jobs:
           context: .
           file: ./Dockerfile
           platforms: ${{ matrix.platform }}
+          build-args: |
+            TARGETARCH=${{ matrix.arch }}
           labels: ${{ steps.meta.outputs.labels }}
           outputs: ${{ env.BUILD_OUTPUT }}
 
