@@ -649,6 +649,52 @@ proxies:
 	if uriNode.DialerProxy != "香港前置" {
 		t.Errorf("URI 节点 DialerProxy 应为 香港前置，实际为: %s", uriNode.DialerProxy)
 	}
+	// 4. Clash YAML 中自带 "前置-机场"，应自动归一化为 "前置节点"
+	airportYaml := `
+proxies:
+  - name: "机场落地节点"
+    type: vless
+    server: 5.5.5.5
+    port: 443
+    uuid: test-uuid-airport
+    dialer-proxy: "前置-机场"
+`
+	apNodes, err := ParseContent(airportYaml)
+	if err != nil {
+		t.Fatalf("ParseContent 失败: %v", err)
+	}
+	if len(apNodes) != 1 {
+		t.Fatalf("节点数量不符: %d", len(apNodes))
+	}
+	if apNodes[0].DialerProxy != "前置节点" {
+		t.Errorf("节点 DialerProxy 应被归一化为 前置节点，实际为: %s", apNodes[0].DialerProxy)
+	}
+
+	// 5. Singbox JSON 中自带 "前置-机场"，应自动归一化为 "前置节点"
+	airportJSON := `
+{
+  "outbounds": [
+    {
+      "type": "vless",
+      "tag": "机场落地节点SB",
+      "server": "6.6.6.6",
+      "server_port": 443,
+      "uuid": "test-uuid-sb-airport",
+      "detour": "前置-机场"
+    }
+  ]
+}
+`
+	sbApNodes, err := ParseContent(airportJSON)
+	if err != nil {
+		t.Fatalf("ParseContent 失败: %v", err)
+	}
+	if len(sbApNodes) != 1 {
+		t.Fatalf("Singbox 节点数量不符: %d", len(sbApNodes))
+	}
+	if sbApNodes[0].DialerProxy != "前置节点" {
+		t.Errorf("Singbox 节点 DialerProxy 应被归一化为 前置节点，实际为: %s", sbApNodes[0].DialerProxy)
+	}
 }
 
 func base64Encode(s string) string {

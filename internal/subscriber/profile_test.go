@@ -300,7 +300,7 @@ func TestReconcileOrphanDialerProxyAndDetour(t *testing.T) {
 	}
 	foundWarning := false
 	for _, w := range out.Warnings {
-		if strings.Contains(w, "前置-机场") && strings.Contains(w, "不存在") {
+		if (strings.Contains(w, "前置节点") || strings.Contains(w, "前置-机场")) && strings.Contains(w, "不存在") {
 			foundWarning = true
 			break
 		}
@@ -319,13 +319,92 @@ func TestReconcileOrphanDialerProxyAndDetour(t *testing.T) {
 	}
 	foundSbWarning := false
 	for _, w := range sbOut.Warnings {
-		if strings.Contains(w, "前置-机场") && strings.Contains(w, "不存在") {
+		if (strings.Contains(w, "前置节点") || strings.Contains(w, "前置-机场")) && strings.Contains(w, "不存在") {
 			foundSbWarning = true
 			break
 		}
 	}
 	if !foundSbWarning {
 		t.Errorf("sing-box 输出应记录 detour 不存在的警告，实际警告: %v", sbOut.Warnings)
+	}
+}
+
+// TestNormalizeDialerProxyToBuiltinGroup 验证：
+// 1. 节点自带 dialer-proxy: "前置-机场" 被自动转为 "前置节点"；
+// 2. 当配置中包含内置的 "前置节点" 策略组时，dialer-proxy / detour 完整保留且不触发悬空移除告警。
+func TestNormalizeDialerProxyToBuiltinGroup(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{
+			Name:        "US-静态151「洛杉矶」",
+			Protocol:    "http",
+			Host:        "brd.superproxy.io",
+			Port:        44445,
+			DialerProxy: "前置-机场",
+			Params:      map[string]string{"username": "u", "password": "p"},
+		},
+		{
+			Name:     "正常直连节点",
+			Protocol: "vless",
+			Host:     "1.1.1.1",
+			Port:     443,
+			Params:   map[string]string{"uuid": "abc-123"},
+		},
+	}
+	p := &model.SubProfile{
+		Name: "内置前置节点方案",
+		Groups: []model.ProxyGroupDef{
+			{
+				Name:     "节点选择",
+				Type:     model.GroupTypeSelect,
+				Includes: []string{"自动测速", "前置节点", "DIRECT"},
+			},
+			{
+				Name:     "前置节点",
+				Type:     model.GroupTypeSelect,
+				Includes: []string{"DIRECT"},
+			},
+			{
+				Name: "自动测速",
+				Type: model.GroupTypeURLTest,
+				URL:  "http://www.gstatic.com/generate_204",
+			},
+		},
+		Rules: []string{"MATCH,节点选择"},
+	}
+	rp, err := buildRenderProfile(p)
+	if err != nil {
+		t.Fatalf("编译方案失败: %v", err)
+	}
+
+	// 1. Clash 渲染验证：前置-机场 自动转为 前置节点，且 dialer-proxy 被成功保留
+	out, err := renderClash(nodes, true, rp)
+	if err != nil {
+		t.Fatalf("renderClash 不应报错: %v", err)
+	}
+	if !strings.Contains(out.Content, "dialer-proxy: 前置节点") {
+		t.Errorf("Clash 输出必须包含转换后的 dialer-proxy: 前置节点，实际输出:\n%s", out.Content)
+	}
+	if strings.Contains(out.Content, "dialer-proxy: 前置-机场") {
+		t.Errorf("Clash 输出不应再包含旧的前置-机场:\n%s", out.Content)
+	}
+	for _, w := range out.Warnings {
+		if strings.Contains(w, "前置") && strings.Contains(w, "不存在") {
+			t.Errorf("不应产生前置代理不存在的警告: %s", w)
+		}
+	}
+
+	// 2. sing-box 渲染验证：detour 被成功保留为 前置节点
+	sbOut, err := renderSingboxWithProfile(nodes, &rp)
+	if err != nil {
+		t.Fatalf("renderSingboxWithProfile 不应报错: %v", err)
+	}
+	if !strings.Contains(sbOut.Content, `"detour":"前置节点"`) && !strings.Contains(sbOut.Content, `"detour": "前置节点"`) {
+		t.Errorf("sing-box 输出必须包含保留的 detour: 前置节点:\n%s", sbOut.Content)
+	}
+	for _, w := range sbOut.Warnings {
+		if strings.Contains(w, "前置") && strings.Contains(w, "不存在") {
+			t.Errorf("不应产生前置代理不存在的警告: %s", w)
+		}
 	}
 }
 

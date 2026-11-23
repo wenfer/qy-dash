@@ -30,6 +30,17 @@ const (
 
 // ---- 格式嗅探 ----
 
+// NormalizeDialerProxy 统一规范化前置代理名称。
+// 许多外部机场或规则节点会自带 dialer-proxy: "前置-机场"（或 "前置_机场" 等），
+// 系统将其统一映射为内置的 "前置节点" 策略组名称。
+func NormalizeDialerProxy(dp string) string {
+	trimmed := strings.Trim(strings.TrimSpace(dp), `"'`)
+	if trimmed == "前置-机场" || trimmed == "前置_机场" || trimmed == "前置 机场" || strings.EqualFold(trimmed, "前置-机场") {
+		return "前置节点"
+	}
+	return trimmed
+}
+
 // DetectFormat 按文档 §3.2 顺序嗅探输入格式：
 //  1. 以 "proxies:" 开头        → Clash YAML
 //  2. 以 "{" 开头且含 "outbounds" → sing-box JSON
@@ -184,22 +195,41 @@ func ParseURI(raw string) (model.ProxyNode, error) {
 	scheme := strings.ToLower(raw[:idx])
 	rest := raw[idx+3:]
 
+	var node model.ProxyNode
+	var err error
 	switch scheme {
 	case "vless", "trojan", "hysteria2", "tuic", "anytls":
-		return parseUserinfoURI(scheme, rest, raw)
+		node, err = parseUserinfoURI(scheme, rest, raw)
 	case "ss", "shadowsocks":
-		return parseSSURI("ss", rest, raw)
+		node, err = parseSSURI("ss", rest, raw)
 	case "vmess":
-		return parseVmessURI(rest, raw)
+		node, err = parseVmessURI(rest, raw)
 	case "http", "https":
-		return parseHTTPURI(scheme, rest, raw)
+		node, err = parseHTTPURI(scheme, rest, raw)
 	case "socks", "socks5":
-		return parseSocksURI(scheme, rest, raw)
+		node, err = parseSocksURI(scheme, rest, raw)
 	case "hysteria":
-		return parseHysteria1URI(scheme, rest, raw)
+		node, err = parseHysteria1URI(scheme, rest, raw)
 	default:
 		return model.ProxyNode{}, fmt.Errorf("不支持的协议 %q", scheme)
 	}
+	if err != nil {
+		return node, err
+	}
+	if node.DialerProxy != "" {
+		node.DialerProxy = NormalizeDialerProxy(node.DialerProxy)
+		if node.Params != nil {
+			node.Params["dialer_proxy"] = node.DialerProxy
+			node.Params["dialer-proxy"] = node.DialerProxy
+		}
+	} else if node.Params != nil {
+		if dp := paramAny(node.Params, "dialer_proxy", "dialer-proxy"); dp != "" {
+			node.DialerProxy = NormalizeDialerProxy(dp)
+			node.Params["dialer_proxy"] = node.DialerProxy
+			node.Params["dialer-proxy"] = node.DialerProxy
+		}
+	}
+	return node, nil
 }
 
 // rawNode 为无法解析的 URI 构造透传节点。
@@ -296,7 +326,9 @@ func parseUserinfoURI(scheme, rest, raw string) (model.ProxyNode, error) {
 		}
 	}
 	if dp := paramAny(node.Params, "dialer_proxy", "dialer-proxy"); dp != "" {
-		node.DialerProxy = dp
+		node.DialerProxy = NormalizeDialerProxy(dp)
+		node.Params["dialer_proxy"] = node.DialerProxy
+		node.Params["dialer-proxy"] = node.DialerProxy
 	}
 	return node, nil
 }
@@ -457,7 +489,9 @@ func parseHTTPURI(scheme, rest, raw string) (model.ProxyNode, error) {
 		}
 	}
 	if dp := paramAny(node.Params, "dialer_proxy", "dialer-proxy"); dp != "" {
-		node.DialerProxy = dp
+		node.DialerProxy = NormalizeDialerProxy(dp)
+		node.Params["dialer_proxy"] = node.DialerProxy
+		node.Params["dialer-proxy"] = node.DialerProxy
 	}
 	return node, nil
 }
@@ -526,7 +560,9 @@ func parseSocksURI(scheme, rest, raw string) (model.ProxyNode, error) {
 		}
 	}
 	if dp := paramAny(node.Params, "dialer_proxy", "dialer-proxy"); dp != "" {
-		node.DialerProxy = dp
+		node.DialerProxy = NormalizeDialerProxy(dp)
+		node.Params["dialer_proxy"] = node.DialerProxy
+		node.Params["dialer-proxy"] = node.DialerProxy
 	}
 	return node, nil
 }
@@ -814,7 +850,8 @@ func clashProxyToNode(p map[string]any) (model.ProxyNode, error) {
 		setStr(p, "dialer_proxy", &node, "dialer_proxy")
 	}
 	if node.Params["dialer_proxy"] != "" {
-		node.DialerProxy = node.Params["dialer_proxy"]
+		node.DialerProxy = NormalizeDialerProxy(node.Params["dialer_proxy"])
+		node.Params["dialer_proxy"] = node.DialerProxy
 		node.Params["dialer-proxy"] = node.DialerProxy
 	}
 	return node, nil
@@ -1126,18 +1163,18 @@ func singboxOutboundToNode(ob map[string]any) (model.ProxyNode, error) {
 	}
 
 	// detour (sing-box) / dialer-proxy
+	var rawDP string
 	if dt, ok := ob["detour"].(string); ok && dt != "" {
-		node.DialerProxy = dt
-		node.Params["dialer_proxy"] = dt
-		node.Params["dialer-proxy"] = dt
+		rawDP = dt
 	} else if dp, ok := ob["dialer-proxy"].(string); ok && dp != "" {
-		node.DialerProxy = dp
-		node.Params["dialer_proxy"] = dp
-		node.Params["dialer-proxy"] = dp
+		rawDP = dp
 	} else if dp, ok := ob["dialer_proxy"].(string); ok && dp != "" {
-		node.DialerProxy = dp
-		node.Params["dialer_proxy"] = dp
-		node.Params["dialer-proxy"] = dp
+		rawDP = dp
+	}
+	if rawDP != "" {
+		node.DialerProxy = NormalizeDialerProxy(rawDP)
+		node.Params["dialer_proxy"] = node.DialerProxy
+		node.Params["dialer-proxy"] = node.DialerProxy
 	}
 
 	// ss plugin (sing-box)

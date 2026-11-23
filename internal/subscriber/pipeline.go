@@ -210,12 +210,19 @@ func filterNodes(nodes []model.ProxyNode, rule *model.ConversionRule) []model.Pr
 		}
 		// 6. 附加前置代理 (dialer-proxy)
 		if dp := strings.TrimSpace(rule.DialerProxy); dp != "" {
-			n.DialerProxy = dp
+			norm := NormalizeDialerProxy(dp)
+			n.DialerProxy = norm
 			if n.Params == nil {
 				n.Params = make(map[string]string)
 			}
-			n.Params["dialer_proxy"] = dp
-			n.Params["dialer-proxy"] = dp
+			n.Params["dialer_proxy"] = norm
+			n.Params["dialer-proxy"] = norm
+		} else if n.DialerProxy != "" {
+			n.DialerProxy = NormalizeDialerProxy(n.DialerProxy)
+			if n.Params != nil {
+				n.Params["dialer_proxy"] = n.DialerProxy
+				n.Params["dialer-proxy"] = n.DialerProxy
+			}
 		}
 		out = append(out, n)
 	}

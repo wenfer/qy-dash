@@ -142,7 +142,7 @@ func expandSingboxGroups(specs []ProxyGroupSpec, nodeOutbounds []sbOutbound) ([]
 
 		// 若策略组指定了 DialerProxy，自动为其成员建立带有 detour 的链式 outbound
 		if strings.TrimSpace(s.DialerProxy) != "" {
-			entryName := strings.TrimSpace(s.DialerProxy)
+			entryName := NormalizeDialerProxy(s.DialerProxy)
 			if entryName == s.Name {
 				warnings = append(warnings, fmt.Sprintf(
 					"策略组「%s」的前置代理不能指向自身，已跳过链式代理注入", s.Name))
@@ -685,7 +685,8 @@ func reconcileDetours(nodeOutbounds []sbOutbound, groupOutbounds []sbOutbound) (
 
 	var warnings []string
 	for i := range nodeOutbounds {
-		dt := strings.TrimSpace(nodeOutbounds[i].Detour)
+		dt := NormalizeDialerProxy(nodeOutbounds[i].Detour)
+		nodeOutbounds[i].Detour = dt
 		if dt == "" {
 			continue
 		}

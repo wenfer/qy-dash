@@ -606,7 +606,7 @@ func applyDialerProxies(proxies []clashProxy, groups []clashGroup, specs []Proxy
 
 		// 场景 A: 现代 dialer-proxy 策略组（组内指定了 dialer_proxy: "前置代理名"）
 		if hasSpec && strings.TrimSpace(spec.DialerProxy) != "" && g.Type != "relay" {
-			entryName := strings.TrimSpace(spec.DialerProxy)
+			entryName := NormalizeDialerProxy(spec.DialerProxy)
 			if entryName == g.Name {
 				warnings = append(warnings, fmt.Sprintf(
 					"策略组「%s」的前置代理不能指向自身，已跳过链式代理注入", g.Name))
@@ -780,7 +780,8 @@ func reconcileDialerProxies(proxies []clashProxy, groups []clashGroup) ([]clashP
 
 	var warnings []string
 	for i := range proxies {
-		dp := strings.TrimSpace(proxies[i].DialerProxy)
+		dp := NormalizeDialerProxy(proxies[i].DialerProxy)
+		proxies[i].DialerProxy = dp
 		if dp == "" {
 			continue
 		}
@@ -810,9 +811,9 @@ func nodeToClashProxy(n model.ProxyNode) (clashProxy, bool) {
 	if name == "" {
 		name = fmt.Sprintf("%s %s:%d", n.Protocol, n.Host, n.Port)
 	}
-	dp := n.DialerProxy
+	dp := NormalizeDialerProxy(n.DialerProxy)
 	if dp == "" {
-		dp = paramAny(n.Params, "dialer_proxy", "dialer-proxy")
+		dp = NormalizeDialerProxy(paramAny(n.Params, "dialer_proxy", "dialer-proxy"))
 	}
 	p := clashProxy{
 		Name:          name,
@@ -1265,9 +1266,9 @@ func nodeToSingboxOutbound(n model.ProxyNode) (sbOutbound, bool) {
 	if tag == "" {
 		tag = fmt.Sprintf("%s %s:%d", n.Protocol, n.Host, n.Port)
 	}
-	dt := n.DialerProxy
+	dt := NormalizeDialerProxy(n.DialerProxy)
 	if dt == "" {
-		dt = paramAny(n.Params, "dialer_proxy", "dialer-proxy", "detour")
+		dt = NormalizeDialerProxy(paramAny(n.Params, "dialer_proxy", "dialer-proxy", "detour"))
 	}
 	ob := sbOutbound{
 		Tag:           tag,

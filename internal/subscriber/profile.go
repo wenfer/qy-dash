@@ -360,7 +360,7 @@ func buildRenderProfile(profile *model.SubProfile) (RenderProfile, error) {
 			URL:         g.URL,
 			Interval:    g.Interval,
 			Tolerance:   g.Tolerance,
-			DialerProxy: g.DialerProxy,
+			DialerProxy: NormalizeDialerProxy(g.DialerProxy),
 		})
 	}
 
