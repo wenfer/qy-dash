@@ -1,15 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   AlertCircle,
-  Bot,
   Code2,
   Plus,
-  Radio,
-  Send,
-  ShieldCheck,
   Trash2,
-  Tv,
-  Zap,
 } from 'lucide-react';
 import type { ProxyGroupDef } from '../../types';
 
@@ -17,7 +11,6 @@ export interface SubProfileRulesTabProps {
   rulesText: string;
   onChangeRulesText: (text: string) => void;
   groups: ProxyGroupDef[];
-  onAutoSetupWebsiteUrlTest: () => void;
   onAutoCreateMissingGroup: (targetName: string) => void;
 }
 
@@ -25,17 +18,8 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
   rulesText,
   onChangeRulesText,
   groups,
-  onAutoSetupWebsiteUrlTest,
   onAutoCreateMissingGroup,
 }) => {
-  // 默认快捷分流目标组
-  const [selectedQuickTarget, setSelectedQuickTarget] = useState('DIRECT');
-
-  useEffect(() => {
-    if (groups.length > 0 && !groups.some((g) => g.name === selectedQuickTarget) && selectedQuickTarget !== 'DIRECT' && selectedQuickTarget !== 'REJECT') {
-      setSelectedQuickTarget(groups[0].name || 'DIRECT');
-    }
-  }, [groups, selectedQuickTarget]);
 
   // 单条防呆规则添加器状态
   const [newRuleType, setNewRuleType] = useState('DOMAIN-SUFFIX');
@@ -58,22 +42,6 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
 
   const insertRuleSnippet = (snippet: string) => {
     onChangeRulesText(rulesText ? `${snippet}\n${rulesText}` : snippet);
-  };
-
-  const handleAddSceneRules = (rulesToAdd: string[]) => {
-    const existing = new Set(
-      rulesText
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean)
-    );
-    const toPrepend: string[] = [];
-    rulesToAdd.forEach((r) => {
-      if (!existing.has(r)) toPrepend.push(r);
-    });
-    if (toPrepend.length > 0) {
-      onChangeRulesText(rulesText ? `${toPrepend.join('\n')}\n${rulesText}` : toPrepend.join('\n'));
-    }
   };
 
   const handleAddSingleRule = () => {
@@ -273,202 +241,6 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
 
   return (
     <div className="space-y-3.5">
-      {/* 常用分流场景快捷追加工具栏 */}
-      <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center space-x-1.5 text-xs text-slate-800 dark:text-slate-200">
-            <span className="font-semibold">分流规则快捷配置</span>
-          </div>
-
-          <div className="flex items-center space-x-2 text-xs">
-            <button
-              type="button"
-              onClick={onAutoSetupWebsiteUrlTest}
-              className="px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs transition cursor-pointer flex items-center space-x-1"
-              title="自动添加常用服务 (AI、流媒体、TG) 的测速策略组与规则"
-            >
-              <Zap size={12} />
-              <span>载入常用服务规则</span>
-            </button>
-
-            <div className="flex items-center space-x-1 text-xs">
-              <span className="text-slate-500 dark:text-slate-400 text-xs">目标策略组:</span>
-              <select
-                value={selectedQuickTarget}
-                onChange={(e) => setSelectedQuickTarget(e.target.value)}
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-0.5 text-xs font-semibold text-slate-800 dark:text-slate-200 outline-none focus:border-sky-500 cursor-pointer"
-              >
-                {groups
-                  .filter((g) => g.name.trim())
-                  .map((g) => (
-                    <option key={g.name} value={g.name}>
-                      {g.name} ({g.type})
-                    </option>
-                  ))}
-                <option value="DIRECT">DIRECT (直连)</option>
-                <option value="REJECT">REJECT (拦截)</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {/* 场景按钮栅格 */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-          <button
-            type="button"
-            onClick={() =>
-              handleAddSceneRules([
-                `DOMAIN-SUFFIX,openai.com,${selectedQuickTarget}`,
-                `DOMAIN-SUFFIX,chatgpt.com,${selectedQuickTarget}`,
-                `DOMAIN-SUFFIX,anthropic.com,${selectedQuickTarget}`,
-                `DOMAIN-SUFFIX,claude.ai,${selectedQuickTarget}`,
-                `DOMAIN-KEYWORD,openai,${selectedQuickTarget}`,
-              ])
-            }
-            className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
-          >
-            <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-              <Bot size={13} className="text-slate-500" />
-              <span>AI (ChatGPT / Claude)</span>
-            </span>
-            <span className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
-              → 流向: {selectedQuickTarget}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              handleAddSceneRules([
-                `DOMAIN-SUFFIX,youtube.com,${selectedQuickTarget}`,
-                `DOMAIN-SUFFIX,googlevideo.com,${selectedQuickTarget}`,
-                `DOMAIN-SUFFIX,netflix.com,${selectedQuickTarget}`,
-                `DOMAIN-SUFFIX,nflxvideo.net,${selectedQuickTarget}`,
-                `DOMAIN-SUFFIX,spotify.com,${selectedQuickTarget}`,
-              ])
-            }
-            className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
-          >
-            <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-              <Tv size={13} className="text-slate-500" />
-              <span>海外流媒体 (YouTube/NF)</span>
-            </span>
-            <span className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
-              → 流向: {selectedQuickTarget}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              handleAddSceneRules([
-                `DOMAIN-SUFFIX,t.me,${selectedQuickTarget}`,
-                `DOMAIN-SUFFIX,telegram.org,${selectedQuickTarget}`,
-                `IP-CIDR,91.108.4.0/22,${selectedQuickTarget},no-resolve`,
-                `IP-CIDR,149.154.160.0/20,${selectedQuickTarget},no-resolve`,
-              ])
-            }
-            className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
-          >
-            <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-              <Send size={13} className="text-slate-500" />
-              <span>Telegram 消息</span>
-            </span>
-            <span className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
-              → 流向: {selectedQuickTarget}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              handleAddSceneRules([
-                `DOMAIN,api.ip.sb,DIRECT`,
-                `DOMAIN-SUFFIX,ip.sb,DIRECT`,
-                `DOMAIN,ipinfo.io,DIRECT`,
-                `DOMAIN,ipwho.is,DIRECT`,
-                `DOMAIN-SUFFIX,ipwho.is,DIRECT`,
-                `DOMAIN-SUFFIX,cn,DIRECT`,
-                `GEOIP,CN,DIRECT`,
-              ])
-            }
-            className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
-          >
-            <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-              <Radio size={13} className="text-slate-500" />
-              <span>大陆与测活直连 (DIRECT)</span>
-            </span>
-            <span className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
-              → 大陆流量与 GFW 测活直连
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              handleAddSceneRules([
-                `DOMAIN-KEYWORD,adservice,REJECT`,
-                `DOMAIN-SUFFIX,doubleclick.net,REJECT`,
-                `DOMAIN-SUFFIX,google-analytics.com,REJECT`,
-              ])
-            }
-            className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
-          >
-            <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-              <ShieldCheck size={13} className="text-slate-500" />
-              <span>广告过滤拦截 (REJECT)</span>
-            </span>
-            <span className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
-              → 流向: REJECT 拒绝
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              handleAddSceneRules([
-                `DOMAIN-SUFFIX,apple.com,${selectedQuickTarget}`,
-                `DOMAIN-SUFFIX,icloud.com,${selectedQuickTarget}`,
-                `DOMAIN-SUFFIX,cdn-apple.com,DIRECT`,
-              ])
-            }
-            className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
-          >
-            <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-              <span>Apple 国际服务</span>
-            </span>
-            <span className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
-              → 流向: {selectedQuickTarget}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleAddSceneRules([`MATCH,${selectedQuickTarget}`])}
-            className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between"
-          >
-            <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-              <span>兜底规则 (MATCH)</span>
-            </span>
-            <span className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
-              → 流向: {selectedQuickTarget}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onChangeRulesText('')}
-            className="p-2 rounded-md bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer flex flex-col justify-between text-slate-400 hover:text-rose-500"
-          >
-            <span className="font-medium flex items-center space-x-1">
-              <Trash2 size={12} />
-              <span>清空所有规则</span>
-            </span>
-            <span className="text-2xs text-slate-400 mt-1">重新编写</span>
-          </button>
-        </div>
-      </div>
-
       {/* 单条规则可视化防呆添加器 */}
       <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/50 space-y-2">
         <div className="flex items-center space-x-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -675,8 +447,8 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
                 onClick={() =>
                   insertRuleSnippet(
                     syntax === 'MATCH'
-                      ? `MATCH,${selectedQuickTarget}`
-                      : `${syntax},example.com,${selectedQuickTarget}`
+                      ? `MATCH,${newRuleTarget || 'DIRECT'}`
+                      : `${syntax},example.com,${newRuleTarget || 'DIRECT'}`
                   )
                 }
                 className="px-1.5 py-0.5 rounded-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition cursor-pointer"

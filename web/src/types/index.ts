@@ -715,3 +715,102 @@ export interface ExecShareCommandResponse {
   error?: string;
 }
 
+/* ============================================================
+ * 订阅转换 AI 助手 (Subscription AI Agent & MCP)
+ * ============================================================ */
+
+export interface AIAgentConfig {
+  base_url: string;
+  api_key?: string;
+  model: string;
+  context_window: number;
+  max_output_tokens: number;
+  temperature: number;
+  headers?: string;
+  prompt_version?: string;
+}
+
+export interface AgentPlanStep {
+  seq: number;
+  skill: string;
+  params: any;
+  reason: string;
+  impact: 'new' | 'update';
+  reversible: boolean;
+  cancelled?: boolean;
+}
+
+export interface AgentPlan {
+  plan_id: string;
+  summary: string;
+  steps: AgentPlanStep[];
+  warnings?: string[];
+  missing_info?: string[];
+}
+
+export interface AgentAskOption {
+  label: string;
+  value: string;
+  description?: string;
+}
+
+export interface AgentAsk {
+  question: string;
+  param_key: string;
+  options?: AgentAskOption[];
+  allow_custom: boolean;
+}
+
+export interface AgentToolProgress {
+  skill: string;
+  status: 'running' | 'success' | 'error';
+  summary: string;
+  duration_ms?: number;
+}
+
+export interface AgentMessage {
+  role: 'system' | 'user' | 'assistant' | 'tool';
+  content?: string;
+  name?: string;
+  tool_call_id?: string;
+}
+
+export interface AgentChatResponse {
+  session_id: string;
+  trace_id: string;
+  role: string;
+  content: string;
+  tool_progress?: AgentToolProgress[];
+  plan?: AgentPlan;
+  ask?: AgentAsk;
+  preview?: SubOutputPreview;
+  sub_url?: string;
+  tokens_used?: number;
+  error?: string;
+}
+
+export interface AgentMCPToken {
+  id: string;
+  user_id: string;
+  token_prefix: string;
+  plain_token?: string;
+  scope: 'readonly' | 'readwrite';
+  ttl_sec: number;
+  expires_at: string;
+  note: string;
+  last_used_at?: string;
+  revoked_at?: string;
+  created_at: string;
+}
+
+export interface AgentConfirmation {
+  confirm_id: string;
+  token_id: string;
+  plan_digest: string;
+  plan_data: string;
+  status: 'pending' | 'approved' | 'consumed' | 'rejected' | 'expired';
+  expires_at: string;
+  created_at: string;
+}
+
+

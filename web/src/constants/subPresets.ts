@@ -165,7 +165,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
   {
     name: '前置节点',
     type: 'select',
-    includes: ['DIRECT'],
+    includes: [],
     filter: '',
     desc: '前置跳板代理（支持选择 DIRECT 或自定义前置节点）',
     category: 'system',
@@ -271,7 +271,7 @@ export const GROUP_TEMPLATES: GroupTemplate[] = [
     name: '自建优先(故障转移)',
     type: 'fallback',
     url: 'http://www.gstatic.com/generate_204',
-    includes: ['自建节点', '自动测速', 'DIRECT'],
+    includes: [],
     interval: 180,
     tolerance: 100,
     desc: '首选自建节点，故障时切到自动测速组',

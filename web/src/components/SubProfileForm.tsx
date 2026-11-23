@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import {
   createSubProfile,
+  getSubProfiles,
   updateSubProfile,
   validateSubProfile,
   apiFetch,
@@ -66,7 +67,7 @@ const defaultGroups = (): ProxyGroupDef[] => [
   {
     name: '节点选择',
     type: 'select',
-    includes: ['自动测速', '前置节点', 'DIRECT'],
+    includes: [],
     filter: '',
     exclude: '',
     protocols: [],
@@ -75,7 +76,7 @@ const defaultGroups = (): ProxyGroupDef[] => [
   {
     name: '前置节点',
     type: 'select',
-    includes: ['DIRECT'],
+    includes: [],
     filter: '',
     exclude: '',
     protocols: [],
@@ -149,6 +150,44 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       })
       .join('\n');
   });
+
+  // 同步外部 profile 属性更新（防初次挂载时 profile 尚未加载导致的空数据或重复创建）
+  useEffect(() => {
+    if (profile) {
+      if (profile.name) setName(profile.name);
+      if (profile.description) setDescription(profile.description);
+      if (profile.groups && profile.groups.length > 0) {
+        setGroups(
+          profile.groups.map((g) => ({
+            ...g,
+            includes: (g.includes || []).map((inc) =>
+              inc === '直连' ? 'DIRECT' : inc === '拒绝' || inc === '拦截' ? 'REJECT' : inc
+            ),
+          }))
+        );
+      }
+      if (profile.rule_providers) {
+        setProviders(profile.rule_providers);
+      }
+      if (profile.rules) {
+        setRulesText(
+          profile.rules
+            .map((r) => {
+              const parts = r.split(',');
+              if (parts.length >= 2) {
+                const lastIdx = parts.length - 1;
+                const target = parts[lastIdx].trim();
+                if (target === '直连') parts[lastIdx] = 'DIRECT';
+                else if (target === '拒绝' || target === '拦截') parts[lastIdx] = 'REJECT';
+                return parts.join(',');
+              }
+              return r;
+            })
+            .join('\n')
+        );
+      }
+    }
+  }, [profile?.id, profile?.updated_at]);
 
   // 自建节点探测与列表
   const [loadedServers, setLoadedServers] = useState<ServerWithStats[]>(servers || []);
@@ -315,29 +354,52 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   };
 
   const removeGroup = (index: number) => {
-    setGroups((prev) => prev.filter((_, i) => i !== index));
+    const next = groups.filter((_, i) => i !== index);
+    setGroups(next);
     if (editingGroupIndex === index) {
       setEditingGroupIndex(null);
     } else if (editingGroupIndex !== null && editingGroupIndex > index) {
       setEditingGroupIndex(editingGroupIndex - 1);
     }
+    void submitProfile(next);
   };
 
   const moveGroup = (index: number, direction: -1 | 1) => {
     const target = index + direction;
     if (target < 0 || target >= groups.length) return;
-    setGroups((prev) => {
-      const next = [...prev];
-      const tmp = next[index];
-      next[index] = next[target];
-      next[target] = tmp;
-      return next;
-    });
+    const next = [...groups];
+    const tmp = next[index];
+    next[index] = next[target];
+    next[target] = tmp;
+    setGroups(next);
     if (editingGroupIndex === index) {
       setEditingGroupIndex(target);
     } else if (editingGroupIndex === target) {
       setEditingGroupIndex(index);
     }
+    void submitProfile(next);
+  };
+
+  const handleReorderGroups = (sourceIndex: number, targetIndex: number) => {
+    if (sourceIndex === targetIndex || sourceIndex < 0 || targetIndex < 0) return;
+    if (sourceIndex >= groups.length || targetIndex >= groups.length) return;
+
+    const next = [...groups];
+    const [moved] = next.splice(sourceIndex, 1);
+    next.splice(targetIndex, 0, moved);
+    setGroups(next);
+
+    if (editingGroupIndex === sourceIndex) {
+      setEditingGroupIndex(targetIndex);
+    } else if (editingGroupIndex !== null) {
+      if (sourceIndex < editingGroupIndex && targetIndex >= editingGroupIndex) {
+        setEditingGroupIndex(editingGroupIndex - 1);
+      } else if (sourceIndex > editingGroupIndex && targetIndex <= editingGroupIndex) {
+        setEditingGroupIndex(editingGroupIndex + 1);
+      }
+    }
+
+    void submitProfile(next);
   };
 
   const applyTemplateToGroup = (index: number, tmpl: GroupTemplate) => {
@@ -378,13 +440,13 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       {
         name: '节点选择',
         type: 'select',
-        includes: ['自动测速', '前置节点', 'Google', 'OpenAI/AI', '海外流媒体', 'Telegram', 'DIRECT'],
+        includes: [],
         filter: '',
       },
       {
         name: '前置节点',
         type: 'select',
-        includes: ['DIRECT'],
+        includes: [],
         filter: '',
       },
       {
@@ -514,7 +576,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         name: '主力出网 (自建优先)',
         type: 'fallback',
         url: 'http://www.gstatic.com/generate_204',
-        includes: ['自建节点', '自动测速', 'DIRECT'],
+        includes: [],
         filter: '',
         interval: 180,
         tolerance: 100,
@@ -548,111 +610,13 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     if (!name) setName('自建优先 (故障转移)');
   };
 
-  // 一键配齐网站专属 URL-TEST 架构
-  const handleAutoSetupWebsiteUrlTest = () => {
-    const existingGroupNames = new Set(groups.map((g) => g.name.trim()));
-    const groupsToAdd: ProxyGroupDef[] = [];
-
-    if (!existingGroupNames.has('OpenAI/AI') && !existingGroupNames.has('OpenAI')) {
-      groupsToAdd.push({
-        name: 'OpenAI/AI',
-        type: 'url-test',
-        url: 'https://chatgpt.com/cdn-cgi/trace',
-        includes: [],
-        filter: '(?i)美|US|United States|日本|JP|Singapore|SG|狮城',
-        exclude_songzhong: true,
-        exclude_invalid: true,
-        interval: 300,
-        tolerance: 50,
-      });
-    }
-
-    if (!existingGroupNames.has('海外流媒体') && !existingGroupNames.has('流媒体')) {
-      groupsToAdd.push({
-        name: '海外流媒体',
-        type: 'url-test',
-        url: 'https://www.youtube.com/generate_204',
-        includes: [],
-        filter: '(?i)香港|HK|日本|JP|美|US|新加坡|SG|台湾|TW',
-        exclude_songzhong: true,
-        exclude_invalid: true,
-        interval: 300,
-        tolerance: 50,
-      });
-    }
-
-    if (!existingGroupNames.has('Telegram')) {
-      groupsToAdd.push({
-        name: 'Telegram',
-        type: 'url-test',
-        url: 'https://web.telegram.org',
-        includes: [],
-        filter: '(?i)新加坡|SG|香港|HK|日本|JP|美|US',
-        interval: 300,
-        tolerance: 50,
-      });
-    }
-
-    if (!existingGroupNames.has('Google') && !existingGroupNames.has('Google 国际')) {
-      groupsToAdd.push({
-        name: 'Google',
-        type: 'select',
-        includes: [],
-        filter: '',
-        exclude_songzhong: true,
-        exclude_invalid: true,
-      });
-    }
-
-    if (groupsToAdd.length > 0) {
-      setGroups((prev) => [...groupsToAdd, ...prev]);
-    }
-
-    const googleTarget = existingGroupNames.has('Google 国际') ? 'Google 国际' : 'Google';
-    const aiTarget = existingGroupNames.has('OpenAI') ? 'OpenAI' : 'OpenAI/AI';
-    const mediaTarget = existingGroupNames.has('流媒体') ? '流媒体' : '海外流媒体';
-    const tgTarget = 'Telegram';
-
-    const rulesToAppend = [
-      `DOMAIN-SUFFIX,google.com,${googleTarget}`,
-      `DOMAIN-SUFFIX,google.com.hk,${googleTarget}`,
-      `DOMAIN-KEYWORD,google,${googleTarget}`,
-      `DOMAIN-KEYWORD,gmail,${googleTarget}`,
-      `DOMAIN-SUFFIX,openai.com,${aiTarget}`,
-      `DOMAIN-SUFFIX,chatgpt.com,${aiTarget}`,
-      `DOMAIN-SUFFIX,anthropic.com,${aiTarget}`,
-      `DOMAIN-SUFFIX,claude.ai,${aiTarget}`,
-      `DOMAIN-KEYWORD,openai,${aiTarget}`,
-      `DOMAIN-SUFFIX,youtube.com,${mediaTarget}`,
-      `DOMAIN-SUFFIX,googlevideo.com,${mediaTarget}`,
-      `DOMAIN-SUFFIX,netflix.com,${mediaTarget}`,
-      `DOMAIN-SUFFIX,spotify.com,${mediaTarget}`,
-      `DOMAIN-SUFFIX,t.me,${tgTarget}`,
-      `DOMAIN-SUFFIX,telegram.org,${tgTarget}`,
-      `IP-CIDR,91.108.4.0/22,${tgTarget},no-resolve`,
-      `IP-CIDR,149.154.160.0/20,${tgTarget},no-resolve`,
-    ];
-
-    setRulesText((prev) => (prev ? `${rulesToAppend.join('\n')}\n${prev}` : rulesToAppend.join('\n')));
-  };
-
   // 快捷创建规则中缺失的目标策略组
   const handleAutoCreateMissingGroup = (targetName: string) => {
     let matchedPreset: TestUrlPreset | undefined;
     const lower = targetName.toLowerCase();
     if (lower.includes('google')) {
-      addGroup({
-        name: targetName,
-        type: 'select',
-        includes: [],
-        filter: '',
-        exclude_songzhong: true,
-        exclude_invalid: true,
-      });
-      return;
-    }
-
-    if (lower.includes('openai') || lower.includes('chatgpt') || lower.includes('ai')) {
+      matchedPreset = TEST_URL_PRESETS.find((p) => p.id === 'google-generate');
+    } else if (lower.includes('openai') || lower.includes('chatgpt') || lower.includes('ai')) {
       matchedPreset = TEST_URL_PRESETS.find((p) => p.id === 'openai-trace');
     } else if (lower.includes('youtube') || lower.includes('netflix') || lower.includes('流媒体')) {
       matchedPreset = TEST_URL_PRESETS.find((p) => p.id === 'youtube-generate');
@@ -687,8 +651,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     name: name.trim(),
     description: description.trim(),
     groups: (groupsOverride ?? groups).map((g) => ({
-      // 这里只做格式归一，不改写用户的编辑值。Google 组的防送中约束由渲染期
-      // buildRenderProfile 统一施加，保存期再覆盖一次会让用户编辑「点了没反应」。
+      // 这里只做格式归一，不改写用户的编辑值。
       ...g,
       name: g.name.trim(),
       includes: (g.includes || [])
@@ -739,6 +702,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   // 返回是否真的落库成功：策略组弹窗要据此决定能不能关闭，
   // 否则「保存策略组配置」会在请求失败时也关掉，用户以为保存了。
   const submitProfile = async (groupsOverride?: ProxyGroupDef[]): Promise<boolean> => {
+    const activeGroups = groupsOverride ?? groups;
     const finalName = name.trim() || profile?.name || '全局分流规则';
     if (!finalName) {
       setError('请填写方案名称');
@@ -747,9 +711,18 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     if (name !== finalName) {
       setName(finalName);
     }
-    if (groupNameErrors.size > 0) {
-      setError('存在策略组名称重复或空白，请修正后提交');
-      return false;
+    const counts: Record<string, number> = {};
+    for (const g of activeGroups) {
+      const tName = g.name.trim();
+      if (!tName) {
+        setError('存在策略组名称为空，请补充后保存');
+        return false;
+      }
+      counts[tName] = (counts[tName] || 0) + 1;
+      if (counts[tName] > 1) {
+        setError(`策略组名称「${tName}」重复，请修改以免冲突`);
+        return false;
+      }
     }
 
     // 校验分流规则是否包含完全重复项
@@ -777,10 +750,21 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     setError('');
     setSavedWithWarnings(false);
     try {
-      const res =
-        isEdit && profile
-          ? await updateSubProfile(profile.id, buildPayload(groupsOverride))
-          : await createSubProfile(buildPayload(groupsOverride));
+      let targetProfileId = profile?.id;
+      if (!targetProfileId && isEmbedded) {
+        try {
+          const onlineProfiles = await getSubProfiles();
+          if (Array.isArray(onlineProfiles) && onlineProfiles.length > 0) {
+            targetProfileId = onlineProfiles[0].id;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      const res = targetProfileId
+        ? await updateSubProfile(targetProfileId, buildPayload(groupsOverride))
+        : await createSubProfile(buildPayload(groupsOverride));
       if (res.warnings && res.warnings.length > 0) {
         setWarnings(res.warnings);
         setSavedWithWarnings(true);
@@ -952,6 +936,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               onEditGroup={(idx) => setEditingGroupIndex(idx)}
               onAddGroup={addGroup}
               onMoveGroup={moveGroup}
+              onReorderGroups={handleReorderGroups}
               onRemoveGroup={removeGroup}
             />
           )}
@@ -961,7 +946,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               rulesText={rulesText}
               onChangeRulesText={setRulesText}
               groups={groups}
-              onAutoSetupWebsiteUrlTest={handleAutoSetupWebsiteUrlTest}
               onAutoCreateMissingGroup={handleAutoCreateMissingGroup}
             />
           )}

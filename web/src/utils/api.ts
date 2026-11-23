@@ -24,6 +24,12 @@ import {
   CreateTerminalShareResponse,
   TerminalShareInfoResponse,
   ExecShareCommandResponse,
+  AIAgentConfig,
+  AgentChatResponse,
+  AgentMessage,
+  AgentPlan,
+  AgentMCPToken,
+  AgentConfirmation,
 } from '../types';
 
 const TOKEN_KEY = 'qy_token';
@@ -1222,4 +1228,91 @@ export const execSharedTerminalCommand = async (
   }
   return res.json();
 };
+
+/* ============================================================
+ * 订阅转换 AI 助手 API (Subscription Conversion AI Agent & MCP)
+ * ============================================================ */
+
+/** 获取 AI 接口配置（API Key 脱敏） */
+export const getAIConfig = (): Promise<AIAgentConfig> => {
+  return requestJson<AIAgentConfig>('/api/v1/ai/config', undefined, '获取 AI 配置失败');
+};
+
+/** 保存 AI 接口配置 */
+export const saveAIConfig = (cfg: Partial<AIAgentConfig>): Promise<AIAgentConfig> => {
+  return requestPostJson<AIAgentConfig>('/api/v1/ai/config', cfg, '保存 AI 配置失败');
+};
+
+/** 测试 AI 接口连通性与模型延迟 */
+export const testAIConnection = (
+  cfg?: Partial<AIAgentConfig>
+): Promise<{ ok: boolean; model?: string; latency_ms?: number; error?: string }> => {
+  return requestPostJson('/api/v1/ai/test', cfg || {}, '测试 AI 连接失败');
+};
+
+/** 发起 AI 订阅配置多轮对话 */
+export const sendAIChat = (data: {
+  session_id?: string;
+  message: string;
+  history?: AgentMessage[];
+}): Promise<AgentChatResponse> => {
+  return requestPostJson<AgentChatResponse>('/api/v1/ai/chat', data, 'AI 助手对话处理失败');
+};
+
+/** 原子应用确认的配置计划 */
+export const applyAIPlan = (data: {
+  session_id?: string;
+  trace_id?: string;
+  plan: AgentPlan;
+}): Promise<{ ok: boolean; message: string; preview: SubOutputPreview; sub_url: string }> => {
+  return requestPostJson('/api/v1/ai/plan/apply', data, '应用配置计划失败');
+};
+
+/** 提交用户对 Plan 或步骤的反馈 */
+export const submitAIFeedback = (feedback: {
+  trace_id: string;
+  session_id: string;
+  plan_id: string;
+  step_seq?: number;
+  verdict: 'adopt' | 'modify' | 'reject';
+  reason?: string;
+  model?: string;
+}): Promise<{ ok: boolean; id: string }> => {
+  return requestPostJson('/api/v1/ai/feedback', feedback, '提交反馈失败');
+};
+
+/** 获取当前用户的 MCP 临时访问地址列表 */
+export const listMCPTokens = (): Promise<AgentMCPToken[]> => {
+  return requestJson<AgentMCPToken[]>('/api/v1/ai/mcp/tokens', undefined, '获取 MCP 地址列表失败');
+};
+
+/** 签发新的 MCP 临时访问地址 */
+export const issueMCPToken = (data: {
+  scope: 'readonly' | 'readwrite';
+  ttl_sec: number;
+  note?: string;
+}): Promise<{ token: AgentMCPToken; plain_token: string; mcp_url: string }> => {
+  return requestPostJson('/api/v1/ai/mcp/tokens', data, '签发 MCP 地址失败');
+};
+
+/** 撤销指定的 MCP 临时访问地址 */
+export const revokeMCPToken = (id: string): Promise<void> => {
+  return requestDelete(`/api/v1/ai/mcp/tokens/${encodeURIComponent(id)}`, '撤销 MCP 地址失败');
+};
+
+/** 获取所有待审批的写操作双确认列表 */
+export const listMCPConfirmations = (): Promise<AgentConfirmation[]> => {
+  return requestJson<AgentConfirmation[]>('/api/v1/ai/mcp/confirmations', undefined, '获取待确认列表失败');
+};
+
+/** 批准写操作双确认 */
+export const approveMCPConfirmation = (confirmId: string): Promise<{ ok: boolean; message: string }> => {
+  return requestPostJson(`/api/v1/ai/mcp/confirmations/${encodeURIComponent(confirmId)}/approve`, {}, '批准操作失败');
+};
+
+/** 拒绝写操作双确认 */
+export const rejectMCPConfirmation = (confirmId: string): Promise<{ ok: boolean; message: string }> => {
+  return requestPostJson(`/api/v1/ai/mcp/confirmations/${encodeURIComponent(confirmId)}/reject`, {}, '拒绝操作失败');
+};
+
 

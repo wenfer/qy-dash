@@ -312,8 +312,8 @@ function setElementValue(selector, value) {
 
 #### TC-PROF-02: 快捷分流规则插入与即时保存
 - **动作**：
-  1. 在「分流规则」Tab 中，使用顶部「分流规则快捷配置」工具栏。
-  2. 点击快捷插入（例如 `DOMAIN-SUFFIX`）。
+  1. 在「分流规则」Tab 中，使用单条规则添加器或语法快捷插入按钮。
+  2. 插入规则（例如 `DOMAIN-SUFFIX`）。
   3. 点击底部「保存全局分流规则」。
 - **断言检查**：PUT `/api/v1/subscriptions/profiles/:id` 返回 200，弹出绿色保存提示 `全局分流规则已保存并即刻生效`。
 
@@ -531,7 +531,7 @@ function setElementValue(selector, value) {
 #### 4.4.2 端到端操作与断言
 1. 切换至 `#/subscriptions/profiles`。
 2. 在「策略组」Tab 中配置两个组：`⚡ 自动测速` (url-test) 与 `🚀 主力代理` (select)。
-3. 在「分流规则」Tab 中使用「分流规则快捷配置」工具栏，插入常用国内直连规则（如 `GEOIP,CN,DIRECT` 与 `MATCH,🚀 主力代理`）。
+3. 在「分流规则」Tab 中插入常用国内直连规则（如 `GEOIP,CN,DIRECT` 与 `MATCH,🚀 主力代理`）。
 4. 点击底部 `保存全局分流规则`。
 5. 断言页面弹出 `全局分流规则已保存并即刻生效`，无任何语法悬空告警。
 

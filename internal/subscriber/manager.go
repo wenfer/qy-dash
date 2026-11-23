@@ -1060,6 +1060,87 @@ func (m *Manager) PreviewOutput(ctx context.Context, outputID string, formatOver
 	return preview
 }
 
+// PreviewCandidate 用候选配置或内联规则/方案实时预览转换结果（不落库、不走缓存）。
+func (m *Manager) PreviewCandidate(ctx context.Context, out *model.SubscriptionOutput, inlineRules []*model.ConversionRule, inlineProfile *model.SubProfile, formatOverride model.SubOutputFormat) *model.OutputPreview {
+	start := time.Now()
+	preview := &model.OutputPreview{
+		ProtocolBreakdown: map[string]int{},
+		Nodes:             []model.ProxyNode{},
+		SourceBreakdown:   []model.OutputSourceStatus{},
+		Warnings:          []string{},
+	}
+
+	if out == nil {
+		preview.Error = "候选输出订阅配置为空"
+		preview.ElapsedMS = time.Since(start).Milliseconds()
+		return preview
+	}
+
+	format := out.Format
+	if formatOverride != "" {
+		format = formatOverride
+	}
+	preview.Format = string(format)
+
+	var rules []*model.ConversionRule
+	var err error
+	if len(inlineRules) > 0 {
+		rules = inlineRules
+	} else if len(out.RuleIDs) > 0 {
+		rules, err = m.loadRules(out.RuleIDs)
+		if err != nil {
+			preview.Error = err.Error()
+			preview.ElapsedMS = time.Since(start).Milliseconds()
+			return preview
+		}
+	}
+
+	nodes, warnings, sourceBreakdown, _, err := m.mergeNodes(ctx, out, rules)
+	preview.ElapsedMS = time.Since(start).Milliseconds()
+	preview.SourceBreakdown = sourceBreakdown
+	preview.Warnings = append(preview.Warnings, warnings...)
+
+	if err != nil {
+		preview.Error = err.Error()
+		return preview
+	}
+
+	var profile *RenderProfile
+	if inlineProfile != nil && len(inlineProfile.Groups) > 0 {
+		rp, err := buildRenderProfile(inlineProfile)
+		if err != nil {
+			preview.Error = err.Error()
+			return preview
+		}
+		profile = &rp
+	} else {
+		profile, err = m.loadProfile(out)
+		if err != nil {
+			preview.Error = err.Error()
+			return preview
+		}
+	}
+
+	rendered, err := RenderWithProfile(nodes, format, profile)
+	if err != nil {
+		preview.Error = err.Error()
+		return preview
+	}
+
+	for _, n := range nodes {
+		preview.ProtocolBreakdown[n.Protocol]++
+	}
+	preview.OK = true
+	preview.NodeCount = len(nodes)
+	preview.Skipped = rendered.Skipped
+	if len(nodes) > outputPreviewNodeLimit {
+		preview.Nodes = nodes[:outputPreviewNodeLimit]
+	} else if nodes != nil {
+		preview.Nodes = nodes
+	}
+	return preview
+}
+
 // ---- 公开端点服务 ----
 
 // ServedSubscription 一次订阅请求的服务结果。

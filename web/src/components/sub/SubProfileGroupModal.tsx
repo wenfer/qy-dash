@@ -1,16 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   AlertCircle,
-  ArrowLeft,
-  ArrowRight,
   Check,
   Gauge,
-  Globe,
   Layers,
   Link as LinkIcon,
-  Server as ServerIcon,
-  ShieldAlert,
-  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import type { ProxyGroupDef, SubProxyGroupType } from '../../types';
@@ -19,13 +13,11 @@ import {
   GROUP_TYPE_OPTIONS,
   GroupTemplate,
   LATENCY_TYPES,
-  QUICK_REGION_PRESETS,
   TEST_URL_PRESETS,
 } from '../../constants/subPresets';
 import { useModalBackdrop } from '../../hooks/useModalBackdrop';
 import { SubProfileUrlTestPickerModal } from './SubProfileUrlTestPickerModal';
 import { SubFilterRuleEditor } from './SubFilterRuleEditor';
-import { safeRegexMatch } from '../../utils/regex';
 
 export interface SubProfileGroupModalProps {
   isOpen: boolean;
@@ -89,7 +81,6 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
     }
   };
 
-  const isGoogle = draft.name.toLowerCase().includes('google');
   const matchedTestPreset = TEST_URL_PRESETS.find(
     (p) => p.url.trim() === (draft.url || '').trim()
   );
@@ -121,7 +112,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
       only_self_built: isSelfBuilt,
       url: tmpl.url || 'http://www.gstatic.com/generate_204',
       filter: isSelfBuilt ? '' : (tmpl.filter || ''),
-      includes: tmpl.includes || [],
+      includes: [],
       exclude_songzhong: tmpl.exclude_songzhong ?? false,
       exclude_invalid: tmpl.exclude_invalid ?? false,
       interval: tmpl.interval || 300,
@@ -140,13 +131,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
     if (groupIndex === null || saving) return;
     setSaving(true);
     try {
-      // Google 防送中组的类型、成员、送中过滤在界面上本就是锁定项，渲染期
-      // buildRenderProfile 也会强制施加；这里只对这三项归一，保证库里的数据
-      // 与界面/最终配置一致。其余可编辑字段（filter/exclude/scope_mode/...）
-      // 原样保留，不再做静默覆盖。
-      const saved: ProxyGroupDef = isGoogle
-        ? { ...draft, type: 'select', includes: [], exclude_songzhong: true }
-        : draft;
+      const saved: ProxyGroupDef = { ...draft, includes: [] };
       const ok = await onSave(groupIndex, saved);
       if (ok) onClose();
     } finally {
@@ -274,39 +259,30 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                 <label className="block text-xs font-semibold text-slate-800 dark:text-slate-300">
                   类型
                 </label>
-                {isGoogle ? (
-                  <div className="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300 font-medium flex items-center justify-between">
-                    <span>手动单选</span>
-                    <span className="text-2xs text-sky-600 dark:text-sky-400 font-medium">防送中锁定</span>
-                  </div>
-                ) : (
-                  <select
-                    value={draft.type}
-                    onChange={(e) =>
-                      patchDraft({ type: e.target.value as SubProxyGroupType })
-                    }
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition cursor-pointer font-medium"
-                  >
-                    {GROUP_TYPE_OPTIONS.map((opt) => (
-                      <option
-                        key={opt.value}
-                        value={opt.value}
-                        className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                      >
-                        {opt.label}
-                      </option>
-                    ))}
-                    {draft.type === 'relay' && (
-                      <option value="relay" disabled className="text-amber-600 font-medium">
-                        relay (新版内核已废弃)
-                      </option>
-                    )}
-                  </select>
-                )}
+                <select
+                  value={draft.type}
+                  onChange={(e) =>
+                    patchDraft({ type: e.target.value as SubProxyGroupType })
+                  }
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition cursor-pointer font-medium"
+                >
+                  {GROUP_TYPE_OPTIONS.map((opt) => (
+                    <option
+                      key={opt.value}
+                      value={opt.value}
+                      className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                    >
+                      {opt.label}
+                    </option>
+                  ))}
+                  {draft.type === 'relay' && (
+                    <option value="relay" disabled className="text-amber-600 font-medium">
+                      relay (新版内核已废弃)
+                    </option>
+                  )}
+                </select>
                 <p className="text-2xs text-slate-500 dark:text-slate-400">
-                  {isGoogle
-                    ? '固定单选，避免自动选到送中节点'
-                    : draft.type === 'url-test'
+                  {draft.type === 'url-test'
                     ? '定时测速，自动选延迟最低的节点'
                     : draft.type === 'select'
                     ? '手动点选切换节点'
@@ -402,168 +378,14 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
               )}
             </div>
 
-            {/* 第二部分：固定成员 / 链式链路节点 */}
-            {isGoogle ? (
-              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950 text-slate-700 dark:text-slate-300 text-xs flex items-center justify-between gap-2">
-                <div className="flex items-center space-x-2">
-                  <ShieldAlert size={14} className="text-slate-500 dark:text-slate-400 shrink-0" />
-                  <span>防送中组仅选物理节点，不支持嵌套组。</span>
-                </div>
-                {(draft.includes || []).length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => patchDraft({ includes: [] })}
-                    className="px-2 py-0.5 rounded-sm bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs shrink-0 font-medium cursor-pointer transition"
-                  >
-                    清除
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                    <span>置顶成员</span>
-                    <span className="text-2xs text-slate-500 font-normal">
-                      （DIRECT、其它组或自建节点，可排序）
-                    </span>
-                  </label>
-
-                  {/* 成员下拉添加 */}
-                  <select
-                    value=""
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (val && !(draft.includes || []).includes(val)) {
-                        patchDraft({ includes: [...(draft.includes || []), val] });
-                      }
-                    }}
-                    className="text-xs px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer font-medium max-w-xs"
-                  >
-                    <option value="">
-                      + 添加置顶成员…
-                    </option>
-                    <optgroup label="动作">
-                      <option value="DIRECT" disabled={(draft.includes || []).includes('DIRECT')}>
-                        DIRECT（直连）
-                      </option>
-                      <option value="REJECT" disabled={(draft.includes || []).includes('REJECT')}>
-                        REJECT（拒绝 / 拦截广告）
-                      </option>
-                    </optgroup>
-                    <optgroup label="其它策略组">
-                      {allGroups
-                        .filter((otherG, idx) => idx !== groupIndex && otherG.name.trim())
-                        .map((otherG) => (
-                          <option
-                            key={otherG.name}
-                            value={otherG.name}
-                            disabled={(draft.includes || []).includes(otherG.name)}
-                          >
-                            组：{otherG.name}（{otherG.type}）
-                          </option>
-                        ))}
-                    </optgroup>
-                    {selfBuiltNodes.length > 0 && (
-                      <optgroup label="系统自建节点">
-                        {selfBuiltNodes.map((sn) => {
-                          const sName = sn.formattedNames[0];
-                          return (
-                            <option
-                              key={sn.id}
-                              value={sName}
-                              disabled={(draft.includes || []).includes(sName)}
-                            >
-                              {sn.flag} 自建：{sn.name}（{sn.host}）
-                            </option>
-                          );
-                        })}
-                      </optgroup>
-                    )}
-                  </select>
-                </div>
-
-                {/* 已选成员标签列表 */}
-                <div className="flex flex-wrap items-center gap-1.5 min-h-[32px] p-2 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                  {(draft.includes || []).length === 0 ? (
-                    <span className="text-xs text-slate-400 dark:text-slate-500 italic pl-1">
-                      无置顶成员（全部节点按下方范围筛选）
-                    </span>
-                  ) : (
-                    draft.includes.map((inc, incIdx) => (
-                      <span
-                        key={incIdx}
-                        className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
-                      >
-                        <span>{inc === 'DIRECT' || inc === '直连' ? 'DIRECT (直连)' : inc}</span>
-                        {incIdx > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const nextInc = [...(draft.includes || [])];
-                              const tmp = nextInc[incIdx - 1];
-                              nextInc[incIdx - 1] = nextInc[incIdx];
-                              nextInc[incIdx] = tmp;
-                              patchDraft({ includes: nextInc });
-                            }}
-                            title="上移"
-                            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 cursor-pointer"
-                          >
-                            <ArrowLeft size={10} />
-                          </button>
-                        )}
-                        {incIdx < (draft.includes || []).length - 1 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const nextInc = [...(draft.includes || [])];
-                              const tmp = nextInc[incIdx + 1];
-                              nextInc[incIdx + 1] = nextInc[incIdx];
-                              nextInc[incIdx] = tmp;
-                              patchDraft({ includes: nextInc });
-                            }}
-                            title="下移"
-                            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 cursor-pointer"
-                          >
-                            <ArrowRight size={10} />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const nextInc = [...(draft.includes || [])];
-                            nextInc.splice(incIdx, 1);
-                            patchDraft({ includes: nextInc });
-                          }}
-                          className="text-slate-400 hover:text-rose-500 p-0.5 cursor-pointer"
-                        >
-                          <X size={11} />
-                        </button>
-                      </span>
-                    ))
-                  )}
-                  {(draft.includes || []).length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => patchDraft({ includes: [] })}
-                      className="text-2xs text-slate-400 hover:text-rose-500 ml-auto px-1 cursor-pointer font-medium"
-                    >
-                      清空
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* 第三部分：节点筛选与包含范围（防呆规则编辑器） */}
+            {/* 第二部分：节点筛选与包含范围（防呆规则编辑器） */}
             <SubFilterRuleEditor
               filter={draft.filter || ''}
               exclude={draft.exclude || ''}
               groupName={draft.name}
               scopeMode={draft.scope_mode}
               onlySelfBuilt={Boolean(draft.only_self_built)}
-              excludeSongzhong={isGoogle ? true : Boolean(draft.exclude_songzhong)}
-              lockExcludeSongzhong={isGoogle}
+              excludeSongzhong={Boolean(draft.exclude_songzhong)}
               selfBuiltNodes={selfBuiltNodes}
               onChange={(patch) => patchDraft(patch)}
             />

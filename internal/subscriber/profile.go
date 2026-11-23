@@ -45,13 +45,6 @@ type NodeSelector struct {
 	OnlySelfBuilt bool
 }
 
-// isGoogleGroup 判断一个策略组是否为 Google 专属组（如 Google, Google 国际, Google 搜索等）。
-// Google 规则面向防送中与真实落地访问场景，根据规范强制单选物理节点，不得包含任何中间节点组。
-func isGoogleGroup(name string) bool {
-	lower := strings.ToLower(strings.TrimSpace(name))
-	return strings.Contains(lower, "google")
-}
-
 // matches 判断一个已渲染的代理项是否入选。
 //
 // 刻意对「渲染后的代理项」求值，而不是对 model.ProxyNode：节点要经过
@@ -310,11 +303,6 @@ func buildRenderProfile(profile *model.SubProfile) (RenderProfile, error) {
 	// 针对策略组规范化：所有策略组默认开启存活与有效性过滤，无效与离线节点不参与任何策略计算
 	for i := range groups {
 		groups[i].ExcludeInvalid = true
-		if isGoogleGroup(groups[i].Name) {
-			groups[i].Type = model.GroupTypeSelect
-			groups[i].Includes = nil
-			groups[i].ExcludeSongzhong = true
-		}
 	}
 
 	groupIndexByName := make(map[string]int, len(groups))
@@ -323,7 +311,7 @@ func buildRenderProfile(profile *model.SubProfile) (RenderProfile, error) {
 	}
 
 	// 方案 B：纯组合组联动传递送中与离线过滤
-	// 若一个组合策略组（如 Google）开启了 ExcludeSongzhong 或 ExcludeInvalid，
+	// 若一个组合策略组开启了 ExcludeSongzhong 或 ExcludeInvalid，
 	// 且自身没有正向节点筛选条件（纯靠 Includes 组合调度下级组），
 	// 自动将其送中/离线过滤约束联动传递给其 Includes 中引用的下级策略组（如 香港节点、日本节点、延迟优先等）。
 	for _, g := range groups {
@@ -568,14 +556,11 @@ func expandClashGroups(specs []ProxyGroupSpec, proxies []clashProxy) []clashGrou
 	groups := make([]clashGroup, 0, len(specs))
 	for _, s := range specs {
 		members := make([]string, 0, len(s.Members)+len(proxies))
-		// 仅 Google 规则无需选择节点组，强制排除所有下级策略组成员，仅包含底层单选节点
-		if !isGoogleGroup(s.Name) {
-			for _, m := range s.Members {
-				if s.Type == "relay" && (m == "DIRECT" || m == "REJECT") {
-					continue
-				}
-				members = append(members, m)
+		for _, m := range s.Members {
+			if s.Type == "relay" && (m == "DIRECT" || m == "REJECT") {
+				continue
 			}
+			members = append(members, m)
 		}
 		for _, p := range proxies {
 			if p.IsTrafficInfo {
@@ -588,13 +573,9 @@ func expandClashGroups(specs []ProxyGroupSpec, proxies []clashProxy) []clashGrou
 				members = append(members, p.Name)
 			}
 		}
-		groupType := s.Type
-		if isGoogleGroup(s.Name) {
-			groupType = "select"
-		}
 		groups = append(groups, clashGroup{
 			Name:      s.Name,
-			Type:      groupType,
+			Type:      s.Type,
 			Proxies:   members,
 			URL:       s.URL,
 			Interval:  s.Interval,

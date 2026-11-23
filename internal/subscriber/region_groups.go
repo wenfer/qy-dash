@@ -20,7 +20,7 @@ func pruneEmptyRegionGroups(profile RenderProfile, nodeNames []string, matches f
 	for changed := true; changed; {
 		changed = false
 		for _, group := range profile.Groups {
-			if available[group.Name] || isGoogleGroup(group.Name) {
+			if available[group.Name] {
 				continue
 			}
 			for _, member := range group.Members {

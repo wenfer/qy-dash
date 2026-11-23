@@ -287,6 +287,9 @@ func migrateSchema(db *sql.DB) error {
 	if err := migratePluginSchema(db); err != nil {
 		return err
 	}
+	if err := migrateAIAgentSchema(db); err != nil {
+		return err
+	}
 	return migrateNodeCountryPrefix(db)
 }
 
@@ -696,6 +699,13 @@ func migrateSubSchemaTx(q querier) error {
 			return fmt.Errorf("迁移 sub_outputs.profile_id 失败: %w", err)
 		}
 	}
+	// 自动将未指定 profile_id 的历史存量输出关联到全局分流规则首选方案，保证全局策略组排序及配置对存量输出生效
+	_, _ = q.Exec(`
+		UPDATE sub_outputs 
+		SET profile_id = (SELECT id FROM sub_profiles ORDER BY created_at ASC LIMIT 1)
+		WHERE (profile_id = '' OR profile_id IS NULL)
+		  AND EXISTS (SELECT 1 FROM sub_profiles)
+	`)
 
 	// 6.0 订阅链接新增流量控制与配额统计列
 	if !hasColumn(q, "sub_outputs", "traffic_limit_bytes") {
@@ -1122,4 +1132,69 @@ func migratePluginSchema(db *sql.DB) error {
 	}
 
 	return tx.Commit()
+}
+
+// migrateAIAgentSchema creates the AI agent and MCP support tables.
+func migrateAIAgentSchema(db *sql.DB) error {
+	schema := `
+	CREATE TABLE IF NOT EXISTS agent_feedback (
+		id                 TEXT PRIMARY KEY,
+		trace_id           TEXT NOT NULL,
+		session_id         TEXT NOT NULL,
+		plan_id            TEXT NOT NULL,
+		step_seq           INTEGER NOT NULL DEFAULT 0,
+		verdict            TEXT NOT NULL,
+		reason             TEXT NOT NULL DEFAULT '',
+		model              TEXT NOT NULL DEFAULT '',
+		prompt_version     TEXT NOT NULL DEFAULT '',
+		skill_set_version  TEXT NOT NULL DEFAULT '',
+		created_at         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+	CREATE INDEX IF NOT EXISTS idx_agent_feedback_trace_id ON agent_feedback(trace_id);
+	CREATE INDEX IF NOT EXISTS idx_agent_feedback_session_id ON agent_feedback(session_id);
+
+	CREATE TABLE IF NOT EXISTS agent_trace (
+		trace_id        TEXT PRIMARY KEY,
+		session_id      TEXT NOT NULL,
+		request_tokens  INTEGER NOT NULL DEFAULT 0,
+		response_tokens INTEGER NOT NULL DEFAULT 0,
+		skills          TEXT NOT NULL DEFAULT '[]',
+		duration_ms     INTEGER NOT NULL DEFAULT 0,
+		error           TEXT NOT NULL DEFAULT '',
+		created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+	CREATE INDEX IF NOT EXISTS idx_agent_trace_session_id ON agent_trace(session_id);
+
+	CREATE TABLE IF NOT EXISTS agent_mcp_token (
+		id           TEXT PRIMARY KEY,
+		user_id      TEXT NOT NULL DEFAULT 'admin',
+		token_prefix TEXT NOT NULL,
+		token_hash   TEXT NOT NULL UNIQUE,
+		scope        TEXT NOT NULL DEFAULT 'readonly',
+		ttl_sec      INTEGER NOT NULL DEFAULT 3600,
+		expires_at   DATETIME NOT NULL,
+		note         TEXT NOT NULL DEFAULT '',
+		last_used_at DATETIME,
+		revoked_at   DATETIME,
+		created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+	CREATE INDEX IF NOT EXISTS idx_agent_mcp_token_hash ON agent_mcp_token(token_hash);
+	CREATE INDEX IF NOT EXISTS idx_agent_mcp_token_expires_at ON agent_mcp_token(expires_at);
+
+	CREATE TABLE IF NOT EXISTS agent_confirmation (
+		confirm_id  TEXT PRIMARY KEY,
+		token_id    TEXT NOT NULL,
+		plan_digest TEXT NOT NULL,
+		plan_data   TEXT NOT NULL DEFAULT '',
+		status      TEXT NOT NULL DEFAULT 'pending',
+		expires_at  DATETIME NOT NULL,
+		created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+	CREATE INDEX IF NOT EXISTS idx_agent_confirmation_token_id ON agent_confirmation(token_id);
+	CREATE INDEX IF NOT EXISTS idx_agent_confirmation_status ON agent_confirmation(status);
+	`
+	if _, err := db.Exec(schema); err != nil {
+		return fmt.Errorf("创建 AI Agent 相关表结构失败: %w", err)
+	}
+	return nil
 }

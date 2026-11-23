@@ -20,6 +20,7 @@ export interface SubProfileGroupsTabProps {
   onEditGroup: (index: number) => void;
   onAddGroup: (initial?: Partial<ProxyGroupDef>) => void;
   onMoveGroup: (index: number, direction: -1 | 1) => void;
+  onReorderGroups: (sourceIndex: number, targetIndex: number) => void;
   onRemoveGroup: (index: number) => void;
 }
 
@@ -33,11 +34,50 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
   onEditGroup,
   onAddGroup,
   onMoveGroup,
+  onReorderGroups,
   onRemoveGroup,
 }) => {
   const [internalSearchQuery, setInternalSearchQuery] = useState('');
   const searchQuery = externalSearchQuery !== undefined ? externalSearchQuery : internalSearchQuery;
   const setSearchQuery = onSearchQueryChange || setInternalSearchQuery;
+
+  // 拖拽排序状态
+  const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+
+  const handleDragStart = (idx: number, e: React.DragEvent) => {
+    setDraggingIndex(idx);
+    e.dataTransfer.setData('text/plain', String(idx));
+    e.dataTransfer.effectAllowed = 'move';
+  };
+
+  const handleDragOver = (idx: number, e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    setDragOverIndex((prev) => (prev !== idx ? idx : prev));
+  };
+
+  const handleDragLeave = (idx: number) => {
+    setDragOverIndex((prev) => (prev === idx ? null : prev));
+  };
+
+  const handleDragEnd = () => {
+    setDraggingIndex(null);
+    setDragOverIndex(null);
+  };
+
+  const handleDrop = (targetIdx: number, e: React.DragEvent) => {
+    e.preventDefault();
+    const sourceStr = e.dataTransfer.getData('text/plain');
+    const sourceIdx = sourceStr !== '' ? parseInt(sourceStr, 10) : draggingIndex;
+    setDraggingIndex(null);
+    setDragOverIndex(null);
+
+    if (sourceIdx === null || sourceIdx === undefined || isNaN(sourceIdx)) return;
+    if (sourceIdx === targetIdx) return;
+
+    onReorderGroups(sourceIdx, targetIdx);
+  };
 
   // 检查某策略组当前命中了哪些自建节点
   const getMatchingSelfNodes = (g: ProxyGroupDef) => {
@@ -129,6 +169,13 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
         </div>
       )}
 
+      {/* 提示与拖拽说明 */}
+      {groups.length > 1 && (
+        <div className="flex items-center justify-between text-2xs text-slate-400 dark:text-slate-500 px-0.5">
+          <span>按住卡片左侧抓手可直接拖拽调整先后顺序，排序后自动保存。</span>
+        </div>
+      )}
+
       {/* 策略组卡片列表 */}
       <div className="space-y-2">
         {filteredGroups.map(({ g, originalIndex: i }) => {
@@ -137,7 +184,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
 
           return (
             <SubProfileGroupCard
-              key={i}
+              key={g.name || i}
               index={i}
               group={g}
               nameError={nameError}
@@ -145,9 +192,16 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
               selfBuiltRegex={selfBuiltRegex}
               isFirst={i === 0}
               isLast={i === groups.length - 1}
+              isDragging={draggingIndex === i}
+              isDragOver={dragOverIndex === i && draggingIndex !== i}
               onEdit={onEditGroup}
               onMoveGroup={onMoveGroup}
               onRemoveGroup={onRemoveGroup}
+              onDragStart={handleDragStart}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onDragEnd={handleDragEnd}
             />
           );
         })}

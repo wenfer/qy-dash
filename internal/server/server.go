@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"qy-dash/internal/aiagent"
 	"qy-dash/internal/config"
 	"qy-dash/internal/ddns"
 	"qy-dash/internal/model"
@@ -141,6 +142,9 @@ type Server struct {
 	pluginInstaller    *installer.PluginInstaller
 	terminalSharesMu   sync.RWMutex
 	terminalShares     map[string]*TerminalShareSession
+	agentRepo          *store.AgentRepository
+	aiRegistry         *aiagent.SkillRegistry
+	mcpHandler         *aiagent.MCPHandler
 }
 
 func NewServer(
@@ -233,6 +237,10 @@ func NewServer(
 	subProfileRepo := store.NewSubProfileRepo(db)
 	subMgr := subscriber.NewManager(subSourceRepo, subRuleRepo, subOutputRepo, subCacheRepo, nodeRepo, subProfileRepo)
 
+	agentRepo := store.NewAgentRepository(db, settingsRepo)
+	aiRegistry := aiagent.NewSkillRegistry(subMgr, subSourceRepo, subRuleRepo, subProfileRepo, subOutputRepo, crypto)
+	mcpHandler := aiagent.NewMCPHandler(agentRepo, aiRegistry)
+
 	srv := &Server{
 		cfg:             cfg,
 		version:         ver,
@@ -251,6 +259,9 @@ func NewServer(
 		subOutputRepo:   subOutputRepo,
 		subCacheRepo:    subCacheRepo,
 		subProfileRepo:  subProfileRepo,
+		agentRepo:       agentRepo,
+		aiRegistry:      aiRegistry,
+		mcpHandler:      mcpHandler,
 		subRateLimiter:  newSubLimiter(),
 		trustedProxies:  newProxyTrust(cfg.TrustedProxies),
 		loginGuard:      newLoginGuard(),
@@ -424,6 +435,17 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/subscriptions/export", s.handleSubExport)
 	mux.HandleFunc("/api/v1/subscriptions/import", s.handleSubImport)
 
+	// Subscription Conversion AI Agent Routes (Protected)
+	mux.HandleFunc("/api/v1/ai/config", s.handleAIConfig)
+	mux.HandleFunc("/api/v1/ai/test", s.handleAITest)
+	mux.HandleFunc("/api/v1/ai/chat", s.handleAIChat)
+	mux.HandleFunc("/api/v1/ai/plan/apply", s.handleAIPlanApply)
+	mux.HandleFunc("/api/v1/ai/feedback", s.handleAIFeedback)
+	mux.HandleFunc("/api/v1/ai/mcp/tokens", s.handleAIMCPTokens)
+	mux.HandleFunc("/api/v1/ai/mcp/tokens/", s.handleAIMCPTokenByID)
+	mux.HandleFunc("/api/v1/ai/mcp/confirmations", s.handleAIMCPConfirmations)
+	mux.HandleFunc("/api/v1/ai/mcp/confirmations/", s.handleAIMCPConfirmations)
+
 	// Plugin System REST API Routes (Protected)
 	mux.HandleFunc("/api/v1/plugins", s.handlePlugins)
 	mux.HandleFunc("/api/v1/plugins/install", s.handlePluginInstall)
@@ -443,6 +465,9 @@ func (s *Server) Router() http.Handler {
 
 	// Public Subscription Endpoint (Token in path; clients cannot set headers)
 	mux.HandleFunc("/sub/", s.handleSubPublic)
+
+	// Public Model Context Protocol (MCP) Streamable HTTP & SSE Endpoint
+	mux.HandleFunc("/mcp/", s.handleMCP)
 
 	// Embedded Static React Web Frontend (Public, handles client routing)
 	mux.Handle("/", web.Handler())

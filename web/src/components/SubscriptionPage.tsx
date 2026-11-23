@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowDownUp,
+  Bot,
   Filter,
   Layers,
   Loader2,
@@ -37,6 +38,7 @@ import { SubProfileForm } from './SubProfileForm';
 import { SubPreviewModal } from './SubPreviewModal';
 import { SubImportExportModal } from './SubImportExportModal';
 import { SubNodesManager } from './SubNodesManager';
+import { SubAIAgentTab } from './sub/SubAIAgentTab';
 
 interface SubscriptionPageProps {
   servers?: ServerWithStats[];
@@ -44,7 +46,7 @@ interface SubscriptionPageProps {
   onTabChange?: (tab: SubTab) => void;
 }
 
-export type SubTab = 'outputs' | 'sources' | 'rules' | 'profiles' | 'nodes';
+export type SubTab = 'outputs' | 'sources' | 'rules' | 'profiles' | 'nodes' | 'agent';
 
 export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
   servers,
@@ -284,6 +286,21 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
               </span>
             )}
           </button>
+
+          <button
+            onClick={() => handleTabSwitch('agent')}
+            className={`px-3 py-1.5 rounded text-xs transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
+              activeTab === 'agent'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+            }`}
+          >
+            <Bot size={13} className="text-sky-500" />
+            <span>AI 助手</span>
+            <span className="px-1.5 py-0.2 rounded text-3xs font-semibold bg-sky-100 dark:bg-sky-950/80 text-sky-600 dark:text-sky-400">
+              Agent
+            </span>
+          </button>
         </div>
 
         {/* 右侧：操作按钮（导入导出、新建与刷新） */}
@@ -498,6 +515,14 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                 initialSourceFilter={selectedSourceFilter}
                 refreshTrigger={nodesRefreshTrigger}
                 onNodesLoaded={setNodeTotalCount}
+              />
+            )}
+
+            {/* 6. 订阅转换 AI 助手 */}
+            {activeTab === 'agent' && (
+              <SubAIAgentTab
+                onSwitchTab={handleTabSwitch}
+                onRefreshData={handleGlobalRefresh}
               />
             )}
           </>

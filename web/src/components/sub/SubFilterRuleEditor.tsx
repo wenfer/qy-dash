@@ -27,8 +27,6 @@ export interface SubFilterRuleEditorProps {
   scopeMode?: 'rule' | 'all' | 'self';
   onlySelfBuilt?: boolean;
   excludeSongzhong?: boolean;
-  /** 防送中专属组：过滤送中由渲染期强制开启，UI 上锁定避免「改了却无效」 */
-  lockExcludeSongzhong?: boolean;
   selfBuiltNodes: {
     id: string;
     name: string;
@@ -60,7 +58,6 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
   scopeMode: externalScopeMode,
   onlySelfBuilt = false,
   excludeSongzhong = false,
-  lockExcludeSongzhong = false,
   selfBuiltNodes,
   onChange,
 }) => {
@@ -803,32 +800,23 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
         <label className="flex items-start space-x-2.5 cursor-pointer select-none flex-1">
           <input
             type="checkbox"
-            checked={lockExcludeSongzhong ? true : Boolean(excludeSongzhong)}
-            disabled={lockExcludeSongzhong}
+            checked={Boolean(excludeSongzhong)}
             onChange={(e) => onChange({ exclude_songzhong: e.target.checked })}
-            className="rounded-sm border-slate-300 dark:border-slate-700 text-sky-600 focus:ring-sky-500 cursor-pointer h-4 w-4 mt-0.5 disabled:opacity-60 disabled:cursor-not-allowed"
+            className="rounded-sm border-slate-300 dark:border-slate-700 text-sky-600 focus:ring-sky-500 cursor-pointer h-4 w-4 mt-0.5"
           />
           <div className="space-y-0.5 flex-1">
             <div className="flex items-center space-x-2">
               <span className="font-semibold text-xs text-slate-800 dark:text-slate-200">
                 过滤送中节点
               </span>
-              {lockExcludeSongzhong ? (
-                <span className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-400 border border-slate-200 dark:border-slate-700 shrink-0">
-                  已锁定
+              {excludeSongzhong && (
+                <span className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 shrink-0">
+                  已开启
                 </span>
-              ) : (
-                excludeSongzhong && (
-                  <span className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 shrink-0">
-                    已开启
-                  </span>
-                )
               )}
             </div>
             <p className="text-2xs text-slate-500 dark:text-slate-400">
-              {lockExcludeSongzhong
-                ? '防送中组固定开启，不可修改'
-                : '剔除被判定为送中的节点，避免风控'}
+              剔除被判定为送中的节点，避免风控
             </p>
           </div>
         </label>

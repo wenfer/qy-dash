@@ -438,18 +438,18 @@ func TestCompileSelectorSemantics(t *testing.T) {
 		}
 	})
 
-	t.Run("Google策略组勾选排除送中且展示全部节点手动选择", func(t *testing.T) {
+	t.Run("策略组勾选排除送中且展示全部节点手动选择", func(t *testing.T) {
 		sel, err := compileSelector(model.ProxyGroupDef{
-			Name: "Google", Type: "select", ExcludeSongzhong: true, ExcludeInvalid: true,
+			Name: "免送中组", Type: "select", ExcludeSongzhong: true, ExcludeInvalid: true,
 		})
 		if err != nil {
 			t.Fatalf("不该报错: %v", err)
 		}
 		if sel == nil {
-			t.Fatal("Google 策略组应生成选择器以纳入全部干净节点")
+			t.Fatal("免送中策略组应生成选择器以纳入全部干净节点")
 		}
 		if !sel.ExcludeSongzhong || !sel.ExcludeInvalid {
-			t.Errorf("Google 策略组选择器应开启送中与离线过滤，got %+v", sel)
+			t.Errorf("策略组选择器应开启送中与离线过滤，got %+v", sel)
 		}
 		if sel.matches(clashProxy{Name: "香港 02 [送中]", Server: "1.1.1.1", Port: 443, IsSongzhong: true, IsAlive: true}) {
 			t.Error("不应匹配送中节点")
@@ -752,7 +752,7 @@ func TestBuildRenderProfile(t *testing.T) {
 
 		content := res.Content
 
-		// 1. Google 组：必须是 select 手动选择类型，且平铺展示全量干净非送中节点供手动选择，绝不能包含 香港 02 [送中]
+		// 1. Google 组：配置了 select 手动选择模式并开启送中过滤，平铺展示全量干净非送中节点，绝不能包含 香港 02 [送中]
 		googleIdx := strings.Index(content, "- name: Google")
 		hkIdx := strings.Index(content, "- name: 香港节点")
 		if googleIdx == -1 || hkIdx == -1 || googleIdx >= hkIdx {
@@ -929,8 +929,9 @@ func TestRenderNilProfileFallsBackToDefault(t *testing.T) {
 	}
 }
 
-// TestGoogleGroupStrictSingleSelectWithoutNodeGroups 验证 Google 专属策略组必须强制单选纯物理节点，绝不包含任何下级策略组。
-func TestGoogleGroupStrictSingleSelectWithoutNodeGroups(t *testing.T) {
+// TestGoogleGroupNoSpecialHandlingWithSongzhongFilter 验证 Google 组不再有任何特殊死板限制（尊重用户配置的类型与成员），
+// 同时保留送中过滤能力（当 ExcludeSongzhong 为 true 时正常剔除送中节点）。
+func TestGoogleGroupNoSpecialHandlingWithSongzhongFilter(t *testing.T) {
 	vlessParams := map[string]string{"uuid": "11111111-2222-3333-4444-555555555555"}
 	nodes := []model.ProxyNode{
 		{Name: "HK-01", Protocol: "vless", Host: "hk.com", Port: 443, Params: vlessParams, IsAlive: true, IsSongzhong: false},
@@ -946,11 +947,10 @@ func TestGoogleGroupStrictSingleSelectWithoutNodeGroups(t *testing.T) {
 				Includes: []string{"Google", "香港组", "DIRECT"},
 			},
 			{
-				Name: "Google",
-				// 故意传入 url-test 和 includes，验证必须被后端强制纠正为单选且清空下级组
+				Name:             "Google",
 				Type:             model.GroupTypeURLTest,
-				Includes:         []string{"自动测速", "自建节点", "DIRECT"},
-				ExcludeSongzhong: false, // 故意传入 false，验证必须被强制置为 true
+				Includes:         []string{"DIRECT"},
+				ExcludeSongzhong: true, // 开启送中过滤
 				ExcludeInvalid:   false,
 			},
 			{
@@ -980,17 +980,21 @@ func TestGoogleGroupStrictSingleSelectWithoutNodeGroups(t *testing.T) {
 	}
 	googleSec := content[gIdx:hkIdx]
 
-	if !strings.Contains(googleSec, "type: select") {
-		t.Errorf("Google 组必须强制为 type: select: %s", googleSec)
+	// 1. 类型不应被强制覆盖为 select，尊重用户设定的 url-test
+	if !strings.Contains(googleSec, "type: url-test") {
+		t.Errorf("Google 组应保留用户配置的 url-test 类型: %s", googleSec)
 	}
-	if strings.Contains(googleSec, "自动测速") || strings.Contains(googleSec, "自建节点") || strings.Contains(googleSec, "DIRECT") {
-		t.Errorf("Google 组绝不能包含任何中间节点组/策略组成员: %s", googleSec)
+	// 2. 成员不应被强制清空，尊重用户配置
+	if !strings.Contains(googleSec, "- DIRECT") {
+		t.Errorf("Google 组应包含配置的成员 DIRECT: %s", googleSec)
 	}
+	// 3. 开启了 ExcludeSongzhong: true，必须有效剔除送中节点
 	if strings.Contains(googleSec, "JP-送中") {
-		t.Errorf("Google 组绝不能包含送中节点: %s", googleSec)
+		t.Errorf("Google 组开启 ExcludeSongzhong 后绝不能包含送中节点: %s", googleSec)
 	}
+	// 4. 包含正常干净节点
 	if !strings.Contains(googleSec, "- HK-01") || !strings.Contains(googleSec, "- US-01") {
-		t.Errorf("Google 组必须包含所有干净物理节点供单选: %s", googleSec)
+		t.Errorf("Google 组必须包含所有干净物理节点: %s", googleSec)
 	}
 }
 

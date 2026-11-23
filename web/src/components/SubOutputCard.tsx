@@ -196,7 +196,12 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
             <span className="tabular-nums">
               分流{' '}
               <span className="text-slate-900 dark:text-slate-200 font-semibold">
-                {profiles && profiles.length > 0 ? profiles[0].name : '全局生效'}
+                {(() => {
+                  const p = profiles?.find((item) => item.id === output.profile_id);
+                  if (p) return p.name;
+                  if (output.profile_id) return '自定义分流';
+                  return profiles && profiles.length > 0 ? `${profiles[0].name} (默认)` : '内置默认';
+                })()}
               </span>
             </span>
             <span className="tabular-nums">

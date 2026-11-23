@@ -64,6 +64,25 @@ func (s *Server) createSubProfile(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+
+	// 防御单例方案漂移：若已存在「全局分流规则」，复用更新而非插入重复游离方案
+	if p.Name == "全局分流规则" && s.subProfileRepo != nil {
+		if existingList, _ := s.subProfileRepo.List(); len(existingList) > 0 {
+			for _, exist := range existingList {
+				if exist.Name == "全局分流规则" {
+					p.ID = exist.ID
+					p.CreatedAt = exist.CreatedAt
+					if uerr := s.subProfileRepo.Update(&p); uerr != nil {
+						s.writeError(w, http.StatusInternalServerError, uerr.Error())
+						return
+					}
+					s.writeJSON(w, http.StatusOK, profileResponse{SubProfile: &p, Warnings: warnings})
+					return
+				}
+			}
+		}
+	}
+
 	if err := s.subProfileRepo.Create(&p); err != nil {
 		s.writeError(w, http.StatusInternalServerError, err.Error())
 		return

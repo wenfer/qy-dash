@@ -32,6 +32,7 @@ import {
   Terminal,
   Copy,
   Check,
+  Zap,
 } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch, getServerIPs } from '../utils/format';
@@ -724,17 +725,28 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                             setCopiedDirectRules(true);
                             setTimeout(() => setCopiedDirectRules(false), 2000);
                           }}
-                          className="px-2 py-0.5 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 transition cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 transition cursor-pointer"
                         >
-                          {copiedDirectRules ? '✓ 已复制分流规则' : '📋 复制节点直连规则'}
+                          {copiedDirectRules ? (
+                            <>
+                              <Check size={12} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                              <span>已复制分流规则</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy size={12} className="shrink-0 text-slate-500" />
+                              <span>复制节点直连规则</span>
+                            </>
+                          )}
                         </button>
                         <button
                           type="button"
                           disabled={checkingGFW}
                           onClick={() => handleCheckGFW(true)}
-                          className="px-2 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900 border border-sky-300 dark:border-sky-800 text-sky-700 dark:text-sky-300 font-medium transition cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900 border border-sky-300 dark:border-sky-800 text-sky-700 dark:text-sky-300 font-medium transition cursor-pointer disabled:opacity-50"
                         >
-                          ⚡ 已配置直连，强制继续检测
+                          <Zap size={12} className="shrink-0" />
+                          <span>已配置直连，强制继续检测</span>
                         </button>
                       </div>
                     </div>

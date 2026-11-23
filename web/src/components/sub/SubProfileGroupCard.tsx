@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
   Edit3,
   Gauge,
+  GripVertical,
   Link as LinkIcon,
   Server as ServerIcon,
   ShieldAlert,
@@ -26,9 +27,16 @@ export interface SubProfileGroupCardProps {
   selfBuiltRegex?: string;
   isFirst: boolean;
   isLast: boolean;
+  isDragging?: boolean;
+  isDragOver?: boolean;
   onEdit: (index: number) => void;
   onMoveGroup: (index: number, direction: -1 | 1) => void;
   onRemoveGroup: (index: number) => void;
+  onDragStart?: (index: number, e: React.DragEvent) => void;
+  onDragOver?: (index: number, e: React.DragEvent) => void;
+  onDragLeave?: (index: number) => void;
+  onDrop?: (index: number, e: React.DragEvent) => void;
+  onDragEnd?: () => void;
 }
 
 export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
@@ -39,12 +47,19 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
   selfBuiltRegex,
   isFirst,
   isLast,
+  isDragging = false,
+  isDragOver = false,
   onEdit,
   onMoveGroup,
   onRemoveGroup,
+  onDragStart,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onDragEnd,
 }) => {
+  const [isDraggable, setIsDraggable] = useState(false);
   const hasSelfNodes = matchedSelfNodes.length > 0;
-  const isGoogle = g.name.toLowerCase().includes('google');
   // 范围模式已随方案持久化，卡片必须以它为准；旧数据没有该字段时才回退到
   // 按 filter/includes 猜，否则用户选了「全部节点」却因为填了排除规则被显示成筛选组。
   const explicitScope = g.scope_mode;
@@ -55,16 +70,9 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
         g.filter === '__SELF_BUILT__' ||
         ['自建节点', '自建专属组', '自建'].includes(g.name?.trim()) ||
         (Boolean(selfBuiltRegex) && g.filter === selfBuiltRegex)));
-  const isCompositeScope =
-    explicitScope !== 'all' &&
-    explicitScope !== 'self' &&
-    !isSelfOnlyScope &&
-    !g.filter &&
-    !g.exclude &&
-    Boolean(g.includes && g.includes.length > 0);
   const isAllScope =
     explicitScope === 'all' ||
-    (!explicitScope && !isSelfOnlyScope && !g.filter && !g.exclude && !isCompositeScope);
+    (!explicitScope && !isSelfOnlyScope && !g.filter && !g.exclude);
   const matchedRegion = QUICK_REGION_PRESETS.find((r) => r.regex === g.filter);
   const matchedTestPreset = TEST_URL_PRESETS.find(
     (p) => p.url.trim() === (g.url || '').trim()
@@ -74,8 +82,35 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
     <div
       id={`sub-profile-group-${i}`}
       data-group-name={g.name}
-      className={`border rounded-lg bg-white dark:bg-slate-900 transition-colors duration-150 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 ${
-        nameError
+      draggable={isDraggable}
+      onDragStart={(e) => {
+        e.dataTransfer.setData('text/plain', String(i));
+        e.dataTransfer.effectAllowed = 'move';
+        onDragStart?.(i, e);
+      }}
+      onDragEnd={() => {
+        setIsDraggable(false);
+        onDragEnd?.();
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        onDragOver?.(i, e);
+      }}
+      onDragLeave={() => {
+        onDragLeave?.(i);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setIsDraggable(false);
+        onDrop?.(i, e);
+      }}
+      className={`border rounded-lg bg-white dark:bg-slate-900 transition-all duration-150 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 ${
+        isDragging
+          ? 'opacity-40 scale-[0.99] border-dashed border-sky-400 dark:border-sky-500 bg-sky-50/20'
+          : isDragOver
+          ? 'border-t-2 border-t-sky-500 ring-2 ring-sky-400/40 dark:ring-sky-500/30 bg-slate-50 dark:bg-slate-900/90'
+          : nameError
           ? 'border-rose-400 dark:border-rose-700'
           : 'border-slate-200/90 dark:border-slate-800/80'
       }`}
@@ -87,6 +122,19 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           onClick={() => onEdit(i)}
           title="点击编辑该策略组"
         >
+          {/* 拖拽抓手 */}
+          <div
+            className="p-1 -ml-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-grab active:cursor-grabbing rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0 select-none"
+            title="按住拖拽调整策略组先后顺序"
+            onClick={(e) => e.stopPropagation()}
+            onMouseDown={() => setIsDraggable(true)}
+            onMouseUp={() => setIsDraggable(false)}
+            onTouchStart={() => setIsDraggable(true)}
+            onTouchEnd={() => setIsDraggable(false)}
+          >
+            <GripVertical size={13} />
+          </div>
+
           {/* 序号 */}
           <span className="text-2xs font-mono font-semibold text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
             {i + 1}.
@@ -131,19 +179,8 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
             </span>
           )}
 
-          {/* Google 防送中纯节点单选徽标 */}
-          {isGoogle && (
-            <span
-              className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-400 border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
-              title="Google 防送中组：单选落地节点，不包含中间策略组"
-            >
-              <ShieldAlert size={10} className="text-sky-600 dark:text-sky-400 shrink-0" />
-              <span className="whitespace-nowrap">防送中单选</span>
-            </span>
-          )}
-
           {/* 过滤送中徽标 */}
-          {!isGoogle && g.exclude_songzhong && (
+          {g.exclude_songzhong && (
             <span
               className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
               title="已过滤送中节点"
@@ -157,9 +194,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           <span
             className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800 shrink-0 max-w-[160px] sm:max-w-[220px] truncate"
             title={
-              isCompositeScope
-                ? `纯组合策略组 (${g.includes.length} 个显式成员)`
-                : isAllScope
+              isAllScope
                 ? '全部节点 (自建 + 外部订阅)'
                 : isSelfOnlyScope
                 ? '仅限系统自建节点'
@@ -170,9 +205,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
                 : '无动态节点'
             }
           >
-            {isCompositeScope
-              ? `组合组 (${g.includes.length})`
-              : isAllScope
+            {isAllScope
               ? '全部节点'
               : isSelfOnlyScope
               ? '仅自建节点'
@@ -190,16 +223,6 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
               title={`排除正则: ${g.exclude}`}
             >
               排除: {g.exclude}
-            </span>
-          )}
-
-          {/* 首选固定成员 */}
-          {g.includes && g.includes.length > 0 && (
-            <span
-              className="text-2xs px-1.5 py-0.5 rounded-sm border shrink-0 max-w-[220px] truncate bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 border-slate-200/80 dark:border-slate-800"
-              title={`包含: ${g.includes.join(', ')}`}
-            >
-              包含: {g.includes.join(', ')}
             </span>
           )}
 
