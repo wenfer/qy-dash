@@ -231,6 +231,16 @@ func (h *MCPHandler) handleToolsCall(ctx context.Context, token *model.AgentMCPT
 		return nil, &JSONRPCError{Code: -32602, Message: "参数错误: " + err.Error()}
 	}
 
+	// If confirm_id was not provided at top-level params, check inside arguments
+	if callReq.ConfirmID == "" && len(callReq.Arguments) > 0 {
+		var argCheck struct {
+			ConfirmID string `json:"confirm_id"`
+		}
+		if err := json.Unmarshal(callReq.Arguments, &argCheck); err == nil && argCheck.ConfirmID != "" {
+			callReq.ConfirmID = strings.TrimSpace(argCheck.ConfirmID)
+		}
+	}
+
 	// Verify skill category
 	var targetSkill *SkillDefinition
 	for _, s := range GetSkillDefinitions() {
@@ -277,8 +287,8 @@ func (h *MCPHandler) handleToolsCall(ctx context.Context, token *model.AgentMCPT
 				"content": []map[string]any{
 					{
 						"type": "text",
-						"text": fmt.Sprintf("【需要用户确认】为防止未授权写入，该写操作需要管理员在管理面板确认。\n确认编号: %s\n摘要: %s\n有效期: 5分钟\n确认后请携带 confirm_id: %q 再次调用以执行写入。",
-							confirmID, digest, confirmID),
+						"text": fmt.Sprintf("【需要用户确认】为防止未授权写入，该写操作需要管理员在管理面板确认。\n确认编号: %s\n摘要: %s\n有效期: 5分钟\n管理员在面板点击批准后，请携带 confirm_id: %q 再次调用本工具（在参数中加入 confirm_id: %q）以执行写入。",
+							confirmID, digest, confirmID, confirmID),
 					},
 				},
 				"isError":              false,
@@ -313,23 +323,74 @@ func (h *MCPHandler) handleToolsCall(ctx context.Context, token *model.AgentMCPT
 			var planReq struct {
 				Plan model.AgentPlan `json:"plan"`
 			}
-			if err := json.Unmarshal(callReq.Arguments, &planReq); err != nil {
-				return nil, &JSONRPCError{Code: -32602, Message: "Plan 参数解析失败: " + err.Error()}
+			if err := json.Unmarshal(callReq.Arguments, &planReq); err != nil || len(planReq.Plan.Steps) == 0 {
+				var directPlan model.AgentPlan
+				if err2 := json.Unmarshal(callReq.Arguments, &directPlan); err2 == nil && len(directPlan.Steps) > 0 {
+					planReq.Plan = directPlan
+				} else if err != nil {
+					return nil, &JSONRPCError{Code: -32602, Message: "Plan 参数解析失败: " + err.Error()}
+				}
 			}
 			preview, subURL, err := h.registry.ApplyPlan(ctx, &planReq.Plan)
 			if err != nil {
 				return nil, &JSONRPCError{Code: -32000, Message: "执行 Plan 失败: " + err.Error()}
 			}
-			return map[string]any{
+			respText := "Plan 执行成功！"
+			if subURL != "" {
+				respText += fmt.Sprintf(" 订阅链接: %s", subURL)
+			}
+			resMap := map[string]any{
 				"content": []map[string]any{
 					{
 						"type": "text",
-						"text": fmt.Sprintf("Plan 执行成功！订阅链接: %s", subURL),
+						"text": respText,
 					},
 				},
-				"preview": preview,
-				"sub_url": subURL,
-			}, nil
+				"status": "success",
+			}
+			if preview != nil {
+				resMap["preview"] = preview
+			}
+			if subURL != "" {
+				resMap["sub_url"] = subURL
+			}
+			return resMap, nil
+		} else {
+			// Standalone write tool confirmed by user: execute as an atomic 1-step plan
+			step := model.AgentPlanStep{
+				Seq:    1,
+				Skill:  callReq.Name,
+				Params: callReq.Arguments,
+			}
+			plan := model.AgentPlan{
+				PlanID:   callReq.ConfirmID,
+				Summary:  conf.PlanDigest,
+				Steps:    []model.AgentPlanStep{step},
+			}
+			preview, subURL, err := h.registry.ApplyPlan(ctx, &plan)
+			if err != nil {
+				return nil, &JSONRPCError{Code: -32000, Message: fmt.Sprintf("执行 %s 失败: %s", callReq.Name, err.Error())}
+			}
+			respText := fmt.Sprintf("写操作「%s」执行成功！", callReq.Name)
+			if subURL != "" {
+				respText += fmt.Sprintf(" 订阅链接: %s", subURL)
+			}
+			resMap := map[string]any{
+				"content": []map[string]any{
+					{
+						"type": "text",
+						"text": respText,
+					},
+				},
+				"status": "success",
+			}
+			if preview != nil {
+				resMap["preview"] = preview
+			}
+			if subURL != "" {
+				resMap["sub_url"] = subURL
+			}
+			return resMap, nil
 		}
 	}
 
@@ -423,13 +484,25 @@ func (h *MCPHandler) handleResourcesList() (any, *JSONRPCError) {
 			},
 			{
 				"uri":         "qydash://schema/profile",
-				"name":        "分流方案 (SubProfile) 字段结构定义",
-				"description": "分流方案、策略组与分流规则的完整 JSON 结构契约",
+				"name":        "分流方案 (SubProfile) 完整结构契约",
+				"description": "分流方案、策略组定义（含正则、送中排除、测速容差等）与分流规则的完整 JSON 结构契约及编写规范",
+				"mimeType":    "application/json",
+			},
+			{
+				"uri":         "qydash://schema/rule",
+				"name":        "转换规则 (ConversionRule) 字段契约",
+				"description": "包含协议过滤白名单、去重模式、排序、重命名模板等规则定义结构",
+				"mimeType":    "application/json",
+			},
+			{
+				"uri":         "qydash://schema/output",
+				"name":        "输出订阅 (SubscriptionOutput) 字段契约",
+				"description": "输出订阅结构契约，包含格式、绑定的源、转换规则与分流方案",
 				"mimeType":    "application/json",
 			},
 			{
 				"uri":         "qydash://profile/current",
-				"name":        "当前系统配置现状摘要",
+				"name":        "当前系统配置现状快照",
 				"description": "订阅源、转换规则、分流方案和输出订阅的当前快照摘要（受预算控制）",
 				"mimeType":    "application/json",
 			},
@@ -458,20 +531,106 @@ func (h *MCPHandler) handleResourcesRead(params json.RawMessage) (any, *JSONRPCE
 
 	case "qydash://schema/profile":
 		schemaDef := map[string]any{
-			"name":        "string (必填)",
-			"description": "string (可选)",
-			"groups": []map[string]any{
-				{
-					"name":       "string (策略组名称)",
-					"type":       "select | url-test | fallback | load-balance | relay",
-					"filter":     "string (可选正则)",
-					"scope_mode": "all | rule | self",
-					"includes":   "[]string (可选显式引用的组名或 DIRECT / REJECT)",
+			"type":        "object",
+			"description": "分流方案 (SubProfile) 完整结构契约，包含策略组定义 (ProxyGroupDef)、分流规则与外部规则集",
+			"properties": map[string]any{
+				"name":        "string (方案名称，必填，如「标准精简分流」)",
+				"description": "string (方案描述，可选)",
+				"groups": []map[string]any{
+					{
+						"name":              "string (策略组名称，如「🚀 节点选择」或「🇭🇰 香港节点」，必填)",
+						"type":              "string (select | url-test | fallback | load-balance | relay，必填)",
+						"includes":          "[]string (显式引用的组名或内置策略 DIRECT/REJECT，首项为客户端默认选中项)",
+						"filter":            "string (正则表达式筛选节点名称，例如「(?i)香港|HK」)",
+						"exclude":           "string (正则表达式排除节点名称，优先级高于 filter)",
+						"scope_mode":        "string (all: 所有节点, rule: 仅筛选节点, self: 仅自建节点)",
+						"exclude_songzhong": "boolean (是否排除送中节点，即被 Google/YouTube 识别为中国大陆的节点)",
+						"exclude_invalid":   "boolean (是否排除离线或连通性异常节点)",
+						"url":               "string (测速探针 URL，如 http://www.gstatic.com/generate_204)",
+						"interval":          "integer (测速周期秒数，默认 300)",
+						"tolerance":         "integer (测速容差毫秒数，如 50)",
+					},
+				},
+				"rules": []string{
+					"分流规则数组（按声明顺序首个命中即生效），格式：RULE-TYPE,VALUE,TARGET-GROUP",
+					"常见规则类型：DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN, IP-CIDR, GEOIP, GEOSITE, RULE-SET, MATCH",
+					"示例：DOMAIN-SUFFIX,google.com,🔍 Google",
+					"示例：GEOIP,CN,DIRECT",
+					"示例：MATCH,🚀 节点选择",
+				},
+				"rule_providers": map[string]any{
+					"description": "Clash / Mihomo 外部规则集定义字典（可选）",
+					"example": map[string]any{
+						"apple": map[string]any{
+							"type":     "http",
+							"behavior": "domain",
+							"url":      "https://raw.githubusercontent.com/.../apple.yaml",
+							"path":     "./ruleset/apple.yaml",
+							"interval": 86400,
+						},
+					},
 				},
 			},
-			"rules": []string{
-				"DOMAIN-SUFFIX,google.com,🚀 节点选择",
-				"MATCH,🚀 节点选择",
+			"recommendations": []string{
+				"1. 策略组最顶层通常包含一个手动选择组（如「🚀 节点选择」），作为总出口与用户首选",
+				"2. 分流规则最后一条必须为兜底规则 MATCH（例如 MATCH,🚀 节点选择）",
+				"3. 本地私有IP必须直连，置于规则前列（例如 IP-CIDR,192.168.0.0/16,DIRECT,no-resolve 等）",
+				"4. 国内域名和 IP 直连（例如 GEOSITE,cn,DIRECT 及 GEOIP,CN,DIRECT）",
+				"5. AI 服务建议设立独立策略组（如「🤖 AI服务」），并开启送中排除（exclude_songzhong: true）",
+			},
+			"tips": []string{
+				"使用 inspect_profile(profile_id) 可获取系统已有方案的全部策略组配置与完整规则列表",
+				"使用 update_profile(id, ...) 可对已有方案就地修改，无需新建多余配置",
+				"使用 preview_config(output_id) 可实时检查最终渲染出的客户端完整配置",
+			},
+		}
+		b, _ := json.MarshalIndent(schemaDef, "", "  ")
+		return map[string]any{
+			"contents": []map[string]any{
+				{"uri": p.URI, "mimeType": "application/json", "text": string(b)},
+			},
+		}, nil
+
+	case "qydash://schema/rule":
+		schemaDef := map[string]any{
+			"type":        "object",
+			"description": "转换规则 (ConversionRule) 字段结构定义",
+			"properties": map[string]any{
+				"name":             "string (规则名称，必填)",
+				"include_keywords": "string (包含关键字，逗号分隔)",
+				"exclude_keywords": "string (排除关键字，逗号分隔，如「剩余流量,官网,到期,过期」)",
+				"protocols":        "string (协议白名单，逗号分隔，如「vless,vmess,trojan,ss,hysteria2」)",
+				"filter_expired":   "boolean (是否过滤过期/引流节点，默认 true)",
+				"filter_invalid":   "boolean (是否过滤不可用节点)",
+				"rename_template":  "string (重命名模板，如「{region} {name}」或「{protocol} {index}」)",
+				"dedup_by":         "string (去重模式：host_port | full_link | name)",
+				"sort_by":          "string (排序模式：source | name | region)",
+			},
+		}
+		b, _ := json.MarshalIndent(schemaDef, "", "  ")
+		return map[string]any{
+			"contents": []map[string]any{
+				{"uri": p.URI, "mimeType": "application/json", "text": string(b)},
+			},
+		}, nil
+
+	case "qydash://schema/output":
+		schemaDef := map[string]any{
+			"type":        "object",
+			"description": "输出订阅 (SubscriptionOutput) 字段结构定义",
+			"properties": map[string]any{
+				"id":         "string (输出订阅唯一ID，更新时必填)",
+				"name":       "string (输出订阅名称，必填)",
+				"format":     "string (渲染格式：clash | clash_meta | singbox | shoes | v2ray)",
+				"source_ids": "[]string (关联的订阅源 ID 列表)",
+				"rule_ids":   "[]string (关联的转换规则 ID 列表)",
+				"profile_id": "string (关联的分流方案 ID)",
+				"enabled":    "boolean (是否启用)",
+				"sub_url":    "string (客户端订阅路径，如 /sub/{token})",
+			},
+			"tips": []string{
+				"使用 inspect_output(output_id) 可查看完整详情及当前订阅链接 sub_url",
+				"使用 update_output(id, ...) 可修改已有输出订阅的关联绑定",
 			},
 		}
 		b, _ := json.MarshalIndent(schemaDef, "", "  ")
@@ -492,6 +651,7 @@ func (h *MCPHandler) handleResourcesRead(params json.RawMessage) (any, *JSONRPCE
 			"rules":    rules,
 			"profiles": profiles,
 			"outputs":  outputs,
+			"hint":     "本资源为当前配置的结构摘要。若需获取某个分流方案的全部具体策略组定义与完整分流规则，请调用 inspect_profile(profile_id)；若需获取输出订阅的完整详情与订阅链接，请调用 inspect_output(output_id)。",
 		}
 		b, _ := json.MarshalIndent(snapshot, "", "  ")
 		return map[string]any{

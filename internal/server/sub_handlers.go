@@ -56,6 +56,7 @@ func (s *Server) createSubSource(w http.ResponseWriter, r *http.Request) {
 		SortOrder      int    `json:"sort_order"`
 		RequestHeaders string `json:"request_headers"`
 		TimeoutSec     int    `json:"timeout_sec"`
+		ProxyMode      string `json:"proxy_mode"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		s.writeError(w, http.StatusBadRequest, "解析请求参数失败")
@@ -100,6 +101,7 @@ func (s *Server) createSubSource(w http.ResponseWriter, r *http.Request) {
 		SortOrder:      req.SortOrder,
 		RequestHeaders: strings.TrimSpace(req.RequestHeaders),
 		TimeoutSec:     normalizeSubTimeout(req.TimeoutSec),
+		ProxyMode:      normalizeProxyMode(req.ProxyMode),
 	}
 	if req.Enabled != nil {
 		src.Enabled = *req.Enabled
@@ -226,6 +228,7 @@ func (s *Server) updateSubSource(w http.ResponseWriter, r *http.Request, id stri
 		SortOrder      *int    `json:"sort_order"`
 		RequestHeaders *string `json:"request_headers"`
 		TimeoutSec     *int    `json:"timeout_sec"`
+		ProxyMode      *string `json:"proxy_mode"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		s.writeError(w, http.StatusBadRequest, "解析请求参数失败")
@@ -262,6 +265,9 @@ func (s *Server) updateSubSource(w http.ResponseWriter, r *http.Request, id stri
 	}
 	if req.TimeoutSec != nil {
 		existing.TimeoutSec = normalizeSubTimeout(*req.TimeoutSec)
+	}
+	if req.ProxyMode != nil {
+		existing.ProxyMode = normalizeProxyMode(*req.ProxyMode)
 	}
 
 	if err := s.subSourceRepo.Update(existing); err != nil {
@@ -1048,4 +1054,30 @@ func (s *Server) handleSubNodesPatrol(w http.ResponseWriter, r *http.Request) {
 		"message": "已在后台启动节点全量可用性巡检任务",
 		"patrol":  report,
 	})
+}
+
+// handleSubProxyNodes 获取当前可用于代拉订阅源的在线探针节点清单
+// GET /api/v1/subscriptions/proxy-nodes
+func (s *Server) handleSubProxyNodes(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+	nodes, err := s.ListAvailableNodes(r.Context())
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if nodes == nil {
+		nodes = []model.AvailableProxyNode{}
+	}
+	s.writeJSON(w, http.StatusOK, nodes)
+}
+
+func normalizeProxyMode(mode string) string {
+	mode = strings.TrimSpace(mode)
+	if mode == "" {
+		return model.SubProxyModeDirect
+	}
+	return mode
 }

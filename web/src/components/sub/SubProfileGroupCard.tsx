@@ -105,7 +105,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
         setIsDraggable(false);
         onDrop?.(i, e);
       }}
-      className={`border rounded-lg bg-white dark:bg-slate-900 transition-all duration-150 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 ${
+      className={`border rounded-lg bg-white dark:bg-slate-900 transition-colors duration-150 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 ${
         isDragging
           ? 'opacity-40 scale-[0.99] border-dashed border-sky-400 dark:border-sky-500 bg-sky-50/20'
           : isDragOver

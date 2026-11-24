@@ -157,6 +157,14 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
           >
             前缀: {effectivePrefix}
           </span>
+          {source.proxy_mode && source.proxy_mode !== 'direct' && (
+            <span
+              className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 font-medium"
+              title={source.proxy_mode === 'auto' ? '通过可用节点池自动优选代拉' : `指定节点代拉 (${source.proxy_mode})`}
+            >
+              {source.proxy_mode === 'auto' ? '代拉: 自动' : '代拉: 指定节点'}
+            </span>
+          )}
           {!source.enabled && (
             <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 shrink-0 font-medium">
               已停用

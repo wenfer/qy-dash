@@ -373,6 +373,8 @@ export interface SubscriptionSource {
   sort_order: number;
   request_headers?: string;
   timeout_sec: number;
+  /** 请求网络代理模式：direct(直连) | auto(自动优选节点) | node:<id>(指定节点) */
+  proxy_mode?: string;
   last_status: 'never' | 'ok' | 'error';
   last_error?: string;
   last_userinfo?: string;
@@ -381,6 +383,13 @@ export interface SubscriptionSource {
   last_success_at?: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface AvailableProxyNode {
+  id: string;
+  name: string;
+  country_code: string;
+  latency_ms: number;
 }
 
 export interface ConversionRule {

@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -24,11 +26,19 @@ type AgentHub struct {
 
 	execMu      sync.Mutex
 	execWaiters map[uint32]*execWaiter
+
+	fetchMu      sync.Mutex
+	fetchWaiters map[uint32]*fetchWaiter
 }
 
 type execWaiter struct {
 	clientID string
 	ch       chan *ExecResult
+}
+
+type fetchWaiter struct {
+	clientID string
+	ch       chan *model.RemoteFetchResp
 }
 
 // ExecResult encapsulates the exit code and output of remote command execution
@@ -89,6 +99,7 @@ func NewAgentHub() *AgentHub {
 		agents:       make(map[string]*AgentControlClient),
 		termSessions: make(map[uint32]*TerminalSession),
 		execWaiters:  make(map[uint32]*execWaiter),
+		fetchWaiters: make(map[uint32]*fetchWaiter),
 	}
 }
 
@@ -135,6 +146,19 @@ func (h *AgentHub) UnregisterAgent(clientID string, conn *websocket.Conn) {
 		}
 	}
 	h.execMu.Unlock()
+
+	// Notify any in-flight FetchRemote calls waiting on this agent immediately
+	h.fetchMu.Lock()
+	for sid, w := range h.fetchWaiters {
+		if w.clientID == clientID {
+			select {
+			case w.ch <- &model.RemoteFetchResp{Error: "目标主机 Agent 处于离线状态或连接已断开"}:
+			default:
+			}
+			delete(h.fetchWaiters, sid)
+		}
+	}
+	h.fetchMu.Unlock()
 }
 
 // GetAgent returns the active agent client if online
@@ -290,6 +314,71 @@ func (h *AgentHub) DispatchExecResult(sessionID uint32, exitCode int, output str
 	if ok && w != nil {
 		select {
 		case w.ch <- &ExecResult{ExitCode: exitCode, Output: output}:
+		default:
+		}
+	}
+}
+
+// FetchRemote dispatches an HTTP fetch request to a remote agent and waits for the response
+func (h *AgentHub) FetchRemote(ctx context.Context, clientID string, req *model.RemoteFetchReq) (*model.RemoteFetchResp, error) {
+	agent := h.GetAgent(clientID)
+	if agent == nil {
+		return nil, fmt.Errorf("目标主机 Agent (ID: %s) 处于离线状态", clientID)
+	}
+
+	sessionID := atomic.AddUint32(&h.nextSessionID, 1)
+	if sessionID == 0 {
+		sessionID = atomic.AddUint32(&h.nextSessionID, 1)
+	}
+
+	w := &fetchWaiter{
+		clientID: clientID,
+		ch:       make(chan *model.RemoteFetchResp, 1),
+	}
+	h.fetchMu.Lock()
+	h.fetchWaiters[sessionID] = w
+	h.fetchMu.Unlock()
+
+	defer func() {
+		h.fetchMu.Lock()
+		delete(h.fetchWaiters, sessionID)
+		h.fetchMu.Unlock()
+	}()
+
+	payload, err := json.Marshal(req)
+	if err != nil {
+		return nil, fmt.Errorf("序列化代拉请求失败: %w", err)
+	}
+
+	if err := agent.SendFrame(model.FrameFetchReq, sessionID, payload); err != nil {
+		return nil, fmt.Errorf("向 Agent 下发代拉指令失败: %w", err)
+	}
+
+	select {
+	case <-ctx.Done():
+		return nil, fmt.Errorf("Agent 代拉超时或取消: %w", ctx.Err())
+	case res := <-w.ch:
+		if res.Error != "" {
+			return nil, errors.New(res.Error)
+		}
+		return res, nil
+	}
+}
+
+// DispatchFetchResult dispatches the remote fetch response from agent to the waiting caller
+func (h *AgentHub) DispatchFetchResult(sessionID uint32, payload []byte) {
+	var resp model.RemoteFetchResp
+	if err := json.Unmarshal(payload, &resp); err != nil {
+		resp = model.RemoteFetchResp{Error: fmt.Sprintf("反序列化代拉响应失败: %v", err)}
+	}
+
+	h.fetchMu.Lock()
+	w, ok := h.fetchWaiters[sessionID]
+	h.fetchMu.Unlock()
+
+	if ok && w != nil {
+		select {
+		case w.ch <- &resp:
 		default:
 		}
 	}

@@ -508,7 +508,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
 
       {/* Modal Dialog */}
       <div
-        className="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-lg shadow-xl dark:shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden z-10 duration-150 flex flex-col max-h-[90vh]"
+        className="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-lg shadow-lg border border-slate-200 dark:border-slate-800 overflow-hidden z-10 duration-150 flex flex-col max-h-[90vh]"
         role="dialog"
         aria-modal="true"
       >

@@ -11,6 +11,7 @@ import {
   XrayProbeResult,
   BrowserProbeResult,
   SubscriptionSource,
+  AvailableProxyNode,
   SubSourcePreview,
   ConversionRule,
   SubProfile,
@@ -932,6 +933,7 @@ export const createSubSource = (params: {
   sort_order?: number;
   request_headers?: string;
   timeout_sec?: number;
+  proxy_mode?: string;
 }): Promise<SubscriptionSource> => {
   return requestPostJson('/api/v1/subscriptions/sources', params, '创建订阅源失败');
 };
@@ -947,6 +949,7 @@ export const updateSubSource = (
     sort_order: number;
     request_headers: string;
     timeout_sec: number;
+    proxy_mode: string;
   }>
 ): Promise<SubscriptionSource> => {
   return requestPutJson(`/api/v1/subscriptions/sources/${id}`, params, '更新订阅源失败');
@@ -954,6 +957,12 @@ export const updateSubSource = (
 
 export const deleteSubSource = (id: string): Promise<void> => {
   return requestDelete(`/api/v1/subscriptions/sources/${id}`, '删除订阅源失败');
+};
+
+/** 获取可用代拉在线探针节点列表 */
+export const getSubProxyNodes = async (): Promise<AvailableProxyNode[]> => {
+  const data = await requestJson<AvailableProxyNode[]>('/api/v1/subscriptions/proxy-nodes', undefined, '获取代拉节点失败');
+  return Array.isArray(data) ? data : [];
 };
 
 /** 获取订阅源未脱敏的完整 URL（用于一键复制或查看） */

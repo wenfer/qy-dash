@@ -189,6 +189,46 @@ func extractUserInfo(resp *http.Response) string {
 	return ""
 }
 
+// ExtractUserInfoFromHeaderMap 从 map 格式的 HTTP 响应头中提取上游 subscription-userinfo。
+func ExtractUserInfoFromHeaderMap(headers map[string]string) string {
+	if len(headers) == 0 {
+		return ""
+	}
+	candidates := []string{
+		"subscription-userinfo",
+		"Subscription-Userinfo",
+		"Subscription-UserInfo",
+		"x-subscription-userinfo",
+		"userinfo",
+	}
+	for _, k := range candidates {
+		for hk, hv := range headers {
+			if strings.EqualFold(hk, k) {
+				val := strings.TrimSpace(hv)
+				if val == "" {
+					continue
+				}
+				lower := strings.ToLower(val)
+				if lower == "null" || lower == "undefined" || lower == "none" || lower == "nil" || lower == "{}" {
+					continue
+				}
+				return val
+			}
+		}
+	}
+	return ""
+}
+
+// RemoteProxyFetcher 抽象通过探针节点代拉取远端订阅源的能力
+type RemoteProxyFetcher interface {
+	// FetchViaNode 通过指定的 serverID 节点发起远端 HTTP 拉取
+	FetchViaNode(ctx context.Context, serverID, rawURL string, headers map[string]string, etag string, timeoutSec int) (*FetchResult, error)
+	// FetchWithAutoNode 自动挑选当前可用节点池中的最佳节点进行代拉，失败时支持候选节点重试
+	FetchWithAutoNode(ctx context.Context, rawURL string, headers map[string]string, etag string, timeoutSec int) (*FetchResult, error)
+	// ListAvailableNodes 返回当前在线且可用于代拉的节点清单
+	ListAvailableNodes(ctx context.Context) ([]model.AvailableProxyNode, error)
+}
+
 // preValidateHost 请求前解析主机名并逐个校验 IP（快速失败）。
 // 拨号层的 guard 是最终防线，防止此处的 DNS 结果与拨号时不一致（TOCTOU）。
 func (f *Fetcher) preValidateHost(ctx context.Context, u *url.URL) error {

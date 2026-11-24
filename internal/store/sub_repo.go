@@ -51,17 +51,21 @@ func (r *SubscriptionSourceRepo) Create(s *model.SubscriptionSource) error {
 		s.URLMasked = maskURL(s.URLPlain)
 	}
 
+	if s.ProxyMode == "" {
+		s.ProxyMode = model.SubProxyModeDirect
+	}
+
 	query := `
 	INSERT INTO sub_sources (
 		id, name, prefix, source_type, url_encrypted, format, enabled, sort_order,
-		request_headers, timeout_sec,
+		request_headers, timeout_sec, proxy_mode,
 		last_fetch_at, last_success_at, last_status, last_error, last_etag, last_userinfo,
 		node_count, content_hash, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err := r.db.Exec(query,
 		s.ID, s.Name, s.Prefix, string(s.SourceType), urlEnc, string(s.Format), boolInt(s.Enabled), s.SortOrder,
-		nullStr(s.RequestHeaders), s.TimeoutSec,
+		nullStr(s.RequestHeaders), s.TimeoutSec, s.ProxyMode,
 		nullTime(s.LastFetchAt), nullTime(s.LastSuccessAt), string(s.LastStatus), nullStr(s.LastError),
 		nullStr(s.LastETag), nullStr(s.LastUserInfo),
 		s.NodeCount, nullStr(s.ContentHash), s.CreatedAt, s.UpdatedAt,
@@ -89,16 +93,20 @@ func (r *SubscriptionSourceRepo) Update(s *model.SubscriptionSource) error {
 		s.URLMasked = maskURL(s.URLPlain)
 	}
 
+	if s.ProxyMode == "" {
+		s.ProxyMode = model.SubProxyModeDirect
+	}
+
 	query := `
 	UPDATE sub_sources SET
 		name = ?, prefix = ?, source_type = ?, format = ?, enabled = ?, sort_order = ?,
-		request_headers = ?, timeout_sec = ?,
+		request_headers = ?, timeout_sec = ?, proxy_mode = ?,
 		last_fetch_at = ?, last_success_at = ?, last_status = ?, last_error = ?,
 		last_etag = ?, last_userinfo = ?, node_count = ?, content_hash = ?, updated_at = ?
 	`
 	args := []any{
 		s.Name, s.Prefix, string(s.SourceType), string(s.Format), boolInt(s.Enabled), s.SortOrder,
-		nullStr(s.RequestHeaders), s.TimeoutSec,
+		nullStr(s.RequestHeaders), s.TimeoutSec, s.ProxyMode,
 		nullTime(s.LastFetchAt), nullTime(s.LastSuccessAt), string(s.LastStatus), nullStr(s.LastError),
 		nullStr(s.LastETag), nullStr(s.LastUserInfo),
 		s.NodeCount, nullStr(s.ContentHash), s.UpdatedAt,
@@ -860,20 +868,20 @@ func (r *SubCacheRepo) PurgeExpired() error {
 // ---- 共享扫描函数 ----
 
 const subSourceColumns = `id, name, prefix, source_type, url_encrypted, format, enabled, sort_order,
-	       request_headers, timeout_sec,
+	       request_headers, timeout_sec, proxy_mode,
 	       last_fetch_at, last_success_at, last_status, last_error, last_etag, last_userinfo,
 	       node_count, content_hash, created_at, updated_at`
 
 func scanSubSource(scan func(dest ...any) error) (*model.SubscriptionSource, error) {
 	var s model.SubscriptionSource
-	var sourceType, format, status string
+	var sourceType, format, status, proxyMode string
 	var enabled int
 	var urlEnc []byte
 	var headers, lastError, lastETag, lastUserInfo, contentHash sql.NullString
 	var lastFetch, lastSuccess sql.NullTime
 
 	if err := scan(&s.ID, &s.Name, &s.Prefix, &sourceType, &urlEnc, &format, &enabled, &s.SortOrder,
-		&headers, &s.TimeoutSec,
+		&headers, &s.TimeoutSec, &proxyMode,
 		&lastFetch, &lastSuccess, &status, &lastError, &lastETag, &lastUserInfo,
 		&s.NodeCount, &contentHash, &s.CreatedAt, &s.UpdatedAt); err != nil {
 		return nil, err
@@ -882,6 +890,10 @@ func scanSubSource(scan func(dest ...any) error) (*model.SubscriptionSource, err
 	s.SourceType = model.SubSourceType(sourceType)
 	s.Format = model.SubSourceFormat(format)
 	s.LastStatus = model.SubSourceStatus(status)
+	s.ProxyMode = proxyMode
+	if s.ProxyMode == "" {
+		s.ProxyMode = model.SubProxyModeDirect
+	}
 	s.Enabled = enabled == 1
 	if len(urlEnc) > 0 {
 		s.URLEncrypted = urlEnc

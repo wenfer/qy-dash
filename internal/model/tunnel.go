@@ -14,7 +14,25 @@ const (
 	FrameUpgrade    byte = 0x20 // Server -> Agent: Request remote upgrade (payload is binary download URL)
 	FrameExecCmd    byte = 0x30 // Server -> Agent: Request command/script execution
 	FrameExecResp   byte = 0x31 // Agent -> Server: Command execution result (exit code + output)
+	FrameFetchReq   byte = 0x40 // Server -> Agent: Request remote HTTP fetch
+	FrameFetchResp  byte = 0x41 // Agent -> Server: Remote HTTP fetch response
 )
+
+// RemoteFetchReq represents a remote HTTP fetch request executed by an agent.
+type RemoteFetchReq struct {
+	URL        string            `json:"url"`
+	Headers    map[string]string `json:"headers,omitempty"`
+	ETag       string            `json:"etag,omitempty"`
+	TimeoutSec int               `json:"timeout_sec,omitempty"`
+}
+
+// RemoteFetchResp represents the result of a remote HTTP fetch executed by an agent.
+type RemoteFetchResp struct {
+	StatusCode int               `json:"status_code"`
+	Headers    map[string]string `json:"headers,omitempty"`
+	Body       string            `json:"body,omitempty"`
+	Error      string            `json:"error,omitempty"`
+}
 
 // EncodeFrame serializes a frame type, 32-bit session ID, and payload into a single binary slice
 // Format: [1 byte Type] [4 bytes SessionID (big-endian)] [N bytes Payload]

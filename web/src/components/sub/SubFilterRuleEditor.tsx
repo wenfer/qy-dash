@@ -473,7 +473,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
         <label
           className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-md text-2xs font-medium border cursor-pointer select-none transition ${
             excludeSongzhong
-              ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 shadow-2xs font-semibold'
+              ? 'bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100'
               : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700'
           }`}
           title="剔除被判定为送中的节点，避免触发 AI / 流媒体风控"
@@ -482,12 +482,9 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             type="checkbox"
             checked={Boolean(excludeSongzhong)}
             onChange={(e) => onChange({ exclude_songzhong: e.target.checked })}
-            className="rounded-xs border-slate-300 dark:border-slate-700 text-amber-600 focus:ring-amber-500 cursor-pointer h-3.5 w-3.5"
+            className="rounded-xs border-slate-300 dark:border-slate-700 text-sky-600 focus:ring-sky-500 cursor-pointer h-3.5 w-3.5"
           />
           <span>过滤送中</span>
-          {excludeSongzhong && (
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-          )}
         </label>
       </div>
 

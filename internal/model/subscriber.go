@@ -68,6 +68,20 @@ const (
 	SortByRegion SubSortBy = "region"
 )
 
+// SubProxyMode 订阅源拉取网络代理模式
+const (
+	SubProxyModeDirect = "direct"
+	SubProxyModeAuto   = "auto"
+)
+
+// AvailableProxyNode 代表可用于代拉订阅源的在线探针节点
+type AvailableProxyNode struct {
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	CountryCode string  `json:"country_code"`
+	LatencyMs   float64 `json:"latency_ms"`
+}
+
 // ---- 实体 ----
 
 // SubscriptionSource 订阅源：一个可拉取的节点来源。
@@ -87,6 +101,8 @@ type SubscriptionSource struct {
 	// RequestHeaders 自定义请求头，JSON 对象字符串：{"User-Agent":"clash-verge/v1"}
 	RequestHeaders string `json:"request_headers,omitempty"`
 	TimeoutSec     int    `json:"timeout_sec"`
+	// ProxyMode 请求网络代理模式：direct (直连) | auto (自动节点池) | node:<id> (指定节点)
+	ProxyMode string `json:"proxy_mode"`
 
 	// 运行时状态（由 Manager 回写）
 	LastFetchAt   *time.Time      `json:"last_fetch_at,omitempty"`

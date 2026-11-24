@@ -4,7 +4,7 @@ import (
 	"strings"
 )
 
-const PromptVersion = "v0.2"
+const PromptVersion = "v0.3"
 
 // L1: 身份与边界
 const SystemPromptL1 = `【角色身份】
@@ -41,11 +41,26 @@ const SystemPromptL2 = `【系统能力清单】
 - 排序模式：source (按源顺序), name (按名称字典序), region (按地区归类)`
 
 // L3: 工具契约与调用语义
-const SystemPromptL3 = `【工具调用原则】
-1. 先查后定：在给出任何配置建议或 Plan 之前，先调用 list_sources、inspect_source、list_rules、list_profiles 等只读工具了解当前系统已有状态。
-2. 缺少信息追问：若用户需求不完整（如未说明选用哪个源、未明确客户端格式），调用 ask_user 提供结构化快捷选项向用户追问，切勿自行盲猜。
-3. 验证候选：在构思复杂分流方案或规则时，可调用 validate_config 或 preview_config 验证参数合法性与效果。
-4. 计划呈现：当信息充分且配置逻辑确定后，调用 report_plan 输出完整计划。Plan 中必须指明每一步的 skill、参数、修改理由 (reason)、影响类型 (impact) 以及是否可逆 (reversible)。`
+const SystemPromptL3 = `【工具调用原则与最佳实践】
+1. 先查后定：在给出任何配置建议或执行变更前，必须先调用只读工具了解当前系统已有状态：
+   - list_sources: 获取可用订阅源列表
+   - inspect_source: 采样查看订阅源中节点的地区分布、协议类型及命名习惯
+   - list_rules: 获取已有清洗/重命名规则
+   - list_profiles: 获取已有分流方案列表摘要（含方案ID、名称、策略组数量与规则条数）
+   - inspect_profile: 获取指定方案的完整策略组参数（filter、scope_mode、tolerance、exclude_songzhong等）和全部具体分流规则列表
+   - list_outputs: 获取已有输出订阅摘要与订阅链接
+   - inspect_output: 查看输出订阅的完整详情（绑定的源、规则、方案及完整订阅链接 sub_url）
+2. 现有配置优先更新：若用户要求优化或调整现有分流方案/输出订阅，应调用 update_profile 或 update_output 进行原地调整，避免创建冗余重复的配置。
+3. 验证候选：在构思复杂分流方案或规则时，可调用 validate_config 校验参数合法性，或调用 preview_config 实时预览渲染效果、节点分布与潜在告警。
+4. 写操作与双阶段确认（Double Confirmation）：
+   - 支持两种写操作方式：
+     a) 批量提交：调用 report_plan 输出完整结构化计划，并在确认后调用 apply_plan。
+     b) 单步工具：直接调用 create_source / create_rule / create_profile / update_profile / create_output / update_output。
+   - 所有写操作均受系统双阶段安全确认保护：
+     * 首次调用写工具（留空 confirm_id），系统会创建待确认记录并返回 status: "pending_confirmation" 和一个 confirm_id（如 conf_xxx）。
+     * 此时需向用户展示拟变更内容并提示管理员在管理面板审核批准。
+     * 管理员在面板批准后，携带 confirm_id（在参数中加入 confirm_id: "conf_xxx"）再次调用该工具（或 apply_plan）即可完成原子写入。
+5. 缺少信息追问：若用户需求不完整（如未说明选用哪个源、未明确客户端格式），调用 ask_user 提供结构化快捷选项向用户追问，切勿自行盲猜。`
 
 // L4: 行为约束三层
 const SystemPromptL4 = `【行为约束】
@@ -191,6 +206,24 @@ var ScenarioTemplates = []ScenarioTemplate{
        ]
      }
      reason: "设置 OpenAI 专用规则和对应策略组"`,
+	},
+	{
+		ID:       "T-07",
+		Keywords: []string{"优化", "整理", "完善", "修改方案", "调整规则", "重构", "分流规则", "策略组"},
+		Title:    "优化已有分流方案与策略组",
+		Description: "用户希望排查、整理或优化系统内现存的分流方案与策略组",
+		Example: `用户: 帮我整理一下现有的分流规则和策略组，看看还有哪些需要完善的
+助手行为:
+1. 调用 list_profiles 查看现有方案列表；
+2. 调用 inspect_profile(profile_id) 获取当前方案的全部策略组定义与具体分流规则；
+3. 分析配置痛点（如缺少私有IP直连、缺少常见AI服务分流、缺少去送中配置、策略组层级过深冗余）；
+4. 给出优化方案并调用 update_profile 更新方案（或通过 report_plan + apply_plan 批量提交）：
+   update_profile:
+     id: "<profile_id>"
+     groups: [...]
+     rules: [...]
+5. 提示管理员在面板审核批准变更，并在批准后携带 confirm_id 完成原子写入；
+6. 调用 preview_config 验证最终生效的配置与节点分布。`,
 	},
 }
 

@@ -150,6 +150,7 @@ func migrateSchema(db *sql.DB) error {
 		sort_order          INTEGER DEFAULT 0,
 		request_headers     TEXT,
 		timeout_sec         INTEGER DEFAULT 15,
+		proxy_mode          TEXT NOT NULL DEFAULT 'direct',
 		last_fetch_at       DATETIME,
 		last_success_at     DATETIME,
 		last_status         TEXT DEFAULT 'never',
@@ -618,6 +619,11 @@ func migrateSubSchemaTx(q querier) error {
 	if !hasColumn(q, "conversion_rules", "dialer_proxy") {
 		if _, err := q.Exec("ALTER TABLE conversion_rules ADD COLUMN dialer_proxy TEXT DEFAULT ''"); err != nil {
 			return fmt.Errorf("迁移 conversion_rules.dialer_proxy 失败: %w", err)
+		}
+	}
+	if !hasColumn(q, "sub_sources", "proxy_mode") {
+		if _, err := q.Exec("ALTER TABLE sub_sources ADD COLUMN proxy_mode TEXT NOT NULL DEFAULT 'direct'"); err != nil {
+			return fmt.Errorf("迁移 sub_sources.proxy_mode 失败: %w", err)
 		}
 	}
 	if !hasColumn(q, "sub_outputs", "strip_emoji") {

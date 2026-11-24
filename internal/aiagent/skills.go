@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"qy-dash/internal/config"
 	"qy-dash/internal/model"
@@ -57,6 +58,72 @@ func NewSkillRegistry(
 		outputRepo:    outputRepo,
 		cryptoService: cryptoService,
 	}
+}
+
+// ProxyGroupDef parameter schema for AI tools
+var proxyGroupParamSchema = map[string]any{
+	"type": "object",
+	"properties": map[string]any{
+		"name": map[string]any{
+			"type":        "string",
+			"description": "策略组名称，如「🚀 节点选择」或「🇭🇰 香港节点」",
+		},
+		"type": map[string]any{
+			"type":        "string",
+			"enum":        []string{"select", "url-test", "fallback", "load-balance", "relay"},
+			"description": "策略组类型：select(手动单选), url-test(自动优选延迟最低), fallback(故障转移), load-balance(负载均衡), relay(链式中继)",
+		},
+		"includes": map[string]any{
+			"type":        "array",
+			"items":       map[string]any{"type": "string"},
+			"description": "显式包含的组名或内置策略(DIRECT/REJECT)。首项为客户端默认选中项",
+		},
+		"filter": map[string]any{
+			"type":        "string",
+			"description": "正则筛选节点名称，例如「(?i)香港|HK」",
+		},
+		"exclude": map[string]any{
+			"type":        "string",
+			"description": "正则排除节点名称（优先级高于 filter）",
+		},
+		"scope_mode": map[string]any{
+			"type":        "string",
+			"enum":        []string{"all", "rule", "self"},
+			"description": "节点作用域：all(全量节点), rule(仅按条件筛选), self(仅自建节点)",
+		},
+		"exclude_songzhong": map[string]any{
+			"type":        "boolean",
+			"description": "是否排除送中节点（被 Google/YouTube 识别为中国大陆的节点）",
+		},
+		"exclude_invalid": map[string]any{
+			"type":        "boolean",
+			"description": "是否排除离线或连通性异常节点",
+		},
+		"url": map[string]any{
+			"type":        "string",
+			"description": "测速探针 URL（url-test/fallback 有效），如 http://www.gstatic.com/generate_204",
+		},
+		"interval": map[string]any{
+			"type":        "integer",
+			"description": "测速周期（秒），默认 300",
+		},
+		"tolerance": map[string]any{
+			"type":        "integer",
+			"description": "测速容差（毫秒），如 50",
+		},
+	},
+	"required": []string{"name", "type"},
+}
+
+var profileRulesParamSchema = map[string]any{
+	"type":        "array",
+	"description": "分流规则列表（按声明顺序匹配，首个命中即生效）。支持格式：DOMAIN-SUFFIX/DOMAIN-KEYWORD/IP-CIDR/GEOIP/GEOSITE/RULE-SET/MATCH。例如：[\"DOMAIN-SUFFIX,google.com,🔍 Google\", \"MATCH,🚀 节点选择\"]",
+	"items":       map[string]any{"type": "string"},
+}
+
+var confirmIDParamProp = map[string]any{
+	"type":        "string",
+	"description": "管理面板审核通过后的确认编号（首次调用留空以发起确认；管理员在面板批准后，携带此 ID 再次调用以完成写入）",
 }
 
 // GetSkillDefinitions returns the 15 built-in skills with OpenAI function-calling schema
@@ -111,10 +178,25 @@ func GetSkillDefinitions() []SkillDefinition {
 		{
 			Name:        "list_profiles",
 			Category:    SkillCategoryReadOnly,
-			Description: "获取系统当前已配置的分流规则方案列表（包含策略组数量与名称、分流规则条数）",
+			Description: "获取系统当前已配置的分流规则方案列表摘要（包含方案ID、名称、策略组数量与名称、分流规则条数）",
 			Parameters: map[string]any{
 				"type":       "object",
 				"properties": map[string]any{},
+			},
+		},
+		{
+			Name:        "inspect_profile",
+			Category:    SkillCategoryReadOnly,
+			Description: "查看指定分流方案的完整配置详情（包含所有策略组定义、过滤正则、包含成员、容差参数以及全部具体分流规则列表）",
+			Parameters: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"profile_id": map[string]any{
+						"type":        "string",
+						"description": "分流方案 ID 或名称（可从 list_profiles 获取）",
+					},
+				},
+				"required": []string{"profile_id"},
 			},
 		},
 		{
@@ -124,6 +206,21 @@ func GetSkillDefinitions() []SkillDefinition {
 			Parameters: map[string]any{
 				"type":       "object",
 				"properties": map[string]any{},
+			},
+		},
+		{
+			Name:        "inspect_output",
+			Category:    SkillCategoryReadOnly,
+			Description: "查看指定输出订阅的完整详情（包含完整订阅链接 sub_url、格式、绑定的源、绑定的规则集与分流方案等）",
+			Parameters: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"output_id": map[string]any{
+						"type":        "string",
+						"description": "输出订阅 ID 或名称（可从 list_outputs 获取）",
+					},
+				},
+				"required": []string{"output_id"},
 			},
 		},
 		{
@@ -160,10 +257,11 @@ func GetSkillDefinitions() []SkillDefinition {
 		{
 			Name:        "create_source",
 			Category:    SkillCategoryWrite,
-			Description: "创建新的订阅源（写操作，必须包含在 Plan 中由用户确认后才可执行）",
+			Description: "创建新的订阅源（写操作，可直接调用或通过 Plan 提交，需管理员在面板确认）",
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
+					"confirm_id": confirmIDParamProp,
 					"name": map[string]any{
 						"type":        "string",
 						"description": "订阅源名称",
@@ -187,10 +285,11 @@ func GetSkillDefinitions() []SkillDefinition {
 		{
 			Name:        "create_rule",
 			Category:    SkillCategoryWrite,
-			Description: "创建新的转换规则（写操作，必须包含在 Plan 中由用户确认后才可执行）",
+			Description: "创建新的转换规则（写操作，可直接调用或通过 Plan 提交，需管理员在面板确认）",
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
+					"confirm_id": confirmIDParamProp,
 					"name": map[string]any{
 						"type":        "string",
 						"description": "规则名称",
@@ -230,10 +329,11 @@ func GetSkillDefinitions() []SkillDefinition {
 		{
 			Name:        "create_profile",
 			Category:    SkillCategoryWrite,
-			Description: "创建新的分流方案/策略组（写操作，必须包含在 Plan 中由用户确认后才可执行）",
+			Description: "创建新的分流方案/策略组（写操作，可直接调用或通过 Plan 提交，需管理员在面板确认）",
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
+					"confirm_id": confirmIDParamProp,
 					"name": map[string]any{
 						"type":        "string",
 						"description": "方案名称",
@@ -245,24 +345,51 @@ func GetSkillDefinitions() []SkillDefinition {
 					"groups": map[string]any{
 						"type":        "array",
 						"description": "策略组定义列表",
-						"items":       map[string]any{"type": "object"},
+						"items":       proxyGroupParamSchema,
 					},
-					"rules": map[string]any{
-						"type":        "array",
-						"description": "分流规则列表，如 [\"DOMAIN-SUFFIX,google.com,🚀 节点选择\"]",
-						"items":       map[string]any{"type": "string"},
-					},
+					"rules": profileRulesParamSchema,
 				},
 				"required": []string{"name", "groups"},
 			},
 		},
 		{
-			Name:        "create_output",
+			Name:        "update_profile",
 			Category:    SkillCategoryWrite,
-			Description: "创建新的输出订阅（写操作，必须包含在 Plan 中由用户确认后才可执行）",
+			Description: "修改已有分流方案（写操作，可直接调用或通过 Plan 提交，需管理员在面板确认）",
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
+					"confirm_id": confirmIDParamProp,
+					"id": map[string]any{
+						"type":        "string",
+						"description": "待修改的分流方案 ID 或现有名称",
+					},
+					"name": map[string]any{
+						"type":        "string",
+						"description": "方案新名称（可选）",
+					},
+					"description": map[string]any{
+						"type":        "string",
+						"description": "方案描述（可选）",
+					},
+					"groups": map[string]any{
+						"type":        "array",
+						"description": "更新后的策略组定义列表",
+						"items":       proxyGroupParamSchema,
+					},
+					"rules": profileRulesParamSchema,
+				},
+				"required": []string{"id"},
+			},
+		},
+		{
+			Name:        "create_output",
+			Category:    SkillCategoryWrite,
+			Description: "创建新的输出订阅（写操作，可直接调用或通过 Plan 提交，需管理员在面板确认）",
+			Parameters: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"confirm_id": confirmIDParamProp,
 					"name": map[string]any{
 						"type":        "string",
 						"description": "输出订阅名称",
@@ -290,12 +417,55 @@ func GetSkillDefinitions() []SkillDefinition {
 			},
 		},
 		{
-			Name:        "apply_plan",
+			Name:        "update_output",
 			Category:    SkillCategoryWrite,
-			Description: "原子执行完整的配置计划（必须经过全量校验，任一步骤失败则整体回滚）",
+			Description: "修改已有输出订阅的关联配置（写操作，可更改绑定的分流方案 profile_id、规则 rule_ids、源 source_ids 等，需管理员在面板确认）",
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
+					"confirm_id": confirmIDParamProp,
+					"id": map[string]any{
+						"type":        "string",
+						"description": "待修改的输出订阅 ID 或名称",
+					},
+					"name": map[string]any{
+						"type":        "string",
+						"description": "输出订阅新名称（可选）",
+					},
+					"format": map[string]any{
+						"type":        "string",
+						"description": "输出格式 (clash, clash_meta, singbox, shoes, v2ray)",
+					},
+					"profile_id": map[string]any{
+						"type":        "string",
+						"description": "关联的新分流方案 ID（传空串解除绑定）",
+					},
+					"rule_ids": map[string]any{
+						"type":        "array",
+						"items":       map[string]any{"type": "string"},
+						"description": "关联的转换规则 ID 列表",
+					},
+					"source_ids": map[string]any{
+						"type":        "array",
+						"items":       map[string]any{"type": "string"},
+						"description": "关联的订阅源 ID 列表",
+					},
+					"enabled": map[string]any{
+						"type":        "boolean",
+						"description": "是否启用",
+					},
+				},
+				"required": []string{"id"},
+			},
+		},
+		{
+			Name:        "apply_plan",
+			Category:    SkillCategoryWrite,
+			Description: "原子执行完整的配置计划（写操作，必须经过全量校验，任一步骤失败则整体回滚，需管理员在面板确认）",
+			Parameters: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"confirm_id": confirmIDParamProp,
 					"plan": map[string]any{
 						"type":        "object",
 						"description": "完整的 AgentPlan 对象",
@@ -461,7 +631,23 @@ func (r *SkillRegistry) ExecuteSkill(ctx context.Context, name string, argsJSON 
 			return nil, fmt.Errorf("参数解析失败: %w", err)
 		}
 		return r.validateConfig(args.Profile, args.Rule)
-	case "create_source", "create_rule", "create_profile", "create_output", "apply_plan":
+	case "inspect_profile":
+		var args struct {
+			ProfileID string `json:"profile_id"`
+		}
+		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
+			return nil, fmt.Errorf("参数解析失败: %w", err)
+		}
+		return r.inspectProfile(args.ProfileID)
+	case "inspect_output":
+		var args struct {
+			OutputID string `json:"output_id"`
+		}
+		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
+			return nil, fmt.Errorf("参数解析失败: %w", err)
+		}
+		return r.inspectOutput(args.OutputID)
+	case "create_source", "create_rule", "create_profile", "update_profile", "create_output", "update_output", "apply_plan":
 		// Direct calls to write skills without user plan confirmation must be rejected
 		return nil, fmt.Errorf("写操作「%s」必须包含在配置计划(Plan)中，由用户确认后方可执行", name)
 	case "ask_user":
@@ -707,6 +893,31 @@ func (r *SkillRegistry) listProfiles() (any, error) {
 	return res, nil
 }
 
+// inspectProfile returns full profile detail (groups with filters and complete rules)
+func (r *SkillRegistry) inspectProfile(profileID string) (any, error) {
+	if r.profileRepo == nil {
+		return nil, fmt.Errorf("分流方案存储库未初始化")
+	}
+	trimmed := strings.TrimSpace(profileID)
+	if trimmed == "" {
+		return nil, fmt.Errorf("必须提供 profile_id")
+	}
+	p, err := r.profileRepo.GetByID(trimmed)
+	if err != nil || p == nil {
+		profiles, _ := r.profileRepo.List()
+		for _, item := range profiles {
+			if item.Name == trimmed {
+				p = item
+				break
+			}
+		}
+	}
+	if p == nil {
+		return nil, fmt.Errorf("未找到指定分流方案: %s", profileID)
+	}
+	return p, nil
+}
+
 // S-06: list_outputs
 func (r *SkillRegistry) listOutputs() (any, error) {
 	if r.outputRepo == nil {
@@ -729,12 +940,16 @@ func (r *SkillRegistry) listOutputs() (any, error) {
 	}
 	var res []outputSummary
 	for _, out := range outputs {
+		subURL := out.SubURL
+		if subURL == "" && out.Token != "" {
+			subURL = "/sub/" + out.Token
+		}
 		res = append(res, outputSummary{
 			ID:        out.ID,
 			Name:      out.Name,
 			Format:    string(out.Format),
 			Enabled:   out.Enabled,
-			SubURL:    out.SubURL,
+			SubURL:    subURL,
 			SourceIDs: out.SourceIDs,
 			RuleIDs:   out.RuleIDs,
 			ProfileID: out.ProfileID,
@@ -742,6 +957,34 @@ func (r *SkillRegistry) listOutputs() (any, error) {
 		})
 	}
 	return res, nil
+}
+
+// inspectOutput returns full output subscription detail
+func (r *SkillRegistry) inspectOutput(outputID string) (any, error) {
+	if r.outputRepo == nil {
+		return nil, fmt.Errorf("输出订阅存储库未初始化")
+	}
+	trimmed := strings.TrimSpace(outputID)
+	if trimmed == "" {
+		return nil, fmt.Errorf("必须提供 output_id")
+	}
+	out, err := r.outputRepo.GetByID(trimmed)
+	if err != nil || out == nil {
+		outputs, _ := r.outputRepo.List()
+		for _, item := range outputs {
+			if item.Name == trimmed {
+				out = item
+				break
+			}
+		}
+	}
+	if out == nil {
+		return nil, fmt.Errorf("未找到指定输出订阅: %s", outputID)
+	}
+	if out.SubURL == "" && out.Token != "" {
+		out.SubURL = "/sub/" + out.Token
+	}
+	return out, nil
 }
 
 // S-07: preview_config
@@ -757,11 +1000,15 @@ func (r *SkillRegistry) previewConfig(
 		return nil, fmt.Errorf("订阅管理器未初始化")
 	}
 
+	// Guard with timeout to prevent hanging indefinitely on slow remote upstreams
+	previewCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+
 	var preview *model.OutputPreview
 	if outputID != "" {
-		preview = r.subManager.PreviewOutput(ctx, outputID, format)
+		preview = r.subManager.PreviewOutput(previewCtx, outputID, format)
 	} else if candOut != nil {
-		preview = r.subManager.PreviewCandidate(ctx, candOut, candRules, candProfile, format)
+		preview = r.subManager.PreviewCandidate(previewCtx, candOut, candRules, candProfile, format)
 	} else {
 		return nil, fmt.Errorf("必须提供 output_id 或 candidate_output")
 	}
@@ -858,6 +1105,63 @@ func (r *SkillRegistry) ApplyPlan(ctx context.Context, plan *model.AgentPlan) (*
 			if _, err := subscriber.ValidateProfile(&p); err != nil {
 				return nil, "", fmt.Errorf("步骤 %d 校验失败: %w", step.Seq, err)
 			}
+		case "update_profile":
+			var p struct {
+				ID            string                  `json:"id"`
+				Name          string                  `json:"name,omitempty"`
+				Description   string                  `json:"description,omitempty"`
+				Groups        []model.ProxyGroupDef   `json:"groups,omitempty"`
+				Rules         []string                `json:"rules,omitempty"`
+				RuleProviders []model.RuleProviderDef `json:"rule_providers,omitempty"`
+			}
+			if err := json.Unmarshal(step.Params, &p); err != nil {
+				return nil, "", fmt.Errorf("步骤 %d 参数解析失败: %w", step.Seq, err)
+			}
+			if strings.TrimSpace(p.ID) == "" {
+				return nil, "", fmt.Errorf("步骤 %d 校验失败: 待更新的分流方案 ID 不能为空", step.Seq)
+			}
+			if len(p.Groups) > 0 || len(p.Rules) > 0 {
+				targetID := p.ID
+				var existing *model.SubProfile
+				if r.profileRepo != nil {
+					existing, _ = r.profileRepo.GetByID(targetID)
+					if existing == nil {
+						profs, _ := r.profileRepo.List()
+						for _, item := range profs {
+							if item.Name == targetID {
+								existing = item
+								break
+							}
+						}
+					}
+				}
+				temp := model.SubProfile{
+					Name:          p.Name,
+					Groups:        p.Groups,
+					Rules:         p.Rules,
+					RuleProviders: p.RuleProviders,
+				}
+				if existing != nil {
+					if temp.Name == "" {
+						temp.Name = existing.Name
+					}
+					if len(temp.Groups) == 0 {
+						temp.Groups = existing.Groups
+					}
+					if len(temp.Rules) == 0 {
+						temp.Rules = existing.Rules
+					}
+					if len(temp.RuleProviders) == 0 {
+						temp.RuleProviders = existing.RuleProviders
+					}
+				}
+				if temp.Name == "" {
+					temp.Name = "temp_validation"
+				}
+				if _, err := subscriber.ValidateProfile(&temp); err != nil {
+					return nil, "", fmt.Errorf("步骤 %d 校验失败: %w", step.Seq, err)
+				}
+			}
 		case "create_output":
 			var out model.SubscriptionOutput
 			if err := json.Unmarshal(step.Params, &out); err != nil {
@@ -865,6 +1169,16 @@ func (r *SkillRegistry) ApplyPlan(ctx context.Context, plan *model.AgentPlan) (*
 			}
 			if strings.TrimSpace(out.Name) == "" {
 				return nil, "", fmt.Errorf("步骤 %d 校验失败: 输出订阅名称不能为空", step.Seq)
+			}
+		case "update_output":
+			var out struct {
+				ID string `json:"id"`
+			}
+			if err := json.Unmarshal(step.Params, &out); err != nil {
+				return nil, "", fmt.Errorf("步骤 %d 参数解析失败: %w", step.Seq, err)
+			}
+			if strings.TrimSpace(out.ID) == "" {
+				return nil, "", fmt.Errorf("步骤 %d 校验失败: 待更新的输出订阅 ID 不能为空", step.Seq)
 			}
 		default:
 			return nil, "", fmt.Errorf("步骤 %d 包含不支持的写入 Skill: %s", step.Seq, step.Skill)
@@ -876,13 +1190,21 @@ func (r *SkillRegistry) ApplyPlan(ctx context.Context, plan *model.AgentPlan) (*
 	var createdRules []string
 	var createdProfiles []string
 	var createdOutputs []string
+	var updatedProfilesSnapshot []*model.SubProfile
+	var updatedOutputsSnapshot []*model.SubscriptionOutput
 
 	rollback := func() {
 		for _, id := range createdOutputs {
 			_ = r.outputRepo.Delete(id)
 		}
+		for _, prev := range updatedOutputsSnapshot {
+			_ = r.outputRepo.Update(prev)
+		}
 		for _, id := range createdProfiles {
 			_ = r.profileRepo.Delete(id)
+		}
+		for _, prev := range updatedProfilesSnapshot {
+			_ = r.profileRepo.Update(prev)
 		}
 		for _, id := range createdRules {
 			_ = r.ruleRepo.Delete(id)
@@ -974,6 +1296,62 @@ func (r *SkillRegistry) ApplyPlan(ctx context.Context, plan *model.AgentPlan) (*
 			refMap[stepSeqStr] = p.ID
 			nameToID[p.Name] = p.ID
 
+		case "update_profile":
+			var req struct {
+				ID            string                  `json:"id"`
+				Name          string                  `json:"name,omitempty"`
+				Description   string                  `json:"description,omitempty"`
+				Groups        []model.ProxyGroupDef   `json:"groups,omitempty"`
+				Rules         []string                `json:"rules,omitempty"`
+				RuleProviders []model.RuleProviderDef `json:"rule_providers,omitempty"`
+			}
+			_ = json.Unmarshal(step.Params, &req)
+			targetID := req.ID
+			if actual, ok := refMap[targetID]; ok {
+				targetID = actual
+			} else if actual, ok := nameToID[targetID]; ok {
+				targetID = actual
+			}
+			existing, err := r.profileRepo.GetByID(targetID)
+			if err != nil || existing == nil {
+				profs, _ := r.profileRepo.List()
+				for _, item := range profs {
+					if item.Name == targetID {
+						existing = item
+						break
+					}
+				}
+			}
+			if existing == nil {
+				rollback()
+				return nil, "", fmt.Errorf("步骤 %d 找不到待更新的分流方案: %s", step.Seq, req.ID)
+			}
+			snapshot := *existing
+			updatedProfilesSnapshot = append(updatedProfilesSnapshot, &snapshot)
+
+			if strings.TrimSpace(req.Name) != "" {
+				existing.Name = strings.TrimSpace(req.Name)
+			}
+			if req.Description != "" {
+				existing.Description = req.Description
+			}
+			if len(req.Groups) > 0 {
+				existing.Groups = req.Groups
+			}
+			if len(req.Rules) > 0 {
+				existing.Rules = req.Rules
+			}
+			if len(req.RuleProviders) > 0 {
+				existing.RuleProviders = req.RuleProviders
+			}
+			if err := r.profileRepo.Update(existing); err != nil {
+				rollback()
+				return nil, "", fmt.Errorf("步骤 %d (更新分流方案) 失败: %w", step.Seq, err)
+			}
+			refMap[stepRefKey] = existing.ID
+			refMap[stepSeqStr] = existing.ID
+			nameToID[existing.Name] = existing.ID
+
 		case "create_output":
 			var out model.SubscriptionOutput
 			_ = json.Unmarshal(step.Params, &out)
@@ -1028,6 +1406,93 @@ func (r *SkillRegistry) ApplyPlan(ctx context.Context, plan *model.AgentPlan) (*
 			refMap[stepSeqStr] = out.ID
 			nameToID[out.Name] = out.ID
 			lastOutputID = out.ID
+
+		case "update_output":
+			var req struct {
+				ID        string   `json:"id"`
+				Name      string   `json:"name,omitempty"`
+				Format    string   `json:"format,omitempty"`
+				ProfileID string   `json:"profile_id,omitempty"`
+				RuleIDs   []string `json:"rule_ids,omitempty"`
+				SourceIDs []string `json:"source_ids,omitempty"`
+				Enabled   *bool    `json:"enabled,omitempty"`
+			}
+			_ = json.Unmarshal(step.Params, &req)
+			targetID := req.ID
+			if actual, ok := refMap[targetID]; ok {
+				targetID = actual
+			} else if actual, ok := nameToID[targetID]; ok {
+				targetID = actual
+			}
+			existing, err := r.outputRepo.GetByID(targetID)
+			if err != nil || existing == nil {
+				outs, _ := r.outputRepo.List()
+				for _, item := range outs {
+					if item.Name == targetID {
+						existing = item
+						break
+					}
+				}
+			}
+			if existing == nil {
+				rollback()
+				return nil, "", fmt.Errorf("步骤 %d 找不到待更新的输出订阅: %s", step.Seq, req.ID)
+			}
+			snapshot := *existing
+			updatedOutputsSnapshot = append(updatedOutputsSnapshot, &snapshot)
+
+			if strings.TrimSpace(req.Name) != "" {
+				existing.Name = strings.TrimSpace(req.Name)
+			}
+			if req.Format != "" {
+				existing.Format = model.SubOutputFormat(req.Format)
+			}
+			if req.ProfileID != "" {
+				if actual, ok := refMap[req.ProfileID]; ok {
+					existing.ProfileID = actual
+				} else if actual, ok := nameToID[req.ProfileID]; ok {
+					existing.ProfileID = actual
+				} else {
+					existing.ProfileID = req.ProfileID
+				}
+			}
+			if len(req.SourceIDs) > 0 {
+				var resolvedSourceIDs []string
+				for _, sid := range req.SourceIDs {
+					if actual, ok := refMap[sid]; ok {
+						resolvedSourceIDs = append(resolvedSourceIDs, actual)
+					} else if actual, ok := nameToID[sid]; ok {
+						resolvedSourceIDs = append(resolvedSourceIDs, actual)
+					} else {
+						resolvedSourceIDs = append(resolvedSourceIDs, sid)
+					}
+				}
+				existing.SourceIDs = resolvedSourceIDs
+			}
+			if len(req.RuleIDs) > 0 {
+				var resolvedRuleIDs []string
+				for _, rid := range req.RuleIDs {
+					if actual, ok := refMap[rid]; ok {
+						resolvedRuleIDs = append(resolvedRuleIDs, actual)
+					} else if actual, ok := nameToID[rid]; ok {
+						resolvedRuleIDs = append(resolvedRuleIDs, actual)
+					} else {
+						resolvedRuleIDs = append(resolvedRuleIDs, rid)
+					}
+				}
+				existing.RuleIDs = resolvedRuleIDs
+			}
+			if req.Enabled != nil {
+				existing.Enabled = *req.Enabled
+			}
+			if err := r.outputRepo.Update(existing); err != nil {
+				rollback()
+				return nil, "", fmt.Errorf("步骤 %d (更新输出订阅) 失败: %w", step.Seq, err)
+			}
+			refMap[stepRefKey] = existing.ID
+			refMap[stepSeqStr] = existing.ID
+			nameToID[existing.Name] = existing.ID
+			lastOutputID = existing.ID
 		}
 	}
 
@@ -1038,6 +1503,9 @@ func (r *SkillRegistry) ApplyPlan(ctx context.Context, plan *model.AgentPlan) (*
 		preview = r.subManager.PreviewOutput(ctx, lastOutputID, "")
 		if out, _ := r.outputRepo.GetByID(lastOutputID); out != nil {
 			subURL = out.SubURL
+			if subURL == "" && out.Token != "" {
+				subURL = "/sub/" + out.Token
+			}
 		}
 	}
 

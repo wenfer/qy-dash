@@ -97,6 +97,7 @@ type Manager struct {
 	profileRepo *store.SubProfileRepo
 	serverRepo  *store.ServerRepository
 	fetcher     *Fetcher
+	proxyFetcher RemoteProxyFetcher
 
 	// ServerQualityGetter 运行时获取服务器 IP 质量与送中检测结果（支持联动 VPS Agent 执行真实双网卡/双栈判定）
 	serverQualityGetter ServerQualityGetter
@@ -241,6 +242,52 @@ func (m *Manager) SetFetcher(f *Fetcher) {
 	m.mu.Lock()
 	m.fetcher = f
 	m.mu.Unlock()
+}
+
+// SetProxyFetcher 注入节点代拉取服务。
+func (m *Manager) SetProxyFetcher(pf RemoteProxyFetcher) {
+	m.mu.Lock()
+	m.proxyFetcher = pf
+	m.mu.Unlock()
+}
+
+func (m *Manager) currentProxyFetcher() RemoteProxyFetcher {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.proxyFetcher
+}
+
+// fetchSourceWithProxy 根据源的 ProxyMode 配置决定是走直连还是走探针节点代拉。
+func (m *Manager) fetchSourceWithProxy(ctx context.Context, src *model.SubscriptionSource, headers map[string]string, etag string, timeoutSec int) (*FetchResult, error) {
+	mode := strings.TrimSpace(src.ProxyMode)
+	if mode == "" || mode == model.SubProxyModeDirect {
+		return m.currentFetcher().Fetch(ctx, src.URLPlain, headers, etag, timeoutSec)
+	}
+
+	pf := m.currentProxyFetcher()
+	if pf == nil {
+		// 未注入代拉服务时平滑降级直连
+		return m.currentFetcher().Fetch(ctx, src.URLPlain, headers, etag, timeoutSec)
+	}
+
+	if mode == model.SubProxyModeAuto {
+		res, err := pf.FetchWithAutoNode(ctx, src.URLPlain, headers, etag, timeoutSec)
+		if err != nil {
+			return nil, fmt.Errorf("节点池代理代拉失败: %w", err)
+		}
+		return res, nil
+	}
+
+	if strings.HasPrefix(mode, "node:") {
+		serverID := strings.TrimPrefix(mode, "node:")
+		res, err := pf.FetchViaNode(ctx, serverID, src.URLPlain, headers, etag, timeoutSec)
+		if err != nil {
+			return nil, fmt.Errorf("指定节点 (ID: %s) 代拉失败: %w", serverID, err)
+		}
+		return res, nil
+	}
+
+	return m.currentFetcher().Fetch(ctx, src.URLPlain, headers, etag, timeoutSec)
 }
 
 // Start 启动定时刷新循环与后台节点巡检任务。
@@ -462,7 +509,7 @@ type fetchMeta struct {
 
 // fetchAndParse 拉取并按源配置解析上游内容。
 func (m *Manager) fetchAndParse(ctx context.Context, src *model.SubscriptionSource, headers map[string]string) ([]model.ProxyNode, fetchMeta, error) {
-	res, err := m.currentFetcher().Fetch(ctx, src.URLPlain, headers, src.LastETag, src.TimeoutSec)
+	res, err := m.fetchSourceWithProxy(ctx, src, headers, src.LastETag, src.TimeoutSec)
 	if err != nil {
 		return nil, fetchMeta{}, err
 	}
@@ -844,7 +891,7 @@ func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource
 	// 缓存一旦过期就必然要全量内容。若此处带上 If-None-Match，上游回 304 会让本函数
 	// 返回「内容未变化」，而 Merge 阶段无从区分它与网络失败 → 该源被整批丢弃 →
 	// 最终对外表现为 HTTP 502。ETag 协商是后台 RefreshSource 的专属职责。
-	res, err := m.currentFetcher().Fetch(ctx, s.URLPlain, headers, "", s.TimeoutSec)
+	res, err := m.fetchSourceWithProxy(ctx, s, headers, "", s.TimeoutSec)
 	if err != nil {
 		m.recordSourceError(s, err)
 		if cached, cerr := m.sourceRepo.GetSourceNodes(s.ID); cerr == nil && len(cached) > 0 {
@@ -943,7 +990,7 @@ func (m *Manager) PreviewSource(ctx context.Context, sourceID string) *model.Sou
 			preview.ElapsedMS = time.Since(start).Milliseconds()
 			return preview
 		}
-		res, ferr := m.currentFetcher().Fetch(ctx, src.URLPlain, headers, "", src.TimeoutSec)
+		res, ferr := m.fetchSourceWithProxy(ctx, src, headers, "", src.TimeoutSec)
 		if ferr != nil {
 			preview.Error = ferr.Error()
 			preview.ElapsedMS = time.Since(start).Milliseconds()

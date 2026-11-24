@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Check, Copy, Loader2, Save, X } from 'lucide-react';
-import { createSubSource, getSubSourceURL, updateSubSource } from '../utils/api';
-import type { SubscriptionSource } from '../types';
+import { createSubSource, getSubProxyNodes, getSubSourceURL, updateSubSource } from '../utils/api';
+import type { AvailableProxyNode, SubscriptionSource } from '../types';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
 interface SubSourceFormProps {
@@ -60,6 +60,9 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
   const [sortOrder, setSortOrder] = useState(source?.sort_order ?? 0);
   const [requestHeaders, setRequestHeaders] = useState(source?.request_headers || '');
   const [timeoutSec, setTimeoutSec] = useState(source?.timeout_sec ?? 15);
+  const [proxyMode, setProxyMode] = useState(source?.proxy_mode || 'direct');
+  const [proxyNodes, setProxyNodes] = useState<AvailableProxyNode[]>([]);
+  const [loadingProxyNodes, setLoadingProxyNodes] = useState(false);
   const [enabled, setEnabled] = useState(source?.enabled ?? true);
 
   const [saving, setSaving] = useState(false);
@@ -76,6 +79,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
     return `[${trimmed}]`;
   })();
 
+  // 编辑模式下挂载时直接拉取完整、未脱敏的真实地址，无需隐藏或手动展开
   // 编辑模式下挂载时直接拉取完整、未脱敏的真实地址，无需隐藏或手动展开
   useEffect(() => {
     if (isEdit && source && source.source_type !== 'builtin_xray') {
@@ -102,6 +106,26 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
       };
     }
   }, [isEdit, source]);
+
+  useEffect(() => {
+    let isMounted = true;
+    setLoadingProxyNodes(true);
+    getSubProxyNodes()
+      .then((nodes) => {
+        if (isMounted) {
+          setProxyNodes(nodes);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (isMounted) {
+          setLoadingProxyNodes(false);
+        }
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const handleCopyCurrentUrl = async () => {
     if (!url) return;
@@ -159,6 +183,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
           sort_order: sortOrder,
           request_headers: requestHeaders.trim(),
           timeout_sec: timeoutSec,
+          proxy_mode: proxyMode,
           enabled,
         });
       } else {
@@ -171,6 +196,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
           sort_order: sortOrder,
           request_headers: requestHeaders.trim(),
           timeout_sec: timeoutSec,
+          proxy_mode: proxyMode,
           enabled,
         });
       }
@@ -335,6 +361,42 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
             />
           </div>
+
+          {sourceType === 'remote' && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                请求网络
+                <span className="text-slate-500 font-normal ml-1">
+                  若订阅源被墙或需境外网络，可由在线节点代拉
+                </span>
+              </label>
+              <select
+                value={proxyMode}
+                onChange={(e) => setProxyMode(e.target.value)}
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition cursor-pointer"
+              >
+                <option value="direct">直连 (控制台本机网络直接拉取)</option>
+                <option value="auto">
+                  自动节点池代拉 (自动优选在线延迟最低节点{proxyNodes.length > 0 ? ` · ${proxyNodes.length} 个节点就绪` : ''})
+                </option>
+                {proxyNodes.map((n) => (
+                  <option key={n.id} value={`node:${n.id}`}>
+                    指定节点代拉: {n.name} {n.country_code ? `(${n.country_code})` : ''} {n.latency_ms > 0 ? `· ${Math.round(n.latency_ms)}ms` : ''}
+                  </option>
+                ))}
+                {proxyMode.startsWith('node:') && !proxyNodes.some((n) => `node:${n.id}` === proxyMode) && (
+                  <option value={proxyMode} disabled>
+                    当前指定节点 (离线或不可用): {proxyMode.replace('node:', '')}
+                  </option>
+                )}
+              </select>
+              {proxyMode.startsWith('node:') && !proxyNodes.some((n) => `node:${n.id}` === proxyMode) && (
+                <p className="text-2xs text-amber-600 dark:text-amber-400 mt-1">
+                  当前指定的探针节点离线，实际拉取时系统将自动降级为直连。
+                </p>
+              )}
+            </div>
+          )}
 
           {error && (
             <div className="text-xs text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 font-medium">

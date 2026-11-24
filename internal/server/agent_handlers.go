@@ -1156,6 +1156,9 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 				output := string(payload[1:])
 				s.agentHub.DispatchExecResult(sessionID, exitCode, output)
 			}
+
+		case model.FrameFetchResp:
+			s.agentHub.DispatchFetchResult(sessionID, payload)
 		}
 	}
 }

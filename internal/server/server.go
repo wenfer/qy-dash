@@ -273,6 +273,7 @@ func NewServer(
 		gfwChecker:      probe.NewGFWChecker(nil),
 		terminalShares:  make(map[string]*TerminalShareSession),
 	}
+	subMgr.SetProxyFetcher(srv)
 	dnsMgr.SetChangeHook(srv.notifyDDNSChange)
 	var trafficRepo *store.TrafficRepository
 	if db != nil {
@@ -432,6 +433,7 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/subscriptions/nodes", s.handleSubNodes)
 	mux.HandleFunc("/api/v1/subscriptions/nodes/detect", s.handleSubNodesDetect)
 	mux.HandleFunc("/api/v1/subscriptions/nodes/patrol", s.handleSubNodesPatrol)
+	mux.HandleFunc("/api/v1/subscriptions/proxy-nodes", s.handleSubProxyNodes)
 	mux.HandleFunc("/api/v1/subscriptions/export", s.handleSubExport)
 	mux.HandleFunc("/api/v1/subscriptions/import", s.handleSubImport)
 

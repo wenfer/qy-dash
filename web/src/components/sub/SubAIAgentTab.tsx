@@ -279,8 +279,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
                 订阅转换 AI 助手
               </span>
               {config?.base_url ? (
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-2xs bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/60">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5" />
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-2xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium">
                   {config.model || '已连接'}
                 </span>
               ) : (
@@ -1157,7 +1156,7 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
                     onClick={() => setScope('readwrite')}
                     className={`py-1 text-2xs font-medium rounded transition cursor-pointer ${
                       scope === 'readwrite'
-                        ? 'bg-white dark:bg-slate-700 text-amber-600 dark:text-amber-400 shadow-xs'
+                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                     }`}
                   >
@@ -1233,7 +1232,7 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
                         <span
                           className={`px-1.5 py-0.5 rounded text-3xs font-medium border ${
                             t.scope === 'readwrite'
-                              ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border-amber-200/60 dark:border-amber-800/60'
+                              ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700'
                               : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
                           }`}
                         >

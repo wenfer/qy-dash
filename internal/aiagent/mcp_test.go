@@ -252,4 +252,348 @@ func TestMCPPromptsAndResources(t *testing.T) {
 	if resReadResp.Error != nil {
 		t.Fatalf("resources/read returned error: %v", resReadResp.Error)
 	}
+
+	// Read schemas and current profile
+	for _, uri := range []string{"qydash://schema/profile", "qydash://schema/rule", "qydash://schema/output", "qydash://profile/current"} {
+		reqBody = `{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"` + uri + `"}}`
+		req = httptest.NewRequest(http.MethodPost, "/mcp/"+roPlain, bytes.NewBufferString(reqBody))
+		rec = httptest.NewRecorder()
+		handler.HandleMCPRequest(rec, req, roPlain)
+		_ = json.Unmarshal(rec.Body.Bytes(), &resReadResp)
+		if resReadResp.Error != nil {
+			t.Fatalf("resources/read %s failed: %v", uri, resReadResp.Error)
+		}
+	}
+}
+
+func TestMCPStandaloneWriteToolsConfirmation(t *testing.T) {
+	handler, agentRepo, _, rwPlain := setupMCPTest(t)
+
+	// Step 1: Call standalone write tool create_profile without confirm_id
+	createProfilePayload := map[string]any{
+		"jsonrpc": "2.0",
+		"id":      20,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name": "create_profile",
+			"arguments": map[string]any{
+				"name": "MCP精简分流",
+				"groups": []map[string]any{
+					{
+						"name":     "🚀 节点选择",
+						"type":     "select",
+						"includes": []string{"DIRECT", "REJECT"},
+					},
+					{
+						"name":              "🤖 AI服务",
+						"type":              "url-test",
+						"scope_mode":        "rule",
+						"filter":            "美国|US",
+						"exclude_songzhong": true,
+						"url":               "http://www.gstatic.com/generate_204",
+						"interval":          300,
+						"tolerance":         50,
+					},
+				},
+				"rules": []string{
+					"DOMAIN-SUFFIX,openai.com,🤖 AI服务",
+					"MATCH,🚀 节点选择",
+				},
+			},
+		},
+	}
+	bodyBytes, _ := json.Marshal(createProfilePayload)
+	req := httptest.NewRequest(http.MethodPost, "/mcp/"+rwPlain, bytes.NewBuffer(bodyBytes))
+	rec := httptest.NewRecorder()
+	handler.HandleMCPRequest(rec, req, rwPlain)
+
+	var callResp struct {
+		Result struct {
+			Status    string `json:"status"`
+			ConfirmID string `json:"confirm_id"`
+		} `json:"result"`
+		Error *JSONRPCError `json:"error"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &callResp)
+	if callResp.Error != nil {
+		t.Fatalf("expected pending confirmation, got error: %v", callResp.Error)
+	}
+	if callResp.Result.Status != "pending_confirmation" {
+		t.Fatalf("expected pending_confirmation, got %s", callResp.Result.Status)
+	}
+	confirmID := callResp.Result.ConfirmID
+
+	// Step 2: Approve confirmation in agentRepo
+	if err := agentRepo.ApproveConfirmation(confirmID); err != nil {
+		t.Fatalf("ApproveConfirmation failed: %v", err)
+	}
+
+	// Step 3: Re-call create_profile with confirm_id passed inside arguments (standard LLM MCP pattern)
+	argsMap := createProfilePayload["params"].(map[string]any)["arguments"].(map[string]any)
+	argsMap["confirm_id"] = confirmID
+	bodyBytes, _ = json.Marshal(createProfilePayload)
+	req = httptest.NewRequest(http.MethodPost, "/mcp/"+rwPlain, bytes.NewBuffer(bodyBytes))
+	rec = httptest.NewRecorder()
+	handler.HandleMCPRequest(rec, req, rwPlain)
+
+	var successResp struct {
+		Result struct {
+			Status  string `json:"status"`
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+		} `json:"result"`
+		Error *JSONRPCError `json:"error"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &successResp)
+	if successResp.Error != nil {
+		t.Fatalf("expected standalone create_profile to succeed, got error: %v", successResp.Error)
+	}
+	if successResp.Result.Status != "success" {
+		t.Fatalf("expected status=success, got %s", successResp.Result.Status)
+	}
+
+	// Step 4: Verify via inspect_profile
+	inspectPayload := map[string]any{
+		"jsonrpc": "2.0",
+		"id":      21,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name": "inspect_profile",
+			"arguments": map[string]any{
+				"profile_id": "MCP精简分流",
+			},
+		},
+	}
+	bodyBytes, _ = json.Marshal(inspectPayload)
+	req = httptest.NewRequest(http.MethodPost, "/mcp/"+rwPlain, bytes.NewBuffer(bodyBytes))
+	rec = httptest.NewRecorder()
+	handler.HandleMCPRequest(rec, req, rwPlain)
+
+	var inspectResp struct {
+		Result struct {
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+		} `json:"result"`
+		Error *JSONRPCError `json:"error"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &inspectResp)
+	if inspectResp.Error != nil || len(inspectResp.Result.Content) == 0 {
+		t.Fatalf("inspect_profile failed: %v", inspectResp.Error)
+	}
+	var inspectData struct {
+		Name   string           `json:"name"`
+		Groups []map[string]any `json:"groups"`
+		Rules  []string         `json:"rules"`
+	}
+	_ = json.Unmarshal([]byte(inspectResp.Result.Content[0].Text), &inspectData)
+	if inspectData.Name != "MCP精简分流" || len(inspectData.Groups) != 2 || len(inspectData.Rules) != 2 {
+		t.Fatalf("inspect_profile returned unexpected data: %+v", inspectData)
+	}
+
+	// Step 5: Update the profile with update_profile
+	updatePayload := map[string]any{
+		"jsonrpc": "2.0",
+		"id":      22,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name": "update_profile",
+			"arguments": map[string]any{
+				"id":   "MCP精简分流",
+				"name": "MCP精简分流-更新版",
+				"rules": []string{
+					"DOMAIN-SUFFIX,google.com,DIRECT",
+					"MATCH,🚀 节点选择",
+				},
+			},
+		},
+	}
+	bodyBytes, _ = json.Marshal(updatePayload)
+	req = httptest.NewRequest(http.MethodPost, "/mcp/"+rwPlain, bytes.NewBuffer(bodyBytes))
+	rec = httptest.NewRecorder()
+	handler.HandleMCPRequest(rec, req, rwPlain)
+
+	_ = json.Unmarshal(rec.Body.Bytes(), &callResp)
+	if callResp.Result.Status != "pending_confirmation" {
+		t.Fatalf("expected update_profile to return pending_confirmation, got %s", callResp.Result.Status)
+	}
+	updateConfirmID := callResp.Result.ConfirmID
+
+	_ = agentRepo.ApproveConfirmation(updateConfirmID)
+
+	updateArgsMap := updatePayload["params"].(map[string]any)["arguments"].(map[string]any)
+	updateArgsMap["confirm_id"] = updateConfirmID
+	bodyBytes, _ = json.Marshal(updatePayload)
+	req = httptest.NewRequest(http.MethodPost, "/mcp/"+rwPlain, bytes.NewBuffer(bodyBytes))
+	rec = httptest.NewRecorder()
+	handler.HandleMCPRequest(rec, req, rwPlain)
+
+	_ = json.Unmarshal(rec.Body.Bytes(), &successResp)
+	if successResp.Error != nil || successResp.Result.Status != "success" {
+		t.Fatalf("update_profile failed after confirmation: %v", successResp.Error)
+	}
+
+	// Step 6: Verify updated profile
+	inspectPayload["params"].(map[string]any)["arguments"] = map[string]any{"profile_id": "MCP精简分流-更新版"}
+	bodyBytes, _ = json.Marshal(inspectPayload)
+	req = httptest.NewRequest(http.MethodPost, "/mcp/"+rwPlain, bytes.NewBuffer(bodyBytes))
+	rec = httptest.NewRecorder()
+	handler.HandleMCPRequest(rec, req, rwPlain)
+
+	_ = json.Unmarshal(rec.Body.Bytes(), &inspectResp)
+	if inspectResp.Error != nil {
+		t.Fatalf("inspect updated profile failed: %v", inspectResp.Error)
+	}
+	_ = json.Unmarshal([]byte(inspectResp.Result.Content[0].Text), &inspectData)
+	if inspectData.Name != "MCP精简分流-更新版" || len(inspectData.Rules) != 2 || inspectData.Rules[0] != "DOMAIN-SUFFIX,google.com,DIRECT" {
+		t.Fatalf("expected updated rules, got: %+v", inspectData)
+	}
+}
+
+func TestMCPOutputInspectionAndUpdate(t *testing.T) {
+	handler, agentRepo, _, rwPlain := setupMCPTest(t)
+
+	// Step 1: Create an output via create_output tool
+	createPayload := map[string]any{
+		"jsonrpc": "2.0",
+		"id":      30,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name": "create_output",
+			"arguments": map[string]any{
+				"name":       "测试输出订阅",
+				"format":     "clash",
+				"source_ids": []string{"src-dummy"},
+			},
+		},
+	}
+	bodyBytes, _ := json.Marshal(createPayload)
+	req := httptest.NewRequest(http.MethodPost, "/mcp/"+rwPlain, bytes.NewBuffer(bodyBytes))
+	rec := httptest.NewRecorder()
+	handler.HandleMCPRequest(rec, req, rwPlain)
+
+	var callResp struct {
+		Result struct {
+			Status    string `json:"status"`
+			ConfirmID string `json:"confirm_id"`
+		} `json:"result"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &callResp)
+	if callResp.Result.Status != "pending_confirmation" {
+		t.Fatalf("expected pending_confirmation, got %s", callResp.Result.Status)
+	}
+	confirmID := callResp.Result.ConfirmID
+
+	_ = agentRepo.ApproveConfirmation(confirmID)
+
+	argsMap := createPayload["params"].(map[string]any)["arguments"].(map[string]any)
+	argsMap["confirm_id"] = confirmID
+	bodyBytes, _ = json.Marshal(createPayload)
+	req = httptest.NewRequest(http.MethodPost, "/mcp/"+rwPlain, bytes.NewBuffer(bodyBytes))
+	rec = httptest.NewRecorder()
+	handler.HandleMCPRequest(rec, req, rwPlain)
+
+	var successResp struct {
+		Result struct {
+			Status string `json:"status"`
+			SubURL string `json:"sub_url"`
+		} `json:"result"`
+		Error *JSONRPCError `json:"error"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &successResp)
+	if successResp.Error != nil || successResp.Result.Status != "success" {
+		t.Fatalf("create_output failed: %v", successResp.Error)
+	}
+	if successResp.Result.SubURL == "" {
+		t.Fatalf("expected sub_url in response")
+	}
+
+	// Step 2: Call inspect_output
+	inspectPayload := map[string]any{
+		"jsonrpc": "2.0",
+		"id":      31,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name": "inspect_output",
+			"arguments": map[string]any{
+				"output_id": "测试输出订阅",
+			},
+		},
+	}
+	bodyBytes, _ = json.Marshal(inspectPayload)
+	req = httptest.NewRequest(http.MethodPost, "/mcp/"+rwPlain, bytes.NewBuffer(bodyBytes))
+	rec = httptest.NewRecorder()
+	handler.HandleMCPRequest(rec, req, rwPlain)
+
+	var inspectResp struct {
+		Result struct {
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+		} `json:"result"`
+		Error *JSONRPCError `json:"error"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &inspectResp)
+	if inspectResp.Error != nil || len(inspectResp.Result.Content) == 0 {
+		t.Fatalf("inspect_output failed: %v", inspectResp.Error)
+	}
+	var outDetail struct {
+		ID     string `json:"id"`
+		Name   string `json:"name"`
+		Format string `json:"format"`
+		SubURL string `json:"sub_url"`
+	}
+	_ = json.Unmarshal([]byte(inspectResp.Result.Content[0].Text), &outDetail)
+	if outDetail.Name != "测试输出订阅" || outDetail.Format != "clash" || outDetail.SubURL == "" {
+		t.Fatalf("unexpected output detail: %+v", outDetail)
+	}
+
+	// Step 3: Update output via update_output
+	updatePayload := map[string]any{
+		"jsonrpc": "2.0",
+		"id":      32,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name": "update_output",
+			"arguments": map[string]any{
+				"id":     outDetail.ID,
+				"name":   "测试输出订阅-更新版",
+				"format": "singbox",
+			},
+		},
+	}
+	bodyBytes, _ = json.Marshal(updatePayload)
+	req = httptest.NewRequest(http.MethodPost, "/mcp/"+rwPlain, bytes.NewBuffer(bodyBytes))
+	rec = httptest.NewRecorder()
+	handler.HandleMCPRequest(rec, req, rwPlain)
+
+	_ = json.Unmarshal(rec.Body.Bytes(), &callResp)
+	updateConfirmID := callResp.Result.ConfirmID
+	_ = agentRepo.ApproveConfirmation(updateConfirmID)
+
+	updateArgs := updatePayload["params"].(map[string]any)["arguments"].(map[string]any)
+	updateArgs["confirm_id"] = updateConfirmID
+	bodyBytes, _ = json.Marshal(updatePayload)
+	req = httptest.NewRequest(http.MethodPost, "/mcp/"+rwPlain, bytes.NewBuffer(bodyBytes))
+	rec = httptest.NewRecorder()
+	handler.HandleMCPRequest(rec, req, rwPlain)
+
+	_ = json.Unmarshal(rec.Body.Bytes(), &successResp)
+	if successResp.Error != nil || successResp.Result.Status != "success" {
+		t.Fatalf("update_output failed: %v", successResp.Error)
+	}
+
+	// Step 4: Verify with inspect_output
+	inspectPayload["params"].(map[string]any)["arguments"] = map[string]any{"output_id": outDetail.ID}
+	bodyBytes, _ = json.Marshal(inspectPayload)
+	req = httptest.NewRequest(http.MethodPost, "/mcp/"+rwPlain, bytes.NewBuffer(bodyBytes))
+	rec = httptest.NewRecorder()
+	handler.HandleMCPRequest(rec, req, rwPlain)
+
+	_ = json.Unmarshal(rec.Body.Bytes(), &inspectResp)
+	_ = json.Unmarshal([]byte(inspectResp.Result.Content[0].Text), &outDetail)
+	if outDetail.Name != "测试输出订阅-更新版" || outDetail.Format != "singbox" {
+		t.Fatalf("expected updated output name and format, got: %+v", outDetail)
+	}
 }

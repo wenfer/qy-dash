@@ -716,6 +716,9 @@ func (c *Client) handleTunnelFrames(ctx context.Context, conn *websocket.Conn) e
 		case model.FrameExecCmd:
 			script := string(payload)
 			go c.handleExecCommand(sessionID, script)
+
+		case model.FrameFetchReq:
+			go c.handleRemoteFetch(sessionID, payload)
 		}
 	}
 }
@@ -917,4 +920,85 @@ func (c *Client) handleExecCommand(sessionID uint32, script string) {
 	copy(respPayload[1:], out)
 
 	_ = c.sendTunnelFrame(model.FrameExecResp, sessionID, respPayload)
+}
+
+func (c *Client) handleRemoteFetch(sessionID uint32, payload []byte) {
+	var req model.RemoteFetchReq
+	if err := json.Unmarshal(payload, &req); err != nil {
+		resp := model.RemoteFetchResp{Error: fmt.Sprintf("反序列化代拉请求失败: %v", err)}
+		respBytes, _ := json.Marshal(resp)
+		_ = c.sendTunnelFrame(model.FrameFetchResp, sessionID, respBytes)
+		return
+	}
+
+	timeout := 30 * time.Second
+	if req.TimeoutSec > 0 {
+		timeout = time.Duration(req.TimeoutSec) * time.Second
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, req.URL, nil)
+	if err != nil {
+		resp := model.RemoteFetchResp{Error: fmt.Sprintf("构造请求失败: %v", err)}
+		respBytes, _ := json.Marshal(resp)
+		_ = c.sendTunnelFrame(model.FrameFetchResp, sessionID, respBytes)
+		return
+	}
+
+	for k, v := range req.Headers {
+		if k != "" && v != "" {
+			httpReq.Header.Set(k, v)
+		}
+	}
+	if httpReq.Header.Get("User-Agent") == "" {
+		httpReq.Header.Set("User-Agent", "clash-verge/2.0.14")
+	}
+	if req.ETag != "" {
+		httpReq.Header.Set("If-None-Match", req.ETag)
+	}
+
+	client := &http.Client{
+		Timeout: timeout,
+	}
+
+	httpResp, err := client.Do(httpReq)
+	if err != nil {
+		resp := model.RemoteFetchResp{Error: fmt.Sprintf("代拉网络请求失败: %v", err)}
+		respBytes, _ := json.Marshal(resp)
+		_ = c.sendTunnelFrame(model.FrameFetchResp, sessionID, respBytes)
+		return
+	}
+	defer httpResp.Body.Close()
+
+	respHeaders := make(map[string]string)
+	for k, v := range httpResp.Header {
+		if len(v) > 0 {
+			respHeaders[k] = v[0]
+		}
+	}
+
+	// 限制读取上限 10MB，与服务端 fetcher 规格对齐
+	bodyBytes, err := io.ReadAll(io.LimitReader(httpResp.Body, 10<<20+1))
+	if err != nil {
+		resp := model.RemoteFetchResp{Error: fmt.Sprintf("读取响应体失败: %v", err)}
+		respBytes, _ := json.Marshal(resp)
+		_ = c.sendTunnelFrame(model.FrameFetchResp, sessionID, respBytes)
+		return
+	}
+	if len(bodyBytes) > 10<<20 {
+		resp := model.RemoteFetchResp{Error: "上游响应体超过 10MB 上限"}
+		respBytes, _ := json.Marshal(resp)
+		_ = c.sendTunnelFrame(model.FrameFetchResp, sessionID, respBytes)
+		return
+	}
+
+	resp := model.RemoteFetchResp{
+		StatusCode: httpResp.StatusCode,
+		Headers:    respHeaders,
+		Body:       string(bodyBytes),
+	}
+	respBytes, _ := json.Marshal(resp)
+	_ = c.sendTunnelFrame(model.FrameFetchResp, sessionID, respBytes)
 }
