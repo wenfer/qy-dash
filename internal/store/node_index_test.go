@@ -26,7 +26,7 @@ func modelNodeFor(serverID string, port int) *model.XrayNode {
 }
 
 // ============================================================
-// M-8（索引）与 M-9（N+1）回归测试
+// XrayNode 索引与 N+1 批量查询单元测试
 // ============================================================
 
 // TestServerIDIndexExists 确保 xray_nodes.server_id 索引存在。

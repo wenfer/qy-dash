@@ -415,3 +415,218 @@ func TestTemplatePlaceholdersMatchRenderer(t *testing.T) {
 		}
 	}
 }
+
+// ============================================================
+// 剥离广告前缀 (stripPrefix) 综合测试
+// ============================================================
+
+// TestStripPrefixSurvivesRenameTemplate 确保配置重命名模板时广告位前缀先行剥离。
+func TestStripPrefixSurvivesRenameTemplate(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{Protocol: "vless", Name: "【精品】香港 01", Host: "a.com", Port: 443},
+	}
+	rule := &model.ConversionRule{
+		DedupBy:        model.DedupByFullLink,
+		RenameTemplate: "[{protocol}] {name}",
+	}
+
+	out := ApplyRules(nodes, []*model.ConversionRule{rule}, "【精品】")
+	if len(out) != 1 {
+		t.Fatalf("应产出 1 个节点, got %d", len(out))
+	}
+	if strings.Contains(out[0].Name, "【精品】") {
+		t.Fatalf("配置重命名模板后广告位前缀未被剥离, got %q", out[0].Name)
+	}
+	if out[0].Name != "[VLESS] 香港 01" {
+		t.Fatalf("剥离前缀后模板应作用于干净名称, got %q", out[0].Name)
+	}
+}
+
+// TestStripPrefixWorksWithoutRenameTemplate 确认无模板时行为不变。
+func TestStripPrefixWorksWithoutRenameTemplate(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{Protocol: "vless", Name: "【精品】香港 01", Host: "a.com", Port: 443},
+	}
+	rule := &model.ConversionRule{DedupBy: model.DedupByFullLink}
+
+	out := ApplyRules(nodes, []*model.ConversionRule{rule}, "【精品】")
+	if out[0].Name != "香港 01" {
+		t.Fatalf("无模板时前缀剥离失败, got %q", out[0].Name)
+	}
+}
+
+// TestStripPrefixWithNoRules 确认无规则时仍能剥离。
+func TestStripPrefixWithNoRules(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{Protocol: "vless", Name: "【精品】香港 01", Host: "a.com", Port: 443},
+	}
+	out := ApplyRules(nodes, nil, "【精品】")
+	if out[0].Name != "香港 01" {
+		t.Fatalf("无规则时前缀剥离失败, got %q", out[0].Name)
+	}
+}
+
+// TestStripPrefixAppliedOnceInRuleChain 确认多规则链不会重复剥离：
+// 前置剥离后，后续规则的模板看到的是已净化的名称。
+func TestStripPrefixAppliedOnceInRuleChain(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{Protocol: "vless", Name: "【广告】香港 01", Host: "a.com", Port: 443},
+	}
+	rules := []*model.ConversionRule{
+		{DedupBy: model.DedupByFullLink, RenameTemplate: "{name}"},
+		{DedupBy: model.DedupByFullLink, RenameTemplate: "{name} ({protocol})"},
+	}
+
+	out := ApplyRules(nodes, rules, "【广告】")
+	if out[0].Name != "香港 01 (VLESS)" {
+		t.Fatalf("多规则链下前缀剥离或模板展开异常, got %q", out[0].Name)
+	}
+}
+
+// TestStripPrefixHelpsKeywordFilter 说明前置剥离的附带收益：
+// 用户配置的关键词（如「香港」）匹配的是干净名称，无需包含广告位前缀。
+func TestStripPrefixHelpsKeywordFilter(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{Protocol: "vless", Name: "【精品】香港 01", Host: "a.com", Port: 443},
+		{Protocol: "vless", Name: "日本 02", Host: "b.com", Port: 443},
+	}
+	rule := &model.ConversionRule{
+		DedupBy:         model.DedupByFullLink,
+		IncludeKeywords: "香港",
+	}
+
+	out := ApplyRules(nodes, []*model.ConversionRule{rule}, "【精品】")
+	if len(out) != 1 {
+		t.Fatalf("关键词过滤应保留 1 个节点, got %d", len(out))
+	}
+	if out[0].Name != "香港 01" {
+		t.Fatalf("过滤后名称应已剥离前缀, got %q", out[0].Name)
+	}
+}
+
+// ============================================================
+// 未知协议节点与 HostPort 去重综合测试
+// ============================================================
+
+var unknownProtoLinks = []string{
+	"hy2://pw@a.example.com:443#A",
+	"naive+https://pw@b.example.com:443#B",
+	"juicity://pw@c.example.com:8443#C",
+	"ssh://pw@d.example.com:22#D",
+}
+
+// TestUnknownProtoNodesDoNotCollapse 确认不同未知协议节点不会被 host_port 误删。
+func TestUnknownProtoNodesDoNotCollapse(t *testing.T) {
+	nodes, err := ParsePlainLines(strings.Join(unknownProtoLinks, "\n"))
+	if err != nil {
+		t.Fatalf("解析失败: %v", err)
+	}
+	if len(nodes) != len(unknownProtoLinks) {
+		t.Fatalf("应解析出 %d 个节点, got %d", len(unknownProtoLinks), len(nodes))
+	}
+	for _, n := range nodes {
+		if n.Host != "" || n.Port != 0 {
+			t.Fatalf("前置条件不成立：%s 解析出了 host=%q port=%d", n.Protocol, n.Host, n.Port)
+		}
+	}
+
+	for _, by := range []model.SubDedupBy{model.DedupByHostPort, model.DedupByFullLink} {
+		t.Run(string(by), func(t *testing.T) {
+			rule := &model.ConversionRule{DedupBy: by, SortBy: model.SortBySource}
+			out := ApplyRules(nodes, []*model.ConversionRule{rule}, "")
+			if len(out) != len(nodes) {
+				t.Fatalf("%s 去重后应保留全部 %d 个节点, got %d: %+v",
+					by, len(nodes), len(out), out)
+			}
+		})
+	}
+}
+
+// TestUnknownProtoIdenticalLinksStillDeduped 确认回退到完整链接语义后，
+// 订阅里完全重复的同一条目仍会被去掉。
+func TestUnknownProtoIdenticalLinksStillDeduped(t *testing.T) {
+	dup := []string{
+		"hy2://pw@a.example.com:443#A",
+		"hy2://pw@a.example.com:443#A",
+		"hy2://pw@b.example.com:443#B",
+	}
+	nodes, err := ParsePlainLines(strings.Join(dup, "\n"))
+	if err != nil {
+		t.Fatalf("解析失败: %v", err)
+	}
+	if len(nodes) != 3 {
+		t.Fatalf("应解析出 3 个节点, got %d", len(nodes))
+	}
+	for _, by := range []model.SubDedupBy{model.DedupByHostPort, model.DedupByFullLink} {
+		out := ApplyRules(nodes, []*model.ConversionRule{
+			{DedupBy: by, SortBy: model.SortBySource},
+		}, "")
+		if len(out) != 2 {
+			t.Fatalf("%s 应把完全相同的链接去重为 2 个, got %d: %+v", by, len(out), out)
+		}
+	}
+}
+
+// TestHostPortDedupStillNormalBehaviour 确认常规节点的去重行为未被改变。
+func TestHostPortDedupStillNormalBehaviour(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{Protocol: "vless", Name: "节点A", Host: "a.example.com", Port: 443, Params: map[string]string{"uuid": "u1"}},
+		{Protocol: "vless", Name: "节点A重复", Host: "A.example.com", Port: 443, Params: map[string]string{"uuid": "u2"}},
+		{Protocol: "trojan", Name: "节点B", Host: "b.example.com", Port: 443},
+	}
+	out := ApplyRules(nodes, []*model.ConversionRule{
+		{DedupBy: model.DedupByHostPort, SortBy: model.SortBySource},
+	}, "")
+	if len(out) != 2 {
+		t.Fatalf("同 host:port 的 vless 应塌缩为 1, got %d: %+v", len(out), out)
+	}
+	if out[0].Params["uuid"] != "u1" {
+		t.Fatalf("应保留首次出现的节点, got %+v", out[0])
+	}
+	if len(out) != 2 || out[1].Host != "b.example.com" {
+		t.Fatalf("结果异常: %+v", out)
+	}
+}
+
+// TestDedupKeyFallbackDetails 直接检查去重键的生成。
+func TestDedupKeyFallbackDetails(t *testing.T) {
+	unknown := model.ProxyNode{Protocol: "juicity", Name: "X", RawLink: "juicity://pw@a:443#X"}
+	if k := dedupKey(unknown, model.DedupByHostPort); k == "hp::0" {
+		t.Fatalf("空 Host 的未知协议节点不得再使用 hp::0 作为键（会导致塌缩）")
+	}
+	if k := dedupKey(unknown, model.DedupByHostPort); k != fullLinkKey(unknown) {
+		t.Fatalf("空 Host 时应回退到完整链接键, got %q", k)
+	}
+	a := model.ProxyNode{Protocol: "juicity", RawLink: "juicity://pw@a:443#A"}
+	b := model.ProxyNode{Protocol: "juicity", RawLink: "juicity://pw@b:443#B"}
+	if dedupKey(a, model.DedupByHostPort) == dedupKey(b, model.DedupByHostPort) {
+		t.Fatalf("不同 RawLink 的未知协议节点不应得到相同的去重键")
+	}
+	normal := model.ProxyNode{Protocol: "vless", Host: "a.com", Port: 443}
+	if k := dedupKey(normal, model.DedupByHostPort); k != "hp:a.com:443" {
+		t.Fatalf("常规节点应仍使用 hp:host:port 键, got %q", k)
+	}
+}
+
+// TestMixedKnownAndUnknownProtoDedup 确认已知与未知协议混用时去重正确。
+func TestMixedKnownAndUnknownProtoDedup(t *testing.T) {
+	content := strings.Join([]string{
+		"vless://u1@a.example.com:443#已知节点",
+		"hy2://pw@a.example.com:443#透传节点",
+		"trojan://pw@b.example.com:8443#另一个",
+	}, "\n")
+	nodes, err := ParsePlainLines(content)
+	if err != nil {
+		t.Fatalf("解析失败: %v", err)
+	}
+	if len(nodes) != 3 {
+		t.Fatalf("应解析出 3 个, got %d", len(nodes))
+	}
+	out := ApplyRules(nodes, []*model.ConversionRule{
+		{DedupBy: model.DedupByHostPort, SortBy: model.SortBySource},
+	}, "")
+	if len(out) != 3 {
+		t.Fatalf("混用场景应保留 3 个节点, got %d: %+v", len(out), out)
+	}
+}
+
