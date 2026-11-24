@@ -500,23 +500,23 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
         </div>
       </div>
 
-      {/* 顶部指标统计条（点击快速筛选与排序） */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+      {/* 顶部指标统计条（紧凑型，点击快速筛选与排序） */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
         <button
           type="button"
           onClick={() => setStatusFilter('all')}
-          className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
+          className={`text-left bg-white dark:bg-slate-900 border rounded-md px-2.5 py-1.5 shadow-xs transition cursor-pointer ${
             statusFilter === 'all'
               ? 'border-sky-500 dark:border-sky-400'
               : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
           }`}
           title="点击查看全部节点"
         >
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
+          <div className="text-2xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
             <span>总节点数</span>
-            <Server size={13} className="text-sky-600 dark:text-sky-400" />
+            <Server size={12} className="text-sky-600 dark:text-sky-400" />
           </div>
-          <div className="text-xl font-semibold text-slate-900 dark:text-white mt-1 tabular-nums">
+          <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-white mt-0.5 tabular-nums">
             {stats.total}
           </div>
         </button>
@@ -524,18 +524,18 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
         <button
           type="button"
           onClick={() => setStatusFilter(statusFilter === 'alive' ? 'all' : 'alive')}
-          className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
+          className={`text-left bg-white dark:bg-slate-900 border rounded-md px-2.5 py-1.5 shadow-xs transition cursor-pointer ${
             statusFilter === 'alive'
               ? 'border-emerald-500 dark:border-emerald-400'
               : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
           }`}
           title="点击筛选存活正常的节点"
         >
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
+          <div className="text-2xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
             <span>正常存活</span>
-            <CheckCircle2 size={13} className="text-emerald-500" />
+            <CheckCircle2 size={12} className="text-emerald-500" />
           </div>
-          <div className="text-xl font-semibold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+          <div className="text-sm sm:text-base font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">
             {stats.alive_count}
           </div>
         </button>
@@ -543,25 +543,25 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
         <button
           type="button"
           onClick={() => setStatusFilter(statusFilter === 'dead' ? 'all' : 'dead')}
-          className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
+          className={`text-left bg-white dark:bg-slate-900 border rounded-md px-2.5 py-1.5 shadow-xs transition cursor-pointer ${
             statusFilter === 'dead'
               ? 'border-rose-500 dark:border-rose-400 ring-1 ring-rose-500/30'
               : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
           }`}
           title="点击筛选不可用节点（已被巡检标记为不可用并自动从订阅中剔除）"
         >
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
-            <span className="flex items-center gap-1.5">
-              <span>不可用节点</span>
+          <div className="text-2xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
+            <span className="flex items-center gap-1">
+              <span>不可用</span>
               {stats.dead_count > 0 && (
-                <span className="px-1.5 py-0.5 text-2xs font-semibold rounded-xs bg-rose-600 text-white tracking-wider">
-                  已标记
+                <span className="px-1 py-0.2 text-3xs font-semibold rounded-xs bg-rose-600 text-white">
+                  标记
                 </span>
               )}
             </span>
-            <AlertCircle size={13} className="text-rose-500" />
+            <AlertCircle size={12} className="text-rose-500" />
           </div>
-          <div className="text-xl font-semibold text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
+          <div className="text-sm sm:text-base font-bold text-rose-600 dark:text-rose-400 mt-0.5 tabular-nums">
             {stats.dead_count}
           </div>
         </button>
@@ -569,18 +569,18 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
         <button
           type="button"
           onClick={() => setStatusFilter(statusFilter === 'songzhong' ? 'all' : 'songzhong')}
-          className={`text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
+          className={`text-left bg-white dark:bg-slate-900 border rounded-md px-2.5 py-1.5 shadow-xs transition cursor-pointer ${
             statusFilter === 'songzhong'
               ? 'border-amber-500 dark:border-amber-400'
               : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
           }`}
           title="点击筛选判定送中的节点"
         >
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
+          <div className="text-2xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
             <span>判定送中</span>
-            <ShieldAlert size={13} className="text-amber-500" />
+            <ShieldAlert size={12} className="text-amber-500" />
           </div>
-          <div className="text-xl font-semibold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
+          <div className="text-sm sm:text-base font-bold text-amber-600 dark:text-amber-400 mt-0.5 tabular-nums">
             {stats.songzhong_count}
           </div>
         </button>
@@ -588,19 +588,19 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
         <button
           type="button"
           onClick={() => setSortBy((prev) => (prev === 'latency_asc' ? 'latency_desc' : 'latency_asc'))}
-          className={`col-span-2 sm:col-span-1 text-left bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-xs transition cursor-pointer ${
+          className={`col-span-2 sm:col-span-1 text-left bg-white dark:bg-slate-900 border rounded-md px-2.5 py-1.5 shadow-xs transition cursor-pointer ${
             sortBy.startsWith('latency')
               ? 'border-sky-500 dark:border-sky-400'
               : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
           }`}
           title="点击按延迟升序/降序排列节点"
         >
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
+          <div className="text-2xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
             <span>平均延迟 {sortBy === 'latency_asc' ? '↑' : sortBy === 'latency_desc' ? '↓' : ''}</span>
-            <Activity size={13} className="text-slate-500 dark:text-slate-400" />
+            <Activity size={12} className="text-slate-500 dark:text-slate-400" />
           </div>
-          <div className="text-xl font-semibold text-slate-900 dark:text-white mt-1 tabular-nums">
-            {stats.avg_latency > 0 ? `${Math.round(stats.avg_latency)} ms` : '—'}
+          <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-white mt-0.5 tabular-nums">
+            {stats.avg_latency > 0 ? (stats.avg_latency < 1 ? '<1 ms' : `${Math.round(stats.avg_latency)} ms`) : '—'}
           </div>
         </button>
       </div>
@@ -638,8 +638,35 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
             )}
           </div>
 
-          {/* 右侧动作按纽 */}
+          {/* 右侧动作按纽与快捷翻页 */}
           <div className="flex items-center gap-2 shrink-0">
+            {/* 顶部快捷翻页器 */}
+            {pageSize > 0 && totalPages > 1 && (
+              <div className="flex items-center space-x-1 px-1.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs text-slate-600 dark:text-slate-300">
+                <button
+                  type="button"
+                  disabled={validCurrentPage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
+                  title="上一页"
+                >
+                  <ChevronLeft size={12} />
+                </button>
+                <span className="font-mono text-2xs px-1 tabular-nums font-medium text-slate-700 dark:text-slate-300">
+                  {validCurrentPage} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={validCurrentPage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
+                  title="下一页"
+                >
+                  <ChevronRight size={12} />
+                </button>
+              </div>
+            )}
+
             <button
               onClick={handleStartDetect}
               disabled={detecting || loading}
@@ -802,7 +829,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
             {nodes.length === 0 ? '暂无可用底层节点，请先在「订阅源」中添加或刷新源' : '未匹配到符合筛选条件的节点'}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto max-h-[calc(100vh-270px)] overflow-y-auto border border-slate-200/80 dark:border-slate-800 rounded-md">
             <table className="w-full text-left border-collapse text-xs table-fixed min-w-[880px]">
               <colgroup>
                 <col className="w-[25%]" />
@@ -815,17 +842,17 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
                 <col className="w-[7%]" />
                 <col className="w-[5%]" />
               </colgroup>
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-950/50 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                  <th className="py-2.5 px-3 whitespace-nowrap">节点</th>
-                  <th className="py-2.5 px-1 text-center whitespace-nowrap">协议</th>
-                  <th className="py-2.5 px-2 whitespace-nowrap">来源</th>
-                  <th className="py-2.5 px-2 whitespace-nowrap">地址</th>
-                  <th className="py-2.5 px-1 text-center whitespace-nowrap">状态</th>
-                  <th className="py-2.5 px-1.5 text-right whitespace-nowrap">延迟</th>
-                  <th className="py-2.5 px-1 text-center whitespace-nowrap">权重</th>
-                  <th className="py-2.5 px-1 text-center whitespace-nowrap">送中</th>
-                  <th className="py-2.5 px-1 text-center whitespace-nowrap">操作</th>
+              <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-xs">
+                <tr className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                  <th className="py-2 px-3 whitespace-nowrap bg-slate-50 dark:bg-slate-900">节点</th>
+                  <th className="py-2 px-1 text-center whitespace-nowrap bg-slate-50 dark:bg-slate-900">协议</th>
+                  <th className="py-2 px-2 whitespace-nowrap bg-slate-50 dark:bg-slate-900">来源</th>
+                  <th className="py-2 px-2 whitespace-nowrap bg-slate-50 dark:bg-slate-900">地址</th>
+                  <th className="py-2 px-1 text-center whitespace-nowrap bg-slate-50 dark:bg-slate-900">状态</th>
+                  <th className="py-2 px-1.5 text-right whitespace-nowrap bg-slate-50 dark:bg-slate-900">延迟</th>
+                  <th className="py-2 px-1 text-center whitespace-nowrap bg-slate-50 dark:bg-slate-900">权重</th>
+                  <th className="py-2 px-1 text-center whitespace-nowrap bg-slate-50 dark:bg-slate-900">送中</th>
+                  <th className="py-2 px-1 text-center whitespace-nowrap bg-slate-50 dark:bg-slate-900">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
@@ -948,7 +975,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
                           </span>
                         ) : typeof n.latency_ms === 'number' && n.latency_ms > 0 ? (
                           <span className={latencyColor(n.latency_ms, n.is_alive)}>
-                            {Math.round(n.latency_ms)} ms
+                            {n.latency_ms < 1 ? '<1 ms' : `${Math.round(n.latency_ms)} ms`}
                           </span>
                         ) : (
                           <span className="text-slate-400 dark:text-slate-600 font-normal">未检测</span>

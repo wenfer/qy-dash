@@ -774,21 +774,27 @@ const DashboardMain: React.FC = () => {
               {/* Top High-Density Overview Bar */}
               <OverviewStats overview={overview} servers={servers} />
 
-        {/* VPS 续费到期预警横幅（提前 7 天） */}
+        {/* VPS 续费到期预警横幅（紧凑型） */}
         {expiringServers.length > 0 && (
-          <div className="mb-4 p-3 bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-900/60 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-            <div className="flex items-center space-x-2 text-slate-700 dark:text-slate-300">
-              <AlertTriangle size={14} className="text-amber-500 shrink-0" />
+          <div className="mb-2.5 px-3 py-1.5 bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 rounded-md flex items-center justify-between gap-2 text-2xs text-amber-800 dark:text-amber-200">
+            <div className="flex items-center space-x-2">
+              <AlertTriangle size={13} className="text-amber-600 dark:text-amber-400 shrink-0" />
               <span>
-                <span className="font-medium text-slate-900 dark:text-white">续费提醒：</span>
-                <strong className="text-amber-600 dark:text-amber-400 font-semibold">{expiringServers.length}</strong> 台 VPS 将在 7 天内到期或已过期。
+                <span className="font-semibold">续费预警：</span>
+                共 <strong className="font-bold underline">{expiringServers.length}</strong> 台 VPS 即将在 7 天内到期或已过期。
               </span>
             </div>
+            <button
+              onClick={() => setStatusFilter('expiring')}
+              className="text-amber-700 dark:text-amber-300 hover:underline font-medium shrink-0 cursor-pointer"
+            >
+              查看待续费 →
+            </button>
           </div>
         )}
 
         {/* Section Header & Interactive Filter Bar */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 mb-3">
           {/* Status Filter Tabs */}
           <div className="flex items-center space-x-1 overflow-x-auto pb-1 lg:pb-0 scrollbar-none bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800">
             <button
@@ -949,6 +955,17 @@ const DashboardMain: React.FC = () => {
                 <span>重置</span>
               </button>
             )}
+
+            {/* Primary Action Button: 添加主机 */}
+            <button
+              type="button"
+              onClick={() => modals.openServerModal(null)}
+              className="px-3 py-1.5 rounded-md bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition flex items-center space-x-1.5 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+              title="添加新主机节点"
+            >
+              <Plus size={13} />
+              <span>添加主机</span>
+            </button>
           </div>
         </div>
 

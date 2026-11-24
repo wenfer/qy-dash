@@ -188,9 +188,6 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                 </option>
               ))}
             </select>
-            <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
-              这是默认格式；客户端仍可通过 /clash、/singbox、/shoes 或 ?format= 覆盖
-            </p>
           </div>
 
           {/* 本系统自建节点并入状态卡片 */}
@@ -262,9 +259,6 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               <CheckCircle2 size={15} className="text-sky-600 dark:text-sky-400 shrink-0" />
               <span>已自动绑定全局转换规则与全局分流规则</span>
             </div>
-            <p className="text-2xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              该订阅自动应用全局转换与分流规则，无需单独配置。
-            </p>
           </div>
 
           <div>
@@ -275,7 +269,6 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               placeholder="【精品】"
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs"
             />
-            <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">用于消除机场在节点名前拼接的广告位</p>
           </div>
 
           {/* 流量配额与控制 */}
@@ -340,9 +333,6 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                   <option value="TB">TB</option>
                 </select>
               </div>
-              <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
-                配置配额后将自动下发客户端原生进度条，并在节点列表中生成流量说明卡片
-              </p>
             </div>
 
             {/* 到期时间 */}
@@ -454,9 +444,6 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                     <option value="TB">TB</option>
                   </select>
                 </div>
-                <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
-                  用于校准该输出订阅下发给客户端的已用额度进度条与到期卡片
-                </p>
               </div>
             )}
           </div>
@@ -467,12 +454,10 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               type="number"
               min={0}
               value={cacheTtl}
+              placeholder="0 表示按服务端默认 300 秒"
               onChange={(e) => setCacheTtl(Math.max(0, Number(e.target.value) || 0))}
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition tabular-nums shadow-xs"
             />
-            <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
-              缓存用于承接客户端高频拉取，0 表示按服务端默认 300 秒
-            </p>
           </div>
 
           {error && (

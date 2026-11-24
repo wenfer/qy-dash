@@ -463,9 +463,6 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                         placeholder="例如: https://your-domain.com/api/webhook"
                         className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:ring-1 focus:ring-sky-500"
                       />
-                      <p className="text-2xs text-slate-500">
-                        系统将发起标准 <code className="font-mono">POST</code> 请求，请求头附带 <code className="font-mono">Content-Type: application/json</code>。
-                      </p>
                     </div>
 
                     {/* Webhook Secret */}
@@ -489,9 +486,6 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           {showWebhookSecret ? <EyeOff size={14} /> : <Eye size={14} />}
                         </button>
                       </div>
-                      <p className="text-2xs text-slate-500">
-                        配置后将随请求头 <code className="font-mono">X-Webhook-Secret</code> 及 JSON 载荷中的 <code className="font-mono">secret</code> 字段同步发送。
-                      </p>
                     </div>
 
                     {/* Payload Compatibility Note */}

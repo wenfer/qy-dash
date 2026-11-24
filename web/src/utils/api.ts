@@ -1282,8 +1282,9 @@ export const submitAIFeedback = (feedback: {
 };
 
 /** 获取当前用户的 MCP 临时访问地址列表 */
-export const listMCPTokens = (): Promise<AgentMCPToken[]> => {
-  return requestJson<AgentMCPToken[]>('/api/v1/ai/mcp/tokens', undefined, '获取 MCP 地址列表失败');
+export const listMCPTokens = async (): Promise<AgentMCPToken[]> => {
+  const res = await requestJson<AgentMCPToken[]>('/api/v1/ai/mcp/tokens', undefined, '获取 MCP 地址列表失败');
+  return Array.isArray(res) ? res : [];
 };
 
 /** 签发新的 MCP 临时访问地址 */
@@ -1301,8 +1302,9 @@ export const revokeMCPToken = (id: string): Promise<void> => {
 };
 
 /** 获取所有待审批的写操作双确认列表 */
-export const listMCPConfirmations = (): Promise<AgentConfirmation[]> => {
-  return requestJson<AgentConfirmation[]>('/api/v1/ai/mcp/confirmations', undefined, '获取待确认列表失败');
+export const listMCPConfirmations = async (): Promise<AgentConfirmation[]> => {
+  const res = await requestJson<AgentConfirmation[]>('/api/v1/ai/mcp/confirmations', undefined, '获取待确认列表失败');
+  return Array.isArray(res) ? res : [];
 };
 
 /** 批准写操作双确认 */

@@ -209,7 +209,7 @@ func (r *AgentRepository) ListMCPTokens(userID string) ([]model.AgentMCPToken, e
 	}
 	defer rows.Close()
 
-	var tokens []model.AgentMCPToken
+	tokens := make([]model.AgentMCPToken, 0)
 	for rows.Next() {
 		var t model.AgentMCPToken
 		var lastUsed, revoked sql.NullTime
@@ -333,7 +333,7 @@ func (r *AgentRepository) ListPendingConfirmations() ([]model.AgentConfirmation,
 	}
 	defer rows.Close()
 
-	var list []model.AgentConfirmation
+	list := make([]model.AgentConfirmation, 0)
 	for rows.Next() {
 		var c model.AgentConfirmation
 		if err := rows.Scan(

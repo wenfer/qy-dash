@@ -426,9 +426,6 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
               onChange={(e) => setDomain(e.target.value)}
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500 shadow-xs"
             />
-            <p className="text-2xs text-slate-500 mt-1">
-              用于节点自动生成解析并绑定子域名 (Proxied=false)
-            </p>
           </div>
 
           {/* Zone ID Input (Optional/Auto-detected) */}
@@ -448,9 +445,6 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
               onChange={(e) => setZoneId(e.target.value)}
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500 text-xs shadow-xs"
             />
-            <p className="text-2xs text-slate-500 mt-1">
-              若 Token 仅具备 DNS 编辑而未开放全局区域读取权限，可在此直接填入对应域名的 Zone ID
-            </p>
           </div>
 
           {/* IP 自动维护 (DDNS) */}
@@ -462,7 +456,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                   <span>IP 自动维护</span>
                 </div>
                 <p className="text-2xs text-slate-500 mt-0.5">
-                  VPS / 容器更换公网 IP 后，自动改写 Cloudflare 解析记录
+                  公网 IP 变动时自动更新解析记录
                 </p>
               </div>
               <button

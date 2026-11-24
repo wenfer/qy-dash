@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"qy-dash/internal/model"
+	"qy-dash/internal/probe"
 	"qy-dash/internal/xray"
 )
 
@@ -168,13 +169,13 @@ func CheckNodeLiveness(ctx context.Context, node model.ProxyNode) (bool, float64
 	}
 
 	proto := CanonicalProtocol(node.Protocol)
-
 	timeout := 2500 * time.Millisecond
-	dialCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
 
 	// 特殊处理 VLESS-Reality: 如果配置了完整 Reality 参数，可调用真实握手探测
 	if proto == "vless" && strings.ToLower(node.Params["security"]) == "reality" {
+		probeCtx, probeCancel := context.WithTimeout(ctx, timeout)
+		defer probeCancel()
+
 		params := xray.VLESSRealityProbeParams{
 			Host:       host,
 			Port:       port,
@@ -186,12 +187,15 @@ func CheckNodeLiveness(ctx context.Context, node model.ProxyNode) (bool, float64
 			TargetPort: 80,
 			Timeout:    timeout,
 		}
-		res := xray.ProbeVLESSReality(dialCtx, params)
+		res := xray.ProbeVLESSReality(probeCtx, params)
 		if res.Success {
 			return true, res.LatencyMs, ""
 		}
 		// 若因目标网站超时但 TCP 端口可达，仍兜底做 TCP 连通性测试
 	}
+
+	dialCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
 
 	// UDP 协议分支（Hysteria, Hysteria2, TUIC, WireGuard）
 	if proto == "hysteria2" || proto == "hysteria" || proto == "tuic" || proto == "wireguard" {
@@ -203,16 +207,22 @@ func CheckNodeLiveness(ctx context.Context, node model.ProxyNode) (bool, float64
 				return false, 0, fmt.Sprintf("域名解析失败: %v", err)
 			}
 		}
-		start := time.Now()
-		var d net.Dialer
-		d.Timeout = timeout
-		conn, err := d.DialContext(dialCtx, "udp", net.JoinHostPort(host, strconv.Itoa(port)))
-		lat := float64(time.Since(start).Microseconds()) / 1000.0
-		if err != nil {
-			return false, lat, fmt.Sprintf("UDP 寻址失败: %v", err)
+
+		// QUIC 系协议（Hysteria, Hysteria2, TUIC）：使用 RFC 9000 QUIC Version Negotiation 握手探测真实连通性与往返延迟
+		if proto == "hysteria2" || proto == "hysteria" || proto == "tuic" {
+			checker := probe.NewPortChecker()
+			res := checker.CheckUDPPort(dialCtx, host, port, timeout)
+			if res.Status == "open" {
+				return true, res.LatencyMs, ""
+			}
+			if res.Status == "closed" {
+				return false, 0, "UDP 端口不可达或已被对端主机拒绝"
+			}
+			return false, 0, "UDP 握手无响应或被防火墙丢包阻断 (QUIC Timeout)"
 		}
-		conn.Close()
-		return true, lat, ""
+
+		// WireGuard 等无 QUIC 协议分支：无凭据握手无法验证 UDP 存活，不虚报 0ms
+		return false, 0, "UDP 协议不支持无凭据存活探测"
 	}
 
 	// TCP 协议分支（TCP, HTTP, SOCKS5, VMess, VLESS, Trojan, Shadowsocks, AnyTLS）
@@ -224,11 +234,11 @@ func CheckNodeLiveness(ctx context.Context, node model.ProxyNode) (bool, float64
 	if err != nil {
 		errStr := strings.ToLower(err.Error())
 		if strings.Contains(errStr, "refused") || strings.Contains(errStr, "reset") {
-			return false, lat, "对端主机拒绝连接 (Connection Refused)"
+			return false, 0, "对端主机拒绝连接 (Connection Refused)"
 		} else if strings.Contains(errStr, "timeout") || strings.Contains(errStr, "deadline") {
-			return false, lat, "TCP 连接握手超时 (Timed Out)"
+			return false, 0, "TCP 连接握手超时 (Timed Out)"
 		}
-		return false, lat, fmt.Sprintf("网络连接失败: %v", err)
+		return false, 0, fmt.Sprintf("网络连接失败: %v", err)
 	}
 	conn.Close()
 	return true, lat, ""

@@ -354,9 +354,32 @@ func TestCheckNodeLiveness(t *testing.T) {
 		Protocol: "http",
 		Name:     "已关闭端口",
 	}
-	deadAlive, _, deadErr := CheckNodeLiveness(ctx, deadNode)
-	if deadAlive || deadErr == "" {
-		t.Fatalf("已关闭端口应判定为不存活: alive=%v, err=%s", deadAlive, deadErr)
+	deadAlive, deadLat, deadErr := CheckNodeLiveness(ctx, deadNode)
+	if deadAlive || deadErr == "" || deadLat != 0 {
+		t.Fatalf("已关闭端口应判定为不存活且延迟归零: alive=%v, lat=%f, err=%s", deadAlive, deadLat, deadErr)
+	}
+
+	// 4. UDP 协议严禁无握手虚假判定存活（防止 0ms 幽灵延迟）
+	hy2Node := model.ProxyNode{
+		Host:     "127.0.0.1",
+		Port:     tcpPort,
+		Protocol: "hysteria2",
+		Name:     "HY2 无服务测试",
+	}
+	hy2Alive, hy2Lat, hy2Err := CheckNodeLiveness(ctx, hy2Node)
+	if hy2Alive || hy2Lat != 0 || hy2Err == "" {
+		t.Fatalf("未运行 QUIC 服务的 UDP 节点严禁判定为存活或输出非零延迟: alive=%v, lat=%f, err=%s", hy2Alive, hy2Lat, hy2Err)
+	}
+
+	wgNode := model.ProxyNode{
+		Host:     "127.0.0.1",
+		Port:     tcpPort,
+		Protocol: "wireguard",
+		Name:     "Wireguard 测试",
+	}
+	wgAlive, wgLat, wgErr := CheckNodeLiveness(ctx, wgNode)
+	if wgAlive || wgLat != 0 || wgErr == "" {
+		t.Fatalf("无握手 WireGuard 节点严禁虚假判定为存活: alive=%v, lat=%f, err=%s", wgAlive, wgLat, wgErr)
 	}
 }
 

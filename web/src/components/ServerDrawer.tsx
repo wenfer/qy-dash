@@ -164,6 +164,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   const [ipStackFeedback, setIPStackFeedback] = React.useState<string | null>(null);
   const [showReinstallCmd, setShowReinstallCmd] = React.useState(false);
   const [reinstallTool, setReinstallTool] = React.useState<'curl' | 'wget' | 'docker'>('curl');
+  const [reinstallSudo, setReinstallSudo] = React.useState(false);
   const [reinstallInfo, setReinstallInfo] = React.useState<AgentInstallInfo | null>(null);
   const [reinstallLoading, setReinstallLoading] = React.useState(false);
   const [reinstallError, setReinstallError] = React.useState<string | null>(null);
@@ -1198,9 +1199,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <X size={13} />
                   </button>
                 </div>
-                <p className="text-2xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                  重装系统或迁移后执行此命令，将绑定原有节点编码恢复上线并保留账单与配置。
-                </p>
                 {reinstallLoading ? (
                   <div className="py-2 text-2xs text-slate-500 flex items-center space-x-1.5">
                     <Loader2 size={12} className="animate-spin text-sky-500" />
@@ -1213,6 +1211,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     serverUrl: reinstallInfo.server_url || window.location.origin,
                     secret: reinstallInfo.secret,
                     nodeId: s.id,
+                    useSudo: reinstallSudo,
                   });
                   const cmdText =
                     reinstallTool === 'curl'
@@ -1223,21 +1222,35 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   return (
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-sm p-0.5 text-2xs">
-                          {(['curl', 'wget', 'docker'] as const).map((tool) => (
-                            <button
-                              key={tool}
-                              type="button"
-                              onClick={() => setReinstallTool(tool)}
-                              className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer ${
-                                reinstallTool === tool
-                                  ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-400 font-semibold'
-                                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                              }`}
-                            >
-                              {tool === 'curl' ? 'curl' : tool === 'wget' ? 'wget' : 'Docker'}
-                            </button>
-                          ))}
+                        <div className="flex items-center space-x-2">
+                          <div className="flex items-center bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-sm p-0.5 text-2xs">
+                            {(['curl', 'wget', 'docker'] as const).map((tool) => (
+                              <button
+                                key={tool}
+                                type="button"
+                                onClick={() => setReinstallTool(tool)}
+                                className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer ${
+                                  reinstallTool === tool
+                                    ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-400 font-semibold'
+                                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                                }`}
+                              >
+                                {tool === 'curl' ? 'curl' : tool === 'wget' ? 'wget' : 'Docker'}
+                              </button>
+                            ))}
+                          </div>
+                          <label
+                            className="inline-flex items-center space-x-1.5 text-2xs text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer select-none"
+                            title="勾选自动生成带 sudo 的提权命令"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={reinstallSudo}
+                              onChange={(e) => setReinstallSudo(e.target.checked)}
+                              className="rounded border-slate-300 dark:border-slate-700 text-sky-600 focus:ring-sky-500 cursor-pointer h-3.5 w-3.5"
+                            />
+                            <span>使用 sudo</span>
+                          </label>
                         </div>
                         <button
                           type="button"

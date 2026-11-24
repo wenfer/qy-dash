@@ -234,9 +234,6 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
                     <span>{copiedPrompt ? '已复制' : '复制提示词'}</span>
                   </button>
                 </div>
-                <p className="text-2xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                  复制发给 AI 助手后，它可以直接调用接口在这台服务器上执行命令。
-                </p>
                 <div className="p-2.5 rounded-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-2xs font-mono text-slate-600 dark:text-slate-300 max-h-28 overflow-y-auto whitespace-pre-wrap select-all">
                   {aiPromptText}
                 </div>

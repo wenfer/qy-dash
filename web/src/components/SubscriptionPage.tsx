@@ -39,6 +39,7 @@ import { SubPreviewModal } from './SubPreviewModal';
 import { SubImportExportModal } from './SubImportExportModal';
 import { SubNodesManager } from './SubNodesManager';
 import { SubAIAgentTab } from './sub/SubAIAgentTab';
+import { PluginErrorBoundary } from '../plugins/PluginErrorBoundary';
 
 interface SubscriptionPageProps {
   servers?: ServerWithStats[];
@@ -175,9 +176,9 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
   };
 
   return (
-    <div className="space-y-4">
-      {/* 顶部 Tab 导航与快捷操作栏 */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2 sm:px-3 sm:py-2 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+    <div className="space-y-3">
+      {/* 顶部 Tab 导航与快捷操作栏（常驻吸顶） */}
+      <div className="sticky top-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200/90 dark:border-slate-800 rounded-lg p-2 sm:px-3 sm:py-2 flex flex-wrap items-center justify-between gap-3 shadow-xs">
         {/* 左侧：Tab 标签选择 */}
         <div className="flex items-center space-x-1 overflow-x-auto bg-slate-100 dark:bg-slate-950 p-0.5 rounded-md border border-slate-200 dark:border-slate-800">
           <button
@@ -520,10 +521,12 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
 
             {/* 6. 订阅转换 AI 助手 */}
             {activeTab === 'agent' && (
-              <SubAIAgentTab
-                onSwitchTab={handleTabSwitch}
-                onRefreshData={handleGlobalRefresh}
-              />
+              <PluginErrorBoundary pluginId="subscriber" componentName="AI 助手">
+                <SubAIAgentTab
+                  onSwitchTab={handleTabSwitch}
+                  onRefreshData={handleGlobalRefresh}
+                />
+              </PluginErrorBoundary>
             )}
           </>
         )}

@@ -130,9 +130,9 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
 
   return (
     <div className="space-y-2.5">
-      {/* 快速搜索栏 */}
-      {groups.length > 3 && (
-        <div className="relative">
+      {/* 快速搜索与主操作栏 */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="relative flex-1">
           <Search
             size={13}
             className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
@@ -152,7 +152,16 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
             </button>
           )}
         </div>
-      )}
+        <button
+          type="button"
+          onClick={() => onAddGroup()}
+          className="px-2.5 py-1.5 rounded-md bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition flex items-center space-x-1 shrink-0 cursor-pointer shadow-xs"
+          title="添加新策略组"
+        >
+          <Plus size={13} />
+          <span>添加策略组</span>
+        </button>
+      </div>
 
       {groups.length === 0 && (
         <div className="text-center py-12 bg-slate-50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 rounded-lg">

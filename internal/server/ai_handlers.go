@@ -229,6 +229,9 @@ func (s *Server) handleAIMCPTokens(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, http.StatusInternalServerError, "获取 MCP 令牌列表失败: "+err.Error())
 			return
 		}
+		if tokens == nil {
+			tokens = []model.AgentMCPToken{}
+		}
 		s.writeJSON(w, http.StatusOK, tokens)
 
 	case http.MethodPost:
@@ -338,6 +341,9 @@ func (s *Server) handleAIMCPConfirmations(w http.ResponseWriter, r *http.Request
 		if err != nil {
 			s.writeError(w, http.StatusInternalServerError, "获取待确认列表失败: "+err.Error())
 			return
+		}
+		if list == nil {
+			list = []model.AgentConfirmation{}
 		}
 		s.writeJSON(w, http.StatusOK, list)
 		return

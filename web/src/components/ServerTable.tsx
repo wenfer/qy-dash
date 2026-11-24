@@ -68,9 +68,9 @@ export const ServerTable: React.FC<ServerTableProps> = ({
 
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-xs">
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto max-h-[calc(100vh-210px)] overflow-y-auto">
         <table className="w-full text-left text-xs min-w-[1150px]">
-          <thead className="bg-slate-100/90 dark:bg-slate-950/90 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-medium">
+          <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-medium shadow-xs">
             <tr>
               <th className="py-2.5 px-2 w-7 text-center text-slate-400 font-normal select-none">
                 <GripVertical size={13} className="mx-auto opacity-40" />

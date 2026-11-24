@@ -118,10 +118,12 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
         listMCPTokens().catch(() => []),
         listMCPConfirmations().catch(() => []),
       ]);
-      setMcpTokens(tokens);
-      setPendingConfirmations(confirms);
+      setMcpTokens(Array.isArray(tokens) ? tokens : []);
+      setPendingConfirmations(Array.isArray(confirms) ? confirms : []);
     } catch (e) {
       console.error('Failed to load MCP info:', e);
+      setMcpTokens([]);
+      setPendingConfirmations([]);
     }
   };
 
@@ -289,7 +291,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
 
         <div className="flex items-center gap-2">
           {/* MCP 双确认待审批角标 */}
-          {pendingConfirmations.length > 0 && (
+          {Array.isArray(pendingConfirmations) && pendingConfirmations.length > 0 && (
             <button
               onClick={() => setConfirmationModalOpen(true)}
               className="px-2.5 py-1 rounded text-xs font-medium bg-amber-500 hover:bg-amber-600 text-white transition flex items-center gap-1.5 cursor-pointer shadow-xs"
@@ -309,7 +311,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
           >
             <Link2 size={13} />
             <span>MCP 临时地址</span>
-            {mcpTokens.length > 0 && (
+            {Array.isArray(mcpTokens) && mcpTokens.length > 0 && (
               <span className="px-1.5 py-0.5 rounded text-2xs bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium">
                 {mcpTokens.length}
               </span>
@@ -354,8 +356,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
               订阅转换对话式配置助手
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-5 leading-relaxed">
-              无需理解复杂的正则表达式与策略组参数，直接用自然语言描述您的意图，由 AI
-              自动读取系统现状并生成可用的订阅方案。
+              通过自然语言描述意图，自动读取系统现有节点与规则并生成订阅方案。
             </p>
 
             {!config?.base_url && (
@@ -367,7 +368,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
                       尚未配置 AI 模型接口
                     </div>
                     <div className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5 leading-normal">
-                      系统支持 OpenAI / DeepSeek / 通义千问 / Kimi 等兼容接口，配置并加密存储后即可使用。
+                      配置 OpenAI 兼容的模型接口后即可使用。
                     </div>
                     <button
                       onClick={() => setConfigModalOpen(true)}
@@ -891,9 +892,6 @@ const AIConfigModal: React.FC<AIConfigModalProps> = ({ config, onClose, onSaved 
               placeholder={config?.api_key || 'sk-...'}
               className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:ring-1 focus:ring-sky-500"
             />
-            <span className="text-3xs text-slate-400 mt-0.5 block">
-              密钥采用 AES-256-GCM 强加密存储，展示时自动脱敏。
-            </span>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -1031,7 +1029,8 @@ interface MCPModalProps {
   onRefresh: () => void;
 }
 
-const MCPModal: React.FC<MCPModalProps> = ({ tokens, onClose, onRefresh }) => {
+const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) => {
+  const safeTokens = Array.isArray(tokens) ? tokens : [];
   const [scope, setScope] = useState<'readonly' | 'readwrite'>('readonly');
   const [ttlSec, setTtlSec] = useState<number>(3600);
   const [note, setNote] = useState('');
@@ -1204,13 +1203,13 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens, onClose, onRefresh }) => {
             <div className="font-semibold text-slate-800 dark:text-slate-100 mb-2">
               当前有效地址清单 (上限 5 个)
             </div>
-            {tokens.length === 0 ? (
+            {safeTokens.length === 0 ? (
               <div className="text-slate-400 italic text-center py-4 bg-slate-50 dark:bg-slate-950/40 rounded border border-dashed border-slate-200 dark:border-slate-800">
                 暂无已签发的 MCP 临时地址
               </div>
             ) : (
               <div className="space-y-2">
-                {tokens.map((t) => {
+                {safeTokens.map((t) => {
                   const isRevoked = !!t.revoked_at;
                   const isExpired = new Date(t.expires_at) < new Date();
                   return (
@@ -1278,10 +1277,11 @@ interface ConfirmationModalProps {
 }
 
 const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
-  confirmations,
+  confirmations = [],
   onClose,
   onRefresh,
 }) => {
+  const safeConfirms = Array.isArray(confirmations) ? confirmations : [];
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const handleApprove = async (confirmId: string) => {
@@ -1328,15 +1328,15 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
 
         <div className="p-5 overflow-y-auto space-y-4 text-xs">
           <p className="text-slate-500 leading-relaxed">
-            外部本地 Agent 发起了写操作调用。为保障系统安全性，需由您在此进行人工核对并批准。
+            外部 Agent 发起了写操作请求，请核对后批准。
           </p>
 
-          {confirmations.length === 0 ? (
+          {safeConfirms.length === 0 ? (
             <div className="text-slate-400 italic text-center py-6">
               暂无待处理的写操作确认
             </div>
           ) : (
-            confirmations.map((c) => (
+            safeConfirms.map((c) => (
               <div
                 key={c.confirm_id}
                 className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-3"

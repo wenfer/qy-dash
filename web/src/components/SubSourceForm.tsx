@@ -236,11 +236,11 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
             <div className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 text-xs text-slate-700 dark:text-slate-400 font-medium">
               {sourceType === 'builtin_xray' ? '本系统自建节点（历史源）' : '远端订阅'}
             </div>
-            <p className="text-2xs text-slate-500 mt-1.5">
-              {sourceType === 'builtin_xray'
-                ? '旧版入口，不建议再用。请改用「转换规则」中的「并入自建节点」'
-                : '自建节点在「转换规则」中勾选「并入自建节点」即可，无需单独建源'}
-            </p>
+            {sourceType === 'builtin_xray' && (
+              <p className="text-2xs text-amber-600 dark:text-amber-400 mt-1.5">
+                历史兼容源，新配置请在「转换规则」中勾选「并入自建节点」。
+              </p>
+            )}
           </div>
 
           {sourceType === 'remote' && (

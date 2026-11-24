@@ -3,6 +3,7 @@ export interface BuildAgentInstallOptions {
   secret: string;
   nodeId: string;
   nodeName?: string;
+  useSudo?: boolean;
 }
 
 export interface AgentInstallCommands {
@@ -37,15 +38,17 @@ export const buildAgentInstallCommands = ({
   secret,
   nodeId,
   nodeName,
+  useSudo = false,
 }: BuildAgentInstallOptions): AgentInstallCommands => {
   const cleanUrl = serverUrl.trim().replace(/\/+$/, '');
   const idFlag = nodeId.trim() ? ` --id ${formatShellArg(nodeId.trim())}` : '';
   const nameFlag = nodeName?.trim() ? ` --name ${formatShellArg(nodeName.trim())}` : '';
   const args = `--server ${formatShellArg(cleanUrl)} --secret ${formatShellArg(secret)}${idFlag}${nameFlag}`;
+  const sudoSh = useSudo ? 'sudo ' : '';
 
   return {
-    curlCommand: `curl -fsSL ${cleanUrl}/install.sh | sh -s -- ${args}`,
-    wgetCommand: `wget -qO- ${cleanUrl}/install.sh | sh -s -- ${args}`,
-    dockerCommand: `docker run -d --name qy-dash-agent --restart always --net=host ghcr.io/wenfer/qy-dash:latest /app/qy-dash-agent ${args}`,
+    curlCommand: `curl -fsSL ${cleanUrl}/install.sh | ${sudoSh}sh -s -- ${args}`,
+    wgetCommand: `wget -qO- ${cleanUrl}/install.sh | ${sudoSh}sh -s -- ${args}`,
+    dockerCommand: `${sudoSh}docker run -d --name qy-dash-agent --restart always --net=host ghcr.io/wenfer/qy-dash:latest /app/qy-dash-agent ${args}`,
   };
 };
