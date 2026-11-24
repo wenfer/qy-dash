@@ -503,14 +503,15 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
               <div className="space-y-1.5 p-2 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col justify-between">
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
-                      包含词 (命中任一即入组):
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center space-x-1">
+                      <span>包含词</span>
+                      <span className="text-slate-400 dark:text-slate-500 font-normal text-2xs">(任一命中即入组):</span>
                     </span>
                     {includeTokens.length > 0 && (
                       <button
                         type="button"
                         onClick={() => onChange({ filter: '', only_self_built: false })}
-                        className="text-2xs text-rose-500 hover:underline cursor-pointer"
+                        className="text-2xs text-rose-500/80 hover:text-rose-600 hover:underline cursor-pointer transition-colors"
                       >
                         清空
                       </button>
@@ -520,7 +521,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                   {/* 标签列表 */}
                   <div
                     onClick={() => includeInputRef.current?.focus()}
-                    className="flex flex-wrap items-center gap-1 min-h-[28px] max-h-[64px] overflow-y-auto p-1 rounded bg-slate-50/50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 cursor-text"
+                    className="flex flex-wrap items-center gap-1.5 min-h-[30px] max-h-[68px] overflow-y-auto p-1.5 rounded bg-slate-50/50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 cursor-text"
                   >
                     {includeTokens.map((token) => (
                       <span
@@ -530,9 +531,9 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                           handleEditIncludeToken(token);
                         }}
                         title="双击编辑，点 × 删除"
-                        className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-xs bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:border-sky-300 dark:hover:border-sky-700 select-none cursor-pointer"
+                        className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:border-sky-300 dark:hover:border-sky-700 select-none cursor-pointer"
                       >
-                        <span className="font-mono text-2xs">{token}</span>
+                        <span className="font-mono text-xs">{token}</span>
                         <button
                           type="button"
                           onClick={(e) => {
@@ -542,13 +543,13 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                           className="hover:text-rose-500 cursor-pointer p-0.5 rounded"
                           title={`移除标签 "${token}"`}
                         >
-                          <X size={9} />
+                          <X size={10} />
                         </button>
                       </span>
                     ))}
 
                     {includeTokens.length === 0 && (
-                      <span className="text-2xs text-slate-400 italic px-1 select-none">
+                      <span className="text-xs text-slate-400 italic px-1 select-none">
                         未添加关键词
                       </span>
                     )}
@@ -566,16 +567,16 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                       onKeyDown={handleIncludeKeyDown}
                       onBlur={handleIncludeBlur}
                       placeholder="关键词，回车/逗号添加"
-                      className="flex-1 min-w-0 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-2xs text-slate-800 dark:text-slate-200 outline-none focus:border-sky-500 font-mono"
+                      className="flex-1 min-w-0 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-sky-500 font-mono"
                     />
                     <button
                       type="button"
                       disabled={!includeInput.trim()}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => handleAddIncludeTokens(includeInput)}
-                      className="px-2 py-1 rounded bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white text-2xs font-medium cursor-pointer transition flex items-center space-x-0.5 shrink-0"
+                      className="px-2 py-1 rounded bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white text-xs font-medium cursor-pointer transition flex items-center space-x-0.5 shrink-0"
                     >
-                      <Plus size={11} />
+                      <Plus size={12} />
                       <span>加</span>
                     </button>
                   </div>
@@ -598,15 +599,16 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
               <div className="space-y-1.5 p-2 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col justify-between">
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-2xs font-semibold text-rose-700 dark:text-rose-400 flex items-center space-x-1">
-                      <ShieldAlert size={11} />
-                      <span>排除词 (命中即剔除):</span>
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center space-x-1">
+                      <ShieldAlert size={12} className="text-rose-500/80 dark:text-rose-400/80 shrink-0" />
+                      <span>排除词</span>
+                      <span className="text-slate-400 dark:text-slate-500 font-normal text-2xs">(命中即剔除):</span>
                     </span>
                     {excludeTokens.length > 0 && (
                       <button
                         type="button"
                         onClick={() => onChange({ exclude: '' })}
-                        className="text-2xs text-rose-500 hover:underline cursor-pointer"
+                        className="text-2xs text-rose-500/80 hover:text-rose-600 hover:underline cursor-pointer transition-colors"
                       >
                         清空
                       </button>
@@ -616,7 +618,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                   {/* 排除标签列表 */}
                   <div
                     onClick={() => excludeInputRef.current?.focus()}
-                    className="flex flex-wrap items-center gap-1 min-h-[28px] max-h-[64px] overflow-y-auto p-1 rounded bg-slate-50/50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 cursor-text"
+                    className="flex flex-wrap items-center gap-1.5 min-h-[30px] max-h-[68px] overflow-y-auto p-1.5 rounded bg-slate-50/50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 cursor-text"
                   >
                     {excludeTokens.map((token) => (
                       <span
@@ -626,25 +628,25 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                           handleEditExcludeToken(token);
                         }}
                         title="双击编辑，点 × 删除"
-                        className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-xs bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 hover:border-rose-300 dark:hover:border-rose-700 select-none cursor-pointer"
+                        className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs bg-rose-50/70 dark:bg-rose-950/35 text-rose-700/85 dark:text-rose-300/85 border border-rose-200/70 dark:border-rose-900/50 hover:bg-rose-100/60 dark:hover:bg-rose-900/40 hover:border-rose-300/70 select-none cursor-pointer transition-colors"
                       >
-                        <span className="font-mono text-2xs">{token}</span>
+                        <span className="font-mono text-xs font-medium">{token}</span>
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleRemoveExcludeToken(token);
                           }}
-                          className="hover:text-rose-800 dark:hover:text-rose-200 cursor-pointer p-0.5 rounded"
+                          className="text-rose-400 hover:text-rose-600 dark:text-rose-400/80 dark:hover:text-rose-200 cursor-pointer p-0.5 rounded transition-colors"
                           title={`移除排除标签 "${token}"`}
                         >
-                          <X size={9} />
+                          <X size={10} />
                         </button>
                       </span>
                     ))}
 
                     {excludeTokens.length === 0 && (
-                      <span className="text-2xs text-slate-400 italic px-1 select-none">
+                      <span className="text-xs text-slate-400 italic px-1 select-none">
                         未添加排除词
                       </span>
                     )}
@@ -662,16 +664,16 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                       onKeyDown={handleExcludeKeyDown}
                       onBlur={handleExcludeBlur}
                       placeholder="排除词，回车/逗号添加"
-                      className="flex-1 min-w-0 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-2xs text-slate-800 dark:text-slate-200 outline-none focus:border-rose-500 font-mono"
+                      className="flex-1 min-w-0 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-rose-400 dark:focus:border-rose-500/60 font-mono"
                     />
                     <button
                       type="button"
                       disabled={!excludeInput.trim()}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => handleAddExcludeTokens(excludeInput)}
-                      className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-2xs font-medium cursor-pointer transition flex items-center space-x-0.5 shrink-0"
+                      className="px-2 py-1 rounded bg-rose-500/90 hover:bg-rose-600 active:bg-rose-700 disabled:opacity-40 text-white text-xs font-medium cursor-pointer transition flex items-center space-x-0.5 shrink-0"
                     >
-                      <Plus size={11} />
+                      <Plus size={12} />
                       <span>加</span>
                     </button>
                   </div>
@@ -680,7 +682,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                     <div className="pt-0.5 flex items-center space-x-1 text-2xs">
                       <span className="text-slate-400 shrink-0 text-3xs">正则:</span>
                       <code
-                        className="font-mono text-rose-600 dark:text-rose-400 truncate bg-slate-100 dark:bg-slate-800 px-1 py-0.2 rounded text-3xs max-w-full"
+                        className="font-mono text-rose-600/75 dark:text-rose-400/75 truncate bg-slate-100 dark:bg-slate-800 px-1 py-0.2 rounded text-3xs max-w-full"
                         title={exclude}
                       >
                         {exclude}
@@ -694,15 +696,16 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             /* scopeMode === 'all': 全量模式下仅展示排除词 */
             <div className="space-y-1.5 p-2 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
               <div className="flex items-center justify-between">
-                <span className="text-2xs font-semibold text-rose-700 dark:text-rose-400 flex items-center space-x-1">
-                  <ShieldAlert size={11} />
-                  <span>全部节点模式 · 排除词 (命中即剔除):</span>
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center space-x-1">
+                  <ShieldAlert size={12} className="text-rose-500/80 dark:text-rose-400/80 shrink-0" />
+                  <span>全部节点模式 · 排除词</span>
+                  <span className="text-slate-400 dark:text-slate-500 font-normal text-2xs">(命中即剔除):</span>
                 </span>
                 {excludeTokens.length > 0 && (
                   <button
                     type="button"
                     onClick={() => onChange({ exclude: '' })}
-                    className="text-2xs text-rose-500 hover:underline cursor-pointer"
+                    className="text-2xs text-rose-500/80 hover:text-rose-600 hover:underline cursor-pointer transition-colors"
                   >
                     清空
                   </button>
@@ -711,7 +714,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
 
               <div
                 onClick={() => excludeInputRef.current?.focus()}
-                className="flex flex-wrap items-center gap-1 min-h-[28px] max-h-[64px] overflow-y-auto p-1 rounded bg-slate-50/50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 cursor-text"
+                className="flex flex-wrap items-center gap-1.5 min-h-[30px] max-h-[68px] overflow-y-auto p-1.5 rounded bg-slate-50/50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 cursor-text"
               >
                 {excludeTokens.map((token) => (
                   <span
@@ -721,25 +724,25 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                       handleEditExcludeToken(token);
                     }}
                     title="双击编辑，点 × 删除"
-                    className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-xs bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 hover:border-rose-300 dark:hover:border-rose-700 select-none cursor-pointer"
+                    className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs bg-rose-50/70 dark:bg-rose-950/35 text-rose-700/85 dark:text-rose-300/85 border border-rose-200/70 dark:border-rose-900/50 hover:bg-rose-100/60 dark:hover:bg-rose-900/40 hover:border-rose-300/70 select-none cursor-pointer transition-colors"
                   >
-                    <span className="font-mono text-2xs">{token}</span>
+                    <span className="font-mono text-xs font-medium">{token}</span>
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleRemoveExcludeToken(token);
                       }}
-                      className="hover:text-rose-800 dark:hover:text-rose-200 cursor-pointer p-0.5 rounded"
+                      className="text-rose-400 hover:text-rose-600 dark:text-rose-400/80 dark:hover:text-rose-200 cursor-pointer p-0.5 rounded transition-colors"
                       title={`移除排除标签 "${token}"`}
                     >
-                      <X size={9} />
+                      <X size={10} />
                     </button>
                   </span>
                 ))}
 
                 {excludeTokens.length === 0 && (
-                  <span className="text-2xs text-slate-400 italic px-1 select-none">
+                  <span className="text-xs text-slate-400 italic px-1 select-none">
                     未配置排除词，全部节点均入组
                   </span>
                 )}
@@ -754,16 +757,16 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                   onKeyDown={handleExcludeKeyDown}
                   onBlur={handleExcludeBlur}
                   placeholder="输入排除词，如到期、官网、测试，逗号或回车添加"
-                  className="flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-2xs text-slate-800 dark:text-slate-200 outline-none focus:border-rose-500 font-mono"
+                  className="flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-rose-400 dark:focus:border-rose-500/60 font-mono"
                 />
                 <button
                   type="button"
                   disabled={!excludeInput.trim()}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handleAddExcludeTokens(excludeInput)}
-                  className="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-2xs font-medium cursor-pointer transition flex items-center space-x-0.5 shrink-0"
+                  className="px-2.5 py-1 rounded bg-rose-500/90 hover:bg-rose-600 active:bg-rose-700 disabled:opacity-40 text-white text-xs font-medium cursor-pointer transition flex items-center space-x-0.5 shrink-0"
                 >
-                  <Plus size={11} />
+                  <Plus size={12} />
                   <span>添加排除</span>
                 </button>
               </div>
@@ -779,7 +782,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             {/* Filter 输入框 */}
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <label className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   包含正则
                 </label>
                 {filter && (
@@ -823,7 +826,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             {/* Exclude 输入框 */}
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <label className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   排除正则
                 </label>
                 {exclude && (
@@ -852,7 +855,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                 placeholder="匹配将被剔除，如 (?i)到期|官网"
                 className={`w-full bg-white dark:bg-slate-900 border rounded px-2 py-1 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none transition ${
                   excludeValidation.valid
-                    ? 'border-slate-200 dark:border-slate-800 focus:border-rose-500'
+                    ? 'border-slate-200 dark:border-slate-800 focus:border-rose-400 dark:focus:border-rose-500/60'
                     : 'border-rose-400 dark:border-rose-600'
                 }`}
               />
