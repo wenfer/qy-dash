@@ -131,6 +131,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
             isOpen={modals.terminalModalOpen}
             onClose={modals.closeTerminalModal}
             item={modals.terminalItem}
+            servers={servers}
           />
         </React.Suspense>
       )}

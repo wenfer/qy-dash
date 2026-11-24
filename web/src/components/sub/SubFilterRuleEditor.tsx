@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
   Code,
   FlaskConical,
   Plus,
@@ -76,6 +77,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
   // 节点测试输入
   const [testNodeName, setTestNodeName] = useState('');
   const [showAllNodes, setShowAllNodes] = useState(false);
+  const [showSandbox, setShowSandbox] = useState(false);
 
   // 语法检测
   const filterValidation = useMemo(() => validateRegex(filter), [filter]);
@@ -374,18 +376,15 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
     return evaluateNodeName(testNodeName.trim(), false);
   }, [testNodeName, filter, exclude, scopeMode, excludeSongzhong]);
 
+  const isSandboxOpen = showSandbox || Boolean(testNodeName.trim());
+
   return (
-    <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-3">
-      {/* 顶部标题与模式切换 */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800/80">
-        <div>
-          <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-            <Tag size={13} className="text-sky-600 dark:text-sky-400" />
-            <span>节点筛选</span>
-          </label>
-          <p className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
-            按关键词或正则筛选入组节点
-          </p>
+    <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5">
+      {/* 顶部标题、模式切换 */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-800/80">
+        <div className="flex items-center space-x-1.5">
+          <Tag size={13} className="text-sky-600 dark:text-sky-400" />
+          <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">节点筛选</span>
         </div>
 
         {/* 模式切换药丸 */}
@@ -393,261 +392,363 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
           <button
             type="button"
             onClick={() => setMode('visual')}
-            className={`px-2.5 py-1 rounded text-2xs font-medium transition cursor-pointer flex items-center space-x-1 ${
+            className={`px-2 py-0.5 rounded text-2xs font-medium transition cursor-pointer flex items-center space-x-1 ${
               mode === 'visual'
                 ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs font-semibold'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            <SlidersHorizontal size={11} />
+            <SlidersHorizontal size={10} />
             <span>标签筛选</span>
           </button>
           <button
             type="button"
             onClick={() => setMode('raw')}
-            className={`px-2.5 py-1 rounded text-2xs font-medium transition cursor-pointer flex items-center space-x-1 ${
+            className={`px-2 py-0.5 rounded text-2xs font-medium transition cursor-pointer flex items-center space-x-1 ${
               mode === 'raw'
                 ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs font-semibold'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
-            <Code size={11} />
+            <Code size={10} />
             <span>正则</span>
           </button>
         </div>
       </div>
 
-      {/* 第一部分：目标范围快速单选 */}
-      <div className="space-y-1.5">
-        <div className="text-2xs font-medium text-slate-500 dark:text-slate-400">节点范围</div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              setScopeMode('all');
-              onChange({ scope_mode: 'all', filter: '', only_self_built: false });
-            }}
-            className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1.5 ${
-              scopeMode === 'all'
-                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-900 dark:border-slate-100 shadow-2xs font-semibold'
-                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
-            }`}
-          >
-            <span>全部节点</span>
-          </button>
+      {/* 第一部分：目标范围快速单选 + 紧凑内联过滤送中开关 */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center space-x-2">
+          <span className="text-2xs font-medium text-slate-500 dark:text-slate-400 shrink-0">范围:</span>
+          <div className="inline-flex items-center p-0.5 rounded-md bg-slate-200/70 dark:bg-slate-800/70 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setScopeMode('all');
+                onChange({ scope_mode: 'all', filter: '', only_self_built: false });
+              }}
+              className={`px-2.5 py-1 rounded text-2xs font-medium transition cursor-pointer ${
+                scopeMode === 'all'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs font-semibold'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              全部节点
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setScopeMode('self');
-              onChange({ scope_mode: 'self', filter: '', only_self_built: true });
-            }}
-            className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1.5 ${
-              scopeMode === 'self'
-                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-900 dark:border-slate-100 shadow-2xs font-semibold'
-                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
-            }`}
-            title="不含外部订阅节点"
-          >
-            <span>仅自建节点</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setScopeMode('self');
+                onChange({ scope_mode: 'self', filter: '', only_self_built: true });
+              }}
+              className={`px-2.5 py-1 rounded text-2xs font-medium transition cursor-pointer ${
+                scopeMode === 'self'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs font-semibold'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+              title="仅限系统自建节点，外部订阅不参与"
+            >
+              仅自建
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setScopeMode('rule');
-              onChange({ scope_mode: 'rule', only_self_built: false });
-            }}
-            className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1.5 ${
-              scopeMode === 'rule'
-                ? 'bg-sky-700 text-white dark:bg-sky-500 dark:text-white border-sky-700 dark:border-sky-500 shadow-2xs font-semibold'
-                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
-            }`}
-          >
-            <span>条件筛选</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setScopeMode('rule');
+                onChange({ scope_mode: 'rule', only_self_built: false });
+              }}
+              className={`px-2.5 py-1 rounded text-2xs font-medium transition cursor-pointer ${
+                scopeMode === 'rule'
+                  ? 'bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-400 shadow-2xs font-semibold'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              条件筛选
+            </button>
+          </div>
         </div>
+
+        {/* 紧凑内联：过滤送中开关 */}
+        <label
+          className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-md text-2xs font-medium border cursor-pointer select-none transition ${
+            excludeSongzhong
+              ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 shadow-2xs font-semibold'
+              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700'
+          }`}
+          title="剔除被判定为送中的节点，避免触发 AI / 流媒体风控"
+        >
+          <input
+            type="checkbox"
+            checked={Boolean(excludeSongzhong)}
+            onChange={(e) => onChange({ exclude_songzhong: e.target.checked })}
+            className="rounded-xs border-slate-300 dark:border-slate-700 text-amber-600 focus:ring-amber-500 cursor-pointer h-3.5 w-3.5"
+          />
+          <span>过滤送中</span>
+          {excludeSongzhong && (
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+          )}
+        </label>
       </div>
 
-      {/* 模式状态说明 */}
       {scopeMode === 'self' && (
-        <div className="p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 space-y-1">
-          <p className="text-2xs text-slate-500 dark:text-slate-400">
-            只纳入自建节点，不含外部订阅。
-          </p>
-        </div>
-      )}
-
-      {scopeMode === 'all' && (
-        <div className="p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 space-y-1">
-          <p className="text-2xs text-slate-500 dark:text-slate-400">
-            纳入全部节点。可继续设排除与送中过滤；按地区或关键词筛选请切到「条件筛选」。
-          </p>
+        <div className="px-1 py-0.5 text-2xs text-slate-500 dark:text-slate-400">
+          已限定为仅纳入系统自建节点，外部订阅不参与筛选。
         </div>
       )}
 
       {/* 第二部分：可视化标签模式 */}
       {mode === 'visual' && scopeMode !== 'self' && (
-        <div className="space-y-3 pt-1">
-          {/* A. 包含关键词标签编辑器 (仅在条件筛选模式下展示) */}
-          {scopeMode === 'rule' && (
-          <div className="space-y-1.5 p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <div className="flex flex-wrap items-center justify-between gap-1">
-              <span className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
-                包含词（命中任一即入组）:
-              </span>
-              {includeTokens.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => onChange({ filter: '', only_self_built: false })}
-                  className="text-2xs text-rose-500 hover:underline cursor-pointer"
-                >
-                  清空
-                </button>
-              )}
-            </div>
+        <div className="pt-0.5">
+          {scopeMode === 'rule' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {/* A. 包含关键词标签编辑器 */}
+              <div className="space-y-1.5 p-2 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col justify-between">
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
+                      包含词 (命中任一即入组):
+                    </span>
+                    {includeTokens.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onChange({ filter: '', only_self_built: false })}
+                        className="text-2xs text-rose-500 hover:underline cursor-pointer"
+                      >
+                        清空
+                      </button>
+                    )}
+                  </div>
 
-            {/* 标签列表 */}
-            <div
-              onClick={() => includeInputRef.current?.focus()}
-              className="flex flex-wrap items-center gap-1.5 min-h-[30px] p-1 rounded bg-slate-50/50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 cursor-text"
-            >
-              {includeTokens.map((token) => (
-                <span
-                  key={token}
-                  onDoubleClick={(e) => {
-                    e.stopPropagation();
-                    handleEditIncludeToken(token);
-                  }}
-                  title="双击编辑，点 × 删除"
-                  className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:border-sky-300 dark:hover:border-sky-700 transition-colors select-none cursor-pointer"
-                >
-                  <span className="font-mono text-2xs">{token}</span>
+                  {/* 标签列表 */}
+                  <div
+                    onClick={() => includeInputRef.current?.focus()}
+                    className="flex flex-wrap items-center gap-1 min-h-[28px] max-h-[64px] overflow-y-auto p-1 rounded bg-slate-50/50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 cursor-text"
+                  >
+                    {includeTokens.map((token) => (
+                      <span
+                        key={token}
+                        onDoubleClick={(e) => {
+                          e.stopPropagation();
+                          handleEditIncludeToken(token);
+                        }}
+                        title="双击编辑，点 × 删除"
+                        className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-xs bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:border-sky-300 dark:hover:border-sky-700 select-none cursor-pointer"
+                      >
+                        <span className="font-mono text-2xs">{token}</span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemoveIncludeToken(token);
+                          }}
+                          className="hover:text-rose-500 cursor-pointer p-0.5 rounded"
+                          title={`移除标签 "${token}"`}
+                        >
+                          <X size={9} />
+                        </button>
+                      </span>
+                    ))}
+
+                    {includeTokens.length === 0 && (
+                      <span className="text-2xs text-slate-400 italic px-1 select-none">
+                        未添加关键词
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* 添加标签输入栏 */}
+                <div className="space-y-1 pt-1">
+                  <div className="flex items-center space-x-1">
+                    <input
+                      ref={includeInputRef}
+                      type="text"
+                      value={includeInput}
+                      onChange={handleIncludeInputChange}
+                      onKeyDown={handleIncludeKeyDown}
+                      onBlur={handleIncludeBlur}
+                      placeholder="关键词，回车/逗号添加"
+                      className="flex-1 min-w-0 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-2xs text-slate-800 dark:text-slate-200 outline-none focus:border-sky-500 font-mono"
+                    />
+                    <button
+                      type="button"
+                      disabled={!includeInput.trim()}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => handleAddIncludeTokens(includeInput)}
+                      className="px-2 py-1 rounded bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white text-2xs font-medium cursor-pointer transition flex items-center space-x-0.5 shrink-0"
+                    >
+                      <Plus size={11} />
+                      <span>加</span>
+                    </button>
+                  </div>
+
+                  {filter && (
+                    <div className="pt-0.5 flex items-center space-x-1 text-2xs">
+                      <span className="text-slate-400 shrink-0 text-3xs">正则:</span>
+                      <code
+                        className="font-mono text-slate-600 dark:text-slate-400 truncate bg-slate-100 dark:bg-slate-800 px-1 py-0.2 rounded text-3xs max-w-full"
+                        title={filter}
+                      >
+                        {filter}
+                      </code>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* B. 排除关键词标签编辑器 */}
+              <div className="space-y-1.5 p-2 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col justify-between">
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-2xs font-semibold text-rose-700 dark:text-rose-400 flex items-center space-x-1">
+                      <ShieldAlert size={11} />
+                      <span>排除词 (命中即剔除):</span>
+                    </span>
+                    {excludeTokens.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onChange({ exclude: '' })}
+                        className="text-2xs text-rose-500 hover:underline cursor-pointer"
+                      >
+                        清空
+                      </button>
+                    )}
+                  </div>
+
+                  {/* 排除标签列表 */}
+                  <div
+                    onClick={() => excludeInputRef.current?.focus()}
+                    className="flex flex-wrap items-center gap-1 min-h-[28px] max-h-[64px] overflow-y-auto p-1 rounded bg-slate-50/50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 cursor-text"
+                  >
+                    {excludeTokens.map((token) => (
+                      <span
+                        key={token}
+                        onDoubleClick={(e) => {
+                          e.stopPropagation();
+                          handleEditExcludeToken(token);
+                        }}
+                        title="双击编辑，点 × 删除"
+                        className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-xs bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 hover:border-rose-300 dark:hover:border-rose-700 select-none cursor-pointer"
+                      >
+                        <span className="font-mono text-2xs">{token}</span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemoveExcludeToken(token);
+                          }}
+                          className="hover:text-rose-800 dark:hover:text-rose-200 cursor-pointer p-0.5 rounded"
+                          title={`移除排除标签 "${token}"`}
+                        >
+                          <X size={9} />
+                        </button>
+                      </span>
+                    ))}
+
+                    {excludeTokens.length === 0 && (
+                      <span className="text-2xs text-slate-400 italic px-1 select-none">
+                        未添加排除词
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* 添加排除标签输入栏 */}
+                <div className="space-y-1 pt-1">
+                  <div className="flex items-center space-x-1">
+                    <input
+                      ref={excludeInputRef}
+                      type="text"
+                      value={excludeInput}
+                      onChange={handleExcludeInputChange}
+                      onKeyDown={handleExcludeKeyDown}
+                      onBlur={handleExcludeBlur}
+                      placeholder="排除词，回车/逗号添加"
+                      className="flex-1 min-w-0 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-2xs text-slate-800 dark:text-slate-200 outline-none focus:border-rose-500 font-mono"
+                    />
+                    <button
+                      type="button"
+                      disabled={!excludeInput.trim()}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => handleAddExcludeTokens(excludeInput)}
+                      className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-2xs font-medium cursor-pointer transition flex items-center space-x-0.5 shrink-0"
+                    >
+                      <Plus size={11} />
+                      <span>加</span>
+                    </button>
+                  </div>
+
+                  {exclude && (
+                    <div className="pt-0.5 flex items-center space-x-1 text-2xs">
+                      <span className="text-slate-400 shrink-0 text-3xs">正则:</span>
+                      <code
+                        className="font-mono text-rose-600 dark:text-rose-400 truncate bg-slate-100 dark:bg-slate-800 px-1 py-0.2 rounded text-3xs max-w-full"
+                        title={exclude}
+                      >
+                        {exclude}
+                      </code>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* scopeMode === 'all': 全量模式下仅展示排除词 */
+            <div className="space-y-1.5 p-2 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <div className="flex items-center justify-between">
+                <span className="text-2xs font-semibold text-rose-700 dark:text-rose-400 flex items-center space-x-1">
+                  <ShieldAlert size={11} />
+                  <span>全部节点模式 · 排除词 (命中即剔除):</span>
+                </span>
+                {excludeTokens.length > 0 && (
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleRemoveIncludeToken(token);
-                    }}
-                    className="hover:text-rose-500 cursor-pointer p-0.5 rounded"
-                    title={`移除标签 "${token}"`}
+                    onClick={() => onChange({ exclude: '' })}
+                    className="text-2xs text-rose-500 hover:underline cursor-pointer"
                   >
-                    <X size={10} />
+                    清空
                   </button>
-                </span>
-              ))}
-
-              {includeTokens.length === 0 && (
-                <span className="text-2xs text-slate-400 italic px-1 select-none">
-                  未添加关键词
-                </span>
-              )}
-            </div>
-
-            {/* 添加标签输入栏 */}
-            <div className="space-y-1.5 pt-1">
-              <div className="flex items-center space-x-1.5">
-                <input
-                  ref={includeInputRef}
-                  type="text"
-                  value={includeInput}
-                  onChange={handleIncludeInputChange}
-                  onKeyDown={handleIncludeKeyDown}
-                  onBlur={handleIncludeBlur}
-                  placeholder="输入关键词，逗号或回车分隔"
-                  className="flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-sky-500 font-mono"
-                />
-                <button
-                  type="button"
-                  disabled={!includeInput.trim()}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleAddIncludeTokens(includeInput)}
-                  className="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white text-xs font-medium cursor-pointer transition flex items-center space-x-1 shrink-0"
-                >
-                  <Plus size={12} />
-                  <span>添加</span>
-                </button>
+                )}
               </div>
 
-              {/* 快捷键提示条 */}
-              <div className="flex flex-wrap items-center text-2xs text-slate-500 dark:text-slate-400 px-0.5">
-                逗号 / 回车添加 · 退格删末项 · 双击标签改
-              </div>
-            </div>
-
-            {/* 生成的底层正则实时预览 */}
-            {filter && (
-              <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center space-x-1.5 text-2xs">
-                <span className="text-slate-400 shrink-0">生成正则:</span>
-                <code
-                  className="font-mono text-slate-600 dark:text-slate-400 truncate bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded max-w-full"
-                  title={filter}
-                >
-                  {filter}
-                </code>
-              </div>
-            )}
-          </div>
-          )}
-
-          {/* B. 排除关键词标签编辑器 */}
-          <div className="space-y-1.5 p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <div className="flex flex-wrap items-center justify-between gap-1">
-              <span className="text-2xs font-semibold text-rose-700 dark:text-rose-400 flex items-center space-x-1">
-                <ShieldAlert size={12} />
-                <span>排除词（命中即剔除，优先于包含）:</span>
-              </span>
-              {excludeTokens.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => onChange({ exclude: '' })}
-                  className="text-2xs text-rose-500 hover:underline cursor-pointer"
-                >
-                  清空
-                </button>
-              )}
-            </div>
-
-            {/* 排除标签列表 */}
-            <div
-              onClick={() => excludeInputRef.current?.focus()}
-              className="flex flex-wrap items-center gap-1.5 min-h-[30px] p-1 rounded bg-slate-50/50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 cursor-text"
-            >
-              {excludeTokens.map((token) => (
-                <span
-                  key={token}
-                  onDoubleClick={(e) => {
-                    e.stopPropagation();
-                    handleEditExcludeToken(token);
-                  }}
-                  title="双击编辑，点 × 删除"
-                  className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 hover:border-rose-300 dark:hover:border-rose-700 transition-colors select-none cursor-pointer"
-                >
-                  <span className="font-mono text-2xs">{token}</span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
+              <div
+                onClick={() => excludeInputRef.current?.focus()}
+                className="flex flex-wrap items-center gap-1 min-h-[28px] max-h-[64px] overflow-y-auto p-1 rounded bg-slate-50/50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 cursor-text"
+              >
+                {excludeTokens.map((token) => (
+                  <span
+                    key={token}
+                    onDoubleClick={(e) => {
                       e.stopPropagation();
-                      handleRemoveExcludeToken(token);
+                      handleEditExcludeToken(token);
                     }}
-                    className="hover:text-rose-800 dark:hover:text-rose-200 cursor-pointer p-0.5 rounded"
-                    title={`移除排除标签 "${token}"`}
+                    title="双击编辑，点 × 删除"
+                    className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-xs bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 hover:border-rose-300 dark:hover:border-rose-700 select-none cursor-pointer"
                   >
-                    <X size={10} />
-                  </button>
-                </span>
-              ))}
+                    <span className="font-mono text-2xs">{token}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRemoveExcludeToken(token);
+                      }}
+                      className="hover:text-rose-800 dark:hover:text-rose-200 cursor-pointer p-0.5 rounded"
+                      title={`移除排除标签 "${token}"`}
+                    >
+                      <X size={9} />
+                    </button>
+                  </span>
+                ))}
 
-              {excludeTokens.length === 0 && (
-                <span className="text-2xs text-slate-400 italic px-1 select-none">
-                  未添加排除词
-                </span>
-              )}
-            </div>
+                {excludeTokens.length === 0 && (
+                  <span className="text-2xs text-slate-400 italic px-1 select-none">
+                    未配置排除词，全部节点均入组
+                  </span>
+                )}
+              </div>
 
-            {/* 添加排除标签输入栏 */}
-            <div className="space-y-1.5 pt-1">
-              <div className="flex items-center space-x-1.5">
+              <div className="flex items-center space-x-1 pt-0.5">
                 <input
                   ref={excludeInputRef}
                   type="text"
@@ -655,48 +756,30 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                   onChange={handleExcludeInputChange}
                   onKeyDown={handleExcludeKeyDown}
                   onBlur={handleExcludeBlur}
-                  placeholder="输入排除词，逗号或回车分隔"
-                  className="flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-rose-500 font-mono"
+                  placeholder="输入排除词，如到期、官网、测试，逗号或回车添加"
+                  className="flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-2xs text-slate-800 dark:text-slate-200 outline-none focus:border-rose-500 font-mono"
                 />
                 <button
                   type="button"
                   disabled={!excludeInput.trim()}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handleAddExcludeTokens(excludeInput)}
-                  className="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-medium cursor-pointer transition flex items-center space-x-1 shrink-0"
+                  className="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-2xs font-medium cursor-pointer transition flex items-center space-x-0.5 shrink-0"
                 >
-                  <Plus size={12} />
-                  <span>排除</span>
+                  <Plus size={11} />
+                  <span>添加排除</span>
                 </button>
               </div>
-
-              {/* 快捷键提示条 */}
-              <div className="flex flex-wrap items-center text-2xs text-slate-500 dark:text-slate-400 px-0.5">
-                逗号 / 回车添加 · 退格删末项 · 双击标签改
-              </div>
             </div>
-
-            {/* 生成的排除正则实时预览 */}
-            {exclude && (
-              <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center space-x-1.5 text-2xs">
-                <span className="text-slate-400 shrink-0">排除正则:</span>
-                <code
-                  className="font-mono text-rose-600 dark:text-rose-400 truncate bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded max-w-full"
-                  title={exclude}
-                >
-                  {exclude}
-                </code>
-              </div>
-            )}
-          </div>
+          )}
         </div>
       )}
 
       {/* 第三部分：高级原生正则模式 */}
       {mode === 'raw' && scopeMode !== 'self' && (
-        <div className="space-y-2.5 pt-1">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {/* Filter 输入框与防呆校验 */}
+        <div className="space-y-2 pt-0.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {/* Filter 输入框 */}
             <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <label className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
@@ -710,12 +793,12 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                   >
                     {filterValidation.valid ? (
                       <>
-                        <CheckCircle2 size={11} />
+                        <CheckCircle2 size={10} />
                         <span>语法正确</span>
                       </>
                     ) : (
                       <>
-                        <AlertCircle size={11} />
+                        <AlertCircle size={10} />
                         <span>语法异常</span>
                       </>
                     )}
@@ -726,21 +809,21 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                 value={filter || ''}
                 onChange={(e) => onChange({ filter: e.target.value, only_self_built: false })}
                 placeholder="留空匹配全部，如 (?i)HK|香港|IPLC"
-                className={`w-full bg-white dark:bg-slate-900 border rounded-sm px-2.5 py-1.5 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none transition ${
+                className={`w-full bg-white dark:bg-slate-900 border rounded px-2 py-1 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none transition ${
                   filterValidation.valid
                     ? 'border-slate-200 dark:border-slate-800 focus:border-sky-500'
                     : 'border-rose-400 dark:border-rose-600'
                 }`}
               />
               {!filterValidation.valid && (
-                <div className="text-2xs text-rose-600 dark:text-rose-400 flex items-start space-x-1 p-1.5 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                  <AlertCircle size={12} className="shrink-0 mt-0.5 text-rose-500" />
+                <div className="text-2xs text-rose-600 dark:text-rose-400 flex items-start space-x-1 p-1 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                  <AlertCircle size={11} className="shrink-0 mt-0.5 text-rose-500" />
                   <span>正则语法错误: {filterValidation.error}</span>
                 </div>
               )}
             </div>
 
-            {/* Exclude 输入框与防呆校验 */}
+            {/* Exclude 输入框 */}
             <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <label className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
@@ -754,12 +837,12 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                   >
                     {excludeValidation.valid ? (
                       <>
-                        <CheckCircle2 size={11} />
+                        <CheckCircle2 size={10} />
                         <span>语法正确</span>
                       </>
                     ) : (
                       <>
-                        <AlertCircle size={11} />
+                        <AlertCircle size={10} />
                         <span>语法异常</span>
                       </>
                     )}
@@ -769,178 +852,153 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
               <input
                 value={exclude || ''}
                 onChange={(e) => onChange({ exclude: e.target.value })}
-                placeholder="匹配正则的节点将被剔除，如 (?i)到期|官网"
-                className={`w-full bg-white dark:bg-slate-900 border rounded-sm px-2.5 py-1.5 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none transition ${
+                placeholder="匹配将被剔除，如 (?i)到期|官网"
+                className={`w-full bg-white dark:bg-slate-900 border rounded px-2 py-1 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none transition ${
                   excludeValidation.valid
                     ? 'border-slate-200 dark:border-slate-800 focus:border-rose-500'
                     : 'border-rose-400 dark:border-rose-600'
                 }`}
               />
               {!excludeValidation.valid && (
-                <div className="text-2xs text-rose-600 dark:text-rose-400 flex items-start space-x-1 p-1.5 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                  <AlertCircle size={12} className="shrink-0 mt-0.5 text-rose-500" />
+                <div className="text-2xs text-rose-600 dark:text-rose-400 flex items-start space-x-1 p-1 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                  <AlertCircle size={11} className="shrink-0 mt-0.5 text-rose-500" />
                   <span>正则语法错误: {excludeValidation.error}</span>
                 </div>
               )}
             </div>
           </div>
-
-          {/* 正则速查便签 */}
-          <div className="flex flex-wrap items-center gap-2 text-2xs text-slate-500 dark:text-slate-400 px-1">
-            <span className="font-semibold text-slate-600 dark:text-slate-300">语法:</span>
-            <span><code className="font-mono bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">(?i)</code> 忽略大小写</span>
-            <span><code className="font-mono bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">A|B</code> 或逻辑</span>
-            <span><code className="font-mono bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">.*</code> 匹配任意内容</span>
-          </div>
         </div>
       )}
 
-      {/* 第四部分：过滤送中节点联动 */}
-      <div className="flex items-center justify-between p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 transition">
-        <label className="flex items-start space-x-2.5 cursor-pointer select-none flex-1">
-          <input
-            type="checkbox"
-            checked={Boolean(excludeSongzhong)}
-            onChange={(e) => onChange({ exclude_songzhong: e.target.checked })}
-            className="rounded-sm border-slate-300 dark:border-slate-700 text-sky-600 focus:ring-sky-500 cursor-pointer h-4 w-4 mt-0.5"
-          />
-          <div className="space-y-0.5 flex-1">
-            <div className="flex items-center space-x-2">
-              <span className="font-semibold text-xs text-slate-800 dark:text-slate-200">
-                过滤送中节点
-              </span>
-              {excludeSongzhong && (
-                <span className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 shrink-0">
-                  已开启
-                </span>
-              )}
-            </div>
-            <p className="text-2xs text-slate-500 dark:text-slate-400">
-              剔除被判定为送中的节点，避免风控
-            </p>
-          </div>
-        </label>
-      </div>
-
-      {/* 第五部分：防呆实时匹配验证沙盒 (Live Test & Sandbox Preview) */}
-      <div className="space-y-2.5 pt-1">
-        {/* 自建节点实时匹配状态反馈 */}
-        <div className="p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <div className="flex items-center space-x-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
-              <FlaskConical size={13} className="text-sky-600 dark:text-sky-400" />
-              <span>自建节点预览</span>
-              <span className="text-slate-500 dark:text-slate-400 text-2xs font-normal">
-                {selfBuiltNodes.length} 个：包含 {selfNodeStats.included.length} · 排除 {selfNodeStats.excluded.length} · 未命中 {selfNodeStats.ignored.length}
-              </span>
-            </div>
-
-            {selfNodeStats.list.length > 4 && (
-              <button
-                type="button"
-                onClick={() => setShowAllNodes(!showAllNodes)}
-                className="text-2xs text-sky-600 dark:text-sky-400 hover:underline cursor-pointer font-medium"
-              >
-                {showAllNodes ? '收起' : `全部 ${selfNodeStats.list.length}`}
-              </button>
-            )}
-          </div>
-
-          {selfNodeStats.list.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(showAllNodes ? selfNodeStats.list : selfNodeStats.list.slice(0, 4)).map((sn) => {
-                const isInc = sn.evalResult.matched;
-                const isExc = sn.evalResult.status === 'excluded';
-                return (
-                  <span
-                    key={sn.id}
-                    className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-xs text-2xs border transition ${
-                      isInc
-                        ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700 font-medium'
-                        : isExc
-                        ? 'bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
-                    }`}
-                    title={`${sn.name} | ${sn.evalResult.reason}`}
-                  >
-                    <span>{sn.flag}</span>
-                    <span className="max-w-[140px] truncate">{sn.name}</span>
-                    {isInc && (
-                      <CheckCircle2 size={11} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    )}
-                    {isExc && (
-                      <XCircle size={11} className="text-rose-500 shrink-0" />
-                    )}
-                  </span>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="text-2xs text-slate-400 italic">
-              暂无自建节点
-            </div>
-          )}
-        </div>
-
-        {/* 节点匹配测试 */}
-        <div className="p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
-              节点匹配测试
+      {/* 第四部分：实时匹配沙盒与自建节点预览 (可折叠收缩，大幅精简首屏占高) */}
+      <div className="pt-0.5">
+        <button
+          type="button"
+          onClick={() => setShowSandbox(!showSandbox)}
+          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-850 transition cursor-pointer select-none"
+        >
+          <div className="flex items-center space-x-1.5 text-2xs min-w-0">
+            <FlaskConical size={12} className="text-sky-600 dark:text-sky-400 shrink-0" />
+            <span className="font-semibold text-slate-800 dark:text-slate-200 shrink-0">实时匹配沙盒</span>
+            <span className="text-slate-500 dark:text-slate-400 truncate text-3xs sm:text-2xs">
+              (自建 {selfBuiltNodes.length} 个：包含 {selfNodeStats.included.length} · 排除 {selfNodeStats.excluded.length} · 未命中 {selfNodeStats.ignored.length})
             </span>
           </div>
-
-          <div className="flex items-center space-x-2">
-            <input
-              type="text"
-              value={testNodeName}
-              onChange={(e) => setTestNodeName(e.target.value)}
-              placeholder="输入节点名称"
-              className="flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 font-mono outline-none focus:border-sky-500"
-            />
-            {testNodeName && (
-              <button
-                type="button"
-                onClick={() => setTestNodeName('')}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer"
-                title="清空测试输入"
-              >
-                <X size={13} />
-              </button>
-            )}
+          <div className="flex items-center space-x-1 text-2xs text-slate-400 shrink-0">
+            <span>{isSandboxOpen ? '收起' : '测试'}</span>
+            <ChevronDown size={12} className={`transition-transform duration-150 ${isSandboxOpen ? 'rotate-180' : ''}`} />
           </div>
+        </button>
 
-          {/* 实时测试匹配结果展示 */}
-          {testResult && (
-            <div
-              className={`p-2 rounded text-xs flex items-center justify-between border transition bg-white dark:bg-slate-900 ${
-                testResult.matched
-                  ? 'border-emerald-300 dark:border-emerald-800 text-slate-900 dark:text-slate-100'
-                  : testResult.status === 'excluded'
-                  ? 'border-rose-300 dark:border-rose-800 text-slate-900 dark:text-slate-100'
-                  : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              <div className="flex items-center space-x-1.5 min-w-0 flex-1">
-                {testResult.matched ? (
-                  <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                ) : testResult.status === 'excluded' ? (
-                  <XCircle size={14} className="text-rose-600 dark:text-rose-400 shrink-0" />
-                ) : (
-                  <AlertCircle size={14} className="text-slate-400 shrink-0" />
-                )}
-                <span className="font-semibold shrink-0">
-                  {testResult.matched
-                    ? '包含'
-                    : testResult.status === 'excluded'
-                    ? '排除'
-                    : '未命中'}
+        {isSandboxOpen && (
+          <div className="mt-2 space-y-2 animate-in fade-in duration-150">
+            {/* 自建节点实时匹配状态反馈 */}
+            <div className="p-2 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <span className="text-2xs font-semibold text-slate-700 dark:text-slate-300">
+                  自建节点预览 ({selfBuiltNodes.length} 个)
                 </span>
-                <span className="text-2xs truncate opacity-85">({testResult.reason})</span>
+                {selfNodeStats.list.length > 4 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllNodes(!showAllNodes)}
+                    className="text-2xs text-sky-600 dark:text-sky-400 hover:underline cursor-pointer font-medium"
+                  >
+                    {showAllNodes ? '收起' : `全部 ${selfNodeStats.list.length}`}
+                  </button>
+                )}
               </div>
+
+              {selfNodeStats.list.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1">
+                  {(showAllNodes ? selfNodeStats.list : selfNodeStats.list.slice(0, 4)).map((sn) => {
+                    const isInc = sn.evalResult.matched;
+                    const isExc = sn.evalResult.status === 'excluded';
+                    return (
+                      <span
+                        key={sn.id}
+                        className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-2xs border transition ${
+                          isInc
+                            ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700 font-medium'
+                            : isExc
+                            ? 'bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                        }`}
+                        title={`${sn.name} | ${sn.evalResult.reason}`}
+                      >
+                        <span>{sn.flag}</span>
+                        <span className="max-w-[120px] truncate">{sn.name}</span>
+                        {isInc && (
+                          <CheckCircle2 size={10} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        )}
+                        {isExc && (
+                          <XCircle size={10} className="text-rose-500 shrink-0" />
+                        )}
+                      </span>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="text-2xs text-slate-400 italic">
+                  暂无自建节点
+                </div>
+              )}
             </div>
-          )}
-        </div>
+
+            {/* 节点匹配测试 */}
+            <div className="p-2 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5">
+              <div className="flex items-center space-x-1.5">
+                <input
+                  type="text"
+                  value={testNodeName}
+                  onChange={(e) => setTestNodeName(e.target.value)}
+                  placeholder="输入测试节点名（实时验证包含/排除结果）"
+                  className="flex-1 min-w-0 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-2xs text-slate-800 dark:text-slate-200 font-mono outline-none focus:border-sky-500"
+                />
+                {testNodeName && (
+                  <button
+                    type="button"
+                    onClick={() => setTestNodeName('')}
+                    className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 cursor-pointer"
+                    title="清空测试输入"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+
+              {testResult && (
+                <div
+                  className={`p-1.5 rounded text-2xs flex items-center justify-between border transition bg-white dark:bg-slate-900 ${
+                    testResult.matched
+                      ? 'border-emerald-300 dark:border-emerald-800 text-slate-900 dark:text-slate-100'
+                      : testResult.status === 'excluded'
+                      ? 'border-rose-300 dark:border-rose-800 text-slate-900 dark:text-slate-100'
+                      : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  <div className="flex items-center space-x-1 min-w-0 flex-1">
+                    {testResult.matched ? (
+                      <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    ) : testResult.status === 'excluded' ? (
+                      <XCircle size={12} className="text-rose-600 dark:text-rose-400 shrink-0" />
+                    ) : (
+                      <AlertCircle size={12} className="text-slate-400 shrink-0" />
+                    )}
+                    <span className="font-semibold shrink-0">
+                      {testResult.matched
+                        ? '包含'
+                        : testResult.status === 'excluded'
+                        ? '排除'
+                        : '未命中'}
+                    </span>
+                    <span className="truncate opacity-85">({testResult.reason})</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

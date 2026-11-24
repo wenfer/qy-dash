@@ -230,18 +230,18 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
               </div>
             )}
 
-            {/* 第一行：策略组名称与类型 */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
-              <div className="sm:col-span-7 space-y-1">
-                <label className="block text-xs font-semibold text-slate-800 dark:text-slate-300">
-                  名称 *
+            {/* 第一行：策略组名称、类型与前置代理（单行三列响应式网格） */}
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-start">
+              <div className="sm:col-span-5 space-y-1">
+                <label className="block text-2xs font-semibold text-slate-700 dark:text-slate-300">
+                  策略组名称 *
                 </label>
                 <input
                   id={`sub-profile-group-modal-name`}
                   value={draft.name}
                   onChange={(e) => patchDraft({ name: e.target.value })}
-                  placeholder="如：OpenAI、海外流媒体、链式代理"
-                  className={`w-full bg-white dark:bg-slate-900 border rounded-md px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition font-medium ${
+                  placeholder="如：OpenAI、海外流媒体"
+                  className={`w-full bg-white dark:bg-slate-900 border rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition font-medium ${
                     currentNameError
                       ? 'border-rose-400 dark:border-rose-600 focus:border-rose-500'
                       : 'border-slate-200 dark:border-slate-700'
@@ -255,8 +255,8 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                 )}
               </div>
 
-              <div className="sm:col-span-5 space-y-1">
-                <label className="block text-xs font-semibold text-slate-800 dark:text-slate-300">
+              <div className="sm:col-span-3 space-y-1">
+                <label className="block text-2xs font-semibold text-slate-700 dark:text-slate-300">
                   类型
                 </label>
                 <select
@@ -264,7 +264,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                   onChange={(e) =>
                     patchDraft({ type: e.target.value as SubProxyGroupType })
                   }
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition cursor-pointer font-medium"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition cursor-pointer font-medium"
                 >
                   {GROUP_TYPE_OPTIONS.map((opt) => (
                     <option
@@ -277,105 +277,94 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                   ))}
                   {draft.type === 'relay' && (
                     <option value="relay" disabled className="text-amber-600 font-medium">
-                      relay (新版内核已废弃)
+                      relay (内核已废弃)
                     </option>
                   )}
                 </select>
-                <p className="text-2xs text-slate-500 dark:text-slate-400">
-                  {draft.type === 'url-test'
-                    ? '定时测速，自动选延迟最低的节点'
-                    : draft.type === 'select'
-                    ? '手动点选切换节点'
-                    : draft.type === 'fallback'
-                    ? '按顺序用第一个，故障时依次切换'
-                    : draft.type === 'relay'
-                    ? '已废弃，请转为 select'
-                    : '多节点轮询分担流量'}
-                </p>
               </div>
-            </div>
 
-            {/* 链式跳板 / 前置代理 (dialer-proxy) */}
-            <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                  <LinkIcon size={13} className="text-sky-500" />
-                  <span>前置代理</span>
-                </label>
-                {draft.dialer_proxy && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      patchDraft({ dialer_proxy: '' });
-                      setIsCustomDialerProxy(false);
+              {/* 前置代理 (dialer-proxy) 内联化，告别独立占满一整行的大容器 */}
+              <div className="sm:col-span-4 space-y-1">
+                <div className="flex items-center justify-between">
+                  <label className="text-2xs font-semibold text-slate-700 dark:text-slate-300 flex items-center space-x-1">
+                    <LinkIcon size={11} className="text-sky-500" />
+                    <span>前置代理</span>
+                  </label>
+                  {draft.dialer_proxy && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        patchDraft({ dialer_proxy: '' });
+                        setIsCustomDialerProxy(false);
+                      }}
+                      className="text-2xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                    >
+                      清空
+                    </button>
+                  )}
+                </div>
+
+                {isCustomDialerProxy ? (
+                  <div className="flex items-center space-x-1.5">
+                    <input
+                      type="text"
+                      value={draft.dialer_proxy || ''}
+                      onChange={(e) => patchDraft({ dialer_proxy: e.target.value.trim() })}
+                      placeholder="前置节点或组名"
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-white font-mono outline-none focus:border-sky-500"
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setIsCustomDialerProxy(false)}
+                      className="shrink-0 px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-2xs text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                    >
+                      选择
+                    </button>
+                  </div>
+                ) : (
+                  <select
+                    value={draft.dialer_proxy || ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === '__CUSTOM__') {
+                        setIsCustomDialerProxy(true);
+                      } else {
+                        patchDraft({ dialer_proxy: val });
+                      }
                     }}
-                    className="text-2xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition cursor-pointer"
                   >
-                    清空
-                  </button>
+                    <option value="">直连（无前置）</option>
+                    {candidateGroups.length > 0 && (
+                      <optgroup label="策略组">
+                        {candidateGroups.map((g) => (
+                          <option key={g.name} value={g.name}>
+                            组：{g.name}（{g.type}）
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {selfBuiltNodes.length > 0 && (
+                      <optgroup label="自建节点">
+                        {selfBuiltNodes.map((node) => (
+                          <option key={node.id} value={node.name}>
+                            {node.flag ? `${node.flag} ` : ''}自建：{node.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {Boolean(draft.dialer_proxy && !isKnownDialerProxy) && (
+                      <optgroup label="当前值">
+                        <option value={draft.dialer_proxy}>
+                          当前：{draft.dialer_proxy}
+                        </option>
+                      </optgroup>
+                    )}
+                    <option value="__CUSTOM__">自定义输入…</option>
+                  </select>
                 )}
               </div>
-
-              {isCustomDialerProxy ? (
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="text"
-                    value={draft.dialer_proxy || ''}
-                    onChange={(e) => patchDraft({ dialer_proxy: e.target.value.trim() })}
-                    placeholder="输入前置节点或组名"
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-900 dark:text-white font-mono outline-none focus:border-sky-500 transition"
-                    autoFocus
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setIsCustomDialerProxy(false)}
-                    className="shrink-0 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-2xs text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
-                  >
-                    返回选择
-                  </button>
-                </div>
-              ) : (
-                <select
-                  value={draft.dialer_proxy || ''}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val === '__CUSTOM__') {
-                      setIsCustomDialerProxy(true);
-                    } else {
-                      patchDraft({ dialer_proxy: val });
-                    }
-                  }}
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition cursor-pointer"
-                >
-                  <option value="">直连（不用前置）</option>
-                  {candidateGroups.length > 0 && (
-                    <optgroup label="策略组">
-                      {candidateGroups.map((g) => (
-                        <option key={g.name} value={g.name}>
-                          组：{g.name}（{g.type}）
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  {selfBuiltNodes.length > 0 && (
-                    <optgroup label="自建节点">
-                      {selfBuiltNodes.map((node) => (
-                        <option key={node.id} value={node.name}>
-                          {node.flag ? `${node.flag} ` : ''}自建：{node.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  {Boolean(draft.dialer_proxy && !isKnownDialerProxy) && (
-                    <optgroup label="当前值">
-                      <option value={draft.dialer_proxy}>
-                        当前：{draft.dialer_proxy}
-                      </option>
-                    </optgroup>
-                  )}
-                  <option value="__CUSTOM__">自定义输入…</option>
-                </select>
-              )}
             </div>
 
             {/* 第二部分：节点筛选与包含范围（防呆规则编辑器） */}
@@ -392,10 +381,10 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
 
             {/* 第四部分：测速组专用参数 */}
             {LATENCY_TYPES.includes(draft.type) && (
-              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5">
+              <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                    <Gauge size={13} className="text-slate-500" />
+                  <label className="text-2xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
+                    <Gauge size={12} className="text-slate-500" />
                     <span>测速设置</span>
                   </label>
 
@@ -405,7 +394,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                       onClick={() => setIsUrlPickerOpen(true)}
                       className="text-2xs px-2 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 font-medium hover:bg-sky-100 transition cursor-pointer"
                     >
-                      浏览测速地址…
+                      探针库
                     </button>
                     {/* 测速 URL 预设下拉选择框 */}
                     <select
@@ -415,7 +404,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                           patchDraft({ url: e.target.value });
                         }
                       }}
-                      className="text-xs px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium outline-none cursor-pointer max-w-xs"
+                      className="text-2xs px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium outline-none cursor-pointer max-w-[180px]"
                     >
                       <option value="custom">选择预设地址…</option>
                       <optgroup label="AI 服务">
@@ -432,13 +421,6 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                           </option>
                         ))}
                       </optgroup>
-                      <optgroup label="社交通信">
-                        {TEST_URL_PRESETS.filter((p) => p.category === 'im').map((p) => (
-                          <option key={p.id} value={p.url}>
-                            {p.label}
-                          </option>
-                        ))}
-                      </optgroup>
                       <optgroup label="通用基准">
                         {TEST_URL_PRESETS.filter((p) => p.category === 'common' || p.category === 'dev').map((p) => (
                           <option key={p.id} value={p.url}>
@@ -450,16 +432,13 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                  <div className="sm:col-span-7 space-y-1">
-                    <label className="block text-2xs font-semibold text-slate-700 dark:text-slate-300">
-                      测速地址
-                    </label>
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                  <div className="sm:col-span-7 space-y-0.5">
                     <input
                       value={draft.url || ''}
                       onChange={(e) => patchDraft({ url: e.target.value })}
                       placeholder="http://www.gstatic.com/generate_204"
-                      className={`w-full bg-white dark:bg-slate-900 border rounded-md px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 ${
+                      className={`w-full bg-white dark:bg-slate-900 border rounded px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 ${
                         draft.url && !draft.url.startsWith('http://') && !draft.url.startsWith('https://')
                           ? 'border-rose-400 focus:border-rose-500'
                           : 'border-slate-200 dark:border-slate-800'
@@ -467,10 +446,8 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                     />
                   </div>
 
-                  <div className="sm:col-span-2 space-y-1">
-                    <label className="block text-2xs font-semibold text-slate-700 dark:text-slate-300">
-                      间隔 (秒)
-                    </label>
+                  <div className="sm:col-span-2 flex items-center space-x-1">
+                    <span className="text-2xs text-slate-500 shrink-0">间隔:</span>
                     <input
                       type="number"
                       min={10}
@@ -480,14 +457,13 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                           interval: Math.max(10, Number(e.target.value) || 10),
                         })
                       }
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-1.5 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
                     />
+                    <span className="text-2xs text-slate-400 shrink-0">s</span>
                   </div>
 
-                  <div className="sm:col-span-3 space-y-1">
-                    <label className="block text-2xs font-semibold text-slate-700 dark:text-slate-300">
-                      容差 (ms)
-                    </label>
+                  <div className="sm:col-span-3 flex items-center space-x-1">
+                    <span className="text-2xs text-slate-500 shrink-0">容差:</span>
                     <input
                       type="number"
                       min={0}
@@ -497,14 +473,15 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                           tolerance: Math.max(0, Number(e.target.value) || 0),
                         })
                       }
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-1.5 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
                     />
+                    <span className="text-2xs text-slate-400 shrink-0">ms</span>
                   </div>
                 </div>
 
                 {matchedTestPreset && (
-                  <div className="p-2 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 flex items-center space-x-1.5">
-                    <span className="font-medium text-slate-700 dark:text-slate-300">测试目标：</span>
+                  <div className="px-2 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-2xs text-slate-600 dark:text-slate-400 flex items-center space-x-1.5">
+                    <span className="font-medium text-slate-700 dark:text-slate-300">目标:</span>
                     <span>{matchedTestPreset.desc}</span>
                   </div>
                 )}
