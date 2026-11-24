@@ -973,4 +973,37 @@ func TestManagerGetAllNodesAndDetectAllNodes(t *testing.T) {
 	if count != 2 {
 		t.Fatalf("DetectAllNodes 返回节点数应为 2, got %d", count)
 	}
+
+	// 4. 禁用该订阅源后，GetAllNodes 应当移除该源的节点
+	src.Enabled = false
+	if err := f.sourceRepo.Update(src); err != nil {
+		t.Fatalf("Update source 禁用失败: %v", err)
+	}
+	disabledNodes, err := f.mgr.GetAllNodes(ctx)
+	if err != nil {
+		t.Fatalf("禁用源后 GetAllNodes 失败: %v", err)
+	}
+	if len(disabledNodes) != 0 {
+		t.Fatalf("禁用订阅源后，节点列表中应移除该源节点，期望 0 个节点, got %d", len(disabledNodes))
+	}
+	countDisabled, err := f.mgr.DetectAllNodes(ctx, true)
+	if err != nil {
+		t.Fatalf("禁用源后 DetectAllNodes 失败: %v", err)
+	}
+	if countDisabled != 0 {
+		t.Fatalf("禁用源后 DetectAllNodes 期望 0 个节点, got %d", countDisabled)
+	}
+
+	// 5. 重新启用该源后，节点应重新恢复
+	src.Enabled = true
+	if err := f.sourceRepo.Update(src); err != nil {
+		t.Fatalf("重新启用 source 失败: %v", err)
+	}
+	reEnabledNodes, err := f.mgr.GetAllNodes(ctx)
+	if err != nil {
+		t.Fatalf("重新启用后 GetAllNodes 失败: %v", err)
+	}
+	if len(reEnabledNodes) != 2 {
+		t.Fatalf("重新启用后应恢复 2 个节点, got %d", len(reEnabledNodes))
+	}
 }

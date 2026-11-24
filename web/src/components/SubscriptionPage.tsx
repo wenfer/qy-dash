@@ -13,6 +13,7 @@ import {
   Share2,
 } from 'lucide-react';
 import {
+  getSubNodes,
   getSubOutputs,
   getSubProfiles,
   getSubRules,
@@ -110,16 +111,21 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
     setLoading(true);
     setError('');
     try {
-      const [s, r, o, p] = await Promise.all([
+      const [s, r, o, p, n] = await Promise.all([
         getSubSources(),
         getSubRules(),
         getSubOutputs(),
         getSubProfiles(),
+        getSubNodes().catch(() => null),
       ]);
       setSources(Array.isArray(s) ? s : []);
       setRules(Array.isArray(r) ? r : []);
       setOutputs(Array.isArray(o) ? o : []);
       setProfiles(Array.isArray(p) ? p : []);
+      if (n && typeof n.total === 'number') {
+        setNodeTotalCount(n.total);
+      }
+      setNodesRefreshTrigger((prev) => prev + 1);
     } catch (e) {
       setError(e instanceof Error ? e.message : '加载订阅配置失败');
     } finally {

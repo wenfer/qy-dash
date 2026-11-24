@@ -339,6 +339,16 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
   }, [nodes]);
 
+  // 当所选的 sourceFilter 对应订阅源被停用或无节点时，自愈回退为 'all'
+  useEffect(() => {
+    if (sourceFilter !== 'all' && !loading && nodes.length > 0) {
+      const exists = availableSources.some((s) => s.id === sourceFilter);
+      if (!exists) {
+        setSourceFilter('all');
+      }
+    }
+  }, [availableSources, sourceFilter, loading, nodes.length]);
+
   // 提取协议下拉选项
   const availableProtos = useMemo(() => {
     const set = new Set<string>();

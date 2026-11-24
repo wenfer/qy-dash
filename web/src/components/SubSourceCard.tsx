@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { AlertCircle, Check, Copy, Database, Edit3, ExternalLink, Eye, EyeOff, Globe, Loader2, RotateCw, Trash2 } from 'lucide-react';
-import { deleteSubSource, getSubSourceURL, refreshSubSource } from '../utils/api';
+import { AlertCircle, Check, Copy, Database, Edit3, ExternalLink, Eye, EyeOff, Globe, Loader2, Power, RotateCw, Trash2 } from 'lucide-react';
+import { deleteSubSource, getSubSourceURL, refreshSubSource, updateSubSource } from '../utils/api';
 import type { SubscriptionSource } from '../types';
 import { SubTrafficInfo } from './SubTrafficInfo';
 import { hasTrafficStats, parseSubUserInfo } from '../utils/subUserinfo';
@@ -13,8 +13,9 @@ interface SubSourceCardProps {
   onViewNodes?: (sourceId: string) => void;
 }
 
-/** 状态灯语义：绿=正常、琥珀=进行中、灰=从未拉取、红=失败 */
+/** 状态灯语义：绿=正常、琥珀=进行中、灰=从未拉取、红=失败、灰白=已停用 */
 function statusMeta(source: SubscriptionSource): { dot: string; text: string } {
+  if (!source.enabled) return { dot: 'bg-slate-400 dark:bg-slate-600', text: '已停用' };
   if (source.last_status === 'ok') return { dot: 'bg-emerald-400', text: '正常' };
   if (source.last_status === 'error') return { dot: 'bg-rose-400', text: '失败' };
   return { dot: 'bg-slate-500', text: '未拉取' };
@@ -49,6 +50,7 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
   onViewNodes,
 }) => {
   const [deleting, setDeleting] = useState(false);
+  const [toggling, setToggling] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
@@ -58,6 +60,19 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
   const status = statusMeta(source);
 
   const isBuiltin = source.source_type === 'builtin_xray';
+
+  const handleToggleEnabled = async () => {
+    setToggling(true);
+    setError('');
+    try {
+      await updateSubSource(source.id, { enabled: !source.enabled });
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '更新状态失败');
+    } finally {
+      setToggling(false);
+    }
+  };
 
   const fetchPlainUrl = async (): Promise<string> => {
     if (plainUrl) return plainUrl;
@@ -129,13 +144,6 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
     }
   };
 
-  const rawPrefix = (source.prefix || source.name).trim();
-  const effectivePrefix =
-    (rawPrefix.startsWith('[') && rawPrefix.endsWith(']')) ||
-    (rawPrefix.startsWith('【') && rawPrefix.endsWith('】'))
-      ? rawPrefix
-      : `[${rawPrefix}]`;
-
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 sm:p-4 space-y-3 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
       {/* 顶栏：状态灯 + 源名称 + 格式/状态标签 + 关键指标 (节点数/更新时间) + 快捷操作组 */}
@@ -151,12 +159,14 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
           <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 font-medium">
             {isBuiltin ? '内置' : source.format}
           </span>
-          <span
-            className="text-2xs px-1.5 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 shrink-0 font-medium font-mono"
-            title={`节点名称前缀: ${source.prefix ? source.prefix : `${effectivePrefix} (默认)`}`}
-          >
-            前缀: {effectivePrefix}
-          </span>
+          {source.prefix && (
+            <span
+              className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 font-medium font-mono"
+              title={`节点名称前缀: ${source.prefix}`}
+            >
+              前缀: {source.prefix}
+            </span>
+          )}
           {source.proxy_mode && source.proxy_mode !== 'direct' && (
             <span
               className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 font-medium"
@@ -231,6 +241,18 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
             className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <Eye size={13} />
+          </button>
+          <button
+            onClick={handleToggleEnabled}
+            disabled={toggling}
+            title={source.enabled ? '停用订阅源' : '启用订阅源'}
+            className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+          >
+            {toggling ? (
+              <Loader2 size={13} className="animate-spin" />
+            ) : (
+              <Power size={13} className={source.enabled ? 'text-emerald-500' : 'text-slate-400'} />
+            )}
           </button>
           <button
             onClick={onEdit.bind(null, source)}

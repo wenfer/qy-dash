@@ -1318,7 +1318,7 @@ func (m *Manager) finishServe(out *model.SubscriptionOutput, cache *model.SubCac
 	}
 }
 
-// userInfoForOutput 取输出所引用源中首个非空的 subscription-userinfo。
+// userInfoForOutput 取输出所引用源中首个启用且非空的 subscription-userinfo。
 func (m *Manager) userInfoForOutput(out *model.SubscriptionOutput) string {
 	all, err := m.sourceRepo.List()
 	if err != nil {
@@ -1329,7 +1329,7 @@ func (m *Manager) userInfoForOutput(out *model.SubscriptionOutput) string {
 		byID[s.ID] = s
 	}
 	for _, id := range out.SourceIDs {
-		if s, ok := byID[id]; ok && s.LastUserInfo != "" {
+		if s, ok := byID[id]; ok && s.Enabled && s.LastUserInfo != "" {
 			return s.LastUserInfo
 		}
 	}
@@ -1634,31 +1634,36 @@ func (m *Manager) IsNodeSongzhong(node model.ProxyNode) bool {
 	return false
 }
 
-// GetAllNodes 获取系统中所有已知节点（含自建节点和各订阅源已缓存节点），
-// 并结合内存/持久化检测状态注入存活、延迟与送中判定信息。此方法微秒/毫秒级返回，不发网络请求。
+// GetAllNodes 获取系统中所有已知节点（含自建节点和各启用订阅源已缓存节点），
+// 并结合内存/持久化检测状态注入存活、延迟与送中判定信息。已停用的订阅源节点会被排除。
+// 此方法微秒/毫秒级返回，不发网络请求。
 func (m *Manager) GetAllNodes(ctx context.Context) ([]model.ProxyNode, error) {
 	var allNodes []model.ProxyNode
 
 	// 1. 自建节点
 	if m.sourceRepo != nil {
-		builtinNodes, err := m.sourceRepo.GetSourceNodes("builtin_xray")
-		if (err != nil || len(builtinNodes) == 0) && m.nodeRepo != nil {
-			if b, bErr := m.loadBuiltinNodes(); bErr == nil && len(b) > 0 {
-				builtinNodes = b
+		builtinSrc, _ := m.sourceRepo.GetByID("builtin_xray")
+		builtinEnabled := builtinSrc == nil || builtinSrc.Enabled
+		if builtinEnabled {
+			builtinNodes, err := m.sourceRepo.GetSourceNodes("builtin_xray")
+			if (err != nil || len(builtinNodes) == 0) && m.nodeRepo != nil {
+				if b, bErr := m.loadBuiltinNodes(); bErr == nil && len(b) > 0 {
+					builtinNodes = b
+				}
 			}
-		}
-		if len(builtinNodes) > 0 {
-			builtinPrefix := "[自建节点]"
-			if s, sErr := m.sourceRepo.GetByID("builtin_xray"); sErr == nil && s != nil {
-				builtinPrefix = s.EffectivePrefix()
+			if len(builtinNodes) > 0 {
+				builtinPrefix := "[自建节点]"
+				if builtinSrc != nil {
+					builtinPrefix = builtinSrc.EffectivePrefix()
+				}
+				allNodes = append(allNodes, annotate(builtinNodes, "builtin_xray", "自建节点", -1, builtinPrefix)...)
 			}
-			allNodes = append(allNodes, annotate(builtinNodes, "builtin_xray", "自建节点", -1, builtinPrefix)...)
 		}
 	}
 
-	// 2. 远端订阅源节点
+	// 2. 远端订阅源节点（仅读取启用中的订阅源，停用源的节点在节点列表中移除）
 	if m.sourceRepo != nil {
-		sources, err := m.sourceRepo.List()
+		sources, err := m.sourceRepo.ListEnabled()
 		if err == nil {
 			for _, s := range sources {
 				if s.SourceType == model.SubSourceBuiltinXray {
