@@ -1,7 +1,7 @@
 {
   "name": "qy-dash",
   "private": true,
-  "version": "20264807",
+  "version": "20264808",
   "type": "module",
   "scripts": {
     "dev": "vite",
