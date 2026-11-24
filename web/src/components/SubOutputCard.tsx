@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { deleteSubOutput, resetSubOutputTraffic, rotateSubOutputToken, updateSubOutput } from '../utils/api';
 import { formatBytes } from '../utils/format';
+import { copyToClipboard } from '../utils/clipboard';
 import type { SubProfile, SubscriptionOutput, SubscriptionSource } from '../types';
 
 interface SubOutputCardProps {
@@ -76,11 +77,13 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
     return null;
   }, [sources, output.source_ids]);
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     if (!url) return;
-    navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    const ok = await copyToClipboard(url);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
   };
 
   const handleRotate = async () => {

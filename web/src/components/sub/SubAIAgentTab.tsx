@@ -37,6 +37,7 @@ import {
   approveMCPConfirmation,
   rejectMCPConfirmation,
 } from '../../utils/api';
+import { copyToClipboard } from '../../utils/clipboard';
 import type {
   AIAgentConfig,
   AgentChatResponse,
@@ -256,10 +257,12 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
     }
   };
 
-  const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedUrl(true);
-    setTimeout(() => setCopiedUrl(false), 2000);
+  const handleCopy = async (text: string) => {
+    const ok = await copyToClipboard(text);
+    if (ok) {
+      setCopiedUrl(true);
+      setTimeout(() => setCopiedUrl(false), 2000);
+    }
   };
 
   return (
@@ -297,7 +300,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
               className="px-2.5 py-1 rounded text-xs font-medium bg-amber-500 hover:bg-amber-600 text-white transition flex items-center gap-1.5 cursor-pointer shadow-xs"
             >
               <ShieldAlert size={13} />
-              <span>待确认操作 ({pendingConfirmations.length})</span>
+              <span>待审批 ({pendingConfirmations.length})</span>
             </button>
           )}
 
@@ -1038,6 +1041,15 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
   const [newUrl, setNewUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const handleCopyNew = async () => {
+    if (!newUrl) return;
+    const ok = await copyToClipboard(newUrl);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
     setGenerating(true);
@@ -1047,9 +1059,19 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
         ttl_sec: Number(ttlSec),
         note,
       });
-      setNewUrl(res.mcp_url);
+      const fullUrl = res.plain_token
+        ? `${window.location.origin}/mcp/${res.plain_token}`
+        : res.mcp_url;
+      setNewUrl(fullUrl);
       setNote('');
       onRefresh();
+
+      copyToClipboard(fullUrl).then((ok) => {
+        if (ok) {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        }
+      });
     } catch (err: any) {
       alert(`生成失败: ${err.message || '未知错误'}`);
     } finally {
@@ -1058,7 +1080,7 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
   };
 
   const handleRevoke = async (id: string) => {
-    if (!confirm('确定撤销此 MCP 临时访问地址？撤销后本地 Agent 将立即无法访问。')) return;
+    if (!confirm('确定撤销此 MCP 访问令牌？')) return;
     try {
       await revokeMCPToken(id);
       onRefresh();
@@ -1070,11 +1092,11 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 animate-in fade-in duration-150">
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg w-full max-w-xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-2">
             <Link2 size={16} className="text-sky-600 dark:text-sky-400" />
             <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-              MCP 临时访问链接管理
+              MCP 临时访问
             </h3>
           </div>
           <button
@@ -1085,170 +1107,159 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
           </button>
         </div>
 
-        <div className="p-5 overflow-y-auto space-y-5 text-xs">
-          <div className="p-3 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200/60 dark:border-sky-900/60 text-sky-800 dark:text-sky-300 leading-relaxed">
-            MCP（Model Context Protocol）临时地址可直接接入您的本地 Agent（如 Claude Desktop、Cursor、Cline）。
-            <br />
-            • 默认<b>只读档</b>：仅允许查询配置现状与试算预览；
-            <br />
-            • <b>读写档</b>：允许写入，但每一次写操作均需要回到本面板点「确认」方可落库。
-          </div>
-
-          {/* 新生成的明文地址卡片 (只显示一次) */}
+        <div className="p-5 overflow-y-auto space-y-4 text-xs">
+          {/* 新生成的明文地址 */}
           {newUrl && (
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
-              <div className="flex items-center justify-between text-xs font-medium text-slate-800 dark:text-slate-200">
-                <span className="flex items-center gap-1.5">
-                  <Check size={14} className="text-emerald-500" />
-                  <span>临时地址已签发（明文仅展示一次）</span>
-                </span>
-                <span className="text-2xs text-slate-400">请及时复制</span>
-              </div>
-              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 p-2 rounded border border-slate-200 dark:border-slate-700">
-                <span className="font-mono text-2xs truncate flex-1 text-slate-800 dark:text-slate-200">
-                  {newUrl}
-                </span>
+            <div className="p-2.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 space-y-1.5">
+              <div className="flex items-center justify-between text-2xs text-emerald-800 dark:text-emerald-300 font-medium">
+                <span>新生成地址（仅展示一次）</span>
                 <button
-                  onClick={() => {
-                    navigator.clipboard.writeText(newUrl);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2000);
-                  }}
-                  className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 text-xs font-medium transition cursor-pointer shrink-0 flex items-center gap-1"
+                  type="button"
+                  onClick={handleCopyNew}
+                  className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-normal flex items-center gap-1 transition cursor-pointer"
                 >
-                  {copied ? <Check size={12} /> : <Copy size={12} />}
+                  {copied ? <Check size={11} /> : <Copy size={11} />}
                   <span>{copied ? '已复制' : '复制地址'}</span>
                 </button>
+              </div>
+              <div
+                onClick={handleCopyNew}
+                className="font-mono text-2xs select-all break-all text-slate-700 dark:text-slate-300 bg-white/80 dark:bg-slate-900/80 p-1.5 rounded border border-emerald-200/60 dark:border-emerald-900/60 cursor-pointer hover:border-emerald-400 transition"
+                title="点击复制"
+              >
+                {newUrl}
               </div>
             </div>
           )}
 
           {/* 签发表单 */}
-          <form onSubmit={handleGenerate} className="space-y-3 p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
-            <div className="font-semibold text-slate-800 dark:text-slate-100">
-              签发新的临时地址
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1">
-                  权限档位
-                </label>
-                <div className="flex gap-2">
-                  <label className="flex items-center gap-1.5 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="scope"
-                      value="readonly"
-                      checked={scope === 'readonly'}
-                      onChange={() => setScope('readonly')}
-                    />
-                    <span>只读 (推荐)</span>
-                  </label>
-                  <label className="flex items-center gap-1.5 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="scope"
-                      value="readwrite"
-                      checked={scope === 'readwrite'}
-                      onChange={() => setScope('readwrite')}
-                    />
-                    <span>读写 (双确认)</span>
-                  </label>
+          <form
+            onSubmit={handleGenerate}
+            className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2.5"
+          >
+            <div className="grid grid-cols-12 gap-2.5 items-end">
+              <div className="col-span-4">
+                <label className="block text-2xs text-slate-500 dark:text-slate-400 mb-1">权限</label>
+                <div className="grid grid-cols-2 p-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setScope('readonly')}
+                    className={`py-1 text-2xs font-medium rounded transition cursor-pointer ${
+                      scope === 'readonly'
+                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    只读
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setScope('readwrite')}
+                    className={`py-1 text-2xs font-medium rounded transition cursor-pointer ${
+                      scope === 'readwrite'
+                        ? 'bg-white dark:bg-slate-700 text-amber-600 dark:text-amber-400 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    读写
+                  </button>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1">
-                  有效期 (TTL)
-                </label>
+              <div className="col-span-3">
+                <label className="block text-2xs text-slate-500 dark:text-slate-400 mb-1">有效期</label>
                 <select
                   value={ttlSec}
                   onChange={(e) => setTtlSec(Number(e.target.value))}
-                  className="w-full px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                  className="w-full px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 h-[27px]"
                 >
-                  <option value={3600}>1 小时 (默认)</option>
+                  <option value={3600}>1 小时</option>
                   <option value={21600}>6 小时</option>
-                  <option value={86400}>24 小时 (上限)</option>
+                  <option value={86400}>24 小时</option>
                 </select>
               </div>
-            </div>
 
-            <div>
-              <label className="block text-slate-600 dark:text-slate-400 mb-1">
-                备注说明 (可选)
-              </label>
-              <input
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="例如：给 Cursor 测试使用"
-                className="w-full px-3 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
-              />
-            </div>
-
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={generating}
-                className="px-3.5 py-1.5 rounded bg-sky-600 hover:bg-sky-500 text-white font-semibold transition cursor-pointer shadow-xs disabled:opacity-50"
-              >
-                {generating ? '正在生成...' : '立即生成'}
-              </button>
+              <div className="col-span-5">
+                <label className="block text-2xs text-slate-500 dark:text-slate-400 mb-1">备注</label>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder="选填"
+                    className="flex-1 min-w-0 px-2.5 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 h-[27px]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={generating}
+                    className="px-3 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium transition cursor-pointer disabled:opacity-50 shrink-0 h-[27px]"
+                  >
+                    {generating ? '生成中' : '生成'}
+                  </button>
+                </div>
+              </div>
             </div>
           </form>
 
           {/* 活跃令牌列表 */}
-          <div>
-            <div className="font-semibold text-slate-800 dark:text-slate-100 mb-2">
-              当前有效地址清单 (上限 5 个)
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-700 dark:text-slate-200">
+                已签发令牌
+              </span>
+              <span className="text-2xs text-slate-400">
+                {safeTokens.filter((t) => !t.revoked_at && new Date(t.expires_at) > new Date()).length}/5 有效
+              </span>
             </div>
+
             {safeTokens.length === 0 ? (
-              <div className="text-slate-400 italic text-center py-4 bg-slate-50 dark:bg-slate-950/40 rounded border border-dashed border-slate-200 dark:border-slate-800">
-                暂无已签发的 MCP 临时地址
+              <div className="text-slate-400 text-center py-4 bg-slate-50 dark:bg-slate-950/40 rounded border border-dashed border-slate-200 dark:border-slate-800">
+                暂无令牌
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 {safeTokens.map((t) => {
                   const isRevoked = !!t.revoked_at;
                   const isExpired = new Date(t.expires_at) < new Date();
                   return (
                     <div
                       key={t.id}
-                      className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex items-center justify-between"
+                      className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex items-center justify-between gap-2"
                     >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
-                            {t.token_prefix}****
+                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                        <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                          {t.token_prefix}****
+                        </span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-3xs font-medium border ${
+                            t.scope === 'readwrite'
+                              ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border-amber-200/60 dark:border-amber-800/60'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          {t.scope === 'readwrite' ? '读写' : '只读'}
+                        </span>
+                        {isRevoked ? (
+                          <span className="text-3xs text-rose-500">已撤销</span>
+                        ) : isExpired ? (
+                          <span className="text-3xs text-slate-400">已过期</span>
+                        ) : (
+                          <span className="text-3xs text-emerald-600 dark:text-emerald-400">有效</span>
+                        )}
+                        <span className="text-2xs text-slate-400">
+                          到期: {new Date(t.expires_at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                        {t.note && (
+                          <span className="text-2xs text-slate-500 dark:text-slate-400 truncate max-w-[140px]" title={t.note}>
+                            {t.note}
                           </span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-3xs font-medium border ${
-                              t.scope === 'readwrite'
-                                ? 'bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 border-amber-200/60 dark:border-amber-800/60'
-                                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                            }`}
-                          >
-                            {t.scope}
-                          </span>
-                          {isRevoked ? (
-                            <span className="text-3xs text-rose-500 font-medium">已撤销</span>
-                          ) : isExpired ? (
-                            <span className="text-3xs text-amber-500 font-medium">已过期</span>
-                          ) : (
-                            <span className="text-3xs text-emerald-500 font-medium">有效</span>
-                          )}
-                        </div>
-                        <div className="text-2xs text-slate-400 mt-1 flex items-center gap-3">
-                          <span>过期时间: {new Date(t.expires_at).toLocaleTimeString()}</span>
-                          {t.note && <span>备注: {t.note}</span>}
-                        </div>
+                        )}
                       </div>
 
                       {!isRevoked && !isExpired && (
                         <button
                           onClick={() => handleRevoke(t.id)}
-                          className="px-2 py-1 rounded text-2xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-rose-200 dark:border-rose-900 transition cursor-pointer"
+                          className="px-2 py-0.5 rounded text-2xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-rose-200 dark:border-rose-900 transition cursor-pointer shrink-0"
                         >
                           撤销
                         </button>
@@ -1315,7 +1326,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
           <div className="flex items-center gap-2">
             <ShieldCheck size={16} className="text-amber-500" />
             <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-              待确认的写操作请求 (MCP 双确认)
+              写操作审批
             </h3>
           </div>
           <button
@@ -1327,13 +1338,9 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
         </div>
 
         <div className="p-5 overflow-y-auto space-y-4 text-xs">
-          <p className="text-slate-500 leading-relaxed">
-            外部 Agent 发起了写操作请求，请核对后批准。
-          </p>
-
           {safeConfirms.length === 0 ? (
             <div className="text-slate-400 italic text-center py-6">
-              暂无待处理的写操作确认
+              暂无待审批请求
             </div>
           ) : (
             safeConfirms.map((c) => (
@@ -1347,7 +1354,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                   </span>
                   <span className="text-2xs text-amber-600 flex items-center gap-1">
                     <Clock size={11} />
-                    <span>到期时间: {new Date(c.expires_at).toLocaleTimeString()}</span>
+                    <span>到期: {new Date(c.expires_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                   </span>
                 </div>
 

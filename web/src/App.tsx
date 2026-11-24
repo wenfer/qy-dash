@@ -107,7 +107,7 @@ const DashboardMain: React.FC = () => {
     if (hashLower.startsWith('#/plugin/')) {
       return hash.slice(9);
     }
-    if (hashLower.includes('sub') || hashLower.includes('node')) return 'subscriptions';
+    if (hashLower.includes('sub') || hashLower.includes('node') || hashLower.includes('agent') || hashLower.includes('ai')) return 'subscriptions';
     return 'servers';
   });
 
@@ -117,6 +117,7 @@ const DashboardMain: React.FC = () => {
     if (hash.includes('rule')) return 'rules';
     if (hash.includes('profile')) return 'profiles';
     if (hash.includes('node')) return 'nodes';
+    if (hash.includes('agent') || hash.includes('ai')) return 'agent';
     if (hash.includes('output')) return 'outputs';
     return 'outputs';
   });
@@ -128,12 +129,13 @@ const DashboardMain: React.FC = () => {
       if (hashLower.startsWith('#/plugin/')) {
         const tabId = hash.slice(9);
         setCurrentPage(tabId);
-      } else if (hashLower.includes('sub') || hashLower.includes('node')) {
+      } else if (hashLower.includes('sub') || hashLower.includes('node') || hashLower.includes('agent') || hashLower.includes('ai')) {
         setCurrentPage('subscriptions');
         if (hashLower.includes('source')) setInitialSubTab('sources');
         else if (hashLower.includes('rule')) setInitialSubTab('rules');
         else if (hashLower.includes('profile')) setInitialSubTab('profiles');
         else if (hashLower.includes('node')) setInitialSubTab('nodes');
+        else if (hashLower.includes('agent') || hashLower.includes('ai')) setInitialSubTab('agent');
         else if (hashLower.includes('output')) setInitialSubTab('outputs');
         else setInitialSubTab('outputs');
       } else {
@@ -763,6 +765,7 @@ const DashboardMain: React.FC = () => {
                 servers={servers}
                 initialTab={initialSubTab}
                 onTabChange={(tab) => {
+                  setInitialSubTab(tab);
                   window.location.hash = `#/subscriptions/${tab}`;
                 }}
               />
