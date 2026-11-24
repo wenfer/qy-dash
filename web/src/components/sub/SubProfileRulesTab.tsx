@@ -230,13 +230,59 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
     onChangeRulesText(newLines.join('\n'));
   };
 
-  // 单独删除指定行
-  const handleRemoveSingleDuplicateLine = (lineNumber: number) => {
+  // 单独删除指定行（带 lineText 匹配校验与兜底）
+  const handleRemoveLine = (lineNumber: number, lineText?: string) => {
     const lines = rulesText.split('\n');
     if (lineNumber >= 1 && lineNumber <= lines.length) {
-      lines.splice(lineNumber - 1, 1);
-      onChangeRulesText(lines.join('\n'));
+      if (!lineText || lines[lineNumber - 1].trim() === lineText.trim()) {
+        lines.splice(lineNumber - 1, 1);
+        onChangeRulesText(lines.join('\n'));
+        return;
+      }
     }
+    // 行号因外部变动偏移时的降级兜底：按 lineText 查找首个匹配行删除
+    if (lineText) {
+      const idx = lines.findIndex((l) => l.trim() === lineText.trim());
+      if (idx !== -1) {
+        lines.splice(idx, 1);
+        onChangeRulesText(lines.join('\n'));
+      }
+    }
+  };
+
+  // 一键清理所有目标不存在的分流规则
+  const handleCleanMissingTargetRules = () => {
+    const validTargets = new Set(groups.map((g) => g.name.trim()).filter(Boolean));
+    validTargets.add('DIRECT');
+    validTargets.add('REJECT');
+    validTargets.add('直连');
+    validTargets.add('拒绝');
+    validTargets.add('拦截');
+
+    const lines = rulesText.split('\n');
+    const newLines = lines.filter((rawLine) => {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#') || line.startsWith('//')) return true;
+
+      const parts = line.split(',').map((p) => p.trim());
+      if (parts.length < 2) return true;
+
+      let target = '';
+      if (parts[0].toUpperCase() === 'MATCH') {
+        target = parts[1];
+      } else if (parts.length >= 3) {
+        target = parts[2];
+      } else {
+        target = parts[1];
+      }
+
+      if (target && !validTargets.has(target)) {
+        return false; // 移除不存在目标的无效规则
+      }
+      return true;
+    });
+
+    onChangeRulesText(newLines.join('\n'));
   };
 
   return (
@@ -374,7 +420,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleRemoveSingleDuplicateLine(issue.lineNumber)}
+                  onClick={() => handleRemoveLine(issue.lineNumber, issue.lineText)}
                   className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-medium transition cursor-pointer flex items-center space-x-1"
                 >
                   <Trash2 size={11} />
@@ -389,27 +435,49 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
       {/* 策略组有效性检测告警条 */}
       {ruleLinterIssues.length > 0 && (
         <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 space-y-2">
-          <div className="flex items-center space-x-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
-            <AlertCircle size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
-            <span>检测到 {ruleLinterIssues.length} 处分流规则目标在策略组中不存在：</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center space-x-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              <AlertCircle size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>检测到 {ruleLinterIssues.length} 处分流规则目标在策略组中不存在：</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleCleanMissingTargetRules}
+              className="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-medium transition cursor-pointer flex items-center space-x-1 shadow-xs"
+              title="一键移除所有指向未定义策略组的规则"
+            >
+              <Trash2 size={12} />
+              <span>清理全部缺失项 ({ruleLinterIssues.length})</span>
+            </button>
           </div>
-          <div className="space-y-1.5 max-h-36 overflow-y-auto">
+          <div className="space-y-1.5 max-h-40 overflow-y-auto">
             {ruleLinterIssues.map((issue, idx) => (
               <div
                 key={idx}
-                className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs"
               >
                 <span className="font-mono text-slate-700 dark:text-slate-300">
                   第 {issue.lineNumber} 行: <span className="font-semibold text-rose-600 dark:text-rose-400">{issue.lineText}</span>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => onAutoCreateMissingGroup(issue.target)}
-                  className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition cursor-pointer flex items-center space-x-1"
-                >
-                  <Plus size={11} />
-                  <span>创建「{issue.target}」策略组</span>
-                </button>
+                <div className="flex items-center space-x-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onAutoCreateMissingGroup(issue.target)}
+                    className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition cursor-pointer flex items-center space-x-1"
+                  >
+                    <Plus size={11} />
+                    <span>创建「{issue.target}」策略组</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveLine(issue.lineNumber, issue.lineText)}
+                    className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-medium transition cursor-pointer flex items-center space-x-1"
+                    title={`删除第 ${issue.lineNumber} 行规则`}
+                  >
+                    <Trash2 size={11} />
+                    <span>删除此行</span>
+                  </button>
+                </div>
               </div>
             ))}
           </div>

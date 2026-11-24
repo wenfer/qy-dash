@@ -306,12 +306,12 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   const [savedWithWarnings, setSavedWithWarnings] = useState(false);
   const [successToast, setSuccessToast] = useState(false);
 
-  // 报错提示 2 秒自动消失
+  // 报错提示 5 秒自动消失
   useEffect(() => {
     if (!error) return;
     const timer = setTimeout(() => {
       setError('');
-    }, 2000);
+    }, 5000);
     return () => clearTimeout(timer);
   }, [error]);
 
@@ -361,7 +361,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     } else if (editingGroupIndex !== null && editingGroupIndex > index) {
       setEditingGroupIndex(editingGroupIndex - 1);
     }
-    void submitProfile(next);
   };
 
   const moveGroup = (index: number, direction: -1 | 1) => {
@@ -377,7 +376,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     } else if (editingGroupIndex === target) {
       setEditingGroupIndex(index);
     }
-    void submitProfile(next);
   };
 
   const handleReorderGroups = (sourceIndex: number, targetIndex: number) => {
@@ -398,8 +396,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         setEditingGroupIndex(editingGroupIndex + 1);
       }
     }
-
-    void submitProfile(next);
   };
 
   const applyTemplateToGroup = (index: number, tmpl: GroupTemplate) => {
@@ -1074,17 +1070,12 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           allGroups={groups}
           selfBuiltNodes={selfBuiltNodes}
           nameError={editingGroupIndex !== null ? groupNameErrors.get(editingGroupIndex) : undefined}
-          saveError={error}
+          saveError=""
           onClose={() => setEditingGroupIndex(null)}
-          onSave={async (idx, updated) => {
-            // 直接把本次 draft 提交到后端，不再只改本地 state 等用户去点底部保存。
-            const nextGroups = groups.map((g, i) => (i === idx ? updated : g));
-            const ok = await submitProfile(nextGroups);
-            if (ok) {
-              patchGroup(idx, updated);
-              setEditingGroupIndex(null);
-            }
-            return ok;
+          onSave={(idx, updated) => {
+            patchGroup(idx, updated);
+            setEditingGroupIndex(null);
+            return Promise.resolve(true);
           }}
           onApplyTemplate={applyTemplateToGroup}
         />
