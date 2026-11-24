@@ -58,6 +58,15 @@ func TestSourceEffectivePrefix(t *testing.T) {
 	if srcFullWidthBracketed.EffectivePrefix() != "【主力机场】" {
 		t.Errorf("expected '【主力机场】', got %q", srcFullWidthBracketed.EffectivePrefix())
 	}
+
+	// 6. 显式填写未带方括号前缀，自动包装为 [前缀]
+	srcUnbracketed := &model.SubscriptionSource{
+		Name:   "主力机场",
+		Prefix: "scrapper",
+	}
+	if srcUnbracketed.EffectivePrefix() != "[scrapper]" {
+		t.Errorf("expected '[scrapper]', got %q", srcUnbracketed.EffectivePrefix())
+	}
 }
 
 func TestSourcePrefixAnnotate(t *testing.T) {

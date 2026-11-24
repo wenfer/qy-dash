@@ -949,7 +949,7 @@ func annotate(nodes []model.ProxyNode, sourceID, sourceName string, order int, p
 		nodes[i].SourceID = sourceID
 		nodes[i].SourceName = sourceName
 		nodes[i].SourceOrder = order
-		if p != "" {
+		if p != "" && !strings.HasPrefix(nodes[i].Name, p) {
 			nodes[i].Name = p + nodes[i].Name
 		}
 	}
@@ -1648,7 +1648,11 @@ func (m *Manager) GetAllNodes(ctx context.Context) ([]model.ProxyNode, error) {
 			}
 		}
 		if len(builtinNodes) > 0 {
-			allNodes = append(allNodes, annotate(builtinNodes, "builtin_xray", "自建节点", -1)...)
+			builtinPrefix := "[自建节点]"
+			if s, sErr := m.sourceRepo.GetByID("builtin_xray"); sErr == nil && s != nil {
+				builtinPrefix = s.EffectivePrefix()
+			}
+			allNodes = append(allNodes, annotate(builtinNodes, "builtin_xray", "自建节点", -1, builtinPrefix)...)
 		}
 	}
 
