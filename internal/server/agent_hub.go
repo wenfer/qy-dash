@@ -23,7 +23,12 @@ type AgentHub struct {
 	nextSessionID uint32
 
 	execMu      sync.Mutex
-	execWaiters map[uint32]chan *ExecResult
+	execWaiters map[uint32]*execWaiter
+}
+
+type execWaiter struct {
+	clientID string
+	ch       chan *ExecResult
 }
 
 // ExecResult encapsulates the exit code and output of remote command execution
@@ -83,7 +88,7 @@ func NewAgentHub() *AgentHub {
 	return &AgentHub{
 		agents:       make(map[string]*AgentControlClient),
 		termSessions: make(map[uint32]*TerminalSession),
-		execWaiters:  make(map[uint32]chan *ExecResult),
+		execWaiters:  make(map[uint32]*execWaiter),
 	}
 }
 
@@ -117,6 +122,19 @@ func (h *AgentHub) UnregisterAgent(clientID string, conn *websocket.Conn) {
 
 	// Terminate active terminal sessions tied to this disconnected agent
 	go h.CloseAllAgentSessions(clientID, "目标主机 Agent 意外断开连接")
+
+	// Notify any in-flight ExecScript calls waiting on this agent immediately
+	h.execMu.Lock()
+	for sid, w := range h.execWaiters {
+		if w.clientID == clientID {
+			select {
+			case w.ch <- &ExecResult{ExitCode: -1, Output: "目标主机 Agent 处于离线状态或连接已断开"}:
+			default:
+			}
+			delete(h.execWaiters, sid)
+		}
+	}
+	h.execMu.Unlock()
 }
 
 // GetAgent returns the active agent client if online
@@ -237,9 +255,12 @@ func (h *AgentHub) ExecScriptFull(ctx context.Context, clientID string, script s
 		sessionID = atomic.AddUint32(&h.nextSessionID, 1)
 	}
 
-	ch := make(chan *ExecResult, 1)
+	w := &execWaiter{
+		clientID: clientID,
+		ch:       make(chan *ExecResult, 1),
+	}
 	h.execMu.Lock()
-	h.execWaiters[sessionID] = ch
+	h.execWaiters[sessionID] = w
 	h.execMu.Unlock()
 
 	defer func() {
@@ -255,7 +276,7 @@ func (h *AgentHub) ExecScriptFull(ctx context.Context, clientID string, script s
 	select {
 	case <-ctx.Done():
 		return nil, fmt.Errorf("执行超时或取消: %w", ctx.Err())
-	case res := <-ch:
+	case res := <-w.ch:
 		return res, nil
 	}
 }
@@ -263,12 +284,12 @@ func (h *AgentHub) ExecScriptFull(ctx context.Context, clientID string, script s
 // DispatchExecResult dispatches the command execution response from agent to the waiting caller
 func (h *AgentHub) DispatchExecResult(sessionID uint32, exitCode int, output string) {
 	h.execMu.Lock()
-	ch, ok := h.execWaiters[sessionID]
+	w, ok := h.execWaiters[sessionID]
 	h.execMu.Unlock()
 
-	if ok && ch != nil {
+	if ok && w != nil {
 		select {
-		case ch <- &ExecResult{ExitCode: exitCode, Output: output}:
+		case w.ch <- &ExecResult{ExitCode: exitCode, Output: output}:
 		default:
 		}
 	}

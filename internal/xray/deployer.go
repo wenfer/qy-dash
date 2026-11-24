@@ -583,8 +583,18 @@ rm -f /root/.qy-agent/client.id
 
 	if agentRunner != nil {
 		// Detach so killing qy-agent does not truncate our own response.
-		script := "nohup sh -c '" + strings.ReplaceAll(teardown, "'", `'\''`) +
-			"' >/dev/null 2>&1 &\nsleep 1\necho QY_AGENT_UNINSTALL_SCHEDULED"
+		// 1. Background teardown sleeps 2 seconds BEFORE stopping the service,
+		//    giving qy-agent enough time to send the confirmation frame back to the panel.
+		// 2. Under systemd, prefer systemd-run to spawn in an independent transient unit
+		//    so stopping qy-agent.service does not kill the teardown process via cgroup.
+		// 3. Foreground script immediately prints confirmation and exits cleanly with 0.
+		escapedTeardown := strings.ReplaceAll(teardown, "'", `'\''`)
+		script := `if command -v systemd-run >/dev/null 2>&1; then
+    systemd-run --description="qy-agent self teardown" sh -c 'sleep 2; ` + escapedTeardown + `' >/dev/null 2>&1 || nohup sh -c 'sleep 2; ` + escapedTeardown + `' >/dev/null 2>&1 &
+else
+    nohup sh -c 'sleep 2; ` + escapedTeardown + `' >/dev/null 2>&1 &
+fi
+echo QY_AGENT_UNINSTALL_SCHEDULED`
 		_, err := agentRunner(script)
 		return err
 	}

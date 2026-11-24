@@ -2,7 +2,9 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -242,5 +244,82 @@ func TestPurgeUnknownServerReturnsError(t *testing.T) {
 	w, _ := authedDelete(t, s, handler, token, "does-not-exist", "")
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("删除不存在的主机期望错误状态，实际 %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestPurgeAgentSelfUninstallSuccess(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	handler := s.Router()
+	token := loginForPurge(t, handler)
+
+	srv := &model.Server{
+		ID:       "srv-online-agent",
+		Name:     "ONLINE-AGENT-01",
+		Host:     "203.0.113.50",
+		AuthType: model.AuthTypeAgent,
+		Status:   model.ServerStatusOnline,
+	}
+	if err := s.serverRepo.Create(srv); err != nil {
+		t.Fatalf("创建测试主机失败: %v", err)
+	}
+
+	var executedScript string
+	s.runnerProvider = func(ctx context.Context, server *model.Server) (func(string) (string, error), string, error) {
+		return func(script string) (string, error) {
+			executedScript = script
+			return "QY_AGENT_UNINSTALL_SCHEDULED\n", nil
+		}, "", nil
+	}
+
+	w, report := authedDelete(t, s, handler, token, srv.ID, "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("删除主机期望 200，实际 %d: %s", w.Code, w.Body.String())
+	}
+
+	steps := stepByStage(report)
+	if steps["agent"].Status != "done" {
+		t.Errorf("Agent 自卸载应为 done，实际 %q", steps["agent"].Status)
+	}
+	if !strings.Contains(executedScript, "systemd-run") || !strings.Contains(executedScript, "sleep 2") {
+		t.Errorf("卸载脚本应包含 systemd-run 和 sleep 2 延迟解耦，实际: %s", executedScript)
+	}
+}
+
+func TestPurgeAgentDisconnectDuringSelfUninstallIsTolerated(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	handler := s.Router()
+	token := loginForPurge(t, handler)
+
+	srv := &model.Server{
+		ID:       "srv-disconnecting-agent",
+		Name:     "DISCONNECT-AGENT-01",
+		Host:     "203.0.113.51",
+		AuthType: model.AuthTypeAgent,
+		Status:   model.ServerStatusOnline,
+	}
+	if err := s.serverRepo.Create(srv); err != nil {
+		t.Fatalf("创建测试主机失败: %v", err)
+	}
+
+	s.runnerProvider = func(ctx context.Context, server *model.Server) (func(string) (string, error), string, error) {
+		return func(script string) (string, error) {
+			// 模拟 Agent 在收到卸载指令后，隧道立即断开
+			return "", fmt.Errorf("目标主机 Agent 处于离线状态或连接已断开")
+		}, "", nil
+	}
+
+	w, report := authedDelete(t, s, handler, token, srv.ID, "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("删除主机期望 200，实际 %d: %s", w.Code, w.Body.String())
+	}
+
+	steps := stepByStage(report)
+	if steps["agent"].Status != "done" {
+		t.Errorf("Agent 卸载指令下发后连接断开应容错为 done，实际 %q", steps["agent"].Status)
+	}
+	if len(report.Warnings) > 0 {
+		t.Errorf("断开连接正常容错时不应产生警告，实际警告: %v", report.Warnings)
 	}
 }

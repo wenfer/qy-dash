@@ -492,21 +492,39 @@ func (s *Server) purgeServer(r *http.Request, serverID string) *PurgeResult {
 	}
 
 	if uninstallAgent {
-		// Only reachable through SSH at this point: an agent asked to delete
-		// itself loses the channel before confirming, so require SSH creds.
 		if rawCred != "" {
 			if err := s.deployer.UninstallAgent(ctx, srv, rawCred, nil); err != nil {
-				result.Steps = append(result.Steps, PurgeStep{"agent", "failed", err.Error()})
-				result.Warnings = append(result.Warnings, "Agent 远端卸载失败: "+err.Error())
+				// 若 SSH 卸载失败但 Agent 仍然在线，平滑降级走 Agent 隧道自卸载
+				if runner != nil {
+					if runErr := s.deployer.UninstallAgent(ctx, srv, "", runner); runErr != nil {
+						errStr := runErr.Error()
+						if strings.Contains(errStr, "连接已断开") || strings.Contains(errStr, "离线") || strings.Contains(errStr, "closed") || strings.Contains(errStr, "EOF") {
+							result.Steps = append(result.Steps, PurgeStep{"agent", "done", "探针自卸载指令已下发，通信隧道已断开（主机已脱离纳管）"})
+						} else {
+							result.Steps = append(result.Steps, PurgeStep{"agent", "failed", runErr.Error()})
+							result.Warnings = append(result.Warnings, "Agent 卸载失败 (SSH 与 Agent 通道均失败): "+runErr.Error())
+						}
+					} else {
+						result.Steps = append(result.Steps, PurgeStep{"agent", "done", "探针自卸载指令已下发（主机将脱离纳管）"})
+					}
+				} else {
+					result.Steps = append(result.Steps, PurgeStep{"agent", "failed", err.Error()})
+					result.Warnings = append(result.Warnings, "Agent 远端卸载失败: "+err.Error())
+				}
 			} else {
 				result.Steps = append(result.Steps, PurgeStep{"agent", "done", "探针服务、二进制与配置目录已清理"})
 			}
 		} else if runner != nil {
-			// Fire-and-forget through the agent's own channel, detached so the
-			// teardown survives the connection dropping mid-command.
+			// 通过 Agent 自身通道下发脱机自卸载
 			if err := s.deployer.UninstallAgent(ctx, srv, "", runner); err != nil {
-				result.Steps = append(result.Steps, PurgeStep{"agent", "failed", err.Error()})
-				result.Warnings = append(result.Warnings, "Agent 卸载指令下发失败: "+err.Error())
+				errStr := err.Error()
+				// 若在下发过程中连接立即断开，属于探针自毁生效导致的通信中断，正常视为卸载下发成功
+				if strings.Contains(errStr, "连接已断开") || strings.Contains(errStr, "离线") || strings.Contains(errStr, "closed") || strings.Contains(errStr, "EOF") {
+					result.Steps = append(result.Steps, PurgeStep{"agent", "done", "探针自卸载指令已下发，通信隧道已断开（主机已脱离纳管）"})
+				} else {
+					result.Steps = append(result.Steps, PurgeStep{"agent", "failed", err.Error()})
+					result.Warnings = append(result.Warnings, "Agent 卸载指令下发失败: "+err.Error())
+				}
 			} else {
 				result.Steps = append(result.Steps, PurgeStep{"agent", "done", "探针自卸载指令已下发（主机将脱离纳管）"})
 			}
