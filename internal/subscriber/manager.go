@@ -794,6 +794,14 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 
 	// 注入节点送中、存活状态标记与综合质量权重
 	for i := range nodes {
+		nodes[i].RequiresFronting = nodeRequiresFronting(nodes[i])
+		if nodes[i].RequiresFronting {
+			nodes[i].IsAlive = strings.TrimSpace(nodes[i].Host) != "" && nodes[i].Port > 0 && nodes[i].Port <= 65535
+			nodes[i].IsSongzhong = false
+			nodes[i].SongzhongReason = "需前置代理，跳过巡检"
+			nodes[i].Weight = CalculateNodeWeight(nodes[i], nodes[i].IsAlive, 0, false)
+			continue
+		}
 		nodes[i].IsSongzhong = m.IsNodeSongzhong(nodes[i])
 		nodes[i].IsAlive = m.IsNodeAlive(nodes[i])
 		if st := m.GetNodeStatus(nodes[i]); st != nil {
@@ -1010,6 +1018,7 @@ func annotate(nodes []model.ProxyNode, sourceID, sourceName string, order int, p
 		nodes[i].SourceID = sourceID
 		nodes[i].SourceName = sourceName
 		nodes[i].SourceOrder = order
+		nodes[i].RequiresFronting = nodeRequiresFronting(nodes[i])
 		if p != "" && !strings.HasPrefix(nodes[i].Name, p) {
 			nodes[i].Name = p + nodes[i].Name
 		}
@@ -1076,6 +1085,13 @@ func (m *Manager) PreviewSource(ctx context.Context, sourceID string) *model.Sou
 	preview.UserInfo = userInfo
 	nodes = annotate(nodes, src.ID, src.Name, src.SortOrder, src.EffectivePrefix())
 	for i := range nodes {
+		nodes[i].RequiresFronting = nodeRequiresFronting(nodes[i])
+		if nodes[i].RequiresFronting {
+			nodes[i].IsAlive = strings.TrimSpace(nodes[i].Host) != "" && nodes[i].Port > 0 && nodes[i].Port <= 65535
+			nodes[i].IsSongzhong = false
+			nodes[i].SongzhongReason = "需前置代理，跳过巡检"
+			continue
+		}
 		nodes[i].IsSongzhong = m.IsNodeSongzhong(nodes[i])
 		nodes[i].IsAlive = m.IsNodeAlive(nodes[i])
 		if st := m.GetNodeStatus(nodes[i]); st != nil {
@@ -1650,6 +1666,9 @@ func (m *Manager) IsNodeAlive(node model.ProxyNode) bool {
 	if strings.TrimSpace(node.Host) == "" || node.Port <= 0 || node.Port > 65535 {
 		return false
 	}
+	if nodeRequiresFronting(node) {
+		return true
+	}
 	key := NodeKey(node)
 	if val, ok := m.songzhongMap.Load(key); ok {
 		if st, ok := val.(*model.SubSongzhongStatus); ok {
@@ -1750,6 +1769,14 @@ func (m *Manager) GetAllNodes(ctx context.Context) ([]model.ProxyNode, error) {
 
 	// 3. 注入存活、延迟、送中检测状态与综合权重
 	for i := range allNodes {
+		allNodes[i].RequiresFronting = nodeRequiresFronting(allNodes[i])
+		if allNodes[i].RequiresFronting {
+			allNodes[i].IsAlive = strings.TrimSpace(allNodes[i].Host) != "" && allNodes[i].Port > 0 && allNodes[i].Port <= 65535
+			allNodes[i].IsSongzhong = false
+			allNodes[i].SongzhongReason = "需前置代理，跳过巡检"
+			allNodes[i].Weight = CalculateNodeWeight(allNodes[i], allNodes[i].IsAlive, 0, false)
+			continue
+		}
 		allNodes[i].IsSongzhong = m.IsNodeSongzhong(allNodes[i])
 		allNodes[i].IsAlive = m.IsNodeAlive(allNodes[i])
 		if st := m.GetNodeStatus(allNodes[i]); st != nil {
@@ -1927,7 +1954,7 @@ func (m *Manager) patrolAllNodesInternal(ctx context.Context, force bool) (*mode
 	seenKey := make(map[string]struct{})
 	var toCheck []model.ProxyNode
 	for _, n := range nodes {
-		if n.IsTrafficInfo {
+		if n.IsTrafficInfo || nodeRequiresFronting(n) {
 			continue
 		}
 		key := NodeKey(n)
@@ -2023,6 +2050,9 @@ func (m *Manager) detectSongzhongForNodesInternal(nodes []model.ProxyNode, force
 	seenKey := make(map[string]struct{})
 	var toCheck []model.ProxyNode
 	for _, node := range nodes {
+		if nodeRequiresFronting(node) {
+			continue
+		}
 		key := NodeKey(node)
 		if key == "" {
 			continue
@@ -2072,6 +2102,13 @@ const maxRemoteProbeBatchSize = 60
 
 // evaluateAndSaveNodes 对待检测节点执行分组远端代测（若所属源配置）与本地直连并发评估，并批量写库。
 func (m *Manager) evaluateAndSaveNodes(ctx context.Context, toCheck []model.ProxyNode) []*model.SubSongzhongStatus {
+	var filtered []model.ProxyNode
+	for _, n := range toCheck {
+		if !nodeRequiresFronting(n) {
+			filtered = append(filtered, n)
+		}
+	}
+	toCheck = filtered
 	if len(toCheck) == 0 {
 		return nil
 	}

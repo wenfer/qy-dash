@@ -134,7 +134,8 @@ func injectSourceGroups(profile RenderProfile, nodes []model.ProxyNode, rendered
 			Name: groupNames[i],
 			Type: "select",
 			Selector: &NodeSelector{
-				SourceIDs: map[string]struct{}{c.id: {}},
+				SourceIDs:       map[string]struct{}{c.id: {}},
+				IncludeFronting: true,
 			},
 		})
 	}
@@ -208,7 +209,7 @@ func isAllNodesSelector(s *NodeSelector) bool {
 	return s != nil &&
 		s.Filter == nil && s.Exclude == nil &&
 		len(s.Protocols) == 0 && len(s.Regions) == 0 && len(s.SourceIDs) == 0 &&
-		!s.ExcludeSongzhong && !s.ExcludeInvalid && !s.OnlySelfBuilt
+		!s.ExcludeSongzhong && !s.ExcludeInvalid && !s.IncludeFronting && !s.OnlySelfBuilt
 }
 
 // clashSourceIDs 从渲染后的 Clash 代理项收集来源 ID 集合。

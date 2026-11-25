@@ -115,6 +115,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
       includes: [],
       exclude_songzhong: tmpl.exclude_songzhong ?? false,
       exclude_invalid: tmpl.exclude_invalid ?? false,
+      include_fronting: tmpl.include_fronting ?? false,
       interval: tmpl.interval || 300,
       tolerance: tmpl.tolerance || 50,
     }));
@@ -375,6 +376,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
               onlySelfBuilt={Boolean(draft.only_self_built)}
               excludeSongzhong={Boolean(draft.exclude_songzhong)}
               excludeInvalid={Boolean(draft.exclude_invalid)}
+              includeFronting={Boolean(draft.include_fronting)}
               selfBuiltNodes={selfBuiltNodes}
               onChange={(patch) => patchDraft(patch)}
             />

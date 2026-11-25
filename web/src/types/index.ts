@@ -458,6 +458,8 @@ export interface ProxyGroupDef {
   exclude_songzhong?: boolean;
   /** 排除未存活或无法连通的节点 */
   exclude_invalid?: boolean;
+  /** 包含需要前置代理（dialer-proxy / detour）才能连通的节点 */
+  include_fronting?: boolean;
   /** 测速地址（url-test / fallback / load-balance 必填） */
   url?: string;
   interval?: number;
@@ -523,6 +525,8 @@ export interface SubPreviewNode {
   is_builtin?: boolean;
   /** 前置代理 (dialer-proxy / detour) */
   dialer_proxy?: string;
+  /** 标记该节点需要前置代理才能连通（跳过直接巡检） */
+  requires_fronting?: boolean;
   checked_at?: string;
   is_traffic_info?: boolean;
 }

@@ -1229,3 +1229,121 @@ func proxyBlock(t *testing.T, content, name string) string {
 	}
 	return rest
 }
+
+func TestIncludeFrontingSelectorAndPatrolSkip(t *testing.T) {
+	// 1. 解析阶段：带 dialer-proxy / detour 的节点自动打标 RequiresFronting = true
+	clashYAML := `proxies:
+  - name: "直连机场"
+    type: vless
+    server: 1.1.1.1
+    port: 443
+    uuid: "11111111-1111-1111-1111-111111111111"
+  - name: "家宽落地"
+    type: socks5
+    server: 127.0.0.1
+    port: 1080
+    dialer-proxy: "前置-机场"
+`
+	parsed, err := ParseClashYAML(clashYAML)
+	if err != nil {
+		t.Fatalf("Parse Clash failed: %v", err)
+	}
+	if len(parsed) != 2 {
+		t.Fatalf("expected 2 nodes, got %d", len(parsed))
+	}
+	if parsed[0].RequiresFronting {
+		t.Errorf("直连机场不应被标记 RequiresFronting")
+	}
+	if !parsed[1].RequiresFronting || parsed[1].DialerProxy != "前置节点" {
+		t.Errorf("家宽落地应被标记 RequiresFronting=true 且 DialerProxy=前置节点, got %+v", parsed[1])
+	}
+
+	// 2. 巡检跳过：evaluateAndSaveNodes 与 IsNodeAlive
+	mgr := &Manager{}
+	if !mgr.IsNodeAlive(parsed[1]) {
+		t.Errorf("RequiresFronting 节点应默认视为存活以便通过后续前置转发")
+	}
+	saved := mgr.evaluateAndSaveNodes(t.Context(), []model.ProxyNode{parsed[1]})
+	if len(saved) != 0 {
+		t.Errorf("RequiresFronting 节点应跳过巡检, got %d saved", len(saved))
+	}
+
+	// 3. 策略组筛选：默认不包含需前置节点，开启 IncludeFronting 后包含
+	for i := range parsed {
+		parsed[i].IsAlive = true
+	}
+	p := &model.SubProfile{
+		Name: "包含需前置测试方案",
+		Groups: []model.ProxyGroupDef{
+			{
+				Name:      "常规组",
+				Type:      model.GroupTypeSelect,
+				ScopeMode: "all",
+			},
+			{
+				Name:            "前置落地组",
+				Type:            model.GroupTypeSelect,
+				ScopeMode:       "all",
+				IncludeFronting: true,
+			},
+			{
+				Name:     "前置节点",
+				Type:     model.GroupTypeSelect,
+				Includes: []string{"直连机场"},
+			},
+		},
+		Rules: []string{"MATCH,常规组"},
+	}
+	rp, err := buildRenderProfile(p)
+	if err != nil {
+		t.Fatalf("buildRenderProfile failed: %v", err)
+	}
+
+	clashOut, err := renderClash(parsed, true, rp)
+	if err != nil {
+		t.Fatalf("renderClash failed: %v", err)
+	}
+	normalGroup := groupBlock(t, clashOut.Content, "常规组")
+	if strings.Contains(normalGroup, "家宽落地") {
+		t.Errorf("常规组未开启 IncludeFronting，不应包含家宽落地:\n%s", normalGroup)
+	}
+	if !strings.Contains(normalGroup, "直连机场") {
+		t.Errorf("常规组应包含直连机场:\n%s", normalGroup)
+	}
+
+	frontingGroup := groupBlock(t, clashOut.Content, "前置落地组")
+	if !strings.Contains(frontingGroup, "家宽落地") {
+		t.Errorf("前置落地组开启 IncludeFronting 后必须包含家宽落地:\n%s", frontingGroup)
+	}
+
+	// 4. sing-box 渲染同样遵守 IncludeFronting
+	sbOut, err := renderSingboxWithProfile(parsed, &rp)
+	if err != nil {
+		t.Fatalf("renderSingboxWithProfile failed: %v", err)
+	}
+	if !strings.Contains(sbOut.Content, `"家宽落地"`) {
+		t.Errorf("sing-box 前置落地组应包含家宽落地:\n%s", sbOut.Content)
+	}
+}
+
+func groupBlock(t *testing.T, content, name string) string {
+	t.Helper()
+	marker := "- name: " + name + "\n"
+	idx := strings.Index(content, "proxy-groups:")
+	if idx < 0 {
+		t.Fatalf("missing proxy-groups")
+	}
+	sec := content[idx:]
+	start := strings.Index(sec, marker)
+	if start < 0 {
+		t.Fatalf("group %q not found:\n%s", name, sec)
+	}
+	rest := sec[start+len(marker):]
+	if end := strings.Index(rest, "\n  - name: "); end >= 0 {
+		return rest[:end]
+	}
+	if end := strings.Index(rest, "\nrules:"); end >= 0 {
+		return rest[:end]
+	}
+	return rest
+}

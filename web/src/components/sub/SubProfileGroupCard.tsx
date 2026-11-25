@@ -202,6 +202,17 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
             </span>
           )}
 
+          {/* 包含需前置节点徽标 */}
+          {g.include_fronting && (
+            <span
+              className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] text-accent border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
+              title="已包含需要前置代理（dialer-proxy / detour）的节点"
+            >
+              <LinkIcon size={10} className="text-accent shrink-0" />
+              <span className="whitespace-nowrap">包含需前置</span>
+            </span>
+          )}
+
           {/* 范围说明 */}
           <span
             className="text-2xs px-1.5 py-0.5 rounded-sm bg-white/50 dark:bg-white/[0.05] text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800 shrink-0 max-w-[160px] sm:max-w-[220px] truncate"

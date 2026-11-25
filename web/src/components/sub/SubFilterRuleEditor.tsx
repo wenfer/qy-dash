@@ -29,6 +29,7 @@ export interface SubFilterRuleEditorProps {
   onlySelfBuilt?: boolean;
   excludeSongzhong?: boolean;
   excludeInvalid?: boolean;
+  includeFronting?: boolean;
   selfBuiltNodes: {
     id: string;
     name: string;
@@ -43,6 +44,7 @@ export interface SubFilterRuleEditorProps {
     only_self_built?: boolean;
     exclude_songzhong?: boolean;
     exclude_invalid?: boolean;
+    include_fronting?: boolean;
   }) => void;
 }
 
@@ -62,6 +64,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
   onlySelfBuilt = false,
   excludeSongzhong = false,
   excludeInvalid = false,
+  includeFronting = false,
   selfBuiltNodes,
   onChange,
 }) => {
@@ -506,6 +509,23 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
               className="rounded-xs border-slate-300 dark:border-slate-700 text-accent focus:ring-accent cursor-pointer h-3.5 w-3.5"
             />
             <span>过滤不可用</span>
+          </label>
+
+          <label
+            className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-md text-2xs font-medium border cursor-pointer select-none transition ${
+              includeFronting
+                ? 'bg-white/55 dark:bg-white/[0.08] border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100'
+                : 'glass-chip text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700'
+            }`}
+            title="允许纳入订阅源/规则中标记了需要前置代理（dialer-proxy / detour）的节点；未勾选时默认排除此类节点"
+          >
+            <input
+              type="checkbox"
+              checked={Boolean(includeFronting)}
+              onChange={(e) => onChange({ include_fronting: e.target.checked })}
+              className="rounded-xs border-slate-300 dark:border-slate-700 text-accent focus:ring-accent cursor-pointer h-3.5 w-3.5"
+            />
+            <span>包含需前置</span>
           </label>
         </div>
       </div>

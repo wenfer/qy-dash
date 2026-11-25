@@ -41,6 +41,19 @@ func NormalizeDialerProxy(dp string) string {
 	return trimmed
 }
 
+// nodeRequiresFronting 判断节点是否在订阅源或规则中标记了需要前置代理（dialer-proxy / detour）。
+func nodeRequiresFronting(n model.ProxyNode) bool {
+	if n.RequiresFronting || strings.TrimSpace(n.DialerProxy) != "" {
+		return true
+	}
+	if n.Params != nil {
+		if dp := paramAny(n.Params, "dialer_proxy", "dialer-proxy", "detour"); strings.TrimSpace(dp) != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // DetectFormat 按文档 §3.2 顺序嗅探输入格式：
 //  1. 以 "proxies:" 开头        → Clash YAML
 //  2. 以 "{" 开头且含 "outbounds" → sing-box JSON
@@ -218,6 +231,7 @@ func ParseURI(raw string) (model.ProxyNode, error) {
 	}
 	if node.DialerProxy != "" {
 		node.DialerProxy = NormalizeDialerProxy(node.DialerProxy)
+		node.RequiresFronting = true
 		if node.Params != nil {
 			node.Params["dialer_proxy"] = node.DialerProxy
 			node.Params["dialer-proxy"] = node.DialerProxy
@@ -225,6 +239,7 @@ func ParseURI(raw string) (model.ProxyNode, error) {
 	} else if node.Params != nil {
 		if dp := paramAny(node.Params, "dialer_proxy", "dialer-proxy"); dp != "" {
 			node.DialerProxy = NormalizeDialerProxy(dp)
+			node.RequiresFronting = true
 			node.Params["dialer_proxy"] = node.DialerProxy
 			node.Params["dialer-proxy"] = node.DialerProxy
 		}
@@ -851,6 +866,7 @@ func clashProxyToNode(p map[string]any) (model.ProxyNode, error) {
 	}
 	if node.Params["dialer_proxy"] != "" {
 		node.DialerProxy = NormalizeDialerProxy(node.Params["dialer_proxy"])
+		node.RequiresFronting = true
 		node.Params["dialer_proxy"] = node.DialerProxy
 		node.Params["dialer-proxy"] = node.DialerProxy
 	}
@@ -1173,6 +1189,7 @@ func singboxOutboundToNode(ob map[string]any) (model.ProxyNode, error) {
 	}
 	if rawDP != "" {
 		node.DialerProxy = NormalizeDialerProxy(rawDP)
+		node.RequiresFronting = true
 		node.Params["dialer_proxy"] = node.DialerProxy
 		node.Params["dialer-proxy"] = node.DialerProxy
 	}

@@ -41,6 +41,8 @@ type NodeSelector struct {
 	ExcludeSongzhong bool
 	// ExcludeInvalid 是否排除未存活或无效节点
 	ExcludeInvalid bool
+	// IncludeFronting 是否包含需要前置代理（dialer-proxy / detour）的节点
+	IncludeFronting bool
 	// OnlySelfBuilt 仅纳入本系统自建节点
 	OnlySelfBuilt bool
 }
@@ -69,6 +71,9 @@ func (s *NodeSelector) matches(p clashProxy) bool {
 		return false
 	}
 	if s.ExcludeInvalid && (!p.IsAlive || p.Server == "" || p.Port <= 0) {
+		return false
+	}
+	if !s.IncludeFronting && p.RequiresFronting {
 		return false
 	}
 	if s.Exclude != nil && s.Exclude.MatchString(p.Name) {
@@ -128,6 +133,9 @@ func (s *NodeSelector) matchesSingbox(ob sbOutbound) bool {
 	if s.ExcludeInvalid && (!ob.IsAlive || ob.Server == "" || ob.ServerPort <= 0) {
 		return false
 	}
+	if !s.IncludeFronting && ob.RequiresFronting {
+		return false
+	}
 	if s.Exclude != nil && s.Exclude.MatchString(ob.Tag) {
 		return false
 	}
@@ -179,6 +187,9 @@ func (s *NodeSelector) matchesShoes(n shoesNode) bool {
 		return false
 	}
 	if s.ExcludeInvalid && (!n.IsAlive || n.Address == "") {
+		return false
+	}
+	if !s.IncludeFronting && n.RequiresFronting {
 		return false
 	}
 	if s.Exclude != nil && s.Exclude.MatchString(n.Name) {
@@ -314,7 +325,7 @@ func buildRenderProfile(profile *model.SubProfile) (RenderProfile, error) {
 			len(g.Protocols) > 0 || len(g.Regions) > 0
 
 		if len(g.Includes) > 0 && !hasNodeMatchCriteria {
-			if g.ExcludeSongzhong || g.ExcludeInvalid {
+			if g.ExcludeSongzhong || g.ExcludeInvalid || g.IncludeFronting {
 				for _, memberName := range g.Includes {
 					if idx, ok := groupIndexByName[memberName]; ok {
 						if g.ExcludeSongzhong {
@@ -322,6 +333,9 @@ func buildRenderProfile(profile *model.SubProfile) (RenderProfile, error) {
 						}
 						if g.ExcludeInvalid {
 							groups[idx].ExcludeInvalid = true
+						}
+						if g.IncludeFronting {
+							groups[idx].IncludeFronting = true
 						}
 					}
 				}
@@ -459,13 +473,14 @@ func compileSelector(g model.ProxyGroupDef) (*NodeSelector, error) {
 
 	hasCriteria := isSelfBuilt || g.Filter != "" || g.Exclude != "" ||
 		len(g.Protocols) > 0 || len(g.Regions) > 0 ||
-		g.ExcludeSongzhong || g.ExcludeInvalid
+		g.ExcludeSongzhong || g.ExcludeInvalid || g.IncludeFronting
 
 	// 显式设定为全部节点模式
 	if isAllScope {
 		sel := &NodeSelector{
 			ExcludeSongzhong: g.ExcludeSongzhong,
 			ExcludeInvalid:   g.ExcludeInvalid,
+			IncludeFronting:  g.IncludeFronting,
 		}
 		if g.Exclude != "" {
 			re, err := regexp.Compile(g.Exclude)
@@ -500,6 +515,7 @@ func compileSelector(g model.ProxyGroupDef) (*NodeSelector, error) {
 	sel := &NodeSelector{
 		ExcludeSongzhong: g.ExcludeSongzhong,
 		ExcludeInvalid:   g.ExcludeInvalid,
+		IncludeFronting:  g.IncludeFronting,
 		OnlySelfBuilt:    isSelfBuilt,
 	}
 

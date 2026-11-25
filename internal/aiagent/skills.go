@@ -99,6 +99,10 @@ var proxyGroupParamSchema = map[string]any{
 			"type":        "boolean",
 			"description": "是否排除离线或连通性异常节点",
 		},
+		"include_fronting": map[string]any{
+			"type":        "boolean",
+			"description": "是否包含需要前置代理（dialer-proxy/detour）才能连通的节点（默认 false 不包含）",
+		},
 		"url": map[string]any{
 			"type":        "string",
 			"description": "测速探针 URL（url-test/fallback 有效），如 http://www.gstatic.com/generate_204",

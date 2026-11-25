@@ -193,7 +193,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
 
   const [sourceFilter, setSourceFilter] = useState(initialSourceFilter || 'all');
   const [protoFilter, setProtoFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'alive' | 'dead' | 'songzhong' | 'normal'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'alive' | 'dead' | 'songzhong' | 'normal' | 'fronting'>('all');
   const [stripEmojiEnabled, setStripEmojiEnabled] = useState(true);
   const [sortBy, setSortBy] = useState<'default' | 'weight_desc' | 'latency_asc' | 'latency_desc' | 'name'>('default');
 
@@ -396,6 +396,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
         if (statusFilter === 'dead' && n.is_alive !== false) return false;
         if (statusFilter === 'songzhong' && !n.is_songzhong) return false;
         if (statusFilter === 'normal' && n.is_songzhong) return false;
+        if (statusFilter === 'fronting' && !n.requires_fronting && !n.dialer_proxy) return false;
 
         return true;
       })
@@ -466,7 +467,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
           </div>
           <span className="text-slate-300 dark:text-slate-700">·</span>
           <span className="text-slate-500 dark:text-slate-400">
-            后台每 {Math.round((patrol?.patrol_interval_s || 600) / 60)} 分钟自动测试全量节点可用性
+            后台每 {Math.round((patrol?.patrol_interval_s || 3600) / 60)} 分钟自动测试全量节点可用性
           </span>
           <span className="text-slate-300 dark:text-slate-700">·</span>
           <span className="text-slate-600 dark:text-slate-300">
@@ -757,6 +758,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
             <option value="dead">仅不可用节点 ({stats.dead_count})</option>
             <option value="songzhong">仅送中节点 ({stats.songzhong_count})</option>
             <option value="normal">仅正常非送中</option>
+            <option value="fronting">仅需前置节点</option>
           </select>
 
           {/* 实时过滤 Emoji 预览切换 */}
@@ -906,13 +908,17 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
                           >
                             {displayName}
                           </span>
-                          {n.dialer_proxy && (
+                          {(n.requires_fronting || n.dialer_proxy) && (
                             <span
-                              title={`经此前置代理中继 (dialer-proxy): ${n.dialer_proxy}`}
-                              className="inline-flex items-center gap-1 text-xs font-mono px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0"
+                              title={
+                                n.dialer_proxy
+                                  ? `需前置代理中继 (dialer-proxy: ${n.dialer_proxy})，已跳过巡检`
+                                  : '订阅源/规则标记为需前置代理，已跳过巡检'
+                              }
+                              className="inline-flex items-center gap-1 text-xs font-mono px-1.5 py-0.5 rounded-sm bg-accent/10 text-accent border border-accent/25 shrink-0"
                             >
-                              <LinkIcon size={10} className="text-slate-400 dark:text-slate-500 shrink-0" />
-                              <span>{n.dialer_proxy}</span>
+                              <LinkIcon size={10} className="text-accent shrink-0" />
+                              <span>{n.dialer_proxy ? `需前置: ${n.dialer_proxy}` : '需前置'}</span>
                             </span>
                           )}
                         </div>
@@ -986,6 +992,13 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
                         ) : typeof n.latency_ms === 'number' && n.latency_ms > 0 ? (
                           <span className={latencyColor(n.latency_ms, n.is_alive)}>
                             {n.latency_ms < 1 ? '<1 ms' : `${Math.round(n.latency_ms)} ms`}
+                          </span>
+                        ) : (n.requires_fronting || n.dialer_proxy) ? (
+                          <span
+                            className="text-accent text-2xs font-medium cursor-help"
+                            title="该节点需要前置代理才能连通，已跳过直接巡检"
+                          >
+                            免巡检
                           </span>
                         ) : (
                           <span className="text-slate-400 dark:text-slate-600 font-normal">未检测</span>

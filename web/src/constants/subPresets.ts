@@ -154,6 +154,7 @@ export interface GroupTemplate {
   includes?: string[];
   exclude_songzhong?: boolean;
   exclude_invalid?: boolean;
+  include_fronting?: boolean;
   interval?: number;
   tolerance?: number;
   dialer_proxy?: string;

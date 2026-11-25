@@ -281,6 +281,8 @@ type ProxyGroupDef struct {
 	ExcludeSongzhong bool `json:"exclude_songzhong,omitempty"`
 	// ExcludeInvalid 是否排除无法连通或无效的节点
 	ExcludeInvalid bool `json:"exclude_invalid,omitempty"`
+	// IncludeFronting 是否包含需要前置代理（dialer-proxy / detour）才能连通的节点（默认 false 不包含）
+	IncludeFronting bool `json:"include_fronting,omitempty"`
 	// OnlySelfBuilt 是否仅包含本系统自建节点
 	OnlySelfBuilt bool `json:"only_self_built,omitempty"`
 
@@ -362,6 +364,8 @@ type ProxyNode struct {
 
 	// DialerProxy 前置中转代理（Clash 的 dialer-proxy / sing-box 的 detour）
 	DialerProxy string `json:"dialer_proxy,omitempty"`
+	// RequiresFronting 标记该节点在订阅源/规则中需要前置代理才能连通（跳过直接巡检）
+	RequiresFronting bool `json:"requires_fronting,omitempty"`
 
 	// 溯源信息（不参与渲染）
 	SourceID    string `json:"source_id,omitempty"`

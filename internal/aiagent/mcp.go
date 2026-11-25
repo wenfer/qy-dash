@@ -546,6 +546,7 @@ func (h *MCPHandler) handleResourcesRead(params json.RawMessage) (any, *JSONRPCE
 						"scope_mode":        "string (all: 所有节点, rule: 仅筛选节点, self: 仅自建节点)",
 						"exclude_songzhong": "boolean (是否排除送中节点，即被 Google/YouTube 识别为中国大陆的节点)",
 						"exclude_invalid":   "boolean (是否排除离线或连通性异常节点)",
+						"include_fronting":  "boolean (是否包含需要前置代理 dialer-proxy/detour 的节点，默认 false)",
 						"url":               "string (测速探针 URL，如 http://www.gstatic.com/generate_204)",
 						"interval":          "integer (测速周期秒数，默认 300)",
 						"tolerance":         "integer (测速容差毫秒数，如 50)",

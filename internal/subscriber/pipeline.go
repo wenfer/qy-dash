@@ -228,6 +228,7 @@ func filterNodes(nodes []model.ProxyNode, rule *model.ConversionRule) []model.Pr
 		if dp := strings.TrimSpace(rule.DialerProxy); dp != "" {
 			norm := NormalizeDialerProxy(dp)
 			n.DialerProxy = norm
+			n.RequiresFronting = true
 			if n.Params == nil {
 				n.Params = make(map[string]string)
 			}
@@ -235,10 +236,13 @@ func filterNodes(nodes []model.ProxyNode, rule *model.ConversionRule) []model.Pr
 			n.Params["dialer-proxy"] = norm
 		} else if n.DialerProxy != "" {
 			n.DialerProxy = NormalizeDialerProxy(n.DialerProxy)
+			n.RequiresFronting = true
 			if n.Params != nil {
 				n.Params["dialer_proxy"] = n.DialerProxy
 				n.Params["dialer-proxy"] = n.DialerProxy
 			}
+		} else if nodeRequiresFronting(n) {
+			n.RequiresFronting = true
 		}
 		out = append(out, n)
 	}

@@ -417,6 +417,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       includes: tmpl.includes || [],
       exclude_songzhong: tmpl.exclude_songzhong ?? false,
       exclude_invalid: tmpl.exclude_invalid ?? false,
+      include_fronting: tmpl.include_fronting ?? false,
       interval: tmpl.interval || 300,
       tolerance: tmpl.tolerance || 50,
     });

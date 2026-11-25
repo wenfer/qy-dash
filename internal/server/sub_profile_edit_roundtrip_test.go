@@ -81,7 +81,7 @@ func TestSubProfileGroupEditRoundTrip(t *testing.T) {
 			{
 				"name": "Google", "type": "select",
 				"filter": "", "exclude": "(?i)CN", "scope_mode": "all",
-				"exclude_songzhong": false, "exclude_invalid": false,
+				"exclude_songzhong": false, "exclude_invalid": false, "include_fronting": true,
 			},
 			{
 				"name": "港区", "type": "url-test",
@@ -103,6 +103,7 @@ func TestSubProfileGroupEditRoundTrip(t *testing.T) {
 	assertField(t, g, "exclude", "(?i)CN")
 	assertField(t, g, "exclude_songzhong", false)
 	assertField(t, g, "exclude_invalid", false)
+	assertField(t, g, "include_fronting", true)
 
 	normal := groupByName(t, groups, "港区")
 	assertField(t, normal, "scope_mode", "self")
