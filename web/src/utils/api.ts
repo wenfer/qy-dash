@@ -934,6 +934,7 @@ export const createSubSource = (params: {
   request_headers?: string;
   timeout_sec?: number;
   proxy_mode?: string;
+  probe_mode?: string;
 }): Promise<SubscriptionSource> => {
   return requestPostJson('/api/v1/subscriptions/sources', params, '创建订阅源失败');
 };
@@ -950,6 +951,7 @@ export const updateSubSource = (
     request_headers: string;
     timeout_sec: number;
     proxy_mode: string;
+    probe_mode: string;
   }>
 ): Promise<SubscriptionSource> => {
   return requestPutJson(`/api/v1/subscriptions/sources/${id}`, params, '更新订阅源失败');

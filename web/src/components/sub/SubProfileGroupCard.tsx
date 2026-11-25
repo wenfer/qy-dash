@@ -10,6 +10,7 @@ import {
   Server as ServerIcon,
   ShieldAlert,
   Trash2,
+  WifiOff,
 } from 'lucide-react';
 import type { ProxyGroupDef } from '../../types';
 import {
@@ -187,6 +188,17 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
             >
               <ShieldAlert size={10} className="text-warn shrink-0" />
               <span className="whitespace-nowrap">过滤送中</span>
+            </span>
+          )}
+
+          {/* 过滤不可用节点徽标 */}
+          {g.exclude_invalid && (
+            <span
+              className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
+              title="已过滤测活离线或不可用节点"
+            >
+              <WifiOff size={10} className="text-slate-500 shrink-0" />
+              <span className="whitespace-nowrap">过滤不可用</span>
             </span>
           )}
 

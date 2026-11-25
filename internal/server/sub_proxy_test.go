@@ -3,8 +3,10 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -271,5 +273,87 @@ func TestSubProxyFetchDispatch(t *testing.T) {
 	previewAuto := subMgr.PreviewSource(context.Background(), srcAuto.ID)
 	if previewAuto.Error != "" {
 		t.Fatalf("PreviewSource with auto proxy failed: %s", previewAuto.Error)
+	}
+}
+
+func TestRemoteProbeScriptAndOutputParser(t *testing.T) {
+	// 启动真实临时 TCP 端口 + 关闭端口用于端到端验证生成脚本
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen failed: %v", err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			c, aerr := ln.Accept()
+			if aerr != nil {
+				return
+			}
+			_ = c.Close()
+		}
+	}()
+	openPort := ln.Addr().(*net.TCPAddr).Port
+
+	closedLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen2 failed: %v", err)
+	}
+	closedPort := closedLn.Addr().(*net.TCPAddr).Port
+	_ = closedLn.Close()
+
+	targets := []model.RemoteNodeProbeTarget{
+		{Key: "open-tcp", Host: "127.0.0.1", Port: openPort, Protocol: "vless"},
+		{Key: "closed-tcp", Host: "127.0.0.1", Port: closedPort, Protocol: "trojan"},
+		{Key: "wg-udp", Host: "127.0.0.1", Port: closedPort, Protocol: "wireguard"},
+	}
+
+	script, err := buildRemoteProbeScript(targets)
+	if err != nil {
+		t.Fatalf("buildRemoteProbeScript failed: %v", err)
+	}
+
+	cmd := exec.Command("sh", "-c", script)
+	outBytes, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("remote probe script execution failed: %v\noutput:\n%s", err, string(outBytes))
+	}
+
+	results, err := parseRemoteProbeOutput(string(outBytes), targets)
+	if err != nil {
+		t.Fatalf("parseRemoteProbeOutput failed: %v\noutput:\n%s", err, string(outBytes))
+	}
+	if len(results) != 3 {
+		t.Fatalf("expected 3 results, got %d", len(results))
+	}
+
+	byKey := make(map[string]model.RemoteNodeProbeResult, len(results))
+	for _, r := range results {
+		byKey[r.Key] = r
+	}
+	if !byKey["open-tcp"].IsAlive || byKey["open-tcp"].LatencyMs <= 0 {
+		t.Fatalf("expected open-tcp alive with positive latency, got %+v", byKey["open-tcp"])
+	}
+	if byKey["closed-tcp"].IsAlive {
+		t.Fatalf("expected closed-tcp dead, got %+v", byKey["closed-tcp"])
+	}
+	if byKey["wg-udp"].IsAlive {
+		t.Fatalf("expected wg-udp not alive without credential handshake, got %+v", byKey["wg-udp"])
+	}
+
+	// 验证 Shell fallback 标记解析与主机安全过滤
+	shOut := "Welcome MOTD\nQY_PROBE_SH|0|ok|14.2|\nQY_PROBE_SH|1|fail|0|Connection Refused\n"
+	shResults, err := parseRemoteProbeOutput(shOut, targets[:2])
+	if err != nil {
+		t.Fatalf("parseRemoteProbeOutput sh fallback failed: %v", err)
+	}
+	if len(shResults) != 2 || !shResults[0].IsAlive || shResults[0].LatencyMs != 14.2 || shResults[1].IsAlive {
+		t.Fatalf("unexpected sh fallback results: %+v", shResults)
+	}
+
+	if isSafeProbeHost("") || isSafeProbeHost("-bad") || isSafeProbeHost("1.1.1.1;rm -rf /") {
+		t.Fatalf("isSafeProbeHost accepted unsafe host")
+	}
+	if !isSafeProbeHost("res.example-host_1.com") || !isSafeProbeHost("2001:db8::1") {
+		t.Fatalf("isSafeProbeHost rejected valid host")
 	}
 }

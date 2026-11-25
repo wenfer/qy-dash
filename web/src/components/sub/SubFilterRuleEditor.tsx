@@ -28,6 +28,7 @@ export interface SubFilterRuleEditorProps {
   scopeMode?: 'rule' | 'all' | 'self';
   onlySelfBuilt?: boolean;
   excludeSongzhong?: boolean;
+  excludeInvalid?: boolean;
   selfBuiltNodes: {
     id: string;
     name: string;
@@ -41,6 +42,7 @@ export interface SubFilterRuleEditorProps {
     scope_mode?: 'rule' | 'all' | 'self';
     only_self_built?: boolean;
     exclude_songzhong?: boolean;
+    exclude_invalid?: boolean;
   }) => void;
 }
 
@@ -59,6 +61,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
   scopeMode: externalScopeMode,
   onlySelfBuilt = false,
   excludeSongzhong = false,
+  excludeInvalid = false,
   selfBuiltNodes,
   onChange,
 }) => {
@@ -379,22 +382,22 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
   const isSandboxOpen = showSandbox || Boolean(testNodeName.trim());
 
   return (
-    <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5">
+    <div className="p-3 rounded-lg glass-section space-y-2.5">
       {/* 顶部标题、模式切换 */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-800/80">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-white/10">
         <div className="flex items-center space-x-1.5">
           <Tag size={13} className="text-accent" />
           <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">节点筛选</span>
         </div>
 
         {/* 模式切换药丸 */}
-        <div className="flex items-center p-0.5 rounded-md bg-slate-200/70 dark:bg-slate-800/70 text-xs">
+        <div className="flex items-center p-0.5 rounded-md bg-white/55 dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/10 text-xs">
           <button
             type="button"
             onClick={() => setMode('visual')}
             className={`px-2 py-0.5 rounded text-2xs font-medium transition cursor-pointer flex items-center space-x-1 ${
               mode === 'visual'
-                ? 'bg-white/70 dark:bg-white/10 text-slate-900 dark:text-white shadow-2xs font-semibold'
+                ? 'bg-white/85 dark:bg-white/15 text-slate-900 dark:text-white shadow-2xs font-semibold'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -406,7 +409,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             onClick={() => setMode('raw')}
             className={`px-2 py-0.5 rounded text-2xs font-medium transition cursor-pointer flex items-center space-x-1 ${
               mode === 'raw'
-                ? 'bg-white/70 dark:bg-white/10 text-slate-900 dark:text-white shadow-2xs font-semibold'
+                ? 'bg-white/85 dark:bg-white/15 text-slate-900 dark:text-white shadow-2xs font-semibold'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
@@ -420,7 +423,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center space-x-2">
           <span className="text-2xs font-medium text-slate-500 dark:text-slate-400 shrink-0">范围:</span>
-          <div className="inline-flex items-center p-0.5 rounded-md bg-slate-200/70 dark:bg-slate-800/70 text-xs">
+          <div className="inline-flex items-center p-0.5 rounded-md bg-white/55 dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/10 text-xs">
             <button
               type="button"
               onClick={() => {
@@ -429,7 +432,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
               }}
               className={`px-2.5 py-1 rounded text-2xs font-medium transition cursor-pointer ${
                 scopeMode === 'all'
-                  ? 'bg-white/70 dark:bg-white/10 text-slate-900 dark:text-white shadow-2xs font-semibold'
+                  ? 'bg-white/85 dark:bg-white/15 text-slate-900 dark:text-white shadow-2xs font-semibold'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -444,7 +447,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
               }}
               className={`px-2.5 py-1 rounded text-2xs font-medium transition cursor-pointer ${
                 scopeMode === 'self'
-                  ? 'bg-white/70 dark:bg-white/10 text-slate-900 dark:text-white shadow-2xs font-semibold'
+                  ? 'bg-white/85 dark:bg-white/15 text-slate-900 dark:text-white shadow-2xs font-semibold'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
               title="仅限系统自建节点，外部订阅不参与"
@@ -469,23 +472,42 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
           </div>
         </div>
 
-        {/* 紧凑内联：过滤送中开关 */}
-        <label
-          className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-md text-2xs font-medium border cursor-pointer select-none transition ${
-            excludeSongzhong
-              ? 'bg-white/55 dark:bg-white/[0.08] border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100'
-              : 'glass-chip text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700'
-          }`}
-          title="剔除被判定为送中的节点，避免触发 AI / 流媒体风控"
-        >
-          <input
-            type="checkbox"
-            checked={Boolean(excludeSongzhong)}
-            onChange={(e) => onChange({ exclude_songzhong: e.target.checked })}
-            className="rounded-xs border-slate-300 dark:border-slate-700 text-accent focus:ring-accent cursor-pointer h-3.5 w-3.5"
-          />
-          <span>过滤送中</span>
-        </label>
+        {/* 紧凑内联：过滤送中 & 过滤不可用开关 */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <label
+            className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-md text-2xs font-medium border cursor-pointer select-none transition ${
+              excludeSongzhong
+                ? 'bg-white/55 dark:bg-white/[0.08] border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100'
+                : 'glass-chip text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700'
+            }`}
+            title="剔除被判定为送中的节点，避免触发 AI / 流媒体风控"
+          >
+            <input
+              type="checkbox"
+              checked={Boolean(excludeSongzhong)}
+              onChange={(e) => onChange({ exclude_songzhong: e.target.checked })}
+              className="rounded-xs border-slate-300 dark:border-slate-700 text-accent focus:ring-accent cursor-pointer h-3.5 w-3.5"
+            />
+            <span>过滤送中</span>
+          </label>
+
+          <label
+            className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-md text-2xs font-medium border cursor-pointer select-none transition ${
+              excludeInvalid
+                ? 'bg-white/55 dark:bg-white/[0.08] border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100'
+                : 'glass-chip text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700'
+            }`}
+            title="剔除测活离线或地址无效的节点；对于依赖前置代理才通的家宽等节点，如需跳过面板测活过滤可取消勾选（同时注意转换规则中勿开启全局「过滤无效节点」）"
+          >
+            <input
+              type="checkbox"
+              checked={Boolean(excludeInvalid)}
+              onChange={(e) => onChange({ exclude_invalid: e.target.checked })}
+              className="rounded-xs border-slate-300 dark:border-slate-700 text-accent focus:ring-accent cursor-pointer h-3.5 w-3.5"
+            />
+            <span>过滤不可用</span>
+          </label>
+        </div>
       </div>
 
       {scopeMode === 'self' && (
@@ -521,7 +543,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                   {/* 标签列表 */}
                   <div
                     onClick={() => includeInputRef.current?.focus()}
-                    className="flex flex-wrap items-center gap-1.5 min-h-[30px] max-h-[68px] overflow-y-auto p-1.5 rounded bg-slate-50/50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 cursor-text"
+                    className="flex flex-wrap items-center gap-1.5 min-h-[30px] max-h-[68px] overflow-y-auto p-1.5 rounded bg-white/40 dark:bg-white/[0.04] border border-dashed border-slate-200/80 dark:border-white/10 cursor-text"
                   >
                     {includeTokens.map((token) => (
                       <span
@@ -618,7 +640,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                   {/* 排除标签列表 */}
                   <div
                     onClick={() => excludeInputRef.current?.focus()}
-                    className="flex flex-wrap items-center gap-1.5 min-h-[30px] max-h-[68px] overflow-y-auto p-1.5 rounded bg-slate-50/50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 cursor-text"
+                    className="flex flex-wrap items-center gap-1.5 min-h-[30px] max-h-[68px] overflow-y-auto p-1.5 rounded bg-white/40 dark:bg-white/[0.04] border border-dashed border-slate-200/80 dark:border-white/10 cursor-text"
                   >
                     {excludeTokens.map((token) => (
                       <span
@@ -714,7 +736,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
 
               <div
                 onClick={() => excludeInputRef.current?.focus()}
-                className="flex flex-wrap items-center gap-1.5 min-h-[30px] max-h-[68px] overflow-y-auto p-1.5 rounded bg-slate-50/50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 cursor-text"
+                className="flex flex-wrap items-center gap-1.5 min-h-[30px] max-h-[68px] overflow-y-auto p-1.5 rounded bg-white/40 dark:bg-white/[0.04] border border-dashed border-slate-200/80 dark:border-white/10 cursor-text"
               >
                 {excludeTokens.map((token) => (
                   <span
@@ -875,7 +897,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
         <button
           type="button"
           onClick={() => setShowSandbox(!showSandbox)}
-          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-850 transition cursor-pointer select-none"
+          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md glass-btn text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none"
         >
           <div className="flex items-center space-x-1.5 text-2xs min-w-0">
             <FlaskConical size={12} className="text-accent shrink-0" />

@@ -274,6 +274,7 @@ func NewServer(
 		terminalShares:  make(map[string]*TerminalShareSession),
 	}
 	subMgr.SetProxyFetcher(srv)
+	subMgr.SetNodeProber(srv)
 	dnsMgr.SetChangeHook(srv.notifyDDNSChange)
 	var trafficRepo *store.TrafficRepository
 	if db != nil {

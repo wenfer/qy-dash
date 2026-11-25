@@ -29,7 +29,7 @@ const (
 	// scanInterval 后台扫描周期。
 	scanInterval = 60 * time.Second
 	// defaultPatrolInterval 后台节点可用性定时巡检周期。
-	defaultPatrolInterval = 10 * time.Minute
+	defaultPatrolInterval = 1 * time.Hour
 	// sourceRefreshInterval 同一源两次自动刷新的最小间隔。
 	// 上游机场站风控敏感，不宜过于频繁；客户端侧由 cache_ttl_sec 兜底新鲜度。
 	sourceRefreshInterval = 6 * time.Hour
@@ -45,7 +45,7 @@ const (
 	// 到 TTL 到期（最长 24h），用户看到「升级了但订阅没变」。
 	//
 	// 没有任何自动机制能发现你忘记递增，只能靠这条注释和 code review。
-	pipelineVersion = 2
+	pipelineVersion = 3
 )
 
 // hitCounter 是命中数的内存累加器。
@@ -96,8 +96,9 @@ type Manager struct {
 	nodeRepo    *store.NodeRepository
 	profileRepo *store.SubProfileRepo
 	serverRepo  *store.ServerRepository
-	fetcher     *Fetcher
+	fetcher      *Fetcher
 	proxyFetcher RemoteProxyFetcher
+	remoteProber RemoteNodeProber
 
 	// ServerQualityGetter 运行时获取服务器 IP 质量与送中检测结果（支持联动 VPS Agent 执行真实双网卡/双栈判定）
 	serverQualityGetter ServerQualityGetter
@@ -249,6 +250,45 @@ func (m *Manager) SetProxyFetcher(pf RemoteProxyFetcher) {
 	m.mu.Lock()
 	m.proxyFetcher = pf
 	m.mu.Unlock()
+}
+
+// RemoteNodeProber 抽象通过在线 VPS Agent 远端批量探测节点存活与延迟的能力
+type RemoteNodeProber interface {
+	ProbeNodesViaNode(ctx context.Context, serverID string, targets []model.RemoteNodeProbeTarget) ([]model.RemoteNodeProbeResult, error)
+	ProbeNodesWithAutoNode(ctx context.Context, targets []model.RemoteNodeProbeTarget) ([]model.RemoteNodeProbeResult, error)
+}
+
+// SetNodeProber 注入远端节点代测服务。
+func (m *Manager) SetNodeProber(np RemoteNodeProber) {
+	m.mu.Lock()
+	m.remoteProber = np
+	m.mu.Unlock()
+}
+
+func (m *Manager) currentNodeProber() RemoteNodeProber {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.remoteProber
+}
+
+// resolveSourceProbeMode 解析订阅源生效的节点测活模式：
+// 未配置或 direct 返回 direct；follow 跟随 ProxyMode；其余返回 auto 或 node:<id>。
+func resolveSourceProbeMode(src *model.SubscriptionSource) string {
+	if src == nil {
+		return model.SubProbeModeDirect
+	}
+	pm := strings.TrimSpace(src.ProbeMode)
+	if pm == "" || pm == model.SubProbeModeDirect {
+		return model.SubProbeModeDirect
+	}
+	if pm == model.SubProbeModeFollow {
+		proxyMode := strings.TrimSpace(src.ProxyMode)
+		if proxyMode == "" || proxyMode == model.SubProxyModeDirect {
+			return model.SubProbeModeDirect
+		}
+		return proxyMode
+	}
+	return pm
 }
 
 func (m *Manager) currentProxyFetcher() RemoteProxyFetcher {
@@ -600,10 +640,24 @@ func (m *Manager) loadBuiltinNodes() ([]model.ProxyNode, error) {
 
 // ---- Merge / 转换 ----
 
+// profileAllowsUnavailableNodes 判断整形方案中是否存在关闭了「过滤不可用节点」(ExcludeInvalid=false)
+// 且负责承接底层物理节点的策略组；若有，mergeNodes 不在源头抢先丢弃离线节点，交由规则与各策略组独立控制。
+func profileAllowsUnavailableNodes(profile *RenderProfile) bool {
+	if profile == nil {
+		return false
+	}
+	for _, g := range profile.Groups {
+		if g.Selector != nil && !g.Selector.ExcludeInvalid {
+			return true
+		}
+	}
+	return false
+}
+
 // mergeNodes 按 sub_sources.sort_order 升序拼接各源节点。
 // builtin_xray 类型的源直接读自建节点；任一引用规则勾选 embed_local_nodes 时
 // 额外并入全部自建节点（多个来源/规则勾选也只并入一次）。
-func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput, rules []*model.ConversionRule) ([]model.ProxyNode, []string, []model.OutputSourceStatus, bool, error) {
+func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput, rules []*model.ConversionRule, allowUnavailable bool) ([]model.ProxyNode, []string, []model.OutputSourceStatus, bool, error) {
 	all, err := m.sourceRepo.List()
 	if err != nil {
 		return nil, nil, nil, false, err
@@ -752,7 +806,9 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 		}
 	}
 
-	// 从源头直接过滤无效与离线节点，不参与后续任何条件与分流计算
+	// 当策略组全部开启过滤（或未挂载允许不可用节点的方案）时，从源头过滤无效与离线节点；
+	// 若方案中存在明确关闭 ExcludeInvalid 的策略组，则仅在此阶段过滤语法无效的空地址/非法端口节点，
+	// 把「是否过滤不可用节点」下放给策略组各自决定。
 	var validNodes []model.ProxyNode
 	var offlineCount int
 	for _, n := range nodes {
@@ -760,7 +816,7 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 			offlineCount++
 			continue
 		}
-		if !n.IsAlive {
+		if !allowUnavailable && !n.IsAlive {
 			offlineCount++
 			continue
 		}
@@ -928,6 +984,11 @@ func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource
 	_ = m.sourceRepo.UpdateFetchStatus(s)
 	nodesCopy := make([]model.ProxyNode, len(nodes))
 	copy(nodesCopy, nodes)
+	for i := range nodesCopy {
+		nodesCopy[i].SourceID = s.ID
+		nodesCopy[i].SourceName = s.Name
+		nodesCopy[i].SourceOrder = s.SortOrder
+	}
 	go m.DetectSongzhongForNodes(nodesCopy)
 	return annotate(nodes, s.ID, s.Name, s.SortOrder, s.EffectivePrefix()), false, nil
 }
@@ -1062,7 +1123,14 @@ func (m *Manager) PreviewOutput(ctx context.Context, outputID string, formatOver
 		return preview
 	}
 
-	nodes, warnings, sourceBreakdown, _, err := m.mergeNodes(ctx, out, rules)
+	profile, pErr := m.loadProfile(out)
+	if pErr != nil {
+		preview.Error = pErr.Error()
+		preview.ElapsedMS = time.Since(start).Milliseconds()
+		return preview
+	}
+
+	nodes, warnings, sourceBreakdown, _, err := m.mergeNodes(ctx, out, rules, profileAllowsUnavailableNodes(profile))
 	preview.ElapsedMS = time.Since(start).Milliseconds()
 	preview.SourceBreakdown = sourceBreakdown
 	preview.Warnings = append(preview.Warnings, warnings...)
@@ -1082,11 +1150,6 @@ func (m *Manager) PreviewOutput(ctx context.Context, outputID string, formatOver
 	// 预览必须与服务路径用同一套整形方案，否则「预览看到的」与
 	// 「客户端实际拿到的」会静默分叉——而预览的全部价值就是让用户
 	// 在发布前看到真实结果。
-	profile, err := m.loadProfile(out)
-	if err != nil {
-		preview.Error = err.Error()
-		return preview
-	}
 	rendered, err := RenderWithProfile(nodes, format, profile)
 	if err != nil {
 		preview.Error = err.Error()
@@ -1142,7 +1205,26 @@ func (m *Manager) PreviewCandidate(ctx context.Context, out *model.SubscriptionO
 		}
 	}
 
-	nodes, warnings, sourceBreakdown, _, err := m.mergeNodes(ctx, out, rules)
+	var profile *RenderProfile
+	if inlineProfile != nil && len(inlineProfile.Groups) > 0 {
+		rp, rpErr := buildRenderProfile(inlineProfile)
+		if rpErr != nil {
+			preview.Error = rpErr.Error()
+			preview.ElapsedMS = time.Since(start).Milliseconds()
+			return preview
+		}
+		profile = &rp
+	} else {
+		var lpErr error
+		profile, lpErr = m.loadProfile(out)
+		if lpErr != nil {
+			preview.Error = lpErr.Error()
+			preview.ElapsedMS = time.Since(start).Milliseconds()
+			return preview
+		}
+	}
+
+	nodes, warnings, sourceBreakdown, _, err := m.mergeNodes(ctx, out, rules, profileAllowsUnavailableNodes(profile))
 	preview.ElapsedMS = time.Since(start).Milliseconds()
 	preview.SourceBreakdown = sourceBreakdown
 	preview.Warnings = append(preview.Warnings, warnings...)
@@ -1150,22 +1232,6 @@ func (m *Manager) PreviewCandidate(ctx context.Context, out *model.SubscriptionO
 	if err != nil {
 		preview.Error = err.Error()
 		return preview
-	}
-
-	var profile *RenderProfile
-	if inlineProfile != nil && len(inlineProfile.Groups) > 0 {
-		rp, err := buildRenderProfile(inlineProfile)
-		if err != nil {
-			preview.Error = err.Error()
-			return preview
-		}
-		profile = &rp
-	} else {
-		profile, err = m.loadProfile(out)
-		if err != nil {
-			preview.Error = err.Error()
-			return preview
-		}
 	}
 
 	rendered, err := RenderWithProfile(nodes, format, profile)
@@ -1241,8 +1307,13 @@ func (m *Manager) ServeOutput(ctx context.Context, outputID string, formatOverri
 		return m.finishServe(out, cached, format, false), nil
 	}
 
+	profile, pErr := m.loadProfile(out)
+	if pErr != nil {
+		return nil, pErr
+	}
+
 	// 慢路径：重新构建
-	nodes, scriptWarnings, _, hasDegraded, err := m.mergeNodes(ctx, out, rules)
+	nodes, scriptWarnings, _, hasDegraded, err := m.mergeNodes(ctx, out, rules, profileAllowsUnavailableNodes(profile))
 	if err != nil {
 		// 构建失败：降级服务未过期的旧缓存（若有）
 		if cached, gerr := m.cacheRepo.Get(key); gerr == nil && cached != nil {
@@ -1252,10 +1323,6 @@ func (m *Manager) ServeOutput(ctx context.Context, outputID string, formatOverri
 		return nil, err
 	}
 
-	profile, err := m.loadProfile(out)
-	if err != nil {
-		return nil, err
-	}
 	rendered, err := RenderWithProfile(nodes, format, profile)
 	if err != nil {
 		return nil, err
@@ -1503,6 +1570,10 @@ func sourceConfigFingerprint(s *model.SubscriptionSource) string {
 	h.Write([]byte("|"))
 	// URL 是凭据，只参与哈希不落明文；URLPlain 仅在服务内解密后可得
 	h.Write([]byte(s.URLPlain))
+	if pm := strings.TrimSpace(s.ProbeMode); pm != "" && pm != model.SubProbeModeDirect {
+		h.Write([]byte("|probe="))
+		h.Write([]byte(pm))
+	}
 	return hex.EncodeToString(h.Sum(nil))[:32]
 }
 
@@ -1870,52 +1941,12 @@ func (m *Manager) patrolAllNodesInternal(ctx context.Context, force bool) (*mode
 		toCheck = append(toCheck, n)
 	}
 
-	concurrency := 16
-	if len(toCheck) < concurrency {
-		concurrency = len(toCheck)
-	}
-	if concurrency <= 0 {
-		concurrency = 1
-	}
-
-	ch := make(chan model.ProxyNode, len(toCheck))
-	for _, n := range toCheck {
-		ch <- n
-	}
-	close(ch)
-
-	resultsCh := make(chan *model.SubSongzhongStatus, len(toCheck))
-	var wg sync.WaitGroup
-	for i := 0; i < concurrency; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for node := range ch {
-				select {
-				case <-ctx.Done():
-					return
-				default:
-				}
-				key := NodeKey(node)
-				st := m.checkNodeStatus(ctx, node)
-				m.songzhongMap.Store(key, st)
-				if node.Host != "" {
-					m.songzhongMap.Store(strings.ToLower(strings.TrimSpace(node.Host)), st)
-				}
-				resultsCh <- st
-			}
-		}()
-	}
-	wg.Wait()
-	close(resultsCh)
-
-	var toSave []*model.SubSongzhongStatus
+	toSave := m.evaluateAndSaveNodes(ctx, toCheck)
 	var aliveCount, deadCount, szCount int
 	var totalLat float64
 	var latencyCount int
 
-	for st := range resultsCh {
-		toSave = append(toSave, st)
+	for _, st := range toSave {
 		if st.IsAlive {
 			aliveCount++
 			if st.LatencyMs > 0 {
@@ -1928,10 +1959,6 @@ func (m *Manager) patrolAllNodesInternal(ctx context.Context, force bool) (*mode
 		if st.IsSongzhong {
 			szCount++
 		}
-	}
-
-	if len(toSave) > 0 && m.sourceRepo != nil {
-		_ = m.sourceRepo.SaveSongzhongStatusBatch(toSave)
 	}
 
 	var avgLat float64
@@ -2021,10 +2048,113 @@ func (m *Manager) detectSongzhongForNodesInternal(nodes []model.ProxyNode, force
 		return
 	}
 
+	m.evaluateAndSaveNodes(ctx, toCheck)
+}
+
+// DetectSourceNodes 对指定订阅源的缓存节点触发一次异步测活（例如切换 probe_mode 后立即刷新结果）。
+func (m *Manager) DetectSourceNodes(sourceID string, force bool) {
+	if m.disableBackgroundProbe || m.sourceRepo == nil || strings.TrimSpace(sourceID) == "" {
+		return
+	}
+	src, err := m.sourceRepo.GetByID(sourceID)
+	if err != nil || src == nil || !src.Enabled {
+		return
+	}
+	nodes, err := m.sourceRepo.GetSourceNodes(sourceID)
+	if err != nil || len(nodes) == 0 {
+		return
+	}
+	annotated := annotate(nodes, src.ID, src.Name, src.SortOrder, src.EffectivePrefix())
+	go m.detectSongzhongForNodesInternal(annotated, force)
+}
+
+const maxRemoteProbeBatchSize = 60
+
+// evaluateAndSaveNodes 对待检测节点执行分组远端代测（若所属源配置）与本地直连并发评估，并批量写库。
+func (m *Manager) evaluateAndSaveNodes(ctx context.Context, toCheck []model.ProxyNode) []*model.SubSongzhongStatus {
+	if len(toCheck) == 0 {
+		return nil
+	}
+
+	// 1. 解析每个节点所属订阅源的测活网络配置，归集需走远端代测的批次
+	var sourcesByID map[string]*model.SubscriptionSource
+	if m.sourceRepo != nil {
+		if all, err := m.sourceRepo.List(); err == nil {
+			sourcesByID = make(map[string]*model.SubscriptionSource, len(all))
+			for _, s := range all {
+				if s != nil {
+					sourcesByID[s.ID] = s
+				}
+			}
+		}
+	}
+
+	remoteResults := make(map[string]*model.RemoteNodeProbeResult)
+	if np := m.currentNodeProber(); np != nil {
+		batches := make(map[string][]model.RemoteNodeProbeTarget)
+		for _, n := range toCheck {
+			effMode := resolveSourceProbeMode(sourcesByID[n.SourceID])
+			if effMode == model.SubProbeModeAuto || strings.HasPrefix(effMode, "node:") {
+				key := NodeKey(n)
+				if key == "" {
+					continue
+				}
+				batches[effMode] = append(batches[effMode], model.RemoteNodeProbeTarget{
+					Key:      key,
+					Host:     strings.Trim(strings.TrimSpace(n.Host), "[]"),
+					Port:     n.Port,
+					Protocol: CanonicalProtocol(n.Protocol),
+				})
+			}
+		}
+
+		for mode, targets := range batches {
+			for start := 0; start < len(targets); start += maxRemoteProbeBatchSize {
+				end := start + maxRemoteProbeBatchSize
+				if end > len(targets) {
+					end = len(targets)
+				}
+				chunk := targets[start:end]
+
+				var res []model.RemoteNodeProbeResult
+				var err error
+				if mode == model.SubProbeModeAuto {
+					res, err = np.ProbeNodesWithAutoNode(ctx, chunk)
+				} else {
+					serverID := strings.TrimPrefix(mode, "node:")
+					res, err = np.ProbeNodesViaNode(ctx, serverID, chunk)
+				}
+
+				if err != nil {
+					errMsg := fmt.Sprintf("远端代测不可用: %v", err)
+					for _, t := range chunk {
+						cp := model.RemoteNodeProbeResult{
+							Key:     t.Key,
+							IsAlive: false,
+							Error:   errMsg,
+						}
+						remoteResults[t.Key] = &cp
+					}
+					continue
+				}
+
+				for i := range res {
+					r := res[i]
+					remoteResults[r.Key] = &r
+				}
+			}
+		}
+	}
+
+	// 2. 并发执行综合状态评估（送中判定 + 存活结果合流 + 权重计算）
 	concurrency := 16
 	if len(toCheck) < concurrency {
 		concurrency = len(toCheck)
 	}
+	if concurrency <= 0 {
+		concurrency = 1
+	}
+
 	ch := make(chan model.ProxyNode, len(toCheck))
 	for _, n := range toCheck {
 		ch <- n
@@ -2032,7 +2162,6 @@ func (m *Manager) detectSongzhongForNodesInternal(nodes []model.ProxyNode, force
 	close(ch)
 
 	resultsCh := make(chan *model.SubSongzhongStatus, len(toCheck))
-
 	var wg sync.WaitGroup
 	for i := 0; i < concurrency; i++ {
 		wg.Add(1)
@@ -2046,7 +2175,7 @@ func (m *Manager) detectSongzhongForNodesInternal(nodes []model.ProxyNode, force
 				}
 
 				key := NodeKey(node)
-				st := m.checkNodeStatus(ctx, node)
+				st := m.checkNodeStatusWithLiveness(ctx, node, remoteResults[key])
 				m.songzhongMap.Store(key, st)
 				if node.Host != "" {
 					m.songzhongMap.Store(strings.ToLower(strings.TrimSpace(node.Host)), st)
@@ -2066,10 +2195,15 @@ func (m *Manager) detectSongzhongForNodesInternal(nodes []model.ProxyNode, force
 	if len(toSave) > 0 && m.sourceRepo != nil {
 		_ = m.sourceRepo.SaveSongzhongStatusBatch(toSave)
 	}
+	return toSave
 }
 
 // checkNodeStatus 对单个节点进行综合存活与送中检测判定
 func (m *Manager) checkNodeStatus(ctx context.Context, node model.ProxyNode) *model.SubSongzhongStatus {
+	return m.checkNodeStatusWithLiveness(ctx, node, nil)
+}
+
+func (m *Manager) checkNodeStatusWithLiveness(ctx context.Context, node model.ProxyNode, livenessOverride *model.RemoteNodeProbeResult) *model.SubSongzhongStatus {
 	key := NodeKey(node)
 	st := &model.SubSongzhongStatus{
 		NodeKey:   key,
@@ -2101,8 +2235,8 @@ func (m *Manager) checkNodeStatus(ctx context.Context, node model.ProxyNode) *mo
 
 	// 仅在尚未由 VPS Agent 完成判定时，才走服务端启发式兜底
 	if st.Reason == "" {
-		// 3. VLESS-Reality 探针检测
-		if strings.ToLower(node.Protocol) == "vless" && strings.ToLower(node.Params["security"]) == "reality" {
+		// 3. VLESS-Reality 探针检测（仅直连场景执行；走远端代测的家宽等节点跳过 CN 直连握手避免无效超时）
+		if livenessOverride == nil && strings.ToLower(node.Protocol) == "vless" && strings.ToLower(node.Params["security"]) == "reality" {
 			isSZ, reason, err := ProbeVLESSRealitySongzhong(ctx, node)
 			if err == nil && isSZ {
 				st.IsSongzhong = true
@@ -2121,8 +2255,17 @@ func (m *Manager) checkNodeStatus(ctx context.Context, node model.ProxyNode) *mo
 		st.Reason = "Google/YouTube 判定正常，未标记为送中"
 	}
 
-	// 5. 存活与连通性检测
-	isAlive, latency, liveErr := CheckNodeLiveness(ctx, node)
+	// 5. 存活与连通性检测（优先使用远端前置 Agent 代测结果）
+	var isAlive bool
+	var latency float64
+	var liveErr string
+	if livenessOverride != nil {
+		isAlive = livenessOverride.IsAlive
+		latency = livenessOverride.LatencyMs
+		liveErr = livenessOverride.Error
+	} else {
+		isAlive, latency, liveErr = CheckNodeLiveness(ctx, node)
+	}
 	st.IsAlive = isAlive
 	st.LatencyMs = latency
 	st.CheckError = liveErr

@@ -74,12 +74,35 @@ const (
 	SubProxyModeAuto   = "auto"
 )
 
-// AvailableProxyNode 代表可用于代拉订阅源的在线探针节点
+// SubProbeMode 订阅源节点测活网络模式
+const (
+	SubProbeModeDirect = "direct"
+	SubProbeModeAuto   = "auto"
+	SubProbeModeFollow = "follow"
+)
+
+// AvailableProxyNode 代表可用于代拉/代测订阅源的在线探针节点
 type AvailableProxyNode struct {
 	ID          string  `json:"id"`
 	Name        string  `json:"name"`
 	CountryCode string  `json:"country_code"`
 	LatencyMs   float64 `json:"latency_ms"`
+}
+
+// RemoteNodeProbeTarget 描述需要通过远端 Agent 代测的单条节点目标
+type RemoteNodeProbeTarget struct {
+	Key      string `json:"key"`
+	Host     string `json:"host"`
+	Port     int    `json:"port"`
+	Protocol string `json:"protocol"`
+}
+
+// RemoteNodeProbeResult 描述远端 Agent 返回的单节点存活与延迟结果
+type RemoteNodeProbeResult struct {
+	Key       string  `json:"key"`
+	IsAlive   bool    `json:"is_alive"`
+	LatencyMs float64 `json:"latency_ms"`
+	Error     string  `json:"error,omitempty"`
 }
 
 // ---- 实体 ----
@@ -103,6 +126,8 @@ type SubscriptionSource struct {
 	TimeoutSec     int    `json:"timeout_sec"`
 	// ProxyMode 请求网络代理模式：direct (直连) | auto (自动节点池) | node:<id> (指定节点)
 	ProxyMode string `json:"proxy_mode"`
+	// ProbeMode 节点测活网络模式：direct (直连) | follow (跟随 ProxyMode) | auto (自动海外节点池) | node:<id> (指定节点)
+	ProbeMode string `json:"probe_mode"`
 
 	// 运行时状态（由 Manager 回写）
 	LastFetchAt   *time.Time      `json:"last_fetch_at,omitempty"`

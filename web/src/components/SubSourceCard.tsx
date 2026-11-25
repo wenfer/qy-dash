@@ -175,6 +175,24 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
               {source.proxy_mode === 'auto' ? '代拉: 自动' : '代拉: 指定节点'}
             </span>
           )}
+          {source.probe_mode && source.probe_mode !== 'direct' && (
+            <span
+              className="text-2xs px-1.5 py-0.5 rounded-sm bg-accent/10 border border-accent/25 text-accent shrink-0 font-medium"
+              title={
+                source.probe_mode === 'follow'
+                  ? `节点测活跟随请求网络 (${source.proxy_mode || 'direct'})`
+                  : source.probe_mode === 'auto'
+                    ? '通过在线海外 VPS 节点池自动代测存活与延迟'
+                    : `指定 VPS 节点代测存活与延迟 (${source.probe_mode})`
+              }
+            >
+              {source.probe_mode === 'follow'
+                ? '代测: 跟随代拉'
+                : source.probe_mode === 'auto'
+                  ? '代测: 自动'
+                  : '代测: 指定节点'}
+            </span>
+          )}
           {!source.enabled && (
             <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 shrink-0 font-medium">
               已停用

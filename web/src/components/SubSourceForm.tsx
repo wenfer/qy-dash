@@ -61,6 +61,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
   const [requestHeaders, setRequestHeaders] = useState(source?.request_headers || '');
   const [timeoutSec, setTimeoutSec] = useState(source?.timeout_sec ?? 15);
   const [proxyMode, setProxyMode] = useState(source?.proxy_mode || 'direct');
+  const [probeMode, setProbeMode] = useState(source?.probe_mode || 'direct');
   const [proxyNodes, setProxyNodes] = useState<AvailableProxyNode[]>([]);
   const [loadingProxyNodes, setLoadingProxyNodes] = useState(false);
   const [enabled, setEnabled] = useState(source?.enabled ?? true);
@@ -174,6 +175,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
           request_headers: requestHeaders.trim(),
           timeout_sec: timeoutSec,
           proxy_mode: proxyMode,
+          probe_mode: probeMode,
           enabled,
         });
       } else {
@@ -187,6 +189,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
           request_headers: requestHeaders.trim(),
           timeout_sec: timeoutSec,
           proxy_mode: proxyMode,
+          probe_mode: probeMode,
           enabled,
         });
       }
@@ -202,11 +205,11 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
 
   return (
     <div
-      className="fixed inset-0 z-[60] backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-[60] glass-backdrop flex items-center justify-center p-4 animate-in fade-in duration-150"
       {...backdropProps}
     >
-      <div className="glass-modal rounded-lg max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-lg">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
+      <div className="glass-modal rounded-xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b glass-chrome">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">{isEdit ? '编辑订阅源' : '新增订阅源'}</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -215,7 +218,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -228,7 +231,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="例如：主力机场"
-              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition"
+              className="w-full glass-input rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent"
             />
           </div>
 
@@ -243,13 +246,13 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
               value={prefix}
               onChange={(e) => setPrefix(e.target.value)}
               placeholder="未填写则不加前缀，例如：[专线] 或 VIP-"
-              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition"
+              className="w-full glass-input rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent"
             />
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">源类型</label>
-            <div className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/55 dark:bg-white/[0.06] text-xs text-slate-700 dark:text-slate-400 font-medium">
+            <div className="px-3 py-2 rounded-lg glass-section text-xs text-slate-700 dark:text-slate-400 font-medium">
               {sourceType === 'builtin_xray' ? '本系统自建节点（历史源）' : '远端订阅'}
             </div>
             {sourceType === 'builtin_xray' && (
@@ -270,7 +273,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
                   <button
                     type="button"
                     onClick={handleCopyCurrentUrl}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer text-2xs"
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm glass-btn text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer text-2xs"
                     title="复制完整链接"
                   >
                     {copiedUrl ? <Check size={11} className="text-ok" /> : <Copy size={11} />}
@@ -283,7 +286,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
                 onChange={(e) => setUrl(e.target.value)}
                 onPaste={handleUrlPaste}
                 placeholder="https://sub.example.com/link/xxxxxx"
-                className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition"
+                className="w-full glass-input rounded-lg px-3 py-2 text-sm font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-accent"
               />
             </div>
           )}
@@ -294,7 +297,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
               <select
                 value={format}
                 onChange={(e) => setFormat(e.target.value as SubscriptionSource['format'])}
-                className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition cursor-pointer"
+                className="w-full glass-input rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent cursor-pointer"
               >
                 {FORMAT_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -309,7 +312,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
                 type="number"
                 value={sortOrder}
                 onChange={(e) => setSortOrder(Number(e.target.value) || 0)}
-                className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition tabular-nums"
+                className="w-full glass-input rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent tabular-nums"
               />
             </div>
           </div>
@@ -323,7 +326,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
                 min={1}
                 max={120}
                 onChange={(e) => setTimeoutSec(Number(e.target.value) || 15)}
-                className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition tabular-nums"
+                className="w-full glass-input rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent tabular-nums"
               />
             </div>
             <div className="flex items-end pb-2">
@@ -348,7 +351,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
               value={requestHeaders}
               onChange={(e) => setRequestHeaders(e.target.value)}
               placeholder='{"User-Agent":"clash-verge/v1"}'
-              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition"
+              className="w-full glass-input rounded-lg px-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-accent"
             />
           </div>
 
@@ -363,7 +366,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
               <select
                 value={proxyMode}
                 onChange={(e) => setProxyMode(e.target.value)}
-                className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition cursor-pointer"
+                className="w-full glass-input rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent cursor-pointer"
               >
                 <option value="direct">直连 (控制台本机网络直接拉取)</option>
                 <option value="auto">
@@ -388,17 +391,61 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
             </div>
           )}
 
+          {sourceType === 'remote' && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                节点测活网络
+                <span className="text-slate-500 font-normal ml-1">
+                  家宽或需前置中转的节点无法从 CN 直连测活，可指定海外在线 VPS 节点代测
+                </span>
+              </label>
+              <select
+                value={probeMode}
+                onChange={(e) => setProbeMode(e.target.value)}
+                className="w-full glass-input rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent cursor-pointer"
+              >
+                <option value="direct">直连测活 (控制台本机直接探测，默认)</option>
+                <option value="follow">
+                  跟随请求网络设置 ({proxyMode === 'direct' ? '当前为直连' : proxyMode === 'auto' ? '当前为自动节点池' : '当前为指定节点'})
+                </option>
+                <option value="auto">
+                  自动海外节点池代测 (优先选择非 CN 在线 VPS{proxyNodes.length > 0 ? ` · ${proxyNodes.length} 个节点就绪` : ''})
+                </option>
+                {proxyNodes.map((n) => (
+                  <option key={n.id} value={`node:${n.id}`}>
+                    指定节点代测: {n.name} {n.country_code ? `(${n.country_code})` : ''} {n.latency_ms > 0 ? `· ${Math.round(n.latency_ms)}ms` : ''}
+                  </option>
+                ))}
+                {probeMode.startsWith('node:') && !proxyNodes.some((n) => `node:${n.id}` === probeMode) && (
+                  <option value={probeMode} disabled>
+                    当前指定代测节点 (离线或不可用): {probeMode.replace('node:', '')}
+                  </option>
+                )}
+              </select>
+              {probeMode.startsWith('node:') && !proxyNodes.some((n) => `node:${n.id}` === probeMode) && (
+                <p className="text-2xs text-warn mt-1">
+                  当前指定的代测节点离线，测活将返回代测不可用提示，不会误回退 CN 直连。
+                </p>
+              )}
+              {probeMode === 'follow' && proxyMode === 'direct' && (
+                <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
+                  当前「请求网络」为直连，若节点需前置才能通，请将此处改为「自动海外节点池代测」或指定前置节点。
+                </p>
+              )}
+            </div>
+          )}
+
           {error && (
-            <div className="text-xs text-bad bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 font-medium">
+            <div className="text-xs text-bad glass-section rounded-lg px-3 py-2 font-medium">
               {error}
             </div>
           )}
         </div>
 
-        <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/40 flex items-center justify-between">
+        <div className="px-6 py-3.5 border-t glass-chrome flex items-center justify-between">
           <button
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white glass-btn cursor-pointer"
           >
             取消
           </button>

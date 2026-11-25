@@ -300,11 +300,6 @@ func buildRenderProfile(profile *model.SubProfile) (RenderProfile, error) {
 	groups := make([]model.ProxyGroupDef, len(profile.Groups))
 	copy(groups, profile.Groups)
 
-	// 针对策略组规范化：所有策略组默认开启存活与有效性过滤，无效与离线节点不参与任何策略计算
-	for i := range groups {
-		groups[i].ExcludeInvalid = true
-	}
-
 	groupIndexByName := make(map[string]int, len(groups))
 	for i, g := range groups {
 		groupIndexByName[g.Name] = i
@@ -464,7 +459,7 @@ func compileSelector(g model.ProxyGroupDef) (*NodeSelector, error) {
 
 	hasCriteria := isSelfBuilt || g.Filter != "" || g.Exclude != "" ||
 		len(g.Protocols) > 0 || len(g.Regions) > 0 ||
-		g.ExcludeSongzhong
+		g.ExcludeSongzhong || g.ExcludeInvalid
 
 	// 显式设定为全部节点模式
 	if isAllScope {

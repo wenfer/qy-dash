@@ -58,6 +58,7 @@ const emptyGroup = (): ProxyGroupDef => ({
   exclude: '',
   protocols: [],
   regions: [],
+  exclude_invalid: true,
   url: 'http://www.gstatic.com/generate_204',
   interval: 300,
   tolerance: 50,
@@ -72,6 +73,7 @@ const defaultGroups = (): ProxyGroupDef[] => [
     exclude: '',
     protocols: [],
     regions: [],
+    exclude_invalid: true,
   },
   {
     name: '前置节点',
@@ -81,6 +83,7 @@ const defaultGroups = (): ProxyGroupDef[] => [
     exclude: '',
     protocols: [],
     regions: [],
+    exclude_invalid: true,
   },
   {
     name: '自动测速',
@@ -91,6 +94,7 @@ const defaultGroups = (): ProxyGroupDef[] => [
     exclude: '',
     protocols: [],
     regions: [],
+    exclude_invalid: true,
     interval: 300,
     tolerance: 50,
   },
@@ -438,12 +442,14 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         type: 'select',
         includes: [],
         filter: '',
+        exclude_invalid: true,
       },
       {
         name: '前置节点',
         type: 'select',
         includes: [],
         filter: '',
+        exclude_invalid: true,
       },
       {
         name: 'Google',
@@ -491,6 +497,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         url: 'http://www.gstatic.com/generate_204',
         includes: [],
         filter: '',
+        exclude_invalid: true,
         interval: 300,
         tolerance: 50,
       },
@@ -500,6 +507,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         url: 'http://www.gstatic.com/generate_204',
         includes: [],
         filter: '(?i)香港|HK|Hong Kong|🇭🇰',
+        exclude_invalid: true,
         interval: 300,
         tolerance: 50,
       },
@@ -509,6 +517,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         url: 'http://www.gstatic.com/generate_204',
         includes: [],
         filter: '(?i)日本|JP|Japan|🇯🇵',
+        exclude_invalid: true,
         interval: 300,
         tolerance: 50,
       },
@@ -518,6 +527,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         url: 'http://www.gstatic.com/generate_204',
         includes: [],
         filter: '(?i)美国|US|United States|美|🇺🇸',
+        exclude_invalid: true,
         interval: 300,
         tolerance: 50,
       },
@@ -789,9 +799,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   const backdropProps = useModalBackdrop(onClose || (() => {}));
 
   const formCard = (
-    <div className={isEmbedded ? "glass-modal rounded-lg w-full h-[780px] max-h-[85vh] flex flex-col overflow-hidden shadow-xs relative" : "glass-modal rounded-lg max-w-4xl w-full h-[90vh] max-h-[90vh] flex flex-col overflow-hidden relative"}>
+    <div className={isEmbedded ? "glass-modal rounded-xl w-full h-[780px] max-h-[85vh] flex flex-col overflow-hidden relative" : "glass-modal rounded-xl max-w-4xl w-full h-[90vh] max-h-[90vh] flex flex-col overflow-hidden relative"}>
       {/* 顶部标题与快捷预设栏 */}
-      <div className={`border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2 shrink-0 ${isEmbedded ? 'px-4 py-2' : 'px-5 py-3'}`}>
+      <div className={`border-b glass-chrome flex flex-wrap items-center justify-between gap-2 shrink-0 ${isEmbedded ? 'px-4 py-2' : 'px-5 py-3'}`}>
         <div className="flex items-center space-x-2 min-w-0">
           <Layers size={16} className="text-accent shrink-0" />
           {!isEmbedded ? (
@@ -831,7 +841,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           <button
             type="button"
             onClick={loadStandardPreset}
-            className="px-2 py-0.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1"
+            className="px-2 py-0.5 rounded-md glass-btn text-slate-700 dark:text-slate-300 font-medium text-xs cursor-pointer flex items-center space-x-1"
             title="载入标准分流方案（常用服务与地区测速组）"
           >
             <Layers size={11} className="text-accent" />
@@ -840,7 +850,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           <button
             type="button"
             onClick={loadFallbackPreset}
-            className="px-2 py-0.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1"
+            className="px-2 py-0.5 rounded-md glass-btn text-slate-700 dark:text-slate-300 font-medium text-xs cursor-pointer flex items-center space-x-1"
             title="生成自建优先、机场备用的故障转移方案"
           >
             <ShieldCheck size={11} className="text-slate-500" />
@@ -850,7 +860,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             <button
               type="button"
               onClick={() => onClose()}
-              className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer ml-1"
+              className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 rounded-md hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer ml-1"
             >
               <X size={16} />
             </button>
@@ -859,13 +869,13 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       </div>
 
         {/* Tab 导航栏 */}
-        <div className="flex items-center justify-between px-5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-950/40 shrink-0">
+        <div className="flex items-center justify-between px-5 border-b glass-chrome shrink-0">
           <div className="flex space-x-1 pt-1.5">
             <button
               onClick={() => setActiveTab('groups')}
               className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'groups'
-                  ? 'border-accent/25 text-accent font-semibold'
+                  ? 'border-accent text-accent font-semibold'
                   : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
@@ -876,7 +886,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               onClick={() => setActiveTab('rules')}
               className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'rules'
-                  ? 'border-accent/25 text-accent font-semibold'
+                  ? 'border-accent text-accent font-semibold'
                   : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
@@ -887,7 +897,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               onClick={() => setActiveTab('providers')}
               className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'providers'
-                  ? 'border-accent/25 text-accent font-semibold'
+                  ? 'border-accent text-accent font-semibold'
                   : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
@@ -1013,7 +1023,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         )}
 
         {/* 底部按钮栏 */}
-        <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/90 shrink-0">
+        <div className="px-5 py-3 border-t glass-chrome flex items-center justify-between shrink-0">
           <div>
             {successToast && (
               <span className="text-xs text-ok font-semibold flex items-center space-x-1.5">
@@ -1025,7 +1035,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer"
+                className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white glass-btn cursor-pointer"
               >
                 {savedWithWarnings ? '关闭' : '取消'}
               </button>
@@ -1036,7 +1046,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               type="button"
               onClick={handleValidate}
               disabled={validating || saving}
-              className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white glass-btn disabled:opacity-50 flex items-center space-x-1.5 cursor-pointer"
             >
               {validating ? <Loader2 size={12} className="animate-spin text-accent" /> : null}
               <span>校验规则</span>
@@ -1119,7 +1129,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             value={navFilter}
             onChange={(e) => setNavFilter(e.target.value)}
             placeholder="定位策略名称..."
-            className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-md pl-7 pr-2 py-1 text-2xs outline-none focus:border-accent transition"
+            className="w-full glass-input rounded-md pl-7 pr-2 py-1 text-2xs outline-none focus:border-accent"
           />
           {navFilter && (
             <button
@@ -1151,7 +1161,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               className={`w-full text-left px-2.5 py-1.5 rounded-md transition flex items-center justify-between gap-1.5 cursor-pointer text-xs ${
                 isSelected
                   ? 'bg-accent/10 border border-accent/25 text-accent font-semibold shadow-2xs'
-                  : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300 border border-transparent'
+                  : 'hover:bg-white/50 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-transparent'
               }`}
             >
               <div className="flex items-center gap-1.5 min-w-0">
@@ -1200,7 +1210,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[60] backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-[60] glass-backdrop flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
       {...backdropProps}
     >
       {formCard}

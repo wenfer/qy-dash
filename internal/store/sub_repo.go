@@ -54,18 +54,21 @@ func (r *SubscriptionSourceRepo) Create(s *model.SubscriptionSource) error {
 	if s.ProxyMode == "" {
 		s.ProxyMode = model.SubProxyModeDirect
 	}
+	if s.ProbeMode == "" {
+		s.ProbeMode = model.SubProbeModeDirect
+	}
 
 	query := `
 	INSERT INTO sub_sources (
 		id, name, prefix, source_type, url_encrypted, format, enabled, sort_order,
-		request_headers, timeout_sec, proxy_mode,
+		request_headers, timeout_sec, proxy_mode, probe_mode,
 		last_fetch_at, last_success_at, last_status, last_error, last_etag, last_userinfo,
 		node_count, content_hash, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err := r.db.Exec(query,
 		s.ID, s.Name, s.Prefix, string(s.SourceType), urlEnc, string(s.Format), boolInt(s.Enabled), s.SortOrder,
-		nullStr(s.RequestHeaders), s.TimeoutSec, s.ProxyMode,
+		nullStr(s.RequestHeaders), s.TimeoutSec, s.ProxyMode, s.ProbeMode,
 		nullTime(s.LastFetchAt), nullTime(s.LastSuccessAt), string(s.LastStatus), nullStr(s.LastError),
 		nullStr(s.LastETag), nullStr(s.LastUserInfo),
 		s.NodeCount, nullStr(s.ContentHash), s.CreatedAt, s.UpdatedAt,
@@ -96,17 +99,20 @@ func (r *SubscriptionSourceRepo) Update(s *model.SubscriptionSource) error {
 	if s.ProxyMode == "" {
 		s.ProxyMode = model.SubProxyModeDirect
 	}
+	if s.ProbeMode == "" {
+		s.ProbeMode = model.SubProbeModeDirect
+	}
 
 	query := `
 	UPDATE sub_sources SET
 		name = ?, prefix = ?, source_type = ?, format = ?, enabled = ?, sort_order = ?,
-		request_headers = ?, timeout_sec = ?, proxy_mode = ?,
+		request_headers = ?, timeout_sec = ?, proxy_mode = ?, probe_mode = ?,
 		last_fetch_at = ?, last_success_at = ?, last_status = ?, last_error = ?,
 		last_etag = ?, last_userinfo = ?, node_count = ?, content_hash = ?, updated_at = ?
 	`
 	args := []any{
 		s.Name, s.Prefix, string(s.SourceType), string(s.Format), boolInt(s.Enabled), s.SortOrder,
-		nullStr(s.RequestHeaders), s.TimeoutSec, s.ProxyMode,
+		nullStr(s.RequestHeaders), s.TimeoutSec, s.ProxyMode, s.ProbeMode,
 		nullTime(s.LastFetchAt), nullTime(s.LastSuccessAt), string(s.LastStatus), nullStr(s.LastError),
 		nullStr(s.LastETag), nullStr(s.LastUserInfo),
 		s.NodeCount, nullStr(s.ContentHash), s.UpdatedAt,
@@ -868,20 +874,20 @@ func (r *SubCacheRepo) PurgeExpired() error {
 // ---- 共享扫描函数 ----
 
 const subSourceColumns = `id, name, prefix, source_type, url_encrypted, format, enabled, sort_order,
-	       request_headers, timeout_sec, proxy_mode,
+	       request_headers, timeout_sec, proxy_mode, probe_mode,
 	       last_fetch_at, last_success_at, last_status, last_error, last_etag, last_userinfo,
 	       node_count, content_hash, created_at, updated_at`
 
 func scanSubSource(scan func(dest ...any) error) (*model.SubscriptionSource, error) {
 	var s model.SubscriptionSource
-	var sourceType, format, status, proxyMode string
+	var sourceType, format, status, proxyMode, probeMode string
 	var enabled int
 	var urlEnc []byte
 	var headers, lastError, lastETag, lastUserInfo, contentHash sql.NullString
 	var lastFetch, lastSuccess sql.NullTime
 
 	if err := scan(&s.ID, &s.Name, &s.Prefix, &sourceType, &urlEnc, &format, &enabled, &s.SortOrder,
-		&headers, &s.TimeoutSec, &proxyMode,
+		&headers, &s.TimeoutSec, &proxyMode, &probeMode,
 		&lastFetch, &lastSuccess, &status, &lastError, &lastETag, &lastUserInfo,
 		&s.NodeCount, &contentHash, &s.CreatedAt, &s.UpdatedAt); err != nil {
 		return nil, err
@@ -893,6 +899,10 @@ func scanSubSource(scan func(dest ...any) error) (*model.SubscriptionSource, err
 	s.ProxyMode = proxyMode
 	if s.ProxyMode == "" {
 		s.ProxyMode = model.SubProxyModeDirect
+	}
+	s.ProbeMode = probeMode
+	if s.ProbeMode == "" {
+		s.ProbeMode = model.SubProbeModeDirect
 	}
 	s.Enabled = enabled == 1
 	if len(urlEnc) > 0 {

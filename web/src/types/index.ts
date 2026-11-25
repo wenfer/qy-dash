@@ -375,6 +375,8 @@ export interface SubscriptionSource {
   timeout_sec: number;
   /** 请求网络代理模式：direct(直连) | auto(自动优选节点) | node:<id>(指定节点) */
   proxy_mode?: string;
+  /** 节点测活网络模式：direct(直连) | follow(跟随请求网络) | auto(自动海外节点池) | node:<id>(指定节点) */
+  probe_mode?: string;
   last_status: 'never' | 'ok' | 'error';
   last_error?: string;
   last_userinfo?: string;

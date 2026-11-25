@@ -57,6 +57,7 @@ func (s *Server) createSubSource(w http.ResponseWriter, r *http.Request) {
 		RequestHeaders string `json:"request_headers"`
 		TimeoutSec     int    `json:"timeout_sec"`
 		ProxyMode      string `json:"proxy_mode"`
+		ProbeMode      string `json:"probe_mode"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		s.writeError(w, http.StatusBadRequest, "解析请求参数失败")
@@ -102,6 +103,7 @@ func (s *Server) createSubSource(w http.ResponseWriter, r *http.Request) {
 		RequestHeaders: strings.TrimSpace(req.RequestHeaders),
 		TimeoutSec:     normalizeSubTimeout(req.TimeoutSec),
 		ProxyMode:      normalizeProxyMode(req.ProxyMode),
+		ProbeMode:      normalizeProbeMode(req.ProbeMode),
 	}
 	if req.Enabled != nil {
 		src.Enabled = *req.Enabled
@@ -229,6 +231,7 @@ func (s *Server) updateSubSource(w http.ResponseWriter, r *http.Request, id stri
 		RequestHeaders *string `json:"request_headers"`
 		TimeoutSec     *int    `json:"timeout_sec"`
 		ProxyMode      *string `json:"proxy_mode"`
+		ProbeMode      *string `json:"probe_mode"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		s.writeError(w, http.StatusBadRequest, "解析请求参数失败")
@@ -266,13 +269,22 @@ func (s *Server) updateSubSource(w http.ResponseWriter, r *http.Request, id stri
 	if req.TimeoutSec != nil {
 		existing.TimeoutSec = normalizeSubTimeout(*req.TimeoutSec)
 	}
+	oldProbeMode := existing.ProbeMode
+	oldProxyMode := existing.ProxyMode
 	if req.ProxyMode != nil {
 		existing.ProxyMode = normalizeProxyMode(*req.ProxyMode)
+	}
+	if req.ProbeMode != nil {
+		existing.ProbeMode = normalizeProbeMode(*req.ProbeMode)
 	}
 
 	if err := s.subSourceRepo.Update(existing); err != nil {
 		s.writeError(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	// 若测活模式变化（或跟随模式下请求网络变化），立即异步按新网络模式重测该源缓存节点
+	if s.subManager != nil && (existing.ProbeMode != oldProbeMode || (existing.ProbeMode == model.SubProbeModeFollow && existing.ProxyMode != oldProxyMode)) {
+		s.subManager.DetectSourceNodes(existing.ID, true)
 	}
 	s.writeJSON(w, http.StatusOK, existing)
 }
@@ -1080,4 +1092,18 @@ func normalizeProxyMode(mode string) string {
 		return model.SubProxyModeDirect
 	}
 	return mode
+}
+
+func normalizeProbeMode(mode string) string {
+	mode = strings.TrimSpace(mode)
+	switch {
+	case mode == "", mode == model.SubProbeModeDirect:
+		return model.SubProbeModeDirect
+	case mode == model.SubProbeModeAuto, mode == model.SubProbeModeFollow:
+		return mode
+	case strings.HasPrefix(mode, "node:") && strings.TrimSpace(strings.TrimPrefix(mode, "node:")) != "":
+		return "node:" + strings.TrimSpace(strings.TrimPrefix(mode, "node:"))
+	default:
+		return model.SubProbeModeDirect
+	}
 }
