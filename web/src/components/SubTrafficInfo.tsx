@@ -136,7 +136,7 @@ export const SubTrafficInfo: React.FC<SubTrafficInfoProps> = ({
             下行 {formatBytes(download)}
           </span>
           {hasTotal && (
-            <span className="ml-auto font-mono text-2xs text-slate-400 dark:text-slate-500">
+            <span className="ml-auto font-mono text-xs text-slate-400 dark:text-slate-500">
               {percentage.toFixed(1)}%
             </span>
           )}

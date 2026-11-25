@@ -188,13 +188,13 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           <div className="flex items-center space-x-1.5 shrink-0">
             {isOnline && (
               <span
-                className={`text-2xs font-mono font-medium px-1.5 py-0.5 rounded-sm border whitespace-nowrap ${latencyBadge.className}`}
+                className={`text-xs font-mono font-medium px-1.5 py-0.5 rounded-sm border whitespace-nowrap ${latencyBadge.className}`}
               >
                 {latencyBadge.text}
               </span>
             )}
             <span
-              className="text-2xs font-mono text-slate-400 dark:text-slate-500 pl-1.5 border-l border-slate-200 dark:border-slate-800"
+              className="text-xs font-mono text-slate-400 dark:text-slate-500 pl-1.5 border-l border-slate-200 dark:border-slate-800"
               title={`网络类型: ${s.network_type}`}
             >
               {netTypeLabel}
@@ -210,7 +210,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <span className="font-medium text-bad text-xs">节点离线</span>
             </div>
             <div
-              className="text-2xs text-slate-400 dark:text-slate-500 font-mono flex items-center space-x-1 shrink-0 ml-1"
+              className="text-2xs text-slate-500 dark:text-slate-400 dark:text-slate-500 font-mono flex items-center space-x-1 shrink-0 ml-1"
               title={`离线前最后上报时间: ${lastReport.full}`}
             >
               <Clock size={10} className="text-slate-400 dark:text-slate-500 shrink-0" />
@@ -244,7 +244,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 </span>
               )}
               {priceLabel && (
-                <span className="font-mono text-2xs text-slate-400 dark:text-slate-500 font-medium shrink-0">
+                <span className="font-mono text-xs text-slate-400 dark:text-slate-500 font-medium shrink-0">
                   {priceLabel}
                 </span>
               )}
@@ -397,7 +397,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </span>
             <div className="flex items-center space-x-1.5 shrink-0 text-slate-400 dark:text-slate-500">
               <span
-                className={`text-2xs font-mono ${
+                className={`text-xs font-mono ${
                   canUpgrade
                     ? 'text-warn font-medium'
                     : 'text-slate-500 dark:text-slate-400'

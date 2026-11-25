@@ -809,7 +809,7 @@ const DashboardMain: React.FC = () => {
               }`}
             >
               <span>全部主机</span>
-              <span className="text-2xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{servers.length}</span>
+              <span className="text-xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{servers.length}</span>
             </button>
 
             <button
@@ -822,7 +822,7 @@ const DashboardMain: React.FC = () => {
             >
               <span className="w-1.5 h-1.5 rounded-full bg-ok" />
               <span>在线</span>
-              <span className="text-2xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{onlineCount}</span>
+              <span className="text-xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{onlineCount}</span>
             </button>
 
             {offlineCount > 0 && (
@@ -836,7 +836,7 @@ const DashboardMain: React.FC = () => {
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-bad" />
                 <span>离线</span>
-                <span className="text-2xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{offlineCount}</span>
+                <span className="text-xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{offlineCount}</span>
               </button>
             )}
 
@@ -850,7 +850,7 @@ const DashboardMain: React.FC = () => {
             >
               <ShieldCheck size={12} className="text-accent" />
               <span>代理节点</span>
-              <span className="text-2xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{xrayCount}</span>
+              <span className="text-xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{xrayCount}</span>
             </button>
 
             {expiringServers.length > 0 && (
@@ -864,7 +864,7 @@ const DashboardMain: React.FC = () => {
               >
                 <AlertTriangle size={12} className="text-warn" />
                 <span>待续费</span>
-                <span className="text-2xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{expiringServers.length}</span>
+                <span className="text-xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{expiringServers.length}</span>
               </button>
             )}
           </div>

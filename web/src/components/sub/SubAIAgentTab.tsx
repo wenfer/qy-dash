@@ -461,7 +461,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
                           >
                             <span>{opt.label}</span>
                             {opt.description && (
-                              <span className="text-2xs text-slate-400 ml-1">({opt.description})</span>
+                              <span className="text-2xs text-slate-500 dark:text-slate-400 ml-1">({opt.description})</span>
                             )}
                           </button>
                         ))}
@@ -478,7 +478,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
                         <span className="font-semibold text-xs text-slate-900 dark:text-white">
                           配置实施计划
                         </span>
-                        <span className="text-2xs font-mono px-1.5 py-0.5 rounded bg-white/55 dark:bg-white/[0.08] text-slate-500">
+                        <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-white/55 dark:bg-white/[0.08] text-slate-500">
                           {item.plan.plan_id}
                         </span>
                       </div>
@@ -594,7 +594,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
 
                         {item.subUrl && (
                           <div className="flex items-center gap-2 p-2 bg-white/75 dark:bg-white/[0.07] rounded border border-slate-200 dark:border-slate-800">
-                            <span className="text-2xs font-mono text-slate-600 dark:text-slate-300 truncate flex-1">
+                            <span className="text-xs font-mono text-slate-600 dark:text-slate-300 truncate flex-1">
                               {item.subUrl}
                             </span>
                             <button
@@ -1123,7 +1123,7 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
               </div>
               <div
                 onClick={handleCopyNew}
-                className="font-mono text-2xs select-all break-all text-slate-700 dark:text-slate-300 bg-white/80 dark:bg-slate-900/80 p-1.5 rounded border border-ok/25 cursor-pointer hover:border-ok transition"
+                className="font-mono text-xs select-all break-all text-slate-700 dark:text-slate-300 bg-white/80 dark:bg-slate-900/80 p-1.5 rounded border border-ok/25 cursor-pointer hover:border-ok transition"
                 title="点击复制"
               >
                 {newUrl}

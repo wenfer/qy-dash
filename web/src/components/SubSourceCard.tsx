@@ -203,7 +203,7 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
               </span>
             )}
             <span className="text-slate-300 dark:text-slate-700 font-mono">&bull;</span>
-            <span className="text-2xs font-mono" title={formatTime(source.last_success_at)}>
+            <span className="text-xs font-mono" title={formatTime(source.last_success_at)}>
               拉取 {relativeTime(source.last_success_at) || '从未'}
             </span>
           </div>
@@ -281,7 +281,7 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
             <Globe size={11} className="shrink-0 text-slate-400" />
           )}
           <span
-            className="font-mono text-2xs sm:text-xs text-slate-700 dark:text-slate-300 truncate select-all"
+            className="font-mono text-xs sm:text-xs text-slate-700 dark:text-slate-300 truncate select-all"
             title={isBuiltin ? 'xray_nodes.share_link' : (showPlain && plainUrl ? plainUrl : source.url_masked || '未配置 URL')}
           >
             {isBuiltin

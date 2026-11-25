@@ -136,7 +136,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           </div>
 
           {/* 序号 */}
-          <span className="text-2xs font-mono font-semibold text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
+          <span className="text-xs font-mono font-semibold text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
             {i + 1}.
           </span>
 

@@ -195,7 +195,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         {netShort}
                       </span>
                       <span
-                        className={`text-2xs font-mono font-normal shrink-0 whitespace-nowrap ${
+                        className={`text-xs font-mono font-normal shrink-0 whitespace-nowrap ${
                           canUpgrade ? 'text-warn font-semibold' : 'text-slate-400 dark:text-slate-500'
                         }`}
                         title={canUpgrade ? `Agent 可更新至 v${APP_VERSION}` : `Agent v${stats?.agent_version || '未知'}`}
@@ -265,7 +265,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     <div className="space-y-1">
                       {ips.ipv4 && (
                         <div className="flex items-center space-x-1.5 whitespace-nowrap">
-                          <span className="text-2xs font-mono px-1 py-0.5 rounded-sm font-semibold bg-accent/10 text-accent border border-accent/25 shrink-0">
+                          <span className="text-xs font-mono px-1 py-0.5 rounded-sm font-semibold bg-accent/10 text-accent border border-accent/25 shrink-0">
                             v4
                           </span>
                           <button
@@ -296,7 +296,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
 
                       {ips.ipv6 && (
                         <div className="flex items-center space-x-1.5 whitespace-nowrap">
-                          <span className="text-2xs font-mono px-1 py-0.5 rounded-sm font-semibold bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                          <span className="text-xs font-mono px-1 py-0.5 rounded-sm font-semibold bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
                             v6
                           </span>
                           <button
@@ -352,14 +352,14 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   <td className="py-2 px-3 whitespace-nowrap">
                     {isOnline ? (
                       <span
-                        className={`px-2 py-0.5 rounded-sm text-2xs font-mono border whitespace-nowrap ${latencyBadge.className}`}
+                        className={`px-2 py-0.5 rounded-sm text-xs font-mono border whitespace-nowrap ${latencyBadge.className}`}
                         title={`在线正常 (上报: ${lastReport.relative})`}
                       >
                         {latencyBadge.text}
                       </span>
                     ) : (
                       <div className="space-y-0.5 whitespace-nowrap">
-                        <span className="px-1.5 py-0.5 rounded-sm text-2xs font-mono border bg-bad/10 dark:bg-slate-800 text-bad border-bad/25 inline-flex items-center gap-1 font-semibold whitespace-nowrap">
+                        <span className="px-1.5 py-0.5 rounded-sm text-xs font-mono border bg-bad/10 dark:bg-slate-800 text-bad border-bad/25 inline-flex items-center gap-1 font-semibold whitespace-nowrap">
                           <WifiOff size={10} />
                           <span>离线</span>
                         </span>

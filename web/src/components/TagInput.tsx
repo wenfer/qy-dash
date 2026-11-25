@@ -188,7 +188,7 @@ export const TagInput: React.FC<TagInputProps> = ({
             e.stopPropagation();
             emitChange([]);
           }}
-          className="text-2xs text-slate-400 hover:text-bad px-1 py-0.5 transition cursor-pointer ml-auto"
+          className="text-2xs text-slate-500 dark:text-slate-400 hover:text-bad px-1 py-0.5 transition cursor-pointer ml-auto"
           title="清空全部标签"
         >
           清空

@@ -51,7 +51,7 @@ function NodeList({ nodes, truncatedNote }: { nodes: SubPreviewNode[]; truncated
           {n.dialer_proxy && (
             <span
               title={`经此前置代理中继 (dialer-proxy): ${n.dialer_proxy}`}
-              className="inline-flex items-center gap-1 text-2xs font-mono px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0"
+              className="inline-flex items-center gap-1 text-xs font-mono px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0"
             >
               <LinkIcon size={10} className="text-slate-400 dark:text-slate-500 shrink-0" />
               <span>{n.dialer_proxy}</span>
@@ -65,7 +65,7 @@ function NodeList({ nodes, truncatedNote }: { nodes: SubPreviewNode[]; truncated
               离线
             </span>
           ) : typeof n.latency_ms === 'number' && n.latency_ms > 0 ? (
-            <span className="font-mono text-2xs text-ok shrink-0">
+            <span className="font-mono text-xs text-ok shrink-0">
               {Math.round(n.latency_ms)}ms
             </span>
           ) : null}

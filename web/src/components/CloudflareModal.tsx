@@ -342,7 +342,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                   )}
                 </div>
                 {verifyResult.id && (
-                  <span className="text-2xs font-mono text-slate-500">
+                  <span className="text-xs font-mono text-slate-500">
                     ID: {verifyResult.id}
                   </span>
                 )}

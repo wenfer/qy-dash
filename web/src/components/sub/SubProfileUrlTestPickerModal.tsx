@@ -133,7 +133,7 @@ export const SubProfileUrlTestPickerModal: React.FC<SubProfileUrlTestPickerModal
                   <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                     {preset.desc}
                   </p>
-                  <p className="text-2xs font-mono text-slate-400 dark:text-slate-500 truncate">
+                  <p className="text-xs font-mono text-slate-400 dark:text-slate-500 truncate">
                     {preset.url}
                   </p>
                 </div>

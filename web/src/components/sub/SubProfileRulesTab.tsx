@@ -498,7 +498,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
           </div>
 
           {/* 语法快捷插入按钮 */}
-          <div className="flex flex-wrap items-center gap-1 text-2xs font-mono">
+          <div className="flex flex-wrap items-center gap-1 text-xs font-mono">
             <span className="text-slate-400 font-sans">插入语法:</span>
             {[
               'DOMAIN-SUFFIX',

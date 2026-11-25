@@ -816,7 +816,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                 全局分流规则
               </span>
-              <span className="text-2xs text-slate-400 dark:text-slate-500 hidden sm:inline">
+              <span className="text-2xs text-slate-500 dark:text-slate-400 dark:text-slate-500 hidden sm:inline">
                 （管理策略组与分流规则）
               </span>
             </div>
@@ -825,7 +825,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
         {/* 快捷方案预设 */}
         <div className="flex items-center space-x-1.5 shrink-0">
-          <span className="text-2xs text-slate-400 dark:text-slate-500 hidden md:inline">
+          <span className="text-2xs text-slate-500 dark:text-slate-400 dark:text-slate-500 hidden md:inline">
             快速预设:
           </span>
           <button
@@ -1155,7 +1155,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               }`}
             >
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="text-2xs text-slate-400 tabular-nums shrink-0">
+                <span className="text-2xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
                   {idx + 1}.
                 </span>
                 <span className="truncate min-w-0" title={g.name}>

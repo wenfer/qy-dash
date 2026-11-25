@@ -180,7 +180,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
 
       {/* 提示与拖拽说明 */}
       {groups.length > 1 && (
-        <div className="flex items-center justify-between text-2xs text-slate-400 dark:text-slate-500 px-0.5">
+        <div className="flex items-center justify-between text-2xs text-slate-500 dark:text-slate-400 dark:text-slate-500 px-0.5">
           <span>按住卡片左侧抓手可直接拖拽调整先后顺序，排序后自动保存。</span>
         </div>
       )}

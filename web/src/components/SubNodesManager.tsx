@@ -662,7 +662,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
                 >
                   <ChevronLeft size={12} />
                 </button>
-                <span className="font-mono text-2xs px-1 tabular-nums font-medium text-slate-700 dark:text-slate-300">
+                <span className="font-mono text-xs px-1 tabular-nums font-medium text-slate-700 dark:text-slate-300">
                   {validCurrentPage} / {totalPages}
                 </span>
                 <button
@@ -909,7 +909,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
                           {n.dialer_proxy && (
                             <span
                               title={`经此前置代理中继 (dialer-proxy): ${n.dialer_proxy}`}
-                              className="inline-flex items-center gap-1 text-2xs font-mono px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0"
+                              className="inline-flex items-center gap-1 text-xs font-mono px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0"
                             >
                               <LinkIcon size={10} className="text-slate-400 dark:text-slate-500 shrink-0" />
                               <span>{n.dialer_proxy}</span>
@@ -924,7 +924,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
                           type="button"
                           onClick={() => setProtoFilter(n.protocol.toLowerCase())}
                           title={`点击快速筛选 ${n.protocol.toUpperCase()} 协议`}
-                          className={`inline-block px-1.5 py-0.5 rounded-sm text-2xs font-mono font-semibold uppercase border whitespace-nowrap hover:border-accent/25 hover:text-accent transition cursor-pointer ${protoBadgeStyle()}`}
+                          className={`inline-block px-1.5 py-0.5 rounded-sm text-xs font-mono font-semibold uppercase border whitespace-nowrap hover:border-accent/25 hover:text-accent transition cursor-pointer ${protoBadgeStyle()}`}
                         >
                           {formatProtoBadge(n.protocol)}
                         </button>

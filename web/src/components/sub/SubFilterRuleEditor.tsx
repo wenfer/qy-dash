@@ -884,7 +884,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
               (自建 {selfBuiltNodes.length} 个：包含 {selfNodeStats.included.length} · 排除 {selfNodeStats.excluded.length} · 未命中 {selfNodeStats.ignored.length})
             </span>
           </div>
-          <div className="flex items-center space-x-1 text-2xs text-slate-400 shrink-0">
+          <div className="flex items-center space-x-1 text-2xs text-slate-500 dark:text-slate-400 shrink-0">
             <span>{isSandboxOpen ? '收起' : '测试'}</span>
             <ChevronDown size={12} className={`transition-transform duration-150 ${isSandboxOpen ? 'rotate-180' : ''}`} />
           </div>
@@ -939,7 +939,7 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
                   })}
                 </div>
               ) : (
-                <div className="text-2xs text-slate-400 italic">
+                <div className="text-2xs text-slate-500 dark:text-slate-400 italic">
                   暂无自建节点
                 </div>
               )}

@@ -777,7 +777,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   </div>
 
                   {!ipStackLoading && !ipStack && (
-                    <div className="text-2xs text-slate-400 dark:text-slate-500 py-1">
+                    <div className="text-2xs text-slate-500 dark:text-slate-400 dark:text-slate-500 py-1">
                       未获取到网卡出网状态（主机离线或无可用通道）
                     </div>
                   )}
@@ -1061,7 +1061,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               <div className="flex items-center space-x-2 min-w-0">
                 <span className="font-medium text-slate-800 dark:text-slate-200 shrink-0">探针 Agent</span>
                 <span
-                  className={`text-2xs font-mono px-1.5 py-0.5 rounded-sm shrink-0 ${
+                  className={`text-xs font-mono px-1.5 py-0.5 rounded-sm shrink-0 ${
                     canUpgrade
                       ? 'bg-white/55 dark:bg-white/[0.08] text-warn border border-slate-300 dark:border-slate-700 font-semibold'
                       : 'bg-white/55 dark:bg-white/[0.08] text-accent border border-slate-200 dark:border-transparent'
@@ -1089,7 +1089,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <Boxes size={14} className="text-accent" />
                     <span>插件功能与扩展</span>
                   </div>
-                  <span className="text-2xs text-slate-400 dark:text-slate-500 font-mono">
+                  <span className="text-2xs text-slate-500 dark:text-slate-400 dark:text-slate-500 font-mono">
                     {drawerActions.length} 个扩展
                   </span>
                 </div>
@@ -1188,7 +1188,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center space-x-2 min-w-0">
                     <span className="font-semibold text-slate-900 dark:text-white shrink-0">重新接入当前节点</span>
-                    <code className="font-mono text-2xs text-slate-500 dark:text-slate-400 truncate select-all">{s.id}</code>
+                    <code className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate select-all">{s.id}</code>
                   </div>
                   <button
                     type="button"
@@ -1274,7 +1274,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                           )}
                         </button>
                       </div>
-                      <div className="bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-sm p-2 font-mono text-2xs text-slate-700 dark:text-slate-300 break-all select-all leading-relaxed">
+                      <div className="bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-sm p-2 font-mono text-xs text-slate-700 dark:text-slate-300 break-all select-all leading-relaxed">
                         {cmdText}
                       </div>
                     </div>

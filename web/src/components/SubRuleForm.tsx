@@ -135,7 +135,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
             {isEmbedded ? '全局节点转换规则' : isEdit ? '编辑转换规则' : '新增转换规则'}
           </span>
           {isEmbedded && (
-            <span className="text-2xs text-slate-400 dark:text-slate-500 hidden sm:inline">
+            <span className="text-2xs text-slate-500 dark:text-slate-400 dark:text-slate-500 hidden sm:inline">
               （自动清洗、去重、重命名与排序，并默认并入自建节点）
             </span>
           )}
@@ -277,7 +277,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                   type="button"
                   disabled={keepOriginalName}
                   onClick={() => insertPlaceholder(tag)}
-                  className="px-1.5 py-0.5 rounded-sm bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800/80 text-2xs font-mono text-slate-600 dark:text-slate-400 hover:text-accent hover:border-slate-300 dark:hover:border-slate-700 disabled:opacity-30 transition cursor-pointer shadow-xs"
+                  className="px-1.5 py-0.5 rounded-sm bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800/80 text-xs font-mono text-slate-600 dark:text-slate-400 hover:text-accent hover:border-slate-300 dark:hover:border-slate-700 disabled:opacity-30 transition cursor-pointer shadow-xs"
                 >
                   {tag}
                 </button>

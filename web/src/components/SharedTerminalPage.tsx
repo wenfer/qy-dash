@@ -365,7 +365,7 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
 
               {/* cURL Snippet */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between font-mono text-2xs text-slate-400">
+                <div className="flex items-center justify-between font-mono text-xs text-slate-400">
                   <span className="flex items-center gap-1 font-semibold text-slate-200">
                     <Code2 size={12} className="text-accent" />
                     <span>cURL 示例</span>
@@ -378,14 +378,14 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
                     <span>{copiedCurl ? '已复制' : '复制命令'}</span>
                   </button>
                 </div>
-                <pre className="p-3 rounded-md bg-slate-950 border border-slate-800 font-mono text-2xs text-accent whitespace-pre-wrap overflow-x-auto select-all">
+                <pre className="p-3 rounded-md bg-slate-950 border border-slate-800 font-mono text-xs text-accent whitespace-pre-wrap overflow-x-auto select-all">
                   {curlSnippet}
                 </pre>
               </div>
 
               {/* AI Prompt Snippet */}
               <div className="space-y-1.5 pt-1">
-                <div className="flex items-center justify-between font-mono text-2xs text-slate-400">
+                <div className="flex items-center justify-between font-mono text-xs text-slate-400">
                   <span className="flex items-center gap-1 font-semibold text-slate-200">
                     <Bot size={12} className="text-accent" />
                     <span>AI 接入提示词</span>
@@ -398,7 +398,7 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
                     <span>{copiedAiPrompt ? '已复制' : '复制提示词'}</span>
                   </button>
                 </div>
-                <pre className="p-3 rounded-md bg-slate-950 border border-slate-800 font-mono text-2xs text-slate-300 max-h-36 whitespace-pre-wrap overflow-y-auto select-all">
+                <pre className="p-3 rounded-md bg-slate-950 border border-slate-800 font-mono text-xs text-slate-300 max-h-36 whitespace-pre-wrap overflow-y-auto select-all">
                   {aiPromptSnippet}
                 </pre>
               </div>

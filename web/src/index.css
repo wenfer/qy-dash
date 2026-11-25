@@ -18,10 +18,11 @@
   --breakpoint-6xl: 160rem; /* 2560px: 2K 满宽适配 (max-w-[2880px]) */
   --breakpoint-7xl: 190rem; /* 3040px: 准4K / 超宽带鱼屏 (7列网格, max-w-[3360px]) */
 
-  /* 字号梯度：10px 是密集元信息（徽章、表格副标注）的下限，
-     正文从 12px 起，标题在其上逐级放大。 */
-  --text-2xs: 0.625rem;
-  --text-2xs--line-height: 1.5;
+  /* 字号梯度：11px 是密集元信息（徽章、表格副标注）的下限——
+     10px 在玻璃面（backdrop-filter 走 GPU 光栅化路径）上锯齿感明显，
+     11px 是苹果 HIG 的最小可读线。正文从 12px 起。 */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1.45;
 
   /* 普通控件依靠边框和表面色分层；阴影只留给弹窗、抽屉等浮层。 */
   --shadow-xs: 0 0 #0000;

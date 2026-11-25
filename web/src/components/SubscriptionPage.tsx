@@ -240,7 +240,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             <Filter size={13} />
             <span>转换规则</span>
             <span
-              className={`px-1.5 py-0.5 rounded text-2xs font-mono ${
+              className={`px-1.5 py-0.5 rounded text-xs font-mono ${
                 activeTab === 'rules'
                   ? 'text-slate-600 dark:text-slate-300'
                   : 'text-slate-400 dark:text-slate-500'
@@ -261,7 +261,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             <Layers size={13} />
             <span>分流规则</span>
             <span
-              className={`px-1.5 py-0.5 rounded text-2xs font-mono ${
+              className={`px-1.5 py-0.5 rounded text-xs font-mono ${
                 activeTab === 'profiles'
                   ? 'text-slate-600 dark:text-slate-300'
                   : 'text-slate-400 dark:text-slate-500'

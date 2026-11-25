@@ -521,7 +521,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                 <h2 className="text-base font-semibold text-slate-900 dark:text-white tracking-tight">
                   插件中心与扩展市场
                 </h2>
-                <span className="text-2xs font-mono text-slate-400 bg-white/55 dark:bg-white/[0.08] px-1.5 py-0.5 rounded">
+                <span className="text-xs font-mono text-slate-400 bg-white/55 dark:bg-white/[0.08] px-1.5 py-0.5 rounded">
                   ESM Hot-Plug
                 </span>
               </div>
@@ -733,7 +733,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                                   {plugin.name}
                                 </h3>
-                                <span className="text-2xs font-mono text-slate-500 dark:text-slate-400">
+                                <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                                   v{plugin.version}
                                 </span>
                                 <span
@@ -761,7 +761,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                                 {plugin.description || '无描述信息'}
                               </p>
                               {plugin.author && (
-                                <p className="text-2xs text-slate-400 dark:text-slate-500 mt-0.5">
+                                <p className="text-2xs text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5">
                                   作者: {plugin.author}
                                 </p>
                               )}
@@ -827,7 +827,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                             <div className="text-2xs text-slate-400">子进程未启动</div>
                           )}
 
-                          <div className="flex items-center space-x-2 text-2xs font-mono">
+                          <div className="flex items-center space-x-2 text-xs font-mono">
                             {plugin.install_type && (
                               <span className="bg-white/55 dark:bg-white/[0.08] px-1.5 py-0.5 rounded">
                                 源: {plugin.install_type}
@@ -857,7 +857,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                     隔离存储记录: <span className="font-mono text-accent">{inspectingPlugin}</span>
                   </h3>
-                  <span className="text-2xs font-mono text-slate-400 bg-white/55 dark:bg-white/[0.08] px-1.5 py-0.5 rounded">
+                  <span className="text-xs font-mono text-slate-400 bg-white/55 dark:bg-white/[0.08] px-1.5 py-0.5 rounded">
                     {storageEntries.length} 条记录
                   </span>
                 </div>
@@ -881,7 +881,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
               ) : (
                 <div className="border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-white/50 dark:bg-white/[0.05] border-b border-slate-200 dark:border-slate-800 text-slate-500 font-mono text-2xs">
+                    <thead className="bg-white/50 dark:bg-white/[0.05] border-b border-slate-200 dark:border-slate-800 text-slate-500 font-mono text-xs">
                       <tr>
                         <th className="px-4 py-2">键名 (Key)</th>
                         <th className="px-4 py-2">大小</th>
@@ -992,7 +992,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                                 <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
                                   {item.name}
                                 </h4>
-                                <span className="text-2xs font-mono text-slate-500">
+                                <span className="text-xs font-mono text-slate-500">
                                   v{item.version}
                                 </span>
                                 {item.repo_name && (
@@ -1044,7 +1044,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                               href={item.homepage || item.repository}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-2xs text-slate-400 hover:text-accent flex items-center space-x-1"
+                              className="text-2xs text-slate-500 dark:text-slate-400 hover:text-accent flex items-center space-x-1"
                             >
                               <span>查看代码</span>
                               <ExternalLink size={10} />
@@ -1089,7 +1089,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
               )}
 
               {catalogVersion && (
-                <div className="text-2xs text-slate-400 text-right font-mono">
+                <div className="text-2xs text-slate-500 dark:text-slate-400 text-right font-mono">
                   市场目录版本: {catalogVersion}
                 </div>
               )}
@@ -1258,11 +1258,11 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                           )}
                         </div>
 
-                        <div className="text-2xs font-mono text-slate-500 dark:text-slate-400 truncate max-w-xl">
+                        <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate max-w-xl">
                           {repo.url}
                         </div>
 
-                        <div className="flex items-center space-x-4 text-2xs text-slate-400 dark:text-slate-500 pt-0.5">
+                        <div className="flex items-center space-x-4 text-2xs text-slate-500 dark:text-slate-400 dark:text-slate-500 pt-0.5">
                           <span>收录插件: {repo.plugin_count ?? 0} 个</span>
                           {repo.updated_at && (
                             <span>最后同步: {new Date(repo.updated_at).toLocaleString()}</span>
@@ -1372,7 +1372,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                           <div className="text-xs font-semibold text-accent">
                             {zipFile.name}
                           </div>
-                          <div className="text-2xs text-slate-400 font-mono mt-0.5">
+                          <div className="text-2xs text-slate-500 dark:text-slate-400 font-mono mt-0.5">
                             {formatBytes(zipFile.size)}
                           </div>
                         </div>
@@ -1381,7 +1381,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                           <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
                             点击或拖拽 Zip 压缩包至此处
                           </p>
-                          <p className="text-2xs text-slate-400 mt-1">
+                          <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
                             压缩包根目录需包含 plugin.json 清单文件
                           </p>
                         </div>
@@ -1546,7 +1546,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                       required
                       className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white/75 dark:bg-white/[0.07] font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-accent"
                     />
-                    <p className="text-2xs text-slate-400 mt-1">
+                    <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
                       常用镜像：https://ghproxy.net/ 或自定义反向代理服务
                     </p>
                   </div>

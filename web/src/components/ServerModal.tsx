@@ -509,7 +509,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   IPv4 地址 <span className="text-slate-400 dark:text-slate-500 font-normal">(公网 / NAT 入口 IP)</span>
                 </label>
                 {initialServer.detected_ipv4 && (
-                  <span className="text-2xs text-slate-400 dark:text-slate-500 font-mono">
+                  <span className="text-2xs text-slate-500 dark:text-slate-400 dark:text-slate-500 font-mono">
                     探针上报: {initialServer.detected_ipv4}
                   </span>
                 )}
@@ -536,7 +536,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   IPv6 地址 <span className="text-slate-400 dark:text-slate-500 font-normal">(公网 IPv6 地址)</span>
                 </label>
                 {initialServer.detected_ipv6 && (
-                  <span className="text-2xs text-slate-400 dark:text-slate-500 font-mono">
+                  <span className="text-2xs text-slate-500 dark:text-slate-400 dark:text-slate-500 font-mono">
                     探针上报: {initialServer.detected_ipv6}
                   </span>
                 )}
@@ -587,7 +587,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 <div className="font-medium text-slate-800 dark:text-slate-200 flex items-center space-x-1.5 min-w-0">
                   <Terminal size={13} className="text-accent shrink-0" />
                   <span>重新接入此节点</span>
-                  <code className="font-mono text-2xs text-slate-500 dark:text-slate-400 select-all">{initialServer.id}</code>
+                  <code className="font-mono text-xs text-slate-500 dark:text-slate-400 select-all">{initialServer.id}</code>
                 </div>
                 <button
                   type="button"
@@ -649,7 +649,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                       )}
                     </button>
                   </div>
-                  <div className="glass-chip rounded-sm p-2.5 font-mono text-2xs text-slate-700 dark:text-slate-300 break-all select-all leading-relaxed">
+                  <div className="glass-chip rounded-sm p-2.5 font-mono text-xs text-slate-700 dark:text-slate-300 break-all select-all leading-relaxed">
                     {installInfo ? editReinstallCommand : '正在加载接入命令...'}
                   </div>
                 </div>

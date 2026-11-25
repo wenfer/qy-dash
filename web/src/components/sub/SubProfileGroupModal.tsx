@@ -296,7 +296,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                         patchDraft({ dialer_proxy: '' });
                         setIsCustomDialerProxy(false);
                       }}
-                      className="text-2xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                      className="text-2xs text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                     >
                       清空
                     </button>
@@ -458,7 +458,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                       }
                       className="w-full bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800 rounded px-1.5 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent tabular-nums"
                     />
-                    <span className="text-2xs text-slate-400 shrink-0">s</span>
+                    <span className="text-2xs text-slate-500 dark:text-slate-400 shrink-0">s</span>
                   </div>
 
                   <div className="sm:col-span-3 flex items-center space-x-1">
@@ -474,7 +474,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                       }
                       className="w-full bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800 rounded px-1.5 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent tabular-nums"
                     />
-                    <span className="text-2xs text-slate-400 shrink-0">ms</span>
+                    <span className="text-2xs text-slate-500 dark:text-slate-400 shrink-0">ms</span>
                   </div>
                 </div>
 

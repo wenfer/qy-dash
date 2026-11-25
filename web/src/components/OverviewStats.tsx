@@ -63,7 +63,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview, servers 
               <span className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tabular-nums tracking-tight">
                 {onlineCount}
               </span>
-              <span className="text-2xs text-slate-400 dark:text-slate-500 font-normal tabular-nums">
+              <span className="text-2xs text-slate-500 dark:text-slate-400 dark:text-slate-500 font-normal tabular-nums">
                 / {totalCount} 台
               </span>
             </div>
@@ -124,7 +124,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview, servers 
                 <span className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tabular-nums tracking-tight">
                   {activeNodes}
                 </span>
-                <span className="text-2xs text-slate-400 dark:text-slate-500 font-normal tabular-nums">
+                <span className="text-2xs text-slate-500 dark:text-slate-400 dark:text-slate-500 font-normal tabular-nums">
                   / {totalNodes} 运行中
                 </span>
               </>

@@ -234,7 +234,7 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
                     <span>{copiedPrompt ? '已复制' : '复制提示词'}</span>
                   </button>
                 </div>
-                <div className="p-2.5 rounded-sm bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800 text-2xs font-mono text-slate-600 dark:text-slate-300 max-h-28 overflow-y-auto whitespace-pre-wrap select-all">
+                <div className="p-2.5 rounded-sm bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800 text-xs font-mono text-slate-600 dark:text-slate-300 max-h-28 overflow-y-auto whitespace-pre-wrap select-all">
                   {aiPromptText}
                 </div>
               </div>
@@ -287,7 +287,7 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
                     type="text"
                     readOnly
                     value={curlExample}
-                    className="flex-1 px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-white/[0.05] font-mono text-2xs text-slate-800 dark:text-slate-200 select-all"
+                    className="flex-1 px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-white/[0.05] font-mono text-xs text-slate-800 dark:text-slate-200 select-all"
                   />
                   <button
                     type="button"
@@ -313,7 +313,7 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
                 type="button"
                 onClick={fetchShares}
                 disabled={listLoading}
-                className="text-2xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition flex items-center gap-1"
+                className="text-2xs text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition flex items-center gap-1"
               >
                 <RotateCw size={10} className={listLoading ? 'animate-spin' : ''} />
                 <span>刷新</span>
@@ -321,7 +321,7 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
             </div>
 
             {activeShares.length === 0 ? (
-              <div className="py-4 text-center text-2xs text-slate-400 bg-slate-50/50 dark:bg-slate-950/40 rounded-md border border-dashed border-slate-200 dark:border-slate-800">
+              <div className="py-4 text-center text-2xs text-slate-500 dark:text-slate-400 bg-slate-50/50 dark:bg-slate-950/40 rounded-md border border-dashed border-slate-200 dark:border-slate-800">
                 暂无活跃的临时分享链接
               </div>
             ) : (
@@ -335,7 +335,7 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center space-x-2">
-                          <span className="font-mono text-2xs text-slate-800 dark:text-slate-200 font-medium truncate">
+                          <span className="font-mono text-xs text-slate-800 dark:text-slate-200 font-medium truncate">
                             {s.token.slice(0, 16)}...{s.token.slice(-8)}
                           </span>
                           <span
@@ -348,7 +348,7 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
                             {isExpired ? '已过期' : '生效中'}
                           </span>
                         </div>
-                        <div className="text-2xs text-slate-400 mt-0.5 flex items-center gap-2">
+                        <div className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2">
                           <span>创建: {new Date(s.created_at).toLocaleTimeString()}</span>
                           <span>&bull;</span>
                           <span>到期: {new Date(s.expires_at).toLocaleTimeString()}</span>

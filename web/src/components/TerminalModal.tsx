@@ -959,7 +959,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
           </div>
 
           {/* 终端底部状态栏 */}
-          <div className="bg-slate-950/90 border-t border-slate-800/80 px-3 py-1.5 flex items-center justify-between text-2xs text-slate-400 font-mono select-none">
+          <div className="bg-slate-950/90 border-t border-slate-800/80 px-3 py-1.5 flex items-center justify-between text-2xs text-slate-500 dark:text-slate-400 font-mono select-none">
             <div className="flex items-center space-x-2">
               <span className="text-slate-300 font-semibold">{activeTab?.item.server.name}</span>
               <span className="text-slate-600">&bull;</span>
