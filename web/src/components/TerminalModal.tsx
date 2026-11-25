@@ -531,7 +531,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
 
       {/* 主多终端弹窗容器 */}
       <div
-        className={`fixed inset-0 z-50 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/90 flex items-center justify-center p-2 sm:p-4 transition-opacity ${
+        className={`fixed inset-0 z-50 glass-backdrop flex items-center justify-center p-2 sm:p-4 transition-opacity ${
           isMinimized ? 'opacity-0 pointer-events-none' : 'opacity-100'
         }`}
         onClick={(e) => {

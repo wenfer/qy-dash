@@ -152,12 +152,12 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 glass-backdrop animate-in fade-in duration-150"
       {...backdropProps}
     >
-      <div className="glass-modal rounded-lg max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div className="glass-modal rounded-xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
+        <div className="flex items-center justify-between px-6 py-4 border-b glass-chrome">
           <div className="flex items-center space-x-3">
             <Globe size={18} className="text-slate-500 dark:text-slate-300 shrink-0" />
             <div>
@@ -174,7 +174,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -183,7 +183,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
         {/* Content Body */}
         <div className="p-6 overflow-y-auto space-y-5 flex-1">
           {error && (
-            <div className="p-3.5 rounded-lg bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs flex items-start space-x-2.5">
+            <div className="p-3.5 rounded-lg glass-section text-slate-700 dark:text-slate-300 text-xs flex items-start space-x-2.5">
               <AlertTriangle size={15} className="mt-0.5 shrink-0 text-bad" />
               <div className="flex-1 leading-relaxed">
                 <div>{error}</div>
@@ -191,7 +191,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   type="button"
                   onClick={handleRunTest}
                   disabled={loading}
-                  className="mt-2.5 px-3 py-1 bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-md text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                  className="mt-2.5 px-3 py-1 glass-btn text-slate-800 dark:text-slate-200 rounded-md text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <RefreshCw size={12} className={loading ? 'animate-spin text-accent' : ''} />
                   <span>{loading ? '正在重新检测...' : '重试检测'}</span>
@@ -201,7 +201,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
           )}
 
           {!serverItem.server.host && !serverItem.server.detected_ipv4 && !serverItem.server.detected_ipv6 && !result && !error && !loading && (
-            <div className="p-4 rounded-lg bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <div className="p-4 rounded-lg glass-section text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               尚未探测到公网 IP。刚接入的主机，Agent 仍在后台探测出口，请稍候或点击下方重试。
             </div>
           )}
@@ -216,7 +216,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
           {result && (
             <>
               {/* Songzhong Hero Banner */}
-              <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex items-start space-x-3.5">
+              <div className="p-4 rounded-lg glass-section flex items-start space-x-3.5">
                 <div className="mt-0.5 shrink-0">
                   {result.is_songzhong ? (
                     <AlertTriangle size={20} className="text-bad" />
@@ -318,7 +318,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
               </div>
 
               {/* Dual-Stack & Dual-Interface Diagnosis Card */}
-              <div className="bg-slate-50/70 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800/80 rounded-lg p-4 space-y-3">
+              <div className="glass-section rounded-lg p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center space-x-1.5">
                     <Network size={14} className="text-accent" />
@@ -460,7 +460,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
               </div>
 
               {/* IP Information Grid */}
-              <div className="bg-slate-50/70 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800/80 rounded-lg p-4 space-y-3">
+              <div className="glass-section rounded-lg p-4 space-y-3">
                 <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center space-x-1.5">
                   <ServerIcon size={14} className="text-accent" />
                   <span>IP 属性与地理归属</span>
@@ -510,7 +510,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
               </div>
 
               {/* Service & Media Unlock Matrix */}
-              <div className="bg-slate-50/70 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800/80 rounded-lg p-4 space-y-3">
+              <div className="glass-section rounded-lg p-4 space-y-3">
                 <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center space-x-1.5">
                   <Tv size={14} className="text-accent" />
                   <span>流媒体与 AI 服务解锁详情</span>
@@ -616,7 +616,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 flex items-center justify-between">
+        <div className="px-6 py-3.5 border-t glass-chrome flex items-center justify-between">
           <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
             {result ? (
               <span>
@@ -631,7 +631,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
+              className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white glass-btn cursor-pointer"
             >
               关闭
             </button>

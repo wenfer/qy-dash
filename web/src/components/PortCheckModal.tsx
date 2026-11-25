@@ -143,17 +143,17 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({ isOpen, onClose,
   }, [isOpen, serverItem?.server.id]);
 
   const invalidate = () => { ++sequence.current; setResult(null); setReports({}); setError(''); setLoading(false); };
-  const inputClass = 'w-full min-w-0 px-3 py-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-slate-900 dark:text-slate-100 text-xs';
+  const inputClass = 'w-full min-w-0 px-3 py-2 rounded-md glass-input text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-accent';
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/85" {...backdropProps}>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="port-check-title" className="w-full max-w-2xl max-h-[92vh] flex flex-col min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-white/10 overflow-hidden">
-        <div className="p-4 flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 glass-backdrop" {...backdropProps}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="port-check-title" className="w-full max-w-2xl max-h-[92vh] flex flex-col min-w-0 rounded-xl glass-modal overflow-hidden">
+        <div className="p-4 flex items-start justify-between gap-3 border-b glass-chrome">
           <div className="min-w-0">
             <h3 id="port-check-title" className="text-base font-semibold text-slate-900 dark:text-white">端口连通性检查</h3>
             <p className="text-xs text-slate-500 mt-1 break-words">{serverItem?.server.name || '自定义主机'} · TCP 握手 / QUIC UDP 应答与本地监听</p>
           </div>
-          <button onClick={onClose} aria-label="关闭端口检查" className="p-1.5 shrink-0 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800"><X size={18} /></button>
+          <button onClick={onClose} aria-label="关闭端口检查" className="p-1.5 shrink-0 rounded-md hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"><X size={18} /></button>
         </div>
         <div className="p-4 overflow-y-auto min-h-0 space-y-4 text-xs">
           {serverItem && <div className="flex flex-wrap gap-3 items-center">

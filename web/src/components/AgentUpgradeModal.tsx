@@ -36,10 +36,10 @@ export const AgentUpgradeModal: React.FC<AgentUpgradeModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 glass-backdrop flex items-center justify-center p-4"
       {...backdropProps}
     >
-      <div className="glass-modal rounded-lg max-w-lg w-full p-6 relative animate-in fade-in zoom-in-95 duration-150">
+      <div className="glass-modal rounded-xl max-w-lg w-full p-6 relative animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center space-x-2 mb-4">
           <ArrowUpCircle size={18} className="text-accent shrink-0" />
           <h3 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -47,7 +47,7 @@ export const AgentUpgradeModal: React.FC<AgentUpgradeModalProps> = ({
           </h3>
         </div>
 
-        <div className="p-3 rounded-lg mb-4 text-xs leading-relaxed border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] text-slate-700 dark:text-slate-300 font-medium">
+        <div className="p-3 rounded-lg mb-4 text-xs leading-relaxed glass-section text-slate-700 dark:text-slate-300 font-medium">
           {upgradeInfo.message}
         </div>
 
@@ -56,13 +56,13 @@ export const AgentUpgradeModal: React.FC<AgentUpgradeModalProps> = ({
             <label className="text-xs text-slate-700 dark:text-slate-400 font-semibold block">
               一键安装与升级命令:
             </label>
-            <div className="bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg p-3 font-mono text-xs text-slate-900 dark:text-slate-200 break-all select-all relative group shadow-inner">
+            <div className="glass-section rounded-lg p-3 font-mono text-xs text-slate-900 dark:text-slate-200 break-all select-all relative group">
               {upgradeInfo.command}
             </div>
           </div>
         )}
 
-        <div className="flex items-center justify-end space-x-2 pt-3 border-t border-slate-200 dark:border-slate-800/80">
+        <div className="flex items-center justify-end space-x-2 pt-3 border-t border-slate-200/70 dark:border-white/10">
           {upgradeInfo.command && (
             <button
               onClick={handleCopy}
@@ -83,7 +83,7 @@ export const AgentUpgradeModal: React.FC<AgentUpgradeModalProps> = ({
           )}
           <button
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg bg-white/55 dark:bg-white/[0.08] hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
+            className="px-3.5 py-1.5 rounded-lg glass-btn text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer"
           >
             关闭
           </button>

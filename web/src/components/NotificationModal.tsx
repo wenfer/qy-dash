@@ -191,15 +191,15 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 overflow-y-auto glass-backdrop flex items-center justify-center p-3 sm:p-4"
       {...backdropProps}
     >
       <div
-        className="relative glass-modal rounded-lg w-full max-w-xl overflow-hidden my-8"
+        className="relative glass-modal rounded-xl w-full max-w-xl overflow-hidden my-8"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
+        <div className="flex items-center justify-between px-6 py-4 border-b glass-chrome">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center space-x-2">
               <Bell size={20} className="text-accent" />
@@ -211,14 +211,14 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-950/40 px-6 pt-2 gap-2">
+        <div className="flex border-b glass-chrome px-6 pt-2 gap-2">
           <button
             type="button"
             onClick={() => {
@@ -227,7 +227,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
             }}
             className={`px-3.5 py-2 text-xs font-semibold rounded-t-lg transition flex items-center space-x-1.5 border-b-2 cursor-pointer ${
               activeTab === 'telegram'
-                ? 'border-accent/25 text-accent bg-white/70 dark:bg-white/10 shadow-2xs'
+                ? 'border-accent text-accent bg-white/60 dark:bg-white/[0.08]'
                 : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
@@ -243,7 +243,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
             }}
             className={`px-3.5 py-2 text-xs font-semibold rounded-t-lg transition flex items-center space-x-1.5 border-b-2 cursor-pointer ${
               activeTab === 'webhook'
-                ? 'border-accent/25 text-accent bg-white/70 dark:bg-white/10 shadow-2xs'
+                ? 'border-accent text-accent bg-white/60 dark:bg-white/[0.08]'
                 : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
@@ -259,7 +259,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
             }}
             className={`px-3.5 py-2 text-xs font-semibold rounded-t-lg transition flex items-center space-x-1.5 border-b-2 cursor-pointer ${
               activeTab === 'events'
-                ? 'border-accent/25 text-accent bg-white/70 dark:bg-white/10 shadow-2xs'
+                ? 'border-accent text-accent bg-white/60 dark:bg-white/[0.08]'
                 : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
@@ -282,7 +282,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                 {activeTab === 'telegram' && (
                   <div className="space-y-4">
                     {/* Enable Toggle */}
-                    <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
+                    <div className="flex items-center justify-between p-3 rounded-lg glass-section">
                       <div>
                         <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                           启用 Telegram 告警推送
@@ -313,7 +313,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           value={tgBotToken}
                           onChange={(e) => setTgBotToken(e.target.value)}
                           placeholder="例如: 123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ"
-                          className="w-full pl-3 pr-10 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:ring-1 focus:ring-accent"
+                          className="w-full pl-3 pr-10 py-2 rounded-lg glass-input text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:border-accent"
                         />
                         <button
                           type="button"
@@ -348,7 +348,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                         value={tgChatId}
                         onChange={(e) => setTgChatId(e.target.value)}
                         placeholder="例如: 123456789 或群组 ID -100123456789"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:ring-1 focus:ring-accent"
+                        className="w-full px-3 py-2 rounded-lg glass-input text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:border-accent"
                       />
                       <p className="text-2xs text-slate-500">
                         个人接收可向{' '}
@@ -375,7 +375,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                         value={tgApiHost}
                         onChange={(e) => setTgApiHost(e.target.value)}
                         placeholder="默认: https://api.telegram.org"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:ring-1 focus:ring-accent"
+                        className="w-full px-3 py-2 rounded-lg glass-input text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:border-accent"
                       />
                       <p className="text-2xs text-slate-500">
                         如国内控制端无法直连 Telegram，可配置反代端点（如自建 Cloudflare Worker 反向代理）。
@@ -388,7 +388,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                         type="button"
                         onClick={() => handleTestChannel('telegram')}
                         disabled={testingChannel !== null}
-                        className="self-start px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/55 dark:bg-white/[0.08] hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 transition inline-flex items-center space-x-1.5 disabled:opacity-50 cursor-pointer"
+                        className="self-start px-3 py-1.5 rounded-lg glass-btn text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center space-x-1.5 disabled:opacity-50 cursor-pointer"
                       >
                         {testingChannel === 'telegram' ? (
                           <>
@@ -405,7 +405,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
 
                       {testResult && testResult.channel === 'telegram' && (
                         <div
-                          className={`p-3 rounded-md text-xs border flex items-start space-x-2 bg-white/50 dark:bg-white/[0.05] text-slate-800 dark:text-slate-200 ${
+                          className={`p-3 rounded-md text-xs border flex items-start space-x-2 glass-section text-slate-800 dark:text-slate-200 ${
                             testResult.success
                               ? 'border-ok/40'
                               : 'border-bad/40'
@@ -431,7 +431,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                 {activeTab === 'webhook' && (
                   <div className="space-y-4">
                     {/* Enable Toggle */}
-                    <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
+                    <div className="flex items-center justify-between p-3 rounded-lg glass-section">
                       <div>
                         <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                           启用 Webhook 推送
@@ -461,7 +461,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                         value={webhookUrl}
                         onChange={(e) => setWebhookUrl(e.target.value)}
                         placeholder="例如: https://your-domain.com/api/webhook"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:ring-1 focus:ring-accent"
+                        className="w-full px-3 py-2 rounded-lg glass-input text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:border-accent"
                       />
                     </div>
 
@@ -476,7 +476,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           value={webhookSecret}
                           onChange={(e) => setWebhookSecret(e.target.value)}
                           placeholder="可选的安全校验 Token"
-                          className="w-full pl-3 pr-10 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:ring-1 focus:ring-accent"
+                          className="w-full pl-3 pr-10 py-2 rounded-lg glass-input text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:border-accent"
                         />
                         <button
                           type="button"
@@ -489,7 +489,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                     </div>
 
                     {/* Payload Compatibility Note */}
-                    <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-2xs text-slate-600 dark:text-slate-400 space-y-1">
+                    <div className="p-3 rounded-lg glass-section text-2xs text-slate-600 dark:text-slate-400 space-y-1">
                       <div className="font-semibold text-slate-700 dark:text-slate-300">请求字段:</div>
                       <p>
                         <code className="font-mono">event</code>、<code className="font-mono">title</code>、<code className="font-mono">message</code>、<code className="font-mono">server_name</code>、<code className="font-mono">server_host</code>，另含 <code className="font-mono">content</code>（Discord）与 <code className="font-mono">text</code>（Slack）。
@@ -502,7 +502,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                         type="button"
                         onClick={() => handleTestChannel('webhook')}
                         disabled={testingChannel !== null}
-                        className="self-start px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/55 dark:bg-white/[0.08] hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 transition inline-flex items-center space-x-1.5 disabled:opacity-50 cursor-pointer"
+                        className="self-start px-3 py-1.5 rounded-lg glass-btn text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center space-x-1.5 disabled:opacity-50 cursor-pointer"
                       >
                         {testingChannel === 'webhook' ? (
                           <>
@@ -549,7 +549,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                     </div>
 
                     {/* Event: Server Offline */}
-                    <div className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
+                    <div className="flex items-center justify-between p-3.5 rounded-lg glass-section">
                       <div className="pr-4">
                         <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                           服务器离线失联报警
@@ -570,7 +570,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                     </div>
 
                     {/* Event: Server Online */}
-                    <div className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
+                    <div className="flex items-center justify-between p-3.5 rounded-lg glass-section">
                       <div className="pr-4">
                         <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                           服务器恢复上线提醒
@@ -591,7 +591,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                     </div>
 
                     {/* Event: Server Expiry */}
-                    <div className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
+                    <div className="flex items-center justify-between p-3.5 rounded-lg glass-section">
                       <div className="pr-4">
                         <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                           VPS 账单到期续费提醒
@@ -618,7 +618,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
             {/* Global Save Status Alert */}
             {saveStatus && (
               <div
-                className={`p-3 rounded-md text-xs border flex items-center space-x-2 bg-white/50 dark:bg-white/[0.05] text-slate-800 dark:text-slate-200 ${
+                className={`p-3 rounded-md text-xs border flex items-center space-x-2 glass-section text-slate-800 dark:text-slate-200 ${
                   saveStatus.type === 'success'
                     ? 'border-ok/40'
                     : 'border-bad/40'
@@ -635,11 +635,11 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
           </div>
 
           {/* Modal Footer */}
-          <div className="flex items-center justify-end space-x-3 px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
+          <div className="flex items-center justify-end space-x-3 px-6 py-4 border-t glass-chrome">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 transition cursor-pointer"
+              className="px-4 py-2 rounded-lg glass-btn text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
             >
               取消
             </button>

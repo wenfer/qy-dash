@@ -328,12 +328,12 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[70] backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-[70] glass-backdrop flex items-center justify-center p-4 animate-in fade-in duration-150"
       {...backdropProps}
     >
-      <div className="glass-modal rounded-lg max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="glass-modal rounded-xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
+        <div className="flex items-center justify-between px-6 py-4 border-b glass-chrome">
           <div className="flex items-center space-x-2.5">
             <ArrowDownUp size={18} className="text-accent shrink-0" />
             <div>
@@ -342,19 +342,19 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Tab 栏 */}
-        <div className="flex border-b border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] px-6 pt-2">
+        <div className="flex border-b glass-chrome px-6 pt-2">
           <button
             onClick={() => setActiveTab('import')}
             className={`px-4 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
               activeTab === 'import'
-                ? 'border-accent/25 text-accent font-semibold'
+                ? 'border-accent text-accent font-semibold'
                 : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
@@ -365,7 +365,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
             onClick={() => setActiveTab('export')}
             className={`px-4 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
               activeTab === 'export'
-                ? 'border-accent/25 text-accent font-semibold'
+                ? 'border-accent text-accent font-semibold'
                 : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
@@ -375,16 +375,16 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
         </div>
 
         {/* 主体 */}
-        <div className="p-6 overflow-y-auto space-y-5 flex-1 text-xs bg-slate-50/50 dark:bg-transparent">
+        <div className="p-6 overflow-y-auto space-y-5 flex-1 text-xs">
           {/* TAB 1: 导入 */}
           {activeTab === 'import' && (
             <div className="space-y-4">
               {/* 指引折叠区 */}
-              <div className="bg-white/75 dark:bg-white/[0.07]/60 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-xs">
+              <div className="glass-section rounded-lg overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setShowAIAssistant((prev) => !prev)}
-                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-900/60 transition cursor-pointer"
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-white/40 dark:hover:bg-white/[0.04] transition cursor-pointer"
                 >
                   <div className="flex items-center space-x-2 text-slate-800 dark:text-slate-300 font-medium">
                     <HelpCircle size={14} className="text-accent" />
@@ -501,7 +501,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
 
               {/* 实时解析结果预览 */}
               {parsedPreview && (
-                <div className="bg-white/75 dark:bg-white/[0.07]/60 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-2.5 shadow-xs">
+                <div className="glass-section rounded-lg p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
                     <span className="font-semibold text-slate-900 dark:text-slate-200">待导入内容识别：</span>
                     {parsedPreview.valid ? (
@@ -623,11 +623,11 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-white/70 dark:bg-white/10">
+        <div className="px-6 py-3.5 border-t glass-chrome flex items-center justify-between">
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white/55 dark:bg-white/[0.08] hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white glass-btn cursor-pointer"
           >
             关闭
           </button>
@@ -654,7 +654,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                 type="button"
                 onClick={handleCopyExport}
                 disabled={exportLoading || !exportJSON}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white/55 dark:bg-white/[0.08] hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent disabled:opacity-50 transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white glass-btn disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
               >
                 {copiedExport ? <Check size={13} className="text-ok" /> : <Copy size={13} />}
                 <span>{copiedExport ? '已复制到剪贴板' : '复制 JSON'}</span>

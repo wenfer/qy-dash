@@ -141,7 +141,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="快速搜索策略组名称、测速 URL 或成员地区..."
-            className="w-full bg-white/75 dark:bg-white/[0.07]/60 border border-slate-200 dark:border-slate-800 rounded-md pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition"
+            className="w-full glass-input rounded-md pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent"
           />
           {searchQuery && (
             <button

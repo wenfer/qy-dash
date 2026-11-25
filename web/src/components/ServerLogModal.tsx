@@ -195,19 +195,19 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 backdrop-blur-md bg-slate-950/60 dark:bg-black/80 animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 glass-backdrop animate-in fade-in duration-200"
       {...backdropProps}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="server-log-title"
-        className={`glass-modal rounded-lg flex flex-col overflow-hidden ${
-          isMaximized ? 'w-full h-full rounded-none' : 'w-full max-w-5xl h-[85vh] max-h-[850px]'
+        className={`glass-modal flex flex-col overflow-hidden ${
+          isMaximized ? 'w-full h-full rounded-none' : 'w-full max-w-5xl h-[85vh] max-h-[850px] rounded-xl'
         }`}
       >
         {/* Header */}
-        <div className="px-5 py-3.5 bg-slate-50/70 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+        <div className="px-5 py-3.5 glass-chrome border-b flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3 min-w-0">
             <FileText size={18} className="text-accent shrink-0" />
             <div className="min-w-0">
@@ -236,14 +236,14 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
           <div className="flex items-center space-x-2 shrink-0">
             <button
               onClick={() => setIsMaximized(!isMaximized)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
               title={isMaximized ? '还原窗口' : '最大化'}
             >
               {isMaximized ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
             </button>
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
               title="关闭"
             >
               <X size={18} />
@@ -252,7 +252,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
         </div>
 
         {/* Tab & Filter Bar */}
-        <div className="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+        <div className="px-4 py-2.5 glass-chrome border-b flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           {/* Tab Navigation */}
           <div className="flex flex-wrap items-center gap-1 bg-white/70 dark:bg-white/10 p-1 rounded-lg border border-slate-200 dark:border-slate-800 text-xs whitespace-nowrap shadow-xs">
             <button
@@ -427,7 +427,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
         </div>
 
         {/* Footer Info */}
-        <div className="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 shrink-0">
+        <div className="px-4 py-2.5 glass-chrome border-t flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 shrink-0">
           <div className="flex items-center space-x-3">
             <span>
               总计: <span className="text-slate-900 dark:text-slate-200 font-mono font-medium">{filteredLines.length}</span> 行
@@ -440,7 +440,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
           <div>
             <button
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded-lg bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs font-medium"
+              className="px-3.5 py-1.5 rounded-lg glass-btn text-slate-700 dark:text-slate-300 cursor-pointer font-medium"
             >
               关闭
             </button>

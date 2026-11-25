@@ -104,15 +104,15 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 glass-backdrop flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
       {...backdropProps}
     >
-      <div className="relative w-full max-w-4xl bg-white/70 dark:bg-white/10 rounded-lg border border-slate-200 dark:border-slate-800 flex flex-col max-h-[92vh] overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
+      <div className="relative w-full max-w-4xl glass-modal rounded-xl flex flex-col max-h-[92vh] overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
         
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-white/70 dark:bg-white/10 sticky top-0 z-10">
+        <div className="px-5 py-4 border-b glass-chrome flex items-center justify-between sticky top-0 z-10">
           <div className="flex items-center space-x-3 min-w-0 pr-3">
-            <div className="p-2 rounded-lg bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+            <div className="p-2 rounded-lg glass-section text-slate-700 dark:text-slate-300 shrink-0">
               <GitFork size={18} />
             </div>
             <div className="min-w-0">
@@ -139,14 +139,14 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
             <button
               onClick={handleRunTest}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 transition disabled:opacity-50 cursor-pointer shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-accent hover:bg-accent/85 text-white transition disabled:opacity-50 cursor-pointer shadow-xs"
             >
               <RotateCw size={13} className={loading ? 'animate-spin' : ''} />
               <span>{loading ? '探测中...' : '重新测试'}</span>
             </button>
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
             >
               <X size={18} />
             </button>
@@ -154,7 +154,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-100/60 dark:bg-slate-950/30">
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
           
           {/* Error Banner */}
           {error && (
@@ -281,16 +281,16 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
               </div>
 
               {/* Target Breakdown Section */}
-              <div className="bg-white/70 dark:bg-white/10 rounded-lg border border-slate-200/90 dark:border-slate-800 overflow-hidden">
+              <div className="glass-section rounded-lg overflow-hidden">
                 {/* Tabs Filter */}
-                <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap bg-slate-50/50 dark:bg-slate-900">
+                <div className="px-4 py-3 border-b glass-chrome flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center space-x-1.5">
                     <button
                       onClick={() => setSelectedCarrier('all')}
                       className={`px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
                         selectedCarrier === 'all'
-                          ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800'
+                          ? 'bg-accent text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-white/10'
                       }`}
                     >
                       全部 POP ({result.results.length})
@@ -299,8 +299,8 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                       onClick={() => setSelectedCarrier('telecom')}
                       className={`px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
                         selectedCarrier === 'telecom'
-                          ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800'
+                          ? 'bg-accent text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-white/10'
                       }`}
                     >
                       中国电信 ({result.results.filter((r) => r.carrier === 'telecom').length})
@@ -309,8 +309,8 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                       onClick={() => setSelectedCarrier('unicom')}
                       className={`px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
                         selectedCarrier === 'unicom'
-                          ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800'
+                          ? 'bg-accent text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-white/10'
                       }`}
                     >
                       中国联通 ({result.results.filter((r) => r.carrier === 'unicom').length})
@@ -319,8 +319,8 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                       onClick={() => setSelectedCarrier('mobile')}
                       className={`px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
                         selectedCarrier === 'mobile'
-                          ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800'
+                          ? 'bg-accent text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-white/10'
                       }`}
                     >
                       中国移动 ({result.results.filter((r) => r.carrier === 'mobile').length})
@@ -333,7 +333,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                 </div>
 
                 {/* Target Rows */}
-                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                <div className="divide-y divide-slate-200/60 dark:divide-white/10">
                   {filteredResults.map((target) => {
                     const key = `${target.carrier}_${target.city}_${target.target_ip}`;
                     const isExpanded = !!expandedHops[key];
@@ -355,7 +355,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                     }
 
                     return (
-                      <div key={key} className="flex flex-col hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
+                      <div key={key} className="flex flex-col hover:bg-white/45 dark:hover:bg-white/[0.04] transition">
                         <div
                           onClick={() => toggleHopExpand(key)}
                           className="px-4 py-3 flex items-center justify-between gap-3 cursor-pointer select-none"
@@ -404,7 +404,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
 
                         {/* Expanded Hops Trace */}
                         {isExpanded && (
-                          <div className="px-4 pb-3.5 pt-1 bg-slate-50/90 dark:bg-slate-950/60 border-t border-slate-100 dark:border-slate-800/80">
+                          <div className="px-4 pb-3.5 pt-2 bg-white/35 dark:bg-white/[0.03] border-t border-slate-200/60 dark:border-white/10">
                             <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
                               <Layers size={13} />
                               <span>路由跳点详情 ({target.city} - {target.target_ip}):</span>
@@ -419,7 +419,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                                       key={h.hop}
                                       className={`flex items-center justify-between py-1 px-2.5 rounded-sm border ${
                                         isIdentified
-                                          ? 'bg-white/70 dark:bg-white/10 border-slate-200 dark:border-slate-800'
+                                          ? 'bg-white/60 dark:bg-white/[0.06] border-slate-200/70 dark:border-white/10'
                                           : 'bg-transparent border-transparent'
                                       }`}
                                     >
@@ -467,14 +467,14 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-white/70 dark:bg-white/10">
+        <div className="px-5 py-3 border-t glass-chrome flex items-center justify-between">
           <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
             <Radio size={13} className="text-slate-400" />
             <span>支持识别 CN2 GIA / 9929 / 4837 / CMI 等回程路由</span>
           </div>
           <button
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 glass-btn cursor-pointer"
           >
             关闭
           </button>

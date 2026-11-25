@@ -257,10 +257,10 @@ export const ServerModal: React.FC<ServerModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 glass-backdrop flex items-center justify-center p-4"
       {...backdropProps}
     >
-      <div className="glass-modal rounded-lg max-w-xl w-full max-h-[92vh] flex flex-col p-6 relative overflow-hidden">
+      <div className="glass-modal rounded-xl max-w-xl w-full max-h-[92vh] flex flex-col p-6 relative overflow-hidden">
         {/* Header */}
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center space-x-2.5">
@@ -273,7 +273,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-lg hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
             title="关闭"
             aria-label="关闭"
           >
@@ -282,7 +282,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
         </div>
 
         {errorMsg && (
-          <div className="mb-4 text-xs p-3 rounded-lg bg-white/50 dark:bg-white/[0.05] text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-800 flex items-center space-x-2">
+          <div className="mb-4 text-xs p-3 rounded-lg glass-section text-slate-800 dark:text-slate-200 flex items-center space-x-2">
             <AlertCircle size={15} className="text-bad shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -302,7 +302,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   placeholder="留空自动使用机器主机名"
                   value={customNodeName}
                   onChange={(e) => setCustomNodeName(e.target.value)}
-                  className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent text-xs"
+                  className="w-full glass-input rounded-lg px-3 py-2 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent text-xs"
                 />
               </div>
               <div>
@@ -314,13 +314,13 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   placeholder="http://ip:port"
                   value={customServerUrl}
                   onChange={(e) => setCustomServerUrl(e.target.value)}
-                  className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent text-xs"
+                  className="w-full glass-input rounded-lg px-3 py-2 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent text-xs"
                 />
               </div>
             </div>
 
             {/* Bound Node ID Bar */}
-            <div className="px-3 py-2 bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-md flex items-center justify-between gap-2">
+            <div className="px-3 py-2 glass-section rounded-md flex items-center justify-between gap-2">
               <div className="flex items-center space-x-2 min-w-0">
                 <span className="text-slate-500 dark:text-slate-400 shrink-0">绑定节点编码</span>
                 <code className="font-mono font-semibold text-slate-900 dark:text-white select-all truncate">{nodeId}</code>
@@ -341,7 +341,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setNodeId(generateNodeClientId())}
-                  className="px-2 py-1 rounded-sm bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-2xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center space-x-1 shrink-0 transition cursor-pointer"
+                  className="px-2 py-1 rounded-sm glass-btn text-2xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center space-x-1 shrink-0 cursor-pointer"
                   title="生成一个新的节点编码用于接入另一台主机"
                 >
                   <RefreshCw size={11} />
@@ -401,7 +401,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   )}
                 </button>
               </div>
-              <div className="bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-md p-2.5 font-mono text-xs text-slate-800 dark:text-slate-300 break-all select-all leading-relaxed">
+              <div className="glass-section rounded-md p-2.5 font-mono text-xs text-slate-800 dark:text-slate-300 break-all select-all leading-relaxed">
                 {activeShellCommand}
               </div>
             </div>
@@ -431,13 +431,13 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   )}
                 </button>
               </div>
-              <div className="bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-md p-2.5 font-mono text-xs text-slate-600 dark:text-slate-400 break-all select-all leading-relaxed">
+              <div className="glass-section rounded-md p-2.5 font-mono text-xs text-slate-600 dark:text-slate-400 break-all select-all leading-relaxed">
                 {dockerCommand}
               </div>
             </div>
 
             {/* Live Listener Prompt */}
-            <div className="p-3 bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg flex items-center justify-between text-slate-700 dark:text-slate-300 text-xs">
+            <div className="p-3 glass-section rounded-lg flex items-center justify-between text-slate-700 dark:text-slate-300 text-xs">
               <div className="flex items-center space-x-2">
                 <Radio size={14} className="text-ok shrink-0" />
                 <span>等待探针上线...</span>
@@ -448,7 +448,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   onSuccess();
                   onClose();
                 }}
-                className="px-3 py-1 rounded-sm bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-xs font-medium transition cursor-pointer shadow-xs"
+                className="px-3 py-1 rounded-sm glass-btn text-slate-700 dark:text-slate-200 text-xs font-medium cursor-pointer"
               >
                 完成
               </button>
@@ -465,7 +465,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 placeholder="例如: HK-BGP-01"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-accent"
+                className="w-full glass-input rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-accent"
               />
             </div>
 
@@ -474,7 +474,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               <select
                 value={networkType}
                 onChange={(e) => setNetworkType(e.target.value as NetworkType)}
-                className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-accent"
+                className="w-full glass-input rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-accent cursor-pointer"
               >
                 <option value="ipv4_only">仅 IPv4</option>
                 <option value="dual_stack">双栈</option>
@@ -484,7 +484,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
             </div>
 
             {networkType === 'ipv4_nat' && (
-              <div className="bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-1.5">
+              <div className="glass-section rounded-lg p-3 space-y-1.5">
                 <label className="block text-slate-700 dark:text-slate-300 font-medium">
                   NAT 可用端口范围 <span className="text-bad">*</span>
                 </label>
@@ -494,7 +494,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   placeholder="例如: 10000-10020, 10050"
                   value={natPortRange}
                   onChange={(e) => setNatPortRange(e.target.value)}
-                  className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent"
+                  className="w-full glass-input rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent"
                 />
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   部署 Xray 节点时将强制限制端口必须在上述端口段内。
@@ -520,7 +520,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 value={ipv4}
                 onChange={(e) => setIpv4(e.target.value.trim())}
                 disabled={networkType === 'ipv6_only'}
-                className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full glass-input rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed"
               />
               <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
                 {networkType === 'ipv4_nat'
@@ -547,7 +547,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 value={ipv6}
                 onChange={(e) => setIpv6(e.target.value.trim())}
                 disabled={networkType === 'ipv4_only'}
-                className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full glass-input rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed"
               />
               <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
                 支持双栈或仅 IPv6 节点，留空将由探针心跳自动识别并上报。
@@ -560,7 +560,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   主机通信地址 <span className="text-slate-400 dark:text-slate-500 font-normal">(探针通信)</span>
                 </label>
                 <div
-                  className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800/80 rounded-lg px-3 py-2 text-slate-600 dark:text-slate-400 font-mono text-xs truncate select-all"
+                  className="w-full glass-section rounded-lg px-3 py-2 text-slate-600 dark:text-slate-400 font-mono text-xs truncate select-all"
                   title={initialServer.host}
                 >
                   {initialServer.host || '-'}
@@ -570,7 +570,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
                   最后上报时间 <span className="text-slate-400 dark:text-slate-500 font-normal">(在线状态)</span>
                 </label>
-                <div className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800/80 rounded-lg px-3 py-2 text-slate-700 dark:text-slate-300 font-mono text-xs flex items-center justify-between">
+                <div className="w-full glass-section rounded-lg px-3 py-2 text-slate-700 dark:text-slate-300 font-mono text-xs flex items-center justify-between">
                   <span>{initialServer.last_reported_at ? formatDateTime(initialServer.last_reported_at) : '从未上报'}</span>
                   {initialServer.last_reported_at && (
                     <span className="text-slate-500 dark:text-slate-400 text-xs">
@@ -582,7 +582,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
             </div>
 
             {/* 指定节点重新接入命令（重装系统 / 迁移恢复原节点） */}
-            <div className="bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2.5">
+            <div className="glass-section rounded-lg p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="font-medium text-slate-800 dark:text-slate-200 flex items-center space-x-1.5 min-w-0">
                   <Terminal size={13} className="text-accent shrink-0" />
@@ -592,7 +592,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowEditInstallCmd((v) => !v)}
-                  className="px-2.5 py-1 rounded-sm bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-2xs font-medium text-slate-700 dark:text-slate-200 shrink-0 transition cursor-pointer"
+                  className="px-2.5 py-1 rounded-sm glass-btn text-2xs font-medium text-slate-700 dark:text-slate-200 shrink-0 cursor-pointer"
                 >
                   {showEditInstallCmd ? '收起命令' : '查看接入命令'}
                 </button>
@@ -657,8 +657,8 @@ export const ServerModal: React.FC<ServerModalProps> = ({
             </div>
 
             {/* VPS 商家与账单续费管理 */}
-            <div className="bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-3">
-              <div className="flex items-center justify-between pb-1 border-b border-slate-200/80 dark:border-slate-800/60">
+            <div className="glass-section rounded-lg p-3.5 space-y-3">
+              <div className="flex items-center justify-between pb-1 border-b border-slate-200/70 dark:border-white/10">
                 <div className="flex items-center space-x-1.5 font-semibold text-slate-800 dark:text-slate-200">
                   <Store size={14} className="text-accent" />
                   <span>VPS 商家与账单续费</span>
@@ -700,11 +700,11 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
                     续费价格与币种
                   </label>
-                  <div className="flex rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-white/10 focus-within:border-accent/25 focus-within:ring-1 focus-within:ring-accent">
+                  <div className="flex rounded-lg glass-input focus-within:border-accent focus-within:ring-1 focus-within:ring-accent">
                     <select
                       value={billingCurrency}
                       onChange={(e) => setBillingCurrency(e.target.value)}
-                      className="bg-transparent pl-2.5 pr-1 py-1.5 text-slate-700 dark:text-slate-300 border-r border-slate-200 dark:border-slate-800 font-medium text-xs focus:outline-none cursor-pointer"
+                      className="bg-transparent pl-2.5 pr-1 py-1.5 text-slate-700 dark:text-slate-300 border-r border-slate-200/80 dark:border-white/10 font-medium text-xs focus:outline-none cursor-pointer"
                     >
                       {COMMON_CURRENCIES.map((c) => (
                         <option key={c.code} value={c.code}>
@@ -758,7 +758,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               {/* 续费状态实时预览反馈 */}
               {renewalInfo && renewalInfo.hasExpiry && (
                 <div
-                  className="p-2.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] text-xs text-slate-700 dark:text-slate-300 flex items-center justify-between"
+                  className="p-2.5 rounded-md glass-section text-xs text-slate-700 dark:text-slate-300 flex items-center justify-between"
                 >
                   <div className="flex items-center space-x-1.5">
                     {renewalInfo.isWarning ? (
@@ -780,11 +780,11 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               )}
             </div>
 
-            <div className="flex justify-end space-x-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <div className="flex justify-end space-x-2.5 pt-3 border-t border-slate-200/70 dark:border-white/10">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-lg bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent font-medium transition cursor-pointer shadow-xs"
+                className="px-4 py-2 rounded-lg glass-btn text-slate-700 dark:text-slate-300 font-medium cursor-pointer"
               >
                 取消
               </button>

@@ -127,9 +127,9 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
   const backdropProps = useModalBackdrop(onClose || (() => {}));
 
   const formCard = (
-    <div className={isEmbedded ? "glass-modal rounded-lg w-full flex flex-col overflow-hidden shadow-xs" : "glass-modal rounded-lg max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden"}>
+    <div className={isEmbedded ? "glass-modal rounded-xl w-full flex flex-col overflow-hidden" : "glass-modal rounded-xl max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden"}>
       {/* 标题栏 */}
-      <div className={`flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 shrink-0 ${isEmbedded ? 'px-4 py-2' : 'px-5 py-3'}`}>
+      <div className={`flex items-center justify-between border-b glass-chrome shrink-0 ${isEmbedded ? 'px-4 py-2' : 'px-5 py-3'}`}>
         <div className="flex items-center space-x-2">
           <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
             {isEmbedded ? '全局节点转换规则' : isEdit ? '编辑转换规则' : '新增转换规则'}
@@ -143,7 +143,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
         {!isEmbedded && onClose && (
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -161,7 +161,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="例如：优质节点精简"
-                  className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition"
+                  className="w-full glass-input rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-accent"
                 />
               </div>
               <div>
@@ -170,14 +170,14 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="可选描述"
-                  className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition"
+                  className="w-full glass-input rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-accent"
                 />
               </div>
             </div>
           )}
 
           {/* 2. 节点过滤：排除关键词与协议筛选 */}
-          <div className="bg-slate-50/80 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800/80 rounded-lg p-3 space-y-2.5">
+          <div className="glass-section rounded-lg p-3 space-y-2.5">
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 排除关键词
@@ -227,7 +227,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
               <select
                 value={dedupBy}
                 onChange={(e) => setDedupBy(e.target.value as ConversionRule['dedup_by'])}
-                className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition cursor-pointer"
+                className="w-full glass-input rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-accent cursor-pointer"
               >
                 {DEDUP_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -241,7 +241,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as ConversionRule['sort_by'])}
-                className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition cursor-pointer"
+                className="w-full glass-input rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-accent cursor-pointer"
               >
                 {SORT_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -253,7 +253,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
           </div>
 
           {/* 4. 重命名模板 */}
-          <div className="bg-slate-50/80 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800/80 rounded-lg p-3 space-y-1.5">
+          <div className="glass-section rounded-lg p-3 space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 重命名模板
@@ -286,7 +286,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
           </div>
 
           {/* 5. 核心开关聚合栏 */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50/80 dark:bg-slate-950/60 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800/80">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 glass-section p-2.5 rounded-lg">
             <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -335,11 +335,11 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
           </div>
 
           {/* 6. 按需展开：高级设置 (节点数上限与执行顺序) */}
-          <div className="border border-slate-200 dark:border-slate-800/60 rounded-lg overflow-hidden">
+          <div className="glass-section rounded-lg overflow-hidden">
             <button
               type="button"
               onClick={() => setShowAdvanced(!showAdvanced)}
-              className="w-full flex items-center justify-between px-3 py-2 bg-white/50 dark:bg-white/[0.05] hover:bg-slate-100 dark:hover:bg-slate-950/70 text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 text-xs transition cursor-pointer"
+              className="w-full flex items-center justify-between px-3 py-2 bg-transparent hover:bg-white/40 dark:hover:bg-white/[0.04] text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 text-xs transition cursor-pointer"
             >
               <div className="flex items-center gap-1.5 font-medium">
                 <Sliders size={13} className="text-slate-500" />
@@ -354,7 +354,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
             </button>
 
             {showAdvanced && (
-              <div className="p-3 bg-slate-50/60 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800/60 grid grid-cols-2 gap-3 text-xs">
+              <div className="p-3 border-t border-slate-200/70 dark:border-white/10 grid grid-cols-2 gap-3 text-xs">
                 <div>
                   <label className="block text-2xs font-semibold text-slate-700 dark:text-slate-400 mb-1">
                     节点数量上限
@@ -365,7 +365,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                     min={0}
                     value={maxNodes}
                     onChange={(e) => setMaxNodes(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-full max-w-xs glass-chip rounded-sm px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent tabular-nums"
+                    className="w-full max-w-xs glass-input rounded-sm px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent tabular-nums"
                   />
                 </div>
                 <div>
@@ -377,7 +377,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                     type="number"
                     value={sortOrder}
                     onChange={(e) => setSortOrder(Number(e.target.value) || 0)}
-                    className="w-full max-w-xs glass-chip rounded-sm px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent tabular-nums"
+                    className="w-full max-w-xs glass-input rounded-sm px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent tabular-nums"
                   />
                 </div>
                 <div className="col-span-2">
@@ -390,7 +390,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                     value={dialerProxy}
                     onChange={(e) => setDialerProxy(e.target.value)}
                     placeholder="例如：香港前置中转 / 国内BGP入口"
-                    className="w-full glass-chip rounded-sm px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 font-mono outline-none focus:border-accent"
+                    className="w-full glass-input rounded-sm px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 font-mono outline-none focus:border-accent"
                   />
                 </div>
               </div>
@@ -398,14 +398,14 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
           </div>
 
           {error && (
-            <div className="text-xs text-bad bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 font-medium">
+            <div className="text-xs text-bad glass-section rounded-lg px-3 py-2 font-medium">
               {error}
             </div>
           )}
         </div>
 
         {/* 底部按钮栏 */}
-        <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/90">
+        <div className="px-5 py-3 border-t glass-chrome flex items-center justify-between">
           <div>
             {successToast && (
               <span className="text-xs text-ok font-semibold flex items-center space-x-1.5">
@@ -419,7 +419,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white/70 dark:bg-white/10 hover:bg-white/90 dark:hover:bg-white/15 border border-slate-200 dark:border-transparent transition cursor-pointer"
+                className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white glass-btn cursor-pointer"
               >
                 取消
               </button>
@@ -444,7 +444,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
 
   return (
     <div
-      className="fixed inset-0 z-[60] backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-[60] glass-backdrop flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
       {...backdropProps}
     >
       {formCard}

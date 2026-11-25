@@ -251,13 +251,13 @@ export const DeployModal: React.FC<DeployModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 glass-backdrop flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="deploy-modal-title"
       {...backdropProps}
     >
-      <div className="glass-modal rounded-lg max-w-2xl w-full p-4 sm:p-6 flex flex-col max-h-[90vh]">
+      <div className="glass-modal rounded-xl max-w-2xl w-full p-4 sm:p-6 flex flex-col max-h-[90vh]">
         <div className="flex justify-between items-start gap-3 mb-4">
           <div className="min-w-0">
             <h3 id="deploy-modal-title" className="text-base font-semibold text-slate-900 dark:text-white flex items-center space-x-2">
@@ -274,14 +274,14 @@ export const DeployModal: React.FC<DeployModalProps> = ({
             onClick={onClose}
             disabled={deploying}
             aria-label="关闭部署窗口"
-            className="shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-sm hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
         {errorMsg && (
-          <div className="mb-4 text-xs p-3 rounded-lg bg-white/50 dark:bg-white/[0.05] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 flex items-center space-x-2">
+          <div className="mb-4 text-xs p-3 rounded-lg glass-section text-slate-700 dark:text-slate-300 flex items-center space-x-2">
             <AlertCircle size={15} className="text-bad shrink-0" />
             <span className="font-medium text-bad">{errorMsg}</span>
           </div>
@@ -302,7 +302,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   ['sing-box', 'sing-box', '同时支持 TCP 与 QUIC/UDP'],
                   ['xray', 'Xray-core', '兼容原有 Reality 部署'],
                 ] as const).map(([value, label, detail]) => (
-                  <label key={value} className={`block border rounded-lg p-2.5 cursor-pointer ${core === value ? 'border-accent/25 bg-accent/10' : 'border-slate-200 dark:border-slate-800'}`}>
+                  <label key={value} className={`block border rounded-lg p-2.5 cursor-pointer transition ${core === value ? 'border-accent/40 bg-accent/10' : 'glass-section'}`}>
                     <span className="flex items-center gap-2 font-medium text-slate-800 dark:text-slate-200">
                       <input type="radio" name="proxy-core" checked={core === value} onChange={() => setCore(value)} />
                       {label}
@@ -352,7 +352,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                     const v = parseInt(e.target.value);
                     setPort(isNaN(v) ? 0 : v);
                   }}
-                  className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent"
+                  className="w-full glass-input rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent"
                 />
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   {isNAT
@@ -383,7 +383,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                     max={65535}
                     value={hysteria2Port || ''}
                     onChange={(e) => setHysteria2Port(parseInt(e.target.value, 10) || 0)}
-                    className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent"
+                    className="w-full glass-input rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent"
                   />
                   <p className="text-slate-500 dark:text-slate-400 mt-1">需要放行 UDP 入站；与 Reality 使用独立端口。</p>
                 </div>
@@ -422,7 +422,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                 aria-describedby="node-domain-help"
                 value={subdomain}
                 onChange={(e) => setSubdomain(e.target.value)}
-                className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent"
+                className="w-full glass-input rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent"
               />
               <p id="node-domain-help" className="text-slate-500 dark:text-slate-400 mt-1">
                 留空使用 VPS 地址。填写域名后，客户端将通过该域名连接；它与 Reality 目标伪装域名（SNI）不同。

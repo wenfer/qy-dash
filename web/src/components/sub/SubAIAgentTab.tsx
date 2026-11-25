@@ -814,9 +814,9 @@ const AIConfigModal: React.FC<AIConfigModalProps> = ({ config, onClose, onSaved 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md bg-slate-900/40 animate-in fade-in duration-150">
-      <div className="glass-modal rounded-lg shadow-lg w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 glass-backdrop animate-in fade-in duration-150">
+      <div className="glass-modal rounded-xl shadow-lg w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b glass-chrome">
           <div className="flex items-center gap-2">
             <Settings size={16} className="text-accent" />
             <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
@@ -825,7 +825,7 @@ const AIConfigModal: React.FC<AIConfigModalProps> = ({ config, onClose, onSaved 
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
           >
             <X size={15} />
           </button>
@@ -841,28 +841,28 @@ const AIConfigModal: React.FC<AIConfigModalProps> = ({ config, onClose, onSaved 
               <button
                 type="button"
                 onClick={() => applyPreset('deepseek')}
-                className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium transition cursor-pointer"
+                className="px-2.5 py-1 rounded glass-btn text-slate-700 dark:text-slate-300 font-medium cursor-pointer"
               >
                 DeepSeek
               </button>
               <button
                 type="button"
                 onClick={() => applyPreset('openai')}
-                className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium transition cursor-pointer"
+                className="px-2.5 py-1 rounded glass-btn text-slate-700 dark:text-slate-300 font-medium cursor-pointer"
               >
                 OpenAI
               </button>
               <button
                 type="button"
                 onClick={() => applyPreset('qwen')}
-                className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium transition cursor-pointer"
+                className="px-2.5 py-1 rounded glass-btn text-slate-700 dark:text-slate-300 font-medium cursor-pointer"
               >
                 通义千问
               </button>
               <button
                 type="button"
                 onClick={() => applyPreset('kimi')}
-                className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium transition cursor-pointer"
+                className="px-2.5 py-1 rounded glass-btn text-slate-700 dark:text-slate-300 font-medium cursor-pointer"
               >
                 Kimi
               </button>
@@ -879,7 +879,7 @@ const AIConfigModal: React.FC<AIConfigModalProps> = ({ config, onClose, onSaved 
               onChange={(e) => setBaseUrl(e.target.value)}
               placeholder="https://api.openai.com/v1"
               required
-              className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:ring-1 focus:ring-accent"
+              className="w-full px-3 py-1.5 rounded-md glass-input text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:border-accent"
             />
           </div>
 
@@ -892,7 +892,7 @@ const AIConfigModal: React.FC<AIConfigModalProps> = ({ config, onClose, onSaved 
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder={config?.api_key || 'sk-...'}
-              className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:ring-1 focus:ring-accent"
+              className="w-full px-3 py-1.5 rounded-md glass-input text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:border-accent"
             />
           </div>
 
@@ -907,7 +907,7 @@ const AIConfigModal: React.FC<AIConfigModalProps> = ({ config, onClose, onSaved 
                 onChange={(e) => setModelName(e.target.value)}
                 placeholder="gpt-4o / deepseek-chat"
                 required
-                className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:ring-1 focus:ring-accent"
+                className="w-full px-3 py-1.5 rounded-md glass-input text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:border-accent"
               />
             </div>
             <div>
@@ -1089,9 +1089,9 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md bg-slate-900/40 animate-in fade-in duration-150">
-      <div className="glass-modal rounded-lg shadow-lg w-full max-w-xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-slate-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 glass-backdrop animate-in fade-in duration-150">
+      <div className="glass-modal rounded-xl shadow-lg w-full max-w-xl overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="flex items-center justify-between px-5 py-3 border-b glass-chrome">
           <div className="flex items-center gap-2">
             <Link2 size={16} className="text-accent" />
             <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
@@ -1100,7 +1100,7 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
           >
             <X size={15} />
           </button>
@@ -1134,12 +1134,12 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
           {/* 签发表单 */}
           <form
             onSubmit={handleGenerate}
-            className="p-3 rounded-lg bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 space-y-2.5"
+            className="p-3 rounded-lg glass-section space-y-2.5"
           >
             <div className="grid grid-cols-12 gap-2.5 items-end">
               <div className="col-span-4">
                 <label className="block text-2xs text-slate-500 dark:text-slate-400 mb-1">权限</label>
-                <div className="grid grid-cols-2 p-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-center">
+                <div className="grid grid-cols-2 p-0.5 rounded glass-section text-center">
                   <button
                     type="button"
                     onClick={() => setScope('readonly')}
@@ -1319,9 +1319,9 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md bg-slate-900/40 animate-in fade-in duration-150">
-      <div className="glass-modal rounded-lg shadow-lg w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 glass-backdrop animate-in fade-in duration-150">
+      <div className="glass-modal rounded-xl shadow-lg w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b glass-chrome">
           <div className="flex items-center gap-2">
             <ShieldCheck size={16} className="text-warn" />
             <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
@@ -1330,7 +1330,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
           >
             <X size={15} />
           </button>
@@ -1345,7 +1345,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             safeConfirms.map((c) => (
               <div
                 key={c.confirm_id}
-                className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] space-y-3"
+                className="p-3.5 rounded-lg glass-section space-y-3"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-mono font-semibold text-accent">

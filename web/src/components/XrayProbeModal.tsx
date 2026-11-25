@@ -201,12 +201,12 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 glass-backdrop flex items-center justify-center p-4"
       {...backdropProps}
     >
-      <div role="dialog" aria-modal="true" aria-labelledby="xray-probe-title" className="glass-modal rounded-lg max-w-2xl w-full flex flex-col relative overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[92vh]">
+      <div role="dialog" aria-modal="true" aria-labelledby="xray-probe-title" className="glass-modal rounded-xl max-w-2xl w-full flex flex-col relative overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[92vh]">
         {/* Header */}
-        <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-950/60">
+        <div className="p-5 border-b glass-chrome flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center space-x-3 min-w-0">
             <Zap size={18} className="text-accent shrink-0" />
             <div className="min-w-0">
@@ -228,7 +228,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
             <button
               onClick={runAllProbes}
               disabled={serverProbeLoading || browserProbeLoading}
-              className="px-3 py-1.5 rounded-lg bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
+              className="px-3 py-1.5 rounded-lg glass-btn text-slate-700 dark:text-slate-200 text-xs font-medium flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
               title="重新测试节点"
             >
               <RotateCw
@@ -240,7 +240,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
             <button
               onClick={onClose}
               aria-label="关闭连通性诊断"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
             >
               <X size={18} />
             </button>
@@ -248,7 +248,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
         </div>
 
         {/* Target Selector & Info Strip */}
-        <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/20 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="px-5 py-3 border-b glass-chrome flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center space-x-2 min-w-0">
             <span className="text-slate-600 dark:text-slate-400 font-semibold shrink-0">本地测试目标:</span>
             {targets.length > 1 ? (
@@ -524,11 +524,11 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/50 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="p-4 border-t glass-chrome flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center space-x-2">
             <button
               onClick={handleCopyReport}
-              className="px-3 py-1.5 rounded-lg bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+              className="px-3 py-1.5 rounded-lg glass-btn text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center space-x-1.5 cursor-pointer"
             >
               {copiedReport ? (
                 <>
@@ -547,7 +547,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
 
           <button
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
+            className="px-4 py-1.5 rounded-lg glass-btn text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer"
           >
             关闭
           </button>

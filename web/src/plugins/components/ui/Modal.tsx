@@ -47,19 +47,19 @@ export const Modal: React.FC<ModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/85 transition-opacity duration-150"
+        className="fixed inset-0 glass-backdrop transition-opacity duration-150"
         onClick={onClose}
       />
 
       {/* Modal Dialog Box */}
       <div
-        className={`relative w-full ${maxWidthClasses} glass-modal rounded-lg overflow-hidden z-10 duration-150 flex flex-col max-h-[90vh] ${className}`}
+        className={`relative w-full ${maxWidthClasses} glass-modal rounded-xl overflow-hidden z-10 duration-150 flex flex-col max-h-[90vh] ${className}`}
         role="dialog"
         aria-modal="true"
       >
         {/* Header */}
         {(title || description) && (
-          <div className="px-6 py-4 border-b border-slate-200/70 dark:border-slate-800 flex items-start justify-between gap-4">
+          <div className="px-6 py-4 border-b glass-chrome flex items-start justify-between gap-4">
             <div>
               {title && (
                 <h2 className="text-base font-semibold text-slate-900 dark:text-white tracking-tight">
@@ -74,7 +74,7 @@ export const Modal: React.FC<ModalProps> = ({
             </div>
             <button
               onClick={onClose}
-              className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-white/50 dark:hover:bg-white/10 transition cursor-pointer"
+              className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
               aria-label="关闭弹窗"
             >
               <X size={16} />
@@ -87,7 +87,7 @@ export const Modal: React.FC<ModalProps> = ({
 
         {/* Footer */}
         {footer && (
-          <div className="px-6 py-3 border-t border-slate-200/70 dark:border-slate-800 bg-white/40 dark:bg-white/[0.04] flex items-center justify-end gap-2.5">
+          <div className="px-6 py-3 border-t glass-chrome flex items-center justify-end gap-2.5">
             {footer}
           </div>
         )}

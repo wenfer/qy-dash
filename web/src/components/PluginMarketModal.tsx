@@ -502,18 +502,18 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/85 transition-opacity duration-150"
+        className="fixed inset-0 glass-backdrop transition-opacity duration-150"
         onClick={onClose}
       />
 
       {/* Modal Dialog */}
       <div
-        className="relative w-full max-w-4xl bg-white/70 dark:bg-white/10 rounded-lg shadow-lg border border-slate-200 dark:border-slate-800 overflow-hidden z-10 duration-150 flex flex-col max-h-[90vh]"
+        className="relative w-full max-w-4xl glass-modal rounded-xl overflow-hidden z-10 duration-150 flex flex-col max-h-[90vh]"
         role="dialog"
         aria-modal="true"
       >
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-950/50">
+        <div className="px-5 py-3.5 border-b glass-chrome flex items-center justify-between gap-3">
           <div className="flex items-center space-x-2.5">
             <Boxes size={18} className="text-accent shrink-0" />
             <div>
@@ -532,7 +532,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
             aria-label="关闭窗口"
           >
             <X size={16} />
@@ -1355,7 +1355,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                       选择离线 Release Zip 包
                     </label>
-                    <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-md p-6 text-center hover:border-accent/25 transition cursor-pointer relative bg-slate-50/50 dark:bg-slate-950/50">
+                    <div className="border-2 border-dashed border-slate-300/80 dark:border-white/20 rounded-md p-6 text-center hover:border-accent/40 transition cursor-pointer relative glass-section">
                       <input
                         type="file"
                         accept=".zip"
@@ -1567,14 +1567,14 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 flex items-center justify-between text-2xs text-slate-500 dark:text-slate-400">
+        <div className="px-5 py-3 border-t glass-chrome flex items-center justify-between text-2xs text-slate-500 dark:text-slate-400">
           <div className="flex items-center space-x-2">
             <span className="w-1.5 h-1.5 rounded-full bg-ok" />
             <span>Plugin Supervisor: Fork/Exec UDS IPC</span>
           </div>
           <button
             onClick={onClose}
-            className="px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition cursor-pointer shadow-xs"
+            className="px-3 py-1.5 rounded-md glass-btn text-slate-700 dark:text-slate-300 text-xs font-medium cursor-pointer"
           >
             完成
           </button>

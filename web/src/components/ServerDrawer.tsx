@@ -416,19 +416,19 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     <div className="fixed inset-0 z-[45] overflow-hidden">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/75 transition-opacity"
+        className="fixed inset-0 glass-backdrop transition-opacity"
         {...backdropProps}
       />
 
       <div className="fixed inset-y-0 right-0 w-full sm:w-auto max-w-full flex sm:pl-10">
         <div
-          className="w-full sm:w-screen max-w-md glass-modal border-l border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-2xl animate-in slide-in-from-right duration-200"
+          className="w-full sm:w-screen max-w-md glass-modal border-l border-slate-200/70 dark:border-white/10 flex flex-col justify-between shadow-2xl animate-in slide-in-from-right duration-200"
           role="dialog"
           aria-modal="true"
           aria-labelledby="server-drawer-title"
         >
           {/* Drawer Header */}
-          <div className="p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex items-start justify-between">
+          <div className="p-5 border-b glass-chrome flex items-start justify-between">
             <div className="min-w-0 pr-3">
               <div className="flex items-center space-x-2.5">
                 <span
@@ -463,7 +463,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               type="button"
               onClick={onClose}
               aria-label="关闭主机管理抽屉"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer shrink-0"
               title="关闭抽屉 (Esc)"
             >
               <X size={18} />
@@ -790,7 +790,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       ]).map(({ key, label, state }) => (
                         <div
                           key={key}
-                          className="flex items-center justify-between gap-2 px-3 py-2 rounded-md bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60"
+                          className="flex items-center justify-between gap-2 px-3 py-2 rounded-md glass-section"
                         >
                           <div className="flex items-center gap-2 min-w-0 flex-wrap">
                             <span
@@ -1040,7 +1040,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   </div>
                 </div>
               ) : (
-                <div className="bg-slate-50/70 dark:bg-slate-950/60 border border-dashed border-slate-300 dark:border-slate-800 rounded-lg p-4 text-center space-y-2.5">
+                <div className="glass-section border-dashed rounded-lg p-4 text-center space-y-2.5">
                   <ShieldCheck size={26} className="text-slate-400 dark:text-slate-600 mx-auto" />
                   <div className="text-xs text-slate-600 dark:text-slate-300 font-medium">尚未部署代理节点</div>
                   <div className="flex items-center justify-center space-x-2 pt-1">
@@ -1057,7 +1057,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
             </div>
 
             {/* 3. QY-Agent Telemetry Status */}
-            <div className="py-2.5 px-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs gap-2">
+            <div className="py-2.5 px-3 rounded-lg glass-section flex items-center justify-between text-xs gap-2">
               <div className="flex items-center space-x-2 min-w-0">
                 <span className="font-medium text-slate-800 dark:text-slate-200 shrink-0">探针 Agent</span>
                 <span
@@ -1093,7 +1093,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     {drawerActions.length} 个扩展
                   </span>
                 </div>
-                <div className="p-3 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
+                <div className="p-3 rounded-lg glass-section flex flex-wrap gap-2">
                   {drawerActions.map((action) => (
                     <PluginDrawerActionButton
                       key={action.id}
@@ -1107,7 +1107,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
           </div>
 
           {/* Drawer Footer: 探针维护、系统管理与操作 */}
-          <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/90 p-4 space-y-3 shrink-0 shadow-xs">
+          <div className="border-t glass-chrome p-4 space-y-3 shrink-0">
             {/* Inline Power Confirmation Dialog */}
             {powerConfirmAction && (
               <div className="p-3 rounded-lg bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800 text-xs space-y-2 shadow-sm">

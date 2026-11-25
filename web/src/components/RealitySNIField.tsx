@@ -71,7 +71,7 @@ export const RealitySNIField: React.FC<RealitySNIFieldProps> = ({
             type="button"
             onClick={pickRandom}
             disabled={disabled}
-            className="px-2 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] hover:bg-slate-200 dark:hover:bg-slate-700 text-xs text-slate-700 dark:text-slate-300 cursor-pointer disabled:opacity-60 flex items-center gap-1"
+            className="px-2 py-0.5 rounded-sm glass-btn text-xs text-slate-700 dark:text-slate-300 cursor-pointer disabled:opacity-60 flex items-center gap-1"
           >
             <Shuffle size={10} /><span>随机</span>
           </button>
@@ -85,19 +85,19 @@ export const RealitySNIField: React.FC<RealitySNIFieldProps> = ({
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
         placeholder={`例如: ${DEFAULT_REALITY_SNI}`}
-        className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono text-xs focus:outline-none focus:border-accent disabled:opacity-60"
+        className="w-full glass-input rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono text-xs focus:outline-none focus:border-accent disabled:opacity-60"
       />
 
       {error && <p role="alert" className="text-xs text-bad">{error}</p>}
       {candidates.length > 0 && (
-        <div className="border border-slate-200 dark:border-slate-800 rounded-md divide-y divide-slate-200 dark:divide-slate-800" aria-label="节点实测 SNI 候选">
+        <div className="glass-section rounded-md divide-y divide-slate-200/70 dark:divide-white/10" aria-label="节点实测 SNI 候选">
           {candidates.map((candidate, index) => (
             <button
               key={candidate.domain}
               type="button"
               disabled={disabled}
               onClick={() => onChange(candidate.domain)}
-              className={`w-full px-2.5 py-2 flex items-center justify-between gap-3 text-left hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-60 ${value === candidate.domain ? 'bg-accent/10' : ''}`}
+              className={`w-full px-2.5 py-2 flex items-center justify-between gap-3 text-left hover:bg-white/60 dark:hover:bg-white/10 disabled:opacity-60 ${value === candidate.domain ? 'bg-accent/10' : ''}`}
             >
               <span className="min-w-0">
                 <span className="font-mono text-xs text-slate-800 dark:text-slate-200">{candidate.domain}</span>

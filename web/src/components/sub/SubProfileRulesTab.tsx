@@ -288,7 +288,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
   return (
     <div className="space-y-3.5">
       {/* 单条规则可视化防呆添加器 */}
-      <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/75 dark:bg-white/[0.07]/50 space-y-2">
+      <div className="p-3 rounded-lg glass-section space-y-2">
         <div className="flex items-center space-x-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
           <Plus size={13} className="text-accent" />
           <span>单条规则添加</span>

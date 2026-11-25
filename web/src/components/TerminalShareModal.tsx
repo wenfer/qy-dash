@@ -131,12 +131,12 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
 
   return (
     <div
-      className="fixed inset-0 z-50 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 glass-backdrop flex items-center justify-center p-3 sm:p-4"
       {...backdropProps}
     >
-      <div className="glass-modal rounded-lg max-w-2xl w-full flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[90vh]">
+      <div className="glass-modal rounded-xl max-w-2xl w-full flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[90vh]">
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-950/40">
+        <div className="px-5 py-4 border-b glass-chrome flex items-center justify-between">
           <div className="flex items-center space-x-2.5">
             <Share2 size={16} className="text-accent shrink-0" />
             <div>
@@ -150,7 +150,7 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-md hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
           >
             <X size={16} />
           </button>
@@ -261,12 +261,12 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
                     type="text"
                     readOnly
                     value={fullWebUrl}
-                    className="flex-1 px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-white/[0.05] font-mono text-xs text-slate-800 dark:text-slate-200 select-all"
+                    className="flex-1 px-3 py-1.5 rounded-md glass-input font-mono text-xs text-slate-800 dark:text-slate-200 select-all"
                   />
                   <button
                     type="button"
                     onClick={() => copyToClipboard(fullWebUrl, setCopiedWeb)}
-                    className="px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-white/10 hover:bg-slate-50 dark:hover:bg-slate-700 font-medium text-slate-700 dark:text-slate-200 transition cursor-pointer flex items-center gap-1 shrink-0"
+                    className="px-3 py-1.5 rounded-md glass-btn font-medium text-slate-700 dark:text-slate-200 cursor-pointer flex items-center gap-1 shrink-0"
                   >
                     {copiedWeb ? <Check size={12} className="text-ok" /> : <Copy size={12} />}
                     <span>{copiedWeb ? '已复制' : '复制链接'}</span>
@@ -287,12 +287,12 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
                     type="text"
                     readOnly
                     value={curlExample}
-                    className="flex-1 px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-white/[0.05] font-mono text-xs text-slate-800 dark:text-slate-200 select-all"
+                    className="flex-1 px-3 py-1.5 rounded-md glass-input font-mono text-xs text-slate-800 dark:text-slate-200 select-all"
                   />
                   <button
                     type="button"
                     onClick={() => copyToClipboard(curlExample, setCopiedCurl)}
-                    className="px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-white/10 hover:bg-slate-50 dark:hover:bg-slate-700 font-medium text-slate-700 dark:text-slate-200 transition cursor-pointer flex items-center gap-1 shrink-0"
+                    className="px-3 py-1.5 rounded-md glass-btn font-medium text-slate-700 dark:text-slate-200 cursor-pointer flex items-center gap-1 shrink-0"
                   >
                     {copiedCurl ? <Check size={12} className="text-ok" /> : <Copy size={12} />}
                     <span>{copiedCurl ? '已复制' : '复制命令'}</span>
@@ -303,7 +303,7 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
           )}
 
           {/* Active Shares List */}
-          <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="space-y-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
             <div className="flex items-center justify-between">
               <h4 className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
                 <ShieldCheck size={13} className="text-accent" />
@@ -321,7 +321,7 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
             </div>
 
             {activeShares.length === 0 ? (
-              <div className="py-4 text-center text-2xs text-slate-500 dark:text-slate-400 bg-slate-50/50 dark:bg-slate-950/40 rounded-md border border-dashed border-slate-200 dark:border-slate-800">
+              <div className="py-4 text-center text-2xs text-slate-500 dark:text-slate-400 glass-section rounded-md border-dashed">
                 暂无活跃的临时分享链接
               </div>
             ) : (
@@ -331,7 +331,7 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
                   return (
                     <div
                       key={s.token}
-                      className="p-2.5 rounded-md bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 text-xs"
+                      className="p-2.5 rounded-md glass-section flex items-center justify-between gap-3 text-xs"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center space-x-2">
@@ -386,11 +386,11 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
         </div>
 
         {/* Modal Footer */}
-        <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 flex items-center justify-end">
+        <div className="px-5 py-3 border-t glass-chrome flex items-center justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-white/10 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition cursor-pointer"
+            className="px-4 py-2 rounded-md glass-btn text-slate-700 dark:text-slate-200 text-xs font-medium cursor-pointer"
           >
             关闭
           </button>

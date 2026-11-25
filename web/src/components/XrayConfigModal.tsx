@@ -130,12 +130,12 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 glass-backdrop"
       {...backdropProps}
     >
-      <div className="w-full max-w-3xl glass-modal rounded-lg overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="w-full max-w-3xl glass-modal rounded-xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 border-b glass-chrome flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3">
             <Radio size={18} className="text-accent shrink-0" />
             <div>
@@ -143,7 +143,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white tracking-tight">
                   Xray 配置与连接管理
                 </h3>
-                <span className="text-xs px-2 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+                <span className="text-xs px-2 py-0.5 rounded-sm glass-section text-slate-700 dark:text-slate-300">
                   {item.server.name}
                 </span>
               </div>
@@ -154,19 +154,19 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Tab Navigation */}
-        <div className="px-6 border-b border-slate-200 dark:border-slate-800 flex space-x-6 text-xs font-medium shrink-0 bg-slate-50/70 dark:bg-slate-900/50">
+        <div className="px-6 border-b glass-chrome flex space-x-6 text-xs font-medium shrink-0">
           <button
             onClick={() => { setActiveTab('inbounds'); setFeedback(null); }}
             className={`py-3 border-b-2 flex items-center space-x-2 transition cursor-pointer ${
               activeTab === 'inbounds'
-                ? 'border-accent/25 text-accent font-semibold'
+                ? 'border-accent text-accent font-semibold'
                 : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
@@ -258,22 +258,22 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                   </div>
 
                   {(!info.inbounds || info.inbounds.length === 0) ? (
-                    <div className="py-10 text-center bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg text-slate-500 dark:text-slate-400 text-xs">
+                    <div className="py-10 text-center glass-section rounded-lg text-slate-500 dark:text-slate-400 text-xs">
                       配置文件中未解析到标准的代理入站通道 (inbounds)。可在“配置编辑”中查看完整配置。
                     </div>
                   ) : (
                     info.inbounds.map((ib, idx) => (
                       <div
                         key={idx}
-                        className="bg-slate-50/60 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3"
+                        className="glass-section rounded-lg p-4 space-y-3"
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center space-x-2">
-                            <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-sm bg-slate-200 dark:bg-slate-800 text-accent border border-slate-300 dark:border-slate-700 uppercase">
+                            <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-sm bg-accent/10 text-accent border border-accent/25 uppercase">
                               {ib.protocol}
                             </span>
                             {ib.security !== 'none' && (
-                              <span className="text-xs px-1.5 py-0.5 rounded-sm bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
+                              <span className="text-xs px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10">
                                 {ib.security}
                               </span>
                             )}
@@ -432,7 +432,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
               {activeTab === 'status' && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="bg-slate-50/60 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-1">
+                    <div className="glass-section rounded-lg p-3.5 space-y-1">
                       <div className="text-xs text-slate-500">服务运行状态</div>
                       <div className="flex items-center space-x-2 pt-0.5">
                         <span
@@ -446,21 +446,21 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                       </div>
                     </div>
 
-                    <div className="bg-slate-50/60 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-1">
+                    <div className="glass-section rounded-lg p-3.5 space-y-1">
                       <div className="text-xs text-slate-500">核心版本号</div>
                       <div className="text-xs font-mono font-medium text-slate-700 dark:text-slate-200 pt-0.5">
                         {info.version || '未知版本'}
                       </div>
                     </div>
 
-                    <div className="bg-slate-50/60 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-1">
+                    <div className="glass-section rounded-lg p-3.5 space-y-1">
                       <div className="text-xs text-slate-500">二进制路径</div>
                       <div className="text-xs font-mono text-slate-600 dark:text-slate-300 truncate pt-0.5">
                         {info.binary_path || '未检测到可执行文件'}
                       </div>
                     </div>
 
-                    <div className="bg-slate-50/60 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-1">
+                    <div className="glass-section rounded-lg p-3.5 space-y-1">
                       <div className="text-xs text-slate-500">配置文件路径</div>
                       <div className="text-xs font-mono text-slate-600 dark:text-slate-300 truncate pt-0.5">
                         {info.config_path || '未定位配置文件'}

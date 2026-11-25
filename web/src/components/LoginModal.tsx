@@ -36,10 +36,10 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 glass-backdrop">
       <div className="w-full max-w-sm glass-modal rounded-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="p-6 pb-4 border-b border-slate-200 dark:border-slate-800 text-center">
+        <div className="p-6 pb-4 border-b glass-chrome text-center">
           <Activity size={28} className="mx-auto mb-3 text-accent" />
           <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">QY-DASH 控制台</h2>
         </div>
@@ -71,7 +71,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
                 required
                 autoFocus
                 placeholder="请输入用户名"
-                className="w-full pl-9 pr-3 py-2 glass-chip rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition"
+                className="w-full pl-9 pr-3 py-2 glass-input rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
               />
             </div>
           </div>
@@ -93,7 +93,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 placeholder="请输入密码"
-                className="w-full pl-9 pr-3 py-2 glass-chip rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition"
+                className="w-full pl-9 pr-3 py-2 glass-input rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
               />
             </div>
           </div>

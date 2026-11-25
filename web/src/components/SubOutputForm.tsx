@@ -142,11 +142,11 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[60] backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-[60] glass-backdrop flex items-center justify-center p-4 animate-in fade-in duration-150"
       {...backdropProps}
     >
-      <div className="glass-modal rounded-lg max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
+      <div className="glass-modal rounded-xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b glass-chrome">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">
               {isEdit ? '编辑输出订阅' : '新建输出订阅'}
@@ -154,7 +154,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -169,7 +169,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="例如：主力订阅"
-              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs"
+              className="w-full glass-input rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-accent"
             />
           </div>
 
@@ -180,7 +180,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               name="format"
               value={format}
               onChange={(e) => setFormat(e.target.value as SubscriptionOutput['format'])}
-              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs cursor-pointer"
+              className="w-full glass-input rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-accent cursor-pointer"
             >
               {FORMAT_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -191,7 +191,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
           </div>
 
           {/* 本系统自建节点并入状态卡片 */}
-          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 space-y-1.5 text-xs">
+          <div className="p-3 rounded-lg glass-section space-y-1.5 text-xs">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-1.5 font-semibold text-slate-900 dark:text-slate-100">
                 <Zap size={14} className="text-accent" />
@@ -227,11 +227,11 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">引用外部机场源</label>
             {sources.length === 0 ? (
-              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] text-xs text-slate-600 dark:text-slate-400">
+              <div className="p-3 rounded-lg glass-section text-xs text-slate-600 dark:text-slate-400">
                 未配置外部机场源（若勾选了含自建规则，此输出订阅将作为纯自建 VPS 节点专线使用）。
               </div>
             ) : (
-              <div className="space-y-1.5 max-h-40 overflow-y-auto bg-slate-50/60 dark:bg-slate-950/40 p-3 rounded-lg border border-slate-200 dark:border-slate-800/80">
+              <div className="space-y-1.5 max-h-40 overflow-y-auto glass-section p-3 rounded-lg">
                 {sources.map((s) => (
                   <label
                     key={s.id}
@@ -267,12 +267,12 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               value={stripPrefix}
               onChange={(e) => setStripPrefix(e.target.value)}
               placeholder="【精品】"
-              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs"
+              className="w-full glass-input rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-accent"
             />
           </div>
 
           {/* 流量配额与控制 */}
-          <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 space-y-3">
+          <div className="p-4 rounded-lg glass-section space-y-3">
             <div className="flex items-center space-x-1.5 font-semibold text-xs text-slate-800 dark:text-slate-200">
               <Gauge size={14} className="text-accent shrink-0" />
               <span>流量配额与控制</span>
@@ -456,21 +456,21 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               value={cacheTtl}
               placeholder="0 表示按服务端默认 300 秒"
               onChange={(e) => setCacheTtl(Math.max(0, Number(e.target.value) || 0))}
-              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition tabular-nums shadow-xs"
+              className="w-full glass-input rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-accent tabular-nums"
             />
           </div>
 
           {error && (
-            <div className="text-xs text-bad bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 font-medium">
+            <div className="text-xs text-bad glass-section rounded-lg px-3 py-2 font-medium">
               {error}
             </div>
           )}
         </div>
 
-        <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-950/60">
+        <div className="px-6 py-3.5 border-t glass-chrome flex items-center justify-between">
           <button
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white/70 dark:bg-white/10 hover:bg-white/90 dark:hover:bg-white/15 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white glass-btn cursor-pointer"
           >
             取消
           </button>

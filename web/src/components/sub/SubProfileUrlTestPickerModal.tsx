@@ -47,12 +47,12 @@ export const SubProfileUrlTestPickerModal: React.FC<SubProfileUrlTestPickerModal
 
   return (
     <div
-      className="fixed inset-0 z-[80] backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-[80] glass-backdrop flex items-center justify-center p-4 animate-in fade-in duration-150"
       {...backdropProps}
     >
-      <div className="glass-modal rounded-lg max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+      <div className="glass-modal rounded-xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b glass-chrome">
           <div className="flex items-center space-x-2">
             <Globe size={16} className="text-accent" />
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -61,14 +61,14 @@ export const SubProfileUrlTestPickerModal: React.FC<SubProfileUrlTestPickerModal
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-md hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
           >
             <X size={16} />
           </button>
         </div>
 
         {/* Toolbar */}
-        <div className="p-4 border-b border-slate-200 dark:border-slate-800 space-y-3 bg-white/70 dark:bg-white/10">
+        <div className="p-4 border-b glass-chrome space-y-3">
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
@@ -76,7 +76,7 @@ export const SubProfileUrlTestPickerModal: React.FC<SubProfileUrlTestPickerModal
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="搜索名称、域名、用途"
-              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-md pl-9 pr-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition"
+              className="w-full glass-input rounded-md pl-9 pr-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-accent"
             />
           </div>
 
@@ -112,7 +112,7 @@ export const SubProfileUrlTestPickerModal: React.FC<SubProfileUrlTestPickerModal
                 className={`p-3 rounded-lg border transition-colors duration-150 cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
                   isCurrent
                     ? 'border-accent/25 bg-accent/10'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/20 hover:border-slate-300 dark:hover:border-slate-700'
+                    : 'glass-section hover:border-slate-300 dark:hover:border-white/25'
                 }`}
               >
                 <div className="space-y-1 min-w-0 flex-1">
@@ -153,11 +153,11 @@ export const SubProfileUrlTestPickerModal: React.FC<SubProfileUrlTestPickerModal
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex justify-end">
+        <div className="px-5 py-3 border-t glass-chrome flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-700"
+            className="px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 glass-btn cursor-pointer"
           >
             关闭
           </button>

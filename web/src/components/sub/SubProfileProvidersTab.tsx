@@ -19,7 +19,7 @@ export const SubProfileProvidersTab: React.FC<SubProfileProvidersTabProps> = ({
   return (
     <div className="space-y-3">
       {/* 规则集防呆模板载入工具栏 */}
-      <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="p-3 rounded-lg glass-section flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center space-x-1.5 text-slate-700 dark:text-slate-300 font-semibold">
           <Globe size={14} className="text-slate-500" />
           <span>常用远端规则集载入:</span>
@@ -41,7 +41,7 @@ export const SubProfileProvidersTab: React.FC<SubProfileProvidersTabProps> = ({
               });
             }
           }}
-          className="px-2.5 py-1 rounded-md bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium outline-none cursor-pointer"
+          className="px-2.5 py-1 rounded-md glass-input text-slate-700 dark:text-slate-300 font-medium outline-none cursor-pointer"
         >
           <option value="">载入规则集模板...</option>
           {PRESET_PROVIDERS.map((p) => (
@@ -73,7 +73,7 @@ export const SubProfileProvidersTab: React.FC<SubProfileProvidersTabProps> = ({
             <div
               key={i}
               id={`sub-profile-provider-${i}`}
-              className="bg-white/75 dark:bg-white/[0.07]/50 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2.5"
+              className="glass-section rounded-lg p-3 space-y-2.5"
             >
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                 <div className="sm:col-span-4">

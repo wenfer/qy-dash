@@ -70,14 +70,14 @@
     --glass-1-hover: rgba(255, 255, 255, 0.68);
     --glass-2: rgba(255, 255, 255, 0.38);
     --glass-3: rgba(255, 255, 255, 0.25);
-    --glass-modal: rgba(255, 255, 255, 0.72);
+    --glass-modal: rgba(255, 255, 255, 0.82);
     --glass-outer: rgba(11, 18, 32, 0.08);
-    --glass-hi: rgba(255, 255, 255, 0.7);
+    --glass-hi: rgba(255, 255, 255, 0.85);
     --glass-shadow: 0 1px 1px rgba(11, 18, 32, 0.04), 0 12px 32px rgba(11, 18, 32, 0.1);
   }
 
   .dark {
-    /* 毛玻璃 token（深色）：深蓝玻璃面 + 更弱的高光 */
+    /* 毛玻璃 token（深色）：深蓝玻璃面 + 柔和轮廓高光 */
     --accent: #409cff;
     --ok: #30d158;
     --warn: #ff9f0a;
@@ -87,9 +87,9 @@
     --glass-1-hover: rgba(19, 28, 46, 0.68);
     --glass-2: rgba(19, 28, 46, 0.4);
     --glass-3: rgba(19, 28, 46, 0.28);
-    --glass-modal: rgba(19, 28, 46, 0.72);
-    --glass-outer: rgba(255, 255, 255, 0.1);
-    --glass-hi: rgba(255, 255, 255, 0.1);
+    --glass-modal: rgba(20, 31, 52, 0.78);
+    --glass-outer: rgba(255, 255, 255, 0.12);
+    --glass-hi: rgba(255, 255, 255, 0.14);
     --glass-shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.4);
   }
 
@@ -228,16 +228,51 @@
 
   /* 输入控件基底：轻表面 + 细边框 + 无弹窗级投影，避免表单内部层级颠倒 */
   .glass-input {
-    background: rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.72);
     border: 1px solid var(--glass-outer);
     box-shadow: inset 0 1px 2px rgba(11, 18, 32, 0.04);
     transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   }
 
   .dark .glass-input {
-    background: rgba(255, 255, 255, 0.06);
+    background: rgba(255, 255, 255, 0.07);
     border-color: rgba(255, 255, 255, 0.12);
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
+  }
+
+  /* 弹窗背景遮罩：轻柔虚化并保留背景色彩氛围，避免重度灰黑遮罩导致上方毛玻璃表单发灰 */
+  .glass-backdrop {
+    background: rgba(15, 23, 42, 0.22);
+    backdrop-filter: blur(12px) saturate(1.2);
+    -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  }
+
+  .dark .glass-backdrop {
+    background: rgba(6, 10, 20, 0.56);
+  }
+
+  /* 弹窗顶栏/底栏/标签条：轻量玻璃分隔条，保持通透质感 */
+  .glass-chrome {
+    background: rgba(255, 255, 255, 0.42);
+    border-color: rgba(11, 18, 32, 0.08);
+  }
+
+  .dark .glass-chrome {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  /* 弹窗表单内部分组容器：通透亮白/深蓝微光嵌面，替代冷灰 slate 底色 */
+  .glass-section {
+    background: rgba(255, 255, 255, 0.48);
+    border: 1px solid rgba(11, 18, 32, 0.07);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  }
+
+  .dark .glass-section {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
 }
 
