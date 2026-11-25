@@ -438,7 +438,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                       setImportText(SAMPLE_RULE_JSON);
                       setImportError('');
                     }}
-                    className="px-2.5 py-1 rounded-sm bg-white/70 dark:bg-white/10/80 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border border-slate-200 dark:border-transparent text-xs font-medium transition cursor-pointer shadow-xs"
+                    className="px-2.5 py-1 rounded-sm bg-white/70 dark:bg-white/[0.08] hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border border-slate-200 dark:border-transparent text-xs font-medium transition cursor-pointer shadow-xs"
                   >
                     载入转换规则示例
                   </button>
@@ -448,7 +448,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                       setImportText(SAMPLE_PROFILE_JSON);
                       setImportError('');
                     }}
-                    className="px-2.5 py-1 rounded-sm bg-white/70 dark:bg-white/10/80 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border border-slate-200 dark:border-transparent text-xs font-medium transition cursor-pointer shadow-xs"
+                    className="px-2.5 py-1 rounded-sm bg-white/70 dark:bg-white/[0.08] hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border border-slate-200 dark:border-transparent text-xs font-medium transition cursor-pointer shadow-xs"
                   >
                     载入分流规则示例
                   </button>
@@ -479,7 +479,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                   }}
                   rows={8}
                   placeholder={`在此粘贴 JSON 文本，支持以下格式：\n1. 打包格式: { "rules": [...], "profiles": [...] }\n2. 规则数组: [ { "name": "...", ... } ]\n3. 单条规则对象: { "name": "...", "protocols": "...", ... }`}
-                  className="w-full glass-modal rounded-lg p-3 text-xs font-mono text-slate-900 dark:text-slate-200 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent leading-relaxed resize-y shadow-inner"
+                  className="w-full glass-input rounded-lg p-3 text-xs font-mono text-slate-900 dark:text-slate-200 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent leading-relaxed resize-y"
                 />
               </div>
 
@@ -573,7 +573,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                       value="all"
                       checked={exportScope === 'all'}
                       onChange={() => setExportScope('all')}
-                      className="accent-sky-500 cursor-pointer"
+                      className="accent-accent cursor-pointer"
                     />
                     <span>全量规则</span>
                   </label>
@@ -584,7 +584,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                       value="rules"
                       checked={exportScope === 'rules'}
                       onChange={() => setExportScope('rules')}
-                      className="accent-sky-500 cursor-pointer"
+                      className="accent-accent cursor-pointer"
                     />
                     <span>仅转换规则 ({rules.length})</span>
                   </label>
@@ -595,7 +595,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                       value="profiles"
                       checked={exportScope === 'profiles'}
                       onChange={() => setExportScope('profiles')}
-                      className="accent-sky-500 cursor-pointer"
+                      className="accent-accent cursor-pointer"
                     />
                     <span>仅分流规则 ({profiles.length})</span>
                   </label>
@@ -605,7 +605,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
               {/* JSON 预览框 */}
               <div className="relative">
                 {exportLoading ? (
-                  <div className="h-64 flex items-center justify-center glass-modal rounded-lg text-slate-500 shadow-inner">
+                  <div className="h-64 flex items-center justify-center glass-input rounded-lg text-slate-500">
                     <Loader2 size={16} className="animate-spin mr-2" />
                     正在生成导出数据...
                   </div>
@@ -614,7 +614,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
                     readOnly
                     value={exportJSON}
                     rows={12}
-                    className="w-full glass-modal rounded-lg p-3 text-xs font-mono text-slate-900 dark:text-slate-300 leading-relaxed outline-none select-all shadow-inner"
+                    className="w-full glass-input rounded-lg p-3 text-xs font-mono text-slate-900 dark:text-slate-300 leading-relaxed outline-none select-all"
                   />
                 )}
               </div>

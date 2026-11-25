@@ -304,7 +304,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
                 placeholder="过滤日志..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-32 sm:w-44 glass-modal rounded-md pl-8 pr-2.5 py-1 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent shadow-xs"
+                className="w-32 sm:w-44 glass-input rounded-md pl-8 pr-2.5 py-1 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent"
               />
               {searchQuery && (
                 <button
@@ -321,7 +321,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
               aria-label="日志行数"
               value={linesCount}
               onChange={(e) => setLinesCount(Number(e.target.value))}
-              className="glass-modal rounded-md px-2 py-1 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-accent cursor-pointer shadow-xs"
+              className="glass-input rounded-md px-2 py-1 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-accent cursor-pointer"
             >
               <option value={50}>50 行</option>
               <option value={100}>100 行</option>
@@ -335,7 +335,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
               className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1 shadow-xs ${
                 autoRefresh
                   ? 'bg-slate-200 dark:bg-slate-700 border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white'
-                  : 'bg-white/70 dark:bg-white/10/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  : 'bg-white/70 dark:bg-white/[0.08] border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
               title="自动每5秒重新拉取最新日志"
             >

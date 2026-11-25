@@ -499,7 +499,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
       {/* Backdrop */}
       <div
         className="fixed inset-0 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/85 transition-opacity duration-150"
@@ -1122,7 +1122,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
               {/* Add Repository Inline Form */}
               {showAddRepo && (
                 <div className="p-4 rounded-lg border border-accent/25 bg-accent/10 space-y-3 animate-in fade-in duration-200">
-                  <div className="flex items-center justify-between pb-2 border-b border-accent/25 dark:border-accent/25/50">
+                  <div className="flex items-center justify-between pb-2 border-b border-accent/25">
                     <h4 className="text-xs font-semibold text-slate-900 dark:text-white flex items-center space-x-1.5">
                       <Plus size={14} className="text-accent" />
                       <span>添加新的第三方插件仓库</span>

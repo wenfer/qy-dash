@@ -28,15 +28,15 @@ export const Button: React.FC<ButtonProps> = ({
   }[size];
 
   const variantClasses = {
-    primary: 'bg-sky-600 hover:bg-sky-500 text-white shadow-xs',
+    primary: 'bg-accent hover:bg-accent/85 text-white shadow-xs',
     secondary:
-      'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-xs',
+      'glass-btn text-slate-700 dark:text-slate-200 shadow-xs',
     danger:
-      'bg-rose-600 hover:bg-rose-500 text-white shadow-xs',
+      'bg-bad hover:bg-bad/85 text-white shadow-xs',
     ghost:
-      'bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white',
+      'bg-transparent hover:bg-white/50 dark:hover:bg-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white',
     outline:
-      'bg-transparent border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-700 dark:text-slate-300',
+      'bg-transparent border border-slate-300 dark:border-slate-700 hover:bg-white/40 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-300',
   }[variant];
 
   return (

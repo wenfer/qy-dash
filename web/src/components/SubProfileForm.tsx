@@ -802,13 +802,13 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="方案名称（例如：基础分流方案）*"
-                className="glass-modal rounded-md px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-accent w-56 sm:w-64"
+                className="glass-input rounded-md px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-accent w-56 sm:w-64"
               />
               <input
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="方案备注（可选）"
-                className="glass-modal rounded-md px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-accent flex-1 min-w-[140px]"
+                className="glass-input rounded-md px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-accent flex-1 min-w-[140px]"
               />
             </div>
           ) : (
@@ -992,7 +992,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             <div className="flex items-start space-x-2.5 min-w-0 flex-1">
               <AlertCircle size={16} className="text-bad shrink-0 mt-0.5" />
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-bad/40 mb-0.5">
+                <div className="text-xs font-semibold text-bad mb-0.5">
                   保存 / 校验发现问题
                 </div>
                 <div className="text-xs text-slate-200 leading-relaxed break-all font-mono">
@@ -1191,7 +1191,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         <div className="flex-1 min-w-0">
           {formCard}
         </div>
-        <div className="w-72 shrink-0 hidden lg:block sticky top-3">
+        <div className="w-72 shrink-0 hidden lg:block sticky top-20">
           {strategyNavRail}
         </div>
       </div>

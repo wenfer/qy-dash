@@ -391,7 +391,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                       onChange={(e) => setRawConfigInput(e.target.value)}
                       rows={16}
                       spellCheck={false}
-                      className="w-full glass-modal rounded-lg p-3 text-xs font-mono text-slate-900 dark:text-slate-200 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent leading-relaxed transition shadow-inner"
+                      className="w-full glass-input rounded-lg p-3 text-xs font-mono text-slate-900 dark:text-slate-200 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent leading-relaxed"
                       placeholder="{\n  &quot;inbounds&quot;: [...],\n  &quot;outbounds&quot;: [...]\n}"
                     />
                   </div>

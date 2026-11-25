@@ -297,7 +297,7 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
         <div className="flex items-center space-x-1.5 text-2xs sm:text-xs font-mono font-medium px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-300">
           <Clock size={12} className={remainingSeconds < 300 ? 'text-bad' : 'text-warn'} />
           <span className="text-slate-400 hidden sm:inline">剩余有效时间:</span>
-          <span className={remainingSeconds < 300 ? 'text-bad font-bold' : 'text-warn/40'}>
+          <span className={remainingSeconds < 300 ? 'text-bad font-bold' : 'text-warn'}>
             {formattedRemaining}
           </span>
         </div>

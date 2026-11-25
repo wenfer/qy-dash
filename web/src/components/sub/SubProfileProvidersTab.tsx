@@ -124,7 +124,7 @@ export const SubProfileProvidersTab: React.FC<SubProfileProvidersTabProps> = ({
                       type="checkbox"
                       checked={p.lazy ?? true}
                       onChange={(e) => onPatchProvider(i, { lazy: e.target.checked })}
-                      className="accent-sky-500 rounded-sm"
+                      className="accent-accent rounded-sm"
                     />
                     <span>懒加载 (lazy)</span>
                   </label>

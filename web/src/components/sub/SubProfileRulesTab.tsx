@@ -533,7 +533,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
           onChange={(e) => onChangeRulesText(e.target.value)}
           spellCheck={false}
           placeholder={`DOMAIN-SUFFIX,openai.com,OpenAI/AI\nDOMAIN-SUFFIX,youtube.com,海外流媒体\nDOMAIN-SUFFIX,cn,DIRECT\nGEOIP,CN,DIRECT\nMATCH,节点选择`}
-          className="w-full min-h-[240px] glass-modal rounded-md p-3 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition resize-y leading-relaxed"
+          className="w-full min-h-[240px] glass-input rounded-md p-3 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition resize-y leading-relaxed"
         />
 
         <div className="text-2xs text-slate-500 dark:text-slate-400 flex items-center justify-between px-1">

@@ -107,9 +107,9 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
       }}
       className={`border rounded-lg bg-white/70 dark:bg-white/10 transition-colors duration-150 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 ${
         isDragging
-          ? 'opacity-40 scale-[0.99] border-dashed border-accent/25 bg-accent/10/20'
+          ? 'opacity-40 scale-[0.99] border-dashed border-accent/25 bg-accent/10'
           : isDragOver
-          ? 'border-t-2 border-t-sky-500 ring-2 ring-accent bg-white/50 dark:bg-white/[0.05]'
+          ? 'border-t-2 border-t-accent ring-2 ring-accent bg-white/50 dark:bg-white/[0.05]'
           : nameError
           ? 'border-bad'
           : 'border-slate-200/90 dark:border-slate-800/80'

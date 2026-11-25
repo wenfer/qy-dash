@@ -74,7 +74,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
                 role="tab"
                 aria-selected={selectedNodeIndex === index}
                 onClick={() => { setSelectedNodeIndex(index); setCopied(false); }}
-                className={`rounded-md border px-3 py-2 text-xs text-left transition ${selectedNodeIndex === index ? 'border-accent/25 bg-accent/10 text-accent dark:bg-accent/10/30 dark:text-accent' : 'border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400'}`}
+                className={`rounded-md border px-3 py-2 text-xs text-left transition ${selectedNodeIndex === index ? 'border-accent/25 bg-accent/10 text-accent dark:bg-accent/15 dark:text-accent' : 'border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400'}`}
               >
                 <span className="block font-medium">{node.protocol === 'hysteria2' ? 'Hysteria2' : 'VLESS Reality'}</span>
                 <span className="font-mono">{node.transport === 'udp-quic' ? 'UDP/QUIC' : 'TCP'} : {node.listen_port}</span>

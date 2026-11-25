@@ -519,7 +519,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                     line.startsWith('[ERROR]')
                       ? 'text-bad font-bold'
                       : line.startsWith('[OK]')
-                      ? 'text-ok/40 font-bold'
+                      ? 'text-ok font-bold'
                       : line.includes('✔')
                       ? 'text-ok'
                       : line.includes('⚠')

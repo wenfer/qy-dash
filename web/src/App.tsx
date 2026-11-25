@@ -721,7 +721,7 @@ const DashboardMain: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-white/55 dark:bg-white/[0.06] text-slate-900 dark:text-slate-100 transition-colors duration-150 selection:bg-sky-500/20 selection:text-accent dark:selection:text-accent">
+    <div className="min-h-screen flex flex-col bg-transparent text-slate-900 dark:text-slate-100 transition-colors duration-150 selection:bg-accent/20 selection:text-accent dark:selection:text-accent">
       <Header
         currentPage={currentPage}
         onNavigatePage={handleNavigatePage}
@@ -932,7 +932,7 @@ const DashboardMain: React.FC = () => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="搜索别名、IP 或地区..."
-                className="w-full pl-8 pr-7 py-1.5 glass-modal rounded-md text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent dark:focus:border-accent/25 focus:ring-1 focus:ring-accent/20 shadow-xs transition"
+                className="w-full pl-8 pr-7 py-1.5 glass-input rounded-md text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent dark:focus:border-accent/40 focus:ring-1 focus:ring-accent/20 transition"
               />
               {searchQuery && (
                 <button
@@ -998,7 +998,7 @@ const DashboardMain: React.FC = () => {
           </div>
         ) : filteredServers.length === 0 ? (
           /* Empty State: Search or filter has no results */
-          <div className="bg-white/70 dark:bg-white/10/40 border border-slate-200 dark:border-slate-800/70 rounded-lg p-10 text-center my-6 shadow-xs dark:shadow-none">
+          <div className="bg-white/70 dark:bg-white/[0.06] border border-slate-200 dark:border-slate-800/70 rounded-lg p-10 text-center my-6 shadow-xs dark:shadow-none">
             <div className="text-sm font-semibold text-slate-800 dark:text-slate-300 mb-1">未找到匹配的主机节点</div>
             <p className="text-xs text-slate-500 mb-4">
               未找到与当前搜索关键字或状态筛选相符的主机，您可以尝试重置筛选条件。

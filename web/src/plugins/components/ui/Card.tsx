@@ -22,12 +22,12 @@ export const Card: React.FC<CardProps> = ({
 
   return (
     <div
-      className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs overflow-hidden transition-colors ${className}`}
+      className={`glass-card rounded-lg overflow-hidden ${className}`}
       {...rest}
     >
       {hasHeader && (
         <div
-          className={`px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 ${headerClassName}`}
+          className={`px-4 py-3 border-b border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between gap-3 ${headerClassName}`}
         >
           <div>
             {title && (

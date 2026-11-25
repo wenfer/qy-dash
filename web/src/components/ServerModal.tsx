@@ -676,7 +676,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                     placeholder="如: 搬瓦工, RackNerd, DMIT..."
                     value={provider}
                     onChange={(e) => setProvider(e.target.value)}
-                    className="w-full glass-modal rounded-lg px-3 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-accent"
+                    className="w-full glass-input rounded-lg px-3 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-accent"
                   />
                 </div>
 
@@ -689,7 +689,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                     placeholder="如: https://bandwagonhost.com"
                     value={providerUrl}
                     onChange={(e) => setProviderUrl(e.target.value)}
-                    className="w-full glass-modal rounded-lg px-3 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-accent"
+                    className="w-full glass-input rounded-lg px-3 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-accent"
                   />
                 </div>
               </div>
@@ -731,7 +731,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   <select
                     value={billingCycle}
                     onChange={(e) => setBillingCycle(e.target.value)}
-                    className="w-full glass-modal rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-accent cursor-pointer"
+                    className="w-full glass-input rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-accent cursor-pointer"
                   >
                     {BILLING_CYCLES.map((c) => (
                       <option key={c.value} value={c.value}>
@@ -751,7 +751,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   type="date"
                   value={expiresAt}
                   onChange={(e) => setExpiresAt(e.target.value)}
-                  className="w-full glass-modal rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-accent"
+                  className="w-full glass-input rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-accent"
                 />
               </div>
 

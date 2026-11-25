@@ -32,7 +32,7 @@ export const SubTrafficInfo: React.FC<SubTrafficInfoProps> = ({
       ? 'bg-bad'
       : percentage >= 75
       ? 'bg-warn'
-      : 'bg-sky-500 dark:bg-sky-400';
+      : 'bg-accent';
 
   // 到期时间计算
   let expireText = '';

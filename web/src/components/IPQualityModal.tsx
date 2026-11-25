@@ -358,7 +358,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   {/* IPv4 Card */}
-                  <div className="bg-white/70 dark:bg-white/10/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 space-y-2">
+                  <div className="bg-white/70 dark:bg-white/[0.08] p-3 rounded-md border border-slate-200 dark:border-slate-800/60 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-slate-800 dark:text-slate-200">
                         IPv4 出口通道
@@ -406,7 +406,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   </div>
 
                   {/* IPv6 Card */}
-                  <div className="bg-white/70 dark:bg-white/10/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 space-y-2">
+                  <div className="bg-white/70 dark:bg-white/[0.08] p-3 rounded-md border border-slate-200 dark:border-slate-800/60 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-slate-800 dark:text-slate-200">
                         IPv6 出口通道
@@ -517,7 +517,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   {/* YouTube Premium */}
-                  <div className="bg-white/70 dark:bg-white/10/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 flex items-center justify-between">
+                  <div className="bg-white/70 dark:bg-white/[0.08] p-3 rounded-md border border-slate-200 dark:border-slate-800/60 flex items-center justify-between">
                     <div>
                       <span className="font-medium text-slate-800 dark:text-slate-200 block">YouTube Premium</span>
                       <span className="text-xs text-slate-500 dark:text-slate-400">
@@ -540,7 +540,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   </div>
 
                   {/* OpenAI / ChatGPT */}
-                  <div className="bg-white/70 dark:bg-white/10/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 flex items-center justify-between">
+                  <div className="bg-white/70 dark:bg-white/[0.08] p-3 rounded-md border border-slate-200 dark:border-slate-800/60 flex items-center justify-between">
                     <div className="flex items-center space-x-2">
                       <Bot size={15} className="text-accent" />
                       <div>
@@ -564,7 +564,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   </div>
 
                   {/* Netflix */}
-                  <div className="bg-white/70 dark:bg-white/10/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 flex items-center justify-between">
+                  <div className="bg-white/70 dark:bg-white/[0.08] p-3 rounded-md border border-slate-200 dark:border-slate-800/60 flex items-center justify-between">
                     <div>
                       <span className="font-medium text-slate-800 dark:text-slate-200 block">Netflix (网飞)</span>
                       <span className="text-xs text-slate-500 dark:text-slate-400">版权区域解锁判定</span>
@@ -590,7 +590,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   </div>
 
                   {/* Disney+ */}
-                  <div className="bg-white/70 dark:bg-white/10/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 flex items-center justify-between">
+                  <div className="bg-white/70 dark:bg-white/[0.08] p-3 rounded-md border border-slate-200 dark:border-slate-800/60 flex items-center justify-between">
                     <div>
                       <span className="font-medium text-slate-800 dark:text-slate-200 block">Disney+ (迪士尼)</span>
                       <span className="text-xs text-slate-500 dark:text-slate-400">区域受限与 IP 审查</span>

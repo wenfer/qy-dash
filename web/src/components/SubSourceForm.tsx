@@ -332,7 +332,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
                   type="checkbox"
                   checked={enabled}
                   onChange={(e) => setEnabled(e.target.checked)}
-                  className="accent-sky-500 w-3.5 h-3.5 cursor-pointer"
+                  className="accent-accent w-3.5 h-3.5 cursor-pointer"
                 />
                 启用该源
               </label>

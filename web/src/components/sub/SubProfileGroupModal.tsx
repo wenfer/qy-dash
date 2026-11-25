@@ -264,13 +264,12 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                   onChange={(e) =>
                     patchDraft({ type: e.target.value as SubProxyGroupType })
                   }
-                  className="w-full glass-modal rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-accent transition cursor-pointer font-medium"
+                  className="w-full glass-input rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-accent transition cursor-pointer font-medium"
                 >
                   {GROUP_TYPE_OPTIONS.map((opt) => (
                     <option
                       key={opt.value}
                       value={opt.value}
-                      className="bg-white/70 dark:bg-white/10 text-slate-900 dark:text-white"
                     >
                       {opt.label}
                     </option>
@@ -311,7 +310,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                       value={draft.dialer_proxy || ''}
                       onChange={(e) => patchDraft({ dialer_proxy: e.target.value.trim() })}
                       placeholder="前置节点或组名"
-                      className="w-full glass-modal rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-white font-mono outline-none focus:border-accent"
+                      className="w-full glass-input rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-white font-mono outline-none focus:border-accent"
                       autoFocus
                     />
                     <button
@@ -333,7 +332,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                         patchDraft({ dialer_proxy: val });
                       }
                     }}
-                    className="w-full glass-modal rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-accent transition cursor-pointer"
+                    className="w-full glass-input rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-accent transition cursor-pointer"
                   >
                     <option value="">直连（无前置）</option>
                     {candidateGroups.length > 0 && (

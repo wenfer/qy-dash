@@ -852,17 +852,17 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
                 <col className="w-[7%]" />
                 <col className="w-[5%]" />
               </colgroup>
-              <thead className="sticky top-0 z-10 bg-white/50 dark:bg-white/[0.05] border-b border-slate-200 dark:border-slate-800 shadow-xs">
+              <thead className="sticky top-0 z-10 bg-white/75 dark:bg-slate-950/75 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-xs">
                 <tr className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                  <th className="py-2 px-3 whitespace-nowrap bg-white/50 dark:bg-white/[0.05]">节点</th>
-                  <th className="py-2 px-1 text-center whitespace-nowrap bg-white/50 dark:bg-white/[0.05]">协议</th>
-                  <th className="py-2 px-2 whitespace-nowrap bg-white/50 dark:bg-white/[0.05]">来源</th>
-                  <th className="py-2 px-2 whitespace-nowrap bg-white/50 dark:bg-white/[0.05]">地址</th>
-                  <th className="py-2 px-1 text-center whitespace-nowrap bg-white/50 dark:bg-white/[0.05]">状态</th>
-                  <th className="py-2 px-1.5 text-right whitespace-nowrap bg-white/50 dark:bg-white/[0.05]">延迟</th>
-                  <th className="py-2 px-1 text-center whitespace-nowrap bg-white/50 dark:bg-white/[0.05]">权重</th>
-                  <th className="py-2 px-1 text-center whitespace-nowrap bg-white/50 dark:bg-white/[0.05]">送中</th>
-                  <th className="py-2 px-1 text-center whitespace-nowrap bg-white/50 dark:bg-white/[0.05]">操作</th>
+                  <th className="py-2 px-3 whitespace-nowrap">节点</th>
+                  <th className="py-2 px-1 text-center whitespace-nowrap">协议</th>
+                  <th className="py-2 px-2 whitespace-nowrap">来源</th>
+                  <th className="py-2 px-2 whitespace-nowrap">地址</th>
+                  <th className="py-2 px-1 text-center whitespace-nowrap">状态</th>
+                  <th className="py-2 px-1.5 text-right whitespace-nowrap">延迟</th>
+                  <th className="py-2 px-1 text-center whitespace-nowrap">权重</th>
+                  <th className="py-2 px-1 text-center whitespace-nowrap">送中</th>
+                  <th className="py-2 px-1 text-center whitespace-nowrap">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">

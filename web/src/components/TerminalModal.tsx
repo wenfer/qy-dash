@@ -793,7 +793,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
             <div className="bg-slate-900 border-b border-slate-800 px-3 py-1.5 flex items-center justify-between text-xs text-slate-300 select-none">
               <div className="flex items-center space-x-2">
                 <Radio size={13} className="text-warn shrink-0" />
-                <span className="font-medium text-warn/40">键盘输入广播已开启</span>
+                <span className="font-medium text-warn">键盘输入广播已开启</span>
                 <span className="text-slate-400 text-2xs hidden sm:inline">
                   当前终端键入的内容将实时同步分发至全部 {tabs.length} 台运行中的主机。
                 </span>

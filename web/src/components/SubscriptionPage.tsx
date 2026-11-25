@@ -183,8 +183,8 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* 顶部 Tab 导航与快捷操作栏（常驻吸顶） */}
-      <div className="sticky top-0 z-20 glass-panel rounded-lg p-2 sm:px-3 sm:py-2 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+      {/* 顶部 Tab 导航与快捷操作栏 */}
+      <div className="glass-panel rounded-lg p-2 sm:px-3 sm:py-2 flex flex-wrap items-center justify-between gap-3 shadow-xs">
         {/* 左侧：Tab 标签选择 */}
         <div className="flex items-center space-x-1 overflow-x-auto bg-white/55 dark:bg-white/[0.06] p-0.5 rounded-md border border-slate-200 dark:border-slate-800">
           <button
@@ -467,7 +467,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                   />
                 </div>
                 {/* 右侧：转换处理流水线说明卡片 */}
-                <div className="w-72 shrink-0 hidden lg:flex flex-col glass-modal rounded-lg p-3 shadow-xs sticky top-3 text-xs space-y-2.5">
+                <div className="w-72 shrink-0 hidden lg:flex flex-col glass-modal rounded-lg p-3 shadow-xs sticky top-20 text-xs space-y-2.5">
                   <div className="flex items-center space-x-1.5 font-semibold text-slate-900 dark:text-slate-100 pb-2 border-b border-slate-100 dark:border-slate-800">
                     <Filter size={14} className="text-accent" />
                     <span>处理顺序</span>

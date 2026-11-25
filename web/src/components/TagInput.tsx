@@ -141,7 +141,7 @@ export const TagInput: React.FC<TagInputProps> = ({
   return (
     <div
       onClick={() => inputRef.current?.focus()}
-      className={`w-full glass-modal rounded-lg p-1.5 flex flex-wrap items-center gap-1.5 min-h-[38px] transition cursor-text focus-within:border-accent/25 focus-within:ring-1 focus-within:ring-accent ${disabled ? 'opacity-60 cursor-not-allowed' : ''} ${className}`}
+      className={`w-full glass-input rounded-lg p-1.5 flex flex-wrap items-center gap-1.5 min-h-[38px] cursor-text focus-within:border-accent/40 focus-within:ring-1 focus-within:ring-accent/40 ${disabled ? 'opacity-60 cursor-not-allowed' : ''} ${className}`}
     >
       {tags.map((tag, idx) => (
         <span

@@ -241,7 +241,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                       type="checkbox"
                       checked={sourceIds.includes(s.id)}
                       onChange={() => toggleSource(s.id)}
-                      className="accent-sky-500 w-3.5 h-3.5 cursor-pointer rounded-sm"
+                      className="accent-accent w-3.5 h-3.5 cursor-pointer rounded-sm"
                     />
                     <span className="truncate">{s.name}</span>
                     <span className="text-2xs text-slate-500 dark:text-slate-400 shrink-0">
@@ -320,13 +320,13 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                   value={limitVal}
                   onChange={(e) => setLimitVal(e.target.value)}
                   placeholder="留空或填 0 表示不限制"
-                  className="flex-1 glass-modal rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs"
+                  className="flex-1 glass-input rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition"
                 />
                 <select
                   id="output-traffic-unit"
                   value={limitUnit}
                   onChange={(e) => setLimitUnit(e.target.value as 'MB' | 'GB' | 'TB')}
-                  className="glass-modal rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs cursor-pointer"
+                  className="glass-input rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition cursor-pointer"
                 >
                   <option value="MB">MB</option>
                   <option value="GB">GB</option>
@@ -364,7 +364,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                 type="date"
                 value={expireAt}
                 onChange={(e) => setExpireAt(e.target.value)}
-                className="w-full glass-modal rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs cursor-pointer"
+                className="w-full glass-input rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition cursor-pointer"
               />
             </div>
 
@@ -378,7 +378,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                   id="output-over-quota-action"
                   value={overQuotaAction}
                   onChange={(e) => setOverQuotaAction(e.target.value as 'block' | 'notice')}
-                  className="w-full glass-modal rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs cursor-pointer"
+                  className="w-full glass-input rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition cursor-pointer"
                 >
                   <option value="block">严格阻断 (403)</option>
                   <option value="notice">提示节点 (展示说明)</option>
@@ -393,7 +393,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                   id="output-traffic-reset-day"
                   value={trafficResetDay}
                   onChange={(e) => setTrafficResetDay(Number(e.target.value))}
-                  className="w-full glass-modal rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs cursor-pointer"
+                  className="w-full glass-input rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition cursor-pointer"
                 >
                   <option value={0}>不自动重置</option>
                   <option value={1}>每月 1 号</option>
@@ -432,12 +432,12 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                     value={usedVal}
                     onChange={(e) => setUsedVal(e.target.value)}
                     placeholder="0"
-                    className="flex-1 glass-modal rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs"
+                    className="flex-1 glass-input rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition"
                   />
                   <select
                     value={usedUnit}
                     onChange={(e) => setUsedUnit(e.target.value as 'MB' | 'GB' | 'TB')}
-                    className="glass-modal rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs cursor-pointer"
+                    className="glass-input rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition cursor-pointer"
                   >
                     <option value="MB">MB</option>
                     <option value="GB">GB</option>

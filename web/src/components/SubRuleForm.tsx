@@ -267,7 +267,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
               onChange={(e) => setRenameTemplate(e.target.value)}
               placeholder="{region} {name} | {protocol}"
               disabled={keepOriginalName}
-              className="w-full max-w-2xl glass-modal rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition disabled:opacity-40"
+              className="w-full max-w-2xl glass-input rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition disabled:opacity-40"
             />
             <div className="flex flex-wrap items-center gap-1 pt-0.5">
               <span className="text-2xs text-slate-500 mr-1">点击插入占位符:</span>
@@ -292,7 +292,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 type="checkbox"
                 checked={embedLocalNodes}
                 onChange={(e) => setEmbedLocalNodes(e.target.checked)}
-                className="accent-sky-500 w-3.5 h-3.5 rounded-sm"
+                className="accent-accent w-3.5 h-3.5 rounded-sm"
               />
               <span>并入自建节点</span>
             </label>
@@ -305,7 +305,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 type="checkbox"
                 checked={filterExpired}
                 onChange={(e) => setFilterExpired(e.target.checked)}
-                className="accent-sky-500 w-3.5 h-3.5 rounded-sm"
+                className="accent-accent w-3.5 h-3.5 rounded-sm"
               />
               <span>剔除过期引流</span>
             </label>
@@ -315,7 +315,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 type="checkbox"
                 checked={keepOriginalName}
                 onChange={(e) => setKeepOriginalName(e.target.checked)}
-                className="accent-sky-500 w-3.5 h-3.5 rounded-sm"
+                className="accent-accent w-3.5 h-3.5 rounded-sm"
               />
               <span>保留节点原名</span>
             </label>
@@ -328,7 +328,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
                 type="checkbox"
                 checked={filterInvalid}
                 onChange={(e) => setFilterInvalid(e.target.checked)}
-                className="accent-sky-500 w-3.5 h-3.5 rounded-sm"
+                className="accent-accent w-3.5 h-3.5 rounded-sm"
               />
               <span>过滤无效节点</span>
             </label>

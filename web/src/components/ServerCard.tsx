@@ -83,7 +83,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   // Progress bar colors: quiet neutral by default, alerting only on high load
   const cpuPercent = stats?.cpu_percent ?? 0;
   const cpuBarColor =
-    cpuPercent > 90 ? 'bg-bad' : cpuPercent > 80 ? 'bg-warn' : 'bg-sky-500 dark:bg-sky-400';
+    cpuPercent > 90 ? 'bg-bad' : cpuPercent > 80 ? 'bg-warn' : 'bg-accent';
 
   const memPercent = stats?.mem_percent ?? 0;
   const memBarColor =

@@ -349,7 +349,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
               </div>
 
               {!verifyResult.valid && (
-                <div className="text-xs text-bad dark:text-bad/70 break-all mt-1">
+                <div className="text-xs text-bad break-all mt-1">
                   {verifyResult.message}
                 </div>
               )}
