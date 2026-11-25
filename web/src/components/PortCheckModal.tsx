@@ -143,11 +143,11 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({ isOpen, onClose,
   }, [isOpen, serverItem?.server.id]);
 
   const invalidate = () => { ++sequence.current; setResult(null); setReports({}); setError(''); setLoading(false); };
-  const inputClass = 'w-full min-w-0 px-3 py-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs';
+  const inputClass = 'w-full min-w-0 px-3 py-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-slate-900 dark:text-slate-100 text-xs';
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 dark:bg-slate-950/85" {...backdropProps}>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="port-check-title" className="w-full max-w-2xl max-h-[92vh] flex flex-col min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl dark:shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/85" {...backdropProps}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="port-check-title" className="w-full max-w-2xl max-h-[92vh] flex flex-col min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-white/10 overflow-hidden">
         <div className="p-4 flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
           <div className="min-w-0">
             <h3 id="port-check-title" className="text-base font-semibold text-slate-900 dark:text-white">端口连通性检查</h3>
@@ -161,7 +161,7 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({ isOpen, onClose,
               <input type="radio" name="port-check-mode" disabled={targets.length === 0} checked={!custom} onChange={() => { invalidate(); setCustom(false); setTargetHost(targets[0]?.host || ''); }} /> 本 VPS
             </label>
             <label><input type="radio" name="port-check-mode" checked={custom} onChange={() => { invalidate(); setCustom(true); }} /> 自定义主机</label>
-            {targets.length === 0 && <span className="text-2xs text-amber-600 dark:text-amber-400">当前主机暂未获取到公网 IP，可手动输入目标 IP 探测</span>}
+            {targets.length === 0 && <span className="text-2xs text-warn">当前主机暂未获取到公网 IP，可手动输入目标 IP 探测</span>}
           </div>}
           <div className="space-y-1.5">
             <label htmlFor="port-target-host" className="block font-medium">目标 IP / 域名</label>
@@ -173,19 +173,19 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({ isOpen, onClose,
             <input id="port-targets" value={portsInput} onChange={(e) => { invalidate(); setPortsInput(e.target.value); }} className={`${inputClass} font-mono`} aria-describedby="port-format-help" />
             <p id="port-format-help" className="text-slate-500">例如 tcp:443, udp:8443；支持 tcp:8000-8005。不写协议时按 TCP 检测。</p>
             <div className="flex flex-wrap gap-2">
-              {serverItem && nodePortTargets(serverItem) && <button onClick={() => { invalidate(); setPortsInput(nodePortTargets(serverItem)); }} className="text-sky-700 dark:text-sky-400 underline underline-offset-2">全部代理端口</button>}
-              <button onClick={() => { invalidate(); setPortsInput('tcp:22, tcp:80, tcp:443'); }} className="text-sky-700 dark:text-sky-400 underline underline-offset-2">常用 TCP 端口</button>
+              {serverItem && nodePortTargets(serverItem) && <button onClick={() => { invalidate(); setPortsInput(nodePortTargets(serverItem)); }} className="text-accent underline underline-offset-2">全部代理端口</button>}
+              <button onClick={() => { invalidate(); setPortsInput('tcp:22, tcp:80, tcp:443'); }} className="text-accent underline underline-offset-2">常用 TCP 端口</button>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <label htmlFor="port-timeout">单端口超时</label>
-            <select id="port-timeout" value={timeoutMs} onChange={(e) => { invalidate(); setTimeoutMs(Number(e.target.value)); }} className="p-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+            <select id="port-timeout" value={timeoutMs} onChange={(e) => { invalidate(); setTimeoutMs(Number(e.target.value)); }} className="p-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07]">
               <option value={1000}>1 秒</option><option value={2500}>2.5 秒</option><option value={5000}>5 秒</option>
             </select>
             {!custom && <label className="flex items-center gap-1.5"><input type="checkbox" checked={checkLocal} onChange={(e) => { invalidate(); setCheckLocal(e.target.checked); }} /> 同时检查 VPS 上的 TCP / UDP 监听</label>}
           </div>
           <p className="text-slate-500 leading-relaxed">UDP 使用 QUIC 版本协商探测。收到响应可确认 UDP 往返；无响应时显示“未确认”，不能直接判定端口关闭，也不代表 Hysteria2 代理已通过认证或出网测试。</p>
-          {error && <p role="alert" className="text-rose-600 dark:text-rose-400 break-words">{error}</p>}
+          {error && <p role="alert" className="text-bad break-words">{error}</p>}
           <div aria-live="polite" aria-busy={loading} className="space-y-3">
             {loading && <p role="status">正在检测协议端口…</p>}
             {Object.keys(reports).length > 1 && <div className="flex flex-wrap gap-2">{Object.values(reports).map((report) => <button key={report.target_host} onClick={() => setResult(report)} className="px-2 py-1 border border-slate-200 dark:border-slate-700 rounded-md max-w-full break-all">{report.target_host}</button>)}</div>}
@@ -196,7 +196,7 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({ isOpen, onClose,
                   <div className="flex flex-wrap justify-between gap-2">
                     <span className="font-mono font-semibold">{port.protocol.toUpperCase()} :{port.port}</span>
                     <span className="inline-flex items-center gap-1.5">
-                      {port.status === 'open' ? <CheckCircle2 size={14} className="text-emerald-600" /> : port.status === 'closed' ? <XCircle size={14} className="text-rose-500" /> : <AlertTriangle size={14} className="text-amber-600" />}
+                      {port.status === 'open' ? <CheckCircle2 size={14} className="text-ok" /> : port.status === 'closed' ? <XCircle size={14} className="text-bad" /> : <AlertTriangle size={14} className="text-warn" />}
                       {port.status === 'open' ? (port.protocol === 'udp' ? 'QUIC 响应' : 'TCP 可达') : port.status === 'unconfirmed' ? 'UDP 未确认' : port.status === 'closed' ? '关闭 / 拒绝' : port.status === 'timeout' ? 'TCP 超时' : '检测异常'}
                       {port.status === 'open' && <span className="font-mono">{port.latency_ms.toFixed(1)} ms</span>}
                     </span>
@@ -210,7 +210,7 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({ isOpen, onClose,
         </div>
         <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap justify-end gap-2">
           {!custom && targets.length > 1 && <button onClick={() => void run(targetHost, portsInput, true)} disabled={loading} className="px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-md disabled:opacity-50">检测全部地址</button>}
-          <button onClick={() => void run()} disabled={loading} className="px-3 py-2 bg-sky-600 text-white rounded-md disabled:opacity-50">{loading ? '检测中…' : '开始检测'}</button>
+          <button onClick={() => void run()} disabled={loading} className="px-3 py-2 bg-accent text-white rounded-md disabled:opacity-50">{loading ? '检测中…' : '开始检测'}</button>
         </div>
       </div>
     </div>

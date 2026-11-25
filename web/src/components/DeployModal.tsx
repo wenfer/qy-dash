@@ -251,17 +251,17 @@ export const DeployModal: React.FC<DeployModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="deploy-modal-title"
       {...backdropProps}
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full p-4 sm:p-6 flex flex-col max-h-[90vh] shadow-xl dark:shadow-2xl">
+      <div className="glass-modal rounded-lg max-w-2xl w-full p-4 sm:p-6 flex flex-col max-h-[90vh]">
         <div className="flex justify-between items-start gap-3 mb-4">
           <div className="min-w-0">
             <h3 id="deploy-modal-title" className="text-base font-semibold text-slate-900 dark:text-white flex items-center space-x-2">
-              <Terminal size={18} className="text-sky-500 dark:text-sky-400 shrink-0" />
+              <Terminal size={18} className="text-accent shrink-0" />
               <span>{item.node ? '重新安装代理核心' : '部署代理核心'} - [{item.server.name}]</span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -281,9 +281,9 @@ export const DeployModal: React.FC<DeployModalProps> = ({
         </div>
 
         {errorMsg && (
-          <div className="mb-4 text-xs p-3 rounded-lg bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 flex items-center space-x-2">
-            <AlertCircle size={15} className="text-rose-500 shrink-0" />
-            <span className="font-medium text-rose-600 dark:text-rose-400">{errorMsg}</span>
+          <div className="mb-4 text-xs p-3 rounded-lg bg-white/50 dark:bg-white/[0.05] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 flex items-center space-x-2">
+            <AlertCircle size={15} className="text-bad shrink-0" />
+            <span className="font-medium text-bad">{errorMsg}</span>
           </div>
         )}
 
@@ -302,7 +302,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   ['sing-box', 'sing-box', '同时支持 TCP 与 QUIC/UDP'],
                   ['xray', 'Xray-core', '兼容原有 Reality 部署'],
                 ] as const).map(([value, label, detail]) => (
-                  <label key={value} className={`block border rounded-lg p-2.5 cursor-pointer ${core === value ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/30' : 'border-slate-200 dark:border-slate-800'}`}>
+                  <label key={value} className={`block border rounded-lg p-2.5 cursor-pointer ${core === value ? 'border-accent/25 bg-accent/10' : 'border-slate-200 dark:border-slate-800'}`}>
                     <span className="flex items-center gap-2 font-medium text-slate-800 dark:text-slate-200">
                       <input type="radio" name="proxy-core" checked={core === value} onChange={() => setCore(value)} />
                       {label}
@@ -336,7 +336,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setPort(generateRandomPort(core === 'sing-box' && enableHysteria2 ? [hysteria2Port] : []))}
-                    className="text-sky-600 dark:text-sky-400 flex items-center gap-1 cursor-pointer"
+                    className="text-accent flex items-center gap-1 cursor-pointer"
                     title="随机选择 TCP 端口"
                   >
                     <Shuffle size={11} />随机
@@ -352,7 +352,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                     const v = parseInt(e.target.value);
                     setPort(isNaN(v) ? 0 : v);
                   }}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500"
+                  className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent"
                 />
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   {isNAT
@@ -370,7 +370,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                       onClick={() => {
                         setHysteria2Port(generateRandomPort(enableReality ? [port] : []));
                       }}
-                      className="text-sky-600 dark:text-sky-400 flex items-center gap-1 cursor-pointer"
+                      className="text-accent flex items-center gap-1 cursor-pointer"
                       title="随机选择 UDP 端口"
                     >
                       <Shuffle size={11} />随机
@@ -383,7 +383,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                     max={65535}
                     value={hysteria2Port || ''}
                     onChange={(e) => setHysteria2Port(parseInt(e.target.value, 10) || 0)}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500"
+                    className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent"
                   />
                   <p className="text-slate-500 dark:text-slate-400 mt-1">需要放行 UDP 入站；与 Reality 使用独立端口。</p>
                 </div>
@@ -407,7 +407,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                     onClick={() => {
                       setSubdomain(getCleanSubdomain(item.server.name, cfConfig.domain));
                     }}
-                    className="text-2xs text-sky-500 hover:text-sky-400 cursor-pointer"
+                    className="text-2xs text-accent hover:text-accent cursor-pointer"
                   >
                     按主机名填入
                   </button>
@@ -422,7 +422,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                 aria-describedby="node-domain-help"
                 value={subdomain}
                 onChange={(e) => setSubdomain(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500"
+                className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent"
               />
               <p id="node-domain-help" className="text-slate-500 dark:text-slate-400 mt-1">
                 留空使用 VPS 地址。填写域名后，客户端将通过该域名连接；它与 Reality 目标伪装域名（SNI）不同。
@@ -442,7 +442,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                       setSubdomain(getCleanSubdomain(item.server.name, cfConfig.domain));
                     }
                   }}
-                  className="w-4 h-4 rounded-sm text-sky-500 bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-800 focus:ring-0 disabled:opacity-50"
+                  className="w-4 h-4 rounded-sm text-accent bg-white/75 dark:bg-white/[0.07] border-slate-300 dark:border-slate-800 focus:ring-0 disabled:opacity-50"
                 />
                 <label htmlFor="autoCF" className="text-slate-700 dark:text-slate-300 text-xs cursor-pointer">
                   通过 Cloudflare 自动配置并维护 DNS
@@ -468,7 +468,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   id="enableBBR"
                   checked={enableBBR}
                   onChange={(e) => setEnableBBR(e.target.checked)}
-                  className="w-4 h-4 rounded-sm text-sky-500 bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-800 focus:ring-0 cursor-pointer"
+                  className="w-4 h-4 rounded-sm text-accent bg-white/75 dark:bg-white/[0.07] border-slate-300 dark:border-slate-800 focus:ring-0 cursor-pointer"
                 />
                 <label htmlFor="enableBBR" className="text-slate-700 dark:text-slate-300 text-xs cursor-pointer select-none font-medium">
                   启用 BBR 拥塞控制算法（推荐）
@@ -482,7 +482,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
             <button
               type="button"
               onClick={handleStartDeploy}
-              className="w-full py-2.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white font-medium text-xs transition flex items-center justify-center space-x-1.5 mt-2 cursor-pointer shadow-xs"
+              className="w-full py-2.5 rounded-lg bg-accent hover:bg-accent/85 text-white font-medium text-xs transition flex items-center justify-center space-x-1.5 mt-2 cursor-pointer shadow-xs"
             >
               <Play size={14} />
               <span>{item.node ? '开始重新安装' : '开始部署'}</span>
@@ -495,35 +495,35 @@ export const DeployModal: React.FC<DeployModalProps> = ({
           <div className="flex-1 flex flex-col min-h-[280px] overflow-hidden">
             <div className="flex items-center justify-between pb-2 text-xs text-slate-500 dark:text-slate-400">
               <span className="flex items-center space-x-1.5 font-medium text-slate-700 dark:text-slate-300">
-                <Terminal size={14} className="text-sky-500 dark:text-sky-400" />
+                <Terminal size={14} className="text-accent" />
                 <span>安装日志</span>
               </span>
               <div className="flex items-center space-x-2">
                 <button
                   type="button"
                   onClick={handleCopyLogs}
-                  className="px-2 py-0.5 rounded-sm text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer"
+                  className="px-2 py-0.5 rounded-sm text-xs bg-white/55 dark:bg-white/[0.08] hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition flex items-center space-x-1 cursor-pointer"
                   title="复制当前日志"
                 >
-                  {copiedLogs ? <Check size={11} className="text-emerald-500 dark:text-emerald-400" /> : <Copy size={11} />}
+                  {copiedLogs ? <Check size={11} className="text-ok" /> : <Copy size={11} />}
                   <span>{copiedLogs ? '已复制' : '复制日志'}</span>
                 </button>
               </div>
             </div>
 
-            <div className="bg-slate-950 rounded-lg p-3.5 font-mono text-xs text-emerald-400 flex-1 overflow-y-auto border border-slate-800 space-y-1 terminal-scroll">
+            <div className="bg-slate-950 rounded-lg p-3.5 font-mono text-xs text-ok flex-1 overflow-y-auto border border-slate-800 space-y-1 terminal-scroll">
               {logs.map((line, idx) => (
                 <div
                   key={idx}
                   className={
                     line.startsWith('[ERROR]')
-                      ? 'text-rose-400 font-bold'
+                      ? 'text-bad font-bold'
                       : line.startsWith('[OK]')
-                      ? 'text-emerald-300 font-bold'
+                      ? 'text-ok/40 font-bold'
                       : line.includes('✔')
-                      ? 'text-emerald-400'
+                      ? 'text-ok'
                       : line.includes('⚠')
-                      ? 'text-amber-400'
+                      ? 'text-warn'
                       : line.startsWith('  [远端]')
                       ? 'text-slate-400 pl-2'
                       : 'text-slate-300'
@@ -534,7 +534,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
               ))}
               {deploying && (
                 <div className="text-slate-400 flex items-center space-x-2 pt-1 text-xs">
-                  <Loader2 size={13} className="animate-spin text-sky-400 shrink-0" />
+                  <Loader2 size={13} className="animate-spin text-accent shrink-0" />
                   <span>正在安装，完成后显示远端日志…</span>
                 </div>
               )}
@@ -544,12 +544,12 @@ export const DeployModal: React.FC<DeployModalProps> = ({
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center space-x-2 text-xs">
                   {deploySuccess ? (
-                    <span className="text-emerald-600 dark:text-emerald-400 flex items-center space-x-1 font-medium">
+                    <span className="text-ok flex items-center space-x-1 font-medium">
                       <CheckCircle2 size={16} />
                       <span>安装完成</span>
                     </span>
                   ) : (
-                    <span className="text-rose-600 dark:text-rose-400 flex items-center space-x-1 font-medium">
+                    <span className="text-bad flex items-center space-x-1 font-medium">
                       <AlertCircle size={16} />
                       <span>部署未完成</span>
                     </span>
@@ -558,7 +558,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                 <div className="flex items-center space-x-2">
                   <button
                     onClick={onClose}
-                    className="px-4 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-medium cursor-pointer transition shadow-xs"
+                    className="px-4 py-1.5 rounded-lg bg-accent hover:bg-accent/85 text-white text-xs font-medium cursor-pointer transition shadow-xs"
                   >
                     完成
                   </button>

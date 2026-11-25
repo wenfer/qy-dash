@@ -148,14 +148,14 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
   return (
     <>
       <div
-        className="fixed inset-0 z-[70] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
+        className="fixed inset-0 z-[70] backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
         {...backdropProps}
       >
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-xl dark:shadow-2xl animate-in zoom-in-95 duration-150">
+        <div className="glass-modal rounded-lg max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 shrink-0">
             <div className="flex items-center space-x-2 min-w-0">
-              <Layers size={16} className="text-sky-500 shrink-0" />
+              <Layers size={16} className="text-accent shrink-0" />
               <div className="min-w-0">
                 <h3 className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                   编辑策略组 · {draft.name || '未命名'}
@@ -171,7 +171,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                   const tmpl = GROUP_TEMPLATES.find((t) => t.name === e.target.value);
                   if (tmpl) handleApplyTemplate(tmpl);
                 }}
-                className="text-2xs px-2 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer font-medium"
+                className="text-2xs px-2 py-1 rounded-md bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 outline-none cursor-pointer font-medium"
               >
                 <option value="">载入模板</option>
                 <optgroup label="系统">
@@ -211,9 +211,9 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
           <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1 text-xs">
             {/* 过期 relay 废弃警告与一键修复 */}
             {draft.type === 'relay' && (
-              <div className="px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200 flex items-center justify-between gap-2">
+              <div className="px-3 py-2 rounded-md bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200 flex items-center justify-between gap-2">
                 <div className="flex items-center space-x-2 min-w-0">
-                  <span className="px-1.5 py-0.5 rounded-xs bg-slate-200 dark:bg-slate-800 text-amber-700 dark:text-amber-400 text-2xs font-semibold shrink-0">
+                  <span className="px-1.5 py-0.5 rounded-xs bg-slate-200 dark:bg-slate-800 text-warn text-2xs font-semibold shrink-0">
                     内核已废弃
                   </span>
                   <span>
@@ -223,7 +223,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                 <button
                   type="button"
                   onClick={() => patchDraft({ type: 'select' })}
-                  className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-2xs font-medium cursor-pointer shrink-0 transition"
+                  className="px-2.5 py-1 rounded-md bg-white/70 dark:bg-white/10 hover:bg-white/90 dark:hover:bg-white/15 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-2xs font-medium cursor-pointer shrink-0 transition"
                 >
                   转为 select
                 </button>
@@ -241,14 +241,14 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                   value={draft.name}
                   onChange={(e) => patchDraft({ name: e.target.value })}
                   placeholder="如：OpenAI、海外流媒体"
-                  className={`w-full bg-white dark:bg-slate-900 border rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition font-medium ${
+                  className={`w-full glass-chip rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-accent transition font-medium ${
                     currentNameError
-                      ? 'border-rose-400 dark:border-rose-600 focus:border-rose-500'
+                      ? 'border-bad focus:border-bad'
                       : 'border-slate-200 dark:border-slate-700'
                   }`}
                 />
                 {currentNameError && (
-                  <p className="text-2xs text-rose-600 dark:text-rose-400 flex items-center space-x-1 font-medium">
+                  <p className="text-2xs text-bad flex items-center space-x-1 font-medium">
                     <AlertCircle size={11} />
                     <span>{currentNameError}</span>
                   </p>
@@ -264,19 +264,19 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                   onChange={(e) =>
                     patchDraft({ type: e.target.value as SubProxyGroupType })
                   }
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition cursor-pointer font-medium"
+                  className="w-full glass-modal rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-accent transition cursor-pointer font-medium"
                 >
                   {GROUP_TYPE_OPTIONS.map((opt) => (
                     <option
                       key={opt.value}
                       value={opt.value}
-                      className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                      className="bg-white/70 dark:bg-white/10 text-slate-900 dark:text-white"
                     >
                       {opt.label}
                     </option>
                   ))}
                   {draft.type === 'relay' && (
-                    <option value="relay" disabled className="text-amber-600 font-medium">
+                    <option value="relay" disabled className="text-warn font-medium">
                       relay (内核已废弃)
                     </option>
                   )}
@@ -287,7 +287,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
               <div className="sm:col-span-4 space-y-1">
                 <div className="flex items-center justify-between">
                   <label className="text-2xs font-semibold text-slate-700 dark:text-slate-300 flex items-center space-x-1">
-                    <LinkIcon size={11} className="text-sky-500" />
+                    <LinkIcon size={11} className="text-accent" />
                     <span>前置代理</span>
                   </label>
                   {draft.dialer_proxy && (
@@ -311,13 +311,13 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                       value={draft.dialer_proxy || ''}
                       onChange={(e) => patchDraft({ dialer_proxy: e.target.value.trim() })}
                       placeholder="前置节点或组名"
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-white font-mono outline-none focus:border-sky-500"
+                      className="w-full glass-modal rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-white font-mono outline-none focus:border-accent"
                       autoFocus
                     />
                     <button
                       type="button"
                       onClick={() => setIsCustomDialerProxy(false)}
-                      className="shrink-0 px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-2xs text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                      className="shrink-0 px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white/55 dark:bg-white/[0.08] text-2xs text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
                     >
                       选择
                     </button>
@@ -333,7 +333,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                         patchDraft({ dialer_proxy: val });
                       }
                     }}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 transition cursor-pointer"
+                    className="w-full glass-modal rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-accent transition cursor-pointer"
                   >
                     <option value="">直连（无前置）</option>
                     {candidateGroups.length > 0 && (
@@ -392,7 +392,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsUrlPickerOpen(true)}
-                      className="text-2xs px-2 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 font-medium hover:bg-sky-100 transition cursor-pointer"
+                      className="text-2xs px-2 py-0.5 rounded-sm bg-accent/10 border border-accent/25 text-accent font-medium hover:bg-accent/15 transition cursor-pointer"
                     >
                       探针库
                     </button>
@@ -404,7 +404,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                           patchDraft({ url: e.target.value });
                         }
                       }}
-                      className="text-2xs px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium outline-none cursor-pointer max-w-[180px]"
+                      className="text-2xs px-2 py-0.5 rounded-md bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium outline-none cursor-pointer max-w-[180px]"
                     >
                       <option value="custom">选择预设地址…</option>
                       <optgroup label="AI 服务">
@@ -438,9 +438,9 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                       value={draft.url || ''}
                       onChange={(e) => patchDraft({ url: e.target.value })}
                       placeholder="http://www.gstatic.com/generate_204"
-                      className={`w-full bg-white dark:bg-slate-900 border rounded px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 ${
+                      className={`w-full bg-white/70 dark:bg-white/10 border rounded px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-200 outline-none focus:border-accent ${
                         draft.url && !draft.url.startsWith('http://') && !draft.url.startsWith('https://')
-                          ? 'border-rose-400 focus:border-rose-500'
+                          ? 'border-bad focus:border-bad'
                           : 'border-slate-200 dark:border-slate-800'
                       }`}
                     />
@@ -457,7 +457,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                           interval: Math.max(10, Number(e.target.value) || 10),
                         })
                       }
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-1.5 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
+                      className="w-full bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800 rounded px-1.5 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent tabular-nums"
                     />
                     <span className="text-2xs text-slate-400 shrink-0">s</span>
                   </div>
@@ -473,14 +473,14 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                           tolerance: Math.max(0, Number(e.target.value) || 0),
                         })
                       }
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-1.5 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 tabular-nums"
+                      className="w-full bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800 rounded px-1.5 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent tabular-nums"
                     />
                     <span className="text-2xs text-slate-400 shrink-0">ms</span>
                   </div>
                 </div>
 
                 {matchedTestPreset && (
-                  <div className="px-2 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-2xs text-slate-600 dark:text-slate-400 flex items-center space-x-1.5">
+                  <div className="px-2 py-1 rounded bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800 text-2xs text-slate-600 dark:text-slate-400 flex items-center space-x-1.5">
                     <span className="font-medium text-slate-700 dark:text-slate-300">目标:</span>
                     <span>{matchedTestPreset.desc}</span>
                   </div>
@@ -490,8 +490,8 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
           </div>
 
           {saveError && (
-            <div className="px-5 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-2xs text-rose-600 dark:text-rose-400 flex items-start space-x-1.5 shrink-0">
-              <AlertCircle size={12} className="shrink-0 mt-0.5 text-rose-500" />
+            <div className="px-5 py-2 border-t border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] text-2xs text-bad flex items-start space-x-1.5 shrink-0">
+              <AlertCircle size={12} className="shrink-0 mt-0.5 text-bad" />
               <span>{saveError}</span>
             </div>
           )}
@@ -501,7 +501,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+              className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white/70 dark:bg-white/10 hover:bg-white/90 dark:hover:bg-white/15 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
             >
               取消
             </button>
@@ -509,7 +509,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
               type="button"
               onClick={handleConfirm}
               disabled={saving}
-              className="px-4 py-1.5 rounded-md text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-wait"
+              className="px-4 py-1.5 rounded-md text-xs font-semibold text-white bg-accent hover:bg-accent/85 transition flex items-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-wait"
             >
               <Check size={13} />
               <span>{saving ? '保存中…' : '保存'}</span>

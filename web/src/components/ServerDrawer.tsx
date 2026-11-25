@@ -102,7 +102,7 @@ const PluginDrawerActionButton: React.FC<{
           console.error(`[PluginDrawerAction] Error executing ${action.id}:`, e);
         }
       }}
-      className="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+      className="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
       title={action.title}
     >
       {renderActionIcon(action.icon)}
@@ -416,13 +416,13 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     <div className="fixed inset-0 z-[45] overflow-hidden">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-950/60 dark:bg-slate-950/75 transition-opacity"
+        className="fixed inset-0 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/75 transition-opacity"
         {...backdropProps}
       />
 
       <div className="fixed inset-y-0 right-0 w-full sm:w-auto max-w-full flex sm:pl-10">
         <div
-          className="w-full sm:w-screen max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-2xl animate-in slide-in-from-right duration-200"
+          className="w-full sm:w-screen max-w-md glass-modal border-l border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-2xl animate-in slide-in-from-right duration-200"
           role="dialog"
           aria-modal="true"
           aria-labelledby="server-drawer-title"
@@ -433,7 +433,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               <div className="flex items-center space-x-2.5">
                 <span
                   className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                    isOnline ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-rose-500'
+                    isOnline ? 'bg-ok' : 'bg-bad'
                   }`}
                 />
                 <h2 id="server-drawer-title" className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight truncate" title={s.name}>
@@ -442,8 +442,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 <span
                   className={`text-2xs font-semibold px-2 py-0.5 rounded-sm border inline-flex items-center gap-1 ${
                     isOnline
-                      ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                      : 'bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
+                      ? 'bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                      : 'bg-white/55 dark:bg-white/[0.08] text-bad border-slate-200 dark:border-slate-700'
                   }`}
                 >
                   {!isOnline && <WifiOff size={10} />}
@@ -476,7 +476,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
-                  <Store size={15} className="text-sky-500 dark:text-sky-400 shrink-0" />
+                  <Store size={15} className="text-accent shrink-0" />
                   <span className="text-sm font-semibold text-slate-800 dark:text-white">
                     VPS 商家与续费账单
                   </span>
@@ -493,7 +493,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         href={s.provider_url.startsWith('http') ? s.provider_url : `https://${s.provider_url}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center gap-1"
+                        className="text-accent hover:underline inline-flex items-center gap-1"
                         title={`访问官网: ${s.provider_url}`}
                       >
                         <span className="truncate">{s.provider || '访问官网'}</span>
@@ -528,15 +528,15 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   <div className="text-xs flex items-center justify-between">
                     <div className="flex items-center space-x-1.5">
                       {renewal.isWarning ? (
-                        <AlertTriangle size={13} className="shrink-0 text-amber-500" />
+                        <AlertTriangle size={13} className="shrink-0 text-warn" />
                       ) : (
                         <Calendar size={13} className="shrink-0 text-slate-400 dark:text-slate-500" />
                       )}
                       <span className={
                         renewal.status === 'expired'
-                          ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                          ? 'text-bad font-semibold'
                           : renewal.isWarning
-                          ? 'text-amber-700 dark:text-amber-400 font-semibold'
+                          ? 'text-warn font-semibold'
                           : 'text-slate-700 dark:text-slate-300'
                       }>
                         {renewal.statusLabel && <strong>{renewal.statusLabel}</strong>}
@@ -544,7 +544,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       </span>
                     </div>
                     {renewal.isWarning && (
-                      <span className="text-2xs font-semibold text-amber-700 dark:text-amber-400">
+                      <span className="text-2xs font-semibold text-warn">
                         待续费
                       </span>
                     )}
@@ -573,7 +573,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </div>
                     <button
                       onClick={() => onCheckIPQuality(item)}
-                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-xs"
+                      className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-xs"
                     >
                       开始检测
                     </button>
@@ -600,7 +600,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         if (useProtocolProbe && item.node?.is_running !== false) onProbeXray?.(item);
                         else onCheckPortConnectivity?.(item);
                       }}
-                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-xs"
+                      className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-xs"
                     >
                       开始检测
                     </button>
@@ -628,13 +628,13 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                               <>
                                 {hasV4 && (
                                   <span
-                                    className={`text-2xs px-1.5 py-0.5 rounded-xs border border-slate-200 dark:border-slate-700/60 bg-slate-100 dark:bg-slate-800/80 shrink-0 ${
+                                    className={`text-2xs px-1.5 py-0.5 rounded-xs border border-slate-200 dark:border-slate-700/60 bg-white/55 dark:bg-white/[0.08] shrink-0 ${
                                       checkingGFW
-                                        ? 'text-sky-600 dark:text-sky-400 font-medium'
+                                        ? 'text-accent font-medium'
                                         : statusV4 === 'blocked'
-                                        ? 'text-rose-600 dark:text-rose-400 font-medium'
+                                        ? 'text-bad font-medium'
                                         : statusV4 === 'normal'
-                                        ? 'text-emerald-700 dark:text-emerald-400 font-normal'
+                                        ? 'text-ok font-normal'
                                         : 'text-slate-500 dark:text-slate-400'
                                     }`}
                                   >
@@ -643,13 +643,13 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                                 )}
                                 {hasV6 && (
                                   <span
-                                    className={`text-2xs px-1.5 py-0.5 rounded-xs border border-slate-200 dark:border-slate-700/60 bg-slate-100 dark:bg-slate-800/80 shrink-0 ${
+                                    className={`text-2xs px-1.5 py-0.5 rounded-xs border border-slate-200 dark:border-slate-700/60 bg-white/55 dark:bg-white/[0.08] shrink-0 ${
                                       checkingGFW
-                                        ? 'text-sky-600 dark:text-sky-400 font-medium'
+                                        ? 'text-accent font-medium'
                                         : statusV6 === 'blocked'
-                                        ? 'text-rose-600 dark:text-rose-400 font-medium'
+                                        ? 'text-bad font-medium'
                                         : statusV6 === 'normal'
-                                        ? 'text-emerald-700 dark:text-emerald-400 font-normal'
+                                        ? 'text-ok font-normal'
                                         : 'text-slate-500 dark:text-slate-400'
                                     }`}
                                   >
@@ -658,13 +658,13 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                                 )}
                                 {!hasV4 && !hasV6 && domain && (
                                   <span
-                                    className={`text-2xs px-1.5 py-0.5 rounded-xs border border-slate-200 dark:border-slate-700/60 bg-slate-100 dark:bg-slate-800/80 shrink-0 ${
+                                    className={`text-2xs px-1.5 py-0.5 rounded-xs border border-slate-200 dark:border-slate-700/60 bg-white/55 dark:bg-white/[0.08] shrink-0 ${
                                       checkingGFW
-                                        ? 'text-sky-600 dark:text-sky-400 font-medium'
+                                        ? 'text-accent font-medium'
                                         : domainStatus === 'blocked'
-                                        ? 'text-rose-600 dark:text-rose-400 font-medium'
+                                        ? 'text-bad font-medium'
                                         : domainStatus === 'normal'
-                                        ? 'text-emerald-700 dark:text-emerald-400 font-normal'
+                                        ? 'text-ok font-normal'
                                         : 'text-slate-500 dark:text-slate-400'
                                     }`}
                                   >
@@ -672,7 +672,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                                   </span>
                                 )}
                                 {!hasV4 && !hasV6 && !domain && (
-                                  <span className="text-2xs px-1.5 py-0.5 rounded-xs border border-slate-200 dark:border-slate-700/60 bg-slate-100 dark:bg-slate-800/80 text-slate-400 shrink-0">
+                                  <span className="text-2xs px-1.5 py-0.5 rounded-xs border border-slate-200 dark:border-slate-700/60 bg-white/55 dark:bg-white/[0.08] text-slate-400 shrink-0">
                                     未配置目标 IP
                                   </span>
                                 )}
@@ -689,11 +689,11 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       type="button"
                       disabled={checkingGFW}
                       onClick={() => handleCheckGFW()}
-                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 disabled:opacity-50 flex items-center gap-1.5 shadow-xs"
+                      className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 disabled:opacity-50 flex items-center gap-1.5 shadow-xs"
                     >
                       {checkingGFW ? (
                         <>
-                          <Loader2 size={13} className="animate-spin text-sky-500 dark:text-sky-400" />
+                          <Loader2 size={13} className="animate-spin text-accent" />
                           <span>检测中...</span>
                         </>
                       ) : (
@@ -702,9 +702,9 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </button>
                   </div>
                   {gfwProxyWarning && (
-                    <div className="text-xs px-2.5 py-2 rounded-sm border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 leading-relaxed space-y-1.5">
+                    <div className="text-xs px-2.5 py-2 rounded-sm border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] text-slate-700 dark:text-slate-300 leading-relaxed space-y-1.5">
                       <div>
-                        <span className="font-semibold text-amber-700 dark:text-amber-400 mr-1.5">代理环境提醒</span>
+                        <span className="font-semibold text-warn mr-1.5">代理环境提醒</span>
                         {gfwProxyWarning}
                       </div>
                       <div className="pt-1 flex flex-wrap items-center gap-2 text-2xs">
@@ -726,11 +726,11 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                             setCopiedDirectRules(true);
                             setTimeout(() => setCopiedDirectRules(false), 2000);
                           }}
-                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 transition cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 transition cursor-pointer"
                         >
                           {copiedDirectRules ? (
                             <>
-                              <Check size={12} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                              <Check size={12} className="shrink-0 text-ok" />
                               <span>已复制分流规则</span>
                             </>
                           ) : (
@@ -744,7 +744,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                           type="button"
                           disabled={checkingGFW}
                           onClick={() => handleCheckGFW(true)}
-                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900 border border-sky-300 dark:border-sky-800 text-sky-700 dark:text-sky-300 font-medium transition cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-accent/10 hover:bg-accent/15 dark:hover:bg-accent/15 border border-accent/25 text-accent font-medium transition cursor-pointer disabled:opacity-50"
                         >
                           <Zap size={12} className="shrink-0" />
                           <span>已配置直连，强制继续检测</span>
@@ -753,7 +753,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </div>
                   )}
                   {gfwFeedback && (
-                    <div className="text-xs px-2.5 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-medium">
+                    <div className="text-xs px-2.5 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] text-slate-700 dark:text-slate-300 font-medium">
                       {gfwFeedback}
                     </div>
                   )}
@@ -772,7 +772,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       </div>
                     </div>
                     {ipStackLoading && (
-                      <Loader2 size={13} className="animate-spin text-sky-500 shrink-0" />
+                      <Loader2 size={13} className="animate-spin text-accent shrink-0" />
                     )}
                   </div>
 
@@ -798,8 +798,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                                 !state.supported
                                   ? 'bg-slate-300 dark:bg-slate-600'
                                   : state.enabled
-                                    ? 'bg-emerald-500 dark:bg-emerald-400'
-                                    : 'bg-rose-500'
+                                    ? 'bg-ok'
+                                    : 'bg-bad'
                               }`}
                             />
                             <span className="font-mono text-xs font-medium text-slate-800 dark:text-slate-200">
@@ -810,14 +810,14 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                                 !state.supported
                                   ? 'text-slate-400'
                                   : state.enabled
-                                    ? 'text-emerald-600 dark:text-emerald-400 font-medium'
-                                    : 'text-rose-600 dark:text-rose-400 font-medium'
+                                    ? 'text-ok font-medium'
+                                    : 'text-bad font-medium'
                               }`}
                             >
                               {!state.supported ? '不支持' : state.enabled ? '正常出网' : '已禁用出网'}
                             </span>
                             {state.control_channel && (
-                              <span className="text-2xs px-1.5 py-0.5 rounded-xs bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 font-medium shrink-0">
+                              <span className="text-2xs px-1.5 py-0.5 rounded-xs bg-white/55 dark:bg-white/[0.08] text-warn border border-slate-200 dark:border-slate-700 font-medium shrink-0">
                                 管理通道
                               </span>
                             )}
@@ -828,8 +828,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                             disabled={ipStackBusy !== null || !state.supported}
                             className={`shrink-0 px-2.5 py-1 rounded-sm text-2xs font-medium border transition cursor-pointer disabled:opacity-50 min-w-[68px] text-center ${
                               state.enabled
-                                ? 'bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
-                                : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                                ? 'bg-white/70 dark:bg-white/10 hover:bg-bad/10 text-bad border-slate-200 dark:border-slate-700'
+                                : 'bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
                             }`}
                           >
                             {ipStackBusy === key ? '处理中...' : state.enabled ? '禁用出网' : '恢复出网'}
@@ -840,7 +840,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   )}
 
                   {ipStackFeedback && (
-                    <div className="text-2xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 leading-relaxed">
+                    <div className="text-2xs text-slate-600 dark:text-slate-300 bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 leading-relaxed">
                       {ipStackFeedback}
                     </div>
                   )}
@@ -861,11 +861,11 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <button
                       disabled={cleaningDisk || !isOnline}
                       onClick={handleCleanDisk}
-                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 disabled:opacity-50 flex items-center gap-1.5 shadow-xs"
+                      className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 disabled:opacity-50 flex items-center gap-1.5 shadow-xs"
                     >
                       {cleaningDisk ? (
                         <>
-                          <Loader2 size={13} className="animate-spin text-sky-500 dark:text-sky-400" />
+                          <Loader2 size={13} className="animate-spin text-accent" />
                           <span>清理中...</span>
                         </>
                       ) : (
@@ -874,10 +874,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </button>
                   </div>
                   {cleanFeedback && (
-                    <div className={`text-xs px-2.5 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 ${
+                    <div className={`text-xs px-2.5 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] ${
                       cleanFeedback.isError
-                        ? 'text-rose-600 dark:text-rose-400 font-medium'
-                        : 'text-emerald-700 dark:text-emerald-400 font-medium'
+                        ? 'text-bad font-medium'
+                        : 'text-ok font-medium'
                     }`}>
                       {cleanFeedback.text}
                     </div>
@@ -888,15 +888,15 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 <div className="py-3 flex flex-col space-y-2">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2.5 min-w-0 pr-2">
-                      <GitFork size={16} className="text-sky-500 dark:text-sky-400 shrink-0" />
+                      <GitFork size={16} className="text-accent shrink-0" />
                       <div className="min-w-0">
                         <div className="text-xs font-medium text-slate-800 dark:text-white flex flex-wrap items-center gap-1.5">
                           <span>三网回程线路测试</span>
                           {routeSummary && (
                             <span className={`max-w-full truncate text-2xs px-1.5 py-0.5 rounded-sm border font-medium ${
                               routeSummary.includes('9929') || routeSummary.includes('CN2') || routeSummary.includes('CMIN2')
-                                ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
-                                : 'bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-300 border-slate-200 dark:border-slate-700'
+                                ? 'bg-white/55 dark:bg-white/[0.08] text-ok border-slate-200 dark:border-slate-700'
+                                : 'bg-white/55 dark:bg-white/[0.08] text-accent border-slate-200 dark:border-slate-700'
                             }`}>
                               {routeSummary}
                             </span>
@@ -909,7 +909,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </div>
                     <button
                       onClick={() => onTestRoute?.(item)}
-                      className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-xs flex items-center gap-1.5"
+                      className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-xs flex items-center gap-1.5"
                     >
                       <span>{routeSummary ? '查看线路' : '测试线路'}</span>
                     </button>
@@ -923,10 +923,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2 flex items-center justify-between">
                 <span>代理节点服务</span>
                 {node && (
-                  <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                  <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-2xs font-medium bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
-                        node.is_running ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-slate-400 dark:bg-slate-500'
+                        node.is_running ? 'bg-ok' : 'bg-slate-400 dark:bg-slate-500'
                       }`}
                     />
                     <span>{node.is_running ? '服务运行中' : '服务已停止'}</span>
@@ -958,7 +958,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   {node.server_name && (
                     <div className="text-xs">
                       <div className="text-2xs text-slate-500 dark:text-slate-400">伪装域名 (Reality SNI)</div>
-                      <div className="font-mono text-sky-600 dark:text-sky-400 truncate mt-0.5">
+                      <div className="font-mono text-accent truncate mt-0.5">
                         {node.server_name}
                       </div>
                     </div>
@@ -969,10 +969,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => onToggleXray(item, node.is_running ? 'stop' : 'start')}
-                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-xs ${
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-xs ${
                         node.is_running
-                          ? 'text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-400'
-                          : 'text-slate-700 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-400'
+                          ? 'text-slate-700 dark:text-slate-200 hover:text-bad'
+                          : 'text-slate-700 dark:text-slate-200 hover:text-ok'
                       }`}
                     >
                       {node.is_running ? (
@@ -991,7 +991,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => onToggleXray(item, 'restart')}
-                      className="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-400 border border-slate-200 dark:border-slate-700 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                      className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-warn border border-slate-200 dark:border-slate-700 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
                       title="重载或重启代理核心服务"
                     >
                       <RotateCw size={12} />
@@ -1001,7 +1001,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => onManageXrayConfig(item)}
-                      className="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                      className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
                     >
                       <FileCode size={12} />
                       <span>查看配置</span>
@@ -1010,10 +1010,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => onDeploy(item)}
-                      className="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-sky-700 dark:text-sky-300 hover:text-sky-800 dark:hover:text-sky-200 border border-slate-200 dark:border-slate-700 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                      className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-accent hover:text-accent border border-slate-200 dark:border-slate-700 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
                       title="重新填写参数，并可切换 Xray 或 sing-box TCP+UDP 部署方案"
                     >
-                      <Settings size={12} className="text-sky-500 dark:text-sky-400" />
+                      <Settings size={12} className="text-accent" />
                       <span>重新安装</span>
                     </button>
 
@@ -1021,10 +1021,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenLogs(item, 'xray')}
-                        className="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                        className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
                         title="查看代理核心运行日志"
                       >
-                        <FileText size={12} className="text-sky-500 dark:text-sky-400" />
+                        <FileText size={12} className="text-accent" />
                         <span>运行日志</span>
                       </button>
                     )}
@@ -1032,7 +1032,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => onUninstallXray(item)}
-                      className="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 border border-slate-300 dark:border-slate-700 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                      className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-bad hover:text-bad border border-slate-300 dark:border-slate-700 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
                     >
                       <Trash2 size={12} />
                       <span>卸载扩展</span>
@@ -1047,7 +1047,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => onDeploy(item)}
-                      className="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium transition cursor-pointer shadow-xs"
+                      className="px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent/85 text-white text-xs font-medium transition cursor-pointer shadow-xs"
                     >
                       部署代理核心
                     </button>
@@ -1063,15 +1063,15 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 <span
                   className={`text-2xs font-mono px-1.5 py-0.5 rounded-sm shrink-0 ${
                     canUpgrade
-                      ? 'bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 border border-slate-300 dark:border-slate-700 font-semibold'
-                      : 'bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-400 border border-slate-200 dark:border-transparent'
+                      ? 'bg-white/55 dark:bg-white/[0.08] text-warn border border-slate-300 dark:border-slate-700 font-semibold'
+                      : 'bg-white/55 dark:bg-white/[0.08] text-accent border border-slate-200 dark:border-transparent'
                   }`}
                   title={`当前探针 Agent 运行版本: v${stats?.agent_version || '未知'}${canUpgrade ? ` (可升级至 v${APP_VERSION})` : ''}`}
                 >
                   v{stats?.agent_version || '--'}
                 </span>
                 {canUpgrade && (
-                  <span className="text-2xs font-semibold text-amber-600 dark:text-amber-400 shrink-0">
+                  <span className="text-2xs font-semibold text-warn shrink-0">
                     可升级
                   </span>
                 )}
@@ -1086,7 +1086,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               <div className="space-y-2">
                 <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
                   <div className="flex items-center space-x-1.5">
-                    <Boxes size={14} className="text-sky-500" />
+                    <Boxes size={14} className="text-accent" />
                     <span>插件功能与扩展</span>
                   </div>
                   <span className="text-2xs text-slate-400 dark:text-slate-500 font-mono">
@@ -1110,27 +1110,27 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
           <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/90 p-4 space-y-3 shrink-0 shadow-xs">
             {/* Inline Power Confirmation Dialog */}
             {powerConfirmAction && (
-              <div className="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs space-y-2 shadow-sm">
+              <div className="p-3 rounded-lg bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800 text-xs space-y-2 shadow-sm">
                 <div className="flex items-start space-x-2">
                   <AlertTriangle
                     size={14}
                     className={
                       powerConfirmAction === 'reboot'
-                        ? 'text-amber-600 dark:text-amber-400 mt-0.5 shrink-0'
-                        : 'text-rose-600 dark:text-rose-400 mt-0.5 shrink-0'
+                        ? 'text-warn mt-0.5 shrink-0'
+                        : 'text-bad mt-0.5 shrink-0'
                     }
                   />
                   <div className="flex-1 text-slate-700 dark:text-slate-300 leading-snug">
                     {powerConfirmAction === 'reboot' ? (
                       <>
-                        确定要<span className="font-semibold text-amber-700 dark:text-amber-400">重启</span>主机「{s.name}」吗？
+                        确定要<span className="font-semibold text-warn">重启</span>主机「{s.name}」吗？
                         <span className="block text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
                           重启过程中网络通信、SSH 以及代理节点服务将短暂中断。
                         </span>
                       </>
                     ) : (
                       <>
-                        确定要<span className="font-semibold text-rose-700 dark:text-rose-400">关闭</span>主机「{s.name}」吗？
+                        确定要<span className="font-semibold text-bad">关闭</span>主机「{s.name}」吗？
                         <span className="block text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
                           关机后主机停止运行，需到服务商控制台手动开机。
                         </span>
@@ -1142,7 +1142,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => setPowerConfirmAction(null)}
-                    className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium transition cursor-pointer"
+                    className="px-2.5 py-1 rounded-md bg-white/55 dark:bg-white/[0.08] hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium transition cursor-pointer"
                   >
                     取消
                   </button>
@@ -1152,8 +1152,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     onClick={() => handleExecutePower(powerConfirmAction)}
                     className={`px-3 py-1 rounded-md text-xs font-medium text-white transition cursor-pointer flex items-center space-x-1 shadow-xs ${
                       powerConfirmAction === 'reboot'
-                        ? 'bg-amber-600 hover:bg-amber-500'
-                        : 'bg-rose-600 hover:bg-rose-500'
+                        ? 'bg-warn hover:bg-warn'
+                        : 'bg-bad hover:bg-bad'
                     }`}
                   >
                     {powerLoading ? (
@@ -1172,10 +1172,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
             {/* Power Command Feedback Notification */}
             {powerFeedback && (
               <div
-                className={`text-xs px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 ${
+                className={`text-xs px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-white/10 ${
                   powerFeedback.isError
-                    ? 'text-rose-600 dark:text-rose-400 font-medium'
-                    : 'text-emerald-700 dark:text-emerald-400 font-medium'
+                    ? 'text-bad font-medium'
+                    : 'text-ok font-medium'
                 }`}
               >
                 {powerFeedback.text}
@@ -1184,7 +1184,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
             {/* Re-onboard / Reinstall Command Panel (Bound to current server.id) */}
             {showReinstallCmd && (
-              <div className="p-3 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+              <div className="p-3 rounded-md bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center space-x-2 min-w-0">
                     <span className="font-semibold text-slate-900 dark:text-white shrink-0">重新接入当前节点</span>
@@ -1201,11 +1201,11 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 </div>
                 {reinstallLoading ? (
                   <div className="py-2 text-2xs text-slate-500 flex items-center space-x-1.5">
-                    <Loader2 size={12} className="animate-spin text-sky-500" />
+                    <Loader2 size={12} className="animate-spin text-accent" />
                     <span>正在生成节点绑定命令...</span>
                   </div>
                 ) : reinstallError ? (
-                  <div className="text-2xs text-rose-600 dark:text-rose-400">{reinstallError}</div>
+                  <div className="text-2xs text-bad">{reinstallError}</div>
                 ) : reinstallInfo ? (() => {
                   const cmds = buildAgentInstallCommands({
                     serverUrl: reinstallInfo.server_url || window.location.origin,
@@ -1223,7 +1223,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center space-x-2">
-                          <div className="flex items-center bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-sm p-0.5 text-2xs">
+                          <div className="flex items-center bg-white/55 dark:bg-white/[0.06] border border-slate-200 dark:border-slate-800 rounded-sm p-0.5 text-2xs">
                             {(['curl', 'wget', 'docker'] as const).map((tool) => (
                               <button
                                 key={tool}
@@ -1231,7 +1231,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                                 onClick={() => setReinstallTool(tool)}
                                 className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer ${
                                   reinstallTool === tool
-                                    ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-400 font-semibold'
+                                    ? 'bg-white/70 dark:bg-white/10 text-accent font-semibold'
                                     : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                                 }`}
                               >
@@ -1247,7 +1247,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                               type="checkbox"
                               checked={reinstallSudo}
                               onChange={(e) => setReinstallSudo(e.target.checked)}
-                              className="rounded border-slate-300 dark:border-slate-700 text-sky-600 focus:ring-sky-500 cursor-pointer h-3.5 w-3.5"
+                              className="rounded border-slate-300 dark:border-slate-700 text-accent focus:ring-accent cursor-pointer h-3.5 w-3.5"
                             />
                             <span>使用 sudo</span>
                           </label>
@@ -1259,12 +1259,12 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                             setReinstallCopied(true);
                             setTimeout(() => setReinstallCopied(false), 2000);
                           }}
-                          className="text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 flex items-center space-x-1 text-2xs font-medium cursor-pointer"
+                          className="text-accent hover:text-accent flex items-center space-x-1 text-2xs font-medium cursor-pointer"
                         >
                           {reinstallCopied ? (
                             <>
-                              <Check size={12} className="text-emerald-500 dark:text-emerald-400" />
-                              <span className="text-emerald-600 dark:text-emerald-400">已复制</span>
+                              <Check size={12} className="text-ok" />
+                              <span className="text-ok">已复制</span>
                             </>
                           ) : (
                             <>
@@ -1274,7 +1274,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                           )}
                         </button>
                       </div>
-                      <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-sm p-2 font-mono text-2xs text-slate-700 dark:text-slate-300 break-all select-all leading-relaxed">
+                      <div className="bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-sm p-2 font-mono text-2xs text-slate-700 dark:text-slate-300 break-all select-all leading-relaxed">
                         {cmdText}
                       </div>
                     </div>
@@ -1291,22 +1291,22 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   onClick={handleToggleReinstallCmd}
                   className={`px-2.5 py-1.5 rounded-md text-xs font-medium border transition flex items-center space-x-1 cursor-pointer shadow-xs ${
                     showReinstallCmd
-                      ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
-                      : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border-slate-200 dark:border-slate-700/80'
+                      ? 'bg-accent/10 text-accent border-accent/25'
+                      : 'bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border-slate-200 dark:border-slate-700/80'
                   }`}
                   title="查看并复制绑定当前节点编码的重新接入命令"
                 >
-                  <Terminal size={12} className="text-sky-500 dark:text-sky-400" />
+                  <Terminal size={12} className="text-accent" />
                   <span>接入命令</span>
                 </button>
                 {onOpenLogs && (
                   <button
                     type="button"
                     onClick={() => onOpenLogs(item, 'agent')}
-                    className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1 cursor-pointer shadow-xs"
+                    className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1 cursor-pointer shadow-xs"
                     title="查看 Agent 探针运行日志"
                   >
-                    <FileText size={12} className="text-sky-500 dark:text-sky-400" />
+                    <FileText size={12} className="text-accent" />
                     <span>探针日志</span>
                   </button>
                 )}
@@ -1314,10 +1314,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenTerminalShare(item)}
-                    className="px-2.5 py-1.5 rounded-md bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-xs font-medium text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60 transition flex items-center space-x-1 cursor-pointer shadow-xs"
+                    className="px-2.5 py-1.5 rounded-md bg-accent/10 hover:bg-accent/15 dark:hover:bg-accent/15 text-xs font-medium text-accent border border-accent/25 transition flex items-center space-x-1 cursor-pointer shadow-xs"
                     title="生成临时终端分享链接 (可用于 AI 排查问题)"
                   >
-                    <Share2 size={12} className="text-sky-500 dark:text-sky-400" />
+                    <Share2 size={12} className="text-accent" />
                     <span>分享终端 (AI)</span>
                   </button>
                 )}
@@ -1325,10 +1325,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => onUpgradeAgent(item)}
-                    className="px-2.5 py-1.5 rounded-md bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-xs font-medium text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 transition flex items-center space-x-1 cursor-pointer shrink-0 shadow-xs"
+                    className="px-2.5 py-1.5 rounded-md bg-warn/10 hover:bg-warn/15 text-xs font-medium text-warn border border-warn/25 transition flex items-center space-x-1 cursor-pointer shrink-0 shadow-xs"
                     title={`更新探针至最新 v${APP_VERSION}`}
                   >
-                    <ArrowUpCircle size={12} className="text-amber-500 dark:text-amber-400" />
+                    <ArrowUpCircle size={12} className="text-warn" />
                     <span>更新探针</span>
                   </button>
                 )}
@@ -1336,7 +1336,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   type="button"
                   disabled={powerLoading !== null || !isOnline}
                   onClick={() => setPowerConfirmAction('reboot')}
-                  className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
+                  className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-warn border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
                   title={!isOnline ? '主机已离线，无法下发电源指令' : '向系统下发重启指令 (reboot)'}
                 >
                   <RotateCw size={12} className={powerLoading === 'reboot' ? 'animate-spin' : ''} />
@@ -1346,7 +1346,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   type="button"
                   disabled={powerLoading !== null || !isOnline}
                   onClick={() => setPowerConfirmAction('shutdown')}
-                  className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
+                  className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-bad border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
                   title={!isOnline ? '主机已离线，无法下发电源指令' : '向系统下发关机指令 (poweroff)'}
                 >
                   <Power size={12} className={powerLoading === 'shutdown' ? 'animate-spin' : ''} />
@@ -1361,7 +1361,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => onEdit(item)}
-                  className="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                  className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
                 >
                   <Edit2 size={12} />
                   <span>编辑主机</span>
@@ -1370,7 +1370,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   type="button"
                   onClick={() => onDelete(item)}
                   disabled={isDeleting}
-                  className="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 border border-slate-200 dark:border-slate-700/80 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-bad hover:text-bad border border-slate-200 dark:border-slate-700/80 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isDeleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
                   <span>{isDeleting ? '删除中...' : '删除主机'}</span>
@@ -1379,7 +1379,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700/80 text-xs font-medium transition cursor-pointer shadow-xs"
+                className="px-3.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700/80 text-xs font-medium transition cursor-pointer shadow-xs"
               >
                 关闭
               </button>

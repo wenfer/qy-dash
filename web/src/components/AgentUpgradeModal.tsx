@@ -36,18 +36,18 @@ export const AgentUpgradeModal: React.FC<AgentUpgradeModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4"
       {...backdropProps}
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full p-6 shadow-xl dark:shadow-2xl relative animate-in fade-in zoom-in-95 duration-150">
+      <div className="glass-modal rounded-lg max-w-lg w-full p-6 relative animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center space-x-2 mb-4">
-          <ArrowUpCircle size={18} className="text-sky-600 dark:text-sky-400 shrink-0" />
+          <ArrowUpCircle size={18} className="text-accent shrink-0" />
           <h3 className="text-base font-semibold text-slate-900 dark:text-white">
             探针 Agent 升级与维护 - [{upgradeInfo.serverName}]
           </h3>
         </div>
 
-        <div className="p-3 rounded-lg mb-4 text-xs leading-relaxed border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-medium">
+        <div className="p-3 rounded-lg mb-4 text-xs leading-relaxed border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] text-slate-700 dark:text-slate-300 font-medium">
           {upgradeInfo.message}
         </div>
 
@@ -56,7 +56,7 @@ export const AgentUpgradeModal: React.FC<AgentUpgradeModalProps> = ({
             <label className="text-xs text-slate-700 dark:text-slate-400 font-semibold block">
               一键安装与升级命令:
             </label>
-            <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 font-mono text-xs text-slate-900 dark:text-slate-200 break-all select-all relative group shadow-inner">
+            <div className="bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg p-3 font-mono text-xs text-slate-900 dark:text-slate-200 break-all select-all relative group shadow-inner">
               {upgradeInfo.command}
             </div>
           </div>
@@ -66,7 +66,7 @@ export const AgentUpgradeModal: React.FC<AgentUpgradeModalProps> = ({
           {upgradeInfo.command && (
             <button
               onClick={handleCopy}
-              className="px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-xs font-semibold text-white transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+              className="px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent/85 text-xs font-semibold text-white transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
             >
               {copied ? (
                 <>
@@ -83,7 +83,7 @@ export const AgentUpgradeModal: React.FC<AgentUpgradeModalProps> = ({
           )}
           <button
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
+            className="px-3.5 py-1.5 rounded-lg bg-white/55 dark:bg-white/[0.08] hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
           >
             关闭
           </button>

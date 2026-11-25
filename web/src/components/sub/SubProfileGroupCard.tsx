@@ -105,13 +105,13 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
         setIsDraggable(false);
         onDrop?.(i, e);
       }}
-      className={`border rounded-lg bg-white dark:bg-slate-900 transition-colors duration-150 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 ${
+      className={`border rounded-lg bg-white/70 dark:bg-white/10 transition-colors duration-150 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 ${
         isDragging
-          ? 'opacity-40 scale-[0.99] border-dashed border-sky-400 dark:border-sky-500 bg-sky-50/20'
+          ? 'opacity-40 scale-[0.99] border-dashed border-accent/25 bg-accent/10/20'
           : isDragOver
-          ? 'border-t-2 border-t-sky-500 ring-2 ring-sky-400/40 dark:ring-sky-500/30 bg-slate-50 dark:bg-slate-900/90'
+          ? 'border-t-2 border-t-sky-500 ring-2 ring-accent bg-white/50 dark:bg-white/[0.05]'
           : nameError
-          ? 'border-rose-400 dark:border-rose-700'
+          ? 'border-bad'
           : 'border-slate-200/90 dark:border-slate-800/80'
       }`}
     >
@@ -145,13 +145,13 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
             className="font-semibold text-xs text-slate-900 dark:text-white shrink-0 max-w-[180px] sm:max-w-[240px] truncate"
             title={g.name || undefined}
           >
-            {g.name || <span className="text-rose-500 italic font-normal">未命名的策略组 (必填)</span>}
+            {g.name || <span className="text-bad italic font-normal">未命名的策略组 (必填)</span>}
           </span>
 
           {/* 类型徽标 */}
           <span
             className={`text-2xs px-1.5 py-0.5 rounded-sm border shrink-0 whitespace-nowrap font-mono ${
-              GROUP_TYPE_COLORS[g.type] || 'bg-slate-100 dark:bg-slate-800'
+              GROUP_TYPE_COLORS[g.type] || 'bg-white/55 dark:bg-white/[0.08]'
             }`}
           >
             {g.type}
@@ -160,10 +160,10 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           {/* 前置代理 (dialer-proxy) 徽标 */}
           {g.dialer_proxy && (
             <span
-              className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 font-medium shrink-0 max-w-[150px] sm:max-w-[180px] truncate"
+              className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-accent/10 text-accent border border-accent/25 font-medium shrink-0 max-w-[150px] sm:max-w-[180px] truncate"
               title={`前置代理 (dialer-proxy): ${g.dialer_proxy}`}
             >
-              <LinkIcon size={10} className="text-sky-600 dark:text-sky-400 shrink-0" />
+              <LinkIcon size={10} className="text-accent shrink-0" />
               <span className="truncate">前置: {g.dialer_proxy}</span>
             </span>
           )}
@@ -171,7 +171,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           {/* 自建节点命中徽标 */}
           {hasSelfNodes && (
             <span
-              className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
+              className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
               title={`已包含 ${matchedSelfNodes.length} 个自建节点`}
             >
               <ServerIcon size={10} className="text-slate-500 shrink-0" />
@@ -182,17 +182,17 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           {/* 过滤送中徽标 */}
           {g.exclude_songzhong && (
             <span
-              className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
+              className="inline-flex items-center space-x-1 text-2xs px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] text-warn border border-slate-200 dark:border-slate-700 font-medium shrink-0 whitespace-nowrap"
               title="已过滤送中节点"
             >
-              <ShieldAlert size={10} className="text-amber-600 dark:text-amber-400 shrink-0" />
+              <ShieldAlert size={10} className="text-warn shrink-0" />
               <span className="whitespace-nowrap">过滤送中</span>
             </span>
           )}
 
           {/* 范围说明 */}
           <span
-            className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800 shrink-0 max-w-[160px] sm:max-w-[220px] truncate"
+            className="text-2xs px-1.5 py-0.5 rounded-sm bg-white/50 dark:bg-white/[0.05] text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800 shrink-0 max-w-[160px] sm:max-w-[220px] truncate"
             title={
               isAllScope
                 ? '全部节点 (自建 + 外部订阅)'
@@ -219,7 +219,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
           {/* 排除正则徽标 */}
           {g.exclude && (
             <span
-              className="text-2xs px-1.5 py-0.5 rounded-sm bg-rose-50/70 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200/80 dark:border-rose-900/60 shrink-0 max-w-[140px] sm:max-w-[180px] truncate"
+              className="text-2xs px-1.5 py-0.5 rounded-sm bg-bad/10 text-bad border border-bad/25 shrink-0 max-w-[140px] sm:max-w-[180px] truncate"
               title={`排除正则: ${g.exclude}`}
             >
               排除: {g.exclude}
@@ -242,7 +242,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
         {/* 右侧操作按钮组 */}
         <div className="flex items-center space-x-1.5 shrink-0 self-end sm:self-center">
           {nameError && (
-            <span className="text-2xs text-rose-500 font-medium flex items-center space-x-0.5 mr-1">
+            <span className="text-2xs text-bad font-medium flex items-center space-x-0.5 mr-1">
               <AlertCircle size={11} />
               <span>{nameError}</span>
             </span>
@@ -252,7 +252,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
             type="button"
             onClick={() => onEdit(i)}
             title="编辑策略组"
-            className="px-2.5 py-1 rounded-md text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900 border border-sky-200/80 dark:border-sky-800 transition flex items-center space-x-1 cursor-pointer shadow-2xs"
+            className="px-2.5 py-1 rounded-md text-xs font-semibold text-accent bg-accent/10 hover:bg-accent/15 dark:hover:bg-accent/15 border border-accent/25 transition flex items-center space-x-1 cursor-pointer shadow-2xs"
           >
             <Edit3 size={11} />
             <span>编辑</span>
@@ -280,7 +280,7 @@ export const SubProfileGroupCard: React.FC<SubProfileGroupCardProps> = ({
             type="button"
             onClick={() => onRemoveGroup(i)}
             title="删除该策略组"
-            className="p-1 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="p-1 rounded-md text-slate-400 hover:text-bad hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <Trash2 size={12} />
           </button>

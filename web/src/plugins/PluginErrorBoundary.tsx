@@ -44,7 +44,7 @@ export class PluginErrorBoundary extends Component<PluginErrorBoundaryProps, Sta
       }
       return (
         <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs shadow-xs">
-          <div className="flex items-center space-x-2 text-amber-600 dark:text-amber-400 font-semibold">
+          <div className="flex items-center space-x-2 text-warn font-semibold">
             <AlertTriangle size={16} />
             <span>插件组件渲染异常: {this.props.pluginId}</span>
           </div>

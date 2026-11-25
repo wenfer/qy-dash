@@ -104,15 +104,15 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
       {...backdropProps}
     >
-      <div className="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-lg shadow-xl dark:shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[92vh] overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
+      <div className="relative w-full max-w-4xl bg-white/70 dark:bg-white/10 rounded-lg border border-slate-200 dark:border-slate-800 flex flex-col max-h-[92vh] overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
         
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900 sticky top-0 z-10">
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-white/70 dark:bg-white/10 sticky top-0 z-10">
           <div className="flex items-center space-x-3 min-w-0 pr-3">
-            <div className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+            <div className="p-2 rounded-lg bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
               <GitFork size={18} />
             </div>
             <div className="min-w-0">
@@ -158,10 +158,10 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
           
           {/* Error Banner */}
           {error && (
-            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2.5">
-              <AlertCircle size={16} className="shrink-0 mt-0.5 text-rose-500" />
+            <div className="p-3.5 rounded-lg bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2.5">
+              <AlertCircle size={16} className="shrink-0 mt-0.5 text-bad" />
               <div className="flex-1 min-w-0">
-                <div className="font-semibold text-rose-600 dark:text-rose-400">探测执行失败</div>
+                <div className="font-semibold text-bad">探测执行失败</div>
                 <div className="mt-0.5 text-slate-600 dark:text-slate-400">{error}</div>
               </div>
             </div>
@@ -169,8 +169,8 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
 
           {/* Loading Skeleton / Progress */}
           {loading && !result && (
-            <div className="py-12 px-4 flex flex-col items-center justify-center text-center space-y-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
-              <div className="p-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+            <div className="py-12 px-4 flex flex-col items-center justify-center text-center space-y-3 bg-white/70 dark:bg-white/10 rounded-lg border border-slate-200 dark:border-slate-800">
+              <div className="p-2.5 rounded-lg bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-400">
                 <Loader2 size={24} className="animate-spin" />
               </div>
               <div className="text-sm font-medium text-slate-800 dark:text-slate-200">
@@ -186,7 +186,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
           {result && (
             <>
               {/* Overall Summary Banner */}
-              <div className="p-3.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="p-3.5 rounded-lg bg-white/70 dark:bg-white/10 border border-slate-200/90 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div className="flex items-center space-x-2.5 min-w-0">
                   <Activity size={18} className="text-slate-500 dark:text-slate-400 shrink-0" />
                   <div>
@@ -196,7 +196,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                     <div className="text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100 mt-0.5 flex items-center gap-2">
                       <span>{result.overall_summary || '普通公网 / 国际绕路'}</span>
                       {result.overall_summary && (result.overall_summary.includes('9929') || result.overall_summary.includes('CN2') || result.overall_summary.includes('CMIN2')) && (
-                        <span className="text-2xs px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 font-medium">
+                        <span className="text-2xs px-1.5 py-0.5 rounded-md bg-white/55 dark:bg-white/[0.08] text-ok border border-slate-200 dark:border-slate-700 font-medium">
                           优质网络
                         </span>
                       )}
@@ -226,14 +226,14 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                   return (
                     <div
                       key={c.carrier}
-                      className="p-3.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 flex flex-col justify-between space-y-3"
+                      className="p-3.5 rounded-lg bg-white/70 dark:bg-white/10 border border-slate-200/90 dark:border-slate-800 flex flex-col justify-between space-y-3"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-2">
                           <span
                             className={`w-2 h-2 rounded-full ${
                               c.is_premium
-                                ? 'bg-emerald-600 dark:bg-emerald-400'
+                                ? 'bg-ok'
                                 : 'bg-slate-400 dark:bg-slate-500'
                             }`}
                           />
@@ -253,10 +253,10 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                           <span
                             className={`text-xs px-2.5 py-1 rounded-md font-semibold border ${
                               c.is_premium
-                                ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
+                                ? 'bg-white/55 dark:bg-white/[0.08] text-ok border-slate-200 dark:border-slate-700'
                                 : c.line_code.includes('4837') || c.line_code.includes('163') || c.line_code.includes('cmi')
-                                ? 'bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-300 border-slate-200 dark:border-slate-700'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                                ? 'bg-white/55 dark:bg-white/[0.08] text-accent border-slate-200 dark:border-slate-700'
+                                : 'bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                             }`}
                           >
                             {c.line_name}
@@ -281,7 +281,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
               </div>
 
               {/* Target Breakdown Section */}
-              <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200/90 dark:border-slate-800 overflow-hidden">
+              <div className="bg-white/70 dark:bg-white/10 rounded-lg border border-slate-200/90 dark:border-slate-800 overflow-hidden">
                 {/* Tabs Filter */}
                 <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap bg-slate-50/50 dark:bg-slate-900">
                   <div className="flex items-center space-x-1.5">
@@ -343,11 +343,11 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                     let latDot = 'bg-slate-400';
                     if (target.latency_ms > 0) {
                       if (target.latency_ms < 60) {
-                        latColor = 'text-emerald-700 dark:text-emerald-400';
-                        latDot = 'bg-emerald-500';
+                        latColor = 'text-ok';
+                        latDot = 'bg-ok';
                       } else if (target.latency_ms < 140) {
-                        latColor = 'text-amber-700 dark:text-amber-400';
-                        latDot = 'bg-amber-500';
+                        latColor = 'text-warn';
+                        latDot = 'bg-warn';
                       } else {
                         latColor = 'text-slate-700 dark:text-slate-400';
                         latDot = 'bg-slate-400';
@@ -361,7 +361,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                           className="px-4 py-3 flex items-center justify-between gap-3 cursor-pointer select-none"
                         >
                           <div className="flex items-center space-x-3 min-w-0">
-                            <span className="text-2xs px-1.5 py-0.5 rounded-sm font-medium shrink-0 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            <span className="text-2xs px-1.5 py-0.5 rounded-sm font-medium shrink-0 bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                               {target.carrier_name}
                             </span>
                             <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
@@ -377,10 +377,10 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                             <span
                               className={`text-xs px-2 py-0.5 rounded-sm font-medium border ${
                                 target.is_premium
-                                  ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
+                                  ? 'bg-white/55 dark:bg-white/[0.08] text-ok border-slate-200 dark:border-slate-700'
                                   : target.line_code.includes('4837') || target.line_code.includes('163') || target.line_code.includes('cmi')
-                                  ? 'bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-300 border-slate-200 dark:border-slate-700'
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                                  ? 'bg-white/55 dark:bg-white/[0.08] text-accent border-slate-200 dark:border-slate-700'
+                                  : 'bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
                               }`}
                             >
                               {target.line_name}
@@ -419,7 +419,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                                       key={h.hop}
                                       className={`flex items-center justify-between py-1 px-2.5 rounded-sm border ${
                                         isIdentified
-                                          ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+                                          ? 'bg-white/70 dark:bg-white/10 border-slate-200 dark:border-slate-800'
                                           : 'bg-transparent border-transparent'
                                       }`}
                                     >
@@ -431,7 +431,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
                                           {h.ip === '*' ? '* * *' : h.ip}
                                         </span>
                                         {h.asn && (
-                                          <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shrink-0">
+                                          <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shrink-0">
                                             {h.asn}
                                           </span>
                                         )}
@@ -467,7 +467,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900">
+        <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-white/70 dark:bg-white/10">
           <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
             <Radio size={13} className="text-slate-400" />
             <span>支持识别 CN2 GIA / 9929 / 4837 / CMI 等回程路由</span>

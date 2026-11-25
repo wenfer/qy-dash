@@ -291,9 +291,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         const offset = elRect.top - containerRect.top + scrollContainer.scrollTop - 12;
         scrollContainer.scrollTo({ top: offset, behavior: 'smooth' });
 
-        el.classList.add('ring-2', 'ring-sky-500', 'ring-offset-1');
+        el.classList.add('ring-2', 'ring-accent', 'ring-offset-1');
         setTimeout(() => {
-          el.classList.remove('ring-2', 'ring-sky-500', 'ring-offset-1');
+          el.classList.remove('ring-2', 'ring-accent', 'ring-offset-1');
         }, 1500);
       }
     }, 60);
@@ -789,11 +789,11 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   const backdropProps = useModalBackdrop(onClose || (() => {}));
 
   const formCard = (
-    <div className={isEmbedded ? "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg w-full h-[780px] max-h-[85vh] flex flex-col overflow-hidden shadow-xs relative" : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-4xl w-full h-[90vh] max-h-[90vh] flex flex-col overflow-hidden shadow-xl dark:shadow-2xl relative"}>
+    <div className={isEmbedded ? "glass-modal rounded-lg w-full h-[780px] max-h-[85vh] flex flex-col overflow-hidden shadow-xs relative" : "glass-modal rounded-lg max-w-4xl w-full h-[90vh] max-h-[90vh] flex flex-col overflow-hidden relative"}>
       {/* 顶部标题与快捷预设栏 */}
       <div className={`border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2 shrink-0 ${isEmbedded ? 'px-4 py-2' : 'px-5 py-3'}`}>
         <div className="flex items-center space-x-2 min-w-0">
-          <Layers size={16} className="text-sky-500 dark:text-sky-400 shrink-0" />
+          <Layers size={16} className="text-accent shrink-0" />
           {!isEmbedded ? (
             <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
               <input
@@ -802,13 +802,13 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="方案名称（例如：基础分流方案）*"
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-sky-500 w-56 sm:w-64"
+                className="glass-modal rounded-md px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-accent w-56 sm:w-64"
               />
               <input
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="方案备注（可选）"
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-sky-500 flex-1 min-w-[140px]"
+                className="glass-modal rounded-md px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-accent flex-1 min-w-[140px]"
               />
             </div>
           ) : (
@@ -831,16 +831,16 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           <button
             type="button"
             onClick={loadStandardPreset}
-            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1"
+            className="px-2 py-0.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1"
             title="载入标准分流方案（常用服务与地区测速组）"
           >
-            <Layers size={11} className="text-sky-500" />
+            <Layers size={11} className="text-accent" />
             <span>双分流预设</span>
           </button>
           <button
             type="button"
             onClick={loadFallbackPreset}
-            className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1"
+            className="px-2 py-0.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center space-x-1"
             title="生成自建优先、机场备用的故障转移方案"
           >
             <ShieldCheck size={11} className="text-slate-500" />
@@ -865,7 +865,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               onClick={() => setActiveTab('groups')}
               className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'groups'
-                  ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
+                  ? 'border-accent/25 text-accent font-semibold'
                   : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
@@ -876,7 +876,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               onClick={() => setActiveTab('rules')}
               className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'rules'
-                  ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
+                  ? 'border-accent/25 text-accent font-semibold'
                   : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
@@ -887,7 +887,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               onClick={() => setActiveTab('providers')}
               className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'providers'
-                  ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
+                  ? 'border-accent/25 text-accent font-semibold'
                   : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
@@ -900,7 +900,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             <div className="flex items-center space-x-2 py-1.5">
               <button
                 onClick={() => addGroup()}
-                className="text-xs px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white transition flex items-center space-x-1 cursor-pointer font-medium"
+                className="text-xs px-2.5 py-1 rounded-md bg-accent hover:bg-accent/85 text-white transition flex items-center space-x-1 cursor-pointer font-medium"
               >
                 <Plus size={12} />
                 <span>添加策略组</span>
@@ -911,7 +911,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           {activeTab === 'providers' && (
             <button
               onClick={() => setProviders((prev) => [emptyProvider(), ...prev])}
-              className="text-xs px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white transition flex items-center space-x-1 cursor-pointer my-1.5 font-medium"
+              className="text-xs px-2.5 py-1 rounded-md bg-accent hover:bg-accent/85 text-white transition flex items-center space-x-1 cursor-pointer my-1.5 font-medium"
             >
               <Plus size={12} />
               <span>添加规则集</span>
@@ -957,8 +957,8 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
           {/* 校验告警展示 */}
           {savedWithWarnings && (
-            <div className="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-3 py-2 font-medium flex items-center space-x-1.5">
-              <AlertTriangle size={14} className="text-amber-500 shrink-0" />
+            <div className="text-xs text-slate-700 dark:text-slate-300 bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-md px-3 py-2 font-medium flex items-center space-x-1.5">
+              <AlertTriangle size={14} className="text-warn shrink-0" />
               <span>方案已保存，但检测到以下提示（请确认是否符合预期）：</span>
             </div>
           )}
@@ -968,13 +968,13 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               <div className="text-xs font-semibold text-slate-700 dark:text-slate-400">
                 校验提示（{warnings.length}）
               </div>
-              <div className="max-h-28 overflow-y-auto space-y-1 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-2">
+              <div className="max-h-28 overflow-y-auto space-y-1 rounded-md border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] px-3 py-2">
                 {warnings.map((w, idx) => (
                   <div
                     key={idx}
                     className="text-xs text-slate-700 dark:text-slate-300 break-all font-medium flex items-start space-x-1"
                   >
-                    <span className="text-amber-500 font-bold shrink-0">•</span>
+                    <span className="text-warn font-bold shrink-0">•</span>
                     <span>{w}</span>
                   </div>
                 ))}
@@ -986,13 +986,13 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         {/* 悬浮报错气泡提示 (Floating Toast Bubble - 2秒自动消失，无定位超链接) */}
         {error && (
           <div
-            className="absolute bottom-16 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-lg z-40 bg-slate-900 dark:bg-slate-800 text-white border border-rose-500/80 rounded-lg p-3 shadow-lg flex items-start justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 duration-150 pointer-events-auto"
+            className="absolute bottom-16 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-lg z-40 bg-slate-900 dark:bg-slate-800 text-white border border-bad rounded-lg p-3 shadow-lg flex items-start justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 duration-150 pointer-events-auto"
             role="alert"
           >
             <div className="flex items-start space-x-2.5 min-w-0 flex-1">
-              <AlertCircle size={16} className="text-rose-400 shrink-0 mt-0.5" />
+              <AlertCircle size={16} className="text-bad shrink-0 mt-0.5" />
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-rose-300 mb-0.5">
+                <div className="text-xs font-semibold text-bad/40 mb-0.5">
                   保存 / 校验发现问题
                 </div>
                 <div className="text-xs text-slate-200 leading-relaxed break-all font-mono">
@@ -1016,7 +1016,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/90 shrink-0">
           <div>
             {successToast && (
-              <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center space-x-1.5">
+              <span className="text-xs text-ok font-semibold flex items-center space-x-1.5">
                 <CheckCircle2 size={13} className="shrink-0" />
                 <span>全局分流规则已保存并即刻生效</span>
               </span>
@@ -1025,7 +1025,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer"
+                className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer"
               >
                 {savedWithWarnings ? '关闭' : '取消'}
               </button>
@@ -1036,16 +1036,16 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               type="button"
               onClick={handleValidate}
               disabled={validating || saving}
-              className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer"
             >
-              {validating ? <Loader2 size={12} className="animate-spin text-sky-500" /> : null}
+              {validating ? <Loader2 size={12} className="animate-spin text-accent" /> : null}
               <span>校验规则</span>
             </button>
             <button
               type="button"
               onClick={handleSubmit}
               disabled={saving || validating}
-              className="px-4 py-1.5 rounded-md text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer"
+              className="px-4 py-1.5 rounded-md text-xs font-medium text-white bg-accent hover:bg-accent/85 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer"
             >
               {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
               <span>{saving ? '保存中...' : isEmbedded ? '保存全局分流规则' : '保存方案'}</span>
@@ -1054,7 +1054,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-1.5 rounded-md text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 transition cursor-pointer"
+                className="px-4 py-1.5 rounded-md text-xs font-medium text-white bg-accent hover:bg-accent/85 transition cursor-pointer"
               >
                 已保存，关闭
               </button>
@@ -1084,14 +1084,14 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
   // 右侧策略快速定位浮动导航条
   const strategyNavRail = (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs flex flex-col h-[780px] max-h-[85vh] text-xs space-y-2.5">
+    <div className="glass-modal rounded-lg p-3 shadow-xs flex flex-col h-[780px] max-h-[85vh] text-xs space-y-2.5">
       {/* 头部标题与统计 */}
       <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800/80 shrink-0">
         <div className="flex items-center space-x-1.5 font-semibold text-slate-900 dark:text-slate-100">
-          <Compass size={14} className="text-sky-500" />
+          <Compass size={14} className="text-accent" />
           <span>策略快速导航</span>
         </div>
-        <span className="text-2xs font-semibold px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 tabular-nums">
+        <span className="text-2xs font-semibold px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-400 tabular-nums">
           {groups.length} 组
         </span>
       </div>
@@ -1104,7 +1104,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         <button
           type="button"
           onClick={() => addGroup()}
-          className="text-sky-600 dark:text-sky-400 hover:text-sky-700 py-0.5 px-1.5 rounded hover:bg-sky-50 dark:hover:bg-sky-950/60 transition cursor-pointer font-medium flex items-center gap-0.5"
+          className="text-accent hover:text-accent py-0.5 px-1.5 rounded hover:bg-accent/10 transition cursor-pointer font-medium flex items-center gap-0.5"
         >
           <Plus size={11} />
           <span>添加新策略</span>
@@ -1119,7 +1119,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             value={navFilter}
             onChange={(e) => setNavFilter(e.target.value)}
             placeholder="定位策略名称..."
-            className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-md pl-7 pr-2 py-1 text-2xs outline-none focus:border-sky-500 transition"
+            className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-md pl-7 pr-2 py-1 text-2xs outline-none focus:border-accent transition"
           />
           {navFilter && (
             <button
@@ -1150,7 +1150,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               onClick={() => handleNavToGroup(idx)}
               className={`w-full text-left px-2.5 py-1.5 rounded-md transition flex items-center justify-between gap-1.5 cursor-pointer text-xs ${
                 isSelected
-                  ? 'bg-sky-50 dark:bg-sky-950/70 border border-sky-300 dark:border-sky-800 text-sky-800 dark:text-sky-200 font-semibold shadow-2xs'
+                  ? 'bg-accent/10 border border-accent/25 text-accent font-semibold shadow-2xs'
                   : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300 border border-transparent'
               }`}
             >
@@ -1165,7 +1165,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
               <span
                 className={`text-2xs px-1 py-0.5 rounded font-mono shrink-0 ${
-                  GROUP_TYPE_COLORS[g.type] || 'bg-slate-100 dark:bg-slate-800'
+                  GROUP_TYPE_COLORS[g.type] || 'bg-white/55 dark:bg-white/[0.08]'
                 }`}
               >
                 {g.type}
@@ -1200,7 +1200,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[60] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-[60] backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
       {...backdropProps}
     >
       {formCard}

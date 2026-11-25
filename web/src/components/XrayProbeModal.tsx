@@ -201,20 +201,20 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4"
       {...backdropProps}
     >
-      <div role="dialog" aria-modal="true" aria-labelledby="xray-probe-title" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full flex flex-col shadow-xl dark:shadow-2xl relative overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[92vh]">
+      <div role="dialog" aria-modal="true" aria-labelledby="xray-probe-title" className="glass-modal rounded-lg max-w-2xl w-full flex flex-col relative overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[92vh]">
         {/* Header */}
         <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-950/60">
           <div className="flex items-center space-x-3 min-w-0">
-            <Zap size={18} className="text-sky-500 dark:text-sky-400 shrink-0" />
+            <Zap size={18} className="text-accent shrink-0" />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 id="xray-probe-title" className="text-base font-semibold text-slate-900 dark:text-white tracking-tight">
                   Xray 节点连通性诊断
                 </h3>
-                <span className="text-xs font-mono px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-400 border border-slate-200 dark:border-slate-700">
+                <span className="text-xs font-mono px-2 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] text-accent border border-slate-200 dark:border-slate-700">
                   :{listenPort}
                 </span>
               </div>
@@ -228,12 +228,12 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
             <button
               onClick={runAllProbes}
               disabled={serverProbeLoading || browserProbeLoading}
-              className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
+              className="px-3 py-1.5 rounded-lg bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
               title="重新测试节点"
             >
               <RotateCw
                 size={13}
-                className={serverProbeLoading || browserProbeLoading ? 'animate-spin text-sky-500 dark:text-sky-400' : ''}
+                className={serverProbeLoading || browserProbeLoading ? 'animate-spin text-accent' : ''}
               />
               <span>重新测试</span>
             </button>
@@ -262,8 +262,8 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                     }}
                     className={`px-2.5 py-1 rounded-sm text-xs transition cursor-pointer border shadow-xs ${
                       selectedTargetHost === t.host
-                        ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-400 border-sky-500 dark:border-sky-400 font-semibold'
-                        : 'bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-400 border-slate-200 dark:border-slate-700/60 hover:text-slate-900 dark:hover:text-slate-200'
+                        ? 'bg-white/70 dark:bg-white/10 text-accent border-accent/25 font-semibold'
+                        : 'bg-white/70 dark:bg-white/10/80 text-slate-700 dark:text-slate-400 border-slate-200 dark:border-slate-700/60 hover:text-slate-900 dark:hover:text-slate-200'
                     }`}
                   >
                     <span>{t.label}: </span>
@@ -272,7 +272,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                 ))}
               </div>
             ) : (
-              <span className="font-mono text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 px-2 py-0.5 rounded-sm border border-slate-200 dark:border-slate-700 font-semibold shadow-xs">
+              <span className="font-mono text-slate-800 dark:text-slate-200 bg-white/70 dark:bg-white/10 px-2 py-0.5 rounded-sm border border-slate-200 dark:border-slate-700 font-semibold shadow-xs">
                 {selectedTargetHost}:{listenPort}
               </span>
             )}
@@ -294,24 +294,24 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div className="flex items-center space-x-2 shrink-0">
-                    <ServerIcon size={15} className="text-sky-500" />
+                    <ServerIcon size={15} className="text-accent" />
                     <span className="text-xs font-bold text-slate-900 dark:text-slate-200">
                       代理出网测试
                     </span>
                   </div>
                   {serverProbeLoading ? (
                     <span className="inline-flex items-center space-x-1 text-xs text-slate-500 dark:text-slate-400 font-medium">
-                      <Loader2 size={12} className="animate-spin text-sky-500" />
+                      <Loader2 size={12} className="animate-spin text-accent" />
                       <span>正在测试出网...</span>
                     </span>
                   ) : serverProbeResult?.success ? (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-xs">
-                      <CheckCircle2 size={12} className="text-emerald-500" />
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-white/55 dark:bg-white/[0.08] text-ok border border-slate-200 dark:border-slate-700 shadow-xs">
+                      <CheckCircle2 size={12} className="text-ok" />
                       <span>出网正常 (代理可用)</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shadow-xs">
-                      <XCircle size={12} className="text-rose-500" />
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-white/55 dark:bg-white/[0.08] text-bad border border-slate-200 dark:border-slate-700 shadow-xs">
+                      <XCircle size={12} className="text-bad" />
                       <span>出网失败 (代理异常)</span>
                     </span>
                   )}
@@ -329,7 +329,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                       {serverProbeLoading ? (
                         '--'
                       ) : serverProbeResult?.handshake_ms ? (
-                        <span className="text-sky-600 dark:text-sky-400">
+                        <span className="text-accent">
                           {serverProbeResult.handshake_ms.toFixed(1)} ms
                         </span>
                       ) : (
@@ -347,10 +347,10 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                         <span
                           className={
                             serverProbeResult.latency_ms < 300
-                              ? 'text-emerald-600 dark:text-emerald-400'
+                              ? 'text-ok'
                               : serverProbeResult.latency_ms < 800
-                              ? 'text-amber-600 dark:text-amber-400'
-                              : 'text-rose-600 dark:text-rose-400'
+                              ? 'text-warn'
+                              : 'text-bad'
                           }
                         >
                           {serverProbeResult.latency_ms.toFixed(1)} ms
@@ -365,7 +365,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                 {serverProbeResult?.http_status && (
                   <div className="text-xs text-slate-600 dark:text-slate-400 flex items-center justify-between mb-3">
                     <span>外网 HTTP 状态码:</span>
-                    <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">
+                    <span className="font-mono text-ok font-bold">
                       HTTP {serverProbeResult.http_status} No Content
                     </span>
                   </div>
@@ -388,28 +388,28 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div className="flex items-center space-x-2 shrink-0">
-                    <Laptop size={15} className="text-sky-500" />
+                    <Laptop size={15} className="text-accent" />
                     <span className="text-xs font-bold text-slate-900 dark:text-slate-200">
                       本地直连测试
                     </span>
                   </div>
                   {browserProbeLoading ? (
                     <span className="inline-flex items-center space-x-1 text-xs text-slate-500 dark:text-slate-400 font-medium">
-                      <Loader2 size={12} className="animate-spin text-sky-500" />
+                      <Loader2 size={12} className="animate-spin text-accent" />
                       <span>正在测试直连...</span>
                     </span>
                   ) : browserProbeResult?.status === 'reachable' ? (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-xs">
-                      <CheckCircle2 size={12} className="text-emerald-500" />
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-white/55 dark:bg-white/[0.08] text-ok border border-slate-200 dark:border-slate-700 shadow-xs">
+                      <CheckCircle2 size={12} className="text-ok" />
                       <span>直连通畅 (未被阻断)</span>
                     </span>
                   ) : browserProbeResult?.status === 'timeout' ? (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 shadow-xs">
-                      <XCircle size={12} className="text-rose-500" />
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-white/55 dark:bg-white/[0.08] text-bad border border-slate-200 dark:border-slate-700 shadow-xs">
+                      <XCircle size={12} className="text-bad" />
                       <span>连接超时 (可能被阻断)</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shadow-xs">
+                    <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-white/70 dark:bg-white/10 text-slate-700 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shadow-xs">
                       <AlertTriangle size={12} className="text-slate-500" />
                       <span>未测试</span>
                     </span>
@@ -421,8 +421,8 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                 </p>
 
                 {browserExit && !browserExit.is_china && (
-                  <div className="mb-3 px-2.5 py-2 rounded-sm border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                    <span className="font-semibold text-amber-700 dark:text-amber-400 mr-1.5">代理环境提醒</span>
+                  <div className="mb-3 px-2.5 py-2 rounded-sm border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                    <span className="font-semibold text-warn mr-1.5">代理环境提醒</span>
                     检测到当前浏览器海外出口为 {browserExit.country ? `${browserExit.country} (${browserExit.country_code})` : browserExit.country_code}
                     {browserExit.ip ? ` · ${browserExit.ip}` : ''}（代理或海外网络），直连探测可能绕过 GFW，结果仅供参考。
                   </div>
@@ -439,16 +439,16 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                         <span
                           className={
                             browserProbeResult.latency_ms < 100
-                              ? 'text-emerald-600 dark:text-emerald-400'
+                              ? 'text-ok'
                               : browserProbeResult.latency_ms < 250
-                              ? 'text-sky-600 dark:text-sky-400'
-                              : 'text-amber-600 dark:text-amber-400'
+                              ? 'text-accent'
+                              : 'text-warn'
                           }
                         >
                           {browserProbeResult.latency_ms} ms
                         </span>
                       ) : browserProbeResult?.status === 'timeout' ? (
-                        <span className="text-rose-600 dark:text-rose-400">&gt; 3500 ms</span>
+                        <span className="text-bad">&gt; 3500 ms</span>
                       ) : (
                         '--'
                       )}
@@ -461,9 +461,9 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
                       {browserProbeLoading ? (
                         '--'
                       ) : browserProbeResult?.status === 'reachable' ? (
-                        <span className="text-emerald-600 dark:text-emerald-400 font-bold">连接通畅</span>
+                        <span className="text-ok font-bold">连接通畅</span>
                       ) : (
-                        <span className="text-rose-600 dark:text-rose-400 font-bold">无响应 / 超时</span>
+                        <span className="text-bad font-bold">无响应 / 超时</span>
                       )}
                     </div>
                   </div>
@@ -490,28 +490,28 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
           </div>
 
           {/* One summary surface remains because it is the diagnostic outcome. */}
-          <div className="p-4 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 flex items-start space-x-3">
+          <div className="p-4 rounded-md border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] flex items-start space-x-3">
             <div className="mt-0.5 shrink-0">
               {synthesis.type === 'healthy' ? (
-                <ShieldCheck size={20} className="text-emerald-600 dark:text-emerald-400" />
+                <ShieldCheck size={20} className="text-ok" />
               ) : synthesis.type === 'local_blocked' ? (
-                <AlertTriangle size={20} className="text-amber-600 dark:text-amber-400" />
+                <AlertTriangle size={20} className="text-warn" />
               ) : synthesis.type === 'loading' ? (
-                <Loader2 size={20} className="animate-spin text-sky-500" />
+                <Loader2 size={20} className="animate-spin text-accent" />
               ) : (
-                <XCircle size={20} className="text-rose-600 dark:text-rose-400" />
+                <XCircle size={20} className="text-bad" />
               )}
             </div>
             <div className="min-w-0 flex-1">
               <h4
                 className={`text-sm font-bold ${
                   synthesis.type === 'healthy'
-                    ? 'text-emerald-900 dark:text-emerald-400'
+                    ? 'text-ok'
                     : synthesis.type === 'local_blocked'
-                    ? 'text-amber-900 dark:text-amber-400'
+                    ? 'text-warn'
                     : synthesis.type === 'loading'
-                    ? 'text-sky-900 dark:text-sky-400'
-                    : 'text-rose-900 dark:text-rose-400'
+                    ? 'text-accent dark:text-accent'
+                    : 'text-bad'
                 }`}
               >
                 {synthesis.title}
@@ -528,12 +528,12 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
           <div className="flex items-center space-x-2">
             <button
               onClick={handleCopyReport}
-              className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+              className="px-3 py-1.5 rounded-lg bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
             >
               {copiedReport ? (
                 <>
-                  <Check size={13} className="text-emerald-600 dark:text-emerald-400" />
-                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">报告已复制</span>
+                  <Check size={13} className="text-ok" />
+                  <span className="text-ok font-semibold">报告已复制</span>
                 </>
               ) : (
                 <>
@@ -547,7 +547,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
 
           <button
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
+            className="px-4 py-1.5 rounded-lg bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
           >
             关闭
           </button>

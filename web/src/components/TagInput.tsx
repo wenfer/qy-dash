@@ -141,12 +141,12 @@ export const TagInput: React.FC<TagInputProps> = ({
   return (
     <div
       onClick={() => inputRef.current?.focus()}
-      className={`w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-1.5 flex flex-wrap items-center gap-1.5 min-h-[38px] transition cursor-text focus-within:border-sky-500 focus-within:ring-1 focus-within:ring-sky-500/20 ${disabled ? 'opacity-60 cursor-not-allowed' : ''} ${className}`}
+      className={`w-full glass-modal rounded-lg p-1.5 flex flex-wrap items-center gap-1.5 min-h-[38px] transition cursor-text focus-within:border-accent/25 focus-within:ring-1 focus-within:ring-accent ${disabled ? 'opacity-60 cursor-not-allowed' : ''} ${className}`}
     >
       {tags.map((tag, idx) => (
         <span
           key={`${tag}-${idx}`}
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 select-none group"
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-white/55 dark:bg-white/[0.08] text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 select-none group"
         >
           <span>{tag}</span>
           {!disabled && (
@@ -156,7 +156,7 @@ export const TagInput: React.FC<TagInputProps> = ({
                 e.stopPropagation();
                 removeTag(idx);
               }}
-              className="text-slate-400 hover:text-rose-500 rounded-xs transition cursor-pointer p-0.5"
+              className="text-slate-400 hover:text-bad rounded-xs transition cursor-pointer p-0.5"
               title="删除此标签"
             >
               <X size={11} />
@@ -188,7 +188,7 @@ export const TagInput: React.FC<TagInputProps> = ({
             e.stopPropagation();
             emitChange([]);
           }}
-          className="text-2xs text-slate-400 hover:text-rose-500 px-1 py-0.5 transition cursor-pointer ml-auto"
+          className="text-2xs text-slate-400 hover:text-bad px-1 py-0.5 transition cursor-pointer ml-auto"
           title="清空全部标签"
         >
           清空

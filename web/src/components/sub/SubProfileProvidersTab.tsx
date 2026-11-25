@@ -41,7 +41,7 @@ export const SubProfileProvidersTab: React.FC<SubProfileProvidersTabProps> = ({
               });
             }
           }}
-          className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium outline-none cursor-pointer"
+          className="px-2.5 py-1 rounded-md bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium outline-none cursor-pointer"
         >
           <option value="">载入规则集模板...</option>
           {PRESET_PROVIDERS.map((p) => (
@@ -53,13 +53,13 @@ export const SubProfileProvidersTab: React.FC<SubProfileProvidersTabProps> = ({
       </div>
 
       {providers.length === 0 && (
-        <div className="text-center py-10 bg-slate-50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 rounded-lg">
+        <div className="text-center py-10 bg-white/50 dark:bg-white/[0.05] border border-dashed border-slate-200 dark:border-slate-800 rounded-lg">
           <p className="text-xs text-slate-600 dark:text-slate-400">
             暂未添加规则集。规则集用于在分流规则中使用 RULE-SET 引用外部去广告或代理规则集。
           </p>
           <button
             onClick={() => onAddProvider()}
-            className="mt-3 px-3 py-1.5 rounded-md bg-sky-600 text-white text-xs font-medium hover:bg-sky-500 transition inline-flex items-center space-x-1"
+            className="mt-3 px-3 py-1.5 rounded-md bg-accent text-white text-xs font-medium hover:bg-accent/85 transition inline-flex items-center space-x-1"
           >
             <Plus size={12} />
             <span>添加空白规则集</span>
@@ -73,7 +73,7 @@ export const SubProfileProvidersTab: React.FC<SubProfileProvidersTabProps> = ({
             <div
               key={i}
               id={`sub-profile-provider-${i}`}
-              className="bg-white dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2.5"
+              className="bg-white/75 dark:bg-white/[0.07]/50 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2.5"
             >
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                 <div className="sm:col-span-4">
@@ -82,7 +82,7 @@ export const SubProfileProvidersTab: React.FC<SubProfileProvidersTabProps> = ({
                     value={p.name}
                     onChange={(e) => onPatchProvider(i, { name: e.target.value })}
                     placeholder="规则集名称（RULE-SET 引用名）"
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 font-medium"
+                    className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-accent font-medium"
                   />
                 </div>
 
@@ -94,7 +94,7 @@ export const SubProfileProvidersTab: React.FC<SubProfileProvidersTabProps> = ({
                         behavior: e.target.value as RuleProviderDef['behavior'],
                       })
                     }
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500"
+                    className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent"
                   >
                     <option value="classical">classical</option>
                     <option value="domain">domain</option>
@@ -110,7 +110,7 @@ export const SubProfileProvidersTab: React.FC<SubProfileProvidersTabProps> = ({
                         format: e.target.value as RuleProviderDef['format'],
                       })
                     }
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500"
+                    className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent"
                   >
                     <option value="yaml">yaml</option>
                     <option value="text">text</option>
@@ -134,7 +134,7 @@ export const SubProfileProvidersTab: React.FC<SubProfileProvidersTabProps> = ({
                   <button
                     type="button"
                     onClick={() => onRemoveProvider(i)}
-                    className="p-1 rounded-sm text-slate-400 hover:text-rose-500 transition cursor-pointer"
+                    className="p-1 rounded-sm text-slate-400 hover:text-bad transition cursor-pointer"
                   >
                     <Trash2 size={13} />
                   </button>
@@ -148,7 +148,7 @@ export const SubProfileProvidersTab: React.FC<SubProfileProvidersTabProps> = ({
                     value={p.url || ''}
                     onChange={(e) => onPatchProvider(i, { url: e.target.value })}
                     placeholder="规则集远端下载地址 (https://...)"
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500"
+                    className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1 text-xs font-mono text-slate-900 dark:text-slate-200 outline-none focus:border-accent"
                   />
                 </div>
                 <div className="sm:col-span-3">
@@ -162,7 +162,7 @@ export const SubProfileProvidersTab: React.FC<SubProfileProvidersTabProps> = ({
                       })
                     }
                     placeholder="更新间隔（秒）"
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500"
+                    className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent"
                   />
                 </div>
               </div>

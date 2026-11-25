@@ -26,6 +26,12 @@
   /* 普通控件依靠边框和表面色分层；阴影只留给弹窗、抽屉等浮层。 */
   --shadow-xs: 0 0 #0000;
 
+  /* 苹果系统色板：唯一强调色 + 状态三色，明暗主题分别取盘 */
+  --color-accent: var(--accent);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+
   --color-slate-50: #f8fafc;
   --color-slate-100: #f1f5f9;
   --color-slate-200: #e2e8f0;
@@ -52,8 +58,42 @@
 }
 
 @layer base {
+  :root {
+    /* 毛玻璃 token（浅色） */
+    --accent: #0a84ff;
+    --ok: #1fb66b;
+    --warn: #e88a00;
+    --bad: #e5342b;
+
+    --glass-1: rgba(255, 255, 255, 0.55);
+    --glass-1-hover: rgba(255, 255, 255, 0.68);
+    --glass-2: rgba(255, 255, 255, 0.38);
+    --glass-3: rgba(255, 255, 255, 0.25);
+    --glass-modal: rgba(255, 255, 255, 0.72);
+    --glass-outer: rgba(11, 18, 32, 0.08);
+    --glass-hi: rgba(255, 255, 255, 0.7);
+    --glass-shadow: 0 1px 1px rgba(11, 18, 32, 0.04), 0 12px 32px rgba(11, 18, 32, 0.1);
+  }
+
+  .dark {
+    /* 毛玻璃 token（深色）：深蓝玻璃面 + 更弱的高光 */
+    --accent: #409cff;
+    --ok: #30d158;
+    --warn: #ff9f0a;
+    --bad: #ff453a;
+
+    --glass-1: rgba(19, 28, 46, 0.55);
+    --glass-1-hover: rgba(19, 28, 46, 0.68);
+    --glass-2: rgba(19, 28, 46, 0.4);
+    --glass-3: rgba(19, 28, 46, 0.28);
+    --glass-modal: rgba(19, 28, 46, 0.72);
+    --glass-outer: rgba(255, 255, 255, 0.1);
+    --glass-hi: rgba(255, 255, 255, 0.1);
+    --glass-shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.4);
+  }
+
   body {
-    background-color: #f1f5f9;
+    background-color: #e9eef6;
     @apply text-slate-900 font-sans antialiased min-h-screen;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -70,9 +110,114 @@
     color: #0284c7;
   }
 
+  .dark body {
+    background-color: #0a0f1c;
+    @apply text-slate-100;
+  }
+
+  ::selection {
+    background-color: rgba(10, 132, 255, 0.2);
+    color: #0a84ff;
+  }
+
   .dark ::selection {
-    background-color: rgba(56, 189, 248, 0.25);
+    background-color: rgba(64, 156, 255, 0.25);
     color: #e0f2fe;
+  }
+
+  /* 环境画布：三团大色域模糊光斑。玻璃面必须悬在值得被模糊的东西上。 */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: -20%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(42% 42% at 18% 12%, rgba(124, 199, 255, 0.55), transparent 70%),
+      radial-gradient(38% 38% at 85% 22%, rgba(176, 167, 245, 0.5), transparent 70%),
+      radial-gradient(40% 40% at 50% 95%, rgba(143, 227, 192, 0.45), transparent 70%);
+    filter: blur(70px);
+  }
+
+  .dark body::before {
+    background:
+      radial-gradient(42% 42% at 18% 12%, rgba(27, 78, 143, 0.55), transparent 70%),
+      radial-gradient(38% 38% at 85% 22%, rgba(61, 52, 128, 0.5), transparent 70%),
+      radial-gradient(40% 40% at 50% 95%, rgba(20, 80, 60, 0.45), transparent 70%);
+  }
+
+  /* 键盘焦点可见性基线 */
+  a:focus-visible,
+  button:focus-visible,
+  [role="button"]:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* ---- 玻璃三级表面 ---- */
+/* 层级靠透明度与圆角表达，不靠阴影堆砌；阴影只保留一份环境投影。 */
+@layer components {
+  .glass-panel,
+  .glass-card,
+  .glass-chip {
+    backdrop-filter: blur(24px) saturate(1.8);
+    -webkit-backdrop-filter: blur(24px) saturate(1.8);
+    border: 1px solid var(--glass-outer);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-hi);
+  }
+
+  /* 一级：页面主面板与悬浮导航 */
+  .glass-panel {
+    background: var(--glass-1);
+    border-radius: 1.25rem;
+  }
+
+  /* 弹窗面板档：叠在暗色遮罩上，透明度提高一档保证表单可读。
+     不自带圆角，跟随各弹窗自己的 rounded-*。 */
+  .glass-modal {
+    background: var(--glass-modal);
+    backdrop-filter: blur(24px) saturate(1.8);
+    -webkit-backdrop-filter: blur(24px) saturate(1.8);
+    border: 1px solid var(--glass-outer);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-hi);
+  }
+
+  /* 二级：内容卡片（模糊半径降一档，密集网格下更省性能） */
+  .glass-card {
+    background: var(--glass-2);
+    border-radius: 0.875rem;
+    backdrop-filter: blur(16px) saturate(1.6);
+    -webkit-backdrop-filter: blur(16px) saturate(1.6);
+    transition: background-color 0.25s ease, border-color 0.25s ease;
+  }
+
+  .glass-card:hover {
+    background: var(--glass-1-hover);
+  }
+
+  /* 三级：状态签、分段控件、按钮基底 */
+  .glass-chip {
+    background: var(--glass-3);
+    backdrop-filter: blur(12px) saturate(1.4);
+    -webkit-backdrop-filter: blur(12px) saturate(1.4);
+    border-radius: 0.625rem;
+  }
+
+  /* 头部工具按钮基底：替代「白底 + 边框 + shadow-xs」的散装配方 */
+  .glass-btn {
+    backdrop-filter: blur(12px) saturate(1.4);
+    -webkit-backdrop-filter: blur(12px) saturate(1.4);
+    background: var(--glass-3);
+    border: 1px solid var(--glass-outer);
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+
+  .glass-btn:hover {
+    background: var(--glass-2);
   }
 }
 

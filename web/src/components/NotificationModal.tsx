@@ -191,18 +191,18 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 overflow-y-auto backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-3 sm:p-4"
       {...backdropProps}
     >
       <div
-        className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xl dark:shadow-2xl w-full max-w-xl overflow-hidden my-8"
+        className="relative glass-modal rounded-lg w-full max-w-xl overflow-hidden my-8"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center space-x-2">
-              <Bell size={20} className="text-sky-600 dark:text-sky-400" />
+              <Bell size={20} className="text-accent" />
               <span>告警通知配置</span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -227,7 +227,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
             }}
             className={`px-3.5 py-2 text-xs font-semibold rounded-t-lg transition flex items-center space-x-1.5 border-b-2 cursor-pointer ${
               activeTab === 'telegram'
-                ? 'border-sky-500 text-sky-600 dark:text-sky-400 bg-white dark:bg-slate-900 shadow-2xs'
+                ? 'border-accent/25 text-accent bg-white/70 dark:bg-white/10 shadow-2xs'
                 : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
@@ -243,7 +243,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
             }}
             className={`px-3.5 py-2 text-xs font-semibold rounded-t-lg transition flex items-center space-x-1.5 border-b-2 cursor-pointer ${
               activeTab === 'webhook'
-                ? 'border-sky-500 text-sky-600 dark:text-sky-400 bg-white dark:bg-slate-900 shadow-2xs'
+                ? 'border-accent/25 text-accent bg-white/70 dark:bg-white/10 shadow-2xs'
                 : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
@@ -259,7 +259,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
             }}
             className={`px-3.5 py-2 text-xs font-semibold rounded-t-lg transition flex items-center space-x-1.5 border-b-2 cursor-pointer ${
               activeTab === 'events'
-                ? 'border-sky-500 text-sky-600 dark:text-sky-400 bg-white dark:bg-slate-900 shadow-2xs'
+                ? 'border-accent/25 text-accent bg-white/70 dark:bg-white/10 shadow-2xs'
                 : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
@@ -273,7 +273,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
           <div className="p-6 max-h-[65vh] overflow-y-auto space-y-5">
             {loading ? (
               <div className="py-12 flex flex-col items-center justify-center space-y-3">
-                <Loader2 size={24} className="animate-spin text-sky-600 dark:text-sky-400" />
+                <Loader2 size={24} className="animate-spin text-accent" />
                 <span className="text-xs text-slate-500">正在载入通知设置...</span>
               </div>
             ) : (
@@ -298,14 +298,14 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           onChange={(e) => setTgEnabled(e.target.checked)}
                           className="sr-only peer"
                         />
-                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-150 dark:border-slate-600 peer-checked:bg-sky-600"></div>
+                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-150 dark:border-slate-600 peer-checked:bg-accent"></div>
                       </label>
                     </div>
 
                     {/* Bot Token */}
                     <div className="space-y-1.5">
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        Bot Token <span className="text-rose-500">*</span>
+                        Bot Token <span className="text-bad">*</span>
                       </label>
                       <div className="relative">
                         <input
@@ -313,7 +313,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           value={tgBotToken}
                           onChange={(e) => setTgBotToken(e.target.value)}
                           placeholder="例如: 123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ"
-                          className="w-full pl-3 pr-10 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                          className="w-full pl-3 pr-10 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:ring-1 focus:ring-accent"
                         />
                         <button
                           type="button"
@@ -329,7 +329,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           href="https://t.me/BotFather"
                           target="_blank"
                           rel="noreferrer"
-                          className="text-sky-600 dark:text-sky-400 inline-flex items-center space-x-0.5 hover:underline"
+                          className="text-accent inline-flex items-center space-x-0.5 hover:underline"
                         >
                           <span>@BotFather</span>
                           <ExternalLink size={10} />
@@ -341,14 +341,14 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                     {/* Chat ID */}
                     <div className="space-y-1.5">
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        Chat ID <span className="text-rose-500">*</span>
+                        Chat ID <span className="text-bad">*</span>
                       </label>
                       <input
                         type="text"
                         value={tgChatId}
                         onChange={(e) => setTgChatId(e.target.value)}
                         placeholder="例如: 123456789 或群组 ID -100123456789"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:ring-1 focus:ring-accent"
                       />
                       <p className="text-2xs text-slate-500">
                         个人接收可向{' '}
@@ -356,7 +356,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           href="https://t.me/userinfobot"
                           target="_blank"
                           rel="noreferrer"
-                          className="text-sky-600 dark:text-sky-400 inline-flex items-center space-x-0.5 hover:underline"
+                          className="text-accent inline-flex items-center space-x-0.5 hover:underline"
                         >
                           <span>@userinfobot</span>
                           <ExternalLink size={10} />
@@ -375,7 +375,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                         value={tgApiHost}
                         onChange={(e) => setTgApiHost(e.target.value)}
                         placeholder="默认: https://api.telegram.org"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:ring-1 focus:ring-accent"
                       />
                       <p className="text-2xs text-slate-500">
                         如国内控制端无法直连 Telegram，可配置反代端点（如自建 Cloudflare Worker 反向代理）。
@@ -388,7 +388,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                         type="button"
                         onClick={() => handleTestChannel('telegram')}
                         disabled={testingChannel !== null}
-                        className="self-start px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 transition inline-flex items-center space-x-1.5 disabled:opacity-50 cursor-pointer"
+                        className="self-start px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/55 dark:bg-white/[0.08] hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 transition inline-flex items-center space-x-1.5 disabled:opacity-50 cursor-pointer"
                       >
                         {testingChannel === 'telegram' ? (
                           <>
@@ -405,16 +405,16 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
 
                       {testResult && testResult.channel === 'telegram' && (
                         <div
-                          className={`p-3 rounded-md text-xs border flex items-start space-x-2 bg-slate-50 dark:bg-slate-950/50 text-slate-800 dark:text-slate-200 ${
+                          className={`p-3 rounded-md text-xs border flex items-start space-x-2 bg-white/50 dark:bg-white/[0.05] text-slate-800 dark:text-slate-200 ${
                             testResult.success
-                              ? 'border-emerald-300 dark:border-emerald-800/80'
-                              : 'border-rose-300 dark:border-rose-800/80'
+                              ? 'border-ok/40'
+                              : 'border-bad/40'
                           }`}
                         >
                           {testResult.success ? (
-                            <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                            <CheckCircle2 size={15} className="text-ok shrink-0 mt-0.5" />
                           ) : (
-                            <AlertCircle size={15} className="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                            <AlertCircle size={15} className="text-bad shrink-0 mt-0.5" />
                           )}
                           <div className="leading-relaxed">
                             {testResult.success
@@ -447,21 +447,21 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           onChange={(e) => setWebhookEnabled(e.target.checked)}
                           className="sr-only peer"
                         />
-                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-150 dark:border-slate-600 peer-checked:bg-sky-600"></div>
+                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-150 dark:border-slate-600 peer-checked:bg-accent"></div>
                       </label>
                     </div>
 
                     {/* Webhook URL */}
                     <div className="space-y-1.5">
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        Webhook 端点 URL <span className="text-rose-500">*</span>
+                        Webhook 端点 URL <span className="text-bad">*</span>
                       </label>
                       <input
                         type="url"
                         value={webhookUrl}
                         onChange={(e) => setWebhookUrl(e.target.value)}
                         placeholder="例如: https://your-domain.com/api/webhook"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:ring-1 focus:ring-accent"
                       />
                     </div>
 
@@ -476,7 +476,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           value={webhookSecret}
                           onChange={(e) => setWebhookSecret(e.target.value)}
                           placeholder="可选的安全校验 Token"
-                          className="w-full pl-3 pr-10 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                          className="w-full pl-3 pr-10 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:ring-1 focus:ring-accent"
                         />
                         <button
                           type="button"
@@ -502,7 +502,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                         type="button"
                         onClick={() => handleTestChannel('webhook')}
                         disabled={testingChannel !== null}
-                        className="self-start px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 transition inline-flex items-center space-x-1.5 disabled:opacity-50 cursor-pointer"
+                        className="self-start px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/55 dark:bg-white/[0.08] hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 transition inline-flex items-center space-x-1.5 disabled:opacity-50 cursor-pointer"
                       >
                         {testingChannel === 'webhook' ? (
                           <>
@@ -519,16 +519,16 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
 
                       {testResult && testResult.channel === 'webhook' && (
                         <div
-                          className={`p-3 rounded-md text-xs border flex items-start space-x-2 bg-slate-50 dark:bg-slate-950/50 text-slate-800 dark:text-slate-200 ${
+                          className={`p-3 rounded-md text-xs border flex items-start space-x-2 bg-white/50 dark:bg-white/[0.05] text-slate-800 dark:text-slate-200 ${
                             testResult.success
-                              ? 'border-emerald-300 dark:border-emerald-800/80'
-                              : 'border-rose-300 dark:border-rose-800/80'
+                              ? 'border-ok/40'
+                              : 'border-bad/40'
                           }`}
                         >
                           {testResult.success ? (
-                            <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                            <CheckCircle2 size={15} className="text-ok shrink-0 mt-0.5" />
                           ) : (
-                            <AlertCircle size={15} className="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                            <AlertCircle size={15} className="text-bad shrink-0 mt-0.5" />
                           )}
                           <div className="leading-relaxed">
                             {testResult.success
@@ -565,7 +565,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           onChange={(e) => setNotifyOffline(e.target.checked)}
                           className="sr-only peer"
                         />
-                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-150 dark:border-slate-600 peer-checked:bg-sky-600"></div>
+                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-150 dark:border-slate-600 peer-checked:bg-accent"></div>
                       </label>
                     </div>
 
@@ -586,7 +586,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           onChange={(e) => setNotifyOnline(e.target.checked)}
                           className="sr-only peer"
                         />
-                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-150 dark:border-slate-600 peer-checked:bg-sky-600"></div>
+                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-150 dark:border-slate-600 peer-checked:bg-accent"></div>
                       </label>
                     </div>
 
@@ -607,7 +607,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           onChange={(e) => setNotifyExpiry(e.target.checked)}
                           className="sr-only peer"
                         />
-                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-150 dark:border-slate-600 peer-checked:bg-sky-600"></div>
+                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-150 dark:border-slate-600 peer-checked:bg-accent"></div>
                       </label>
                     </div>
                   </div>
@@ -618,16 +618,16 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
             {/* Global Save Status Alert */}
             {saveStatus && (
               <div
-                className={`p-3 rounded-md text-xs border flex items-center space-x-2 bg-slate-50 dark:bg-slate-950/50 text-slate-800 dark:text-slate-200 ${
+                className={`p-3 rounded-md text-xs border flex items-center space-x-2 bg-white/50 dark:bg-white/[0.05] text-slate-800 dark:text-slate-200 ${
                   saveStatus.type === 'success'
-                    ? 'border-emerald-300 dark:border-emerald-800/80'
-                    : 'border-rose-300 dark:border-rose-800/80'
+                    ? 'border-ok/40'
+                    : 'border-bad/40'
                 }`}
               >
                 {saveStatus.type === 'success' ? (
-                  <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <CheckCircle2 size={15} className="text-ok shrink-0" />
                 ) : (
-                  <AlertCircle size={15} className="text-rose-600 dark:text-rose-400 shrink-0" />
+                  <AlertCircle size={15} className="text-bad shrink-0" />
                 )}
                 <span>{saveStatus.text}</span>
               </div>
@@ -639,14 +639,14 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 transition cursor-pointer"
+              className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 transition cursor-pointer"
             >
               取消
             </button>
             <button
               type="submit"
               disabled={saving || loading}
-              className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 text-white text-xs font-semibold transition flex items-center space-x-1.5 shadow-xs disabled:opacity-50 cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-accent hover:bg-accent/85 text-white text-xs font-semibold transition flex items-center space-x-1.5 shadow-xs disabled:opacity-50 cursor-pointer"
             >
               {saving ? (
                 <>

@@ -150,26 +150,26 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+    <div className="glass-modal rounded-lg p-4 space-y-3 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{output.name}</span>
-            <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
+            <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium shrink-0">
               {FORMAT_LABELS[output.format] || output.format}
             </span>
             {isOverQuota && (
-              <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/40 text-rose-600 dark:text-rose-400 font-semibold shrink-0">
+              <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-bad/10 border border-bad/25 text-bad font-semibold shrink-0">
                 已超额
               </span>
             )}
             {isExpired && (
-              <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/40 text-rose-600 dark:text-rose-400 font-semibold shrink-0">
+              <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-bad/10 border border-bad/25 text-bad font-semibold shrink-0">
                 已到期
               </span>
             )}
             {!output.enabled && (
-              <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-medium shrink-0">
+              <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-medium shrink-0">
                 已停用
               </span>
             )}
@@ -184,8 +184,8 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
                   title={sourceIssues.text}
                   className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm text-2xs font-medium border ${
                     sourceIssues.type === 'error'
-                      ? 'text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border-rose-200 dark:border-rose-900/40'
-                      : 'text-amber-600 dark:text-amber-400 bg-slate-50 dark:bg-slate-900 border-amber-200 dark:border-amber-800/40'
+                      ? 'text-bad bg-white/50 dark:bg-white/[0.05] border-bad/25'
+                      : 'text-warn bg-white/50 dark:bg-white/[0.05] border-warn/25'
                   }`}
                 >
                   <TriangleAlert size={10} />
@@ -218,7 +218,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
           <button
             onClick={() => onPreview(output)}
             title="预览转换结果"
-            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-accent hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <Eye size={13} />
           </button>
@@ -226,7 +226,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
             onClick={handleToggle}
             disabled={toggling}
             title={output.enabled ? '停用' : '启用'}
-            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-warn hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
           >
             {toggling ? <Loader2 size={13} className="animate-spin" /> : <Power size={13} />}
           </button>
@@ -235,7 +235,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
               onClick={handleResetTraffic}
               disabled={resettingTraffic}
               title="重置已用流量统计"
-              className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+              className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-accent hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
             >
               {resettingTraffic ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />}
             </button>
@@ -243,7 +243,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
           <button
             onClick={onEdit.bind(null, output)}
             title="编辑"
-            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-accent hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <Pencil size={13} />
           </button>
@@ -251,7 +251,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
             onClick={handleRotate}
             disabled={rotating}
             title="重置 Token（旧链接立即失效）"
-            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-warn hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
           >
             {rotating ? <Loader2 size={13} className="animate-spin" /> : <KeyRound size={13} />}
           </button>
@@ -259,7 +259,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
             onClick={handleDelete}
             disabled={deleting}
             title="删除"
-            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-bad hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
           >
             {deleting ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
           </button>
@@ -292,7 +292,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
                 </span>
               ) : null}
               {output.traffic_expire_at && (
-                <span className={`flex items-center gap-0.5 ${isExpired ? 'text-rose-600 dark:text-rose-400 font-medium' : 'text-slate-400 dark:text-slate-500'}`}>
+                <span className={`flex items-center gap-0.5 ${isExpired ? 'text-bad font-medium' : 'text-slate-400 dark:text-slate-500'}`}>
                   <Calendar size={11} />
                   <span>到期: {output.traffic_expire_at.split('T')[0]}</span>
                 </span>
@@ -304,9 +304,9 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
               <div
                 className={`h-full transition-[width] duration-150 ease-out rounded-full ${
                   isOverQuota
-                    ? 'bg-rose-500'
+                    ? 'bg-bad'
                     : ((output.traffic_used_bytes || 0) / output.traffic_limit_bytes!) >= 0.8
-                    ? 'bg-amber-500'
+                    ? 'bg-warn'
                     : 'bg-slate-600 dark:bg-slate-300'
                 }`}
                 style={{
@@ -319,7 +319,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
       )}
 
       <div className="flex items-center gap-2">
-        <div className="flex-1 min-w-0 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2">
+        <div className="flex-1 min-w-0 bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2">
           <code className="text-xs font-mono text-slate-800 dark:text-slate-200 font-normal truncate block select-all" title={url}>
             {url || '链接生成中...'}
           </code>
@@ -329,7 +329,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
           disabled={!url}
           title="复制订阅链接"
           className={`px-3 py-2 rounded-lg text-xs font-medium transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shadow-xs ${
-            copied ? 'bg-emerald-600 text-white' : 'bg-sky-500 hover:bg-sky-600 text-white'
+            copied ? 'bg-ok text-white' : 'bg-accent hover:bg-accent/85 text-white'
           }`}
         >
           <Copy size={12} />
@@ -338,7 +338,7 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
         <button
           onClick={() => setShowQR((v) => !v)}
           title="显示二维码"
-          className="p-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
+          className="p-2 rounded-lg bg-white/70 dark:bg-white/10 hover:bg-white/90 dark:hover:bg-white/15 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
         >
           <QrCode size={13} />
         </button>
@@ -351,18 +351,18 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
       )}
 
       <p className="text-2xs text-slate-600 dark:text-slate-400 flex items-start gap-1">
-        <TriangleAlert size={11} className="mt-0.5 shrink-0 text-amber-500 dark:text-amber-400" />
+        <TriangleAlert size={11} className="mt-0.5 shrink-0 text-warn" />
         <span>
           链接即凭据，任何人拿到都可拉取。客户端按 User-Agent 自动适配格式，也可追加
-          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">/clash</code>、
-          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">/singbox</code>、
-          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">/shoes</code> 或
-          <code className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">?format=clash</code> 强制指定。
+          <code className="font-mono text-slate-800 dark:text-slate-300 bg-white/55 dark:bg-white/[0.08] px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">/clash</code>、
+          <code className="font-mono text-slate-800 dark:text-slate-300 bg-white/55 dark:bg-white/[0.08] px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">/singbox</code>、
+          <code className="font-mono text-slate-800 dark:text-slate-300 bg-white/55 dark:bg-white/[0.08] px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">/shoes</code> 或
+          <code className="font-mono text-slate-800 dark:text-slate-300 bg-white/55 dark:bg-white/[0.08] px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">?format=clash</code> 强制指定。
         </span>
       </p>
 
       {error && (
-        <div className="text-xs text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-3 py-2 font-medium">
+        <div className="text-xs text-bad bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-md px-3 py-2 font-medium">
           {error}
         </div>
       )}

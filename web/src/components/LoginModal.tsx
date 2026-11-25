@@ -36,20 +36,20 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80">
-      <div className="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-xl dark:shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80">
+      <div className="w-full max-w-sm glass-modal rounded-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="p-6 pb-4 border-b border-slate-200 dark:border-slate-800 text-center">
-          <Activity size={28} className="mx-auto mb-3 text-sky-500 dark:text-sky-400" />
+          <Activity size={28} className="mx-auto mb-3 text-accent" />
           <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">QY-DASH 控制台</h2>
         </div>
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs flex items-center space-x-2">
-              <AlertCircle size={15} className="shrink-0 text-rose-500" />
-              <span className="text-rose-600 dark:text-rose-400 font-medium">{error}</span>
+            <div className="p-3 rounded-lg bg-bad/10 border border-bad/25 text-xs flex items-center space-x-2">
+              <AlertCircle size={15} className="shrink-0 text-bad" />
+              <span className="text-bad font-medium">{error}</span>
             </div>
           )}
 
@@ -71,7 +71,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
                 required
                 autoFocus
                 placeholder="请输入用户名"
-                className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
+                className="w-full pl-9 pr-3 py-2 glass-chip rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition"
               />
             </div>
           </div>
@@ -93,7 +93,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 placeholder="请输入密码"
-                className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
+                className="w-full pl-9 pr-3 py-2 glass-chip rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition"
               />
             </div>
           </div>
@@ -102,7 +102,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess }
             id="login-submit"
             type="submit"
             disabled={loading}
-            className="w-full mt-2 py-2.5 px-4 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition flex items-center justify-center space-x-2 cursor-pointer disabled:cursor-not-allowed shadow-xs"
+            className="w-full mt-2 py-2.5 px-4 bg-accent hover:bg-accent/85 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition flex items-center justify-center space-x-2 cursor-pointer disabled:cursor-not-allowed shadow-xs"
           >
             {loading ? (
               <>

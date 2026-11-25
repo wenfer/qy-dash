@@ -184,14 +184,14 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
   return (
     <div className="space-y-3">
       {/* 顶部 Tab 导航与快捷操作栏（常驻吸顶） */}
-      <div className="sticky top-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200/90 dark:border-slate-800 rounded-lg p-2 sm:px-3 sm:py-2 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+      <div className="sticky top-0 z-20 glass-panel rounded-lg p-2 sm:px-3 sm:py-2 flex flex-wrap items-center justify-between gap-3 shadow-xs">
         {/* 左侧：Tab 标签选择 */}
-        <div className="flex items-center space-x-1 overflow-x-auto bg-slate-100 dark:bg-slate-950 p-0.5 rounded-md border border-slate-200 dark:border-slate-800">
+        <div className="flex items-center space-x-1 overflow-x-auto bg-white/55 dark:bg-white/[0.06] p-0.5 rounded-md border border-slate-200 dark:border-slate-800">
           <button
             onClick={() => handleTabSwitch('outputs')}
             className={`px-3 py-1.5 rounded text-xs transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'outputs'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
+                ? 'bg-white/85 dark:bg-white/15 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
@@ -212,7 +212,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             onClick={() => handleTabSwitch('sources')}
             className={`px-3 py-1.5 rounded text-xs transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'sources'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
+                ? 'bg-white/85 dark:bg-white/15 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
@@ -233,7 +233,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             onClick={() => handleTabSwitch('rules')}
             className={`px-3 py-1.5 rounded text-xs transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'rules'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
+                ? 'bg-white/85 dark:bg-white/15 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
@@ -254,7 +254,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             onClick={() => handleTabSwitch('profiles')}
             className={`px-3 py-1.5 rounded text-xs transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'profiles'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
+                ? 'bg-white/85 dark:bg-white/15 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
@@ -275,7 +275,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             onClick={() => handleTabSwitch('nodes')}
             className={`px-3 py-1.5 rounded text-xs transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'nodes'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
+                ? 'bg-white/85 dark:bg-white/15 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
@@ -298,13 +298,13 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             onClick={() => handleTabSwitch('agent')}
             className={`px-3 py-1.5 rounded text-xs transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'agent'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
+                ? 'bg-white/85 dark:bg-white/15 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
-            <Bot size={13} className="text-sky-500" />
+            <Bot size={13} className="text-accent" />
             <span>AI 助手</span>
-            <span className="px-1.5 py-0.2 rounded text-3xs font-semibold bg-sky-100 dark:bg-sky-950/80 text-sky-600 dark:text-sky-400">
+            <span className="px-1.5 py-0.2 rounded text-3xs font-semibold bg-accent/15 text-accent">
               Agent
             </span>
           </button>
@@ -318,7 +318,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                 setEditingSource(null);
                 setSourceFormOpen(true);
               }}
-              className="px-3 py-1.5 rounded-md text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+              className="px-3 py-1.5 rounded-md text-xs font-medium text-white bg-accent hover:bg-accent/85 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
             >
               <Plus size={13} />
               <span>添加订阅源</span>
@@ -331,7 +331,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                 setEditingOutput(null);
                 setOutputFormOpen(true);
               }}
-              className="px-3 py-1.5 rounded-md text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+              className="px-3 py-1.5 rounded-md text-xs font-medium text-white bg-accent hover:bg-accent/85 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
             >
               <Plus size={13} />
               <span>新建输出订阅</span>
@@ -344,7 +344,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
               setImportExportOpen(true);
             }}
             title="导入与导出规则配置"
-            className="px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-white/10 hover:bg-white/90 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 text-xs font-medium transition flex items-center gap-1.5 cursor-pointer shadow-xs"
           >
             <ArrowDownUp size={13} />
             <span>导入 / 导出</span>
@@ -353,7 +353,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
           <button
             onClick={handleGlobalRefresh}
             title="刷新全部订阅配置与节点"
-            className="p-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer shadow-xs"
+            className="p-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-white/10 hover:bg-white/90 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 transition cursor-pointer shadow-xs"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
           </button>
@@ -362,8 +362,8 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
 
       {/* 错误提示 */}
       {error && (
-        <div className="flex items-start gap-2 text-xs text-rose-600 dark:text-rose-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 font-medium">
-          <AlertCircle size={14} className="mt-0.5 shrink-0 text-rose-500" />
+        <div className="flex items-start gap-2 text-xs text-bad glass-modal rounded-lg p-3 font-medium">
+          <AlertCircle size={14} className="mt-0.5 shrink-0 text-bad" />
           <span>{error}</span>
         </div>
       )}
@@ -375,8 +375,8 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
         outputs.length === 0 &&
         rules.length === 0 &&
         profiles.length === 0 ? (
-          <div className="flex items-center justify-center gap-2 py-20 text-slate-500 dark:text-slate-400 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
-            <Loader2 size={18} className="animate-spin text-sky-500" />
+          <div className="flex items-center justify-center gap-2 py-20 text-slate-500 dark:text-slate-400 text-xs glass-modal rounded-lg">
+            <Loader2 size={18} className="animate-spin text-accent" />
             <span>加载订阅数据中...</span>
           </div>
         ) : (
@@ -385,7 +385,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             {activeTab === 'outputs' && (
               <div className="space-y-3">
                 {outputs.length === 0 && !loading && (
-                  <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg space-y-3">
+                  <div className="text-center py-16 glass-modal rounded-lg space-y-3">
                     <p className="text-xs text-slate-600 dark:text-slate-400">
                       还没有输出订阅。选择源与规则后即可生成客户端订阅链接。
                     </p>
@@ -394,7 +394,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                         setEditingOutput(null);
                         setOutputFormOpen(true);
                       }}
-                      className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                      className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-accent hover:bg-accent/85 transition inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
                     >
                       <Plus size={13} />
                       <span>新建输出订阅</span>
@@ -422,7 +422,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             {activeTab === 'sources' && (
               <div className="space-y-2.5">
                 {sources.length === 0 && !loading && (
-                  <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg space-y-3">
+                  <div className="text-center py-16 glass-modal rounded-lg space-y-3">
                     <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto">
                       还没有订阅源。添加机场订阅链接后，可在「转换规则」中勾选「并入本系统自建节点」，
                       让自建节点一起进入输出订阅。
@@ -432,7 +432,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                         setEditingSource(null);
                         setSourceFormOpen(true);
                       }}
-                      className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                      className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-accent hover:bg-accent/85 transition inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
                     >
                       <Plus size={13} />
                       <span>立即添加订阅源</span>
@@ -467,37 +467,37 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                   />
                 </div>
                 {/* 右侧：转换处理流水线说明卡片 */}
-                <div className="w-72 shrink-0 hidden lg:flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs sticky top-3 text-xs space-y-2.5">
+                <div className="w-72 shrink-0 hidden lg:flex flex-col glass-modal rounded-lg p-3 shadow-xs sticky top-3 text-xs space-y-2.5">
                   <div className="flex items-center space-x-1.5 font-semibold text-slate-900 dark:text-slate-100 pb-2 border-b border-slate-100 dark:border-slate-800">
-                    <Filter size={14} className="text-sky-500" />
+                    <Filter size={14} className="text-accent" />
                     <span>处理顺序</span>
                   </div>
                   <p className="text-2xs text-slate-500 dark:text-slate-400">
                     外部节点按以下顺序处理：
                   </p>
                   <div className="space-y-1.5 text-2xs text-slate-700 dark:text-slate-300">
-                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
-                      <span className="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">1.</span>
+                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-white/50 dark:bg-white/[0.05] border border-slate-100 dark:border-slate-800">
+                      <span className="font-semibold text-accent tabular-nums">1.</span>
                       <span>协议限定筛选（白名单）</span>
                     </div>
-                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
-                      <span className="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">2.</span>
+                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-white/50 dark:bg-white/[0.05] border border-slate-100 dark:border-slate-800">
+                      <span className="font-semibold text-accent tabular-nums">2.</span>
                       <span>排除关键词（占位/引流清理）</span>
                     </div>
-                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
-                      <span className="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">3.</span>
+                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-white/50 dark:bg-white/[0.05] border border-slate-100 dark:border-slate-800">
+                      <span className="font-semibold text-accent tabular-nums">3.</span>
                       <span>去重策略（完整链接/主机端口）</span>
                     </div>
-                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
-                      <span className="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">4.</span>
+                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-white/50 dark:bg-white/[0.05] border border-slate-100 dark:border-slate-800">
+                      <span className="font-semibold text-accent tabular-nums">4.</span>
                       <span>排序策略（按地区/名称排序）</span>
                     </div>
-                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
-                      <span className="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">5.</span>
+                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-white/50 dark:bg-white/[0.05] border border-slate-100 dark:border-slate-800">
+                      <span className="font-semibold text-accent tabular-nums">5.</span>
                       <span>重命名模板（标准化节点名）</span>
                     </div>
-                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
-                      <span className="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">6.</span>
+                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-white/50 dark:bg-white/[0.05] border border-slate-100 dark:border-slate-800">
+                      <span className="font-semibold text-accent tabular-nums">6.</span>
                       <span>并入自建 VPS 节点</span>
                     </div>
                   </div>

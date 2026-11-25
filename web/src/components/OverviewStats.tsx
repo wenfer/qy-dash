@@ -51,10 +51,10 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview, servers 
     <>
       <div className={`grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5 ${widgets.length > 0 ? 'mb-2.5' : 'mb-3'}`}>
         {/* 1. Host Health Overview */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-md px-3 py-2 flex flex-col justify-between shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+        <div className="glass-card px-3 py-2 flex flex-col justify-between">
           <div className="flex items-center justify-between text-2xs text-slate-500 dark:text-slate-400">
             <span className="font-medium">集群状态</span>
-            <span className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums">
+            <span className="font-mono text-ok font-semibold tabular-nums">
               {onlineRate}% 在线
             </span>
           </div>
@@ -67,9 +67,9 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview, servers 
                 / {totalCount} 台
               </span>
             </div>
-            <div className="w-16 bg-slate-100 dark:bg-slate-800 rounded-full h-1 overflow-hidden">
+            <div className="w-16 bg-white/55 dark:bg-white/[0.08] rounded-full h-1 overflow-hidden">
               <div
-                className="bg-emerald-500 dark:bg-emerald-400 h-1 rounded-full transition-[width] duration-150 ease-out"
+                className="bg-ok h-1 rounded-full transition-[width] duration-150 ease-out"
                 style={{ width: `${onlineRate}%` }}
               />
             </div>
@@ -77,16 +77,16 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview, servers 
         </div>
 
         {/* 2. Bandwidth Rates */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-md px-3 py-2 flex flex-col justify-between shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+        <div className="glass-card px-3 py-2 flex flex-col justify-between">
           <div className="text-2xs font-medium text-slate-500 dark:text-slate-400">
             实时带宽
           </div>
           <div className="mt-1 flex items-center justify-between text-xs font-mono">
-            <div className="flex items-center space-x-1 text-sky-600 dark:text-sky-400 font-semibold tabular-nums">
+            <div className="flex items-center space-x-1 text-accent font-semibold tabular-nums">
               <ArrowUp size={11} className="shrink-0" />
               <span>{formatSpeed(overview?.total_upload_speed ?? 0)}</span>
             </div>
-            <div className="flex items-center space-x-1 text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums">
+            <div className="flex items-center space-x-1 text-ok font-semibold tabular-nums">
               <ArrowDown size={11} className="shrink-0" />
               <span>{formatSpeed(overview?.total_download_speed ?? 0)}</span>
             </div>
@@ -94,18 +94,18 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview, servers 
         </div>
 
         {/* 3. Cumulative Traffic (Current Natural Month) */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-md px-3 py-2 flex flex-col justify-between shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+        <div className="glass-card px-3 py-2 flex flex-col justify-between">
           <div className="text-2xs font-medium text-slate-500 dark:text-slate-400">
             当月流量
           </div>
           <div className="mt-1 flex items-center justify-between text-2xs sm:text-xs font-mono">
             <div className="flex items-center space-x-1 text-slate-700 dark:text-slate-300 tabular-nums">
-              <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
+              <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" />
               <span className="text-slate-400 dark:text-slate-500 text-3xs">出</span>
               <span className="font-semibold">{formatBytes(overview?.total_sent ?? 0)}</span>
             </div>
             <div className="flex items-center space-x-1 text-slate-700 dark:text-slate-300 tabular-nums">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+              <span className="w-1.5 h-1.5 rounded-full bg-ok shrink-0" />
               <span className="text-slate-400 dark:text-slate-500 text-3xs">入</span>
               <span className="font-semibold">{formatBytes(overview?.total_recv ?? 0)}</span>
             </div>
@@ -113,10 +113,10 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview, servers 
         </div>
 
         {/* 4. Protocol Service Overview */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-md px-3 py-2 flex flex-col justify-between shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+        <div className="glass-card px-3 py-2 flex flex-col justify-between">
           <div className="flex items-center justify-between text-2xs font-medium text-slate-500 dark:text-slate-400">
             <span>代理核心</span>
-            <ShieldCheck size={13} className="text-sky-500 dark:text-sky-400 shrink-0" />
+            <ShieldCheck size={13} className="text-accent shrink-0" />
           </div>
           <div className="mt-1 flex items-baseline space-x-1">
             {totalNodes > 0 ? (

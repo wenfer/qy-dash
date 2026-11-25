@@ -141,7 +141,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="快速搜索策略组名称、测速 URL 或成员地区..."
-            className="w-full bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-md pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition"
+            className="w-full bg-white/75 dark:bg-white/[0.07]/60 border border-slate-200 dark:border-slate-800 rounded-md pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition"
           />
           {searchQuery && (
             <button
@@ -155,7 +155,7 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
         <button
           type="button"
           onClick={() => onAddGroup()}
-          className="px-2.5 py-1.5 rounded-md bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition flex items-center space-x-1 shrink-0 cursor-pointer shadow-xs"
+          className="px-2.5 py-1.5 rounded-md bg-accent hover:bg-accent/85 text-white text-xs font-semibold transition flex items-center space-x-1 shrink-0 cursor-pointer shadow-xs"
           title="添加新策略组"
         >
           <Plus size={13} />
@@ -164,13 +164,13 @@ export const SubProfileGroupsTab: React.FC<SubProfileGroupsTabProps> = ({
       </div>
 
       {groups.length === 0 && (
-        <div className="text-center py-12 bg-slate-50 dark:bg-slate-950/30 border border-dashed border-slate-200 dark:border-slate-800 rounded-lg">
+        <div className="text-center py-12 bg-white/50 dark:bg-white/[0.05] border border-dashed border-slate-200 dark:border-slate-800 rounded-lg">
           <p className="text-xs text-slate-600 dark:text-slate-400 font-medium">
             未配置策略组，将采用内置方案（主组 + 自动测速）。
           </p>
           <button
             onClick={() => onAddGroup()}
-            className="mt-3 px-3.5 py-1.5 rounded-md bg-sky-600 text-white text-xs font-semibold hover:bg-sky-500 transition inline-flex items-center space-x-1 cursor-pointer shadow-xs"
+            className="mt-3 px-3.5 py-1.5 rounded-md bg-accent text-white text-xs font-semibold hover:bg-accent/85 transition inline-flex items-center space-x-1 cursor-pointer shadow-xs"
           >
             <Plus size={12} />
             <span>添加第一个策略组</span>

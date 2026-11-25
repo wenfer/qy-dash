@@ -239,7 +239,7 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
         <div className="max-w-md w-full p-6 rounded-lg bg-slate-900 border border-slate-800 shadow-xl text-center space-y-4">
-          <AlertTriangle size={24} className="text-rose-500 mx-auto" />
+          <AlertTriangle size={24} className="text-bad mx-auto" />
           <div>
             <h2 className="text-lg font-semibold text-white">终端分享链接已失效</h2>
             <p className="text-xs text-slate-400 mt-2 leading-relaxed">
@@ -266,7 +266,7 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
         {/* Left: Server Name & Diagnostic Context */}
         <div className="flex items-center space-x-3 min-w-0">
           <div className="flex items-center space-x-2">
-            <TerminalIcon size={14} className="text-sky-400 shrink-0" />
+            <TerminalIcon size={14} className="text-accent shrink-0" />
             <span className="font-semibold text-xs sm:text-sm text-white truncate max-w-[160px] sm:max-w-[260px]">
               {shareInfo?.server_name || '连接中...'}
             </span>
@@ -281,10 +281,10 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
             <span
               className={`w-1.5 h-1.5 rounded-full ${
                 status === 'connected'
-                  ? 'bg-emerald-400'
+                  ? 'bg-ok'
                   : status === 'connecting'
-                  ? 'bg-amber-400'
-                  : 'bg-rose-500'
+                  ? 'bg-warn'
+                  : 'bg-bad'
               }`}
             />
             <span className="text-slate-400 hidden md:inline">
@@ -295,9 +295,9 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
 
         {/* Center: Countdown Timer */}
         <div className="flex items-center space-x-1.5 text-2xs sm:text-xs font-mono font-medium px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-300">
-          <Clock size={12} className={remainingSeconds < 300 ? 'text-rose-400' : 'text-amber-400'} />
+          <Clock size={12} className={remainingSeconds < 300 ? 'text-bad' : 'text-warn'} />
           <span className="text-slate-400 hidden sm:inline">剩余有效时间:</span>
-          <span className={remainingSeconds < 300 ? 'text-rose-400 font-bold' : 'text-amber-300'}>
+          <span className={remainingSeconds < 300 ? 'text-bad font-bold' : 'text-warn/40'}>
             {formattedRemaining}
           </span>
         </div>
@@ -308,7 +308,7 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
           <button
             type="button"
             onClick={() => setShowAiModal(true)}
-            className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-md bg-slate-900 border border-slate-700 text-sky-400 hover:bg-slate-800 hover:text-sky-300 text-2xs sm:text-xs font-medium transition cursor-pointer"
+            className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-md bg-slate-900 border border-slate-700 text-accent hover:bg-slate-800 hover:text-accent text-2xs sm:text-xs font-medium transition cursor-pointer"
           >
             <Bot size={12} />
             <span>API 说明</span>
@@ -321,7 +321,7 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
             className="p-1.5 text-slate-400 hover:text-white rounded-md hover:bg-slate-800 transition cursor-pointer"
             title="重新连接终端"
           >
-            <RefreshCw size={13} className={status === 'connecting' ? 'animate-spin text-sky-400' : ''} />
+            <RefreshCw size={13} className={status === 'connecting' ? 'animate-spin text-accent' : ''} />
           </button>
 
           {/* Clear */}
@@ -343,11 +343,11 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
 
       {/* AI Help & cURL Modal */}
       {showAiModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-3 sm:p-4">
+        <div className="fixed inset-0 z-50 backdrop-blur-md bg-slate-950/85 flex items-center justify-center p-3 sm:p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-xl w-full p-5 space-y-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div className="flex items-center space-x-2">
-                <Bot size={16} className="text-sky-400" />
+                <Bot size={16} className="text-accent" />
                 <h3 className="font-bold text-sm text-white">命令执行接口</h3>
               </div>
               <button
@@ -367,18 +367,18 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between font-mono text-2xs text-slate-400">
                   <span className="flex items-center gap-1 font-semibold text-slate-200">
-                    <Code2 size={12} className="text-sky-400" />
+                    <Code2 size={12} className="text-accent" />
                     <span>cURL 示例</span>
                   </span>
                   <button
                     onClick={() => copyToClipboard(curlSnippet, setCopiedCurl)}
-                    className="text-sky-400 hover:underline flex items-center gap-1 cursor-pointer"
+                    className="text-accent hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     {copiedCurl ? <Check size={11} /> : <Copy size={11} />}
                     <span>{copiedCurl ? '已复制' : '复制命令'}</span>
                   </button>
                 </div>
-                <pre className="p-3 rounded-md bg-slate-950 border border-slate-800 font-mono text-2xs text-sky-200 whitespace-pre-wrap overflow-x-auto select-all">
+                <pre className="p-3 rounded-md bg-slate-950 border border-slate-800 font-mono text-2xs text-accent whitespace-pre-wrap overflow-x-auto select-all">
                   {curlSnippet}
                 </pre>
               </div>
@@ -387,12 +387,12 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
               <div className="space-y-1.5 pt-1">
                 <div className="flex items-center justify-between font-mono text-2xs text-slate-400">
                   <span className="flex items-center gap-1 font-semibold text-slate-200">
-                    <Bot size={12} className="text-sky-400" />
+                    <Bot size={12} className="text-accent" />
                     <span>AI 接入提示词</span>
                   </span>
                   <button
                     onClick={() => copyToClipboard(aiPromptSnippet, setCopiedAiPrompt)}
-                    className="text-sky-400 hover:underline flex items-center gap-1 cursor-pointer"
+                    className="text-accent hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     {copiedAiPrompt ? <Check size={11} /> : <Copy size={11} />}
                     <span>{copiedAiPrompt ? '已复制' : '复制提示词'}</span>

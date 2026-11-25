@@ -142,10 +142,10 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[60] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-[60] backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150"
       {...backdropProps}
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-xl dark:shadow-2xl">
+      <div className="glass-modal rounded-lg max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -169,7 +169,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="例如：主力订阅"
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs"
+              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs"
             />
           </div>
 
@@ -180,7 +180,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               name="format"
               value={format}
               onChange={(e) => setFormat(e.target.value as SubscriptionOutput['format'])}
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs cursor-pointer"
+              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs cursor-pointer"
             >
               {FORMAT_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -194,14 +194,14 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
           <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 space-y-1.5 text-xs">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-1.5 font-semibold text-slate-900 dark:text-slate-100">
-                <Zap size={14} className="text-sky-600 dark:text-sky-400" />
+                <Zap size={14} className="text-accent" />
                 <span>本系统自建节点 ({selfBuiltNodes.length} 个运行就绪)</span>
               </div>
               <span
                 className={`inline-flex items-center space-x-1 text-2xs font-medium px-2 py-0.5 rounded-sm border ${
                   hasEmbedRule
-                    ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
-                    : 'bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400 border-slate-200 dark:border-slate-700'
+                    ? 'bg-white/55 dark:bg-white/[0.08] text-ok border-slate-200 dark:border-slate-700'
+                    : 'bg-white/55 dark:bg-white/[0.08] text-warn border-slate-200 dark:border-slate-700'
                 }`}
               >
                 {hasEmbedRule ? (
@@ -227,7 +227,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">引用外部机场源</label>
             {sources.length === 0 ? (
-              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/30 text-xs text-slate-600 dark:text-slate-400">
+              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] text-xs text-slate-600 dark:text-slate-400">
                 未配置外部机场源（若勾选了含自建规则，此输出订阅将作为纯自建 VPS 节点专线使用）。
               </div>
             ) : (
@@ -254,9 +254,9 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
           </div>
 
           {/* 全局转换规则与分流规则统一自动生效说明 */}
-          <div className="p-3 rounded-lg border border-sky-200 dark:border-sky-800/80 bg-sky-50/70 dark:bg-sky-950/40 space-y-1.5 text-xs">
-            <div className="flex items-center space-x-2 font-semibold text-sky-900 dark:text-sky-200">
-              <CheckCircle2 size={15} className="text-sky-600 dark:text-sky-400 shrink-0" />
+          <div className="p-3 rounded-lg border border-accent/25 bg-accent/10 space-y-1.5 text-xs">
+            <div className="flex items-center space-x-2 font-semibold text-accent dark:text-accent">
+              <CheckCircle2 size={15} className="text-accent shrink-0" />
               <span>已自动绑定全局转换规则与全局分流规则</span>
             </div>
           </div>
@@ -267,14 +267,14 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               value={stripPrefix}
               onChange={(e) => setStripPrefix(e.target.value)}
               placeholder="【精品】"
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs"
+              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs"
             />
           </div>
 
           {/* 流量配额与控制 */}
           <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 space-y-3">
             <div className="flex items-center space-x-1.5 font-semibold text-xs text-slate-800 dark:text-slate-200">
-              <Gauge size={14} className="text-sky-500 shrink-0" />
+              <Gauge size={14} className="text-accent shrink-0" />
               <span>流量配额与控制</span>
             </div>
 
@@ -302,8 +302,8 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                       }}
                       className={`text-2xs px-1.5 py-0.5 rounded border transition cursor-pointer ${
                         limitVal === p.val && limitUnit === p.unit
-                          ? 'bg-sky-50 dark:bg-sky-950/60 border-sky-400 text-sky-600 dark:text-sky-300 font-semibold'
-                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300'
+                          ? 'bg-accent/10 border-accent/25 text-accent font-semibold'
+                          : 'glass-chip text-slate-600 dark:text-slate-400 hover:border-slate-300'
                       }`}
                     >
                       {p.label}
@@ -320,13 +320,13 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                   value={limitVal}
                   onChange={(e) => setLimitVal(e.target.value)}
                   placeholder="留空或填 0 表示不限制"
-                  className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs"
+                  className="flex-1 glass-modal rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs"
                 />
                 <select
                   id="output-traffic-unit"
                   value={limitUnit}
                   onChange={(e) => setLimitUnit(e.target.value as 'MB' | 'GB' | 'TB')}
-                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs cursor-pointer"
+                  className="glass-modal rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs cursor-pointer"
                 >
                   <option value="MB">MB</option>
                   <option value="GB">GB</option>
@@ -352,7 +352,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                       key={p.label}
                       type="button"
                       onClick={() => setExpireAt(p.days > 0 ? addDaysToToday(p.days) : '')}
-                      className="text-2xs px-1.5 py-0.5 rounded border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 transition cursor-pointer"
+                      className="text-2xs px-1.5 py-0.5 rounded border glass-chip text-slate-600 dark:text-slate-400 hover:border-slate-300 transition cursor-pointer"
                     >
                       {p.label}
                     </button>
@@ -364,7 +364,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                 type="date"
                 value={expireAt}
                 onChange={(e) => setExpireAt(e.target.value)}
-                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs cursor-pointer"
+                className="w-full glass-modal rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs cursor-pointer"
               />
             </div>
 
@@ -378,7 +378,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                   id="output-over-quota-action"
                   value={overQuotaAction}
                   onChange={(e) => setOverQuotaAction(e.target.value as 'block' | 'notice')}
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs cursor-pointer"
+                  className="w-full glass-modal rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs cursor-pointer"
                 >
                   <option value="block">严格阻断 (403)</option>
                   <option value="notice">提示节点 (展示说明)</option>
@@ -393,7 +393,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                   id="output-traffic-reset-day"
                   value={trafficResetDay}
                   onChange={(e) => setTrafficResetDay(Number(e.target.value))}
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs cursor-pointer"
+                  className="w-full glass-modal rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs cursor-pointer"
                 >
                   <option value={0}>不自动重置</option>
                   <option value={1}>每月 1 号</option>
@@ -419,7 +419,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                     onClick={() => {
                       setUsedVal('0');
                     }}
-                    className="text-2xs text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+                    className="text-2xs text-accent hover:underline cursor-pointer"
                   >
                     清零已用
                   </button>
@@ -432,12 +432,12 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                     value={usedVal}
                     onChange={(e) => setUsedVal(e.target.value)}
                     placeholder="0"
-                    className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs"
+                    className="flex-1 glass-modal rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs"
                   />
                   <select
                     value={usedUnit}
                     onChange={(e) => setUsedUnit(e.target.value as 'MB' | 'GB' | 'TB')}
-                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition shadow-xs cursor-pointer"
+                    className="glass-modal rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition shadow-xs cursor-pointer"
                   >
                     <option value="MB">MB</option>
                     <option value="GB">GB</option>
@@ -456,12 +456,12 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
               value={cacheTtl}
               placeholder="0 表示按服务端默认 300 秒"
               onChange={(e) => setCacheTtl(Math.max(0, Number(e.target.value) || 0))}
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 transition tabular-nums shadow-xs"
+              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-accent transition tabular-nums shadow-xs"
             />
           </div>
 
           {error && (
-            <div className="text-xs text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 font-medium">
+            <div className="text-xs text-bad bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 font-medium">
               {error}
             </div>
           )}
@@ -470,7 +470,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
         <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-950/60">
           <button
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white/70 dark:bg-white/10 hover:bg-white/90 dark:hover:bg-white/15 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
           >
             取消
           </button>
@@ -478,7 +478,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
             id="output-submit-btn"
             onClick={handleSubmit}
             disabled={saving}
-            className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+            className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-accent hover:bg-accent/85 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
           >
             {saving && <Loader2 size={12} className="animate-spin" />}
             <span>{saving ? '保存中...' : '保存'}</span>

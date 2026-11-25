@@ -16,8 +16,8 @@ interface SubSourceCardProps {
 /** 状态灯语义：绿=正常、琥珀=进行中、灰=从未拉取、红=失败、灰白=已停用 */
 function statusMeta(source: SubscriptionSource): { dot: string; text: string } {
   if (!source.enabled) return { dot: 'bg-slate-400 dark:bg-slate-600', text: '已停用' };
-  if (source.last_status === 'ok') return { dot: 'bg-emerald-400', text: '正常' };
-  if (source.last_status === 'error') return { dot: 'bg-rose-400', text: '失败' };
+  if (source.last_status === 'ok') return { dot: 'bg-ok', text: '正常' };
+  if (source.last_status === 'error') return { dot: 'bg-bad', text: '失败' };
   return { dot: 'bg-slate-500', text: '未拉取' };
 }
 
@@ -145,7 +145,7 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 sm:p-4 space-y-3 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+    <div className="glass-modal rounded-lg p-3 sm:p-4 space-y-3 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
       {/* 顶栏：状态灯 + 源名称 + 格式/状态标签 + 关键指标 (节点数/更新时间) + 快捷操作组 */}
       <div className="flex items-center justify-between gap-3 min-w-0">
         <div className="flex items-center gap-2 min-w-0 flex-wrap">
@@ -156,12 +156,12 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
           <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate" title={source.name}>
             {source.name}
           </span>
-          <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 font-medium">
+          <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 font-medium">
             {isBuiltin ? '内置' : source.format}
           </span>
           {source.prefix && (
             <span
-              className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 font-medium font-mono"
+              className="text-2xs px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 font-medium font-mono"
               title={`节点名称前缀: ${source.prefix}`}
             >
               前缀: {source.prefix}
@@ -169,14 +169,14 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
           )}
           {source.proxy_mode && source.proxy_mode !== 'direct' && (
             <span
-              className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 font-medium"
+              className="text-2xs px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 font-medium"
               title={source.proxy_mode === 'auto' ? '通过可用节点池自动优选代拉' : `指定节点代拉 (${source.proxy_mode})`}
             >
               {source.proxy_mode === 'auto' ? '代拉: 自动' : '代拉: 指定节点'}
             </span>
           )}
           {!source.enabled && (
-            <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 shrink-0 font-medium">
+            <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 shrink-0 font-medium">
               已停用
             </span>
           )}
@@ -188,14 +188,14 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
               <button
                 type="button"
                 onClick={() => onViewNodes(source.id)}
-                className="tabular-nums hover:text-sky-600 dark:hover:text-sky-400 cursor-pointer flex items-center gap-1 group text-left"
+                className="tabular-nums hover:text-accent cursor-pointer flex items-center gap-1 group text-left"
                 title="点击跳转至节点池查看该源所有节点"
               >
                 <span>节点</span>
-                <span className="text-slate-900 dark:text-slate-100 font-semibold group-hover:text-sky-600 dark:group-hover:text-sky-400 underline underline-offset-2">
+                <span className="text-slate-900 dark:text-slate-100 font-semibold group-hover:text-accent dark:group-hover:text-accent underline underline-offset-2">
                   {source.node_count}
                 </span>
-                <ExternalLink size={10} className="text-slate-400 group-hover:text-sky-500 opacity-60 group-hover:opacity-100 transition-opacity" />
+                <ExternalLink size={10} className="text-slate-400 group-hover:text-accent opacity-60 group-hover:opacity-100 transition-opacity" />
               </button>
             ) : (
               <span className="tabular-nums">
@@ -216,12 +216,12 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
               onClick={handleCopyUrl}
               disabled={loadingUrl}
               title={copied ? '已复制订阅链接' : '复制订阅链接'}
-              className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+              className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-accent hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
             >
               {loadingUrl ? (
                 <Loader2 size={13} className="animate-spin" />
               ) : copied ? (
-                <Check size={13} className="text-emerald-500" />
+                <Check size={13} className="text-ok" />
               ) : (
                 <Copy size={13} />
               )}
@@ -231,14 +231,14 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
             onClick={handleRefresh}
             disabled={refreshing}
             title="立即拉取并刷新节点"
-            className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+            className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-accent hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
           >
             {refreshing ? <Loader2 size={13} className="animate-spin" /> : <RotateCw size={13} />}
           </button>
           <button
             onClick={() => onPreview(source)}
             title="试拉取并预览解析结果"
-            className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-accent hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <Eye size={13} />
           </button>
@@ -246,18 +246,18 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
             onClick={handleToggleEnabled}
             disabled={toggling}
             title={source.enabled ? '停用订阅源' : '启用订阅源'}
-            className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+            className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-accent hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
           >
             {toggling ? (
               <Loader2 size={13} className="animate-spin" />
             ) : (
-              <Power size={13} className={source.enabled ? 'text-emerald-500' : 'text-slate-400'} />
+              <Power size={13} className={source.enabled ? 'text-ok' : 'text-slate-400'} />
             )}
           </button>
           <button
             onClick={onEdit.bind(null, source)}
             title="编辑"
-            className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-accent hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <Edit3 size={13} />
           </button>
@@ -265,7 +265,7 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
             onClick={handleDelete}
             disabled={deleting}
             title="删除"
-            className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+            className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-bad hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
           >
             {deleting ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
           </button>
@@ -313,9 +313,9 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
               onClick={handleCopyUrl}
               disabled={loadingUrl}
               title={copied ? '已复制' : '复制完整链接'}
-              className="p-0.5 rounded text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition cursor-pointer"
+              className="p-0.5 rounded text-slate-400 hover:text-accent hover:bg-slate-200/60 dark:hover:bg-slate-800 transition cursor-pointer"
             >
-              {copied ? <Check size={11} className="text-emerald-500" /> : <Copy size={11} />}
+              {copied ? <Check size={11} className="text-ok" /> : <Copy size={11} />}
             </button>
           </div>
         )}
@@ -328,15 +328,15 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
 
       {/* 错误提示 */}
       {source.last_status === 'error' && source.last_error && (
-        <div className="flex items-start gap-1.5 text-xs text-rose-600 dark:text-rose-400 bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 rounded-sm px-2.5 py-1.5 font-medium">
-          <AlertCircle size={12} className="mt-0.5 shrink-0 text-rose-500" />
+        <div className="flex items-start gap-1.5 text-xs text-bad bg-bad/10 border border-bad/25 rounded-sm px-2.5 py-1.5 font-medium">
+          <AlertCircle size={12} className="mt-0.5 shrink-0 text-bad" />
           <span className="break-all">{source.last_error}</span>
         </div>
       )}
 
       {error && (
-        <div className="flex items-start gap-1.5 text-xs text-rose-600 dark:text-rose-400 bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 rounded-sm px-2.5 py-1.5 font-medium">
-          <AlertCircle size={12} className="mt-0.5 shrink-0 text-rose-500" />
+        <div className="flex items-start gap-1.5 text-xs text-bad bg-bad/10 border border-bad/25 rounded-sm px-2.5 py-1.5 font-medium">
+          <AlertCircle size={12} className="mt-0.5 shrink-0 text-bad" />
           <span className="break-all">{error}</span>
         </div>
       )}

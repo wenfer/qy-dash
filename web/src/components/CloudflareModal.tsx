@@ -235,10 +235,10 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
       {...backdropProps}
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full p-6 relative shadow-xl dark:shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+      <div className="glass-modal rounded-lg max-w-lg w-full p-6 relative animate-in fade-in zoom-in-95 duration-150">
         <div className="flex justify-between items-center mb-4">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">Cloudflare API 配置</h3>
@@ -253,16 +253,16 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
 
         {statusMsg && (
           <div
-            className={`mb-4 text-xs p-3 rounded-lg flex items-center space-x-2 border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 ${
+            className={`mb-4 text-xs p-3 rounded-lg flex items-center space-x-2 border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] ${
               statusMsg.type === 'success'
-                ? 'text-emerald-700 dark:text-emerald-400 font-medium'
-                : 'text-rose-600 dark:text-rose-400 font-medium'
+                ? 'text-ok font-medium'
+                : 'text-bad font-medium'
             }`}
           >
             {statusMsg.type === 'success' ? (
-              <CheckCircle2 size={16} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <CheckCircle2 size={16} className="shrink-0 text-ok" />
             ) : (
-              <AlertCircle size={16} className="shrink-0 text-rose-600 dark:text-rose-400" />
+              <AlertCircle size={16} className="shrink-0 text-bad" />
             )}
             <span>{statusMsg.text}</span>
           </div>
@@ -279,7 +279,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                 type="button"
                 onClick={handleVerify}
                 disabled={verifying}
-                className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 disabled:opacity-50 transition border border-slate-300 dark:border-slate-700/80 cursor-pointer shadow-xs"
+                className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm text-xs font-medium bg-white/55 dark:bg-white/[0.08] hover:bg-slate-200 dark:hover:bg-slate-700 text-accent disabled:opacity-50 transition border border-slate-300 dark:border-slate-700/80 cursor-pointer shadow-xs"
                 title="验证 Token 是否有效"
               >
                 {verifying ? (
@@ -304,7 +304,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                 setToken(e.target.value);
                 setVerifyResult(null);
               }}
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500 shadow-xs"
+              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent shadow-xs"
             />
             <p className="text-2xs text-slate-500 mt-1">
               权限建议: 账户资源 &gt; 区域 (Zone) &gt; DNS &gt; 编辑 (Edit)
@@ -313,31 +313,31 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
 
           {/* Verification Result Feedback Card */}
           {verifying && (
-            <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 flex items-center space-x-2 text-slate-600 dark:text-slate-400">
-              <Loader2 size={14} className="animate-spin text-sky-500 shrink-0" />
+            <div className="bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg p-3 flex items-center space-x-2 text-slate-600 dark:text-slate-400">
+              <Loader2 size={14} className="animate-spin text-accent shrink-0" />
               <span>正在验证 Token 并查询托管域名...</span>
             </div>
           )}
 
           {verifyResult && !verifying && (
             <div
-              className={`rounded-lg p-3 border text-xs space-y-2 bg-slate-50 dark:bg-slate-950 ${
+              className={`rounded-lg p-3 border text-xs space-y-2 bg-white/50 dark:bg-white/[0.05] ${
                 verifyResult.valid
-                  ? 'border-emerald-200 dark:border-emerald-900/60 text-slate-800 dark:text-slate-300'
-                  : 'border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-300'
+                  ? 'border-ok/25 text-slate-800 dark:text-slate-300'
+                  : 'border-bad/25 text-bad'
               }`}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-1.5 font-semibold">
                   {verifyResult.valid ? (
                     <>
-                      <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span className="text-emerald-700 dark:text-emerald-400">Token 验证通过 (状态: {verifyResult.status || 'active'})</span>
+                      <CheckCircle2 size={14} className="text-ok shrink-0" />
+                      <span className="text-ok">Token 验证通过 (状态: {verifyResult.status || 'active'})</span>
                     </>
                   ) : (
                     <>
-                      <AlertCircle size={14} className="text-rose-600 dark:text-rose-400 shrink-0" />
-                      <span className="text-rose-700 dark:text-rose-400">Token 验证失败</span>
+                      <AlertCircle size={14} className="text-bad shrink-0" />
+                      <span className="text-bad">Token 验证失败</span>
                     </>
                   )}
                 </div>
@@ -349,7 +349,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
               </div>
 
               {!verifyResult.valid && (
-                <div className="text-xs text-rose-700 dark:text-slate-400 break-all mt-1">
+                <div className="text-xs text-bad dark:text-bad/70 break-all mt-1">
                   {verifyResult.message}
                 </div>
               )}
@@ -373,12 +373,12 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                             }}
                             className={`px-2 py-0.5 rounded-sm text-xs font-mono border transition cursor-pointer ${
                               domain === z.name
-                                ? 'bg-sky-50 dark:bg-sky-500/20 border-sky-300 dark:border-sky-500 text-sky-700 dark:text-sky-300 font-semibold shadow-xs'
-                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-500 hover:text-slate-900 dark:hover:text-white shadow-xs'
+                                ? 'bg-accent/10 dark:bg-accent/20 border-accent/25 text-accent font-semibold shadow-xs'
+                                : 'bg-white/70 dark:bg-white/10 border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-500 hover:text-slate-900 dark:hover:text-white shadow-xs'
                             }`}
                           >
                             {z.name}
-                            {domain === z.name && <Check size={11} className="inline ml-1 text-sky-600 dark:text-sky-400" />}
+                            {domain === z.name && <Check size={11} className="inline ml-1 text-accent" />}
                           </button>
                         ))}
                       </div>
@@ -392,14 +392,14 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                   {domain.trim() && (
                     <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80 text-xs">
                       {verifyResult.domain_matched ? (
-                        <div className="text-emerald-700 dark:text-emerald-400 flex items-center space-x-1.5 font-medium">
+                        <div className="text-ok flex items-center space-x-1.5 font-medium">
                           <CheckCircle2 size={13} className="shrink-0" />
                           <span>
                             域名 <span className="font-mono font-semibold">{verifyResult.domain}</span> 权限校验通过 (Zone ID: <span className="font-mono">{verifyResult.zone_id}</span>)
                           </span>
                         </div>
                       ) : (
-                        <div className="text-amber-700 dark:text-amber-400 flex items-center space-x-1.5 font-medium">
+                        <div className="text-warn flex items-center space-x-1.5 font-medium">
                           <AlertCircle size={13} className="shrink-0" />
                           <span>
                             {verifyResult.domain_error || `域名 ${domain} 未在当前 Token 授权范围匹配到`}
@@ -424,7 +424,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
               placeholder="例如: example.com"
               value={domain}
               onChange={(e) => setDomain(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500 shadow-xs"
+              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent shadow-xs"
             />
           </div>
 
@@ -443,7 +443,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
               placeholder="例如: 023e105f4ecef8ad9ca31a8372d0c353 (可选)"
               value={zoneId}
               onChange={(e) => setZoneId(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500 text-xs shadow-xs"
+              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent text-xs shadow-xs"
             />
           </div>
 
@@ -452,7 +452,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
             <div className="flex items-center justify-between mb-2">
               <div>
                 <div className="text-slate-800 dark:text-slate-300 font-semibold flex items-center gap-1.5">
-                  <RefreshCw size={13} className={ddnsEnabled ? 'text-emerald-500' : 'text-slate-400'} />
+                  <RefreshCw size={13} className={ddnsEnabled ? 'text-ok' : 'text-slate-400'} />
                   <span>IP 自动维护</span>
                 </div>
                 <p className="text-2xs text-slate-500 mt-0.5">
@@ -466,7 +466,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                 disabled={ddnsLoading || saving}
                 onClick={handleToggleDDNS}
                 className={`relative w-11 h-6 rounded-full transition-colors shrink-0 cursor-pointer disabled:opacity-50 ${
-                  ddnsEnabled ? 'bg-sky-500' : 'bg-slate-300 dark:bg-slate-700'
+                  ddnsEnabled ? 'bg-accent' : 'bg-slate-300 dark:bg-slate-700'
                 }`}
                 title={ddnsEnabled ? '点击关闭自动维护' : '点击开启自动维护'}
               >
@@ -479,7 +479,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
             </div>
 
             {ddnsStatus && (
-              <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2.5 text-xs shadow-xs">
+              <div className="bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2.5 text-xs shadow-xs">
                 <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 font-medium">
                   <span>自动维护的节点</span>
                   <span className="tabular-nums text-slate-900 dark:text-slate-200 font-semibold">
@@ -493,7 +493,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                     value={ddnsInterval}
                     onChange={(e) => setDdnsInterval(Number(e.target.value))}
                     disabled={!ddnsEnabled || ddnsLoading}
-                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2 py-0.5 text-slate-900 dark:text-slate-200 text-xs focus:outline-none focus:border-sky-500 disabled:opacity-50 cursor-pointer shadow-xs"
+                    className="glass-chip rounded-sm px-2 py-0.5 text-slate-900 dark:text-slate-200 text-xs focus:outline-none focus:border-accent disabled:opacity-50 cursor-pointer shadow-xs"
                   >
                     {INTERVAL_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -522,7 +522,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                   type="button"
                   onClick={handleSyncNow}
                   disabled={syncingNow || ddnsLoading}
-                  className="w-full inline-flex items-center justify-center space-x-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 disabled:opacity-50 transition border border-slate-200 dark:border-slate-700/80 cursor-pointer font-medium shadow-xs"
+                  className="w-full inline-flex items-center justify-center space-x-1.5 px-3 py-1.5 rounded-lg bg-white/70 dark:bg-white/10 hover:bg-slate-50 dark:hover:bg-slate-700 text-accent disabled:opacity-50 transition border border-slate-200 dark:border-slate-700/80 cursor-pointer font-medium shadow-xs"
                 >
                   {syncingNow ? (
                     <>
@@ -541,10 +541,10 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
 
             {ddnsSyncMsg && (
               <div
-                className={`mt-2 text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 ${
+                className={`mt-2 text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] ${
                   ddnsSyncMsg.type === 'success'
-                    ? 'text-emerald-700 dark:text-emerald-400 font-medium'
-                    : 'text-rose-600 dark:text-rose-400 font-medium'
+                    ? 'text-ok font-medium'
+                    : 'text-bad font-medium'
                 }`}
               >
                 {ddnsSyncMsg.text}
@@ -557,14 +557,14 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent font-medium transition cursor-pointer shadow-xs"
+              className="px-4 py-2 rounded-lg bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent font-medium transition cursor-pointer shadow-xs"
             >
               取消
             </button>
             <button
               type="submit"
               disabled={saving || verifying}
-              className="px-5 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-medium transition cursor-pointer shadow-xs"
+              className="px-5 py-2 rounded-lg bg-accent hover:bg-accent/85 disabled:opacity-50 text-white font-medium transition cursor-pointer shadow-xs"
             >
               {saving ? '正在保存...' : '保存配置'}
             </button>

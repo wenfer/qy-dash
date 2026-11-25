@@ -55,12 +55,12 @@ export const Header: React.FC<HeaderProps> = ({
     return <Boxes size={13} />;
   };
   return (
-    <header className="border-b border-slate-200 dark:border-slate-800 bg-white/98 dark:bg-slate-900/98 sticky top-0 z-40 transition-colors shadow-xs">
-      <div className="max-w-[1600px] 2xl:max-w-[1840px] 4xl:max-w-[2200px] 5xl:max-w-[2560px] 6xl:max-w-[2880px] 7xl:max-w-[3360px] mx-auto px-4 sm:px-6 lg:px-8 4xl:px-10 min-h-14 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <header className="sticky top-3 z-40 px-3 sm:px-4">
+      <div className="max-w-[1600px] 2xl:max-w-[1840px] 4xl:max-w-[2200px] 5xl:max-w-[2560px] 6xl:max-w-[2880px] 7xl:max-w-[3360px] mx-auto glass-panel px-4 sm:px-5 min-h-14 py-2.5 flex flex-wrap items-center justify-between gap-3">
         {/* Brand Title & Real-time Stream Status */}
         <div className="flex items-center space-x-3 sm:space-x-4">
           <div className="flex items-center space-x-2.5">
-            <Activity size={18} className="text-sky-500 dark:text-sky-400 shrink-0" />
+            <Activity size={18} className="text-accent shrink-0" />
             <div>
               <div className="flex items-center space-x-2">
                 <h1 className="text-base font-semibold text-slate-900 dark:text-white tracking-tight font-sans">QY-DASH</h1>
@@ -71,7 +71,7 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="text-2xs text-slate-500 dark:text-slate-400 flex items-center space-x-1.5">
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    wsConnected ? 'bg-emerald-500' : 'bg-amber-400'
+                    wsConnected ? 'bg-ok' : 'bg-warn'
                   }`}
                 />
                 <span className="font-normal text-slate-600 dark:text-slate-400">{wsConnected ? '实时监控已连接' : '正在重新连接...'}</span>
@@ -82,27 +82,27 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block mx-1" />
 
           {/* Navigation Tabs: 主机监控 & 订阅转换 */}
-          <nav className="flex items-center space-x-1 bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800">
+          <nav className="flex items-center space-x-1 glass-chip p-0.5">
             <button
               onClick={() => onNavigatePage('servers')}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer ${
                 currentPage === 'servers'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
+                  ? 'bg-white/80 dark:bg-white/15 text-slate-900 dark:text-white font-semibold'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
-              <Server size={13} className={currentPage === 'servers' ? 'text-sky-500 dark:text-sky-400' : ''} />
+              <Server size={13} className={currentPage === 'servers' ? 'text-accent' : ''} />
               <span>主机监控</span>
             </button>
             <button
               onClick={() => onNavigatePage('subscriptions')}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer ${
                 currentPage === 'subscriptions'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
+                  ? 'bg-white/80 dark:bg-white/15 text-slate-900 dark:text-white font-semibold'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
-              <Share2 size={13} className={currentPage === 'subscriptions' ? 'text-sky-500 dark:text-sky-400' : ''} />
+              <Share2 size={13} className={currentPage === 'subscriptions' ? 'text-accent' : ''} />
               <span>订阅转换</span>
             </button>
 
@@ -115,12 +115,12 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={() => onNavigatePage(tab.id)}
                   className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
                     isActive
-                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
+                      ? 'bg-white/80 dark:bg-white/15 text-slate-900 dark:text-white font-semibold'
                       : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                   title={tab.title}
                 >
-                  <span className={isActive ? 'text-sky-500 dark:text-sky-400' : ''}>
+                  <span className={isActive ? 'text-accent' : ''}>
                     {renderTabIcon(tab.icon)}
                   </span>
                   <span>{tab.title}</span>
@@ -135,7 +135,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Theme Switcher (Light / Dark) */}
           <button
             onClick={onToggleTheme}
-            className="p-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/60 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
+            className="glass-btn p-1.5 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
             title={theme === 'light' ? '切换至深色模式' : '切换至浅色模式'}
             aria-label="切换明亮/深色主题"
           >
@@ -148,12 +148,12 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Grid / Table View Switcher (Only on Servers page) */}
           {currentPage === 'servers' && (
-            <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-0.5 rounded-md border border-slate-200 dark:border-slate-800">
+            <div className="flex items-center glass-chip p-0.5">
               <button
                 onClick={() => onToggleViewMode('grid')}
                 className={`p-1 rounded text-xs transition cursor-pointer ${
                   viewMode === 'grid'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs border border-slate-200/60 dark:border-slate-700/80'
+                    ? 'bg-white/80 dark:bg-white/15 text-slate-900 dark:text-white'
                     : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
                 }`}
                 title="卡片网格视图"
@@ -165,7 +165,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={() => onToggleViewMode('table')}
                 className={`p-1 rounded text-xs transition cursor-pointer ${
                   viewMode === 'table'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs border border-slate-200/60 dark:border-slate-700/80'
+                    ? 'bg-white/80 dark:bg-white/15 text-slate-900 dark:text-white'
                     : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
                 }`}
                 title="紧凑表格视图"
@@ -180,7 +180,7 @@ export const Header: React.FC<HeaderProps> = ({
           {onOpenPortCheck && (
             <button
               onClick={onOpenPortCheck}
-              className="hidden sm:flex px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/60 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition items-center space-x-1.5 cursor-pointer shadow-xs"
+              className="hidden sm:flex glass-btn px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition items-center space-x-1.5 cursor-pointer"
               title="端口连通性检查 (TCPing)"
             >
               <Network size={13} className="text-slate-500 dark:text-slate-400" />
@@ -191,7 +191,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Cloudflare Integration */}
           <button
             onClick={onOpenCloudflare}
-            className="hidden sm:flex px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/60 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition items-center space-x-1.5 cursor-pointer shadow-xs"
+            className="hidden sm:flex glass-btn px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition items-center space-x-1.5 cursor-pointer"
             title="Cloudflare DNS 自动化配置"
           >
             <Settings size={13} className="text-slate-500 dark:text-slate-400" />
@@ -202,7 +202,7 @@ export const Header: React.FC<HeaderProps> = ({
           {onOpenNotification && (
             <button
               onClick={onOpenNotification}
-              className="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/60 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
+              className="glass-btn px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition inline-flex items-center space-x-1.5 cursor-pointer"
               title="告警通知配置 (Telegram / Webhook)"
             >
               <Bell size={13} className="text-slate-500 dark:text-slate-400" />
@@ -214,10 +214,10 @@ export const Header: React.FC<HeaderProps> = ({
           {onOpenPluginMarket && (
             <button
               onClick={onOpenPluginMarket}
-              className="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/60 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
+              className="glass-btn px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition inline-flex items-center space-x-1.5 cursor-pointer"
               title="插件中心与扩展市场"
             >
-              <Boxes size={13} className="text-sky-500 dark:text-sky-400" />
+              <Boxes size={13} className="text-accent" />
               <span className="hidden sm:inline">插件市场</span>
             </button>
           )}
@@ -226,7 +226,7 @@ export const Header: React.FC<HeaderProps> = ({
           {currentPage === 'servers' && (
             <button
               onClick={onAddServer}
-              className="px-3 py-1.5 rounded-md bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium transition flex items-center space-x-1.5 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+              className="px-3 py-1.5 rounded-md bg-accent hover:bg-accent/85 text-white text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
               title="添加主机"
               aria-label="添加主机"
             >
@@ -237,13 +237,13 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* User Profile & Logout */}
           <div className="h-4 w-px bg-slate-200 dark:bg-slate-800 mx-0.5 hidden sm:block" />
-          <div className="hidden md:flex items-center space-x-1.5 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 text-xs font-mono">
+          <div className="hidden md:flex items-center space-x-1.5 px-2 py-1 glass-chip text-slate-600 dark:text-slate-400 text-xs font-mono">
             <User size={12} className="text-slate-400 dark:text-slate-500" />
             <span>{username || 'admin'}</span>
           </div>
           <button
             onClick={onLogout}
-            className="p-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:border-rose-200 dark:hover:border-rose-800/60 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
+            className="glass-btn p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-bad hover:border-bad/40 transition cursor-pointer"
             title="退出登录"
           >
             <LogOut size={14} />

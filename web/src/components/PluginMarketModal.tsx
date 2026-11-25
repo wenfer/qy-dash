@@ -499,29 +499,29 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 backdrop-blur-md">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-950/60 dark:bg-slate-950/85 transition-opacity duration-150"
+        className="fixed inset-0 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/85 transition-opacity duration-150"
         onClick={onClose}
       />
 
       {/* Modal Dialog */}
       <div
-        className="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-lg shadow-lg border border-slate-200 dark:border-slate-800 overflow-hidden z-10 duration-150 flex flex-col max-h-[90vh]"
+        className="relative w-full max-w-4xl bg-white/70 dark:bg-white/10 rounded-lg shadow-lg border border-slate-200 dark:border-slate-800 overflow-hidden z-10 duration-150 flex flex-col max-h-[90vh]"
         role="dialog"
         aria-modal="true"
       >
         {/* Header */}
         <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-950/50">
           <div className="flex items-center space-x-2.5">
-            <Boxes size={18} className="text-sky-500 shrink-0" />
+            <Boxes size={18} className="text-accent shrink-0" />
             <div>
               <div className="flex items-center space-x-2">
                 <h2 className="text-base font-semibold text-slate-900 dark:text-white tracking-tight">
                   插件中心与扩展市场
                 </h2>
-                <span className="text-2xs font-mono text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
+                <span className="text-2xs font-mono text-slate-400 bg-white/55 dark:bg-white/[0.08] px-1.5 py-0.5 rounded">
                   ESM Hot-Plug
                 </span>
               </div>
@@ -541,13 +541,13 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
 
         {/* Global Feedback Banner */}
         {feedback && (
-          <div className="px-4 py-2 text-xs flex items-center justify-between bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-800">
+          <div className="px-4 py-2 text-xs flex items-center justify-between bg-white/50 dark:bg-white/[0.05] text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-800">
             <span className="flex items-center space-x-2">
               <span
                 className={`font-semibold ${
                   feedback.isError
-                    ? 'text-rose-600 dark:text-rose-400'
-                    : 'text-emerald-700 dark:text-emerald-400'
+                    ? 'text-bad'
+                    : 'text-ok'
                 }`}
               >
                 {feedback.isError ? '操作失败' : '已完成'}
@@ -564,7 +564,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
         )}
 
         {/* Navigation Tabs Bar */}
-        <div className="px-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 overflow-x-auto bg-white dark:bg-slate-900">
+        <div className="px-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 overflow-x-auto bg-white/70 dark:bg-white/10">
           <nav className="flex space-x-1 sm:space-x-3 py-2">
             <button
               onClick={() => {
@@ -573,7 +573,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
               }}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
                 activeTab === 'installed'
-                  ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 font-semibold border border-sky-200/60 dark:border-sky-800/60'
+                  ? 'bg-accent/10 text-accent font-semibold border border-accent/25'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
@@ -591,7 +591,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
                 activeTab === 'market'
-                  ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 font-semibold border border-sky-200/60 dark:border-sky-800/60'
+                  ? 'bg-accent/10 text-accent font-semibold border border-accent/25'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
@@ -606,7 +606,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
                 activeTab === 'repos'
-                  ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 font-semibold border border-sky-200/60 dark:border-sky-800/60'
+                  ? 'bg-accent/10 text-accent font-semibold border border-accent/25'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
@@ -626,7 +626,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
                 activeTab === 'manual'
-                  ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 font-semibold border border-sky-200/60 dark:border-sky-800/60'
+                  ? 'bg-accent/10 text-accent font-semibold border border-accent/25'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
@@ -641,7 +641,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
                 activeTab === 'mirror'
-                  ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 font-semibold border border-sky-200/60 dark:border-sky-800/60'
+                  ? 'bg-accent/10 text-accent font-semibold border border-accent/25'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
@@ -691,7 +691,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
             <div className="space-y-4">
               {loadingInstalled && installedPlugins.length === 0 ? (
                 <div className="py-12 text-center text-xs text-slate-400">
-                  <RefreshCw size={20} className="animate-spin mx-auto mb-2 text-sky-500" />
+                  <RefreshCw size={20} className="animate-spin mx-auto mb-2 text-accent" />
                   <span>正在读取已安装插件...</span>
                 </div>
               ) : installedPlugins.length === 0 ? (
@@ -705,7 +705,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                   </p>
                   <button
                     onClick={() => setActiveTab('market')}
-                    className="mt-4 px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-md text-xs font-medium transition cursor-pointer shadow-xs"
+                    className="mt-4 px-3 py-1.5 bg-accent hover:bg-accent/85 text-white rounded-md text-xs font-medium transition cursor-pointer shadow-xs"
                   >
                     前往插件市场
                   </button>
@@ -721,11 +721,11 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                     return (
                       <div
                         key={plugin.id}
-                        className="p-4 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition flex flex-col justify-between gap-3"
+                        className="p-4 rounded-md border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-white/10 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition flex flex-col justify-between gap-3"
                       >
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                           <div className="flex items-start space-x-3">
-                            <div className="w-10 h-10 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-300 shrink-0">
+                            <div className="w-10 h-10 rounded-md bg-white/55 dark:bg-white/[0.08] border border-slate-200/60 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-300 shrink-0">
                               <Package size={20} />
                             </div>
                             <div>
@@ -737,16 +737,16 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                                   v{plugin.version}
                                 </span>
                                 <span
-                                  className="px-1.5 py-0.5 rounded-sm text-2xs font-medium flex items-center space-x-1 border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                                  className="px-1.5 py-0.5 rounded-sm text-2xs font-medium flex items-center space-x-1 border border-slate-200 dark:border-slate-700 bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300"
                                 >
                                   {isEnabled ? (
                                     <>
-                                      <CheckCircle2 size={11} className="text-emerald-500" />
+                                      <CheckCircle2 size={11} className="text-ok" />
                                       <span>已启用</span>
                                     </>
                                   ) : isCrashed ? (
                                     <>
-                                      <AlertTriangle size={11} className="text-rose-500" />
+                                      <AlertTriangle size={11} className="text-bad" />
                                       <span>子进程异常</span>
                                     </>
                                   ) : (
@@ -776,7 +776,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                               className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50 ${
                                 isEnabled
                                   ? 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
-                                  : 'bg-sky-600 hover:bg-sky-500 text-white'
+                                  : 'bg-accent hover:bg-accent/85 text-white'
                               }`}
                             >
                               <Power size={13} />
@@ -785,17 +785,17 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
 
                             <button
                               onClick={() => handleOpenStorage(plugin.id)}
-                              className="px-2.5 py-1.5 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition flex items-center space-x-1 cursor-pointer shadow-xs"
+                              className="px-2.5 py-1.5 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition flex items-center space-x-1 cursor-pointer shadow-xs"
                               title="查看插件专属 SQLite 隔离 KV 存储"
                             >
-                              <Database size={13} className="text-sky-500" />
+                              <Database size={13} className="text-accent" />
                               <span className="hidden sm:inline">隔离数据</span>
                             </button>
 
                             <button
                               onClick={() => handleUninstallPlugin(plugin)}
                               disabled={isProcessing}
-                              className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-900/40 transition cursor-pointer disabled:opacity-50"
+                              className="p-1.5 rounded-md text-slate-400 hover:text-bad hover:bg-bad/10 border border-transparent hover:border-bad/25 transition cursor-pointer disabled:opacity-50"
                               title="卸载插件"
                             >
                               <Trash2 size={14} />
@@ -808,18 +808,18 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                           {proc && proc.running ? (
                             <div className="flex flex-wrap items-center gap-3 font-mono">
                               <span className="flex items-center space-x-1 text-slate-600 dark:text-slate-300">
-                                <Cpu size={12} className="text-sky-500" />
+                                <Cpu size={12} className="text-accent" />
                                 <span>PID: {proc.pid}</span>
                               </span>
                               <span className="flex items-center space-x-1 text-slate-600 dark:text-slate-300">
-                                <HardDrive size={12} className="text-emerald-500" />
+                                <HardDrive size={12} className="text-ok" />
                                 <span>内存: {formatBytes(proc.memory_rss_bytes)}</span>
                               </span>
                               <span className="flex items-center space-x-1 text-slate-600 dark:text-slate-300">
                                 <span>CPU: {proc.cpu_percent.toFixed(1)}%</span>
                               </span>
                               <span className="flex items-center space-x-1 text-slate-600 dark:text-slate-300">
-                                <Clock size={12} className="text-amber-500" />
+                                <Clock size={12} className="text-warn" />
                                 <span>运行: {proc.uptime_seconds}s</span>
                               </span>
                             </div>
@@ -829,12 +829,12 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
 
                           <div className="flex items-center space-x-2 text-2xs font-mono">
                             {plugin.install_type && (
-                              <span className="bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
+                              <span className="bg-white/55 dark:bg-white/[0.08] px-1.5 py-0.5 rounded">
                                 源: {plugin.install_type}
                               </span>
                             )}
                             {plugin.manifest?.frontend?.esm && (
-                              <span className="text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-sm border border-slate-200 dark:border-slate-700">
+                              <span className="text-slate-600 dark:text-slate-300 bg-white/55 dark:bg-white/[0.08] px-1.5 py-0.5 rounded-sm border border-slate-200 dark:border-slate-700">
                                 ESM UI
                               </span>
                             )}
@@ -853,17 +853,17 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
             <div className="space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
                 <div className="flex items-center space-x-2">
-                  <Database size={16} className="text-sky-500" />
+                  <Database size={16} className="text-accent" />
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                    隔离存储记录: <span className="font-mono text-sky-500">{inspectingPlugin}</span>
+                    隔离存储记录: <span className="font-mono text-accent">{inspectingPlugin}</span>
                   </h3>
-                  <span className="text-2xs font-mono text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
+                  <span className="text-2xs font-mono text-slate-400 bg-white/55 dark:bg-white/[0.08] px-1.5 py-0.5 rounded">
                     {storageEntries.length} 条记录
                   </span>
                 </div>
                 <button
                   onClick={() => setInspectingPlugin(null)}
-                  className="px-2.5 py-1 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
+                  className="px-2.5 py-1 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
                 >
                   返回已安装列表
                 </button>
@@ -871,7 +871,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
 
               {loadingStorage ? (
                 <div className="py-8 text-center text-xs text-slate-400">
-                  <RefreshCw size={16} className="animate-spin mx-auto mb-2 text-sky-500" />
+                  <RefreshCw size={16} className="animate-spin mx-auto mb-2 text-accent" />
                   <span>正在查询 SQLite 隔离存储...</span>
                 </div>
               ) : storageEntries.length === 0 ? (
@@ -881,7 +881,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
               ) : (
                 <div className="border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-500 font-mono text-2xs">
+                    <thead className="bg-white/50 dark:bg-white/[0.05] border-b border-slate-200 dark:border-slate-800 text-slate-500 font-mono text-2xs">
                       <tr>
                         <th className="px-4 py-2">键名 (Key)</th>
                         <th className="px-4 py-2">大小</th>
@@ -921,7 +921,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="搜索插件名称、描述或标签..."
-                    className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                    className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white/75 dark:bg-white/[0.07] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-accent"
                   />
                 </div>
 
@@ -930,7 +930,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                   <select
                     value={selectedRepo}
                     onChange={(e) => setSelectedRepo(e.target.value)}
-                    className="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 focus:ring-1 focus:ring-sky-500 focus:outline-hidden cursor-pointer"
+                    className="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/75 dark:bg-white/[0.07] text-slate-700 dark:text-slate-200 focus:ring-1 focus:ring-accent focus:outline-hidden cursor-pointer"
                     title="按插件源筛选"
                   >
                     <option value="all">全部插件源 ({marketPlugins.length})</option>
@@ -950,8 +950,8 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                       onClick={() => setSelectedTag(tag)}
                       className={`px-2.5 py-1 rounded-md text-2xs font-medium cursor-pointer transition whitespace-nowrap ${
                         selectedTag === tag
-                          ? 'bg-sky-600 text-white font-semibold'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                          ? 'bg-accent text-white font-semibold'
+                          : 'bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
                       {tag === 'all' ? '全部' : tag}
@@ -963,7 +963,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
               {/* Market Plugin Cards */}
               {loadingMarket && marketPlugins.length === 0 ? (
                 <div className="py-12 text-center text-xs text-slate-400">
-                  <RefreshCw size={20} className="animate-spin mx-auto mb-2 text-sky-500" />
+                  <RefreshCw size={20} className="animate-spin mx-auto mb-2 text-accent" />
                   <span>正在解析官方插件市场索引 (index.json)...</span>
                 </div>
               ) : marketPlugins.length === 0 ? (
@@ -983,7 +983,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                     return (
                       <div
                         key={item.id}
-                        className="p-4 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition flex flex-col justify-between"
+                        className="p-4 rounded-md border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-white/10 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition flex flex-col justify-between"
                       >
                         <div>
                           <div className="flex items-start justify-between gap-2">
@@ -999,8 +999,8 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                                   <span
                                     className={`px-1.5 py-0.5 rounded-sm text-2xs font-medium border ${
                                       item.repo_id === 'official' || item.repo_name.includes('官方')
-                                        ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
-                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                                        ? 'bg-accent/10 text-accent border-accent/25'
+                                        : 'bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                                     }`}
                                   >
                                     {item.repo_name}
@@ -1028,7 +1028,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                               {item.tags.map((t) => (
                                 <span
                                   key={t}
-                                  className="text-2xs bg-slate-100 dark:bg-slate-800 text-slate-500 px-1.5 py-0.5 rounded font-mono"
+                                  className="text-2xs bg-white/55 dark:bg-white/[0.08] text-slate-500 px-1.5 py-0.5 rounded font-mono"
                                 >
                                   #{t}
                                 </span>
@@ -1044,7 +1044,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                               href={item.homepage || item.repository}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-2xs text-slate-400 hover:text-sky-500 flex items-center space-x-1"
+                              className="text-2xs text-slate-400 hover:text-accent flex items-center space-x-1"
                             >
                               <span>查看代码</span>
                               <ExternalLink size={10} />
@@ -1058,7 +1058,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                               <button
                                 onClick={() => handleMarketInstall(item)}
                                 disabled={isProcessing}
-                                className="px-3 py-1 bg-sky-600 hover:bg-sky-500 text-white rounded-md text-xs font-medium transition cursor-pointer shadow-xs disabled:opacity-50"
+                                className="px-3 py-1 bg-accent hover:bg-accent/85 text-white rounded-md text-xs font-medium transition cursor-pointer shadow-xs disabled:opacity-50"
                               >
                                 {isProcessing ? '更新中...' : '更新至最新版本'}
                               </button>
@@ -1075,7 +1075,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                             <button
                               onClick={() => handleMarketInstall(item)}
                               disabled={isProcessing}
-                              className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                              className="px-3 py-1.5 bg-accent hover:bg-accent/85 text-white rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50"
                             >
                               <Download size={13} />
                               <span>{isProcessing ? '下载安装中...' : '一键安装'}</span>
@@ -1100,9 +1100,9 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
           {activeTab === 'repos' && (
             <div className="space-y-4 max-w-4xl mx-auto">
               {/* Header Description Banner */}
-              <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-xs text-slate-700 dark:text-slate-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] text-xs text-slate-700 dark:text-slate-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div>
-                  <div className="flex items-center space-x-2 font-semibold text-sky-700 dark:text-sky-300 mb-1">
+                  <div className="flex items-center space-x-2 font-semibold text-accent mb-1">
                     <Globe size={16} />
                     <span>插件仓库源设置 (Plugin Repositories)</span>
                   </div>
@@ -1112,7 +1112,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                 </div>
                 <button
                   onClick={() => setShowAddRepo((prev) => !prev)}
-                  className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-semibold transition shrink-0 flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                  className="px-3 py-1.5 bg-accent hover:bg-accent/85 text-white rounded-lg text-xs font-semibold transition shrink-0 flex items-center space-x-1.5 cursor-pointer shadow-xs"
                 >
                   <Plus size={14} />
                   <span>添加第三方源</span>
@@ -1121,10 +1121,10 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
 
               {/* Add Repository Inline Form */}
               {showAddRepo && (
-                <div className="p-4 rounded-lg border border-sky-200 dark:border-sky-800/60 bg-sky-50/50 dark:bg-sky-950/30 space-y-3 animate-in fade-in duration-200">
-                  <div className="flex items-center justify-between pb-2 border-b border-sky-100 dark:border-sky-900/50">
+                <div className="p-4 rounded-lg border border-accent/25 bg-accent/10 space-y-3 animate-in fade-in duration-200">
+                  <div className="flex items-center justify-between pb-2 border-b border-accent/25 dark:border-accent/25/50">
                     <h4 className="text-xs font-semibold text-slate-900 dark:text-white flex items-center space-x-1.5">
-                      <Plus size={14} className="text-sky-500" />
+                      <Plus size={14} className="text-accent" />
                       <span>添加新的第三方插件仓库</span>
                     </h4>
                     <button
@@ -1150,7 +1150,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                           onChange={(e) => setNewRepoName(e.target.value)}
                           placeholder="例如: 社区精选插件源"
                           required
-                          className="w-full px-3 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                          className="w-full px-3 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-800 bg-white/75 dark:bg-white/[0.07] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-accent"
                         />
                       </div>
                       <div>
@@ -1163,24 +1163,24 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                           onChange={(e) => setNewRepoUrl(e.target.value)}
                           placeholder="https://github.com/owner/repo 或 raw 链接"
                           required
-                          className="w-full px-3 py-1.5 text-xs font-mono rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                          className="w-full px-3 py-1.5 text-xs font-mono rounded-md border border-slate-200 dark:border-slate-800 bg-white/75 dark:bg-white/[0.07] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-accent"
                         />
                       </div>
                     </div>
 
                     {testResult && (
-                      <div className="p-2.5 rounded-sm text-xs flex items-start space-x-2 border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300">
+                      <div className="p-2.5 rounded-sm text-xs flex items-start space-x-2 border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] text-slate-700 dark:text-slate-300">
                         {testResult.success ? (
-                          <CheckCircle2 size={16} className="text-emerald-500 shrink-0 mt-0.5" />
+                          <CheckCircle2 size={16} className="text-ok shrink-0 mt-0.5" />
                         ) : (
-                          <AlertTriangle size={16} className="text-rose-500 shrink-0 mt-0.5" />
+                          <AlertTriangle size={16} className="text-bad shrink-0 mt-0.5" />
                         )}
                         <div className="space-y-0.5">
                           <div
                             className={`font-semibold ${
                               testResult.success
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : 'text-rose-600 dark:text-rose-400'
+                                ? 'text-ok'
+                                : 'text-bad'
                             }`}
                           >
                             {testResult.success ? '连通性测试通过' : '连通性测试失败'}
@@ -1203,7 +1203,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                         type="button"
                         onClick={handleTestNewRepo}
                         disabled={testingRepo || !newRepoUrl.trim()}
-                        className="px-3 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition disabled:opacity-50 flex items-center space-x-1.5 cursor-pointer"
+                        className="px-3 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition disabled:opacity-50 flex items-center space-x-1.5 cursor-pointer"
                       >
                         {testingRepo && <RefreshCw size={12} className="animate-spin" />}
                         <span>测试连通性</span>
@@ -1211,7 +1211,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                       <button
                         type="submit"
                         disabled={submittingRepo || !newRepoName.trim() || !newRepoUrl.trim()}
-                        className="px-4 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-md text-xs font-semibold transition disabled:opacity-50 cursor-pointer shadow-xs"
+                        className="px-4 py-1.5 bg-accent hover:bg-accent/85 text-white rounded-md text-xs font-semibold transition disabled:opacity-50 cursor-pointer shadow-xs"
                       >
                         {submittingRepo ? '添加中...' : '确认添加'}
                       </button>
@@ -1223,7 +1223,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
               {/* Repositories List */}
               {loadingRepos && repositories.length === 0 ? (
                 <div className="py-12 text-center text-xs text-slate-400">
-                  <RefreshCw size={20} className="animate-spin mx-auto mb-2 text-sky-500" />
+                  <RefreshCw size={20} className="animate-spin mx-auto mb-2 text-accent" />
                   <span>正在读取插件源...</span>
                 </div>
               ) : (
@@ -1231,7 +1231,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                   {repositories.map((repo) => (
                     <div
                       key={repo.id}
-                      className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:border-slate-300 dark:hover:border-slate-700 transition"
+                      className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/75 dark:bg-white/[0.07] shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:border-slate-300 dark:hover:border-slate-700 transition"
                     >
                       <div className="space-y-1.5 min-w-0 flex-1">
                         <div className="flex items-center space-x-2 flex-wrap gap-y-1">
@@ -1239,20 +1239,20 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                             {repo.name}
                           </h4>
                           {repo.is_default ? (
-                            <span className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                            <span className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-accent/10 text-accent border border-accent/25">
                               官方默认源
                             </span>
                           ) : (
-                            <span className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            <span className="px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                               第三方扩展源
                             </span>
                           )}
                           {repo.enabled ? (
-                            <span className="px-1.5 py-0.5 rounded text-2xs font-medium bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                            <span className="px-1.5 py-0.5 rounded text-2xs font-medium bg-ok/10 text-ok border border-ok/25">
                               已启用
                             </span>
                           ) : (
-                            <span className="px-1.5 py-0.5 rounded text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700">
+                            <span className="px-1.5 py-0.5 rounded text-2xs font-medium bg-white/55 dark:bg-white/[0.08] text-slate-500 border border-slate-200 dark:border-slate-700">
                               已停用
                             </span>
                           )}
@@ -1268,7 +1268,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                             <span>最后同步: {new Date(repo.updated_at).toLocaleString()}</span>
                           )}
                           {repo.last_error && (
-                            <span className="text-rose-500 flex items-center space-x-1" title={repo.last_error}>
+                            <span className="text-bad flex items-center space-x-1" title={repo.last_error}>
                               <AlertTriangle size={11} />
                               <span>同步异常</span>
                             </span>
@@ -1282,7 +1282,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                           className={`px-3 py-1.5 rounded-md text-xs font-medium transition cursor-pointer shadow-xs ${
                             repo.enabled
                               ? 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
-                              : 'bg-sky-600 hover:bg-sky-500 text-white'
+                              : 'bg-accent hover:bg-accent/85 text-white'
                           }`}
                         >
                           {repo.enabled ? '停用' : '启用'}
@@ -1291,7 +1291,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                         {!repo.is_default && (
                           <button
                             onClick={() => handleDeleteRepo(repo)}
-                            className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-900/40 transition cursor-pointer"
+                            className="p-1.5 rounded-md text-slate-400 hover:text-bad hover:bg-bad/10 border border-transparent hover:border-bad/25 transition cursor-pointer"
                             title="删除该插件源"
                           >
                             <Trash2 size={14} />
@@ -1309,13 +1309,13 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
           {activeTab === 'manual' && (
             <div className="max-w-2xl mx-auto space-y-5">
               {/* Method Switcher */}
-              <div className="grid grid-cols-3 gap-2 bg-slate-100 dark:bg-slate-950 p-1 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-medium">
+              <div className="grid grid-cols-3 gap-2 bg-white/55 dark:bg-white/[0.06] p-1 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-medium">
                 <button
                   type="button"
                   onClick={() => setManualMode('zip')}
                   className={`py-1.5 rounded-md transition cursor-pointer flex items-center justify-center space-x-1.5 ${
                     manualMode === 'zip'
-                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold'
+                      ? 'bg-white/70 dark:bg-white/10 text-slate-900 dark:text-white shadow-xs font-semibold'
                       : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -1327,7 +1327,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                   onClick={() => setManualMode('git')}
                   className={`py-1.5 rounded-md transition cursor-pointer flex items-center justify-center space-x-1.5 ${
                     manualMode === 'git'
-                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold'
+                      ? 'bg-white/70 dark:bg-white/10 text-slate-900 dark:text-white shadow-xs font-semibold'
                       : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -1339,7 +1339,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                   onClick={() => setManualMode('symlink')}
                   className={`py-1.5 rounded-md transition cursor-pointer flex items-center justify-center space-x-1.5 ${
                     manualMode === 'symlink'
-                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold'
+                      ? 'bg-white/70 dark:bg-white/10 text-slate-900 dark:text-white shadow-xs font-semibold'
                       : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -1355,7 +1355,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                       选择离线 Release Zip 包
                     </label>
-                    <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-md p-6 text-center hover:border-sky-500 transition cursor-pointer relative bg-slate-50/50 dark:bg-slate-950/50">
+                    <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-md p-6 text-center hover:border-accent/25 transition cursor-pointer relative bg-slate-50/50 dark:bg-slate-950/50">
                       <input
                         type="file"
                         accept=".zip"
@@ -1369,7 +1369,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                       <FileCode size={28} className="mx-auto text-slate-400 mb-2" />
                       {zipFile ? (
                         <div>
-                          <div className="text-xs font-semibold text-sky-600 dark:text-sky-400">
+                          <div className="text-xs font-semibold text-accent">
                             {zipFile.name}
                           </div>
                           <div className="text-2xs text-slate-400 font-mono mt-0.5">
@@ -1397,7 +1397,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                         value={zipSha256}
                         onChange={(e) => setZipSha256(e.target.value)}
                         placeholder="留空则跳过校验，输入 64 位十六进制哈希将严格比对"
-                        className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                        className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white/75 dark:bg-white/[0.07] font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-accent"
                       />
                     </div>
                   </div>
@@ -1415,7 +1415,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                         onChange={(e) => setGitUrl(e.target.value)}
                         placeholder="https://github.com/wenfer/qy-plugins"
                         required
-                        className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                        className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white/75 dark:bg-white/[0.07] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-accent"
                       />
                     </div>
 
@@ -1428,7 +1428,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                         value={gitVersion}
                         onChange={(e) => setGitVersion(e.target.value)}
                         placeholder="例如 v1.0.0，留空则自动拉取 latest release"
-                        className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                        className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white/75 dark:bg-white/[0.07] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-accent"
                       />
                     </div>
                   </div>
@@ -1446,7 +1446,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                         onChange={(e) => setSymlinkPath(e.target.value)}
                         placeholder="/var/lib/qy-dash/dev/my-plugin"
                         required
-                        className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                        className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white/75 dark:bg-white/[0.07] font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-accent"
                       />
                     </div>
                     <p className="text-2xs text-slate-400">
@@ -1462,7 +1462,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                     id={autoEnableCheckboxId}
                     checked={autoEnable}
                     onChange={(e) => setAutoEnable(e.target.checked)}
-                    className="rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                    className="rounded border-slate-300 text-accent focus:ring-accent cursor-pointer"
                   />
                   <label
                     htmlFor={autoEnableCheckboxId}
@@ -1476,7 +1476,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                   <button
                     type="submit"
                     disabled={installing}
-                    className="w-full py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-semibold transition cursor-pointer shadow-xs disabled:opacity-50 flex items-center justify-center space-x-2"
+                    className="w-full py-2 bg-accent hover:bg-accent/85 text-white rounded-lg text-xs font-semibold transition cursor-pointer shadow-xs disabled:opacity-50 flex items-center justify-center space-x-2"
                   >
                     {installing ? (
                       <>
@@ -1498,8 +1498,8 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
           {/* TAB 4: MIRROR ACCELERATION */}
           {activeTab === 'mirror' && (
             <div className="max-w-xl mx-auto space-y-5">
-              <div className="p-4 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 text-xs text-slate-700 dark:text-slate-300">
-                <div className="flex items-center space-x-2 font-semibold text-sky-700 dark:text-sky-300 mb-1">
+              <div className="p-4 rounded-md border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] text-xs text-slate-700 dark:text-slate-300">
+                <div className="flex items-center space-x-2 font-semibold text-accent mb-1">
                   <Globe size={16} />
                   <span>GitHub 镜像加速服务</span>
                 </div>
@@ -1508,12 +1508,12 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
 
               {loadingMirror ? (
                 <div className="py-8 text-center text-xs text-slate-400">
-                  <RefreshCw size={16} className="animate-spin mx-auto mb-2 text-sky-500" />
+                  <RefreshCw size={16} className="animate-spin mx-auto mb-2 text-accent" />
                   <span>正在加载镜像配置...</span>
                 </div>
               ) : (
                 <form onSubmit={handleSaveMirror} className="space-y-4">
-                  <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                  <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-white/10">
                     <div>
                       <div className="text-xs font-semibold text-slate-900 dark:text-white">
                         启用 GitHub 下载加速
@@ -1528,7 +1528,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                       onChange={(e) =>
                         setMirrorConfig((prev) => ({ ...prev, enabled: e.target.checked }))
                       }
-                      className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                      className="w-4 h-4 rounded border-slate-300 text-accent focus:ring-accent cursor-pointer"
                     />
                   </div>
 
@@ -1544,7 +1544,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                       }
                       placeholder="https://ghproxy.net/"
                       required
-                      className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                      className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white/75 dark:bg-white/[0.07] font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-accent"
                     />
                     <p className="text-2xs text-slate-400 mt-1">
                       常用镜像：https://ghproxy.net/ 或自定义反向代理服务
@@ -1555,7 +1555,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                     <button
                       type="submit"
                       disabled={savingMirror}
-                      className="px-4 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-semibold transition cursor-pointer shadow-xs disabled:opacity-50"
+                      className="px-4 py-1.5 bg-accent hover:bg-accent/85 text-white rounded-lg text-xs font-semibold transition cursor-pointer shadow-xs disabled:opacity-50"
                     >
                       {savingMirror ? '保存中...' : '保存镜像配置'}
                     </button>
@@ -1569,12 +1569,12 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
         {/* Footer */}
         <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 flex items-center justify-between text-2xs text-slate-500 dark:text-slate-400">
           <div className="flex items-center space-x-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            <span className="w-1.5 h-1.5 rounded-full bg-ok" />
             <span>Plugin Supervisor: Fork/Exec UDS IPC</span>
           </div>
           <button
             onClick={onClose}
-            className="px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition cursor-pointer shadow-xs"
+            className="px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition cursor-pointer shadow-xs"
           >
             完成
           </button>

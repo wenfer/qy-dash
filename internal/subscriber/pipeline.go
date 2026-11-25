@@ -92,6 +92,22 @@ func isExpiredOrAd(name string) bool {
 	return false
 }
 
+// isBogusCredential 检测节点是否包含明显由劣质爬虫序列化生成的虚假凭据（例如 "null"、"undefined"、"none"）
+func isBogusCredential(n model.ProxyNode) bool {
+	bogusValues := []string{"null", "undefined", "none", "nil"}
+	for _, k := range []string{"uuid", "password", "username", "token", "auth-str", "auth_str"} {
+		if val, ok := n.Params[k]; ok {
+			lower := strings.ToLower(strings.TrimSpace(val))
+			for _, b := range bogusValues {
+				if lower == b {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 // CanonicalProtocol 将协议名称或别名规约到标准内部标识：
 //   - "shadowsocks" → "ss"
 //   - "socks5" → "socks"
@@ -204,8 +220,8 @@ func filterNodes(nodes []model.ProxyNode, rule *model.ConversionRule) []model.Pr
 		if rule.FilterExpired && isExpiredOrAd(n.Name) {
 			continue
 		}
-		// 5. 存活与有效性过滤（排除离线或关键连接字段缺失的节点）
-		if rule.FilterInvalid && (!n.IsAlive || strings.TrimSpace(n.Host) == "" || n.Port <= 0 || n.Port > 65535) {
+		// 5. 存活与有效性过滤（排除离线、关键连接字段缺失或虚假占位凭据的节点）
+		if rule.FilterInvalid && (!n.IsAlive || strings.TrimSpace(n.Host) == "" || n.Port <= 0 || n.Port > 65535 || isBogusCredential(n)) {
 			continue
 		}
 		// 6. 附加前置代理 (dialer-proxy)

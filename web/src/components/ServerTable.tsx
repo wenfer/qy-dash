@@ -67,10 +67,10 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-xs">
+    <div className="glass-modal rounded-lg overflow-hidden shadow-xs">
       <div className="overflow-x-auto max-h-[calc(100vh-210px)] overflow-y-auto">
         <table className="w-full text-left text-xs min-w-[1150px]">
-          <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-medium shadow-xs">
+          <thead className="sticky top-0 z-10 bg-white/55 dark:bg-slate-950/55 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-medium shadow-xs">
             <tr>
               <th className="py-2.5 px-2 w-7 text-center text-slate-400 font-normal select-none">
                 <GripVertical size={13} className="mx-auto opacity-40" />
@@ -125,12 +125,12 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   }}
                   className={`transition-colors ${
                     draggingId === s.id
-                      ? 'opacity-40 bg-slate-100 dark:bg-slate-800'
+                      ? 'opacity-40 bg-white/55 dark:bg-white/[0.08]'
                       : dragOverId === s.id
-                      ? 'bg-sky-50 dark:bg-sky-950/40 ring-1 ring-inset ring-sky-500'
+                      ? 'bg-accent/10 ring-1 ring-inset ring-accent'
                       : isOnline
                       ? 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
-                      : 'bg-rose-50/50 dark:bg-rose-950/20 hover:bg-rose-50/80 dark:hover:bg-rose-950/30 text-slate-600 dark:text-slate-400'
+                      : 'bg-bad/5 hover:bg-bad/10 text-slate-600 dark:text-slate-400'
                   }`}
                 >
                   <td className="py-2 px-1 text-center select-none w-7">
@@ -150,7 +150,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     <div className="flex items-center gap-1.5 min-w-0 whitespace-nowrap">
                       <span
                         className={`w-2 h-2 rounded-full shrink-0 ${
-                          isOnline ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-rose-500'
+                          isOnline ? 'bg-ok' : 'bg-bad'
                         }`}
                       />
                       <span className="truncate max-w-[120px] 2xl:max-w-[200px] 4xl:max-w-[300px] 5xl:max-w-[400px]" title={s.name}>
@@ -181,7 +181,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                       )}
                       {!isOnline && (
                         <span
-                          className="shrink-0 px-1 py-0.5 rounded-sm text-2xs font-semibold bg-rose-50 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/80 inline-flex items-center gap-0.5 whitespace-nowrap"
+                          className="shrink-0 px-1 py-0.5 rounded-sm text-2xs font-semibold bg-bad/10 dark:bg-slate-800 text-bad border border-bad/25 inline-flex items-center gap-0.5 whitespace-nowrap"
                           title={`主机已离线，最后上报: ${lastReport.full}`}
                         >
                           <WifiOff size={9} />
@@ -189,14 +189,14 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         </span>
                       )}
                       <span
-                        className="shrink-0 px-1 py-0.5 rounded-sm text-2xs font-medium bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700/60 whitespace-nowrap"
+                        className="shrink-0 px-1 py-0.5 rounded-sm text-2xs font-medium bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700/60 whitespace-nowrap"
                         title={`网络栈：${netLabel}`}
                       >
                         {netShort}
                       </span>
                       <span
                         className={`text-2xs font-mono font-normal shrink-0 whitespace-nowrap ${
-                          canUpgrade ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-400 dark:text-slate-500'
+                          canUpgrade ? 'text-warn font-semibold' : 'text-slate-400 dark:text-slate-500'
                         }`}
                         title={canUpgrade ? `Agent 可更新至 v${APP_VERSION}` : `Agent v${stats?.agent_version || '未知'}`}
                       >
@@ -216,7 +216,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={(e) => e.stopPropagation()}
-                              className="font-medium text-slate-800 dark:text-slate-200 hover:text-sky-600 dark:hover:text-sky-400 truncate max-w-[110px] 2xl:max-w-[160px] 4xl:max-w-[240px] inline-flex items-center gap-1 group/tbl"
+                              className="font-medium text-slate-800 dark:text-slate-200 hover:text-accent truncate max-w-[110px] 2xl:max-w-[160px] 4xl:max-w-[240px] inline-flex items-center gap-1 group/tbl"
                               title={`访问官网: ${s.provider_url}`}
                             >
                               <span className="truncate">{s.provider || '官网'}</span>
@@ -239,14 +239,14 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         {renewal.hasExpiry && (
                           <div className="flex items-center space-x-1 whitespace-nowrap">
                             {renewal.isWarning && (
-                              <AlertTriangle size={10} className="text-amber-500 shrink-0" />
+                              <AlertTriangle size={10} className="text-warn shrink-0" />
                             )}
                             <span
                               className={`text-2xs font-medium whitespace-nowrap ${
                                 renewal.status === 'expired'
-                                  ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                                  ? 'text-bad font-semibold'
                                   : renewal.isWarning
-                                  ? 'text-amber-600 dark:text-amber-400 font-semibold'
+                                  ? 'text-warn font-semibold'
                                   : 'text-slate-500 dark:text-slate-400'
                               }`}
                               title={`到期时间: ${renewal.dateFormatted}`}
@@ -265,29 +265,29 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                     <div className="space-y-1">
                       {ips.ipv4 && (
                         <div className="flex items-center space-x-1.5 whitespace-nowrap">
-                          <span className="text-2xs font-mono px-1 py-0.5 rounded-sm font-semibold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/60 shrink-0">
+                          <span className="text-2xs font-mono px-1 py-0.5 rounded-sm font-semibold bg-accent/10 text-accent border border-accent/25 shrink-0">
                             v4
                           </span>
                           <button
                             type="button"
                             onClick={() => handleCopy(`${s.id}-v4`, ips.ipv4)}
-                            className="inline-flex items-center space-x-1 hover:text-sky-600 dark:hover:text-sky-400 transition cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center space-x-1 hover:text-accent transition cursor-pointer whitespace-nowrap"
                             title="点击复制 IPv4"
                           >
                             <span>{ips.ipv4}</span>
                             {copiedId === `${s.id}-v4` ? (
-                              <Check size={11} className="text-emerald-500 dark:text-emerald-400" />
+                              <Check size={11} className="text-ok" />
                             ) : (
                               <Copy size={11} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300" />
                             )}
                           </button>
                           {s.gfw_status_v4 === 'blocked' && (
-                            <span className="text-2xs font-medium px-1 py-0.5 rounded-xs bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 shrink-0 whitespace-nowrap" title="IPv4 疑似被 GFW 阻断">
+                            <span className="text-2xs font-medium px-1 py-0.5 rounded-xs bg-bad/10 text-bad border border-bad/25 shrink-0 whitespace-nowrap" title="IPv4 疑似被 GFW 阻断">
                               被阻断
                             </span>
                           )}
                           {s.gfw_status_v4 === 'normal' && (
-                            <span className="text-2xs font-medium px-1 py-0.5 rounded-xs bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 shrink-0 whitespace-nowrap" title="IPv4 国内通畅">
+                            <span className="text-2xs font-medium px-1 py-0.5 rounded-xs bg-ok/10 text-ok border border-ok/25 shrink-0 whitespace-nowrap" title="IPv4 国内通畅">
                               通畅
                             </span>
                           )}
@@ -296,29 +296,29 @@ export const ServerTable: React.FC<ServerTableProps> = ({
 
                       {ips.ipv6 && (
                         <div className="flex items-center space-x-1.5 whitespace-nowrap">
-                          <span className="text-2xs font-mono px-1 py-0.5 rounded-sm font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                          <span className="text-2xs font-mono px-1 py-0.5 rounded-sm font-semibold bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
                             v6
                           </span>
                           <button
                             type="button"
                             onClick={() => handleCopy(`${s.id}-v6`, ips.ipv6)}
-                            className="inline-flex items-center space-x-1 hover:text-sky-600 dark:hover:text-sky-400 transition cursor-pointer truncate max-w-[150px] 2xl:max-w-[240px] 4xl:max-w-[360px] 5xl:max-w-none whitespace-nowrap"
+                            className="inline-flex items-center space-x-1 hover:text-accent transition cursor-pointer truncate max-w-[150px] 2xl:max-w-[240px] 4xl:max-w-[360px] 5xl:max-w-none whitespace-nowrap"
                             title={`点击复制 IPv6: ${ips.ipv6}`}
                           >
                             <span className="truncate">{ips.ipv6}</span>
                             {copiedId === `${s.id}-v6` ? (
-                              <Check size={11} className="text-emerald-500 dark:text-emerald-400 shrink-0" />
+                              <Check size={11} className="text-ok shrink-0" />
                             ) : (
                               <Copy size={11} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 shrink-0" />
                             )}
                           </button>
                           {s.gfw_status_v6 === 'blocked' && (
-                            <span className="text-2xs font-medium px-1 py-0.5 rounded-xs bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/50 shrink-0 whitespace-nowrap" title="IPv6 疑似被 GFW 阻断">
+                            <span className="text-2xs font-medium px-1 py-0.5 rounded-xs bg-bad/10 text-bad border border-bad/25 shrink-0 whitespace-nowrap" title="IPv6 疑似被 GFW 阻断">
                               被阻断
                             </span>
                           )}
                           {s.gfw_status_v6 === 'normal' && (
-                            <span className="text-2xs font-normal px-1 py-0.5 rounded-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700/60 shrink-0 whitespace-nowrap" title="IPv6 国内通畅">
+                            <span className="text-2xs font-normal px-1 py-0.5 rounded-xs bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700/60 shrink-0 whitespace-nowrap" title="IPv6 国内通畅">
                               通畅
                             </span>
                           )}
@@ -330,12 +330,12 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                           <button
                             type="button"
                             onClick={() => handleCopy(`${s.id}-domain`, ips.domain)}
-                            className="inline-flex items-center space-x-1 hover:text-sky-600 dark:hover:text-sky-400 transition cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center space-x-1 hover:text-accent transition cursor-pointer whitespace-nowrap"
                             title="点击复制域名"
                           >
                             <span>{ips.domain}</span>
                             {copiedId === `${s.id}-domain` ? (
-                              <Check size={11} className="text-emerald-500 dark:text-emerald-400" />
+                              <Check size={11} className="text-ok" />
                             ) : (
                               <Copy size={11} className="text-slate-400 hover:text-slate-600 dark:text-slate-600 dark:hover:text-slate-400" />
                             )}
@@ -359,12 +359,12 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                       </span>
                     ) : (
                       <div className="space-y-0.5 whitespace-nowrap">
-                        <span className="px-1.5 py-0.5 rounded-sm text-2xs font-mono border bg-rose-50 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800/80 inline-flex items-center gap-1 font-semibold whitespace-nowrap">
+                        <span className="px-1.5 py-0.5 rounded-sm text-2xs font-mono border bg-bad/10 dark:bg-slate-800 text-bad border-bad/25 inline-flex items-center gap-1 font-semibold whitespace-nowrap">
                           <WifiOff size={10} />
                           <span>离线</span>
                         </span>
                         <div
-                          className="text-2xs text-rose-500/90 dark:text-rose-400/90 font-mono whitespace-nowrap"
+                          className="text-2xs text-bad font-mono whitespace-nowrap"
                           title={`离线前最后上报时间: ${lastReport.full}`}
                         >
                           {lastReport.relative}
@@ -386,11 +386,11 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   </td>
 
                   <td className="py-2 px-3 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                    <span className={isOnline ? "text-sky-600 dark:text-sky-400 font-semibold whitespace-nowrap" : "text-slate-500 dark:text-slate-500 whitespace-nowrap"}>
+                    <span className={isOnline ? "text-accent font-semibold whitespace-nowrap" : "text-slate-500 dark:text-slate-500 whitespace-nowrap"}>
                       ↑{formatSpeed(isOnline ? (stats?.net_upload_speed ?? 0) : 0)}
                     </span>
                     <span className="mx-1 text-slate-400 dark:text-slate-600">/</span>
-                    <span className={isOnline ? "text-emerald-600 dark:text-emerald-400 font-semibold whitespace-nowrap" : "text-slate-500 dark:text-slate-500 whitespace-nowrap"}>
+                    <span className={isOnline ? "text-ok font-semibold whitespace-nowrap" : "text-slate-500 dark:text-slate-500 whitespace-nowrap"}>
                       ↓{formatSpeed(isOnline ? (stats?.net_download_speed ?? 0) : 0)}
                     </span>
                   </td>
@@ -404,12 +404,12 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         <div className="flex items-center gap-1.5 whitespace-nowrap">
                           <span
                             className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                              isOnline && node.is_running ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-slate-400 dark:bg-slate-500'
+                              isOnline && node.is_running ? 'bg-ok' : 'bg-slate-400 dark:bg-slate-500'
                             }`}
                           />
                           <span
                             className={`text-xs font-medium whitespace-nowrap ${
-                              isOnline && node.is_running ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'
+                              isOnline && node.is_running ? 'text-ok' : 'text-slate-400'
                             }`}
                           >
                             {!isOnline ? 'offline' : node.is_running ? 'running' : 'stopped'}
@@ -435,7 +435,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         type="button"
                         onClick={() => onOpenTTY(item)}
                         disabled={!isOnline}
-                        className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-slate-400 disabled:hover:bg-transparent"
+                        className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-accent rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-slate-400 disabled:hover:bg-transparent"
                         title={isOnline ? "打开终端" : "主机已离线，无法建立终端连接"}
                       >
                         <SquareTerminal size={14} className={isOnline ? "" : "text-slate-400 dark:text-slate-600"} />
@@ -446,7 +446,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         <button
                           type="button"
                           onClick={() => onEdit(item)}
-                          className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                          className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-accent rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                           title="编辑主机信息"
                         >
                           <Edit2 size={14} />
@@ -457,7 +457,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenDrawer(item)}
-                        className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                        className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-accent rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                         title="更多操作（日志、配置、节点连通性、IP 质量、升级 Agent）"
                       >
                         <SlidersHorizontal size={14} />

@@ -266,11 +266,11 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-12rem)] min-h-[500px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+    <div className="flex flex-col h-[calc(100vh-12rem)] min-h-[500px] glass-modal rounded-lg overflow-hidden">
       {/* 顶部工具栏 */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 shrink-0">
+      <div className="flex items-center justify-between px-4 py-2.5 bg-white/50 dark:bg-white/[0.05] border-b border-slate-200 dark:border-slate-800 shrink-0">
         <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-md bg-sky-500/10 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400 flex items-center justify-center font-medium">
+          <div className="w-7 h-7 rounded-md bg-accent/10 dark:bg-accent/20 text-accent flex items-center justify-center font-medium">
             <Bot size={16} />
           </div>
           <div>
@@ -279,11 +279,11 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
                 订阅转换 AI 助手
               </span>
               {config?.base_url ? (
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-2xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium">
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-2xs bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium">
                   {config.model || '已连接'}
                 </span>
               ) : (
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-2xs bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700">
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-2xs bg-white/55 dark:bg-white/[0.08] text-slate-500 border border-slate-200 dark:border-slate-700">
                   未配置 AI 接口
                 </span>
               )}
@@ -296,7 +296,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
           {Array.isArray(pendingConfirmations) && pendingConfirmations.length > 0 && (
             <button
               onClick={() => setConfirmationModalOpen(true)}
-              className="px-2.5 py-1 rounded text-xs font-medium bg-amber-500 hover:bg-amber-600 text-white transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+              className="px-2.5 py-1 rounded text-xs font-medium bg-warn hover:bg-warn text-white transition flex items-center gap-1.5 cursor-pointer shadow-xs"
             >
               <ShieldAlert size={13} />
               <span>待审批 ({pendingConfirmations.length})</span>
@@ -351,7 +351,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center p-6 max-w-lg mx-auto">
-            <div className="w-10 h-10 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center mb-3 border border-sky-100 dark:border-sky-900/60">
+            <div className="w-10 h-10 rounded-lg bg-accent/10 text-accent flex items-center justify-center mb-3 border border-accent/25 dark:border-accent/25/60">
               <Bot size={20} />
             </div>
             <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100 mb-1">
@@ -362,9 +362,9 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
             </p>
 
             {!config?.base_url && (
-              <div className="w-full p-3.5 mb-5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-left">
+              <div className="w-full p-3.5 mb-5 rounded-lg bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 text-left">
                 <div className="flex items-start gap-2.5">
-                  <AlertTriangle size={15} className="text-amber-500 shrink-0 mt-0.5" />
+                  <AlertTriangle size={15} className="text-warn shrink-0 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-xs font-medium text-slate-800 dark:text-slate-200">
                       尚未配置 AI 模型接口
@@ -374,7 +374,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
                     </div>
                     <button
                       onClick={() => setConfigModalOpen(true)}
-                      className="mt-2.5 px-3 py-1 bg-sky-600 hover:bg-sky-500 text-white rounded text-xs font-medium transition cursor-pointer shadow-xs"
+                      className="mt-2.5 px-3 py-1 bg-accent hover:bg-accent/85 text-white rounded text-xs font-medium transition cursor-pointer shadow-xs"
                     >
                       前往配置
                     </button>
@@ -396,10 +396,10 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
                 <button
                   key={idx}
                   onClick={() => handleSendMessage(suggestion)}
-                  className="w-full p-2.5 rounded-lg bg-slate-50 hover:bg-sky-50/80 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-xs text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60 transition flex items-center justify-between cursor-pointer group"
+                  className="w-full p-2.5 rounded-lg bg-slate-50 hover:bg-accent/10/80 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-xs text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60 transition flex items-center justify-between cursor-pointer group"
                 >
                   <span>{suggestion}</span>
-                  <ArrowRight size={12} className="text-slate-400 group-hover:text-sky-600 transition" />
+                  <ArrowRight size={12} className="text-slate-400 group-hover:text-accent transition" />
                 </button>
               ))}
             </div>
@@ -414,23 +414,23 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
               <div
                 className={`max-w-[85%] rounded-lg p-3.5 text-xs leading-relaxed ${
                   item.role === 'user'
-                    ? 'bg-sky-600 text-white'
-                    : 'bg-slate-100 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 border border-slate-200/60 dark:border-slate-700/60'
+                    ? 'bg-accent text-white'
+                    : 'bg-white/55 dark:bg-white/[0.08] text-slate-800 dark:text-slate-200 border border-slate-200/60 dark:border-slate-700/60'
                 }`}
               >
                 {/* 助手工具调用执行进度 */}
                 {item.toolProgress && item.toolProgress.length > 0 && (
                   <div className="mb-2.5 space-y-1.5 pb-2.5 border-b border-slate-200 dark:border-slate-700/80">
                     <div className="text-2xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                      <RefreshCw size={11} className="text-sky-500" />
+                      <RefreshCw size={11} className="text-accent" />
                       <span>工具调用追踪</span>
                     </div>
                     {item.toolProgress.map((tp, pIdx) => (
                       <div
                         key={pIdx}
-                        className="flex items-center justify-between text-2xs text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 px-2 py-1 rounded border border-slate-200 dark:border-slate-700"
+                        className="flex items-center justify-between text-2xs text-slate-600 dark:text-slate-300 bg-white/70 dark:bg-white/10 px-2 py-1 rounded border border-slate-200 dark:border-slate-700"
                       >
-                        <span className="font-mono text-sky-600 dark:text-sky-400">{tp.skill}</span>
+                        <span className="font-mono text-accent">{tp.skill}</span>
                         <span>{tp.summary}</span>
                       </div>
                     ))}
@@ -438,7 +438,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
                 )}
 
                 {item.content && (
-                  <div className={`whitespace-pre-wrap ${item.isError ? 'text-rose-600 dark:text-rose-400 flex items-start gap-1.5' : ''}`}>
+                  <div className={`whitespace-pre-wrap ${item.isError ? 'text-bad flex items-start gap-1.5' : ''}`}>
                     {item.isError && <AlertCircle size={14} className="shrink-0 mt-0.5" />}
                     <span>{item.content}</span>
                   </div>
@@ -446,9 +446,9 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
 
                 {/* 交互追问卡片 (ask_user) */}
                 {item.ask && (
-                  <div className="mt-3 p-3 bg-white dark:bg-slate-900 rounded-lg border border-sky-200 dark:border-sky-900/70">
+                  <div className="mt-3 p-3 bg-white/70 dark:bg-white/10 rounded-lg border border-accent/25 dark:border-accent/25/70">
                     <div className="text-xs font-semibold text-slate-800 dark:text-slate-100 mb-2 flex items-center gap-1.5">
-                      <HelpCircle size={13} className="text-sky-500" />
+                      <HelpCircle size={13} className="text-accent" />
                       <span>{item.ask.question}</span>
                     </div>
                     {item.ask.options && item.ask.options.length > 0 && (
@@ -457,7 +457,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
                           <button
                             key={oIdx}
                             onClick={() => handleSendMessage(opt.value)}
-                            className="px-2.5 py-1 rounded bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/60 dark:hover:bg-sky-900/80 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-xs transition cursor-pointer"
+                            className="px-2.5 py-1 rounded bg-accent/10 hover:bg-accent/15 dark:hover:bg-accent/15 text-accent border border-accent/25 text-xs transition cursor-pointer"
                           >
                             <span>{opt.label}</span>
                             {opt.description && (
@@ -472,13 +472,13 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
 
                 {/* 结构化 Plan 卡片 (report_plan) */}
                 {item.plan && (
-                  <div className="mt-3 p-3.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700/80 shadow-xs space-y-3">
+                  <div className="mt-3 p-3.5 bg-white/70 dark:bg-white/10 rounded-lg border border-slate-200 dark:border-slate-700/80 shadow-xs space-y-3">
                     <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-xs text-slate-900 dark:text-white">
                           配置实施计划
                         </span>
-                        <span className="text-2xs font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
+                        <span className="text-2xs font-mono px-1.5 py-0.5 rounded bg-white/55 dark:bg-white/[0.08] text-slate-500">
                           {item.plan.plan_id}
                         </span>
                       </div>
@@ -492,10 +492,10 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
                     </div>
 
                     {item.plan.warnings && item.plan.warnings.length > 0 && (
-                      <div className="p-2.5 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-2xs text-slate-700 dark:text-slate-300 space-y-1">
+                      <div className="p-2.5 rounded-md bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 text-2xs text-slate-700 dark:text-slate-300 space-y-1">
                         {item.plan.warnings.map((w, wIdx) => (
                           <div key={wIdx} className="flex items-start gap-1.5">
-                            <AlertTriangle size={12} className="text-amber-500 shrink-0 mt-0.5" />
+                            <AlertTriangle size={12} className="text-warn shrink-0 mt-0.5" />
                             <span>{w}</span>
                           </div>
                         ))}
@@ -521,7 +521,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
                               <span className="font-semibold text-slate-800 dark:text-slate-200">
                                 {step.skill}
                               </span>
-                              <span className="px-1.5 py-0.5 rounded text-3xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                              <span className="px-1.5 py-0.5 rounded text-3xs font-medium bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300">
                                 {step.impact}
                               </span>
                               {step.cancelled && (
@@ -563,7 +563,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
                         <button
                           onClick={() => handleApplyPlan(index, item.plan!)}
                           disabled={applyingPlanId === item.plan.plan_id}
-                          className="px-3 py-1.5 rounded-md bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                          className="px-3 py-1.5 rounded-md bg-accent hover:bg-accent/85 text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
                         >
                           {applyingPlanId === item.plan.plan_id ? (
                             <>
@@ -579,10 +579,10 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
                         </button>
                       </div>
                     ) : (
-                      <div className="p-3 bg-slate-50 dark:bg-slate-900 rounded-md border border-slate-200 dark:border-slate-800 space-y-2">
+                      <div className="p-3 bg-white/50 dark:bg-white/[0.05] rounded-md border border-slate-200 dark:border-slate-800 space-y-2">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-1.5 text-xs font-medium text-slate-800 dark:text-slate-100">
-                            <CheckCircle2 size={14} className="text-emerald-500" />
+                            <CheckCircle2 size={14} className="text-ok" />
                             <span>配置已成功落库，预览验证通过</span>
                           </div>
                           {item.preview.node_count !== undefined && (
@@ -593,13 +593,13 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
                         </div>
 
                         {item.subUrl && (
-                          <div className="flex items-center gap-2 p-2 bg-white dark:bg-slate-950 rounded border border-slate-200 dark:border-slate-800">
+                          <div className="flex items-center gap-2 p-2 bg-white/75 dark:bg-white/[0.07] rounded border border-slate-200 dark:border-slate-800">
                             <span className="text-2xs font-mono text-slate-600 dark:text-slate-300 truncate flex-1">
                               {item.subUrl}
                             </span>
                             <button
                               onClick={() => handleCopy(item.subUrl!)}
-                              className="px-2 py-0.5 rounded text-2xs bg-sky-600 text-white font-medium hover:bg-sky-500 transition cursor-pointer shrink-0 flex items-center gap-1"
+                              className="px-2 py-0.5 rounded text-2xs bg-accent text-white font-medium hover:bg-accent/85 transition cursor-pointer shrink-0 flex items-center gap-1"
                             >
                               {copiedUrl ? <Check size={11} /> : <Copy size={11} />}
                               <span>{copiedUrl ? '已复制' : '复制链接'}</span>
@@ -611,7 +611,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
                           {onSwitchTab && (
                             <button
                               onClick={() => onSwitchTab('outputs')}
-                              className="text-2xs font-semibold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1 cursor-pointer"
+                              className="text-2xs font-semibold text-accent hover:underline flex items-center gap-1 cursor-pointer"
                             >
                               <span>前往「输出订阅」页签管理</span>
                               <ExternalLink size={11} />
@@ -625,14 +625,14 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
                               <button
                                 onClick={() => handleFeedback(item, 'adopt')}
                                 title="采纳满意"
-                                className="p-1 rounded hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-slate-400 hover:text-emerald-600 transition cursor-pointer"
+                                className="p-1 rounded hover:bg-ok/15 text-slate-400 hover:text-ok transition cursor-pointer"
                               >
                                 <ThumbsUp size={12} />
                               </button>
                               <button
                                 onClick={() => handleFeedback(item, 'reject')}
                                 title="不符合预期"
-                                className="p-1 rounded hover:bg-rose-100 dark:hover:bg-rose-900/40 text-slate-400 hover:text-rose-600 transition cursor-pointer"
+                                className="p-1 rounded hover:bg-bad/15 text-slate-400 hover:text-bad transition cursor-pointer"
                               >
                                 <ThumbsDown size={12} />
                               </button>
@@ -650,7 +650,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
 
         {loading && (
           <div className="flex items-center gap-2 text-xs text-slate-400 italic">
-            <RefreshCw size={13} className="animate-spin text-sky-500" />
+            <RefreshCw size={13} className="animate-spin text-accent" />
             <span>AI 正在思考并分析系统配置...</span>
           </div>
         )}
@@ -658,7 +658,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
       </div>
 
       {/* 底部输入框 */}
-      <div className="p-3 bg-slate-50 dark:bg-slate-950/70 border-t border-slate-200 dark:border-slate-800 shrink-0">
+      <div className="p-3 bg-white/50 dark:bg-white/[0.05] border-t border-slate-200 dark:border-slate-800 shrink-0">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -676,12 +676,12 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({ onSwitchTab, onRef
                 : '请先点击右上角「配置接口」配置 AI 模型...'
             }
             disabled={loading || !config?.base_url}
-            className="flex-1 px-3.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-500 disabled:opacity-50"
+            className="flex-1 px-3.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-white/10 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-accent disabled:opacity-50"
           />
           <button
             type="submit"
             disabled={loading || !inputMessage.trim() || !config?.base_url}
-            className="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-40"
+            className="px-4 py-2 bg-accent hover:bg-accent/85 text-white rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-40"
           >
             <Send size={13} />
             <span>发送</span>
@@ -814,11 +814,11 @@ const AIConfigModal: React.FC<AIConfigModalProps> = ({ config, onClose, onSaved 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 animate-in fade-in duration-150">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md bg-slate-900/40 animate-in fade-in duration-150">
+      <div className="glass-modal rounded-lg shadow-lg w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-2">
-            <Settings size={16} className="text-sky-600 dark:text-sky-400" />
+            <Settings size={16} className="text-accent" />
             <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
               配置 AI 助手接口
             </h3>
@@ -871,7 +871,7 @@ const AIConfigModal: React.FC<AIConfigModalProps> = ({ config, onClose, onSaved 
 
           <div>
             <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
-              接口地址 (Base URL) <span className="text-rose-500">*</span>
+              接口地址 (Base URL) <span className="text-bad">*</span>
             </label>
             <input
               type="text"
@@ -879,27 +879,27 @@ const AIConfigModal: React.FC<AIConfigModalProps> = ({ config, onClose, onSaved 
               onChange={(e) => setBaseUrl(e.target.value)}
               placeholder="https://api.openai.com/v1"
               required
-              className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:ring-1 focus:ring-sky-500"
+              className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:ring-1 focus:ring-accent"
             />
           </div>
 
           <div>
             <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
-              API Key 密钥 <span className="text-rose-500">*</span>
+              API Key 密钥 <span className="text-bad">*</span>
             </label>
             <input
               type="password"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder={config?.api_key || 'sk-...'}
-              className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:ring-1 focus:ring-sky-500"
+              className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:ring-1 focus:ring-accent"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
-                模型名称 (Model) <span className="text-rose-500">*</span>
+                模型名称 (Model) <span className="text-bad">*</span>
               </label>
               <input
                 type="text"
@@ -907,7 +907,7 @@ const AIConfigModal: React.FC<AIConfigModalProps> = ({ config, onClose, onSaved 
                 onChange={(e) => setModelName(e.target.value)}
                 placeholder="gpt-4o / deepseek-chat"
                 required
-                className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:ring-1 focus:ring-sky-500"
+                className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:ring-1 focus:ring-accent"
               />
             </div>
             <div>
@@ -917,7 +917,7 @@ const AIConfigModal: React.FC<AIConfigModalProps> = ({ config, onClose, onSaved 
               <select
                 value={contextWindow}
                 onChange={(e) => setContextWindow(Number(e.target.value))}
-                className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-accent"
               >
                 <option value={32000}>32,000 (32K)</option>
                 <option value={64000}>64,000 (64K)</option>
@@ -938,7 +938,7 @@ const AIConfigModal: React.FC<AIConfigModalProps> = ({ config, onClose, onSaved 
                 onChange={(e) => setMaxTokens(Number(e.target.value))}
                 min={512}
                 max={16384}
-                className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white/75 dark:bg-white/[0.07] text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-accent"
               />
             </div>
             <div>
@@ -962,15 +962,15 @@ const AIConfigModal: React.FC<AIConfigModalProps> = ({ config, onClose, onSaved 
             <div
               className={`p-2.5 rounded-md text-xs flex items-center justify-between border ${
                 testResult.ok
-                  ? 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800'
-                  : 'bg-rose-50/50 dark:bg-rose-950/20 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900'
+                  ? 'bg-white/50 dark:bg-white/[0.05] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800'
+                  : 'bg-bad/10 text-bad border-bad/25'
               }`}
             >
               <div className="flex items-center gap-1.5 truncate">
                 {testResult.ok ? (
-                  <CheckCircle2 size={14} className="text-emerald-500 shrink-0" />
+                  <CheckCircle2 size={14} className="text-ok shrink-0" />
                 ) : (
-                  <AlertTriangle size={14} className="text-rose-500 shrink-0" />
+                  <AlertTriangle size={14} className="text-bad shrink-0" />
                 )}
                 <span className="truncate">
                   {testResult.ok
@@ -1008,7 +1008,7 @@ const AIConfigModal: React.FC<AIConfigModalProps> = ({ config, onClose, onSaved 
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-1.5 rounded-md bg-sky-600 hover:bg-sky-500 text-white font-semibold transition cursor-pointer shadow-xs disabled:opacity-50"
+                className="px-4 py-1.5 rounded-md bg-accent hover:bg-accent/85 text-white font-semibold transition cursor-pointer shadow-xs disabled:opacity-50"
               >
                 {saving ? '正在保存...' : '保存配置'}
               </button>
@@ -1089,11 +1089,11 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 animate-in fade-in duration-150">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg w-full max-w-xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md bg-slate-900/40 animate-in fade-in duration-150">
+      <div className="glass-modal rounded-lg shadow-lg w-full max-w-xl overflow-hidden flex flex-col max-h-[90vh]">
         <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-2">
-            <Link2 size={16} className="text-sky-600 dark:text-sky-400" />
+            <Link2 size={16} className="text-accent" />
             <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
               MCP 临时访问
             </h3>
@@ -1109,13 +1109,13 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
         <div className="p-5 overflow-y-auto space-y-4 text-xs">
           {/* 新生成的明文地址 */}
           {newUrl && (
-            <div className="p-2.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 space-y-1.5">
-              <div className="flex items-center justify-between text-2xs text-emerald-800 dark:text-emerald-300 font-medium">
+            <div className="p-2.5 rounded-md bg-ok/10 border border-ok/25 space-y-1.5">
+              <div className="flex items-center justify-between text-2xs text-ok font-medium">
                 <span>新生成地址（仅展示一次）</span>
                 <button
                   type="button"
                   onClick={handleCopyNew}
-                  className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-normal flex items-center gap-1 transition cursor-pointer"
+                  className="px-2 py-0.5 rounded bg-ok hover:bg-ok text-white font-normal flex items-center gap-1 transition cursor-pointer"
                 >
                   {copied ? <Check size={11} /> : <Copy size={11} />}
                   <span>{copied ? '已复制' : '复制地址'}</span>
@@ -1123,7 +1123,7 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
               </div>
               <div
                 onClick={handleCopyNew}
-                className="font-mono text-2xs select-all break-all text-slate-700 dark:text-slate-300 bg-white/80 dark:bg-slate-900/80 p-1.5 rounded border border-emerald-200/60 dark:border-emerald-900/60 cursor-pointer hover:border-emerald-400 transition"
+                className="font-mono text-2xs select-all break-all text-slate-700 dark:text-slate-300 bg-white/80 dark:bg-slate-900/80 p-1.5 rounded border border-ok/25 cursor-pointer hover:border-ok transition"
                 title="点击复制"
               >
                 {newUrl}
@@ -1134,7 +1134,7 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
           {/* 签发表单 */}
           <form
             onSubmit={handleGenerate}
-            className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2.5"
+            className="p-3 rounded-lg bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 space-y-2.5"
           >
             <div className="grid grid-cols-12 gap-2.5 items-end">
               <div className="col-span-4">
@@ -1145,7 +1145,7 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
                     onClick={() => setScope('readonly')}
                     className={`py-1 text-2xs font-medium rounded transition cursor-pointer ${
                       scope === 'readonly'
-                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
+                        ? 'bg-white/85 dark:bg-white/15 text-slate-900 dark:text-slate-100 shadow-xs'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                     }`}
                   >
@@ -1156,7 +1156,7 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
                     onClick={() => setScope('readwrite')}
                     className={`py-1 text-2xs font-medium rounded transition cursor-pointer ${
                       scope === 'readwrite'
-                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
+                        ? 'bg-white/85 dark:bg-white/15 text-slate-900 dark:text-slate-100 shadow-xs'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                     }`}
                   >
@@ -1170,7 +1170,7 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
                 <select
                   value={ttlSec}
                   onChange={(e) => setTtlSec(Number(e.target.value))}
-                  className="w-full px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 h-[27px]"
+                  className="w-full px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-white/10 text-slate-800 dark:text-slate-200 h-[27px]"
                 >
                   <option value={3600}>1 小时</option>
                   <option value={21600}>6 小时</option>
@@ -1186,12 +1186,12 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     placeholder="选填"
-                    className="flex-1 min-w-0 px-2.5 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 h-[27px]"
+                    className="flex-1 min-w-0 px-2.5 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-white/10 text-slate-800 dark:text-slate-200 h-[27px]"
                   />
                   <button
                     type="submit"
                     disabled={generating}
-                    className="px-3 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium transition cursor-pointer disabled:opacity-50 shrink-0 h-[27px]"
+                    className="px-3 py-1 rounded bg-accent hover:bg-accent/85 text-white text-xs font-medium transition cursor-pointer disabled:opacity-50 shrink-0 h-[27px]"
                   >
                     {generating ? '生成中' : '生成'}
                   </button>
@@ -1212,7 +1212,7 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
             </div>
 
             {safeTokens.length === 0 ? (
-              <div className="text-slate-400 text-center py-4 bg-slate-50 dark:bg-slate-950/40 rounded border border-dashed border-slate-200 dark:border-slate-800">
+              <div className="text-slate-400 text-center py-4 bg-white/50 dark:bg-white/[0.05] rounded border border-dashed border-slate-200 dark:border-slate-800">
                 暂无令牌
               </div>
             ) : (
@@ -1223,7 +1223,7 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
                   return (
                     <div
                       key={t.id}
-                      className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex items-center justify-between gap-2"
+                      className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-800 bg-white/75 dark:bg-white/[0.07] flex items-center justify-between gap-2"
                     >
                       <div className="flex items-center gap-2 min-w-0 flex-wrap">
                         <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
@@ -1232,18 +1232,18 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
                         <span
                           className={`px-1.5 py-0.5 rounded text-3xs font-medium border ${
                             t.scope === 'readwrite'
-                              ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                              ? 'bg-white/55 dark:bg-white/[0.08] text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700'
+                              : 'bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
                           }`}
                         >
                           {t.scope === 'readwrite' ? '读写' : '只读'}
                         </span>
                         {isRevoked ? (
-                          <span className="text-3xs text-rose-500">已撤销</span>
+                          <span className="text-3xs text-bad">已撤销</span>
                         ) : isExpired ? (
                           <span className="text-3xs text-slate-400">已过期</span>
                         ) : (
-                          <span className="text-3xs text-emerald-600 dark:text-emerald-400">有效</span>
+                          <span className="text-3xs text-ok">有效</span>
                         )}
                         <span className="text-2xs text-slate-400">
                           到期: {new Date(t.expires_at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
@@ -1258,7 +1258,7 @@ const MCPModal: React.FC<MCPModalProps> = ({ tokens = [], onClose, onRefresh }) 
                       {!isRevoked && !isExpired && (
                         <button
                           onClick={() => handleRevoke(t.id)}
-                          className="px-2 py-0.5 rounded text-2xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-rose-200 dark:border-rose-900 transition cursor-pointer shrink-0"
+                          className="px-2 py-0.5 rounded text-2xs text-bad hover:bg-bad/10 border border-bad/25 transition cursor-pointer shrink-0"
                         >
                           撤销
                         </button>
@@ -1319,11 +1319,11 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 animate-in fade-in duration-150">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md bg-slate-900/40 animate-in fade-in duration-150">
+      <div className="glass-modal rounded-lg shadow-lg w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-2">
-            <ShieldCheck size={16} className="text-amber-500" />
+            <ShieldCheck size={16} className="text-warn" />
             <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
               写操作审批
             </h3>
@@ -1345,13 +1345,13 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             safeConfirms.map((c) => (
               <div
                 key={c.confirm_id}
-                className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-3"
+                className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] space-y-3"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono font-semibold text-sky-600 dark:text-sky-400">
+                  <span className="font-mono font-semibold text-accent">
                     {c.confirm_id}
                   </span>
-                  <span className="text-2xs text-amber-600 flex items-center gap-1">
+                  <span className="text-2xs text-warn flex items-center gap-1">
                     <Clock size={11} />
                     <span>到期: {new Date(c.expires_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                   </span>
@@ -1362,7 +1362,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                 </div>
 
                 {c.plan_data && (
-                  <pre className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 font-mono text-3xs text-slate-500 overflow-x-auto max-h-32">
+                  <pre className="p-2 rounded bg-white/70 dark:bg-white/10 border border-slate-200/60 dark:border-slate-800 font-mono text-3xs text-slate-500 overflow-x-auto max-h-32">
                     {c.plan_data}
                   </pre>
                 )}
@@ -1371,14 +1371,14 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                   <button
                     onClick={() => handleReject(c.confirm_id)}
                     disabled={processingId === c.confirm_id}
-                    className="px-3 py-1 rounded text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer disabled:opacity-50"
+                    className="px-3 py-1 rounded text-xs text-bad hover:bg-bad/10 transition cursor-pointer disabled:opacity-50"
                   >
                     拒绝
                   </button>
                   <button
                     onClick={() => handleApprove(c.confirm_id)}
                     disabled={processingId === c.confirm_id}
-                    className="px-3.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white font-semibold transition cursor-pointer shadow-xs disabled:opacity-50"
+                    className="px-3.5 py-1 rounded bg-accent hover:bg-accent/85 text-white font-semibold transition cursor-pointer shadow-xs disabled:opacity-50"
                   >
                     批准写入
                   </button>

@@ -390,6 +390,8 @@ func TestFilterInvalidInPipelineAndProfile(t *testing.T) {
 		{Host: "", Port: 443, Name: "坏节点 01", Protocol: "vless", IsAlive: true},
 		{Host: "badport.com", Port: -1, Name: "坏节点 02", Protocol: "vless", IsAlive: true},
 		{Host: "live2.com", Port: 8443, Name: "日本 01", Protocol: "trojan", IsAlive: true},
+		{Host: "120.232.204.58", Port: 40583, Name: "垃圾节点 01", Protocol: "http", IsAlive: true, Params: map[string]string{"username": "null", "password": "null"}},
+		{Host: "bogus.com", Port: 443, Name: "垃圾节点 02", Protocol: "vmess", IsAlive: true, Params: map[string]string{"uuid": "undefined"}},
 	}
 
 	// 1. Pipeline filterNodes 测试（FilterInvalid 为 true 时过滤死节点与坏节点）

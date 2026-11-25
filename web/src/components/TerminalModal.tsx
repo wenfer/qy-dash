@@ -475,10 +475,10 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
   const allConnected = tabs.every((t) => t.status === 'connected');
   const anyConnecting = tabs.some((t) => t.status === 'connecting');
   const dockDotColor = allConnected
-    ? 'bg-emerald-500 dark:bg-emerald-400'
+    ? 'bg-ok'
     : anyConnecting
-    ? 'bg-amber-500 dark:bg-amber-400'
-    : 'bg-rose-500';
+    ? 'bg-warn'
+    : 'bg-bad';
 
   return (
     <>
@@ -486,10 +486,10 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
       {isMinimized && (
         <div
           onClick={() => setIsMinimized(false)}
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 bg-slate-900 border border-slate-700/80 hover:border-sky-500 text-white px-3 py-1.5 rounded-md shadow-md transition cursor-pointer select-none group"
+          className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 bg-slate-900 border border-slate-700/80 hover:border-accent/25 text-white px-3 py-1.5 rounded-md shadow-md transition cursor-pointer select-none group"
           title="点击还原多开终端窗口"
         >
-          <TerminalIcon size={13} className="text-sky-400 shrink-0" />
+          <TerminalIcon size={13} className="text-accent shrink-0" />
           <div className="flex items-center space-x-1.5 text-xs font-semibold">
             <span>终端</span>
             <span className="px-1.5 py-0.2 rounded text-2xs bg-slate-800 text-slate-300 font-mono">
@@ -520,7 +520,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
                 e.stopPropagation();
                 handleCloseAll();
               }}
-              className="p-1 text-slate-400 hover:text-rose-400 rounded hover:bg-slate-800 transition"
+              className="p-1 text-slate-400 hover:text-bad rounded hover:bg-slate-800 transition"
               title="关闭全部终端"
             >
               <X size={12} />
@@ -531,7 +531,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
 
       {/* 主多终端弹窗容器 */}
       <div
-        className={`fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/90 flex items-center justify-center p-2 sm:p-4 transition-opacity ${
+        className={`fixed inset-0 z-50 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/90 flex items-center justify-center p-2 sm:p-4 transition-opacity ${
           isMinimized ? 'opacity-0 pointer-events-none' : 'opacity-100'
         }`}
         onClick={(e) => {
@@ -541,22 +541,22 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
         }}
       >
         <div
-          className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg flex flex-col overflow-hidden shadow-xl dark:shadow-2xl relative ${
+          className={`glass-modal rounded-lg flex flex-col overflow-hidden relative ${
             isMaximized ? 'w-full h-full' : 'max-w-6xl w-full h-[88vh]'
           }`}
         >
           {/* 顶部标签栏与工具条 (Tab Bar & Actions) */}
-          <div className="bg-slate-100 dark:bg-slate-950 px-2 py-1.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between select-none gap-2">
+          <div className="bg-white/55 dark:bg-white/[0.06] px-2 py-1.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between select-none gap-2">
             {/* 左侧多主机标签页列表 */}
             <div className="flex items-center gap-1 min-w-0 flex-1 overflow-x-auto scrollbar-none">
               {tabs.map((tab, idx) => {
                 const isActive = tab.id === activeTabId;
                 const statusDot =
                   tab.status === 'connected'
-                    ? 'bg-emerald-500'
+                    ? 'bg-ok'
                     : tab.status === 'connecting'
-                    ? 'bg-amber-500'
-                    : 'bg-rose-500';
+                    ? 'bg-warn'
+                    : 'bg-bad';
 
                 return (
                   <div
@@ -574,7 +574,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
                     <button
                       type="button"
                       onClick={(e) => handleCloseTab(tab.id, e)}
-                      className={`p-0.5 rounded hover:bg-slate-700 text-slate-400 hover:text-rose-400 transition ml-0.5 shrink-0 ${
+                      className={`p-0.5 rounded hover:bg-slate-700 text-slate-400 hover:text-bad transition ml-0.5 shrink-0 ${
                         isActive ? 'opacity-80 hover:opacity-100' : 'opacity-40 group-hover:opacity-100'
                       }`}
                       title="关闭此终端"
@@ -597,7 +597,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
                 </button>
 
                 {addDropdownOpen && (
-                  <div className="absolute left-0 mt-1.5 w-64 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xl z-50 p-1.5 text-xs">
+                  <div className="absolute left-0 mt-1.5 w-64 glass-modal rounded-lg z-50 p-1.5 text-xs">
                     <div className="px-2 py-1 text-2xs font-medium text-slate-400 border-b border-slate-100 dark:border-slate-800 flex items-center gap-1.5 mb-1">
                       <Search size={11} />
                       <input
@@ -628,7 +628,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
                             >
                               <span className="truncate">{s.server.name}</span>
                               {isOpenAlready && (
-                                <span className="text-3xs text-sky-500 dark:text-sky-400">已打开</span>
+                                <span className="text-3xs text-accent">已打开</span>
                               )}
                             </button>
                           );
@@ -649,7 +649,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
                   onClick={() => setLayoutMode('single')}
                   className={`p-1 rounded transition cursor-pointer ${
                     layoutMode === 'single'
-                      ? 'bg-white dark:bg-slate-800 text-sky-500 shadow-xs'
+                      ? 'bg-white/70 dark:bg-white/10 text-accent shadow-xs'
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                   title="单屏全尺寸视图"
@@ -661,7 +661,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
                   onClick={() => setLayoutMode('split-2')}
                   className={`p-1 rounded transition cursor-pointer ${
                     layoutMode === 'split-2'
-                      ? 'bg-white dark:bg-slate-800 text-sky-500 shadow-xs'
+                      ? 'bg-white/70 dark:bg-white/10 text-accent shadow-xs'
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                   title="左右双分屏对照视图"
@@ -673,7 +673,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
                   onClick={() => setLayoutMode('grid-4')}
                   className={`p-1 rounded transition cursor-pointer ${
                     layoutMode === 'grid-4'
-                      ? 'bg-white dark:bg-slate-800 text-sky-500 shadow-xs'
+                      ? 'bg-white/70 dark:bg-white/10 text-accent shadow-xs'
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                   title="四宫格多屏网格视图"
@@ -688,7 +688,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
                 onClick={() => setIsBroadcasting(!isBroadcasting)}
                 className={`px-2 py-1 text-2xs font-medium rounded-md flex items-center space-x-1 transition cursor-pointer border ${
                   isBroadcasting
-                    ? 'bg-slate-800 text-amber-400 border-amber-500/50'
+                    ? 'bg-slate-800 text-warn border-warn'
                     : 'bg-slate-200/50 dark:bg-slate-900/60 text-slate-400 hover:text-slate-200 border-transparent hover:border-slate-700'
                 }`}
                 title={
@@ -697,7 +697,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
                     : '开启多终端同步广播（在任一终端输入，所有终端同时执行）'
                 }
               >
-                <Radio size={12} className={isBroadcasting ? 'text-amber-400' : ''} />
+                <Radio size={12} className={isBroadcasting ? 'text-warn' : ''} />
                 <span className="hidden sm:inline">广播</span>
                 <span>{isBroadcasting ? '开' : '关'}</span>
               </button>
@@ -709,12 +709,12 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
                 <button
                   type="button"
                   onClick={handleCopyHost}
-                  className="hidden md:inline-flex items-center space-x-1 text-2xs px-2 py-1 rounded bg-slate-200/50 dark:bg-slate-900/60 hover:text-sky-500 font-mono transition cursor-pointer"
+                  className="hidden md:inline-flex items-center space-x-1 text-2xs px-2 py-1 rounded bg-slate-200/50 dark:bg-slate-900/60 hover:text-accent font-mono transition cursor-pointer"
                   title="点击复制当前活跃主机地址"
                 >
                   <span className="max-w-[110px] truncate">{displayHost}</span>
                   {copiedIP ? (
-                    <Check size={11} className="text-emerald-500" />
+                    <Check size={11} className="text-ok" />
                   ) : (
                     <Copy size={11} className="text-slate-400" />
                   )}
@@ -726,7 +726,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setShareModalItem(activeTab.item)}
-                  className="px-2 py-1 text-2xs font-medium text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800/80 rounded-md hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer flex items-center space-x-1"
+                  className="px-2 py-1 text-2xs font-medium text-accent bg-accent/10 border border-accent/25 rounded-md hover:bg-accent/15 dark:hover:bg-accent/15 transition cursor-pointer flex items-center space-x-1"
                   title="生成临时终端分享链接 (可用于 AI 排查问题)"
                 >
                   <Share2 size={12} />
@@ -744,7 +744,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
                   size={13}
                   className={
                     activeTab?.status === 'connecting'
-                      ? 'animate-spin text-sky-500'
+                      ? 'animate-spin text-accent'
                       : ''
                   }
                 />
@@ -780,7 +780,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
               {/* 关闭窗口 */}
               <button
                 onClick={handleCloseAll}
-                className="p-1.5 text-slate-400 hover:text-rose-500 rounded-md hover:bg-slate-200 dark:hover:bg-slate-800 transition cursor-pointer"
+                className="p-1.5 text-slate-400 hover:text-bad rounded-md hover:bg-slate-200 dark:hover:bg-slate-800 transition cursor-pointer"
                 title="关闭多开终端"
               >
                 <X size={14} />
@@ -792,8 +792,8 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
           {isBroadcasting && (
             <div className="bg-slate-900 border-b border-slate-800 px-3 py-1.5 flex items-center justify-between text-xs text-slate-300 select-none">
               <div className="flex items-center space-x-2">
-                <Radio size={13} className="text-amber-400 shrink-0" />
-                <span className="font-medium text-amber-300">键盘输入广播已开启</span>
+                <Radio size={13} className="text-warn shrink-0" />
+                <span className="font-medium text-warn/40">键盘输入广播已开启</span>
                 <span className="text-slate-400 text-2xs hidden sm:inline">
                   当前终端键入的内容将实时同步分发至全部 {tabs.length} 台运行中的主机。
                 </span>
@@ -823,10 +823,10 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
               const isActive = tab.id === activeTabId;
               const statusDot =
                 tab.status === 'connected'
-                  ? 'bg-emerald-500'
+                  ? 'bg-ok'
                   : tab.status === 'connecting'
-                  ? 'bg-amber-500'
-                  : 'bg-rose-500';
+                  ? 'bg-warn'
+                  : 'bg-bad';
 
               if (layoutMode === 'single') {
                 return (
@@ -853,7 +853,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
                   }}
                   className={`flex flex-col h-full w-full rounded overflow-hidden border transition relative ${
                     isActive
-                      ? 'border-sky-500/80'
+                      ? 'border-accent/25'
                       : 'border-slate-800 hover:border-slate-700'
                   }`}
                   style={{ display: isVisible ? 'flex' : 'none' }}
@@ -862,7 +862,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
                   <div
                     className={`px-2.5 py-1 text-xs flex items-center justify-between border-b select-none shrink-0 ${
                       isActive
-                        ? 'bg-slate-900 border-sky-500/40 text-slate-200'
+                        ? 'bg-slate-900 border-accent/25 text-slate-200'
                         : 'bg-slate-950 border-slate-800 text-slate-400'
                     }`}
                   >
@@ -901,7 +901,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
                       <button
                         type="button"
                         onClick={(e) => handleCloseTab(tab.id, e)}
-                        className="p-1 hover:text-rose-400 rounded hover:bg-slate-800 text-slate-400 transition"
+                        className="p-1 hover:text-bad rounded hover:bg-slate-800 text-slate-400 transition"
                         title="关闭此终端"
                       >
                         <X size={11} />
@@ -973,7 +973,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
               {layoutMode !== 'single' && (
                 <>
                   <span className="text-slate-600">&bull;</span>
-                  <span className="text-sky-400 font-sans">
+                  <span className="text-accent font-sans">
                     {layoutMode === 'split-2' ? '左右双屏' : '四宫格'} (显示 {visibleTabIds.length}/{tabs.length})
                   </span>
                 </>
@@ -981,7 +981,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
               {isBroadcasting && (
                 <>
                   <span className="text-slate-600">&bull;</span>
-                  <span className="text-amber-400">键盘广播中</span>
+                  <span className="text-warn">键盘广播中</span>
                 </>
               )}
               {activeTab?.termSize && (

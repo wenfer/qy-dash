@@ -28,15 +28,15 @@ export const PurgeReportModal: React.FC<PurgeReportModalProps> = ({ report, onCl
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
       {...backdropProps}
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-5 shadow-xl dark:shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+      <div className="glass-modal rounded-lg max-w-md w-full p-5 animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center space-x-2 mb-4">
           {hasWarnings ? (
-            <AlertTriangle size={18} className="text-amber-500 shrink-0" />
+            <AlertTriangle size={18} className="text-warn shrink-0" />
           ) : (
-            <Check size={18} className="text-emerald-500 shrink-0" />
+            <Check size={18} className="text-ok shrink-0" />
           )}
           <h3 className="text-base font-semibold text-slate-900 dark:text-white">
             卸载报告 - [{report.name}]
@@ -47,9 +47,9 @@ export const PurgeReportModal: React.FC<PurgeReportModalProps> = ({ report, onCl
           {report.result.steps?.map((step, i) => {
             const tone =
               step.status === 'done'
-                ? 'text-emerald-600 dark:text-emerald-400'
+                ? 'text-ok'
                 : step.status === 'failed'
-                ? 'text-rose-600 dark:text-rose-400'
+                ? 'text-bad'
                 : 'text-slate-400 dark:text-slate-500';
             return (
               <div key={i} className="flex items-start gap-2 text-xs">
@@ -74,7 +74,7 @@ export const PurgeReportModal: React.FC<PurgeReportModalProps> = ({ report, onCl
         </div>
 
         {hasWarnings && report.result.warnings ? (
-          <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 mb-4 space-y-1">
+          <div className="p-2.5 rounded-lg bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 mb-4 space-y-1">
             {report.result.warnings.map((w, i) => (
               <p
                 key={i}
@@ -89,7 +89,7 @@ export const PurgeReportModal: React.FC<PurgeReportModalProps> = ({ report, onCl
         <div className="flex justify-end pt-2 border-t border-slate-200 dark:border-slate-800">
           <button
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
+            className="px-3.5 py-1.5 rounded-lg bg-white/55 dark:bg-white/[0.08] hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
           >
             知道了
           </button>

@@ -153,13 +153,13 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
       lower.includes('✖') ||
       lower.includes('❌')
     ) {
-      textColor = 'text-rose-400 font-medium';
+      textColor = 'text-bad font-medium';
     } else if (
       lower.includes('warn') ||
       lower.includes('warning') ||
       lower.includes('⚠')
     ) {
-      textColor = 'text-amber-400';
+      textColor = 'text-warn';
     } else if (
       lower.includes('✔') ||
       lower.includes('success') ||
@@ -167,7 +167,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
       lower.includes('ready') ||
       lower.includes('[ok]')
     ) {
-      textColor = 'text-emerald-400 font-medium';
+      textColor = 'text-ok font-medium';
     } else if (
       lower.includes('info') ||
       lower.includes('download') ||
@@ -180,7 +180,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
       lower.includes('[5/6]') ||
       lower.includes('[6/6]')
     ) {
-      textColor = 'text-sky-300';
+      textColor = 'text-accent';
     }
 
     return (
@@ -195,27 +195,27 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/60 dark:bg-black/80 animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 backdrop-blur-md bg-slate-950/60 dark:bg-black/80 animate-in fade-in duration-200"
       {...backdropProps}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="server-log-title"
-        className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg flex flex-col overflow-hidden shadow-xl dark:shadow-2xl ${
+        className={`glass-modal rounded-lg flex flex-col overflow-hidden ${
           isMaximized ? 'w-full h-full rounded-none' : 'w-full max-w-5xl h-[85vh] max-h-[850px]'
         }`}
       >
         {/* Header */}
         <div className="px-5 py-3.5 bg-slate-50/70 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3 min-w-0">
-            <FileText size={18} className="text-sky-500 dark:text-sky-400 shrink-0" />
+            <FileText size={18} className="text-accent shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center space-x-2">
                 <h3 id="server-log-title" className="text-base font-semibold text-slate-900 dark:text-white tracking-tight truncate">
                   运行日志
                 </h3>
-                <span className="text-xs px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-300 border border-slate-200 dark:border-slate-700 truncate">
+                <span className="text-xs px-2 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] text-accent border border-slate-200 dark:border-slate-700 truncate">
                   {item.server.name}
                 </span>
                 <span className="hidden sm:inline-block text-xs font-mono text-slate-500 dark:text-slate-400">
@@ -254,12 +254,12 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
         {/* Tab & Filter Bar */}
         <div className="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           {/* Tab Navigation */}
-          <div className="flex flex-wrap items-center gap-1 bg-white dark:bg-slate-900 p-1 rounded-lg border border-slate-200 dark:border-slate-800 text-xs whitespace-nowrap shadow-xs">
+          <div className="flex flex-wrap items-center gap-1 bg-white/70 dark:bg-white/10 p-1 rounded-lg border border-slate-200 dark:border-slate-800 text-xs whitespace-nowrap shadow-xs">
             <button
               onClick={() => setActiveTab('xray')}
               className={`px-3 py-1.5 rounded-md font-medium transition flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'xray'
-                  ? 'bg-sky-600 text-white shadow-sm'
+                  ? 'bg-accent text-white shadow-sm'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60'
               }`}
             >
@@ -270,7 +270,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
               onClick={() => setActiveTab('agent')}
               className={`px-3 py-1.5 rounded-md font-medium transition flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'agent'
-                  ? 'bg-sky-600 text-white shadow-sm'
+                  ? 'bg-accent text-white shadow-sm'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60'
               }`}
             >
@@ -281,7 +281,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
               onClick={() => setActiveTab('system')}
               className={`px-3 py-1.5 rounded-md font-medium transition flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'system'
-                  ? 'bg-sky-600 text-white shadow-sm'
+                  ? 'bg-accent text-white shadow-sm'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60'
               }`}
             >
@@ -304,7 +304,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
                 placeholder="过滤日志..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-32 sm:w-44 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-md pl-8 pr-2.5 py-1 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500 shadow-xs"
+                className="w-32 sm:w-44 glass-modal rounded-md pl-8 pr-2.5 py-1 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent shadow-xs"
               />
               {searchQuery && (
                 <button
@@ -321,7 +321,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
               aria-label="日志行数"
               value={linesCount}
               onChange={(e) => setLinesCount(Number(e.target.value))}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-md px-2 py-1 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-sky-500 cursor-pointer shadow-xs"
+              className="glass-modal rounded-md px-2 py-1 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-accent cursor-pointer shadow-xs"
             >
               <option value={50}>50 行</option>
               <option value={100}>100 行</option>
@@ -335,7 +335,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
               className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center space-x-1 shadow-xs ${
                 autoRefresh
                   ? 'bg-slate-200 dark:bg-slate-700 border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white'
-                  : 'bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  : 'bg-white/70 dark:bg-white/10/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
               title="自动每5秒重新拉取最新日志"
             >
@@ -347,10 +347,10 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
             <button
               onClick={fetchLogs}
               disabled={loading}
-              className="p-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition disabled:opacity-50 cursor-pointer shadow-xs"
+              className="p-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition disabled:opacity-50 cursor-pointer shadow-xs"
               title="刷新日志"
             >
-              <RefreshCw size={13} className={loading ? 'animate-spin text-sky-500 dark:text-sky-400' : ''} />
+              <RefreshCw size={13} className={loading ? 'animate-spin text-accent' : ''} />
             </button>
 
             {/* Stick to bottom toggle */}
@@ -358,8 +358,8 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
               onClick={() => setStickToBottom(!stickToBottom)}
               className={`p-1.5 rounded-md border transition cursor-pointer shadow-xs ${
                 stickToBottom
-                  ? 'bg-sky-50 dark:bg-sky-950/60 border-sky-300 dark:border-sky-600 text-sky-700 dark:text-sky-300'
-                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-accent/10 border-accent/25 text-accent'
+                  : 'bg-white/70 dark:bg-white/10 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
               title="自动滚动至底部"
             >
@@ -369,16 +369,16 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
             {/* Copy All */}
             <button
               onClick={handleCopy}
-              className="p-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer shadow-xs"
+              className="p-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer shadow-xs"
               title="复制全部日志"
             >
-              {copied ? <Check size={13} className="text-emerald-500 dark:text-emerald-400" /> : <Copy size={13} />}
+              {copied ? <Check size={13} className="text-ok" /> : <Copy size={13} />}
             </button>
 
             {/* Download */}
             <button
               onClick={handleDownload}
-              className="p-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer shadow-xs"
+              className="p-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer shadow-xs"
               title="下载日志为文本文件"
             >
               <Download size={13} />
@@ -388,9 +388,9 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
 
         {/* Error Alert Bar */}
         {errorMsg && (
-          <div className="bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between text-xs text-slate-800 dark:text-slate-200">
+          <div className="bg-white/55 dark:bg-white/[0.06] border-b border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between text-xs text-slate-800 dark:text-slate-200">
             <div className="flex items-center space-x-2">
-              <AlertTriangle size={14} className="text-rose-500 shrink-0" />
+              <AlertTriangle size={14} className="text-bad shrink-0" />
               <span>{errorMsg}</span>
             </div>
             <button
@@ -409,7 +409,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
         >
           {loading && !logText ? (
             <div className="h-full flex flex-col items-center justify-center space-y-3 text-slate-500">
-              <RefreshCw size={24} className="animate-spin text-sky-400" />
+              <RefreshCw size={24} className="animate-spin text-accent" />
               <div className="text-xs">正在加载日志...</div>
             </div>
           ) : filteredLines.length > 0 ? (
@@ -433,14 +433,14 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
               总计: <span className="text-slate-900 dark:text-slate-200 font-mono font-medium">{filteredLines.length}</span> 行
             </span>
             {searchQuery && (
-              <span className="text-sky-600 dark:text-sky-400 font-medium">已过滤: &quot;{searchQuery}&quot;</span>
+              <span className="text-accent font-medium">已过滤: &quot;{searchQuery}&quot;</span>
             )}
             <span>服务类型: <span className="text-slate-900 dark:text-slate-200 font-mono uppercase">{activeTab}</span></span>
           </div>
           <div>
             <button
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs font-medium"
+              className="px-3.5 py-1.5 rounded-lg bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs font-medium"
             >
               关闭
             </button>

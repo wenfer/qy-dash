@@ -29,9 +29,9 @@ export const SubTrafficInfo: React.FC<SubTrafficInfoProps> = ({
   // 进度条颜色根据使用率渐进
   const barColor =
     percentage >= 90
-      ? 'bg-rose-500'
+      ? 'bg-bad'
       : percentage >= 75
-      ? 'bg-amber-500'
+      ? 'bg-warn'
       : 'bg-sky-500 dark:bg-sky-400';
 
   // 到期时间计算
@@ -73,17 +73,17 @@ export const SubTrafficInfo: React.FC<SubTrafficInfoProps> = ({
       {/* 头部摘要：已用/总量与到期时间 */}
       <div className="flex items-center justify-between gap-2 min-w-0">
         <div className="flex items-center gap-1.5 min-w-0 text-slate-700 dark:text-slate-300">
-          <Activity size={13} className="text-sky-500 shrink-0" />
+          <Activity size={13} className="text-accent shrink-0" />
           <span className="font-semibold text-slate-900 dark:text-slate-100">
             {hasTotal ? (
               <>
-                已用 <span className="tabular-nums font-mono text-sky-600 dark:text-sky-400">{formatBytes(used)}</span>
+                已用 <span className="tabular-nums font-mono text-accent">{formatBytes(used)}</span>
                 <span className="text-slate-400 mx-1">/</span>
                 总计 <span className="tabular-nums font-mono">{formatBytes(total)}</span>
               </>
             ) : (
               <>
-                已用流量 <span className="tabular-nums font-mono text-sky-600 dark:text-sky-400">{formatBytes(used)}</span>
+                已用流量 <span className="tabular-nums font-mono text-accent">{formatBytes(used)}</span>
               </>
             )}
           </span>
@@ -96,13 +96,13 @@ export const SubTrafficInfo: React.FC<SubTrafficInfoProps> = ({
 
         {expireText && (
           <div
-            className={`flex items-center gap-1 text-2xs px-1.5 py-0.5 rounded-xs font-medium border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 shrink-0 ${
+            className={`flex items-center gap-1 text-2xs px-1.5 py-0.5 rounded-xs font-medium border border-slate-200 dark:border-slate-700 bg-white/55 dark:bg-white/[0.08] shrink-0 ${
               expireStatus === 'expired'
-                ? 'text-rose-600 dark:text-rose-400'
+                ? 'text-bad'
                 : expireStatus === 'warning'
-                ? 'text-amber-700 dark:text-amber-400'
+                ? 'text-warn'
                 : expireStatus === 'permanent'
-                ? 'text-emerald-700 dark:text-emerald-400'
+                ? 'text-ok'
                 : 'text-slate-600 dark:text-slate-300'
             }`}
           >

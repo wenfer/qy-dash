@@ -711,9 +711,9 @@ const DashboardMain: React.FC = () => {
 
   if (isAuthenticated === null) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 text-xs">
+      <div className="min-h-screen flex items-center justify-center bg-white/50 dark:bg-white/[0.05] text-slate-500 dark:text-slate-400 text-xs">
         <div className="flex items-center space-x-2">
-          <RotateCw size={15} className="animate-spin text-sky-500 dark:text-sky-400" />
+          <RotateCw size={15} className="animate-spin text-accent" />
           <span>正在验证登录状态...</span>
         </div>
       </div>
@@ -721,7 +721,7 @@ const DashboardMain: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-150 selection:bg-sky-500/20 selection:text-sky-700 dark:selection:text-sky-300">
+    <div className="min-h-screen flex flex-col bg-white/55 dark:bg-white/[0.06] text-slate-900 dark:text-slate-100 transition-colors duration-150 selection:bg-sky-500/20 selection:text-accent dark:selection:text-accent">
       <Header
         currentPage={currentPage}
         onNavigatePage={handleNavigatePage}
@@ -779,9 +779,9 @@ const DashboardMain: React.FC = () => {
 
         {/* VPS 续费到期预警横幅（紧凑型） */}
         {expiringServers.length > 0 && (
-          <div className="mb-2.5 px-3 py-1.5 bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 rounded-md flex items-center justify-between gap-2 text-2xs text-amber-800 dark:text-amber-200">
+          <div className="mb-2.5 px-3 py-1.5 bg-warn/10 border border-warn/25 rounded-md flex items-center justify-between gap-2 text-2xs text-warn">
             <div className="flex items-center space-x-2">
-              <AlertTriangle size={13} className="text-amber-600 dark:text-amber-400 shrink-0" />
+              <AlertTriangle size={13} className="text-warn shrink-0" />
               <span>
                 <span className="font-semibold">续费预警：</span>
                 共 <strong className="font-bold underline">{expiringServers.length}</strong> 台 VPS 即将在 7 天内到期或已过期。
@@ -789,7 +789,7 @@ const DashboardMain: React.FC = () => {
             </div>
             <button
               onClick={() => setStatusFilter('expiring')}
-              className="text-amber-700 dark:text-amber-300 hover:underline font-medium shrink-0 cursor-pointer"
+              className="text-warn hover:underline font-medium shrink-0 cursor-pointer"
             >
               查看待续费 →
             </button>
@@ -799,12 +799,12 @@ const DashboardMain: React.FC = () => {
         {/* Section Header & Interactive Filter Bar */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 mb-3">
           {/* Status Filter Tabs */}
-          <div className="flex items-center space-x-1 overflow-x-auto pb-1 lg:pb-0 scrollbar-none bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800">
+          <div className="flex items-center space-x-1 overflow-x-auto pb-1 lg:pb-0 scrollbar-none bg-white/55 dark:bg-white/[0.06] p-0.5 rounded-lg border border-slate-200 dark:border-slate-800">
             <button
               onClick={() => setStatusFilter('all')}
               className={`px-3 py-1.5 rounded-md text-xs transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                 statusFilter === 'all'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
+                  ? 'bg-white/70 dark:bg-white/10 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
@@ -816,11 +816,11 @@ const DashboardMain: React.FC = () => {
               onClick={() => setStatusFilter('online')}
               className={`px-3 py-1.5 rounded-md text-xs transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                 statusFilter === 'online'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
+                  ? 'bg-white/70 dark:bg-white/10 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
+              <span className="w-1.5 h-1.5 rounded-full bg-ok" />
               <span>在线</span>
               <span className="text-2xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{onlineCount}</span>
             </button>
@@ -830,11 +830,11 @@ const DashboardMain: React.FC = () => {
                 onClick={() => setStatusFilter('offline')}
                 className={`px-3 py-1.5 rounded-md text-xs transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                   statusFilter === 'offline'
-                    ? 'bg-white dark:bg-slate-800 text-rose-600 dark:text-rose-400 shadow-xs font-semibold border border-slate-200/60 dark:border-rose-900/60'
+                    ? 'bg-white/70 dark:bg-white/10 text-bad shadow-xs font-semibold border border-slate-200/60 dark:border-bad/10'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                <span className="w-1.5 h-1.5 rounded-full bg-bad" />
                 <span>离线</span>
                 <span className="text-2xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{offlineCount}</span>
               </button>
@@ -844,11 +844,11 @@ const DashboardMain: React.FC = () => {
               onClick={() => setStatusFilter('xray')}
               className={`px-3 py-1.5 rounded-md text-xs transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                 statusFilter === 'xray'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
+                  ? 'bg-white/70 dark:bg-white/10 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
-              <ShieldCheck size={12} className="text-sky-500 dark:text-sky-400" />
+              <ShieldCheck size={12} className="text-accent" />
               <span>代理节点</span>
               <span className="text-2xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{xrayCount}</span>
             </button>
@@ -858,11 +858,11 @@ const DashboardMain: React.FC = () => {
                 onClick={() => setStatusFilter('expiring')}
                 className={`px-3 py-1.5 rounded-md text-xs transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                   statusFilter === 'expiring'
-                    ? 'bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 shadow-xs font-semibold border border-slate-200/60 dark:border-amber-900/60'
+                    ? 'bg-white/70 dark:bg-white/10 text-warn shadow-xs font-semibold border border-slate-200/60 dark:border-warn/10'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
-                <AlertTriangle size={12} className="text-amber-500" />
+                <AlertTriangle size={12} className="text-warn" />
                 <span>待续费</span>
                 <span className="text-2xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{expiringServers.length}</span>
               </button>
@@ -881,9 +881,9 @@ const DashboardMain: React.FC = () => {
                   aria-label="按国家或地区筛选"
                   value={countryFilter}
                   onChange={(e) => setCountryFilter(e.target.value)}
-                  className={`w-full sm:w-auto pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border rounded-md text-xs transition cursor-pointer focus:outline-none focus:border-sky-500 dark:focus:border-sky-400 ${
+                  className={`w-full sm:w-auto pl-8 pr-7 py-1.5 bg-white/70 dark:bg-white/10 border rounded-md text-xs transition cursor-pointer focus:outline-none focus:border-accent dark:focus:border-accent/25 ${
                     countryFilter !== 'all'
-                      ? 'border-sky-500 dark:border-sky-500 text-slate-900 dark:text-white font-medium'
+                      ? 'border-accent/25 text-slate-900 dark:text-white font-medium'
                       : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
                   }`}
                 >
@@ -906,9 +906,9 @@ const DashboardMain: React.FC = () => {
                 aria-label="主机排序规则"
                 value={sortBy}
                 onChange={(e) => handleSortChange(e.target.value as ServerSortOption)}
-                className={`w-full sm:w-auto pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border rounded-md text-xs transition cursor-pointer focus:outline-none focus:border-sky-500 dark:focus:border-sky-400 ${
+                className={`w-full sm:w-auto pl-8 pr-7 py-1.5 bg-white/70 dark:bg-white/10 border rounded-md text-xs transition cursor-pointer focus:outline-none focus:border-accent dark:focus:border-accent/25 ${
                   sortBy !== 'manual' && sortBy !== 'created_asc'
-                    ? 'border-sky-500 dark:border-sky-500 text-slate-900 dark:text-white font-medium'
+                    ? 'border-accent/25 text-slate-900 dark:text-white font-medium'
                     : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
                 }`}
               >
@@ -932,7 +932,7 @@ const DashboardMain: React.FC = () => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="搜索别名、IP 或地区..."
-                className="w-full pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-sky-500/20 shadow-xs transition"
+                className="w-full pl-8 pr-7 py-1.5 glass-modal rounded-md text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent dark:focus:border-accent/25 focus:ring-1 focus:ring-accent/20 shadow-xs transition"
               />
               {searchQuery && (
                 <button
@@ -963,7 +963,7 @@ const DashboardMain: React.FC = () => {
             <button
               type="button"
               onClick={() => modals.openServerModal(null)}
-              className="px-3 py-1.5 rounded-md bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition flex items-center space-x-1.5 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+              className="px-3 py-1.5 rounded-md bg-accent hover:bg-accent/85 text-white text-xs font-semibold transition flex items-center space-x-1.5 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
               title="添加新主机节点"
             >
               <Plus size={13} />
@@ -975,12 +975,12 @@ const DashboardMain: React.FC = () => {
         {/* Loading / Empty States */}
         {loading && servers.length === 0 ? (
           <div className="py-24 text-center text-slate-500 text-xs flex flex-col items-center justify-center space-y-2">
-            <RotateCw size={18} className="animate-spin text-sky-400" />
+            <RotateCw size={18} className="animate-spin text-accent" />
             <span>正在连接并加载主机数据...</span>
           </div>
         ) : servers.length === 0 ? (
           /* Empty State: No servers registered yet */
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-8 sm:p-10 text-center max-w-xl mx-auto my-8 shadow-xs dark:shadow-none">
+          <div className="glass-modal rounded-lg p-8 sm:p-10 text-center max-w-xl mx-auto my-8 shadow-xs dark:shadow-none">
             <ServerIcon size={32} className="text-slate-400 mx-auto mb-4" />
             <h3 className="text-base font-bold text-slate-900 dark:text-white mb-2">暂无已接入的主机节点</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto mb-6 leading-relaxed">
@@ -989,7 +989,7 @@ const DashboardMain: React.FC = () => {
             <div className="flex items-center justify-center">
               <button
                 onClick={() => modals.openServerModal(null)}
-                className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition inline-flex items-center space-x-2 shadow-xs cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-accent hover:bg-accent/85 text-white text-xs font-semibold transition inline-flex items-center space-x-2 shadow-xs cursor-pointer"
               >
                 <Plus size={14} />
                 <span>添加主机</span>
@@ -998,7 +998,7 @@ const DashboardMain: React.FC = () => {
           </div>
         ) : filteredServers.length === 0 ? (
           /* Empty State: Search or filter has no results */
-          <div className="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800/70 rounded-lg p-10 text-center my-6 shadow-xs dark:shadow-none">
+          <div className="bg-white/70 dark:bg-white/10/40 border border-slate-200 dark:border-slate-800/70 rounded-lg p-10 text-center my-6 shadow-xs dark:shadow-none">
             <div className="text-sm font-semibold text-slate-800 dark:text-slate-300 mb-1">未找到匹配的主机节点</div>
             <p className="text-xs text-slate-500 mb-4">
               未找到与当前搜索关键字或状态筛选相符的主机，您可以尝试重置筛选条件。

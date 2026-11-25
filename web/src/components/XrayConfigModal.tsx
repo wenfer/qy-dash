@@ -130,20 +130,20 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80"
       {...backdropProps}
     >
-      <div className="w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xl dark:shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="w-full max-w-3xl glass-modal rounded-lg overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3">
-            <Radio size={18} className="text-sky-500 dark:text-sky-400 shrink-0" />
+            <Radio size={18} className="text-accent shrink-0" />
             <div>
               <div className="flex items-center space-x-2">
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white tracking-tight">
                   Xray 配置与连接管理
                 </h3>
-                <span className="text-xs px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+                <span className="text-xs px-2 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
                   {item.server.name}
                 </span>
               </div>
@@ -166,7 +166,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
             onClick={() => { setActiveTab('inbounds'); setFeedback(null); }}
             className={`py-3 border-b-2 flex items-center space-x-2 transition cursor-pointer ${
               activeTab === 'inbounds'
-                ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
+                ? 'border-accent/25 text-accent font-semibold'
                 : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
@@ -178,7 +178,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
             onClick={() => { setActiveTab('editor'); setFeedback(null); }}
             className={`py-3 border-b-2 flex items-center space-x-2 transition cursor-pointer ${
               activeTab === 'editor'
-                ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
+                ? 'border-accent/25 text-accent font-semibold'
                 : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
@@ -190,7 +190,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
             onClick={() => { setActiveTab('status'); setFeedback(null); }}
             className={`py-3 border-b-2 flex items-center space-x-2 transition cursor-pointer ${
               activeTab === 'status'
-                ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-semibold'
+                ? 'border-accent/25 text-accent font-semibold'
                 : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
@@ -201,13 +201,13 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
 
         {/* Feedback Alert */}
         {feedback && (
-          <div className="px-6 py-2.5 text-xs flex items-start space-x-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300">
+          <div className="px-6 py-2.5 text-xs flex items-start space-x-2 border-b border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] text-slate-700 dark:text-slate-300">
             {feedback.type === 'success' ? (
-              <CheckCircle2 size={15} className="shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+              <CheckCircle2 size={15} className="shrink-0 mt-0.5 text-ok" />
             ) : (
-              <AlertCircle size={15} className="shrink-0 mt-0.5 text-rose-500" />
+              <AlertCircle size={15} className="shrink-0 mt-0.5 text-bad" />
             )}
-            <div className={`whitespace-pre-wrap break-all ${feedback.type === 'success' ? 'text-emerald-700 dark:text-emerald-400 font-medium' : 'text-rose-600 dark:text-rose-400 font-medium'}`}>{feedback.message}</div>
+            <div className={`whitespace-pre-wrap break-all ${feedback.type === 'success' ? 'text-ok font-medium' : 'text-bad font-medium'}`}>{feedback.message}</div>
           </div>
         )}
 
@@ -215,12 +215,12 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
         <div className="p-6 overflow-y-auto flex-1 space-y-4">
           {loading ? (
             <div className="py-20 text-center text-slate-500 text-xs flex flex-col items-center justify-center space-y-2">
-              <Loader2 size={20} className="animate-spin text-sky-500 dark:text-sky-400" />
+              <Loader2 size={20} className="animate-spin text-accent" />
               <span>正在连接远端 VPS 并读取 Xray 配置文件...</span>
             </div>
           ) : !info?.installed && !info?.config_path ? (
-            <div className="py-12 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg text-center p-6 space-y-3">
-              <AlertCircle size={28} className="mx-auto text-amber-500 dark:text-amber-400" />
+            <div className="py-12 bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg text-center p-6 space-y-3">
+              <AlertCircle size={28} className="mx-auto text-warn" />
               <div className="text-sm font-medium text-slate-800 dark:text-slate-200">
                 目标服务器未检测到 Xray 服务或配置文件
               </div>
@@ -230,7 +230,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
               <div className="pt-2 flex justify-center space-x-3">
                 <button
                   onClick={fetchConfig}
-                  className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs text-slate-700 dark:text-slate-300 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                  className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-white/10 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs text-slate-700 dark:text-slate-300 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
                 >
                   <RefreshCw size={13} />
                   <span>重新探测</span>
@@ -258,7 +258,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                   </div>
 
                   {(!info.inbounds || info.inbounds.length === 0) ? (
-                    <div className="py-10 text-center bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-500 dark:text-slate-400 text-xs">
+                    <div className="py-10 text-center bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg text-slate-500 dark:text-slate-400 text-xs">
                       配置文件中未解析到标准的代理入站通道 (inbounds)。可在“配置编辑”中查看完整配置。
                     </div>
                   ) : (
@@ -269,7 +269,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center space-x-2">
-                            <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-sm bg-slate-200 dark:bg-slate-800 text-sky-600 dark:text-sky-400 border border-slate-300 dark:border-slate-700 uppercase">
+                            <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-sm bg-slate-200 dark:bg-slate-800 text-accent border border-slate-300 dark:border-slate-700 uppercase">
                               {ib.protocol}
                             </span>
                             {ib.security !== 'none' && (
@@ -323,12 +323,12 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                               <div className="flex space-x-2">
                                 <button
                                   onClick={() => handleCopy(ib.share_link!, idx)}
-                                  className="px-2 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-xs transition flex items-center space-x-1 cursor-pointer shadow-xs"
+                                  className="px-2 py-1 rounded-sm bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-xs transition flex items-center space-x-1 cursor-pointer shadow-xs"
                                 >
                                   {copiedLinkIndex === idx ? (
                                     <>
-                                      <Check size={12} className="text-emerald-500 dark:text-emerald-400" />
-                                      <span className="text-emerald-600 dark:text-emerald-400">已复制</span>
+                                      <Check size={12} className="text-ok" />
+                                      <span className="text-ok">已复制</span>
                                     </>
                                   ) : (
                                     <>
@@ -339,14 +339,14 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                                 </button>
                                 <button
                                   onClick={() => onShowQR(ib.share_link!, `${formatNodeName(item.server.country_code, item.server.name)} - ${ib.protocol.toUpperCase()}`)}
-                                  className="px-2 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-xs transition flex items-center space-x-1 cursor-pointer shadow-xs"
+                                  className="px-2 py-1 rounded-sm bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-xs transition flex items-center space-x-1 cursor-pointer shadow-xs"
                                 >
                                   <QrCode size={12} />
                                   <span>二维码</span>
                                 </button>
                               </div>
                             </div>
-                            <div className="p-2 rounded-sm bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs text-sky-700 dark:text-sky-400 break-all select-all shadow-inner">
+                            <div className="p-2 rounded-sm bg-white/55 dark:bg-white/[0.06] border border-slate-200 dark:border-slate-800 font-mono text-xs text-accent break-all select-all shadow-inner">
                               {ib.share_link}
                             </div>
                           </div>
@@ -363,7 +363,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                   <div className="flex items-center justify-between text-xs">
                     <div className="text-slate-500 dark:text-slate-400 flex items-center space-x-1.5 truncate">
                       <span>远端路径:</span>
-                      <code className="text-slate-700 dark:text-slate-300 font-mono text-xs bg-slate-100 dark:bg-slate-950 px-2 py-0.5 rounded-sm border border-slate-200 dark:border-slate-800">
+                      <code className="text-slate-700 dark:text-slate-300 font-mono text-xs bg-white/55 dark:bg-white/[0.06] px-2 py-0.5 rounded-sm border border-slate-200 dark:border-slate-800">
                         {info.config_path || '/usr/local/etc/xray/config.json'}
                       </code>
                     </div>
@@ -371,13 +371,13 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                     <div className="flex items-center space-x-2 shrink-0">
                       <button
                         onClick={handleFormatJSON}
-                        className="px-2.5 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-xs transition cursor-pointer shadow-xs"
+                        className="px-2.5 py-1 rounded-sm bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-xs transition cursor-pointer shadow-xs"
                       >
                         格式化 JSON
                       </button>
                       <button
                         onClick={fetchConfig}
-                        className="px-2.5 py-1 rounded-sm bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-xs transition flex items-center space-x-1 cursor-pointer shadow-xs"
+                        className="px-2.5 py-1 rounded-sm bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-xs transition flex items-center space-x-1 cursor-pointer shadow-xs"
                       >
                         <RefreshCw size={11} />
                         <span>刷新配置</span>
@@ -391,7 +391,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                       onChange={(e) => setRawConfigInput(e.target.value)}
                       rows={16}
                       spellCheck={false}
-                      className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-900 dark:text-slate-200 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 leading-relaxed transition shadow-inner"
+                      className="w-full glass-modal rounded-lg p-3 text-xs font-mono text-slate-900 dark:text-slate-200 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent leading-relaxed transition shadow-inner"
                       placeholder="{\n  &quot;inbounds&quot;: [...],\n  &quot;outbounds&quot;: [...]\n}"
                     />
                   </div>
@@ -402,7 +402,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                         type="checkbox"
                         checked={autoRestart}
                         onChange={(e) => setAutoRestart(e.target.checked)}
-                        className="rounded-sm border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-950 text-sky-500 focus:ring-0"
+                        className="rounded-sm border-slate-300 dark:border-slate-800 bg-white/75 dark:bg-white/[0.07] text-accent focus:ring-0"
                       />
                       <span>保存后自动重启 Xray 服务生效</span>
                     </label>
@@ -410,7 +410,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                     <button
                       onClick={handleSaveConfig}
                       disabled={saving}
-                      className="px-4 py-2 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed shadow-xs"
+                      className="px-4 py-2 bg-accent hover:bg-accent/85 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed shadow-xs"
                     >
                       {saving ? (
                         <>
@@ -437,7 +437,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
                       <div className="flex items-center space-x-2 pt-0.5">
                         <span
                           className={`w-2 h-2 rounded-full ${
-                            info.is_running ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-rose-500 dark:bg-rose-400'
+                            info.is_running ? 'bg-ok' : 'bg-bad'
                           }`}
                         />
                         <span className="text-xs font-bold text-slate-900 dark:text-white">

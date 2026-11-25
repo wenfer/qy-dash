@@ -33,7 +33,7 @@ export const Badge: React.FC<BadgeProps> = ({
     default: 'bg-slate-400',
     success: 'bg-emerald-500',
     /* deslop-ignore-next-line 05 */
-    warning: 'bg-amber-500',
+    warning: 'bg-warn',
     danger: 'bg-rose-500',
     info: 'bg-sky-500',
   }[variant];

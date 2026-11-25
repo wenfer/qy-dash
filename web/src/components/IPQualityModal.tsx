@@ -152,10 +152,10 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80 animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 animate-in fade-in duration-150"
       {...backdropProps}
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-xl dark:shadow-2xl">
+      <div className="glass-modal rounded-lg max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
           <div className="flex items-center space-x-3">
@@ -163,7 +163,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center space-x-2">
                 <span>IP 质量与送中检测</span>
-                <span className="text-xs px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                <span className="text-xs px-2 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                   {serverItem.server.name}
                 </span>
               </h3>
@@ -183,17 +183,17 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
         {/* Content Body */}
         <div className="p-6 overflow-y-auto space-y-5 flex-1">
           {error && (
-            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs flex items-start space-x-2.5">
-              <AlertTriangle size={15} className="mt-0.5 shrink-0 text-rose-500" />
+            <div className="p-3.5 rounded-lg bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs flex items-start space-x-2.5">
+              <AlertTriangle size={15} className="mt-0.5 shrink-0 text-bad" />
               <div className="flex-1 leading-relaxed">
                 <div>{error}</div>
                 <button
                   type="button"
                   onClick={handleRunTest}
                   disabled={loading}
-                  className="mt-2.5 px-3 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-md text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                  className="mt-2.5 px-3 py-1 bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-md text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
                 >
-                  <RefreshCw size={12} className={loading ? 'animate-spin text-sky-500' : ''} />
+                  <RefreshCw size={12} className={loading ? 'animate-spin text-accent' : ''} />
                   <span>{loading ? '正在重新检测...' : '重试检测'}</span>
                 </button>
               </div>
@@ -201,14 +201,14 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
           )}
 
           {!serverItem.server.host && !serverItem.server.detected_ipv4 && !serverItem.server.detected_ipv6 && !result && !error && !loading && (
-            <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <div className="p-4 rounded-lg bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               尚未探测到公网 IP。刚接入的主机，Agent 仍在后台探测出口，请稍候或点击下方重试。
             </div>
           )}
 
           {loading && !result && (
             <div className="py-16 text-center">
-              <RotateCw size={28} className="animate-spin text-sky-500 dark:text-sky-400 mx-auto mb-3" />
+              <RotateCw size={28} className="animate-spin text-accent mx-auto mb-3" />
               <p className="text-xs font-medium text-slate-700 dark:text-slate-200">正在执行 IP 与流媒体解锁探测...</p>
             </div>
           )}
@@ -219,18 +219,18 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
               <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex items-start space-x-3.5">
                 <div className="mt-0.5 shrink-0">
                   {result.is_songzhong ? (
-                    <AlertTriangle size={20} className="text-rose-500 dark:text-rose-400" />
+                    <AlertTriangle size={20} className="text-bad" />
                   ) : (
-                    <ShieldCheck size={20} className="text-emerald-500 dark:text-emerald-400" />
+                    <ShieldCheck size={20} className="text-ok" />
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between mb-1">
-                    <span className={`font-semibold text-sm ${result.is_songzhong ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                    <span className={`font-semibold text-sm ${result.is_songzhong ? 'text-bad' : 'text-ok'}`}>
                       {result.is_songzhong ? '该 IP 已被 Google 判定送中' : '未被送中 (正常)'}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-mono px-2 py-0.5 rounded-md font-medium border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
+                      <span className="text-xs font-mono px-2 py-0.5 rounded-md font-medium border bg-white/70 dark:bg-white/10 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
                         Google 定位: {result.google_region || '未知'}
                       </span>
                     </div>
@@ -242,19 +242,19 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   {/* Google 定位回传保护 */}
                   <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center space-x-2.5 min-w-0 pr-2">
-                      <ShieldAlert size={16} className={shieldStatus?.enabled ? 'text-emerald-500 dark:text-emerald-400 shrink-0' : 'text-slate-400 shrink-0'} />
+                      <ShieldAlert size={16} className={shieldStatus?.enabled ? 'text-ok shrink-0' : 'text-slate-400 shrink-0'} />
                       <div className="min-w-0">
                         <div className="flex items-center space-x-1.5">
                           <span className="text-xs font-medium text-slate-800 dark:text-white">Google 定位保护</span>
                           {shieldStatusLoading && !shieldStatus ? (
-                            <span className="text-2xs px-1.5 py-0.5 rounded-sm border bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700">
+                            <span className="text-2xs px-1.5 py-0.5 rounded-sm border bg-white/55 dark:bg-white/[0.08] text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700">
                               查询中...
                             </span>
                           ) : shieldStatus ? (
                             <span className={`text-2xs px-1.5 py-0.5 rounded-sm font-medium border ${
                               shieldStatus.enabled
-                                ? 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                                ? 'bg-white/55 dark:bg-white/[0.08] text-ok border-slate-200 dark:border-slate-700'
+                                : 'bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
                             }`}>
                               {shieldStatus.enabled ? '保护中' : shieldStatus.supported ? '未开启' : '环境不支持'}
                             </span>
@@ -272,11 +272,11 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                         disabled={shieldBusy || (shieldStatus !== null && !shieldStatus.supported)}
                         className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-xs border ${
                           shieldStatus?.enabled
-                            ? 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
-                            : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border-slate-200 dark:border-slate-700'
+                            ? 'bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-bad border-slate-200 dark:border-slate-700'
+                            : 'bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border-slate-200 dark:border-slate-700'
                         }`}
                       >
-                        <ShieldAlert size={12} className={shieldStatus?.enabled ? 'text-rose-500 dark:text-rose-400' : 'text-emerald-500 dark:text-emerald-400'} />
+                        <ShieldAlert size={12} className={shieldStatus?.enabled ? 'text-bad' : 'text-ok'} />
                         <span>
                           {shieldBusy
                             ? (shieldStatus?.enabled ? '正在关闭...' : '正在开启...')
@@ -289,16 +289,16 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                           <button
                             onClick={handleRunInject}
                             disabled={injectBusy}
-                            className="px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-sky-700 dark:text-sky-300 border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
+                            className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-accent border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
                           >
-                            <RefreshCw size={12} className={`text-sky-500 dark:text-sky-400 ${injectBusy ? 'animate-spin' : ''}`} />
+                            <RefreshCw size={12} className={`text-accent ${injectBusy ? 'animate-spin' : ''}`} />
                             <span>{injectBusy ? '正在矫正...' : '本土定位矫正'}</span>
                           </button>
                           <a
                             href="https://support.google.com/websearch/workflow/9308722"
                             target="_blank"
                             rel="noreferrer"
-                            className="px-2.5 py-1.5 rounded-md bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer"
+                            className="px-2.5 py-1.5 rounded-md bg-white/55 dark:bg-white/[0.08] hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer"
                             title="打开 Google 官方 IP 纠错表单"
                           >
                             <ExternalLink size={12} className="text-slate-400" />
@@ -310,7 +310,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   </div>
 
                   {actionFeedback && (
-                    <div className="mt-2.5 text-xs text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 leading-relaxed">
+                    <div className="mt-2.5 text-xs text-slate-700 dark:text-slate-200 bg-white/55 dark:bg-white/[0.06] border border-slate-200 dark:border-slate-800 rounded-sm px-2.5 py-1.5 leading-relaxed">
                       {actionFeedback}
                     </div>
                   )}
@@ -321,12 +321,12 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
               <div className="bg-slate-50/70 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800/80 rounded-lg p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center space-x-1.5">
-                    <Network size={14} className="text-sky-500 dark:text-sky-400" />
+                    <Network size={14} className="text-accent" />
                     <span>双网卡 / 双栈出口诊断</span>
                   </div>
                   <div className="flex items-center space-x-2">
                     {result.default_stack && (
-                      <span className="text-2xs px-2 py-0.5 rounded-sm font-mono font-medium border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700">
+                      <span className="text-2xs px-2 py-0.5 rounded-sm font-mono font-medium border bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700">
                         优先出口: {result.default_stack.toUpperCase()}
                       </span>
                     )}
@@ -340,16 +340,16 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
 
                 {/* Warning when default stack causes songzhong */}
                 {result.default_stack === 'ipv6' && result.ipv6_is_songzhong && (
-                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs flex items-start space-x-2">
-                    <AlertTriangle size={14} className="shrink-0 mt-0.5 text-rose-500" />
+                  <div className="p-2.5 rounded-lg bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs flex items-start space-x-2">
+                    <AlertTriangle size={14} className="shrink-0 mt-0.5 text-bad" />
                     <span>
                       默认走 IPv6，但该出口被 Google 判定送中。即使 IPv4 正常，双栈的 Google/YouTube 流量仍会被导向中国区。
                     </span>
                   </div>
                 )}
                 {result.default_stack === 'ipv4' && result.ipv4_is_songzhong && (
-                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs flex items-start space-x-2">
-                    <AlertTriangle size={14} className="shrink-0 mt-0.5 text-rose-500" />
+                  <div className="p-2.5 rounded-lg bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs flex items-start space-x-2">
+                    <AlertTriangle size={14} className="shrink-0 mt-0.5 text-bad" />
                     <span>
                       系统当前默认走 IPv4 出口，且 IPv4 出口已被 Google 标记送中，主要流量受送中影响。
                     </span>
@@ -358,7 +358,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   {/* IPv4 Card */}
-                  <div className="bg-white dark:bg-slate-900/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 space-y-2">
+                  <div className="bg-white/70 dark:bg-white/10/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-slate-800 dark:text-slate-200">
                         IPv4 出口通道
@@ -366,13 +366,13 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                       {result.has_ipv4 ? (
                         <span className={`text-2xs px-1.5 py-0.5 rounded-sm font-medium border ${
                           result.ipv4_is_songzhong
-                            ? 'bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
-                            : 'bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
+                            ? 'bg-white/55 dark:bg-white/[0.08] text-bad border-slate-200 dark:border-slate-700'
+                            : 'bg-white/55 dark:bg-white/[0.08] text-ok border-slate-200 dark:border-slate-700'
                         }`}>
                           {result.ipv4_is_songzhong ? '已送中' : '未送中'}
                         </span>
                       ) : (
-                        <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700">
+                        <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] text-slate-400 border border-slate-200 dark:border-slate-700">
                           未分配
                         </span>
                       )}
@@ -406,7 +406,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   </div>
 
                   {/* IPv6 Card */}
-                  <div className="bg-white dark:bg-slate-900/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 space-y-2">
+                  <div className="bg-white/70 dark:bg-white/10/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-slate-800 dark:text-slate-200">
                         IPv6 出口通道
@@ -414,13 +414,13 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                       {result.has_ipv6 ? (
                         <span className={`text-2xs px-1.5 py-0.5 rounded-sm font-medium border ${
                           result.ipv6_is_songzhong
-                            ? 'bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-700'
-                            : 'bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border-slate-200 dark:border-slate-700'
+                            ? 'bg-white/55 dark:bg-white/[0.08] text-bad border-slate-200 dark:border-slate-700'
+                            : 'bg-white/55 dark:bg-white/[0.08] text-ok border-slate-200 dark:border-slate-700'
                         }`}>
                           {result.ipv6_is_songzhong ? '已送中' : '未送中'}
                         </span>
                       ) : (
-                        <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700">
+                        <span className="text-2xs px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] text-slate-400 border border-slate-200 dark:border-slate-700">
                           未分配/不支持
                         </span>
                       )}
@@ -451,7 +451,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                       </p>
                     )}
                     {result.ipv6_is_songzhong && (
-                      <p className="text-2xs text-amber-600 dark:text-amber-400 pt-1 leading-tight">
+                      <p className="text-2xs text-warn pt-1 leading-tight">
                         提示：可在服务器详情抽屉「网卡出网控制」中直接禁用 IPv6 网卡出网以避开送中。
                       </p>
                     )}
@@ -462,7 +462,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
               {/* IP Information Grid */}
               <div className="bg-slate-50/70 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800/80 rounded-lg p-4 space-y-3">
                 <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center space-x-1.5">
-                  <ServerIcon size={14} className="text-sky-500 dark:text-sky-400" />
+                  <ServerIcon size={14} className="text-accent" />
                   <span>IP 属性与地理归属</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-2 text-xs border-y border-slate-200 dark:border-slate-800 py-2">
@@ -512,12 +512,12 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
               {/* Service & Media Unlock Matrix */}
               <div className="bg-slate-50/70 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800/80 rounded-lg p-4 space-y-3">
                 <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center space-x-1.5">
-                  <Tv size={14} className="text-sky-500 dark:text-sky-400" />
+                  <Tv size={14} className="text-accent" />
                   <span>流媒体与 AI 服务解锁详情</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   {/* YouTube Premium */}
-                  <div className="bg-white dark:bg-slate-900/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 flex items-center justify-between">
+                  <div className="bg-white/70 dark:bg-white/10/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 flex items-center justify-between">
                     <div>
                       <span className="font-medium text-slate-800 dark:text-slate-200 block">YouTube Premium</span>
                       <span className="text-xs text-slate-500 dark:text-slate-400">
@@ -526,12 +526,12 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                     </div>
                     <div>
                       {result.youtube_premium ? (
-                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
-                          <CheckCircle2 size={12} className="text-emerald-500 dark:text-emerald-400" />
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                          <CheckCircle2 size={12} className="text-ok" />
                           <span>解锁支持</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-white/55 dark:bg-white/[0.08] text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
                           <XCircle size={12} className="text-slate-400 dark:text-slate-500" />
                           <span>不支持</span>
                         </span>
@@ -540,9 +540,9 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   </div>
 
                   {/* OpenAI / ChatGPT */}
-                  <div className="bg-white dark:bg-slate-900/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 flex items-center justify-between">
+                  <div className="bg-white/70 dark:bg-white/10/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <Bot size={15} className="text-sky-500 dark:text-sky-400" />
+                      <Bot size={15} className="text-accent" />
                       <div>
                         <span className="font-medium text-slate-800 dark:text-slate-200 block">OpenAI / ChatGPT</span>
                         <span className="text-xs text-slate-500 dark:text-slate-400">API & Web 访问限制</span>
@@ -550,13 +550,13 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                     </div>
                     <div>
                       {result.openai_status.includes('支持') || result.openai_status.includes('Unlocked') ? (
-                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
-                          <CheckCircle2 size={12} className="text-emerald-500 dark:text-emerald-400" />
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                          <CheckCircle2 size={12} className="text-ok" />
                           <span>原生支持</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
-                          <HelpCircle size={12} className="text-amber-500 dark:text-amber-400" />
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                          <HelpCircle size={12} className="text-warn" />
                           <span>{result.openai_status}</span>
                         </span>
                       )}
@@ -564,24 +564,24 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   </div>
 
                   {/* Netflix */}
-                  <div className="bg-white dark:bg-slate-900/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 flex items-center justify-between">
+                  <div className="bg-white/70 dark:bg-white/10/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 flex items-center justify-between">
                     <div>
                       <span className="font-medium text-slate-800 dark:text-slate-200 block">Netflix (网飞)</span>
                       <span className="text-xs text-slate-500 dark:text-slate-400">版权区域解锁判定</span>
                     </div>
                     <div>
                       {result.netflix_status.includes('完整') ? (
-                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
-                          <CheckCircle2 size={12} className="text-emerald-500 dark:text-emerald-400" />
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                          <CheckCircle2 size={12} className="text-ok" />
                           <span>全部片库</span>
                         </span>
                       ) : result.netflix_status.includes('自制') ? (
-                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
-                          <Zap size={12} className="text-amber-500 dark:text-amber-400" />
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                          <Zap size={12} className="text-warn" />
                           <span>仅自制剧</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-white/55 dark:bg-white/[0.08] text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
                           <XCircle size={12} className="text-slate-400 dark:text-slate-500" />
                           <span>不支持</span>
                         </span>
@@ -590,19 +590,19 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
                   </div>
 
                   {/* Disney+ */}
-                  <div className="bg-white dark:bg-slate-900/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 flex items-center justify-between">
+                  <div className="bg-white/70 dark:bg-white/10/80 p-3 rounded-md border border-slate-200 dark:border-slate-800/60 flex items-center justify-between">
                     <div>
                       <span className="font-medium text-slate-800 dark:text-slate-200 block">Disney+ (迪士尼)</span>
                       <span className="text-xs text-slate-500 dark:text-slate-400">区域受限与 IP 审查</span>
                     </div>
                     <div>
                       {result.disney_status.includes('支持') ? (
-                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
-                          <CheckCircle2 size={12} className="text-emerald-500 dark:text-emerald-400" />
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                          <CheckCircle2 size={12} className="text-ok" />
                           <span>支持解锁</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                        <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-white/55 dark:bg-white/[0.08] text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
                           <XCircle size={12} className="text-slate-400 dark:text-slate-500" />
                           <span>不支持</span>
                         </span>
@@ -631,7 +631,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
+              className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
             >
               关闭
             </button>
@@ -639,7 +639,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
               type="button"
               onClick={handleRunTest}
               disabled={loading}
-              className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-500 hover:bg-sky-600 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+              className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-accent hover:bg-accent/85 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
             >
               <RotateCw size={12} className={loading ? 'animate-spin' : ''} />
               <span>{loading ? '正在检测中...' : result ? '重新检测' : '开始检测'}</span>

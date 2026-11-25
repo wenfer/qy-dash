@@ -288,9 +288,9 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
   return (
     <div className="space-y-3.5">
       {/* 单条规则可视化防呆添加器 */}
-      <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/50 space-y-2">
+      <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/75 dark:bg-white/[0.07]/50 space-y-2">
         <div className="flex items-center space-x-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-          <Plus size={13} className="text-sky-500" />
+          <Plus size={13} className="text-accent" />
           <span>单条规则添加</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
@@ -301,7 +301,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
                 setNewRuleType(e.target.value);
                 setAddRuleError('');
               }}
-              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 font-medium cursor-pointer"
+              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent font-medium cursor-pointer"
             >
               <option value="DOMAIN-SUFFIX">DOMAIN-SUFFIX (域名后缀)</option>
               <option value="DOMAIN-KEYWORD">DOMAIN-KEYWORD (域名关键词)</option>
@@ -331,7 +331,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
                   ? '例如: 149.154.160.0/20'
                   : '例如: openai.com'
               }
-              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 disabled:opacity-40 font-mono"
+              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-accent disabled:opacity-40 font-mono"
             />
           </div>
 
@@ -342,7 +342,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
                 setNewRuleTarget(e.target.value);
                 setAddRuleError('');
               }}
-              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-sky-500 font-medium cursor-pointer"
+              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-accent font-medium cursor-pointer"
             >
               <optgroup label="内置核心动作">
                 <option value="DIRECT">DIRECT (直连)</option>
@@ -364,7 +364,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
             <button
               type="button"
               onClick={handleAddSingleRule}
-              className="w-full px-3 py-1.5 rounded-md bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs transition cursor-pointer flex items-center justify-center space-x-1"
+              className="w-full px-3 py-1.5 rounded-md bg-accent hover:bg-accent/85 text-white font-medium text-xs transition cursor-pointer flex items-center justify-center space-x-1"
             >
               <Plus size={12} />
               <span>添加到表</span>
@@ -372,7 +372,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
           </div>
         </div>
         {addRuleError && (
-          <div className="flex items-center space-x-1.5 text-xs text-rose-600 dark:text-rose-400 font-medium pt-1">
+          <div className="flex items-center space-x-1.5 text-xs text-bad font-medium pt-1">
             <AlertCircle size={13} className="shrink-0" />
             <span>{addRuleError}</span>
           </div>
@@ -381,10 +381,10 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
 
       {/* 重复规则检测与清理 */}
       {duplicateRuleIssues.length > 0 && (
-        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 space-y-2">
+        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center space-x-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
-              <AlertCircle size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
+              <AlertCircle size={14} className="text-warn shrink-0" />
               <span>
                 检测到 {duplicateRuleIssues.length} 处重复规则
                 {duplicateRuleIssues.some((i) => i.isExact) ? '（包含完全重复项）' : ''}：
@@ -405,10 +405,10 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
             {duplicateRuleIssues.map((issue, idx) => (
               <div
                 key={idx}
-                className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800 text-xs"
               >
                 <div className="flex flex-wrap items-center gap-1.5 font-mono text-slate-700 dark:text-slate-300">
-                  <span className="font-semibold text-amber-700 dark:text-amber-400">
+                  <span className="font-semibold text-warn">
                     第 {issue.lineNumber} 行:
                   </span>
                   <span className="font-medium text-slate-900 dark:text-slate-100">{issue.lineText}</span>
@@ -421,7 +421,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
                 <button
                   type="button"
                   onClick={() => handleRemoveLine(issue.lineNumber, issue.lineText)}
-                  className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-medium transition cursor-pointer flex items-center space-x-1"
+                  className="px-2 py-0.5 rounded-md bg-white/55 dark:bg-white/[0.08] hover:bg-bad/15 text-slate-600 dark:text-slate-400 hover:text-bad text-xs font-medium transition cursor-pointer flex items-center space-x-1"
                 >
                   <Trash2 size={11} />
                   <span>删除此行</span>
@@ -434,10 +434,10 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
 
       {/* 策略组有效性检测告警条 */}
       {ruleLinterIssues.length > 0 && (
-        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 space-y-2">
+        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center space-x-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
-              <AlertCircle size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
+              <AlertCircle size={14} className="text-warn shrink-0" />
               <span>检测到 {ruleLinterIssues.length} 处分流规则目标在策略组中不存在：</span>
             </div>
             <button
@@ -454,16 +454,16 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
             {ruleLinterIssues.map((issue, idx) => (
               <div
                 key={idx}
-                className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800 text-xs"
               >
                 <span className="font-mono text-slate-700 dark:text-slate-300">
-                  第 {issue.lineNumber} 行: <span className="font-semibold text-rose-600 dark:text-rose-400">{issue.lineText}</span>
+                  第 {issue.lineNumber} 行: <span className="font-semibold text-bad">{issue.lineText}</span>
                 </span>
                 <div className="flex items-center space-x-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => onAutoCreateMissingGroup(issue.target)}
-                    className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition cursor-pointer flex items-center space-x-1"
+                    className="px-2 py-0.5 rounded-md bg-white/55 dark:bg-white/[0.08] hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition cursor-pointer flex items-center space-x-1"
                   >
                     <Plus size={11} />
                     <span>创建「{issue.target}」策略组</span>
@@ -471,7 +471,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
                   <button
                     type="button"
                     onClick={() => handleRemoveLine(issue.lineNumber, issue.lineText)}
-                    className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-medium transition cursor-pointer flex items-center space-x-1"
+                    className="px-2 py-0.5 rounded-md bg-white/55 dark:bg-white/[0.08] hover:bg-bad/15 text-slate-600 dark:text-slate-400 hover:text-bad text-xs font-medium transition cursor-pointer flex items-center space-x-1"
                     title={`删除第 ${issue.lineNumber} 行规则`}
                   >
                     <Trash2 size={11} />
@@ -519,7 +519,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
                       : `${syntax},example.com,${newRuleTarget || 'DIRECT'}`
                   )
                 }
-                className="px-1.5 py-0.5 rounded-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition cursor-pointer"
+                className="px-1.5 py-0.5 rounded-sm bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition cursor-pointer"
               >
                 {syntax}
               </button>
@@ -533,7 +533,7 @@ export const SubProfileRulesTab: React.FC<SubProfileRulesTabProps> = ({
           onChange={(e) => onChangeRulesText(e.target.value)}
           spellCheck={false}
           placeholder={`DOMAIN-SUFFIX,openai.com,OpenAI/AI\nDOMAIN-SUFFIX,youtube.com,海外流媒体\nDOMAIN-SUFFIX,cn,DIRECT\nGEOIP,CN,DIRECT\nMATCH,节点选择`}
-          className="w-full min-h-[240px] bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md p-3 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition resize-y leading-relaxed"
+          className="w-full min-h-[240px] glass-modal rounded-md p-3 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition resize-y leading-relaxed"
         />
 
         <div className="text-2xs text-slate-500 dark:text-slate-400 flex items-center justify-between px-1">

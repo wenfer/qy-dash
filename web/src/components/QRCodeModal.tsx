@@ -48,10 +48,10 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/85 flex items-center justify-center p-4"
       {...backdropProps}
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-6 relative text-center shadow-xl dark:shadow-2xl">
+      <div className="glass-modal rounded-lg max-w-md w-full p-6 relative text-center">
         <div className="flex justify-between items-center mb-4 text-left">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">客户端连接与二维码</h3>
@@ -74,7 +74,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
                 role="tab"
                 aria-selected={selectedNodeIndex === index}
                 onClick={() => { setSelectedNodeIndex(index); setCopied(false); }}
-                className={`rounded-md border px-3 py-2 text-xs text-left transition ${selectedNodeIndex === index ? 'border-sky-500 bg-sky-50 text-sky-800 dark:bg-sky-950/30 dark:text-sky-300' : 'border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400'}`}
+                className={`rounded-md border px-3 py-2 text-xs text-left transition ${selectedNodeIndex === index ? 'border-accent/25 bg-accent/10 text-accent dark:bg-accent/10/30 dark:text-accent' : 'border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400'}`}
               >
                 <span className="block font-medium">{node.protocol === 'hysteria2' ? 'Hysteria2' : 'VLESS Reality'}</span>
                 <span className="font-mono">{node.transport === 'udp-quic' ? 'UDP/QUIC' : 'TCP'} : {node.listen_port}</span>
@@ -90,7 +90,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
 
         {/* Node Specs breakdown if item has node */}
         {selectedNode && (
-          <div className="text-left text-xs bg-slate-50 dark:bg-slate-950 p-3 rounded-lg border border-slate-200 dark:border-slate-800/80 my-3 font-mono space-y-1 text-slate-700 dark:text-slate-300">
+          <div className="text-left text-xs bg-white/50 dark:bg-white/[0.05] p-3 rounded-lg border border-slate-200 dark:border-slate-800/80 my-3 font-mono space-y-1 text-slate-700 dark:text-slate-300">
             {nodeName && (
               <div>
                 <span className="text-slate-500">节点名称:</span> {nodeName}
@@ -122,7 +122,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
             readOnly
             rows={2}
             value={link}
-            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-2 text-xs text-slate-800 dark:text-slate-300 font-mono select-all focus:outline-none"
+            className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg p-2 text-xs text-slate-800 dark:text-slate-300 font-mono select-all focus:outline-none"
           />
         </div>
 
@@ -130,8 +130,8 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
           onClick={handleCopy}
           className={`w-full py-2.5 rounded-lg text-xs font-medium transition flex items-center justify-center space-x-1.5 cursor-pointer shadow-xs ${
             copied
-              ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-              : 'bg-sky-500 hover:bg-sky-600 text-white'
+              ? 'bg-ok hover:bg-ok text-white'
+              : 'bg-accent hover:bg-accent/85 text-white'
           }`}
         >
           {copied ? (

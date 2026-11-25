@@ -83,15 +83,15 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   // Progress bar colors: quiet neutral by default, alerting only on high load
   const cpuPercent = stats?.cpu_percent ?? 0;
   const cpuBarColor =
-    cpuPercent > 90 ? 'bg-rose-500' : cpuPercent > 80 ? 'bg-amber-500' : 'bg-sky-500 dark:bg-sky-400';
+    cpuPercent > 90 ? 'bg-bad' : cpuPercent > 80 ? 'bg-warn' : 'bg-sky-500 dark:bg-sky-400';
 
   const memPercent = stats?.mem_percent ?? 0;
   const memBarColor =
-    memPercent > 90 ? 'bg-rose-500' : memPercent > 80 ? 'bg-amber-500' : 'bg-indigo-500 dark:bg-indigo-400';
+    memPercent > 90 ? 'bg-bad' : memPercent > 80 ? 'bg-warn' : 'bg-indigo-500 dark:bg-indigo-400';
 
   const diskPercent = stats?.disk_percent ?? 0;
   const diskBarColor =
-    diskPercent > 90 ? 'bg-rose-500' : diskPercent > 80 ? 'bg-amber-500' : 'bg-teal-500 dark:bg-teal-400';
+    diskPercent > 90 ? 'bg-bad' : diskPercent > 80 ? 'bg-warn' : 'bg-teal-500 dark:bg-teal-400';
 
   const netTypeLabel = formatNetworkType(s.network_type, s.nat_port_range);
   const renewal = getRenewalInfo(s.expires_at);
@@ -117,10 +117,10 @@ export const ServerCard: React.FC<ServerCardProps> = ({
       }}
       className={`min-w-0 rounded-lg p-4 flex flex-col justify-between transition-[border-color,box-shadow,opacity,transform] duration-150 group relative ${
         isDragging
-          ? 'opacity-40 scale-[0.98] border-dashed border-sky-500 bg-sky-50/10 dark:bg-sky-950/20 shadow-none'
+          ? 'opacity-40 scale-[0.98] border-dashed border-accent/25 bg-accent/10 shadow-none'
           : isDragOver
-          ? 'border-sky-500 dark:border-sky-400 ring-2 ring-sky-500/40 dark:ring-sky-400/40 bg-sky-50/30 dark:bg-sky-950/30 shadow-md'
-          : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-xs'
+          ? 'border-accent/25 ring-2 ring-accent bg-accent/10 shadow-md'
+          : 'glass-card'
       }`}
     >
       <div>
@@ -140,7 +140,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </div>
             <span
               className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                isOnline ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-rose-500'
+                isOnline ? 'bg-ok' : 'bg-bad'
               }`}
             />
             <h3
@@ -176,7 +176,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             )}
             {!isOnline && (
               <span
-                className="inline-flex items-center space-x-1 text-2xs font-medium text-rose-600 dark:text-rose-400 shrink-0"
+                className="inline-flex items-center space-x-1 text-2xs font-medium text-bad shrink-0"
                 title={`主机已离线，最后上报时间: ${lastReport.full}`}
               >
                 <WifiOff size={10} />
@@ -204,10 +204,10 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
         {/* 离线状态提示与最后上报时间横幅 */}
         {!isOnline && (
-          <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 flex items-center justify-between text-xs mb-2">
+          <div className="bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 flex items-center justify-between text-xs mb-2">
             <div className="flex items-center space-x-1.5 min-w-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
-              <span className="font-medium text-rose-600 dark:text-rose-400 text-xs">节点离线</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-bad shrink-0" />
+              <span className="font-medium text-bad text-xs">节点离线</span>
             </div>
             <div
               className="text-2xs text-slate-400 dark:text-slate-500 font-mono flex items-center space-x-1 shrink-0 ml-1"
@@ -229,7 +229,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="font-medium text-slate-700 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 truncate text-xs inline-flex items-center gap-1 group/prov"
+                  className="font-medium text-slate-700 dark:text-slate-300 hover:text-accent truncate text-xs inline-flex items-center gap-1 group/prov"
                   title={`访问官网: ${s.provider_url}`}
                 >
                   <span className="truncate">{s.provider || '官网'}</span>
@@ -254,15 +254,15 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <div
                 className={`flex items-center space-x-1 text-2xs font-medium shrink-0 ${
                   renewal.status === 'expired'
-                    ? 'text-rose-600 dark:text-rose-400'
+                    ? 'text-bad'
                     : renewal.isWarning
-                    ? 'text-amber-600 dark:text-amber-400'
+                    ? 'text-warn'
                     : 'text-slate-400 dark:text-slate-500'
                 }`}
                 title={`到期时间: ${renewal.dateFormatted}`}
               >
                 {renewal.isWarning && (
-                  <AlertTriangle size={10} className="shrink-0 text-amber-500" />
+                  <AlertTriangle size={10} className="shrink-0 text-warn" />
                 )}
                 <span>{renewal.badgeText}</span>
               </div>
@@ -276,7 +276,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.ipv4 && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-1.5 min-w-0">
-                <span className="text-2xs px-1.5 py-0.5 rounded-sm font-medium bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/60 shrink-0">
+                <span className="text-2xs px-1.5 py-0.5 rounded-sm font-medium bg-accent/10 text-accent border border-accent/25 shrink-0">
                   IPv4
                 </span>
                 <span className="font-mono text-slate-800 dark:text-slate-200 truncate select-all text-xs font-normal" title={ips.ipv4}>
@@ -284,7 +284,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 </span>
                 {s.gfw_status_v4 === 'blocked' && (
                   <span
-                    className="text-2xs font-medium px-1.5 py-0.5 rounded-xs bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 shrink-0 select-none"
+                    className="text-2xs font-medium px-1.5 py-0.5 rounded-xs bg-bad/10 text-bad border border-bad/25 shrink-0 select-none"
                     title={`IPv4 节点端口疑似被 GFW 阻断${s.gfw_checked_at ? ` (检测于 ${new Date(s.gfw_checked_at).toLocaleTimeString()})` : ''}`}
                   >
                     被阻断
@@ -292,7 +292,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 )}
                 {s.gfw_status_v4 === 'normal' && (
                   <span
-                    className="text-2xs font-medium px-1.5 py-0.5 rounded-xs bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 shrink-0 select-none"
+                    className="text-2xs font-medium px-1.5 py-0.5 rounded-xs bg-ok/10 text-ok border border-ok/25 shrink-0 select-none"
                     title={`IPv4 国内通畅${s.gfw_checked_at ? ` (检测于 ${new Date(s.gfw_checked_at).toLocaleTimeString()})` : ''}`}
                   >
                     通畅
@@ -306,7 +306,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 title="复制 IPv4 地址"
               >
                 {copiedField === 'ipv4' ? (
-                  <Check size={10} className="text-emerald-500 dark:text-emerald-400" />
+                  <Check size={10} className="text-ok" />
                 ) : (
                   <Copy size={10} />
                 )}
@@ -318,7 +318,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.ipv6 && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-1.5 min-w-0">
-                <span className="text-2xs px-1.5 py-0.5 rounded-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                <span className="text-2xs px-1.5 py-0.5 rounded-sm font-medium bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
                   IPv6
                 </span>
                 <span className="font-mono text-slate-800 dark:text-slate-200 truncate select-all text-2xs font-normal" title={ips.ipv6}>
@@ -326,7 +326,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 </span>
                 {s.gfw_status_v6 === 'blocked' && (
                   <span
-                    className="text-2xs font-medium px-1.5 py-0.5 rounded-xs bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 shrink-0 select-none"
+                    className="text-2xs font-medium px-1.5 py-0.5 rounded-xs bg-bad/10 text-bad border border-bad/25 shrink-0 select-none"
                     title={`IPv6 节点端口疑似被 GFW 阻断${s.gfw_checked_at ? ` (检测于 ${new Date(s.gfw_checked_at).toLocaleTimeString()})` : ''}`}
                   >
                     被阻断
@@ -334,7 +334,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 )}
                 {s.gfw_status_v6 === 'normal' && (
                   <span
-                    className="text-2xs font-medium px-1.5 py-0.5 rounded-xs bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 shrink-0 select-none"
+                    className="text-2xs font-medium px-1.5 py-0.5 rounded-xs bg-ok/10 text-ok border border-ok/25 shrink-0 select-none"
                     title={`IPv6 国内通畅${s.gfw_checked_at ? ` (检测于 ${new Date(s.gfw_checked_at).toLocaleTimeString()})` : ''}`}
                   >
                     通畅
@@ -348,7 +348,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 title="复制 IPv6 地址"
               >
                 {copiedField === 'ipv6' ? (
-                  <Check size={10} className="text-emerald-500 dark:text-emerald-400" />
+                  <Check size={10} className="text-ok" />
                 ) : (
                   <Copy size={10} />
                 )}
@@ -360,7 +360,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {ips.domain && (
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-1.5 min-w-0">
-                <span className="text-2xs px-1.5 py-0.5 rounded-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/80 shrink-0">
+                <span className="text-2xs px-1.5 py-0.5 rounded-sm font-medium bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/80 shrink-0">
                   域名
                 </span>
                 <span className="font-mono text-slate-800 dark:text-slate-200 truncate select-all text-xs font-normal" title={ips.domain}>
@@ -374,7 +374,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 title="复制域名"
               >
                 {copiedField === 'domain' ? (
-                  <Check size={10} className="text-emerald-500 dark:text-emerald-400" />
+                  <Check size={10} className="text-ok" />
                 ) : (
                   <Copy size={10} />
                 )}
@@ -399,7 +399,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               <span
                 className={`text-2xs font-mono ${
                   canUpgrade
-                    ? 'text-amber-600 dark:text-amber-400 font-medium'
+                    ? 'text-warn font-medium'
                     : 'text-slate-500 dark:text-slate-400'
                 }`}
                 title={`当前探针 Agent 运行版本: v${stats?.agent_version || '未知'}${canUpgrade ? ` (可升级至 v${APP_VERSION})` : ''}`}
@@ -411,7 +411,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   {formatUptime(stats?.uptime_seconds ?? 0)}
                 </span>
               ) : (
-                <span className="text-rose-500 dark:text-rose-400 text-2xs" title={`离线前最后上报: ${lastReport.full}`}>
+                <span className="text-bad text-2xs" title={`离线前最后上报: ${lastReport.full}`}>
                   {lastReport.relative}
                 </span>
               )}
@@ -433,7 +433,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   {cpuPercent.toFixed(0)}%
                 </span>
               </div>
-              <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1 overflow-hidden">
+              <div className="w-full bg-white/55 dark:bg-white/[0.08] rounded-full h-1 overflow-hidden">
                 <div
                   className={`h-1 rounded-full transition-[width] duration-150 ease-out ${isOnline ? cpuBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
                   style={{ width: `${Math.min(100, Math.max(0, cpuPercent))}%` }}
@@ -452,7 +452,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   {(stats?.mem_percent ?? 0).toFixed(0)}%
                 </span>
               </div>
-              <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1 overflow-hidden">
+              <div className="w-full bg-white/55 dark:bg-white/[0.08] rounded-full h-1 overflow-hidden">
                 <div
                   className={`h-1 rounded-full transition-[width] duration-150 ease-out ${isOnline ? memBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
                   style={{ width: `${Math.min(100, Math.max(0, stats?.mem_percent ?? 0))}%` }}
@@ -474,7 +474,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   {(stats?.disk_percent ?? 0).toFixed(0)}%
                 </span>
               </div>
-              <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1 overflow-hidden">
+              <div className="w-full bg-white/55 dark:bg-white/[0.08] rounded-full h-1 overflow-hidden">
                 <div
                   className={`h-1 rounded-full transition-[width] duration-150 ease-out ${isOnline ? diskBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
                   style={{ width: `${Math.min(100, Math.max(0, stats?.disk_percent ?? 0))}%` }}
@@ -496,7 +496,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         <div className={`grid grid-cols-2 gap-3 text-xs py-2 mb-1 ${isOnline ? '' : 'opacity-65'}`}>
           <div>
             <div className="flex items-center text-xs font-semibold text-slate-800 dark:text-slate-200">
-              <span className="mr-1 text-sky-500 dark:text-sky-400 font-medium">↑</span>
+              <span className="mr-1 text-accent font-medium">↑</span>
               <span className="font-mono tabular-nums">{formatSpeed(isOnline ? (stats?.net_upload_speed ?? 0) : 0)}</span>
             </div>
             <div
@@ -508,7 +508,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           </div>
           <div>
             <div className="flex items-center text-xs font-semibold text-slate-800 dark:text-slate-200">
-              <span className="mr-1 text-emerald-500 dark:text-emerald-400 font-medium">↓</span>
+              <span className="mr-1 text-ok font-medium">↓</span>
               <span className="font-mono tabular-nums">{formatSpeed(isOnline ? (stats?.net_download_speed ?? 0) : 0)}</span>
             </div>
             <div
@@ -525,7 +525,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         <ul aria-label="代理协议与端口" className="mt-2 border-t border-slate-200 dark:border-slate-800 pt-2 space-y-1 text-2xs text-slate-500 dark:text-slate-400">
           {proxyNodes.map((proxyNode) => (
             <li key={proxyNode.id || nodePortLabel(proxyNode)} className="flex items-start gap-1.5 min-w-0">
-              <span aria-label={isOnline && proxyNode.is_running ? '运行中' : '已停止或离线'} className={`mt-1 w-1.5 h-1.5 rounded-full shrink-0 ${isOnline && proxyNode.is_running ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`} />
+              <span aria-label={isOnline && proxyNode.is_running ? '运行中' : '已停止或离线'} className={`mt-1 w-1.5 h-1.5 rounded-full shrink-0 ${isOnline && proxyNode.is_running ? 'bg-ok' : 'bg-slate-300 dark:bg-slate-700'}`} />
               <span className="min-w-0 break-words font-mono text-slate-700 dark:text-slate-300">{nodePortLabel(proxyNode)}</span>
             </li>
           ))}
@@ -536,7 +536,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           type="button"
           onClick={() => onOpenTTY(item)}
           disabled={!isOnline}
-          className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-center gap-1 disabled:opacity-40 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition font-medium shadow-xs"
+          className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-white/10 flex items-center gap-1 disabled:opacity-40 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition font-medium shadow-xs"
         >
           <SquareTerminal size={12} className="text-slate-400" /><span>终端</span>
         </button>
@@ -545,7 +545,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             <button
               type="button"
               onClick={() => onEdit(item)}
-              className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 transition flex items-center gap-1 cursor-pointer font-medium shadow-xs"
+              className="px-2.5 py-1 rounded-md bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 transition flex items-center gap-1 cursor-pointer font-medium shadow-xs"
               title="编辑主机信息"
             >
               <Edit2 size={12} className="text-slate-400" /><span>编辑</span>

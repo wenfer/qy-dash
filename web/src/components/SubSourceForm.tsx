@@ -70,16 +70,6 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
   const [loadingUrl, setLoadingUrl] = useState(isEdit && sourceType === 'remote');
   const [copiedUrl, setCopiedUrl] = useState(false);
 
-  const fallbackPrefix = (() => {
-    const trimmed = name.trim();
-    if (!trimmed) return '';
-    if ((trimmed.startsWith('[') && trimmed.endsWith(']')) || (trimmed.startsWith('【') && trimmed.endsWith('】'))) {
-      return trimmed;
-    }
-    return `[${trimmed}]`;
-  })();
-
-  // 编辑模式下挂载时直接拉取完整、未脱敏的真实地址，无需隐藏或手动展开
   // 编辑模式下挂载时直接拉取完整、未脱敏的真实地址，无需隐藏或手动展开
   useEffect(() => {
     if (isEdit && source && source.source_type !== 'builtin_xray') {
@@ -212,10 +202,10 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
 
   return (
     <div
-      className="fixed inset-0 z-[60] bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-[60] backdrop-blur-md bg-slate-950/60 dark:bg-slate-950/80 flex items-center justify-center p-4 animate-in fade-in duration-150"
       {...backdropProps}
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-lg">
+      <div className="glass-modal rounded-lg max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-lg">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">{isEdit ? '编辑订阅源' : '新增订阅源'}</h3>
@@ -238,7 +228,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="例如：主力机场"
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
+              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition"
             />
           </div>
 
@@ -246,24 +236,24 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               节点前缀（可选）
               <span className="text-slate-500 font-normal ml-1">
-                拼接在该订阅源下全部节点名称的前面；未填写则默认使用源名称包装，如 {fallbackPrefix || '[源名称]'}
+                未填写则保持原名；若填写将直接拼在节点名前（亦可在转换规则中用 &#123;source&#125; 自定义）
               </span>
             </label>
             <input
               value={prefix}
               onChange={(e) => setPrefix(e.target.value)}
-              placeholder={fallbackPrefix ? `未填写则默认使用：${fallbackPrefix}` : '未填写则默认包装源名称，例如：[香港专线] 或 VIP-'}
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
+              placeholder="未填写则不加前缀，例如：[专线] 或 VIP-"
+              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition"
             />
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">源类型</label>
-            <div className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 text-xs text-slate-700 dark:text-slate-400 font-medium">
+            <div className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/55 dark:bg-white/[0.06] text-xs text-slate-700 dark:text-slate-400 font-medium">
               {sourceType === 'builtin_xray' ? '本系统自建节点（历史源）' : '远端订阅'}
             </div>
             {sourceType === 'builtin_xray' && (
-              <p className="text-2xs text-amber-600 dark:text-amber-400 mt-1.5">
+              <p className="text-2xs text-warn mt-1.5">
                 历史兼容源，新配置请在「转换规则」中勾选「并入自建节点」。
               </p>
             )}
@@ -274,16 +264,16 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                   <span>上游 URL *</span>
-                  {loadingUrl && <Loader2 size={11} className="animate-spin text-sky-500" />}
+                  {loadingUrl && <Loader2 size={11} className="animate-spin text-accent" />}
                 </label>
                 {url && (
                   <button
                     type="button"
                     onClick={handleCopyCurrentUrl}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer text-2xs"
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-white/55 dark:bg-white/[0.08] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer text-2xs"
                     title="复制完整链接"
                   >
-                    {copiedUrl ? <Check size={11} className="text-emerald-500" /> : <Copy size={11} />}
+                    {copiedUrl ? <Check size={11} className="text-ok" /> : <Copy size={11} />}
                     <span>{copiedUrl ? '已复制' : '复制链接'}</span>
                   </button>
                 )}
@@ -293,7 +283,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
                 onChange={(e) => setUrl(e.target.value)}
                 onPaste={handleUrlPaste}
                 placeholder="https://sub.example.com/link/xxxxxx"
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
+                className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition"
               />
             </div>
           )}
@@ -304,7 +294,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
               <select
                 value={format}
                 onChange={(e) => setFormat(e.target.value as SubscriptionSource['format'])}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition cursor-pointer"
+                className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition cursor-pointer"
               >
                 {FORMAT_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -319,7 +309,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
                 type="number"
                 value={sortOrder}
                 onChange={(e) => setSortOrder(Number(e.target.value) || 0)}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition tabular-nums"
+                className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition tabular-nums"
               />
             </div>
           </div>
@@ -333,7 +323,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
                 min={1}
                 max={120}
                 onChange={(e) => setTimeoutSec(Number(e.target.value) || 15)}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition tabular-nums"
+                className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition tabular-nums"
               />
             </div>
             <div className="flex items-end pb-2">
@@ -358,7 +348,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
               value={requestHeaders}
               onChange={(e) => setRequestHeaders(e.target.value)}
               placeholder='{"User-Agent":"clash-verge/v1"}'
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition"
+              className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition"
             />
           </div>
 
@@ -373,7 +363,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
               <select
                 value={proxyMode}
                 onChange={(e) => setProxyMode(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500 transition cursor-pointer"
+                className="w-full bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent transition cursor-pointer"
               >
                 <option value="direct">直连 (控制台本机网络直接拉取)</option>
                 <option value="auto">
@@ -391,7 +381,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
                 )}
               </select>
               {proxyMode.startsWith('node:') && !proxyNodes.some((n) => `node:${n.id}` === proxyMode) && (
-                <p className="text-2xs text-amber-600 dark:text-amber-400 mt-1">
+                <p className="text-2xs text-warn mt-1">
                   当前指定的探针节点离线，实际拉取时系统将自动降级为直连。
                 </p>
               )}
@@ -399,7 +389,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
           )}
 
           {error && (
-            <div className="text-xs text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 font-medium">
+            <div className="text-xs text-bad bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 font-medium">
               {error}
             </div>
           )}
@@ -408,14 +398,14 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
         <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/40 flex items-center justify-between">
           <button
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent transition cursor-pointer shadow-xs"
           >
             取消
           </button>
           <button
             onClick={handleSubmit}
             disabled={saving || loadingUrl}
-            className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-sky-500 hover:bg-sky-600 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+            className="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-accent hover:bg-accent/85 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
           >
             {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
             <span>{saving ? '保存中...' : '保存'}</span>
