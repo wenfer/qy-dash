@@ -70,7 +70,7 @@
     --glass-1-hover: rgba(255, 255, 255, 0.68);
     --glass-2: rgba(255, 255, 255, 0.38);
     --glass-3: rgba(255, 255, 255, 0.25);
-    --glass-modal: rgba(255, 255, 255, 0.82);
+    --glass-modal: rgba(255, 255, 255, 0.93);
     --glass-outer: rgba(11, 18, 32, 0.08);
     --glass-hi: rgba(255, 255, 255, 0.85);
     --glass-shadow: 0 1px 1px rgba(11, 18, 32, 0.04), 0 12px 32px rgba(11, 18, 32, 0.1);
@@ -87,7 +87,7 @@
     --glass-1-hover: rgba(19, 28, 46, 0.68);
     --glass-2: rgba(19, 28, 46, 0.4);
     --glass-3: rgba(19, 28, 46, 0.28);
-    --glass-modal: rgba(20, 31, 52, 0.78);
+    --glass-modal: rgba(18, 28, 46, 0.92);
     --glass-outer: rgba(255, 255, 255, 0.12);
     --glass-hi: rgba(255, 255, 255, 0.14);
     --glass-shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.4);
@@ -186,8 +186,8 @@
      不自带圆角，跟随各弹窗自己的 rounded-*。 */
   .glass-modal {
     background: var(--glass-modal);
-    backdrop-filter: blur(24px) saturate(1.8);
-    -webkit-backdrop-filter: blur(24px) saturate(1.8);
+    backdrop-filter: blur(40px) saturate(1.8);
+    -webkit-backdrop-filter: blur(40px) saturate(1.8);
     border: 1px solid var(--glass-outer);
     box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-hi);
   }
@@ -242,13 +242,13 @@
 
   /* 弹窗背景遮罩：轻柔虚化并保留背景色彩氛围，避免重度灰黑遮罩导致上方毛玻璃表单发灰 */
   .glass-backdrop {
-    background: rgba(15, 23, 42, 0.22);
-    backdrop-filter: blur(12px) saturate(1.2);
-    -webkit-backdrop-filter: blur(12px) saturate(1.2);
+    background: rgba(15, 23, 42, 0.32);
+    backdrop-filter: blur(14px) saturate(1.2);
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
   }
 
   .dark .glass-backdrop {
-    background: rgba(6, 10, 20, 0.56);
+    background: rgba(6, 10, 20, 0.64);
   }
 
   /* 弹窗顶栏/底栏/标签条：轻量玻璃分隔条，保持通透质感 */
