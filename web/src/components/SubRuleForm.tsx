@@ -52,6 +52,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
   const isEdit = !!rule;
   const [name, setName] = useState(rule?.name || (isEmbedded ? '全局节点转换规则' : ''));
   const [description, setDescription] = useState(rule?.description || (isEmbedded ? '全局节点清洗、去重、重命名与排序规则' : ''));
+  const [includeKeywords, setIncludeKeywords] = useState(rule?.include_keywords || '');
   const [excludeKeywords, setExcludeKeywords] = useState(rule?.exclude_keywords || '');
   const [protocols, setProtocols] = useState<string[]>(
     (rule?.protocols || '').split(',').map((p) => p.trim()).filter(Boolean)
@@ -92,7 +93,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
       const payload = {
         name: finalName,
         description: description.trim(),
-        include_keywords: '',
+        include_keywords: includeKeywords,
         exclude_keywords: excludeKeywords,
         protocols: protocols.join(','),
         filter_expired: filterExpired,
@@ -176,8 +177,22 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
             </div>
           )}
 
-          {/* 2. 节点过滤：排除关键词与协议筛选 */}
+          {/* 2. 节点过滤：包含/排除关键词与协议筛选 */}
           <div className="glass-section rounded-lg p-3 space-y-2.5">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                包含关键词
+                <span className="text-slate-500 font-normal ml-1">
+                  (白名单，留空表示不限；填后仅保留命中任一关键词的节点)
+                </span>
+              </label>
+              <TagInput
+                value={includeKeywords}
+                onChange={(_, joined) => setIncludeKeywords(joined)}
+                placeholder="例如 Fast、Key、USAI，回车添加"
+              />
+            </div>
+
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 排除关键词

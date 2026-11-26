@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Check, Copy, Loader2, Save, X } from 'lucide-react';
 import { createSubSource, getSubProxyNodes, getSubSourceURL, updateSubSource } from '../utils/api';
+import { copyToClipboard } from '../utils/clipboard';
 import type { AvailableProxyNode, SubscriptionSource } from '../types';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
 
@@ -120,13 +121,13 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
 
   const handleCopyCurrentUrl = async () => {
     if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopiedUrl(true);
-      setTimeout(() => setCopiedUrl(false), 2000);
-    } catch {
+    const ok = await copyToClipboard(url);
+    if (!ok) {
       setError('复制到剪贴板失败');
+      return;
     }
+    setCopiedUrl(true);
+    setTimeout(() => setCopiedUrl(false), 2000);
   };
 
   const handleUrlPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {

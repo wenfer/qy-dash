@@ -29,3 +29,28 @@ func TestRegionKeywordsAllCoveredByRegionCodes(t *testing.T) {
 		}
 	}
 }
+
+func TestDetectRegionExtendedCountries(t *testing.T) {
+	cases := []struct {
+		name string
+		want string
+	}{
+		{"🇸🇪 Mid瑞典_2_D+", "🇸🇪瑞典"},
+		{"🇫🇮 Mid芬兰_1_NF_D+", "🇫🇮芬兰"},
+		{"🇮🇪 Mid爱尔兰_1_D+", "🇮🇪爱尔兰"},
+		{"🇧🇪 Mid比利时_1", "🇧🇪比利时"},
+		{"🇱🇺 Mid卢森堡_1", "🇱🇺卢森堡"},
+		{"🇵🇱 Key波兰_2_NF", "🇵🇱波兰"},
+		{"🇷🇴 Go罗马尼亚_1_D+", "🇷🇴罗马尼亚"},
+		{"🇧🇦 Mid波黑_1_D+", "🇧🇦波黑"},
+		{"🇧🇾 Fast白俄罗斯_1_Lnd_NF", "🇧🇾白俄罗斯"},
+		{"🇭🇷 克罗地亚_1_Lnd_NF_D+", "🇭🇷克罗地亚"},
+		{"🇨🇳 Go中国_1_ISP", "🇨🇳中国"},
+		{"🇭🇰 中港专线 01", "🇭🇰香港"},
+	}
+	for _, c := range cases {
+		if got := detectRegion(c.name); got != c.want {
+			t.Errorf("detectRegion(%q) = %q, want %q", c.name, got, c.want)
+		}
+	}
+}

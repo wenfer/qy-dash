@@ -630,3 +630,13 @@ func TestMixedKnownAndUnknownProtoDedup(t *testing.T) {
 	}
 }
 
+func TestRenderTemplateEmptyRegionCleanup(t *testing.T) {
+	node := model.ProxyNode{Protocol: "ss", Host: "1.2.3.4", Port: 443}
+	if got := renderTemplate("{region}-{index}-{protocol}", node, "UnrecognizedNode", 66); got != "66-SS" {
+		t.Fatalf("空地区模板应清理前导分隔符, got %q want %q", got, "66-SS")
+	}
+	if got := renderTemplate("{region}", node, "UnrecognizedNode", 1); got != "UnrecognizedNode" {
+		t.Fatalf("仅 {region} 且空地区时应回退原名, got %q", got)
+	}
+}
+

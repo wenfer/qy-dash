@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AlertCircle, Check, Copy, Database, Edit3, ExternalLink, Eye, EyeOff, Globe, Loader2, Power, RotateCw, Trash2 } from 'lucide-react';
 import { deleteSubSource, getSubSourceURL, refreshSubSource, updateSubSource } from '../utils/api';
+import { copyToClipboard } from '../utils/clipboard';
 import type { SubscriptionSource } from '../types';
 import { SubTrafficInfo } from './SubTrafficInfo';
 import { hasTrafficStats, parseSubUserInfo } from '../utils/subUserinfo';
@@ -94,7 +95,10 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
       if (!urlToCopy) {
         throw new Error('未配置上游 URL');
       }
-      await navigator.clipboard.writeText(urlToCopy);
+      const ok = await copyToClipboard(urlToCopy);
+      if (!ok) {
+        throw new Error('复制到剪贴板失败');
+      }
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (e) {

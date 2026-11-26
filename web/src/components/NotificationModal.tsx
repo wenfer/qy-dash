@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Bell,
   X,
@@ -56,6 +56,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
 
   // Load configuration from backend
   const loadConfig = async () => {
@@ -90,6 +91,12 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
     if (isOpen) {
       void loadConfig();
     }
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
   }, [isOpen]);
 
   const backdropProps = useModalBackdrop(onClose);
@@ -129,7 +136,13 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
         throw new Error(data.error || '保存通知配置失败');
       }
       setSaveStatus({ type: 'success', text: '通知配置已保存并生效' });
-      setTimeout(() => setSaveStatus(null), 3000);
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = null;
+        onClose();
+      }, 1000);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       setSaveStatus({ type: 'error', text: msg });

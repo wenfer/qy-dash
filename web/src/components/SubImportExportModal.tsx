@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { exportSubscriptions, importSubscriptions } from '../utils/api';
+import { copyToClipboard } from '../utils/clipboard';
 import { APP_VERSION } from '../utils/version';
 import type { ConversionRule, SubProfile } from '../types';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
@@ -250,23 +251,19 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
   }, [importText]);
 
   const handleCopyPrompt = async () => {
-    try {
-      await navigator.clipboard.writeText(AI_PROMPT_TEMPLATE);
+    const ok = await copyToClipboard(AI_PROMPT_TEMPLATE);
+    if (ok) {
       setCopiedPrompt(true);
       setTimeout(() => setCopiedPrompt(false), 2000);
-    } catch {
-      // fallback
     }
   };
 
   const handleCopyExport = async () => {
     if (!exportJSON) return;
-    try {
-      await navigator.clipboard.writeText(exportJSON);
+    const ok = await copyToClipboard(exportJSON);
+    if (ok) {
       setCopiedExport(true);
       setTimeout(() => setCopiedExport(false), 2000);
-    } catch {
-      // fallback
     }
   };
 

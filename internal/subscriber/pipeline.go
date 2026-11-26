@@ -427,6 +427,7 @@ func renameNodes(nodes []model.ProxyNode, rule *model.ConversionRule, stripPrefi
 // 漏改会被 TestTemplatePlaceholdersMatchRenderer 抓到（它断言名单里每一项
 // 都能被真正替换掉）。
 func renderTemplate(template string, n model.ProxyNode, name string, index int) string {
+	region := detectRegion(name)
 	replacer := strings.NewReplacer(
 		"{name}", name,
 		"{protocol}", strings.ToUpper(n.Protocol),
@@ -434,9 +435,17 @@ func renderTemplate(template string, n model.ProxyNode, name string, index int) 
 		"{port}", strconv.Itoa(n.Port),
 		"{source}", n.SourceName,
 		"{index}", strconv.Itoa(index),
-		"{region}", detectRegion(name),
+		"{region}", region,
 	)
-	return replacer.Replace(template)
+	out := replacer.Replace(template)
+	if region == "" && strings.Contains(template, "{region}") {
+		// 地区未识别时清理因 {region} 为空产生的多余前导分隔符（如 "-66-SS" -> "66-SS"）
+		out = strings.TrimLeft(out, "-_|·/ ")
+		if out == "" {
+			out = name
+		}
+	}
+	return out
 }
 
 // ---- Sort ----
