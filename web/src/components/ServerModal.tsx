@@ -3,6 +3,7 @@ import { Server, NetworkType, AgentInstallInfo } from '../types';
 import { X, Copy, Check, Terminal, Radio, AlertCircle, Calendar, Store, AlertTriangle, RefreshCw } from 'lucide-react';
 import { apiFetch, getAgentInstallInfo } from '../utils/api';
 import { buildAgentInstallCommands, generateNodeClientId } from '../utils/agentInstall';
+import { copyToClipboard as copyText } from '../utils/clipboard';
 import { formatDateTime, formatRelativeTime } from '../utils/format';
 import {
   BILLING_CYCLES,
@@ -32,6 +33,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   const [copiedType, setCopiedType] = useState<'sh' | 'docker' | 'reinstall' | null>(null);
   const [shTool, setShTool] = useState<'curl' | 'wget'>('curl');
   const [reinstallTool, setReinstallTool] = useState<'curl' | 'wget' | 'docker'>('curl');
+  const nodeIdManuallyChangedRef = useRef(false);
   const [showEditInstallCmd, setShowEditInstallCmd] = useState(false);
   const [useSudo, setUseSudo] = useState(false);
 
@@ -114,24 +116,30 @@ export const ServerModal: React.FC<ServerModalProps> = ({
       setExpiresAt('');
       setCustomNodeName('');
       setNodeId(generateNodeClientId());
+      nodeIdManuallyChangedRef.current = false;
       setUseSudo(false);
 
       // Fetch Agent Install Info
       setCustomServerUrl(defaultOrigin);
+      let cancelled = false;
 
       getAgentInstallInfo()
         .then((data) => {
+          if (cancelled) return;
           setInstallInfo(data);
           if (data.server_url) {
             setCustomServerUrl(data.server_url);
           }
-          if (data.node_id) {
+          if (data.node_id && !nodeIdManuallyChangedRef.current) {
             setNodeId(data.node_id);
           }
         })
         .catch(() => {
+          if (cancelled) return;
           const fallbackId = generateNodeClientId();
-          setNodeId(fallbackId);
+          if (!nodeIdManuallyChangedRef.current) {
+            setNodeId(fallbackId);
+          }
           setInstallInfo({
             server_url: defaultOrigin,
             secret: 'qy-agent-token',
@@ -140,6 +148,9 @@ export const ServerModal: React.FC<ServerModalProps> = ({
             docker_cmd: `docker run -d --name qy-dash-agent --restart always --net=host ghcr.io/wenfer/qy-dash:latest /app/qy-dash-agent --server ${defaultOrigin} --id ${fallbackId}`,
           });
         });
+      return () => {
+        cancelled = true;
+      };
     }
     setErrorMsg('');
   }, [initialServer, isOpen]);
@@ -169,10 +180,12 @@ export const ServerModal: React.FC<ServerModalProps> = ({
       ? commands.wgetCommand
       : commands.dockerCommand;
 
-  const copyToClipboard = (text: string, type: 'sh' | 'docker' | 'reinstall') => {
-    navigator.clipboard.writeText(text);
-    setCopiedType(type);
-    setTimeout(() => setCopiedType(null), 2500);
+  const copyToClipboard = async (text: string, type: 'sh' | 'docker' | 'reinstall') => {
+    const ok = await copyText(text);
+    if (ok) {
+      setCopiedType(type);
+      setTimeout(() => setCopiedType(null), 2500);
+    }
   };
 
   const renewalInfo = expiresAt ? getRenewalInfo(expiresAt) : null;
@@ -340,7 +353,11 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 </label>
                 <button
                   type="button"
-                  onClick={() => setNodeId(generateNodeClientId())}
+                  onClick={() => {
+                    nodeIdManuallyChangedRef.current = true;
+                    setNodeId(generateNodeClientId());
+                    setCopiedType(null);
+                  }}
                   className="px-2 py-1 rounded-sm glass-btn text-2xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center space-x-1 shrink-0 cursor-pointer"
                   title="生成一个新的节点编码用于接入另一台主机"
                 >

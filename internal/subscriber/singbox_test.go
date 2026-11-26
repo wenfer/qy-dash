@@ -321,6 +321,15 @@ func TestSingboxEmptyRegionGroupIsOmitted(t *testing.T) {
 	}
 }
 
+func warningsContain(warnings []string, substr string) bool {
+	for _, w := range warnings {
+		if strings.Contains(w, substr) {
+			return true
+		}
+	}
+	return false
+}
+
 func TestSingboxDuplicateNamesUniquified(t *testing.T) {
 	// 两个同名节点：重名 tag 会让 sing-box 拒绝加载
 	nodes := []model.ProxyNode{

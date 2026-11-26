@@ -509,3 +509,78 @@ func TestAgentHeartbeatForRegisteredNode(t *testing.T) {
 		t.Fatalf("伪造上报改写了节点名称: %q", afterSpoof.Name)
 	}
 }
+
+func TestProcessAgentReportRejectsConcurrentDuplicateClientID(t *testing.T) {
+	srv, serverRepo := setupAgentTestServer(t)
+	const sharedID = "shared-node-id-01"
+
+	// 1. 主机 A 首次注册上线
+	reportA := model.AgentReport{
+		ClientID: sharedID,
+		Secret:   "test-agent-secret",
+		Name:     "Host-A",
+		IPv4:     "1.1.1.1",
+		Stats:    &model.ProbeStats{HostName: "vps-a"},
+	}
+	pA, _ := json.Marshal(reportA)
+	rA := httptest.NewRequest(http.MethodPost, "/api/v1/agent/report", bytes.NewReader(pA))
+	rA.Header.Set("Content-Type", "application/json")
+	wA := httptest.NewRecorder()
+	srv.Router().ServeHTTP(wA, rA)
+	if wA.Code != http.StatusOK {
+		t.Fatalf("主机 A 首次注册应返回 200，got %d: %s", wA.Code, wA.Body.String())
+	}
+
+	// 2. 主机 B 在 30 秒内使用同一 client_id 上报：应被 409 拦截，且不得覆盖主机 A 的 IP
+	reportB := model.AgentReport{
+		ClientID: sharedID,
+		Secret:   "test-agent-secret",
+		Name:     "Host-B",
+		IPv4:     "2.2.2.2",
+		Stats:    &model.ProbeStats{HostName: "vps-b"},
+	}
+	pB, _ := json.Marshal(reportB)
+	rB := httptest.NewRequest(http.MethodPost, "/api/v1/agent/report", bytes.NewReader(pB))
+	rB.Header.Set("Content-Type", "application/json")
+	wB := httptest.NewRecorder()
+	srv.Router().ServeHTTP(wB, rB)
+	if wB.Code != http.StatusConflict {
+		t.Fatalf("重复编码的并发主机 B 应返回 409 Conflict，got %d: %s", wB.Code, wB.Body.String())
+	}
+
+	stored, err := serverRepo.GetByID(sharedID)
+	if err != nil || stored == nil {
+		t.Fatalf("读取节点失败: %v", err)
+	}
+	if stored.Host != "1.1.1.1" || stored.DetectedIPv4 != "1.1.1.1" {
+		t.Fatalf("主机 B 的上报不应覆盖主机 A: host=%q detected_ipv4=%q", stored.Host, stored.DetectedIPv4)
+	}
+
+	// 3. 安装预检接口 /api/v1/agent/check-id 验证：
+	//    - 错误密钥返回 401
+	//    - 已被占用的编码从不同主机请求返回 409
+	//    - 未被占用的新编码返回 200
+	checkReq := func(clientID, secret, hostname, remoteAddr string) int {
+		body, _ := json.Marshal(map[string]string{
+			"client_id": clientID,
+			"secret":    secret,
+			"hostname":  hostname,
+		})
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/agent/check-id", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.RemoteAddr = remoteAddr
+		rec := httptest.NewRecorder()
+		srv.Router().ServeHTTP(rec, req)
+		return rec.Code
+	}
+
+	if code := checkReq(sharedID, "wrong-secret", "vps-b", "2.2.2.2:12345"); code != http.StatusUnauthorized {
+		t.Fatalf("check-id 错误密钥应返回 401，got %d", code)
+	}
+	if code := checkReq(sharedID, "test-agent-secret", "vps-b", "2.2.2.2:12345"); code != http.StatusConflict {
+		t.Fatalf("check-id 已被在线主机占用的编码应返回 409，got %d", code)
+	}
+	if code := checkReq("brand-new-node-99", "test-agent-secret", "vps-b", "2.2.2.2:12345"); code != http.StatusOK {
+		t.Fatalf("check-id 新编码应返回 200，got %d", code)
+	}
+}

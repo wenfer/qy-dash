@@ -44,7 +44,7 @@ func ApplyRules(nodes []model.ProxyNode, rules []*model.ConversionRule, stripPre
 func ApplyRulesWithWarnings(nodes []model.ProxyNode, rules []*model.ConversionRule, stripPrefix string, stripEmoji ...bool) ([]model.ProxyNode, []string) {
 	var warnings []string
 	doStripEmoji := len(stripEmoji) > 0 && stripEmoji[0]
-	if stripPrefix != "" || doStripEmoji {
+	if stripPrefix != "" || doStripEmoji || len(rules) == 0 {
 		nodes = renameNodes(nodes, nil, stripPrefix, doStripEmoji)
 	}
 	if len(rules) == 0 {
@@ -400,6 +400,8 @@ func renameNodes(nodes []model.ProxyNode, rule *model.ConversionRule, stripPrefi
 	for i := range nodes {
 		n := nodes[i]
 		name := n.Name
+		// 在 StripEmoji / 模板重命名之前识别家宽特征，避免 🏠 或原名关键词被清洗掉
+		residential := !n.IsTrafficInfo && !isTrafficInfoNode(name, n.Host) && isResidentialNode(name)
 		// 前缀剔除（消除机场广告位）
 		if stripPrefix != "" && strings.HasPrefix(name, stripPrefix) {
 			name = strings.TrimPrefix(name, stripPrefix)
@@ -415,10 +417,48 @@ func renameNodes(nodes []model.ProxyNode, rule *model.ConversionRule, stripPrefi
 				name = StripEmoji(name)
 			}
 		}
+		if residential {
+			name = ensureResidentialTag(name)
+		}
 		n.Name = name
 		out[i] = n
 	}
 	return out
+}
+
+// isResidentialNode 判断节点名称是否包含家宽或家宽特征（🏠 / ISP / 住宅 / Residential 等）。
+func isResidentialNode(name string) bool {
+	if name == "" {
+		return false
+	}
+	if strings.Contains(name, "🏠") {
+		return true
+	}
+	lower := strings.ToLower(name)
+	for _, kw := range []string{
+		"家宽", "住宅", "家庭宽带", "双isp", "原生isp",
+		"residential", "broadband", "starlink",
+	} {
+		if strings.Contains(lower, kw) {
+			return true
+		}
+	}
+	for _, tok := range tokenize(lower) {
+		switch tok {
+		case "isp", "resi", "home", "comcast", "verizon", "att":
+			return true
+		}
+	}
+	return false
+}
+
+// ensureResidentialTag 为家宽节点追加统一的 [家宽] 标记（避免重复打标）。
+func ensureResidentialTag(name string) string {
+	trimmed := strings.TrimSpace(name)
+	if trimmed == "" || strings.Contains(trimmed, "[家宽]") {
+		return name
+	}
+	return trimmed + " [家宽]"
 }
 
 // renderTemplate 渲染重命名模板占位符。

@@ -134,6 +134,7 @@ type Server struct {
 	gfwChecker         *probe.GFWChecker
 	lastUpgradeAttempt sync.Map // serverID -> time.Time
 	lastAutoDiskClean  sync.Map // serverID -> time.Time
+	agentIdentities    sync.Map // serverID -> agentIdentitySnapshot
 	pluginRepo         *store.PluginRepository
 	pluginEngine       *plugin.PluginEngine
 	pluginMarket       *market.CatalogClient
@@ -404,6 +405,7 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/agent/install.sh", s.handleAgentInstallScript)
 	mux.HandleFunc("/api/v1/agent/bin/", s.handleAgentBinaryDownload)
 	mux.HandleFunc("/api/v1/agent/report", s.handleAgentReport)
+	mux.HandleFunc("/api/v1/agent/check-id", s.handleAgentCheckID)
 	mux.HandleFunc("/api/v1/agent/install-info", s.handleAgentInstallInfo)
 	mux.HandleFunc("/api/v1/agent/ws", s.handleAgentControlWS)
 

@@ -40,6 +40,17 @@ func (s *Server) getAgentSecret() string {
 // 区分开：前者应回 401，后者才是 400。
 var ErrAgentAuthFailed = errors.New("Agent 密钥验证失败")
 
+// ErrAgentClientIDConflict 表示同一节点编码被另一台在线主机重复使用。
+var ErrAgentClientIDConflict = errors.New("节点编码已被另一台在线主机占用")
+
+type agentIdentitySnapshot struct {
+	ipv4     string
+	ipv6     string
+	remoteIP string
+	hostName string
+	seenAt   time.Time
+}
+
 // normalizeAgentIP 只接受可作为公网节点地址使用的 IP，并返回标准文本形式。
 // net.IP.IsGlobalUnicast 会把 RFC1918 私网也判为 true，因此必须额外排除
 // IsPrivate；100.64.0.0/10 是运营商级 NAT 地址，也不能作为公网连接目标。
@@ -184,6 +195,22 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		}
 		fmt.Printf("🎉 [Agent] 检测到新节点注册上线: %s (%s, IP: %s)\n", srv.Name, srv.ID, remoteIP)
 	} else {
+		// 冲突拦截：若同一 client_id 在 30 秒内刚收到过另一台主机（IP 或主机名不同）的上报，
+		// 拒绝后来的机器，防止两台机器共用同一个编码导致主机列表信息来回闪烁覆盖。
+		curHostName := strings.TrimSpace(report.Stats.HostName)
+		if val, ok := s.agentIdentities.Load(srv.ID); ok {
+			prev := val.(agentIdentitySnapshot)
+			if time.Since(prev.seenAt) <= 30*time.Second {
+				ipConflict := (report.IPv4 != "" && prev.ipv4 != "" && report.IPv4 != prev.ipv4) ||
+					(report.IPv6 != "" && prev.ipv6 != "" && report.IPv6 != prev.ipv6) ||
+					(report.IPv4 == "" && report.IPv6 == "" && remoteIP != "" && prev.remoteIP != "" && remoteIP != prev.remoteIP)
+				hostConflict := curHostName != "" && prev.hostName != "" && curHostName != prev.hostName
+				if ipConflict || hostConflict {
+					return nil, fmt.Errorf("%w (%s): 请在面板「添加主机」点击「换新编码」生成新编码后重新安装", ErrAgentClientIDConflict, srv.ID)
+				}
+			}
+		}
+
 		// Existing node: update attributes if changed
 		changed := false
 		// Capture the pre-update addresses so we can tell an actual IP change
@@ -378,6 +405,15 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		}
 	}
 
+	// 记录当前在线主机的身份快照，用于拦截多机复用同一 client_id
+	s.agentIdentities.Store(srv.ID, agentIdentitySnapshot{
+		ipv4:     report.IPv4,
+		ipv6:     report.IPv6,
+		remoteIP: remoteIP,
+		hostName: strings.TrimSpace(report.Stats.HostName),
+		seenAt:   time.Now(),
+	})
+
 	// Update ProbeStats in manager and broadcast to WebSocket
 	s.probeManager.UpdateAgentStats(srv, report.Stats)
 
@@ -489,6 +525,10 @@ func (s *Server) handleAgentReport(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, http.StatusUnauthorized, err.Error())
 			return
 		}
+		if errors.Is(err, ErrAgentClientIDConflict) {
+			s.writeError(w, http.StatusConflict, err.Error())
+			return
+		}
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -498,6 +538,71 @@ func (s *Server) handleAgentReport(w http.ResponseWriter, r *http.Request) {
 		"server_id": srv.ID,
 		"name":      srv.Name,
 	})
+}
+
+// POST /api/v1/agent/check-id
+// 安装脚本在落盘 client.id 与启动服务前调用，提前拦截重复编码与无效密钥。
+func (s *Server) handleAgentCheckID(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	var req struct {
+		ClientID string `json:"client_id"`
+		Secret   string `json:"secret"`
+		Hostname string `json:"hostname"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "解析校验请求失败: "+err.Error())
+		return
+	}
+	if !s.verifyAgentSecret(req.Secret) {
+		s.writeError(w, http.StatusUnauthorized, ErrAgentAuthFailed.Error())
+		return
+	}
+	clientID := strings.TrimSpace(req.ClientID)
+	if clientID == "" {
+		s.writeError(w, http.StatusBadRequest, "client_id 不能为空")
+		return
+	}
+
+	srv, err := s.serverRepo.GetByID(clientID)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "查询服务器失败: "+err.Error())
+		return
+	}
+	if srv == nil {
+		s.writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
+		return
+	}
+
+	rawRemoteIP := strings.TrimSpace(s.getClientIP(r))
+	remoteIP := ""
+	if peerIP := net.ParseIP(rawRemoteIP); peerIP != nil {
+		remoteIP = normalizeAgentIP(rawRemoteIP, peerIP.To4() != nil)
+	}
+	reqHost := strings.TrimSpace(req.Hostname)
+
+	if val, ok := s.agentIdentities.Load(srv.ID); ok {
+		prev := val.(agentIdentitySnapshot)
+		if time.Since(prev.seenAt) <= 30*time.Second {
+			ipConflict := remoteIP != "" && prev.remoteIP != "" && remoteIP != prev.remoteIP &&
+				remoteIP != prev.ipv4 && remoteIP != prev.ipv6
+			hostConflict := reqHost != "" && prev.hostName != "" && reqHost != prev.hostName
+			if ipConflict || hostConflict {
+				s.writeError(w, http.StatusConflict, fmt.Sprintf("%s (%s): 请在面板「添加主机」点击「换新编码」生成新编码后重新安装", ErrAgentClientIDConflict, srv.ID))
+				return
+			}
+		}
+	} else if s.agentHub != nil && s.agentHub.GetAgent(srv.ID) != nil {
+		if remoteIP != "" && srv.Host != "" && remoteIP != srv.Host && remoteIP != srv.DetectedIPv4 && remoteIP != srv.DetectedIPv6 {
+			s.writeError(w, http.StatusConflict, fmt.Sprintf("%s (%s): 请在面板「添加主机」点击「换新编码」生成新编码后重新安装", ErrAgentClientIDConflict, srv.ID))
+			return
+		}
+	}
+
+	s.writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
 }
 
 // GET /install.sh & GET /api/v1/agent/install.sh
@@ -628,6 +733,25 @@ if [ -n "$CLIENT_ID" ]; then
             exit 1
             ;;
     esac
+
+    # 安装前向服务端预检编码与密钥，防止多台主机重复使用同一编码导致互踢闪烁
+    LOCAL_HOSTNAME="$(hostname 2>/dev/null | tr -d '\r\n"\\' || true)"
+    SAFE_SECRET="$(printf '%s' "$AGENT_SECRET" | tr -d '\r\n"\\')"
+    CHECK_PAYLOAD="{\"client_id\":\"${CLIENT_ID}\",\"secret\":\"${SAFE_SECRET}\",\"hostname\":\"${LOCAL_HOSTNAME}\"}"
+    CHECK_CODE=""
+    if command -v curl >/dev/null 2>&1; then
+        CHECK_CODE="$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 8 -X POST -H 'Content-Type: application/json' -d "${CHECK_PAYLOAD}" "${SERVER_URL}/api/v1/agent/check-id" 2>/dev/null || true)"
+    elif command -v wget >/dev/null 2>&1; then
+        CHECK_CODE="$(wget -q -S -O /dev/null --timeout=8 --header='Content-Type: application/json' --post-data="${CHECK_PAYLOAD}" "${SERVER_URL}/api/v1/agent/check-id" 2>&1 | awk '/^  HTTP\//{c=$2} END{print c}' || true)"
+    fi
+    if [ "$CHECK_CODE" = "409" ]; then
+        printf "${RED}❌ 安装中止: 节点编码 %s 已被另一台在线主机占用！${PLAIN}\n" "${CLIENT_ID}"
+        printf "${YELLOW}💡 请回到面板「添加主机」弹窗点击「换新编码」生成新编码后，再重新复制安装命令。${PLAIN}\n"
+        exit 1
+    elif [ "$CHECK_CODE" = "401" ]; then
+        printf "${RED}❌ 安装中止: Agent 注册密钥验证失败，请检查 --secret 参数。${PLAIN}\n"
+        exit 1
+    fi
 fi
 
 printf "${SKY}====================================================${PLAIN}\n"

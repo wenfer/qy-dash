@@ -640,3 +640,35 @@ func TestRenderTemplateEmptyRegionCleanup(t *testing.T) {
 	}
 }
 
+func TestResidentialNodeTagging(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{Protocol: "vless", Name: "🇭🇰 🏠Mid香港_1_NF_D+", Host: "1.1.1.1", Port: 443},
+		{Protocol: "vless", Name: "🇺🇸 Mid美国_15_ISP", Host: "2.2.2.2", Port: 443},
+		{Protocol: "trojan", Name: "美国家宽直连", Host: "3.3.3.3", Port: 443},
+		{Protocol: "ss", Name: "US-Residential-01", Host: "4.4.4.4", Port: 443},
+		{Protocol: "vless", Name: "🇯🇵 日本普通节点 [家宽]", Host: "5.5.5.5", Port: 443},
+		{Protocol: "vless", Name: "🇸🇬 Whisper-SG-01", Host: "6.6.6.6", Port: 443},
+	}
+	rule := &model.ConversionRule{
+		RenameTemplate: "{region}-{index}-{protocol}",
+		DedupBy:        model.DedupByFullLink,
+	}
+	out := ApplyRules(nodes, []*model.ConversionRule{rule}, "", true)
+	if len(out) != 6 {
+		t.Fatalf("节点数量不符: got %d", len(out))
+	}
+	wants := []string{
+		"🇭🇰香港-1-VLESS [家宽]",
+		"🇺🇸美国-2-VLESS [家宽]",
+		"🇺🇸美国-3-TROJAN [家宽]",
+		"🇺🇸美国-4-SS [家宽]",
+		"🇯🇵日本-5-VLESS [家宽]",
+		"🇸🇬新加坡-6-VLESS",
+	}
+	for i, want := range wants {
+		if out[i].Name != want {
+			t.Errorf("节点 %d 名称不符: got %q want %q", i, out[i].Name, want)
+		}
+	}
+}
+
