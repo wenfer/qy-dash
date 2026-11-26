@@ -934,11 +934,20 @@ func (m *Manager) loadRules(ruleIDs []string) ([]*model.ConversionRule, error) {
 
 // nodesOfSource 解析单个远端源的节点（支持故障时自动降级历史缓存，并同步回写错误状态）。
 func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource) ([]model.ProxyNode, bool, error) {
-	if strings.TrimSpace(s.URLPlain) == "" {
-		// 若无 URL 但存在历史节点缓存，直接降级返回
-		if cached, err := m.sourceRepo.GetSourceNodes(s.ID); err == nil && len(cached) > 0 {
-			return annotate(cached, s.ID, s.Name, s.SortOrder, s.EffectivePrefix()), true, nil
+	// 优先直接读取本地节点池（由后台定时 RefreshSource / 手动刷新维护），
+	// 避免客户端订阅或输出缓存过期时并发回源拉取上游，降低上游与本机压力。
+	if cached, cerr := m.sourceRepo.GetSourceNodes(s.ID); cerr == nil && len(cached) > 0 {
+		if s.LastStatus == model.SubStatusError {
+			errMsg := s.LastError
+			if errMsg == "" {
+				errMsg = "最近一次上游同步失败"
+			}
+			return annotate(cached, s.ID, s.Name, s.SortOrder, s.EffectivePrefix()), true, fmt.Errorf("%s", errMsg)
 		}
+		return annotate(cached, s.ID, s.Name, s.SortOrder, s.EffectivePrefix()), false, nil
+	}
+
+	if strings.TrimSpace(s.URLPlain) == "" {
 		err := fmt.Errorf("订阅源未配置 URL")
 		m.recordSourceError(s, err)
 		return nil, false, err
@@ -946,15 +955,9 @@ func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource
 	headers, err := parseRequestHeaders(s.RequestHeaders)
 	if err != nil {
 		m.recordSourceError(s, err)
-		if cached, cerr := m.sourceRepo.GetSourceNodes(s.ID); cerr == nil && len(cached) > 0 {
-			return annotate(cached, s.ID, s.Name, s.SortOrder, s.EffectivePrefix()), true, err
-		}
 		return nil, false, err
 	}
-	// 渲染路径必须拿到完整响应体：系统不缓存解析后的节点，只缓存最终渲染产物，
-	// 缓存一旦过期就必然要全量内容。若此处带上 If-None-Match，上游回 304 会让本函数
-	// 返回「内容未变化」，而 Merge 阶段无从区分它与网络失败 → 该源被整批丢弃 →
-	// 最终对外表现为 HTTP 502。ETag 协商是后台 RefreshSource 的专属职责。
+	// 节点池尚空（如新建源首次尚未同步）：回源拉取一次并落库节点池。
 	res, err := m.fetchSourceWithProxy(ctx, s, headers, "", s.TimeoutSec)
 	if err != nil {
 		m.recordSourceError(s, err)

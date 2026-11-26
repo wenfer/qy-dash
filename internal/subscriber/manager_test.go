@@ -391,10 +391,11 @@ func TestManagerDegradesOnUpstreamFailure(t *testing.T) {
 		t.Fatalf("首次服务失败: %v", err)
 	}
 
-	// 上游故障 + 缓存过期 → 应降级服务旧缓存
+	// 后台同步遇到上游故障 + 输出缓存过期 → 应降级服务节点池缓存并标记 degraded
 	mu.Lock()
 	fail = true
 	mu.Unlock()
+	_ = f.mgr.RefreshSource(context.Background(), src.ID)
 	if err := f.markCacheExpired(out.ID); err != nil {
 		t.Fatalf("标记缓存过期失败: %v", err)
 	}
