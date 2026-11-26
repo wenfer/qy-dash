@@ -180,7 +180,32 @@ func writeClashProxy(w *yamlWriter, p clashProxy) {
 		w.kvString(4, "username", p.Username)
 	}
 	if p.Password != "" {
-		w.kvString(4, "password", p.Password)
+		if p.Type == "hysteria" {
+			// Mihomo Hysteria v1 使用 auth-str 字段而非 password
+			w.kvString(4, "auth-str", p.Password)
+		} else {
+			w.kvString(4, "password", p.Password)
+		}
+	}
+	if p.Type == "hysteria" {
+		// Clash / Mihomo 严格校验：Hysteria v1 的 up / down 为必填字段，
+		// 缺失会导致 "proxy X: '' has unset fields: down, up" 致命错误并拒绝加载。
+		up := p.Up
+		if up == "" {
+			up = "100 Mbps"
+		}
+		down := p.Down
+		if down == "" {
+			down = "100 Mbps"
+		}
+		w.kvString(4, "up", up)
+		w.kvString(4, "down", down)
+		if p.HysteriaProtocol != "" {
+			w.kvString(4, "protocol", p.HysteriaProtocol)
+		}
+		if p.Obfs != "" {
+			w.kvString(4, "obfs", p.Obfs)
+		}
 	}
 	if p.UUID != "" {
 		w.kvString(4, "uuid", p.UUID)

@@ -138,3 +138,65 @@ func TestYamlPlainSafeBoundaries(t *testing.T) {
 		}
 	}
 }
+
+// TestClashHysteriaV1RequiredFields 验证 Hysteria v1 节点在 Clash 输出中必含 up/down 与 auth-str。
+func TestClashHysteriaV1RequiredFields(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{
+			Protocol: "hysteria",
+			Name:     "美国-43-HYSTERIA",
+			Host:     "38.6.222.131",
+			Port:     11008,
+			Params: map[string]string{
+				"password": "dongtaiwang.com",
+				"sni":      "bing.com",
+			},
+		},
+		{
+			Protocol: "hysteria",
+			Name:     "美国-44-HYSTERIA-BW",
+			Host:     "38.6.222.132",
+			Port:     11009,
+			Params: map[string]string{
+				"auth_str": "secret-token",
+				"upmbps":   "50",
+				"downmbps": "200",
+				"protocol": "udp",
+				"obfs":     "xplus",
+			},
+		},
+	}
+
+	out, err := Render(nodes, model.OutputFormatClashMeta)
+	if err != nil {
+		t.Fatalf("Render 失败: %v", err)
+	}
+	var doc struct {
+		Proxies []map[string]any `yaml:"proxies"`
+	}
+	if err := yaml.Unmarshal([]byte(out.Content), &doc); err != nil {
+		t.Fatalf("YAML 解析失败: %v\n%s", err, out.Content)
+	}
+	if len(doc.Proxies) != 2 {
+		t.Fatalf("节点数不符: got %d want 2", len(doc.Proxies))
+	}
+
+	p0 := doc.Proxies[0]
+	if p0["up"] != "100 Mbps" || p0["down"] != "100 Mbps" {
+		t.Fatalf("默认 up/down 缺失或错误: up=%v down=%v", p0["up"], p0["down"])
+	}
+	if p0["auth-str"] != "dongtaiwang.com" {
+		t.Fatalf("Hysteria v1 应输出 auth-str: got %v", p0["auth-str"])
+	}
+	if _, hasPassword := p0["password"]; hasPassword {
+		t.Fatalf("Hysteria v1 不应输出 password 字段")
+	}
+
+	p1 := doc.Proxies[1]
+	if p1["up"] != "50 Mbps" || p1["down"] != "200 Mbps" {
+		t.Fatalf("指定 upmbps/downmbps 转换错误: up=%v down=%v", p1["up"], p1["down"])
+	}
+	if p1["auth-str"] != "secret-token" || p1["protocol"] != "udp" || p1["obfs"] != "xplus" {
+		t.Fatalf("Hysteria v1 扩展字段缺失: %+v", p1)
+	}
+}

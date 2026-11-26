@@ -784,6 +784,10 @@ func clashProxyToNode(p map[string]any) (model.ProxyNode, error) {
 	setStr(p, "client-fingerprint", &node, "fp")
 	setStr(p, "skip-cert-verify", &node, "allow_insecure")
 	setStr(p, "congestion-controller", &node, "congestion_control")
+	setStr(p, "up", &node, "up")
+	setStr(p, "down", &node, "down")
+	setStr(p, "obfs", &node, "obfs")
+	setStr(p, "protocol", &node, "protocol")
 	if alpn, ok := p["alpn"].([]any); ok && len(alpn) > 0 {
 		var alpnList []string
 		for _, a := range alpn {

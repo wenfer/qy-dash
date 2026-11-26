@@ -369,6 +369,10 @@ type clashProxy struct {
 	SkipCertVerify       bool
 	Network              string
 	CongestionController string
+	Up                   string
+	Down                 string
+	HysteriaProtocol     string
+	Obfs                 string
 	ALPN                 []string
 	RealityOpts          *clashReality
 	WSOpts               *clashWSOpts
@@ -803,6 +807,20 @@ func reconcileDialerProxies(proxies []clashProxy, groups []clashGroup) ([]clashP
 	return proxies, warnings
 }
 
+// normalizeHysteriaBandwidth 规范化 Hysteria v1 的上下行速率字段（Clash/Mihomo 要求非空且带单位或为正数）。
+func normalizeHysteriaBandwidth(raw, fallback string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" || s == "0" {
+		return fallback
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return s
+		}
+	}
+	return s + " Mbps"
+}
+
 // nodeToClashProxy 将 ProxyNode 映射为 Clash proxy 项。
 func nodeToClashProxy(n model.ProxyNode) (clashProxy, bool) {
 	if n.Host == "" || n.Port <= 0 {
@@ -891,6 +909,16 @@ func nodeToClashProxy(n model.ProxyNode) (clashProxy, bool) {
 		}
 		if p.Password == "" {
 			return clashProxy{}, false
+		}
+		p.Up = normalizeHysteriaBandwidth(paramAny(n.Params, "up", "upmbps"), "100 Mbps")
+		p.Down = normalizeHysteriaBandwidth(paramAny(n.Params, "down", "downmbps"), "100 Mbps")
+		p.HysteriaProtocol = n.Params["protocol"]
+		p.Obfs = n.Params["obfs"]
+		if alpn := n.Params["alpn"]; alpn != "" {
+			p.ALPN = strings.Split(alpn, ",")
+		}
+		if n.Params["sni"] == "" && n.Params["peer"] != "" {
+			p.Servername = n.Params["peer"]
 		}
 	case "tuic":
 		p.Type = "tuic"
