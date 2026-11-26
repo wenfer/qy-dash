@@ -112,7 +112,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
       only_self_built: isSelfBuilt,
       url: tmpl.url || 'http://www.gstatic.com/generate_204',
       filter: isSelfBuilt ? '' : (tmpl.filter || ''),
-      includes: [],
+      includes: tmpl.includes || [],
       exclude_songzhong: tmpl.exclude_songzhong ?? false,
       exclude_invalid: tmpl.exclude_invalid ?? false,
       include_fronting: tmpl.include_fronting ?? false,
@@ -120,6 +120,23 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
       tolerance: tmpl.tolerance || 50,
     }));
     setLocalNameError('');
+  };
+
+  const toggleIncludeMember = (memberName: string) => {
+    setDraft((prev) => {
+      const current = prev.includes || [];
+      const exists = current.includes(memberName);
+      const next = exists
+        ? current.filter((item) => item !== memberName)
+        : [...current, memberName];
+      // 首次勾选下级策略组时，若当前为「全部节点」模式，自动切到「条件筛选」避免把全量底层节点混入
+      const shouldSwitchToRule = !exists && current.length === 0 && prev.scope_mode === 'all';
+      return {
+        ...prev,
+        includes: next,
+        ...(shouldSwitchToRule ? { scope_mode: 'rule', filter: '', only_self_built: false } : {}),
+      };
+    });
   };
 
   // 保存即落库：此前这里只把 draft 写回父组件的本地 state，用户以为已经保存，
@@ -132,7 +149,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
     if (groupIndex === null || saving) return;
     setSaving(true);
     try {
-      const saved: ProxyGroupDef = { ...draft, includes: [] };
+      const saved: ProxyGroupDef = { ...draft, includes: draft.includes || [] };
       const ok = await onSave(groupIndex, saved);
       if (ok) onClose();
     } finally {
@@ -367,7 +384,64 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
               </div>
             </div>
 
-            {/* 第二部分：节点筛选与包含范围（防呆规则编辑器） */}
+            {/* 第二部分：纳入其他策略组 / 内置策略（组合调度） */}
+            <div className="p-2.5 rounded-lg glass-section space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <label className="text-2xs font-semibold text-slate-800 dark:text-slate-200">
+                  引用其他策略组 / 内置策略
+                </label>
+                <span className="text-2xs text-slate-500 dark:text-slate-400">
+                  {(draft.includes?.length || 0) > 0
+                    ? `已选 ${draft.includes!.length} 项`
+                    : '可选；勾选后可直接按组切换'}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {candidateGroups.map((g) => {
+                  const active = (draft.includes || []).includes(g.name);
+                  return (
+                    <button
+                      key={g.name}
+                      type="button"
+                      onClick={() => toggleIncludeMember(g.name)}
+                      className={`px-2 py-1 rounded-md text-2xs font-medium border transition cursor-pointer ${
+                        active
+                          ? 'border-accent/40 bg-accent/10 text-accent font-semibold shadow-2xs'
+                          : 'glass-chip text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'
+                      }`}
+                    >
+                      {g.name}
+                    </button>
+                  );
+                })}
+                {draft.type !== 'relay' && (
+                  <>
+                    {(['DIRECT', 'REJECT'] as const).map((builtin) => {
+                      const active = (draft.includes || []).includes(builtin);
+                      return (
+                        <button
+                          key={builtin}
+                          type="button"
+                          onClick={() => toggleIncludeMember(builtin)}
+                          className={`px-2 py-1 rounded-md text-2xs font-medium border transition cursor-pointer ${
+                            active
+                              ? 'border-accent/40 bg-accent/10 text-accent font-semibold shadow-2xs'
+                              : 'glass-chip text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600'
+                          }`}
+                        >
+                          {builtin}
+                        </button>
+                      );
+                    })}
+                  </>
+                )}
+              </div>
+              <p className="text-2xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                若只需按勾选的策略组进行切换（不混入底层单节点），保持下方为「条件筛选」且不填节点筛选条件即可。
+              </p>
+            </div>
+
+            {/* 第三部分：节点筛选与包含范围（防呆规则编辑器） */}
             <SubFilterRuleEditor
               filter={draft.filter || ''}
               exclude={draft.exclude || ''}

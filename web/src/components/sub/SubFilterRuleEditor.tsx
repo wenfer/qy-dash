@@ -445,22 +445,6 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             <button
               type="button"
               onClick={() => {
-                setScopeMode('self');
-                onChange({ scope_mode: 'self', filter: '', only_self_built: true });
-              }}
-              className={`px-2.5 py-1 rounded text-2xs font-medium transition cursor-pointer ${
-                scopeMode === 'self'
-                  ? 'bg-white/85 dark:bg-white/15 text-slate-900 dark:text-white shadow-2xs font-semibold'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-              title="仅限系统自建节点，外部订阅不参与"
-            >
-              仅自建
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
                 setScopeMode('rule');
                 onChange({ scope_mode: 'rule', only_self_built: false });
               }}
