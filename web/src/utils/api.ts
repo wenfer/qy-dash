@@ -31,6 +31,9 @@ import {
   AgentPlan,
   AgentMCPToken,
   AgentConfirmation,
+  ShellScript,
+  ScriptSubscription,
+  ScriptExecution,
 } from '../types';
 
 const TOKEN_KEY = 'qy_token';
@@ -1327,5 +1330,185 @@ export const approveMCPConfirmation = (confirmId: string): Promise<{ ok: boolean
 export const rejectMCPConfirmation = (confirmId: string): Promise<{ ok: boolean; message: string }> => {
   return requestPostJson(`/api/v1/ai/mcp/confirmations/${encodeURIComponent(confirmId)}/reject`, {}, '拒绝操作失败');
 };
+
+/* ============================================================
+ * 脚本库 API (Shell Script Library & Subscriptions)
+ * ============================================================ */
+
+export const listScripts = async (subscriptionId?: string): Promise<ShellScript[]> => {
+  const query = subscriptionId ? `?subscription_id=${encodeURIComponent(subscriptionId)}` : '';
+  const res = await requestJson<ShellScript[]>(`/api/v1/scripts${query}`, undefined, '获取脚本列表失败');
+  return Array.isArray(res) ? res : [];
+};
+
+export const createScript = (data: {
+  name: string;
+  description?: string;
+  content: string;
+  tags?: string;
+}): Promise<ShellScript> => {
+  return requestPostJson<ShellScript>('/api/v1/scripts', data, '创建脚本失败');
+};
+
+export const updateScript = (
+  id: string,
+  data: {
+    name?: string;
+    description?: string;
+    content?: string;
+    tags?: string;
+  }
+): Promise<ShellScript> => {
+  return requestPutJson<ShellScript>(`/api/v1/scripts/${encodeURIComponent(id)}`, data, '更新脚本失败');
+};
+
+export const renameScript = (id: string, name: string): Promise<ShellScript> => {
+  return requestJson<ShellScript>(
+    `/api/v1/scripts/${encodeURIComponent(id)}/rename`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    },
+    '重命名脚本失败'
+  );
+};
+
+export const deleteScript = (id: string): Promise<void> => {
+  return requestDelete(`/api/v1/scripts/${encodeURIComponent(id)}`, '删除脚本失败');
+};
+
+export const importScripts = (data: {
+  mode: 'url' | 'file' | 'bundle';
+  url?: string;
+  name?: string;
+  description?: string;
+  tags?: string;
+  content?: string;
+  scripts?: Array<{ name: string; description?: string; tags?: string; content: string; source_url?: string }>;
+}): Promise<{ imported: number; scripts: ShellScript[] }> => {
+  return requestPostJson('/api/v1/scripts/import', data, '导入脚本失败');
+};
+
+export const downloadScriptFile = async (script: ShellScript): Promise<void> => {
+  const res = await apiFetch(`/api/v1/scripts/${encodeURIComponent(script.id)}/download`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '下载脚本失败');
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const baseName = (script.name || 'script').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'script';
+  a.href = url;
+  a.download = baseName.toLowerCase().endsWith('.sh') ? baseName : `${baseName}.sh`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+};
+
+export const exportScriptsBundle = async (ids?: string[]): Promise<void> => {
+  const query = ids && ids.length > 0 ? `?ids=${encodeURIComponent(ids.join(','))}` : '';
+  const res = await apiFetch(`/api/v1/scripts/export${query}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '导出脚本库失败');
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `qy-scripts-bundle-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+};
+
+export const runScriptOnServer = (
+  scriptId: string,
+  serverId: string,
+  options?: { args?: string; timeout_sec?: number }
+): Promise<ScriptExecution> => {
+  return requestPostJson<ScriptExecution>(
+    `/api/v1/scripts/${encodeURIComponent(scriptId)}/run`,
+    {
+      server_id: serverId,
+      args: options?.args || '',
+      timeout_sec: options?.timeout_sec || 120,
+    },
+    '执行脚本失败'
+  );
+};
+
+export const listScriptExecutions = async (params?: {
+  server_id?: string;
+  script_id?: string;
+  limit?: number;
+}): Promise<ScriptExecution[]> => {
+  const search = new URLSearchParams();
+  if (params?.server_id) search.set('server_id', params.server_id);
+  if (params?.script_id) search.set('script_id', params.script_id);
+  if (params?.limit) search.set('limit', String(params.limit));
+  const qs = search.toString();
+  const res = await requestJson<ScriptExecution[]>(
+    `/api/v1/scripts/executions${qs ? `?${qs}` : ''}`,
+    undefined,
+    '获取执行记录失败'
+  );
+  return Array.isArray(res) ? res : [];
+};
+
+export const listScriptSubscriptions = async (): Promise<ScriptSubscription[]> => {
+  const res = await requestJson<ScriptSubscription[]>('/api/v1/scripts/subscriptions', undefined, '获取脚本订阅失败');
+  return Array.isArray(res) ? res : [];
+};
+
+export const createScriptSubscription = (data: {
+  name: string;
+  url: string;
+  enabled?: boolean;
+  auto_update?: boolean;
+  update_interval_min?: number;
+  sync_now?: boolean;
+}): Promise<{ subscription: ScriptSubscription; sync_error?: string }> => {
+  return requestPostJson('/api/v1/scripts/subscriptions', data, '添加脚本订阅失败');
+};
+
+export const updateScriptSubscription = (
+  id: string,
+  data: {
+    name?: string;
+    url?: string;
+    enabled?: boolean;
+    auto_update?: boolean;
+    update_interval_min?: number;
+  }
+): Promise<ScriptSubscription> => {
+  return requestPutJson<ScriptSubscription>(
+    `/api/v1/scripts/subscriptions/${encodeURIComponent(id)}`,
+    data,
+    '更新脚本订阅失败'
+  );
+};
+
+export const deleteScriptSubscription = (id: string, deleteScripts = false): Promise<void> => {
+  return requestDelete(
+    `/api/v1/scripts/subscriptions/${encodeURIComponent(id)}?delete_scripts=${deleteScripts ? 'true' : 'false'}`,
+    '删除脚本订阅失败'
+  );
+};
+
+export const syncScriptSubscription = (
+  id: string
+): Promise<{ subscription: ScriptSubscription; script_count: number }> => {
+  return requestPostJson(`/api/v1/scripts/subscriptions/${encodeURIComponent(id)}/sync`, {}, '同步脚本订阅失败');
+};
+
+export const syncAllScriptSubscriptions = (): Promise<{ synced: number; failed: number }> => {
+  return requestPostJson('/api/v1/scripts/subscriptions/sync-all', {}, '全部同步失败');
+};
+
 
 

@@ -19,6 +19,7 @@ import { AgentUpgradeModal } from './AgentUpgradeModal';
 import { PurgeReportModal } from './PurgeReportModal';
 import { PluginMarketModal } from './PluginMarketModal';
 import { TerminalShareModal } from './TerminalShareModal';
+import { RunScriptModal } from './RunScriptModal';
 
 const TerminalModal = React.lazy(() =>
   import('./TerminalModal').then((m) => ({ default: m.TerminalModal }))
@@ -38,6 +39,7 @@ interface DashboardModalsProps {
   onUpgradeAgent: (item: ServerWithStats) => void;
   onDeleteServer: (item: ServerWithStats) => void;
   purgingId: string | null;
+  privacyMode?: boolean;
 }
 
 export const DashboardModals: React.FC<DashboardModalsProps> = ({
@@ -54,6 +56,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
   onUpgradeAgent,
   onDeleteServer,
   purgingId,
+  privacyMode = false,
 }) => {
   // Find fresh server reference for modals that need live status
   const getFreshServer = (item: ServerWithStats | null) => {
@@ -203,9 +206,11 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         onUpgradeAgent={onUpgradeAgent}
         onOpenLogs={modals.openLogModal}
         onOpenTerminalShare={modals.openTerminalShareModal}
+        onOpenScriptRun={modals.openScriptRunModal}
         onEdit={modals.openServerModal}
         onDelete={onDeleteServer}
         isDeleting={purgingId === modals.drawerItem?.server.id}
+        privacyMode={privacyMode}
       />
 
       {/* Node Runtime Logs Modal */}
@@ -221,6 +226,14 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         isOpen={modals.pluginMarketModalOpen}
         onClose={modals.closePluginMarketModal}
         onPluginsChanged={fetchAllData}
+      />
+
+      {/* Run Script from Library on Server */}
+      <RunScriptModal
+        isOpen={modals.scriptRunModalOpen}
+        onClose={modals.closeScriptRunModal}
+        servers={servers}
+        initialServer={getFreshServer(modals.scriptRunItem)}
       />
     </>
   );

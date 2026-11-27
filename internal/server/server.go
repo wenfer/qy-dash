@@ -28,6 +28,7 @@ import (
 	"qy-dash/internal/plugin/installer"
 	"qy-dash/internal/plugin/market"
 	"qy-dash/internal/probe"
+	"qy-dash/internal/scripts"
 	"qy-dash/internal/singbox"
 	"qy-dash/internal/store"
 	"qy-dash/internal/subscriber"
@@ -146,6 +147,8 @@ type Server struct {
 	agentRepo          *store.AgentRepository
 	aiRegistry         *aiagent.SkillRegistry
 	mcpHandler         *aiagent.MCPHandler
+	scriptRepo         *store.ScriptRepository
+	scriptManager      *scripts.Manager
 }
 
 func NewServer(
@@ -241,6 +244,8 @@ func NewServer(
 	agentRepo := store.NewAgentRepository(db, settingsRepo)
 	aiRegistry := aiagent.NewSkillRegistry(subMgr, subSourceRepo, subRuleRepo, subProfileRepo, subOutputRepo, crypto)
 	mcpHandler := aiagent.NewMCPHandler(agentRepo, aiRegistry)
+	scriptRepo := store.NewScriptRepository(db, crypto)
+	scriptMgr := scripts.NewManager(scriptRepo)
 
 	srv := &Server{
 		cfg:             cfg,
@@ -263,6 +268,8 @@ func NewServer(
 		agentRepo:       agentRepo,
 		aiRegistry:      aiRegistry,
 		mcpHandler:      mcpHandler,
+		scriptRepo:      scriptRepo,
+		scriptManager:   scriptMgr,
 		subRateLimiter:  newSubLimiter(),
 		trustedProxies:  newProxyTrust(cfg.TrustedProxies),
 		loginGuard:      newLoginGuard(),
@@ -370,6 +377,9 @@ func (s *Server) StartBackgroundJobs(ctx context.Context) {
 	if s.notifyManager != nil {
 		s.notifyManager.Start(ctx)
 	}
+	if s.scriptManager != nil {
+		s.scriptManager.Start(ctx)
+	}
 	if s.pluginEngine != nil {
 		_ = s.pluginEngine.Start(ctx)
 	}
@@ -385,6 +395,9 @@ func (s *Server) Stop() {
 	}
 	if s.notifyManager != nil {
 		s.notifyManager.Stop()
+	}
+	if s.scriptManager != nil {
+		s.scriptManager.Stop()
 	}
 	if s.pluginEngine != nil {
 		_ = s.pluginEngine.Shutdown(context.Background())
@@ -450,6 +463,16 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/ai/mcp/tokens/", s.handleAIMCPTokenByID)
 	mux.HandleFunc("/api/v1/ai/mcp/confirmations", s.handleAIMCPConfirmations)
 	mux.HandleFunc("/api/v1/ai/mcp/confirmations/", s.handleAIMCPConfirmations)
+
+	// Script Library REST API Routes (Protected)
+	mux.HandleFunc("/api/v1/scripts", s.handleScripts)
+	mux.HandleFunc("/api/v1/scripts/import", s.handleScriptImport)
+	mux.HandleFunc("/api/v1/scripts/export", s.handleScriptExport)
+	mux.HandleFunc("/api/v1/scripts/executions", s.handleScriptExecutions)
+	mux.HandleFunc("/api/v1/scripts/subscriptions", s.handleScriptSubscriptions)
+	mux.HandleFunc("/api/v1/scripts/subscriptions/sync-all", s.handleScriptSubscriptionsSyncAll)
+	mux.HandleFunc("/api/v1/scripts/subscriptions/", s.handleScriptSubscriptionByID)
+	mux.HandleFunc("/api/v1/scripts/", s.handleScriptByID)
 
 	// Plugin System REST API Routes (Protected)
 	mux.HandleFunc("/api/v1/plugins", s.handlePlugins)

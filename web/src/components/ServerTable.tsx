@@ -1,4 +1,5 @@
 import { getProxyNodes, nodePortLabel } from '../utils/proxyNodes';
+import { maskIPv4, maskIPv6, maskDomain, maskNodePortLabel } from '../utils/privacy';
 import React, { useState } from 'react';
 import { ServerWithStats } from '../types';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
@@ -25,12 +26,14 @@ import {
   ExternalLink,
   Edit2,
   GripVertical,
+  FileCode2,
 } from 'lucide-react';
 import { formatPrice, getRenewalInfo } from '../utils/billing';
 
 interface ServerTableProps {
   items: ServerWithStats[];
   onOpenTTY: (item: ServerWithStats) => void;
+  onOpenScriptRun?: (item: ServerWithStats) => void;
   onOpenDrawer: (item: ServerWithStats) => void;
   onEdit?: (item: ServerWithStats) => void;
   onSelectCountry?: (countryCode: string) => void;
@@ -41,11 +44,13 @@ interface ServerTableProps {
   onDragLeave?: (id: string) => void;
   onDrop?: (id: string, e: React.DragEvent) => void;
   onDragEnd?: () => void;
+  privacyMode?: boolean;
 }
 
 export const ServerTable: React.FC<ServerTableProps> = ({
   items,
   onOpenTTY,
+  onOpenScriptRun,
   onOpenDrawer,
   onEdit,
   onSelectCountry,
@@ -56,6 +61,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   onDragLeave,
   onDrop,
   onDragEnd,
+  privacyMode = false,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [activeDraggableId, setActiveDraggableId] = useState<string | null>(null);
@@ -272,9 +278,9 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                             type="button"
                             onClick={() => handleCopy(`${s.id}-v4`, ips.ipv4)}
                             className="inline-flex items-center space-x-1 hover:text-accent transition cursor-pointer whitespace-nowrap"
-                            title="点击复制 IPv4"
+                            title={privacyMode ? '已隐藏 IPv4（点击仍可复制）' : '点击复制 IPv4'}
                           >
-                            <span>{ips.ipv4}</span>
+                            <span>{privacyMode ? maskIPv4(ips.ipv4) : ips.ipv4}</span>
                             {copiedId === `${s.id}-v4` ? (
                               <Check size={11} className="text-ok" />
                             ) : (
@@ -303,9 +309,9 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                             type="button"
                             onClick={() => handleCopy(`${s.id}-v6`, ips.ipv6)}
                             className="inline-flex items-center space-x-1 hover:text-accent transition cursor-pointer truncate max-w-[150px] 2xl:max-w-[240px] 4xl:max-w-[360px] 5xl:max-w-none whitespace-nowrap"
-                            title={`点击复制 IPv6: ${ips.ipv6}`}
+                            title={privacyMode ? '已隐藏 IPv6（点击仍可复制）' : `点击复制 IPv6: ${ips.ipv6}`}
                           >
-                            <span className="truncate">{ips.ipv6}</span>
+                            <span className="truncate">{privacyMode ? maskIPv6(ips.ipv6) : ips.ipv6}</span>
                             {copiedId === `${s.id}-v6` ? (
                               <Check size={11} className="text-ok shrink-0" />
                             ) : (
@@ -331,9 +337,9 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                             type="button"
                             onClick={() => handleCopy(`${s.id}-domain`, ips.domain)}
                             className="inline-flex items-center space-x-1 hover:text-accent transition cursor-pointer whitespace-nowrap"
-                            title="点击复制域名"
+                            title={privacyMode ? '已隐藏域名（点击仍可复制）' : '点击复制域名'}
                           >
-                            <span>{ips.domain}</span>
+                            <span>{privacyMode ? maskDomain(ips.domain) : ips.domain}</span>
                             {copiedId === `${s.id}-domain` ? (
                               <Check size={11} className="text-ok" />
                             ) : (
@@ -418,7 +424,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         <div className="space-y-0.5 text-2xs text-slate-500 dark:text-slate-400">
                           {proxyNodes.map((n) => (
                             <div key={n.id || nodePortLabel(n)} className="whitespace-nowrap">
-                              {nodePortLabel(n)}
+                              {privacyMode ? maskNodePortLabel(n) : nodePortLabel(n)}
                             </div>
                           ))}
                         </div>
@@ -440,6 +446,18 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                       >
                         <SquareTerminal size={14} className={isOnline ? "" : "text-slate-400 dark:text-slate-600"} />
                       </button>
+
+                      {/* 运行脚本 */}
+                      {onOpenScriptRun && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenScriptRun(item)}
+                          className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-accent rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                          title="从脚本库选择脚本并运行"
+                        >
+                          <FileCode2 size={14} />
+                        </button>
+                      )}
 
                       {/* 编辑主机 */}
                       {onEdit && (

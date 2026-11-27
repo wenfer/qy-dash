@@ -1,4 +1,5 @@
 import { getProxyNodes, nodeProtocolLabel, nodeTransport } from '../utils/proxyNodes';
+import { maskHost, maskDomain, MASKED_PORT } from '../utils/privacy';
 import React, { useEffect, useMemo } from 'react';
 import { ServerWithStats, AgentInstallInfo } from '../types';
 import {
@@ -56,6 +57,7 @@ interface ServerDrawerProps {
   onProbeXray?: (item: ServerWithStats) => void;
   onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'agent' | 'system') => void;
   onOpenTerminalShare?: (item: ServerWithStats) => void;
+  onOpenScriptRun?: (item: ServerWithStats) => void;
   onDeploy: (item: ServerWithStats) => void;
   onManageXrayConfig: (item: ServerWithStats) => void;
   onToggleXray: (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => void;
@@ -64,6 +66,7 @@ interface ServerDrawerProps {
   onEdit: (item: ServerWithStats) => void;
   onDelete: (item: ServerWithStats) => void;
   isDeleting?: boolean;
+  privacyMode?: boolean;
 }
 
 const PluginDrawerActionButton: React.FC<{
@@ -122,6 +125,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   onProbeXray,
   onOpenLogs,
   onOpenTerminalShare,
+  onOpenScriptRun,
   onDeploy,
   onManageXrayConfig,
   onToggleXray,
@@ -130,6 +134,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   onEdit,
   onDelete,
   isDeleting = false,
+  privacyMode = false,
 }) => {
   const drawerActions = usePluginDrawerActions();
 
@@ -451,7 +456,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono truncate flex items-center gap-1.5">
-                <span>{s.host || '待分配/未探测到公网 IP'}</span>
+                <span>{s.host ? (privacyMode ? maskHost(s.host) : s.host) : '待分配/未探测到公网 IP'}</span>
                 <span>&bull;</span>
                 <span title={stats?.os || 'Linux'}>{formatOS(stats?.os)}{stats?.arch ? ` (${formatArch(stats.arch)})` : ''}</span>
                 <span>&bull;</span>
@@ -915,6 +920,28 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </button>
                   </div>
                 </div>
+
+                {/* Script Library Execution on this Node */}
+                {onOpenScriptRun && (
+                  <div className="py-3 flex items-center justify-between">
+                    <div className="flex items-center space-x-2.5 min-w-0 pr-2">
+                      <Terminal size={16} className="text-accent shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-slate-800 dark:text-white">脚本库执行</div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          从脚本库选择 Shell 脚本并在当前节点运行
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onOpenScriptRun(item)}
+                      className="px-2.5 py-1.5 rounded-md bg-accent/10 hover:bg-accent/20 text-xs font-medium text-accent border border-accent/25 transition cursor-pointer shrink-0 shadow-xs"
+                    >
+                      选择脚本运行
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -948,7 +975,9 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       {proxyNodes.map((proxyNode) => (
                         <div key={proxyNode.id || `${proxyNode.protocol}-${proxyNode.listen_port}`} className="py-2 sm:px-3 first:pl-0 last:pr-0">
                           <div className="text-2xs text-slate-500 dark:text-slate-400">{nodeProtocolLabel(proxyNode)} · {nodeTransport(proxyNode).toUpperCase()}</div>
-                          <div className="font-mono text-slate-800 dark:text-slate-200 font-semibold mt-0.5">:{proxyNode.listen_port}</div>
+                          <div className="font-mono text-slate-800 dark:text-slate-200 font-semibold mt-0.5">
+                            :{privacyMode ? MASKED_PORT : proxyNode.listen_port}
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -959,7 +988,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <div className="text-xs">
                       <div className="text-2xs text-slate-500 dark:text-slate-400">伪装域名 (Reality SNI)</div>
                       <div className="font-mono text-accent truncate mt-0.5">
-                        {node.server_name}
+                        {privacyMode ? maskDomain(node.server_name) : node.server_name}
                       </div>
                     </div>
                   )}

@@ -229,6 +229,17 @@ export function useDashboardModals() {
   const openPluginMarketModal = useCallback(() => setPluginMarketModalOpen(true), []);
   const closePluginMarketModal = useCallback(() => setPluginMarketModalOpen(false), []);
 
+  // Run Script modal (from ServerDrawer)
+  const [scriptRunModalOpen, setScriptRunModalOpen] = useState(false);
+  const [scriptRunItem, setScriptRunItem] = useState<ServerWithStats | null>(null);
+  const openScriptRunModal = useCallback((item: ServerWithStats) => {
+    setScriptRunItem(item);
+    setScriptRunModalOpen(true);
+  }, []);
+  const closeScriptRunModal = useCallback(() => {
+    setScriptRunModalOpen(false);
+  }, []);
+
   return {
     // Server modal
     serverModalOpen,
@@ -331,6 +342,12 @@ export function useDashboardModals() {
     pluginMarketModalOpen,
     openPluginMarketModal,
     closePluginMarketModal,
+
+    // Run Script modal
+    scriptRunModalOpen,
+    scriptRunItem,
+    openScriptRunModal,
+    closeScriptRunModal,
   };
 }
 

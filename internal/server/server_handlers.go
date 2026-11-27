@@ -189,6 +189,12 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Route: POST /api/v1/servers/:id/scripts/run
+	if len(parts) >= 3 && parts[1] == "scripts" && parts[2] == "run" {
+		s.handleServerRunScript(w, r, serverID)
+		return
+	}
+
 	// Route: /api/v1/servers/:id/xray/*
 	if len(parts) >= 2 && parts[1] == "xray" {
 		if len(parts) >= 3 {

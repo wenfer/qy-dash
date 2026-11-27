@@ -828,4 +828,61 @@ export interface AgentConfirmation {
   created_at: string;
 }
 
+/* ============================================================
+ * 脚本库 (Shell Script Library & Subscriptions)
+ * ============================================================ */
+
+export type ScriptSourceType = 'manual' | 'import' | 'subscription';
+
+export interface ShellScript {
+  id: string;
+  name: string;
+  description: string;
+  content: string;
+  tags: string;
+  source_type: ScriptSourceType;
+  subscription_id?: string;
+  source_url?: string;
+  remote_key?: string;
+  content_hash: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ScriptSubStatus = 'never' | 'ok' | 'unchanged' | 'error';
+
+export interface ScriptSubscription {
+  id: string;
+  name: string;
+  url: string;
+  enabled: boolean;
+  auto_update: boolean;
+  update_interval_min: number;
+  last_sync_at?: string;
+  last_success_at?: string;
+  last_status: ScriptSubStatus;
+  last_error?: string;
+  last_etag?: string;
+  script_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ScriptExecution {
+  id: string;
+  script_id: string;
+  script_name: string;
+  server_id: string;
+  server_name: string;
+  channel: 'agent' | 'ssh' | string;
+  args?: string;
+  exit_code: number;
+  output: string;
+  status: 'success' | 'failed';
+  error?: string;
+  duration_ms: number;
+  created_at: string;
+}
+
+
 

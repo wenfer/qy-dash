@@ -1,11 +1,11 @@
 import React from 'react';
-import { Settings, Plus, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Sun, Moon, Server, Bell, Boxes } from 'lucide-react';
+import { Settings, Plus, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Sun, Moon, Server, Bell, Boxes, FileCode2, Eye, EyeOff } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { APP_VERSION } from '../utils/version';
 import { Theme } from '../utils/theme';
 import { usePluginTabs } from '../plugins/registry';
 
-export type NavPage = 'servers' | 'subscriptions' | string;
+export type NavPage = 'servers' | 'subscriptions' | 'scripts' | string;
 
 interface HeaderProps {
   currentPage: NavPage;
@@ -22,6 +22,8 @@ interface HeaderProps {
   onLogout: () => void;
   theme: Theme;
   onToggleTheme: () => void;
+  privacyMode?: boolean;
+  onTogglePrivacy?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -39,6 +41,8 @@ export const Header: React.FC<HeaderProps> = ({
   onLogout,
   theme,
   onToggleTheme,
+  privacyMode = false,
+  onTogglePrivacy,
 }) => {
   const pluginTabs = usePluginTabs();
 
@@ -105,6 +109,17 @@ export const Header: React.FC<HeaderProps> = ({
               <Share2 size={13} className={currentPage === 'subscriptions' ? 'text-accent' : ''} />
               <span>订阅转换</span>
             </button>
+            <button
+              onClick={() => onNavigatePage('scripts')}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer ${
+                currentPage === 'scripts'
+                  ? 'bg-white/80 dark:bg-white/15 text-slate-900 dark:text-white font-semibold'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
+            >
+              <FileCode2 size={13} className={currentPage === 'scripts' ? 'text-accent' : ''} />
+              <span>脚本库</span>
+            </button>
 
             {/* Dynamic Plugin Navigation Tabs */}
             {pluginTabs.map((tab) => {
@@ -132,6 +147,24 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Global Action Controls */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          {/* Privacy / Screenshot Masking Toggle */}
+          {onTogglePrivacy && (
+            <button
+              type="button"
+              onClick={onTogglePrivacy}
+              className={`p-1.5 rounded-md transition cursor-pointer border ${
+                privacyMode
+                  ? 'bg-accent/15 border-accent/35 text-accent hover:bg-accent/25'
+                  : 'glass-btn border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+              title={privacyMode ? '已隐藏 IP 等关键信息（截图脱敏中，点击恢复显示）' : '隐藏 IP 等关键信息（方便截图外发）'}
+              aria-label={privacyMode ? '恢复显示 IP 等关键信息' : '隐藏 IP 等关键信息'}
+              aria-pressed={privacyMode}
+            >
+              {privacyMode ? <EyeOff size={14} /> : <Eye size={14} />}
+            </button>
+          )}
+
           {/* Theme Switcher (Light / Dark) */}
           <button
             onClick={onToggleTheme}

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Server, ServerWithStats, GlobalOverview, CloudflareConfig, PurgeResult } from './types';
 import { Header, NavPage } from './components/Header';
 import { SubscriptionPage, SubTab } from './components/SubscriptionPage';
+import { ScriptLibraryPage } from './components/ScriptLibraryPage';
 import { OverviewStats } from './components/OverviewStats';
 import { ServerCard } from './components/ServerCard';
 import { ServerTable } from './components/ServerTable';
@@ -107,6 +108,7 @@ const DashboardMain: React.FC = () => {
     if (hashLower.startsWith('#/plugin/')) {
       return hash.slice(9);
     }
+    if (hashLower.startsWith('#/scripts')) return 'scripts';
     if (hashLower.includes('sub') || hashLower.includes('node') || hashLower.includes('agent') || hashLower.includes('ai')) return 'subscriptions';
     return 'servers';
   });
@@ -129,6 +131,8 @@ const DashboardMain: React.FC = () => {
       if (hashLower.startsWith('#/plugin/')) {
         const tabId = hash.slice(9);
         setCurrentPage(tabId);
+      } else if (hashLower.startsWith('#/scripts')) {
+        setCurrentPage('scripts');
       } else if (hashLower.includes('sub') || hashLower.includes('node') || hashLower.includes('agent') || hashLower.includes('ai')) {
         setCurrentPage('subscriptions');
         if (hashLower.includes('source')) setInitialSubTab('sources');
@@ -150,6 +154,8 @@ const DashboardMain: React.FC = () => {
     setCurrentPage(page);
     if (page === 'subscriptions') {
       window.location.hash = '#/subscriptions';
+    } else if (page === 'scripts') {
+      window.location.hash = '#/scripts';
     } else if (page === 'servers') {
       window.location.hash = '#/servers';
     } else {
@@ -159,7 +165,7 @@ const DashboardMain: React.FC = () => {
 
   // Automatic fallback: If active tab is an unmounted plugin tab, fallback to 'servers'
   useEffect(() => {
-    if (currentPage !== 'servers' && currentPage !== 'subscriptions') {
+    if (currentPage !== 'servers' && currentPage !== 'subscriptions' && currentPage !== 'scripts') {
       const exists = pluginTabs.some((t) => t.id === currentPage);
       if (!exists) {
         setCurrentPage('servers');
@@ -172,6 +178,23 @@ const DashboardMain: React.FC = () => {
   const [purgingId, setPurgingId] = useState<string | null>(null);
 
   const [theme, setTheme] = useState<Theme>(getStoredTheme);
+  const [privacyMode, setPrivacyMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('qy-dash:privacy-mode') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleTogglePrivacy = () => {
+    setPrivacyMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('qy-dash:privacy-mode', next ? '1' : '0');
+      } catch {}
+      return next;
+    });
+  };
 
   const handleToggleTheme = () => {
     const nextTheme: Theme = theme === 'light' ? 'dark' : 'light';
@@ -737,6 +760,8 @@ const DashboardMain: React.FC = () => {
         onLogout={handleLogout}
         theme={theme}
         onToggleTheme={handleToggleTheme}
+        privacyMode={privacyMode}
+        onTogglePrivacy={handleTogglePrivacy}
       />
 
       <main className="max-w-[1600px] 2xl:max-w-[1840px] 4xl:max-w-[2200px] 5xl:max-w-[2560px] 6xl:max-w-[2880px] mx-auto px-4 sm:px-6 lg:px-8 4xl:px-10 py-5 w-full flex-1">
@@ -770,6 +795,10 @@ const DashboardMain: React.FC = () => {
                 }}
               />
             );
+          }
+
+          if (currentPage === 'scripts') {
+            return <ScriptLibraryPage servers={servers} />;
           }
 
           return (
@@ -1024,9 +1053,11 @@ const DashboardMain: React.FC = () => {
                 onDrop={handleDrop}
                 onDragEnd={handleDragEnd}
                 onOpenTTY={modals.openTerminalModal}
+                onOpenScriptRun={modals.openScriptRunModal}
                 onOpenDrawer={modals.openDrawer}
                 onEdit={modals.openServerModal}
                 onSelectCountry={(cc) => setCountryFilter((prev) => (prev === cc ? 'all' : cc))}
+                privacyMode={privacyMode}
               />
             ))}
           </div>
@@ -1041,9 +1072,11 @@ const DashboardMain: React.FC = () => {
             onDrop={handleDrop}
             onDragEnd={handleDragEnd}
             onOpenTTY={modals.openTerminalModal}
+            onOpenScriptRun={modals.openScriptRunModal}
             onOpenDrawer={modals.openDrawer}
             onEdit={modals.openServerModal}
             onSelectCountry={(cc) => setCountryFilter((prev) => (prev === cc ? 'all' : cc))}
+            privacyMode={privacyMode}
           />
         )}
             </>
@@ -1069,6 +1102,7 @@ const DashboardMain: React.FC = () => {
         onUpgradeAgent={handleUpgradeAgent}
         onDeleteServer={handleDelete}
         purgingId={purgingId}
+        privacyMode={privacyMode}
       />
     </div>
   );

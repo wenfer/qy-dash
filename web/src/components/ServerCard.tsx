@@ -1,4 +1,5 @@
 import { getProxyNodes, nodePortLabel } from '../utils/proxyNodes';
+import { maskIPv4, maskIPv6, maskDomain, maskNodePortLabel } from '../utils/privacy';
 import React, { useState } from 'react';
 import { ServerWithStats } from '../types';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
@@ -30,12 +31,14 @@ import {
   ExternalLink,
   Edit2,
   GripVertical,
+  FileCode2,
 } from 'lucide-react';
 import { formatPrice, getRenewalInfo } from '../utils/billing';
 
 interface ServerCardProps {
   item: ServerWithStats;
   onOpenTTY: (item: ServerWithStats) => void;
+  onOpenScriptRun?: (item: ServerWithStats) => void;
   onOpenDrawer: (item: ServerWithStats) => void;
   onEdit?: (item: ServerWithStats) => void;
   onSelectCountry?: (countryCode: string) => void;
@@ -46,11 +49,13 @@ interface ServerCardProps {
   onDragLeave?: (id: string) => void;
   onDrop?: (id: string, e: React.DragEvent) => void;
   onDragEnd?: () => void;
+  privacyMode?: boolean;
 }
 
 export const ServerCard: React.FC<ServerCardProps> = ({
   item,
   onOpenTTY,
+  onOpenScriptRun,
   onOpenDrawer,
   onEdit,
   onSelectCountry,
@@ -61,6 +66,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   onDragLeave,
   onDrop,
   onDragEnd,
+  privacyMode = false,
 }) => {
   const { server: s, stats } = item;
   const proxyNodes = getProxyNodes(item);
@@ -279,8 +285,11 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 <span className="text-2xs px-1.5 py-0.5 rounded-sm font-medium bg-accent/10 text-accent border border-accent/25 shrink-0">
                   IPv4
                 </span>
-                <span className="font-mono text-slate-800 dark:text-slate-200 truncate select-all text-xs font-normal" title={ips.ipv4}>
-                  {ips.ipv4}
+                <span
+                  className="font-mono text-slate-800 dark:text-slate-200 truncate select-all text-xs font-normal"
+                  title={privacyMode ? '已隐藏 IP 地址' : ips.ipv4}
+                >
+                  {privacyMode ? maskIPv4(ips.ipv4) : ips.ipv4}
                 </span>
                 {s.gfw_status_v4 === 'blocked' && (
                   <span
@@ -321,8 +330,11 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 <span className="text-2xs px-1.5 py-0.5 rounded-sm font-medium bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
                   IPv6
                 </span>
-                <span className="font-mono text-slate-800 dark:text-slate-200 truncate select-all text-2xs font-normal" title={ips.ipv6}>
-                  {ips.ipv6}
+                <span
+                  className="font-mono text-slate-800 dark:text-slate-200 truncate select-all text-2xs font-normal"
+                  title={privacyMode ? '已隐藏 IPv6 地址' : ips.ipv6}
+                >
+                  {privacyMode ? maskIPv6(ips.ipv6) : ips.ipv6}
                 </span>
                 {s.gfw_status_v6 === 'blocked' && (
                   <span
@@ -363,8 +375,11 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 <span className="text-2xs px-1.5 py-0.5 rounded-sm font-medium bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/80 shrink-0">
                   域名
                 </span>
-                <span className="font-mono text-slate-800 dark:text-slate-200 truncate select-all text-xs font-normal" title={ips.domain}>
-                  {ips.domain}
+                <span
+                  className="font-mono text-slate-800 dark:text-slate-200 truncate select-all text-xs font-normal"
+                  title={privacyMode ? '已隐藏域名' : ips.domain}
+                >
+                  {privacyMode ? maskDomain(ips.domain) : ips.domain}
                 </span>
               </div>
               <button
@@ -526,20 +541,34 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           {proxyNodes.map((proxyNode) => (
             <li key={proxyNode.id || nodePortLabel(proxyNode)} className="flex items-start gap-1.5 min-w-0">
               <span aria-label={isOnline && proxyNode.is_running ? '运行中' : '已停止或离线'} className={`mt-1 w-1.5 h-1.5 rounded-full shrink-0 ${isOnline && proxyNode.is_running ? 'bg-ok' : 'bg-slate-300 dark:bg-slate-700'}`} />
-              <span className="min-w-0 break-words font-mono text-slate-700 dark:text-slate-300">{nodePortLabel(proxyNode)}</span>
+              <span className="min-w-0 break-words font-mono text-slate-700 dark:text-slate-300">
+                {privacyMode ? maskNodePortLabel(proxyNode) : nodePortLabel(proxyNode)}
+              </span>
             </li>
           ))}
         </ul>
       )}
       <div className="mt-2 pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
-        <button
-          type="button"
-          onClick={() => onOpenTTY(item)}
-          disabled={!isOnline}
-          className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-white/10 flex items-center gap-1 disabled:opacity-40 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition font-medium shadow-xs"
-        >
-          <SquareTerminal size={12} className="text-slate-400" /><span>终端</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onOpenTTY(item)}
+            disabled={!isOnline}
+            className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-white/10 flex items-center gap-1 disabled:opacity-40 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition font-medium shadow-xs"
+          >
+            <SquareTerminal size={12} className="text-slate-400" /><span>终端</span>
+          </button>
+          {onOpenScriptRun && (
+            <button
+              type="button"
+              onClick={() => onOpenScriptRun(item)}
+              className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-white/10 flex items-center gap-1 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-accent transition font-medium shadow-xs"
+              title="从脚本库选择脚本并在该节点运行"
+            >
+              <FileCode2 size={12} className="text-accent" /><span>脚本</span>
+            </button>
+          )}
+        </div>
         <div className="flex items-center gap-1.5">
           {onEdit && (
             <button

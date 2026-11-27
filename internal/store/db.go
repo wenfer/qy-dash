@@ -292,6 +292,9 @@ func migrateSchema(db *sql.DB) error {
 	if err := migrateAIAgentSchema(db); err != nil {
 		return err
 	}
+	if err := migrateScriptSchema(db); err != nil {
+		return err
+	}
 	return migrateNodeCountryPrefix(db)
 }
 
@@ -1207,6 +1210,65 @@ func migrateAIAgentSchema(db *sql.DB) error {
 	`
 	if _, err := db.Exec(schema); err != nil {
 		return fmt.Errorf("创建 AI Agent 相关表结构失败: %w", err)
+	}
+	return nil
+}
+
+func migrateScriptSchema(db *sql.DB) error {
+	schema := `
+	CREATE TABLE IF NOT EXISTS shell_scripts (
+		id              TEXT PRIMARY KEY,
+		name            TEXT NOT NULL,
+		description     TEXT NOT NULL DEFAULT '',
+		content         TEXT NOT NULL DEFAULT '',
+		tags            TEXT NOT NULL DEFAULT '',
+		source_type     TEXT NOT NULL DEFAULT 'manual',
+		subscription_id TEXT NOT NULL DEFAULT '',
+		source_url      TEXT NOT NULL DEFAULT '',
+		remote_key      TEXT NOT NULL DEFAULT '',
+		content_hash    TEXT NOT NULL DEFAULT '',
+		created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+	CREATE INDEX IF NOT EXISTS idx_shell_scripts_sub_id ON shell_scripts(subscription_id);
+
+	CREATE TABLE IF NOT EXISTS script_subscriptions (
+		id                  TEXT PRIMARY KEY,
+		name                TEXT NOT NULL,
+		url_encrypted       BLOB,
+		url_plain           TEXT NOT NULL DEFAULT '',
+		enabled             INTEGER NOT NULL DEFAULT 1,
+		auto_update         INTEGER NOT NULL DEFAULT 1,
+		update_interval_min INTEGER NOT NULL DEFAULT 360,
+		last_sync_at        DATETIME,
+		last_success_at     DATETIME,
+		last_status         TEXT NOT NULL DEFAULT 'never',
+		last_error          TEXT NOT NULL DEFAULT '',
+		last_etag           TEXT NOT NULL DEFAULT '',
+		script_count        INTEGER NOT NULL DEFAULT 0,
+		created_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE TABLE IF NOT EXISTS script_executions (
+		id          TEXT PRIMARY KEY,
+		script_id   TEXT NOT NULL,
+		script_name TEXT NOT NULL,
+		server_id   TEXT NOT NULL,
+		server_name TEXT NOT NULL,
+		channel     TEXT NOT NULL DEFAULT 'agent',
+		args        TEXT NOT NULL DEFAULT '',
+		exit_code   INTEGER NOT NULL DEFAULT 0,
+		output      TEXT NOT NULL DEFAULT '',
+		status      TEXT NOT NULL DEFAULT 'success',
+		error       TEXT NOT NULL DEFAULT '',
+		duration_ms INTEGER NOT NULL DEFAULT 0,
+		created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+	CREATE INDEX IF NOT EXISTS idx_script_executions_created ON script_executions(created_at DESC);
+	`
+	if _, err := db.Exec(schema); err != nil {
+		return fmt.Errorf("创建脚本库相关表结构失败: %w", err)
 	}
 	return nil
 }
