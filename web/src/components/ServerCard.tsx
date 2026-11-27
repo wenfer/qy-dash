@@ -32,6 +32,7 @@ import {
   Edit2,
   GripVertical,
   FileCode2,
+  Share2,
 } from 'lucide-react';
 import { formatPrice, getRenewalInfo } from '../utils/billing';
 
@@ -39,6 +40,7 @@ interface ServerCardProps {
   item: ServerWithStats;
   onOpenTTY: (item: ServerWithStats) => void;
   onOpenScriptRun?: (item: ServerWithStats) => void;
+  onOpenTerminalShare?: (item: ServerWithStats) => void;
   onOpenDrawer: (item: ServerWithStats) => void;
   onEdit?: (item: ServerWithStats) => void;
   onSelectCountry?: (countryCode: string) => void;
@@ -56,6 +58,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   item,
   onOpenTTY,
   onOpenScriptRun,
+  onOpenTerminalShare,
   onOpenDrawer,
   onEdit,
   onSelectCountry,
@@ -549,12 +552,13 @@ export const ServerCard: React.FC<ServerCardProps> = ({
         </ul>
       )}
       <div className="mt-2 pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 min-w-0">
           <button
             type="button"
             onClick={() => onOpenTTY(item)}
             disabled={!isOnline}
-            className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-white/10 flex items-center gap-1 disabled:opacity-40 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition font-medium shadow-xs"
+            className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-white/10 flex items-center gap-1 disabled:opacity-40 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition font-medium shadow-xs shrink-0"
+            title={isOnline ? '打开 Web 终端' : '主机已离线，无法建立终端连接'}
           >
             <SquareTerminal size={12} className="text-slate-400" /><span>终端</span>
           </button>
@@ -562,22 +566,35 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             <button
               type="button"
               onClick={() => onOpenScriptRun(item)}
-              className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-white/10 flex items-center gap-1 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-accent transition font-medium shadow-xs"
-              title="从脚本库选择脚本并在该节点运行"
+              className="p-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-white/10 flex items-center justify-center cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-accent transition shadow-xs shrink-0"
+              title="运行脚本（从脚本库选择）"
+              aria-label="运行脚本"
             >
-              <FileCode2 size={12} className="text-accent" /><span>脚本</span>
+              <FileCode2 size={13} className="text-accent" />
+            </button>
+          )}
+          {onOpenTerminalShare && (
+            <button
+              type="button"
+              onClick={() => onOpenTerminalShare(item)}
+              className="p-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-white/10 flex items-center justify-center cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-accent transition shadow-xs shrink-0"
+              title="生成临时终端分享链接 (可用于 AI 排查问题)"
+              aria-label="分享终端链接"
+            >
+              <Share2 size={13} className="text-accent" />
             </button>
           )}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           {onEdit && (
             <button
               type="button"
               onClick={() => onEdit(item)}
-              className="px-2.5 py-1 rounded-md bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 transition flex items-center gap-1 cursor-pointer font-medium shadow-xs"
+              className="p-1.5 rounded-md bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 transition flex items-center justify-center cursor-pointer shadow-xs"
               title="编辑主机信息"
+              aria-label="编辑主机信息"
             >
-              <Edit2 size={12} className="text-slate-400" /><span>编辑</span>
+              <Edit2 size={13} className="text-slate-400" />
             </button>
           )}
           <button

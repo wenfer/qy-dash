@@ -1054,6 +1054,7 @@ const DashboardMain: React.FC = () => {
                 onDragEnd={handleDragEnd}
                 onOpenTTY={modals.openTerminalModal}
                 onOpenScriptRun={modals.openScriptRunModal}
+                onOpenTerminalShare={modals.openTerminalShareModal}
                 onOpenDrawer={modals.openDrawer}
                 onEdit={modals.openServerModal}
                 onSelectCountry={(cc) => setCountryFilter((prev) => (prev === cc ? 'all' : cc))}
@@ -1073,6 +1074,7 @@ const DashboardMain: React.FC = () => {
             onDragEnd={handleDragEnd}
             onOpenTTY={modals.openTerminalModal}
             onOpenScriptRun={modals.openScriptRunModal}
+            onOpenTerminalShare={modals.openTerminalShareModal}
             onOpenDrawer={modals.openDrawer}
             onEdit={modals.openServerModal}
             onSelectCountry={(cc) => setCountryFilter((prev) => (prev === cc ? 'all' : cc))}

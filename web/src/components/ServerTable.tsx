@@ -27,6 +27,7 @@ import {
   Edit2,
   GripVertical,
   FileCode2,
+  Share2,
 } from 'lucide-react';
 import { formatPrice, getRenewalInfo } from '../utils/billing';
 
@@ -34,6 +35,7 @@ interface ServerTableProps {
   items: ServerWithStats[];
   onOpenTTY: (item: ServerWithStats) => void;
   onOpenScriptRun?: (item: ServerWithStats) => void;
+  onOpenTerminalShare?: (item: ServerWithStats) => void;
   onOpenDrawer: (item: ServerWithStats) => void;
   onEdit?: (item: ServerWithStats) => void;
   onSelectCountry?: (countryCode: string) => void;
@@ -51,6 +53,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   items,
   onOpenTTY,
   onOpenScriptRun,
+  onOpenTerminalShare,
   onOpenDrawer,
   onEdit,
   onSelectCountry,
@@ -456,6 +459,18 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                           title="从脚本库选择脚本并运行"
                         >
                           <FileCode2 size={14} />
+                        </button>
+                      )}
+
+                      {/* 分享终端链接 */}
+                      {onOpenTerminalShare && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenTerminalShare(item)}
+                          className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-accent rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                          title="生成临时终端分享链接 (可用于 AI 排查问题)"
+                        >
+                          <Share2 size={14} />
                         </button>
                       )}
 
