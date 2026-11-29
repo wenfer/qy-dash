@@ -169,7 +169,16 @@ func GenerateConfig(opts ConfigOptions) (string, error) {
 		return "", fmt.Errorf("至少需要启用一种入站协议")
 	}
 
-	rules := make([]any, 0, 2)
+	rules := make([]any, 0, 4)
+	rules = append(rules,
+		map[string]any{
+			"action": "sniff",
+		},
+		map[string]any{
+			"protocol": "bittorrent",
+			"outbound": "block",
+		},
+	)
 	ruleSets := make([]any, 0, 2)
 	blockCN := opts.BlockCN == nil || *opts.BlockCN
 	if blockCN {

@@ -172,6 +172,7 @@ func TestGenerateRealityConfig_BlockCN(t *testing.T) {
 
 	hasGeoIPBlock := false
 	hasGeoSiteBlock := false
+	hasBTBlock := false
 	for _, rule := range parsed.Routing.Rules {
 		if rule.OutboundTag == "block" {
 			for _, ip := range rule.IP {
@@ -184,6 +185,11 @@ func TestGenerateRealityConfig_BlockCN(t *testing.T) {
 					hasGeoSiteBlock = true
 				}
 			}
+			for _, proto := range rule.Protocol {
+				if proto == "bittorrent" {
+					hasBTBlock = true
+				}
+			}
 		}
 	}
 	if !hasGeoIPBlock {
@@ -191,6 +197,12 @@ func TestGenerateRealityConfig_BlockCN(t *testing.T) {
 	}
 	if !hasGeoSiteBlock {
 		t.Errorf("expected geosite:cn block rule in Xray config: %s", cfgJSON)
+	}
+	if !hasBTBlock {
+		t.Errorf("expected bittorrent block rule in Xray config: %s", cfgJSON)
+	}
+	if parsed.Policy == nil || parsed.Policy.Levels["0"].ConnIdle != 60 || parsed.Policy.Levels["0"].Handshake != 4 {
+		t.Errorf("expected tightened policy timeouts (handshake=4, connIdle=60), got: %+v", parsed.Policy)
 	}
 }
 

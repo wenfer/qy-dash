@@ -21,18 +21,33 @@ type SNICandidate struct {
 }
 
 var realitySNICatalog = []struct{ domain, name string }{
+	// 全球 CDN 与开发基础设施
 	{"cdn.jsdelivr.net", "jsDelivr 全球 CDN"},
+	{"www.fastly.com", "Fastly 全球边缘"},
+	{"pypi.org", "PyPI 官方源 (Fastly)"},
+	{"www.python.org", "Python 官方站"},
 	{"www.cloudflare.com", "Cloudflare 全球边缘"},
 	{"cp.cloudflare.com", "Cloudflare 连通性服务"},
-	{"www.fastly.com", "Fastly 全球边缘"},
+	// 常见云厂商官网（便于同机房网段命中）
 	{"www.digitalocean.com", "DigitalOcean"},
 	{"www.vultr.com", "Vultr"},
 	{"www.linode.com", "Akamai Connected Cloud"},
 	{"www.hetzner.com", "Hetzner"},
 	{"www.ovhcloud.com", "OVHcloud"},
+	{"aws.amazon.com", "AWS 官网"},
+	{"azure.microsoft.com", "Microsoft Azure"},
+	{"www.oracle.com", "Oracle Cloud"},
+	// 高信誉科技与硬件厂商官网（低特征）
 	{"www.nvidia.com", "NVIDIA"},
+	{"www.amd.com", "AMD"},
 	{"www.lenovo.com", "Lenovo"},
 	{"www.samsung.com", "Samsung"},
+	{"www.asus.com", "ASUS"},
+	{"www.sony.com", "Sony"},
+	{"www.cisco.com", "Cisco"},
+	{"www.redhat.com", "Red Hat"},
+	{"www.hashicorp.com", "HashiCorp"},
+	{"download.microsoft.com", "Microsoft 下载分发"},
 }
 
 // RecommendRealitySNI probes a conservative catalog from the VPS. curl is

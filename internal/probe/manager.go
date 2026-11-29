@@ -37,7 +37,11 @@ type serverMonthCache struct {
 // 设为 60 秒：Agent 心跳间隔默认 3 秒，单次 HTTP 上报超时上限 8 秒，TCP Ping 测速 2 秒。
 // 在多节点高并发、跨大洲公网弱网抖动场景下，60 秒允许容忍多达 15~20 次心跳周期的网络波动、重传与排队，
 // 既符合业界（如哪吒探针、Prometheus）通用的 1 分钟离线告警标准，又能彻底杜绝瞬时公网抖动导致的频繁假离线与闪烁。
-const agentHeartbeatTimeout = 60 * time.Second
+const (
+	agentHeartbeatTimeout = 60 * time.Second
+	// sshPollInterval 限制走 SSH 兜底轮询时的最小建连间隔，避免每 3 秒一次高频 SSH 短连接触发 VPS 供应商连接数或防爆破风控。
+	sshPollInterval = 30 * time.Second
+)
 
 // Manager periodically probes all servers and maintains in-memory real-time metrics
 type Manager struct {
@@ -49,6 +53,7 @@ type Manager struct {
 	interval        time.Duration
 	statsMap        map[string]*model.ProbeStats // serverID -> ProbeStats
 	lastReportedMap map[string]time.Time         // serverID -> LastReportedAt（纯内存维护，避免高频写入 SQLite）
+	lastSSHPollMap  map[string]time.Time         // serverID -> 上次 SSH 主动轮询时间
 	listeners       map[BroadcastListener]struct{}
 	listenerMu      sync.RWMutex
 	stopChan            chan struct{}
@@ -80,6 +85,7 @@ func NewManager(
 		interval:           interval,
 		statsMap:           make(map[string]*model.ProbeStats),
 		lastReportedMap:    make(map[string]time.Time),
+		lastSSHPollMap:     make(map[string]time.Time),
 		listeners:          make(map[BroadcastListener]struct{}),
 		stopChan:           make(chan struct{}),
 		lastRawStats:       make(map[string]rawNetStats),
@@ -217,10 +223,17 @@ func (m *Manager) pollServer(server *model.Server) {
 	m.mu.RLock()
 	cachedStats := m.statsMap[server.ID]
 	lastReport, hasReport := m.lastReportedMap[server.ID]
+	lastSSHPoll := m.lastSSHPollMap[server.ID]
 	m.mu.RUnlock()
 	if cachedStats != nil && hasReport && time.Since(lastReport) < agentHeartbeatTimeout {
 		return
 	}
+	if cachedStats != nil && !lastSSHPoll.IsZero() && time.Since(lastSSHPoll) < sshPollInterval {
+		return
+	}
+	m.mu.Lock()
+	m.lastSSHPollMap[server.ID] = time.Now()
+	m.mu.Unlock()
 
 	rawCred, err := m.crypto.DecryptString(server.SSHCredentialEncrypted)
 	if err != nil {

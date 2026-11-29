@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -624,8 +625,13 @@ func (c *Collector) collectProxyTraffic(stats *model.ProbeStats) {
 
 			client := &http.Client{Timeout: 500 * time.Millisecond}
 			resp, err := client.Get("http://127.0.0.1:9090/connections")
+			if err == nil {
+				defer func() {
+					_, _ = io.Copy(io.Discard, resp.Body)
+					_ = resp.Body.Close()
+				}()
+			}
 			if err == nil && resp.StatusCode == http.StatusOK {
-				defer resp.Body.Close()
 				var data struct {
 					DownloadTotal uint64 `json:"downloadTotal"`
 					UploadTotal   uint64 `json:"uploadTotal"`

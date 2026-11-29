@@ -236,4 +236,7 @@ func TestGenerateConfig_BlockCN(t *testing.T) {
 	if strings.Contains(cfgDisabled, `"geoip-cn"`) {
 		t.Errorf("禁用 BlockCN 时不应包含 geoip-cn 规则集: %s", cfgDisabled)
 	}
+	if !strings.Contains(cfgDisabled, `"action": "sniff"`) || !strings.Contains(cfgDisabled, `"protocol": "bittorrent"`) {
+		t.Errorf("无论是否启用 BlockCN 都应包含 sniff 与 bittorrent 阻断规则: %s", cfgDisabled)
+	}
 }

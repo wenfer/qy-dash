@@ -27,6 +27,10 @@ type PolicyConfig struct {
 }
 
 type PolicyLevel struct {
+	Handshake         int  `json:"handshake,omitempty"`
+	ConnIdle          int  `json:"connIdle,omitempty"`
+	UplinkOnly        int  `json:"uplinkOnly,omitempty"`
+	DownlinkOnly      int  `json:"downlinkOnly,omitempty"`
 	StatsUserUplink   bool `json:"statsUserUplink"`
 	StatsUserDownlink bool `json:"statsUserDownlink"`
 }
@@ -47,6 +51,7 @@ type RoutingRule struct {
 	OutboundTag string   `json:"outboundTag"`
 	IP          []string `json:"ip,omitempty"`
 	Domain      []string `json:"domain,omitempty"`
+	Protocol    []string `json:"protocol,omitempty"`
 }
 
 type LogConfig struct {
@@ -120,13 +125,27 @@ const DefaultDestSNI = "cdn.jsdelivr.net"
 // The list also avoids domains that are unreachable or DNS-polluted from
 // mainland China, so a node stays diagnosable even if a client resolves it.
 var RecommendedSNIList = []string{
-	// Non-Apple defaults.
+	// 2025-2026 优先推荐：高信誉科技/开发/CDN 站点（全边缘稳定支持 TLS 1.3 + h2，且低特征）
 	"cdn.jsdelivr.net",
+	"www.nvidia.com",
+	"www.amd.com",
+	"www.lenovo.com",
+	"www.samsung.com",
+	"www.asus.com",
+	"www.sony.com",
+	"www.python.org",
+	"pypi.org",
+	"aws.amazon.com",
+	"azure.microsoft.com",
+	"download.microsoft.com",
+	"www.oracle.com",
+	"www.cisco.com",
+	"www.redhat.com",
+	"www.hashicorp.com",
+	"www.fastly.com",
+	"www.gstatic.com",
 	"www.cloudflare.com",
 	"cp.cloudflare.com",
-	"www.gstatic.com",
-	"www.nvidia.com",
-	"www.lenovo.com",
 
 	// Legacy Apple fallbacks. They remain selectable but are no longer default
 	// or part of random selection in the web deployment flow.
@@ -184,6 +203,10 @@ func GenerateRealityConfigWithClients(port int, uuid string, destSNI string, pri
 		Policy: &PolicyConfig{
 			Levels: map[string]PolicyLevel{
 				"0": {
+					Handshake:         4,
+					ConnIdle:          60,
+					UplinkOnly:        2,
+					DownlinkOnly:      5,
 					StatsUserUplink:   true,
 					StatsUserDownlink: true,
 				},
@@ -246,6 +269,11 @@ func GenerateRealityConfigWithClients(port int, uuid string, destSNI string, pri
 					Type:        "field",
 					InboundTag:  []string{"api-in"},
 					OutboundTag: "api",
+				},
+				{
+					Type:        "field",
+					OutboundTag: "block",
+					Protocol:    []string{"bittorrent"},
 				},
 				{
 					Type:        "field",
