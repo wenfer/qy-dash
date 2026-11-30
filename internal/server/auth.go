@@ -220,6 +220,7 @@ func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
+		TOTPCode string `json:"totp_code"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		s.writeError(w, http.StatusBadRequest, "解析请求参数失败")
@@ -245,6 +246,27 @@ func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusUnauthorized, "用户名或密码错误")
 		return
 	}
+
+	// Check TOTP 2FA if enabled
+	if s.settingsRepo != nil && s.crypto != nil {
+		if totpCfg, err := s.settingsRepo.GetTOTPConfig(s.crypto); err == nil && totpCfg != nil && totpCfg.Enabled {
+			if strings.TrimSpace(req.TOTPCode) == "" {
+				s.loginGuard.recordSuccess(clientIP, req.Username)
+				s.writeJSON(w, http.StatusOK, map[string]any{
+					"requires_2fa": true,
+					"temp_token":   s.Generate2FATempToken(req.Username),
+					"username":     req.Username,
+				})
+				return
+			}
+			if !s.verifyTOTPOrRecovery(req.TOTPCode) {
+				s.loginGuard.recordFailure(clientIP, req.Username)
+				s.writeError(w, http.StatusUnauthorized, "两步验证码错误")
+				return
+			}
+		}
+	}
+
 	s.loginGuard.recordSuccess(clientIP, req.Username)
 
 	// 7 days token validity
@@ -308,13 +330,22 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			path == "/favicon.ico" ||
 			path == "/favicon.svg" ||
 			path == "/install.sh" ||
+			path == "/install.ps1" ||
 			path == "/api/v1/agent/install.sh" ||
+			path == "/api/v1/agent/install.ps1" ||
 			path == "/api/v1/agent/report" ||
 			path == "/api/v1/agent/check-id" ||
 			path == "/api/v1/agent/ws" ||
 			strings.HasPrefix(path, "/api/v1/agent/bin/") ||
 			path == "/api/v1/auth/login" ||
 			path == "/api/v1/auth/status" ||
+			path == "/api/v1/auth/providers" ||
+			path == "/api/v1/auth/2fa/verify" ||
+			path == "/api/v1/auth/oidc/login" ||
+			path == "/api/v1/auth/oidc/callback" ||
+			(path == "/api/v1/themes" && r.Method == http.MethodGet) ||
+			strings.HasPrefix(path, "/api/v1/public/") ||
+			strings.HasPrefix(path, "/ws/public/") ||
 			strings.HasPrefix(path, "/sub/") ||
 			strings.HasPrefix(path, "/mcp/") ||
 			strings.HasPrefix(path, "/terminal/share/") ||

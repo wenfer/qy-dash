@@ -50,6 +50,11 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   const [billingCurrency, setBillingCurrency] = useState('USD');
   const [billingCycle, setBillingCycle] = useState('annually');
   const [expiresAt, setExpiresAt] = useState('');
+  const [trafficLimitGB, setTrafficLimitGB] = useState('');
+  const [trafficResetDay, setTrafficResetDay] = useState('0');
+  const [trafficCalcMode, setTrafficCalcMode] = useState<'both' | 'out' | 'in' | 'max'>('both');
+  const [publicVisible, setPublicVisible] = useState(true);
+  const [installPlatform, setInstallPlatform] = useState<'unix' | 'windows'>('unix');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -88,6 +93,14 @@ export const ServerModal: React.FC<ServerModalProps> = ({
       setBillingCurrency(initialServer.billing_currency || 'USD');
       setBillingCycle(initialServer.billing_cycle || 'annually');
       setExpiresAt(initialServer.expires_at ? initialServer.expires_at.slice(0, 10) : '');
+      setTrafficLimitGB(
+        initialServer.traffic_limit_bytes && initialServer.traffic_limit_bytes > 0
+          ? String(Math.round((initialServer.traffic_limit_bytes / (1024 * 1024 * 1024)) * 100) / 100)
+          : ''
+      );
+      setTrafficResetDay(String(initialServer.traffic_reset_day ?? 0));
+      setTrafficCalcMode((initialServer.traffic_calc_mode as 'both' | 'out' | 'in' | 'max') || 'both');
+      setPublicVisible(initialServer.public_visible !== false);
       setCustomServerUrl(defaultOrigin);
       setShowEditInstallCmd(false);
       setUseSudo(false);
@@ -172,6 +185,9 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   });
 
   const activeShellCommand = shTool === 'curl' ? commands.curlCommand : commands.wgetCommand;
+  const windowsCommand =
+    installInfo?.windows_cmd ||
+    `$s="$env:TEMP\\qy-install.ps1"; irm ${serverUrl.replace(/\/+$/, '')}/install.ps1 -OutFile $s; & $s -Server '${serverUrl.replace(/\/+$/, '')}' -Secret '${secret}' -Id '${activeNodeId}'`;
   const dockerCommand = commands.dockerCommand;
   const editReinstallCommand =
     reinstallTool === 'curl'
@@ -232,6 +248,12 @@ export const ServerModal: React.FC<ServerModalProps> = ({
 
     setLoading(true);
     try {
+      const limitGBNum = parseFloat(trafficLimitGB);
+      const trafficLimitBytes = !Number.isNaN(limitGBNum) && limitGBNum > 0
+        ? Math.round(limitGBNum * 1024 * 1024 * 1024)
+        : 0;
+      const resetDayNum = Math.max(0, Math.min(31, parseInt(trafficResetDay, 10) || 0));
+
       const payload = {
         name: name.trim(),
         ipv4: trimmedIPv4,
@@ -244,6 +266,10 @@ export const ServerModal: React.FC<ServerModalProps> = ({
         billing_currency: billingCurrency.trim().toUpperCase(),
         billing_cycle: billingCycle,
         expires_at: expiresAt ? `${expiresAt}T00:00:00Z` : null,
+        traffic_limit_bytes: trafficLimitBytes,
+        traffic_reset_day: resetDayNum,
+        traffic_calc_mode: trafficCalcMode,
+        public_visible: publicVisible,
       };
 
       const res = await apiFetch(`/api/v1/servers/${initialServer.id}`, {
@@ -367,42 +393,53 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               </div>
             </div>
 
-            {/* Shell Command */}
+            {/* Shell / Windows Command */}
             <div className="space-y-1.5">
               <div className="flex justify-between items-center text-slate-700 dark:text-slate-300">
                 <div className="flex items-center space-x-2">
                   <span className="font-medium flex items-center space-x-1.5 text-xs">
                     <Terminal size={13} className="text-accent" />
-                    <span>Linux 一键安装</span>
+                    <span>一键安装</span>
                   </span>
                   <div className="flex items-center bg-white/55 dark:bg-white/[0.06] border border-slate-200 dark:border-slate-800 rounded-sm p-0.5 text-2xs">
                     <button
                       type="button"
-                      onClick={() => setShTool('curl')}
+                      onClick={() => { setInstallPlatform('unix'); setShTool('curl'); }}
                       className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer ${
-                        shTool === 'curl'
+                        installPlatform === 'unix' && shTool === 'curl'
                           ? 'bg-white/70 dark:bg-white/10 text-accent font-semibold shadow-xs'
                           : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                       }`}
                     >
-                      curl (通用)
+                      Linux / macOS (curl)
                     </button>
                     <button
                       type="button"
-                      onClick={() => setShTool('wget')}
+                      onClick={() => { setInstallPlatform('unix'); setShTool('wget'); }}
                       className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer ${
-                        shTool === 'wget'
+                        installPlatform === 'unix' && shTool === 'wget'
                           ? 'bg-white/70 dark:bg-white/10 text-accent font-semibold shadow-xs'
                           : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                       }`}
                     >
-                      wget (Alpine / 精简版)
+                      wget (Alpine)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInstallPlatform('windows')}
+                      className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer ${
+                        installPlatform === 'windows'
+                          ? 'bg-white/70 dark:bg-white/10 text-accent font-semibold shadow-xs'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      Windows (PowerShell)
                     </button>
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => copyToClipboard(activeShellCommand, 'sh')}
+                  onClick={() => copyToClipboard(installPlatform === 'windows' ? windowsCommand : activeShellCommand, 'sh')}
                   className="text-accent hover:text-accent flex items-center space-x-1 text-xs cursor-pointer"
                 >
                   {copiedType === 'sh' ? (
@@ -419,7 +456,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 </button>
               </div>
               <div className="glass-section rounded-md p-2.5 font-mono text-xs text-slate-800 dark:text-slate-300 break-all select-all leading-relaxed">
-                {activeShellCommand}
+                {installPlatform === 'windows' ? windowsCommand : activeShellCommand}
               </div>
             </div>
 
@@ -795,6 +832,66 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   )}
                 </div>
               )}
+            </div>
+
+            {/* 月度流量配额与公开状态页可见性 */}
+            <div className="glass-section rounded-lg p-3.5 space-y-3">
+              <div className="font-semibold text-slate-800 dark:text-slate-200 pb-1 border-b border-slate-200/70 dark:border-white/10">
+                月度流量配额与访客可见性
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                    月流量上限 (GB, 0=不限)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    placeholder="如: 1000"
+                    value={trafficLimitGB}
+                    onChange={(e) => setTrafficLimitGB(e.target.value)}
+                    className="w-full glass-input rounded-lg px-2.5 py-1.5 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                    账单重置日 (0=自然月)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="31"
+                    value={trafficResetDay}
+                    onChange={(e) => setTrafficResetDay(e.target.value)}
+                    className="w-full glass-input rounded-lg px-2.5 py-1.5 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                    流量计费口径
+                  </label>
+                  <select
+                    value={trafficCalcMode}
+                    onChange={(e) => setTrafficCalcMode(e.target.value as any)}
+                    className="w-full glass-input rounded-lg px-2.5 py-1.5 cursor-pointer"
+                  >
+                    <option value="both">双向合计 (上行+下行)</option>
+                    <option value="out">仅出站 (上行)</option>
+                    <option value="in">仅入站 (下行)</option>
+                    <option value="max">取大值 (Max)</option>
+                  </select>
+                </div>
+              </div>
+              <label className="flex items-center justify-between pt-1 cursor-pointer">
+                <span className="text-slate-700 dark:text-slate-300">在公开只读状态页对访客展示此节点</span>
+                <input
+                  type="checkbox"
+                  checked={publicVisible}
+                  onChange={(e) => setPublicVisible(e.target.checked)}
+                  className="h-4 w-4 cursor-pointer"
+                />
+              </label>
             </div>
 
             <div className="flex justify-end space-x-2.5 pt-3 border-t border-slate-200/70 dark:border-white/10">

@@ -124,6 +124,7 @@ func migrateSchema(db *sql.DB) error {
 		domain TEXT,
 		cf_record_id_v4 TEXT,
 		cf_record_id_v6 TEXT,
+		ddns_enabled INTEGER NOT NULL DEFAULT 0,
 		share_link TEXT,
 		is_running INTEGER DEFAULT 0,
 		installed_version TEXT,
@@ -293,6 +294,15 @@ func migrateSchema(db *sql.DB) error {
 		return err
 	}
 	if err := migrateScriptSchema(db); err != nil {
+		return err
+	}
+	if err := migrateServerQuotaAndPublicSchema(db); err != nil {
+		return err
+	}
+	if err := migrateMetricsHistorySchema(db); err != nil {
+		return err
+	}
+	if err := migratePingTasksSchema(db); err != nil {
 		return err
 	}
 	return migrateNodeCountryPrefix(db)
@@ -806,6 +816,13 @@ func migrateSubSchemaTx(q querier) error {
 		}
 	}
 
+	// 6.5 节点表补充单节点 DDNS 开关
+	if hasTable(q, "xray_nodes") && !hasColumn(q, "xray_nodes", "ddns_enabled") {
+		if _, err := q.Exec(`ALTER TABLE xray_nodes ADD COLUMN ddns_enabled INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return fmt.Errorf("迁移 xray_nodes.ddns_enabled 失败: %w", err)
+		}
+	}
+
 	// 7. 改动过数据才清渲染缓存。
 	//
 	//    为什么必须清：步骤 2/3/4 会改 rule_ids 与 embed_local_nodes，它们直接
@@ -1269,6 +1286,88 @@ func migrateScriptSchema(db *sql.DB) error {
 	`
 	if _, err := db.Exec(schema); err != nil {
 		return fmt.Errorf("创建脚本库相关表结构失败: %w", err)
+	}
+	return nil
+}
+
+var serverQuotaAndPublicColumns = []struct{ name, ddl string }{
+	{"traffic_limit_bytes", "ALTER TABLE servers ADD COLUMN traffic_limit_bytes INTEGER NOT NULL DEFAULT 0"},
+	{"traffic_reset_day", "ALTER TABLE servers ADD COLUMN traffic_reset_day INTEGER NOT NULL DEFAULT 0"},
+	{"traffic_calc_mode", "ALTER TABLE servers ADD COLUMN traffic_calc_mode TEXT NOT NULL DEFAULT 'both'"},
+	{"public_visible", "ALTER TABLE servers ADD COLUMN public_visible INTEGER NOT NULL DEFAULT 1"},
+}
+
+func migrateServerQuotaAndPublicSchema(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("开启服务器配额与公开状态迁移事务失败: %w", err)
+	}
+	defer tx.Rollback()
+	for _, col := range serverQuotaAndPublicColumns {
+		if hasColumn(tx, "servers", col.name) {
+			continue
+		}
+		if _, err := tx.Exec(col.ddl); err != nil {
+			return fmt.Errorf("迁移 servers.%s 失败: %w", col.name, err)
+		}
+	}
+	return tx.Commit()
+}
+
+func migrateMetricsHistorySchema(db *sql.DB) error {
+	schema := `
+	CREATE TABLE IF NOT EXISTS server_metrics_history (
+		server_id       TEXT NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+		ts              INTEGER NOT NULL,
+		cpu_percent     REAL NOT NULL DEFAULT 0,
+		mem_percent     REAL NOT NULL DEFAULT 0,
+		disk_percent    REAL NOT NULL DEFAULT 0,
+		load_1          REAL NOT NULL DEFAULT 0,
+		net_up_speed    INTEGER NOT NULL DEFAULT 0,
+		net_down_speed  INTEGER NOT NULL DEFAULT 0,
+		tcp_conn_count  INTEGER NOT NULL DEFAULT 0,
+		ping_latency_ms INTEGER NOT NULL DEFAULT -1,
+		gpu_usage       REAL NOT NULL DEFAULT 0,
+		gpu_mem_percent REAL NOT NULL DEFAULT 0,
+		cpu_temp        REAL NOT NULL DEFAULT 0,
+		PRIMARY KEY (server_id, ts)
+	);
+	CREATE INDEX IF NOT EXISTS idx_metrics_history_ts ON server_metrics_history(ts);
+	`
+	if _, err := db.Exec(schema); err != nil {
+		return fmt.Errorf("创建历史时序指标表失败: %w", err)
+	}
+	return nil
+}
+
+func migratePingTasksSchema(db *sql.DB) error {
+	schema := `
+	CREATE TABLE IF NOT EXISTS ping_tasks (
+		id           TEXT PRIMARY KEY,
+		name         TEXT NOT NULL,
+		type         TEXT NOT NULL DEFAULT 'tcp',
+		target       TEXT NOT NULL,
+		interval_sec INTEGER NOT NULL DEFAULT 60,
+		timeout_ms   INTEGER NOT NULL DEFAULT 3000,
+		server_ids   TEXT NOT NULL DEFAULT '[]',
+		enabled      INTEGER NOT NULL DEFAULT 1,
+		created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE TABLE IF NOT EXISTS ping_records (
+		task_id    TEXT NOT NULL REFERENCES ping_tasks(id) ON DELETE CASCADE,
+		server_id  TEXT NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+		ts         INTEGER NOT NULL,
+		latency_ms REAL NOT NULL DEFAULT -1,
+		success    INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY (task_id, server_id, ts)
+	);
+	CREATE INDEX IF NOT EXISTS idx_ping_records_task_ts ON ping_records(task_id, ts);
+	CREATE INDEX IF NOT EXISTS idx_ping_records_server_ts ON ping_records(server_id, ts);
+	`
+	if _, err := db.Exec(schema); err != nil {
+		return fmt.Errorf("创建定时 Ping 拨测表结构失败: %w", err)
 	}
 	return nil
 }

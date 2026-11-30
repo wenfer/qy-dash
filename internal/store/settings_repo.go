@@ -184,3 +184,98 @@ func (r *SettingsRepository) GetNotificationConfig(crypto *config.CryptoService)
 	}
 	return &cfg, nil
 }
+
+func (r *SettingsRepository) SavePublicStatusConfig(cfg *model.PublicStatusConfig, crypto *config.CryptoService) error {
+	data, err := json.Marshal(cfg)
+	if err != nil {
+		return err
+	}
+	return r.SetString(crypto, model.SettingKeyPublicStatusConfig, string(data))
+}
+
+func (r *SettingsRepository) GetPublicStatusConfig(crypto *config.CryptoService) (*model.PublicStatusConfig, error) {
+	raw, err := r.GetString(crypto, model.SettingKeyPublicStatusConfig)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(raw) == "" {
+		return model.DefaultPublicStatusConfig(), nil
+	}
+	var cfg model.PublicStatusConfig
+	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
+		return model.DefaultPublicStatusConfig(), nil
+	}
+	return &cfg, nil
+}
+
+func (r *SettingsRepository) SaveTOTPConfig(cfg *model.TOTPConfig, crypto *config.CryptoService) error {
+	data, err := json.Marshal(cfg)
+	if err != nil {
+		return err
+	}
+	return r.SetString(crypto, model.SettingKeyTOTPConfig, string(data))
+}
+
+func (r *SettingsRepository) GetTOTPConfig(crypto *config.CryptoService) (*model.TOTPConfig, error) {
+	raw, err := r.GetString(crypto, model.SettingKeyTOTPConfig)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(raw) == "" {
+		return &model.TOTPConfig{}, nil
+	}
+	var cfg model.TOTPConfig
+	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
+		return &model.TOTPConfig{}, nil
+	}
+	return &cfg, nil
+}
+
+func (r *SettingsRepository) SaveOIDCConfig(cfg *model.OIDCConfig, crypto *config.CryptoService) error {
+	data, err := json.Marshal(cfg)
+	if err != nil {
+		return err
+	}
+	return r.SetString(crypto, model.SettingKeyOIDCConfig, string(data))
+}
+
+func (r *SettingsRepository) GetOIDCConfig(crypto *config.CryptoService) (*model.OIDCConfig, error) {
+	raw, err := r.GetString(crypto, model.SettingKeyOIDCConfig)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(raw) == "" {
+		return &model.OIDCConfig{}, nil
+	}
+	var cfg model.OIDCConfig
+	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
+		return &model.OIDCConfig{}, nil
+	}
+	return &cfg, nil
+}
+
+func (r *SettingsRepository) SaveThemeConfig(cfg *model.ThemeConfig, crypto *config.CryptoService) error {
+	data, err := json.Marshal(cfg)
+	if err != nil {
+		return err
+	}
+	return r.SetString(crypto, model.SettingKeyThemeConfig, string(data))
+}
+
+func (r *SettingsRepository) GetThemeConfig(crypto *config.CryptoService) (*model.ThemeConfig, error) {
+	raw, err := r.GetString(crypto, model.SettingKeyThemeConfig)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(raw) == "" {
+		return &model.ThemeConfig{ActiveThemeID: "apple-glass", DefaultMode: "light"}, nil
+	}
+	var cfg model.ThemeConfig
+	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
+		return &model.ThemeConfig{ActiveThemeID: "apple-glass", DefaultMode: "light"}, nil
+	}
+	if cfg.ActiveThemeID == "" {
+		cfg.ActiveThemeID = "apple-glass"
+	}
+	return &cfg, nil
+}

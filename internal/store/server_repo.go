@@ -30,6 +30,7 @@ const serverSelectColumns = `id, name, host, ssh_port, auth_type, ssh_user,
 	country_code, country_name, geo_resolved_at, geo_resolved_ip,
 	provider, provider_url, billing_price, billing_currency, billing_cycle, billing_start_at, expires_at,
 	gfw_status_v4, gfw_status_v6, gfw_checked_at,
+	traffic_limit_bytes, traffic_reset_day, traffic_calc_mode, public_visible,
 	status, ping_latency_ms, sort_order, created_at, updated_at`
 
 // scanServer 扫描一行服务器记录。
@@ -45,6 +46,8 @@ func scanServer(rows interface{ Scan(...any) error }) (*model.Server, error) {
 	var billingStartAt, expiresAt sql.NullTime
 	var gfwStatusV4, gfwStatusV6 sql.NullString
 	var gfwCheckedAt sql.NullTime
+	var trafficLimitBytes, trafficResetDay, publicVisibleInt sql.NullInt64
+	var trafficCalcMode sql.NullString
 
 	if err := rows.Scan(&s.ID, &s.Name, &s.Host, &s.SSHPort, &authType, &s.SSHUser,
 		&s.SSHCredentialEncrypted, &netType, &natPortRange,
@@ -52,6 +55,7 @@ func scanServer(rows interface{ Scan(...any) error }) (*model.Server, error) {
 		&countryCode, &countryName, &geoResolvedAt, &geoResolvedIP,
 		&provider, &providerURL, &billingPrice, &billingCurrency, &billingCycle, &billingStartAt, &expiresAt,
 		&gfwStatusV4, &gfwStatusV6, &gfwCheckedAt,
+		&trafficLimitBytes, &trafficResetDay, &trafficCalcMode, &publicVisibleInt,
 		&status, &s.PingLatencyMs, &s.SortOrder, &s.CreatedAt, &s.UpdatedAt,
 	); err != nil {
 		return nil, err
@@ -117,6 +121,14 @@ func scanServer(rows interface{ Scan(...any) error }) (*model.Server, error) {
 		t := gfwCheckedAt.Time
 		s.GFWCheckedAt = &t
 	}
+	if trafficLimitBytes.Valid {
+		s.TrafficLimitBytes = trafficLimitBytes.Int64
+	}
+	if trafficResetDay.Valid {
+		s.TrafficResetDay = int(trafficResetDay.Int64)
+	}
+	s.TrafficCalcMode = model.NormalizeTrafficCalcMode(trafficCalcMode.String)
+	s.PublicVisible = !publicVisibleInt.Valid || publicVisibleInt.Int64 != 0
 	s.HasCredential = len(s.SSHCredentialEncrypted) > 0
 	return &s, nil
 }
@@ -156,6 +168,12 @@ func (r *ServerRepository) Create(s *model.Server) error {
 		}
 	}
 
+	s.TrafficCalcMode = model.NormalizeTrafficCalcMode(s.TrafficCalcMode)
+	publicInt := 0
+	if s.PublicVisible {
+		publicInt = 1
+	}
+
 	query := `
 	INSERT INTO servers (
 		id, name, host, ssh_port, auth_type, ssh_user,
@@ -164,8 +182,9 @@ func (r *ServerRepository) Create(s *model.Server) error {
 		country_code, country_name, geo_resolved_at, geo_resolved_ip,
 		provider, provider_url, billing_price, billing_currency, billing_cycle, billing_start_at, expires_at,
 		gfw_status_v4, gfw_status_v6, gfw_checked_at,
+		traffic_limit_bytes, traffic_reset_day, traffic_calc_mode, public_visible,
 		status, ping_latency_ms, sort_order, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err := r.db.Exec(query,
 		s.ID, s.Name, s.Host, s.SSHPort, string(s.AuthType), s.SSHUser,
@@ -174,6 +193,7 @@ func (r *ServerRepository) Create(s *model.Server) error {
 		nullStr(s.CountryCode), nullStr(s.CountryName), nullTime(s.GeoResolvedAt), nullStr(s.GeoResolvedIP),
 		s.Provider, s.ProviderURL, s.BillingPrice, s.BillingCurrency, s.BillingCycle, nullTime(s.BillingStartAt), nullTime(s.ExpiresAt),
 		string(s.GFWStatusV4), string(s.GFWStatusV6), nullTime(s.GFWCheckedAt),
+		s.TrafficLimitBytes, s.TrafficResetDay, s.TrafficCalcMode, publicInt,
 		string(s.Status), s.PingLatencyMs, s.SortOrder, s.CreatedAt, s.UpdatedAt,
 	)
 	if err != nil {
@@ -224,6 +244,11 @@ func (r *ServerRepository) Update(s *model.Server) error {
 	if s.BillingCurrency == "" {
 		s.BillingCurrency = "USD"
 	}
+	s.TrafficCalcMode = model.NormalizeTrafficCalcMode(s.TrafficCalcMode)
+	publicInt := 0
+	if s.PublicVisible {
+		publicInt = 1
+	}
 	query := `
 	UPDATE servers SET
 		name = ?, host = ?, ssh_port = ?, auth_type = ?, ssh_user = ?,
@@ -231,6 +256,7 @@ func (r *ServerRepository) Update(s *model.Server) error {
 		detected_ipv4 = ?, detected_ipv6 = ?,
 		provider = ?, provider_url = ?, billing_price = ?, billing_currency = ?, billing_cycle = ?,
 		billing_start_at = ?, expires_at = ?,
+		traffic_limit_bytes = ?, traffic_reset_day = ?, traffic_calc_mode = ?, public_visible = ?,
 		status = ?, ping_latency_ms = ?, sort_order = ?, updated_at = ?
 	WHERE id = ?
 	`
@@ -240,6 +266,7 @@ func (r *ServerRepository) Update(s *model.Server) error {
 		s.DetectedIPv4, s.DetectedIPv6,
 		s.Provider, s.ProviderURL, s.BillingPrice, s.BillingCurrency, s.BillingCycle,
 		nullTime(s.BillingStartAt), nullTime(s.ExpiresAt),
+		s.TrafficLimitBytes, s.TrafficResetDay, s.TrafficCalcMode, publicInt,
 		string(s.Status), s.PingLatencyMs, s.SortOrder, s.UpdatedAt,
 		s.ID,
 	)

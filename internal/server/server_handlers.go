@@ -195,6 +195,18 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Route: GET /api/v1/servers/:id/metrics
+	if len(parts) >= 2 && parts[1] == "metrics" {
+		s.handleServerMetricsHistory(w, r, serverID)
+		return
+	}
+
+	// Route: GET /api/v1/servers/:id/ping-records
+	if len(parts) >= 2 && parts[1] == "ping-records" {
+		s.handleServerPingRecords(w, r, serverID)
+		return
+	}
+
 	// Route: /api/v1/servers/:id/xray/*
 	if len(parts) >= 2 && parts[1] == "xray" {
 		if len(parts) >= 3 {
@@ -261,10 +273,14 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 			ProviderURL     string            `json:"provider_url"`
 			BillingPrice    float64           `json:"billing_price"`
 			BillingCurrency string            `json:"billing_currency"`
-			BillingCycle    string            `json:"billing_cycle"`
-			BillingStartAt  *time.Time        `json:"billing_start_at"`
-			ExpiresAt       *time.Time        `json:"expires_at"`
-			AutoCalcExpires bool              `json:"auto_calc_expires"`
+			BillingCycle      string            `json:"billing_cycle"`
+			BillingStartAt    *time.Time        `json:"billing_start_at"`
+			ExpiresAt         *time.Time        `json:"expires_at"`
+			AutoCalcExpires   bool              `json:"auto_calc_expires"`
+			TrafficLimitBytes *int64            `json:"traffic_limit_bytes"`
+			TrafficResetDay   *int              `json:"traffic_reset_day"`
+			TrafficCalcMode   *string           `json:"traffic_calc_mode"`
+			PublicVisible     *bool             `json:"public_visible"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			s.writeError(w, http.StatusBadRequest, "解析请求参数失败: "+err.Error())
@@ -393,6 +409,29 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 			srv.ExpiresAt = req.ExpiresAt
 		}
 
+		if req.TrafficLimitBytes != nil {
+			if *req.TrafficLimitBytes < 0 {
+				srv.TrafficLimitBytes = 0
+			} else {
+				srv.TrafficLimitBytes = *req.TrafficLimitBytes
+			}
+		}
+		if req.TrafficResetDay != nil {
+			day := *req.TrafficResetDay
+			if day < 0 {
+				day = 0
+			} else if day > 31 {
+				day = 31
+			}
+			srv.TrafficResetDay = day
+		}
+		if req.TrafficCalcMode != nil {
+			srv.TrafficCalcMode = model.NormalizeTrafficCalcMode(*req.TrafficCalcMode)
+		}
+		if req.PublicVisible != nil {
+			srv.PublicVisible = *req.PublicVisible
+		}
+
 		if err := s.serverRepo.Update(srv); err != nil {
 			s.writeError(w, http.StatusInternalServerError, "更新服务器记录失败: "+err.Error())
 			return
@@ -400,6 +439,7 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 
 		// 及时向所有 WebSocket 监控监听端广播已更新的主机对象，保证各端界面同步
 		if s.probeManager != nil {
+			s.probeManager.InvalidateTrafficCache(srv.ID)
 			s.probeManager.BroadcastServer(srv)
 		}
 
@@ -734,6 +774,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		DestSNI         string          `json:"dest_sni"`
 		Subdomain       *string         `json:"subdomain"`
 		AutoBindCF      bool            `json:"auto_bind_cf"`
+		EnableDDNS      bool            `json:"enable_ddns"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		s.writeError(w, http.StatusBadRequest, "Invalid body: "+err.Error())
@@ -782,6 +823,9 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	if req.EnableDDNS {
+		req.AutoBindCF = true
 	}
 	if req.AutoBindCF {
 		if domain == "" {
@@ -937,6 +981,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 			// an existing Cloudflare-managed node is being reinstalled.
 			for _, node := range nodes {
 				node.CFRecordIDV4, node.CFRecordIDV6 = "", ""
+				node.DDNSEnabled = false
 			}
 		}
 		// DNS belongs to the primary node only; this prevents duplicate DDNS jobs.
@@ -944,6 +989,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 			// DNS belongs to the host, even when the former primary protocol is removed.
 			for _, node := range nodes {
 				node.CFRecordIDV4, node.CFRecordIDV6 = "", ""
+				node.DDNSEnabled = false
 			}
 			for _, old := range existingNodes {
 				if strings.EqualFold(old.Domain, domain) && old.IsCloudflareManaged() {
@@ -953,6 +999,10 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 			}
 			if cfV4 != "" || cfV6 != "" {
 				nodes[0].CFRecordIDV4, nodes[0].CFRecordIDV6 = cfV4, cfV6
+			}
+			nodes[0].DDNSEnabled = req.EnableDDNS
+			if req.EnableDDNS {
+				logFunc("[DDNS] ✔ 已开启节点 DDNS：公网 IP 变化时将自动更新 Cloudflare 解析")
 			}
 		}
 		if err := s.nodeRepo.ReplaceServerNodes(serverID, nodes); err != nil {

@@ -14,8 +14,11 @@ const (
 	FrameUpgrade    byte = 0x20 // Server -> Agent: Request remote upgrade (payload is binary download URL)
 	FrameExecCmd    byte = 0x30 // Server -> Agent: Request command/script execution
 	FrameExecResp   byte = 0x31 // Agent -> Server: Command execution result (exit code + output)
+	FrameExecOutput byte = 0x32 // Agent -> Server: Streaming stdout/stderr chunk during command execution
 	FrameFetchReq   byte = 0x40 // Server -> Agent: Request remote HTTP fetch
 	FrameFetchResp  byte = 0x41 // Agent -> Server: Remote HTTP fetch response
+	FramePingTask   byte = 0x50 // Server -> Agent: Dispatch scheduled ping probe tasks
+	FramePingResult byte = 0x51 // Agent -> Server: Report ping probe task results
 )
 
 // RemoteFetchReq represents a remote HTTP fetch request executed by an agent.

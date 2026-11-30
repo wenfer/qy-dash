@@ -149,6 +149,9 @@ type Server struct {
 	mcpHandler         *aiagent.MCPHandler
 	scriptRepo         *store.ScriptRepository
 	scriptManager      *scripts.Manager
+	metricsRepo        *store.MetricsRepository
+	pingRepo           *store.PingRepository
+	pingScheduler      *PingScheduler
 }
 
 func NewServer(
@@ -287,13 +290,22 @@ func NewServer(
 	var trafficRepo *store.TrafficRepository
 	if db != nil {
 		trafficRepo = store.NewTrafficRepository(db)
+		metricsRepo := store.NewMetricsRepository(db)
+		pingRepo := store.NewPingRepository(db)
+		srv.metricsRepo = metricsRepo
+		srv.pingRepo = pingRepo
+		srv.pingScheduler = NewPingScheduler(pingRepo, serverRepo, srv.agentHub)
 		if probeManager != nil {
 			probeManager.SetTrafficRepo(trafficRepo)
+			probeManager.SetMetricsRepo(metricsRepo)
 		}
 	}
 	if probeManager != nil {
 		probeManager.SetStatusChangeHook(func(server *model.Server, oldStatus, newStatus model.ServerStatus) {
 			notifyMgr.OnServerStatusChange(server, oldStatus, newStatus)
+		})
+		probeManager.SetStatsEvaluateHook(func(server *model.Server, stats *model.ProbeStats) {
+			notifyMgr.EvaluateServerStats(server, stats)
 		})
 		probeManager.SetProxyTrafficHook(func(serverID string, deltaBytes uint64) {
 			srv.handleProxyTrafficDelta(serverID, deltaBytes)
@@ -380,6 +392,9 @@ func (s *Server) StartBackgroundJobs(ctx context.Context) {
 	if s.scriptManager != nil {
 		s.scriptManager.Start(ctx)
 	}
+	if s.pingScheduler != nil {
+		s.pingScheduler.Start(ctx)
+	}
 	if s.pluginEngine != nil {
 		_ = s.pluginEngine.Start(ctx)
 	}
@@ -399,6 +414,9 @@ func (s *Server) Stop() {
 	if s.scriptManager != nil {
 		s.scriptManager.Stop()
 	}
+	if s.pingScheduler != nil {
+		s.pingScheduler.Stop()
+	}
 	if s.pluginEngine != nil {
 		_ = s.pluginEngine.Shutdown(context.Background())
 	}
@@ -408,14 +426,30 @@ func (s *Server) Stop() {
 func (s *Server) Router() http.Handler {
 	mux := http.NewServeMux()
 
-	// Auth Public Routes
+	// Auth Public & Protected Routes
 	mux.HandleFunc("/api/v1/auth/login", s.handleAuthLogin)
 	mux.HandleFunc("/api/v1/auth/status", s.handleAuthStatus)
 	mux.HandleFunc("/api/v1/auth/logout", s.handleAuthLogout)
+	mux.HandleFunc("/api/v1/auth/providers", s.handleAuthProviders)
+	mux.HandleFunc("/api/v1/auth/2fa/verify", s.handleAuth2FAVerify)
+	mux.HandleFunc("/api/v1/auth/2fa/status", s.handle2FAStatus)
+	mux.HandleFunc("/api/v1/auth/2fa/setup", s.handle2FASetup)
+	mux.HandleFunc("/api/v1/auth/2fa/enable", s.handle2FAEnable)
+	mux.HandleFunc("/api/v1/auth/2fa/disable", s.handle2FADisable)
+	mux.HandleFunc("/api/v1/auth/oidc/login", s.handleOIDCLogin)
+	mux.HandleFunc("/api/v1/auth/oidc/callback", s.handleOIDCCallback)
+
+	// Public Read-Only Status & Themes Routes
+	mux.HandleFunc("/api/v1/public/status", s.handlePublicStatus)
+	mux.HandleFunc("/api/v1/public/servers/", s.handlePublicServerData)
+	mux.HandleFunc("/ws/public/metrics", s.handleWSPublicMetrics)
+	mux.HandleFunc("/api/v1/themes", s.handleThemeSettings)
 
 	// Agent C/S Routes
 	mux.HandleFunc("/install.sh", s.handleAgentInstallScript)
+	mux.HandleFunc("/install.ps1", s.handleAgentInstallPS1)
 	mux.HandleFunc("/api/v1/agent/install.sh", s.handleAgentInstallScript)
+	mux.HandleFunc("/api/v1/agent/install.ps1", s.handleAgentInstallPS1)
 	mux.HandleFunc("/api/v1/agent/bin/", s.handleAgentBinaryDownload)
 	mux.HandleFunc("/api/v1/agent/report", s.handleAgentReport)
 	mux.HandleFunc("/api/v1/agent/check-id", s.handleAgentCheckID)
@@ -427,6 +461,11 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/servers", s.handleServers)
 	mux.HandleFunc("/api/v1/servers/reorder", s.handleServersReorder)
 	mux.HandleFunc("/api/v1/servers/", s.handleServerByID)
+	mux.HandleFunc("/api/v1/ping-tasks", s.handlePingTasks)
+	mux.HandleFunc("/api/v1/ping-tasks/", s.handlePingTaskByID)
+	mux.HandleFunc("/api/v1/settings/public-status", s.handlePublicStatusSettings)
+	mux.HandleFunc("/api/v1/settings/oidc", s.handleOIDCSettings)
+	mux.HandleFunc("/api/v1/settings/themes", s.handleThemeSettings)
 	mux.HandleFunc("/api/v1/settings/cloudflare", s.handleCloudflareSettings)
 	mux.HandleFunc("/api/v1/settings/cloudflare/verify", s.handleVerifyCloudflareToken)
 	mux.HandleFunc("/api/v1/notifications", s.handleNotifications)
@@ -523,8 +562,8 @@ func (w *gzipResponseWriter) WriteHeader(code int) {
 	}
 	w.wroteHeader = true
 
-	// If Content-Encoding is already set (e.g. static assets pre-gzipped) or status is No Content/Not Modified, skip gzip
-	if w.Header().Get("Content-Encoding") != "" || code == http.StatusNoContent || code == http.StatusNotModified {
+	// If Content-Encoding is already set (e.g. static assets pre-gzipped), SSE stream, or status is No Content/Not Modified, skip gzip
+	if w.Header().Get("Content-Encoding") != "" || strings.HasPrefix(w.Header().Get("Content-Type"), "text/event-stream") || code == http.StatusNoContent || code == http.StatusNotModified {
 		w.shouldGzip = false
 		w.ResponseWriter.WriteHeader(code)
 		return

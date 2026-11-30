@@ -34,6 +34,13 @@ import {
   ShellScript,
   ScriptSubscription,
   ScriptExecution,
+  MetricSample,
+  PingTask,
+  PingTaskSummary,
+  PublicStatusConfig,
+  OIDCConfig,
+  ThemeConfig,
+  GlobalOverview,
 } from '../types';
 
 const TOKEN_KEY = 'qy_token';
@@ -185,11 +192,18 @@ export const checkAuth = async (): Promise<{ authenticated: boolean; username?: 
   }
 };
 
-export const login = async (username: string, password: string): Promise<{ token: string; username: string }> => {
+export interface LoginResponse {
+  token?: string;
+  username?: string;
+  requires_2fa?: boolean;
+  temp_token?: string;
+}
+
+export const login = async (username: string, password: string, totpCode?: string): Promise<LoginResponse> => {
   const res = await fetch('/api/v1/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ username, password, totp_code: totpCode }),
   });
 
   const data = await res.json();
@@ -197,8 +211,36 @@ export const login = async (username: string, password: string): Promise<{ token
     throw new Error(data.error || '登录失败');
   }
 
+  if (data.token) {
+    setAuthToken(data.token);
+  }
+  return data;
+};
+
+export const verify2FALogin = async (tempToken: string, code: string): Promise<{ token: string; username: string }> => {
+  const res = await fetch('/api/v1/auth/2fa/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ temp_token: tempToken, code }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || '两步验证失败');
+  }
   setAuthToken(data.token);
   return data;
+};
+
+export const getAuthProviders = async (): Promise<{
+  password_enabled: boolean;
+  oidc_enabled: boolean;
+  oidc_provider_name: string;
+}> => {
+  const res = await fetch('/api/v1/auth/providers');
+  if (!res.ok) {
+    return { password_enabled: true, oidc_enabled: false, oidc_provider_name: 'SSO' };
+  }
+  return res.json();
 };
 
 export const logout = async (): Promise<void> => {
@@ -1442,6 +1484,104 @@ export const runScriptOnServer = (
   );
 };
 
+export interface ScriptStreamCallbacks {
+  onLog?: (message: string) => void;
+  onOutput?: (chunk: string) => void;
+  onDone?: (exec: ScriptExecution) => void;
+}
+
+export const runScriptOnServerStream = async (
+  scriptId: string,
+  serverId: string,
+  options?: { args?: string; timeout_sec?: number; signal?: AbortSignal },
+  callbacks?: ScriptStreamCallbacks
+): Promise<ScriptExecution> => {
+  const res = await apiFetch(`/api/v1/scripts/${encodeURIComponent(scriptId)}/run?stream=1`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+    },
+    body: JSON.stringify({
+      server_id: serverId,
+      args: options?.args || '',
+      timeout_sec: options?.timeout_sec || 120,
+    }),
+    signal: options?.signal,
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '执行脚本失败');
+  }
+
+  const contentType = res.headers.get('Content-Type') || '';
+  if (contentType.includes('application/json') || !res.body) {
+    const exec: ScriptExecution = await res.json();
+    if (exec.output) callbacks?.onOutput?.(exec.output);
+    callbacks?.onDone?.(exec);
+    return exec;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let finalExec: ScriptExecution | null = null;
+
+  const processBlock = (block: string) => {
+    const lines = block.split(/\r?\n/);
+    let eventName = 'message';
+    const dataLines: string[] = [];
+    for (const line of lines) {
+      if (line.startsWith('event:')) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith('data:')) {
+        dataLines.push(line.slice(5).trimStart());
+      }
+    }
+    if (dataLines.length === 0) return;
+    const rawData = dataLines.join('\n');
+    let parsed: any = null;
+    try {
+      parsed = JSON.parse(rawData);
+    } catch {
+      parsed = rawData;
+    }
+
+    if (eventName === 'log') {
+      if (parsed?.message) callbacks?.onLog?.(String(parsed.message));
+    } else if (eventName === 'output') {
+      if (parsed?.chunk) callbacks?.onOutput?.(String(parsed.chunk));
+    } else if (eventName === 'error') {
+      throw new Error(parsed?.error || '执行脚本失败');
+    } else if (eventName === 'done') {
+      finalExec = parsed as ScriptExecution;
+      callbacks?.onDone?.(finalExec);
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split(/\r?\n\r?\n/);
+    buffer = parts.pop() || '';
+    for (const part of parts) {
+      if (part.trim()) processBlock(part);
+    }
+  }
+
+  buffer += decoder.decode();
+  if (buffer.trim()) {
+    processBlock(buffer);
+  }
+
+  if (!finalExec) {
+    throw new Error('脚本输出流意外中断，未收到执行结果');
+  }
+  return finalExec;
+};
+
 export const listScriptExecutions = async (params?: {
   server_id?: string;
   script_id?: string;
@@ -1509,6 +1649,101 @@ export const syncScriptSubscription = (
 export const syncAllScriptSubscriptions = (): Promise<{ synced: number; failed: number }> => {
   return requestPostJson('/api/v1/scripts/subscriptions/sync-all', {}, '全部同步失败');
 };
+
+/* ============================================================
+ * 历史时序指标、定时 Ping 拨测、公开状态页、2FA / OIDC 与主题配置 API
+ * ============================================================ */
+
+export type HistoryRange = '1h' | '24h' | '7d' | '30d';
+
+export const getServerMetricsHistory = (
+  serverId: string,
+  range: HistoryRange = '1h',
+  isPublic = false
+): Promise<{ server_id: string; range: string; samples: MetricSample[] }> => {
+  const base = isPublic ? '/api/v1/public/servers' : '/api/v1/servers';
+  return requestJson(`${base}/${encodeURIComponent(serverId)}/metrics?range=${range}`, undefined, '获取历史监控指标失败');
+};
+
+export const getServerPingRecords = (
+  serverId: string,
+  range: HistoryRange = '1h',
+  isPublic = false
+): Promise<{ server_id: string; range: string; summaries: PingTaskSummary[] }> => {
+  const base = isPublic ? '/api/v1/public/servers' : '/api/v1/servers';
+  return requestJson(`${base}/${encodeURIComponent(serverId)}/ping-records?range=${range}`, undefined, '获取 Ping 拨测记录失败');
+};
+
+export const listPingTasks = (): Promise<PingTask[]> =>
+  requestJson('/api/v1/ping-tasks', undefined, '获取 Ping 任务列表失败');
+
+export const createPingTask = (task: Partial<PingTask>): Promise<PingTask> =>
+  requestPostJson('/api/v1/ping-tasks', task, '创建 Ping 任务失败');
+
+export const updatePingTask = (id: string, task: Partial<PingTask>): Promise<PingTask> =>
+  requestPutJson(`/api/v1/ping-tasks/${encodeURIComponent(id)}`, task, '更新 Ping 任务失败');
+
+export const deletePingTask = (id: string): Promise<void> =>
+  requestDelete(`/api/v1/ping-tasks/${encodeURIComponent(id)}`, '删除 Ping 任务失败');
+
+export const runPingTaskNow = (id: string): Promise<{ status: string }> =>
+  requestPostJson(`/api/v1/ping-tasks/${encodeURIComponent(id)}/run`, {}, '触发 Ping 任务失败');
+
+export const getPingTaskRecords = (id: string, range: HistoryRange = '1h', serverId = ''): Promise<PingTaskSummary> => {
+  const q = new URLSearchParams({ range });
+  if (serverId) q.set('server_id', serverId);
+  return requestJson(`/api/v1/ping-tasks/${encodeURIComponent(id)}/records?${q.toString()}`, undefined, '获取 Ping 记录失败');
+};
+
+export interface PublicStatusResponse {
+  enabled: boolean;
+  site_title?: string;
+  site_subtitle?: string;
+  show_ping_charts?: boolean;
+  overview?: GlobalOverview;
+  servers?: ServerWithStats[];
+  theme?: ThemeConfig;
+}
+
+export const getPublicStatus = async (): Promise<PublicStatusResponse> => {
+  const res = await fetch('/api/v1/public/status');
+  if (!res.ok) return { enabled: false };
+  return res.json();
+};
+
+export const getPublicStatusSettings = (): Promise<PublicStatusConfig> =>
+  requestJson('/api/v1/settings/public-status', undefined, '获取公开状态页配置失败');
+
+export const savePublicStatusSettings = (cfg: PublicStatusConfig): Promise<PublicStatusConfig> =>
+  requestPostJson('/api/v1/settings/public-status', cfg, '保存公开状态页配置失败');
+
+export const get2FAStatus = (): Promise<{ enabled: boolean; recovery_codes_count: number }> =>
+  requestJson('/api/v1/auth/2fa/status', undefined, '获取 2FA 状态失败');
+
+export const setup2FA = (): Promise<{ secret: string; otpauth_url: string }> =>
+  requestPostJson('/api/v1/auth/2fa/setup', {}, '生成 2FA 密钥失败');
+
+export const enable2FA = (code: string): Promise<{ enabled: boolean; recovery_codes: string[] }> =>
+  requestPostJson('/api/v1/auth/2fa/enable', { code }, '启用 2FA 失败');
+
+export const disable2FA = (password: string, code: string): Promise<{ enabled: boolean }> =>
+  requestPostJson('/api/v1/auth/2fa/disable', { password, code }, '关闭 2FA 失败');
+
+export const getOIDCSettings = (): Promise<OIDCConfig> =>
+  requestJson('/api/v1/settings/oidc', undefined, '获取 OIDC 配置失败');
+
+export const saveOIDCSettings = (cfg: OIDCConfig): Promise<{ message: string }> =>
+  requestPostJson('/api/v1/settings/oidc', cfg, '保存 OIDC 配置失败');
+
+export const getThemes = async (): Promise<ThemeConfig> => {
+  const res = await fetch('/api/v1/themes');
+  if (!res.ok) return { active_theme_id: 'apple-glass', default_mode: 'light', custom_packs: [] };
+  return res.json();
+};
+
+export const saveThemeSettings = (cfg: ThemeConfig): Promise<ThemeConfig> =>
+  requestPostJson('/api/v1/settings/themes', cfg, '保存主题配置失败');
+
 
 
 

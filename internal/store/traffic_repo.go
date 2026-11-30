@@ -114,3 +114,17 @@ func (r *TrafficRepository) GetDayTraffic(date string) (sent, recv uint64, err e
 	}
 	return sent, recv, nil
 }
+
+// GetServerTrafficBetween 汇总指定服务器在 [startDate, endDate]（含边界，YYYY-MM-DD）区间内的出站与入站流量
+func (r *TrafficRepository) GetServerTrafficBetween(serverID, startDate, endDate string) (sent, recv uint64, err error) {
+	query := `
+	SELECT COALESCE(SUM(bytes_sent), 0), COALESCE(SUM(bytes_recv), 0)
+	FROM server_traffic_daily
+	WHERE server_id = ? AND date >= ? AND date <= ?
+	`
+	row := r.db.QueryRow(query, serverID, startDate, endDate)
+	if err := row.Scan(&sent, &recv); err != nil {
+		return 0, 0, fmt.Errorf("查询周期流量统计失败: %w", err)
+	}
+	return sent, recv, nil
+}

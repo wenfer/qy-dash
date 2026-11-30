@@ -472,11 +472,26 @@ func (c *Client) reportOnce(ctx context.Context) {
 }
 
 func defaultClientIDPaths() []string {
-	return []string{
-		"/etc/qy-agent/client.id",
-		filepath.Join(os.Getenv("HOME"), ".qy-agent", "client.id"),
-		"client.id",
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		home = os.Getenv("HOME")
 	}
+	if runtime.GOOS == "windows" {
+		progData := os.Getenv("ProgramData")
+		paths := []string{}
+		if progData != "" {
+			paths = append(paths, filepath.Join(progData, "qy-agent", "client.id"))
+		}
+		if home != "" {
+			paths = append(paths, filepath.Join(home, ".qy-agent", "client.id"))
+		}
+		return append(paths, "client.id")
+	}
+	paths := []string{"/etc/qy-agent/client.id"}
+	if home != "" {
+		paths = append(paths, filepath.Join(home, ".qy-agent", "client.id"))
+	}
+	return append(paths, "client.id")
 }
 
 func resolveClientID(explicitID string) string {
@@ -719,6 +734,9 @@ func (c *Client) handleTunnelFrames(ctx context.Context, conn *websocket.Conn) e
 
 		case model.FrameFetchReq:
 			go c.handleRemoteFetch(sessionID, payload)
+
+		case model.FramePingTask:
+			go c.handlePingTasks(ctx, sessionID, payload)
 		}
 	}
 }
@@ -806,8 +824,7 @@ func (c *Client) closeAllSessions() {
 func (c *Client) performSelfUpgrade(downloadURL string) {
 	fmt.Printf("[%s] 🚀 收到服务端升级指令，开始自动更新 Agent...\n", time.Now().Format("15:04:05"))
 	if downloadURL == "" {
-		arch := runtime.GOARCH
-		downloadURL = fmt.Sprintf("%s/api/v1/agent/bin/%s", c.cfg.ServerURL, arch)
+		downloadURL = fmt.Sprintf("%s/api/v1/agent/bin/%s-%s", c.cfg.ServerURL, runtime.GOOS, runtime.GOARCH)
 	}
 
 	execPath, err := os.Executable()
@@ -904,22 +921,63 @@ func (c *Client) handleExecCommand(sessionID uint32, script string) {
 	}
 	cmd.Env = env
 
-	out, err := cmd.CombinedOutput()
-
-	var exitCode byte = 0
-	if err != nil {
-		if exitErr, ok := err.(*exec.ExitError); ok {
-			exitCode = byte(exitErr.ExitCode())
-		} else {
-			exitCode = 1
-		}
+	pr, pw, pipeErr := os.Pipe()
+	if pipeErr != nil {
+		out, err := cmd.CombinedOutput()
+		exitCode := execExitCode(err)
+		respPayload := make([]byte, 1+len(out))
+		respPayload[0] = exitCode
+		copy(respPayload[1:], out)
+		_ = c.sendTunnelFrame(model.FrameExecResp, sessionID, respPayload)
+		return
 	}
+	cmd.Stdout = pw
+	cmd.Stderr = pw
 
-	respPayload := make([]byte, 1+len(out))
-	respPayload[0] = exitCode
-	copy(respPayload[1:], out)
+	if err := cmd.Start(); err != nil {
+		_ = pw.Close()
+		_ = pr.Close()
+		errMsg := err.Error()
+		respPayload := make([]byte, 1+len(errMsg))
+		respPayload[0] = 1
+		copy(respPayload[1:], errMsg)
+		_ = c.sendTunnelFrame(model.FrameExecResp, sessionID, respPayload)
+		return
+	}
+	// 父进程关闭写端，确保子进程退出后 Read 能收到 EOF
+	_ = pw.Close()
 
-	_ = c.sendTunnelFrame(model.FrameExecResp, sessionID, respPayload)
+	streamDone := make(chan struct{})
+	go func() {
+		defer close(streamDone)
+		buf := make([]byte, 4096)
+		for {
+			n, readErr := pr.Read(buf)
+			if n > 0 {
+				_ = c.sendTunnelFrame(model.FrameExecOutput, sessionID, buf[:n])
+			}
+			if readErr != nil {
+				break
+			}
+		}
+		_ = pr.Close()
+	}()
+
+	err := cmd.Wait()
+	<-streamDone
+
+	exitCode := execExitCode(err)
+	_ = c.sendTunnelFrame(model.FrameExecResp, sessionID, []byte{exitCode})
+}
+
+func execExitCode(err error) byte {
+	if err == nil {
+		return 0
+	}
+	if exitErr, ok := err.(*exec.ExitError); ok {
+		return byte(exitErr.ExitCode())
+	}
+	return 1
 }
 
 func (c *Client) handleRemoteFetch(sessionID uint32, payload []byte) {
@@ -1001,4 +1059,20 @@ func (c *Client) handleRemoteFetch(sessionID uint32, payload []byte) {
 	}
 	respBytes, _ := json.Marshal(resp)
 	_ = c.sendTunnelFrame(model.FrameFetchResp, sessionID, respBytes)
+}
+
+func (c *Client) handlePingTasks(parentCtx context.Context, sessionID uint32, payload []byte) {
+	var batch model.PingTaskDispatchBatch
+	if err := json.Unmarshal(payload, &batch); err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(parentCtx, 25*time.Second)
+	defer cancel()
+
+	res := ExecutePingBatch(ctx, batch)
+	resBytes, err := json.Marshal(res)
+	if err != nil {
+		return
+	}
+	_ = c.sendTunnelFrame(model.FramePingResult, sessionID, resBytes)
 }

@@ -1,9 +1,10 @@
 import React from 'react';
-import { Settings, Plus, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Sun, Moon, Server, Bell, Boxes, FileCode2, Eye, EyeOff } from 'lucide-react';
+import { Settings, Plus, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Sun, Moon, Server, Bell, Boxes, FileCode2, Eye, EyeOff, Radio, Sliders } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { APP_VERSION } from '../utils/version';
 import { Theme } from '../utils/theme';
 import { usePluginTabs } from '../plugins/registry';
+import { LOCALE_OPTIONS, useI18n } from '../i18n';
 
 export type NavPage = 'servers' | 'subscriptions' | 'scripts' | string;
 
@@ -15,6 +16,8 @@ interface HeaderProps {
   onOpenNotification?: () => void;
   onOpenPortCheck?: () => void;
   onOpenPluginMarket?: () => void;
+  onOpenPingTasks?: () => void;
+  onOpenSystemSettings?: () => void;
   viewMode: 'grid' | 'table';
   onToggleViewMode: (mode: 'grid' | 'table') => void;
   wsConnected: boolean;
@@ -34,6 +37,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenNotification,
   onOpenPortCheck,
   onOpenPluginMarket,
+  onOpenPingTasks,
+  onOpenSystemSettings,
   viewMode,
   onToggleViewMode,
   wsConnected,
@@ -44,6 +49,7 @@ export const Header: React.FC<HeaderProps> = ({
   privacyMode = false,
   onTogglePrivacy,
 }) => {
+  const { locale, setLocale, t } = useI18n();
   const pluginTabs = usePluginTabs();
 
   const renderTabIcon = (icon?: string | React.ComponentType<{ className?: string; size?: number }>) => {
@@ -78,7 +84,7 @@ export const Header: React.FC<HeaderProps> = ({
                     wsConnected ? 'bg-ok' : 'bg-warn'
                   }`}
                 />
-                <span className="font-normal text-slate-600 dark:text-slate-400">{wsConnected ? '实时监控已连接' : '正在重新连接...'}</span>
+                <span className="font-normal text-slate-600 dark:text-slate-400">{wsConnected ? t('header.wsConnected') : t('header.wsReconnecting')}</span>
               </div>
             </div>
           </div>
@@ -96,7 +102,7 @@ export const Header: React.FC<HeaderProps> = ({
               }`}
             >
               <Server size={13} className={currentPage === 'servers' ? 'text-accent' : ''} />
-              <span>主机监控</span>
+              <span>{t('nav.servers')}</span>
             </button>
             <button
               onClick={() => onNavigatePage('subscriptions')}
@@ -107,7 +113,7 @@ export const Header: React.FC<HeaderProps> = ({
               }`}
             >
               <Share2 size={13} className={currentPage === 'subscriptions' ? 'text-accent' : ''} />
-              <span>订阅转换</span>
+              <span>{t('nav.subscriptions')}</span>
             </button>
             <button
               onClick={() => onNavigatePage('scripts')}
@@ -118,7 +124,7 @@ export const Header: React.FC<HeaderProps> = ({
               }`}
             >
               <FileCode2 size={13} className={currentPage === 'scripts' ? 'text-accent' : ''} />
-              <span>脚本库</span>
+              <span>{t('nav.scripts')}</span>
             </button>
 
             {/* Dynamic Plugin Navigation Tabs */}
@@ -164,6 +170,20 @@ export const Header: React.FC<HeaderProps> = ({
               {privacyMode ? <EyeOff size={14} /> : <Eye size={14} />}
             </button>
           )}
+
+          {/* Language Switcher */}
+          <select
+            aria-label="Language"
+            value={locale}
+            onChange={(e) => setLocale(e.target.value as any)}
+            className="hidden sm:block glass-chip px-2 py-1 rounded-md text-xs text-slate-700 dark:text-slate-200 cursor-pointer"
+          >
+            {LOCALE_OPTIONS.map((opt) => (
+              <option key={opt.code} value={opt.code}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
 
           {/* Theme Switcher (Light / Dark) */}
           <button
@@ -243,6 +263,18 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
+          {/* Scheduled Ping Monitor */}
+          {onOpenPingTasks && (
+            <button
+              onClick={onOpenPingTasks}
+              className="glass-btn px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition inline-flex items-center space-x-1.5 cursor-pointer"
+              title="定时 Ping 拨测与丢包监控"
+            >
+              <Radio size={13} className="text-accent" />
+              <span className="hidden sm:inline">{t('nav.ping')}</span>
+            </button>
+          )}
+
           {/* Plugin Marketplace & Center */}
           {onOpenPluginMarket && (
             <button
@@ -251,7 +283,18 @@ export const Header: React.FC<HeaderProps> = ({
               title="插件中心与扩展市场"
             >
               <Boxes size={13} className="text-accent" />
-              <span className="hidden sm:inline">插件市场</span>
+              <span className="hidden sm:inline">{t('header.plugins')}</span>
+            </button>
+          )}
+
+          {/* System Settings (Public Status / 2FA / OIDC / Theme Packs) */}
+          {onOpenSystemSettings && (
+            <button
+              onClick={onOpenSystemSettings}
+              className="glass-btn p-1.5 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
+              title="系统设置 (状态页 / 2FA / OIDC / 主题包)"
+            >
+              <Sliders size={14} />
             </button>
           )}
 

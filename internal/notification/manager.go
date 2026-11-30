@@ -31,6 +31,10 @@ type Manager struct {
 	cachedConfig     *model.NotificationConfig
 	lastStateAlert   map[string]time.Time // key: serverID + ":" + status -> timestamp
 	lastExpiryAlerts map[string]string    // key: serverID -> "YYYY-MM-DD"
+	resBreachStart   map[string]time.Time // key: serverID + ":" + metric -> first breach time
+	resAlertActive   map[string]bool      // key: serverID + ":" + metric -> whether alert fired
+	resLastAlert     map[string]time.Time // key: serverID + ":" + metric -> last alert time
+	quotaAlertSent   map[string]string    // key: serverID + ":" + level -> cycleKey
 
 	stopChan chan struct{}
 }
@@ -48,6 +52,10 @@ func NewManager(
 		httpClient:       &http.Client{Timeout: 10 * time.Second},
 		lastStateAlert:   make(map[string]time.Time),
 		lastExpiryAlerts: make(map[string]string),
+		resBreachStart:   make(map[string]time.Time),
+		resAlertActive:   make(map[string]bool),
+		resLastAlert:     make(map[string]time.Time),
+		quotaAlertSent:   make(map[string]string),
 		stopChan:         make(chan struct{}),
 	}
 }
@@ -545,4 +553,180 @@ func (m *Manager) checkExpiringServers(ctx context.Context) {
 
 		m.Dispatch(ctx, cfg, payload)
 	}
+}
+
+// EvaluateServerStats evaluates resource thresholds (CPU/Mem/Disk/Load) and monthly traffic quota.
+func (m *Manager) EvaluateServerStats(server *model.Server, stats *model.ProbeStats) {
+	if server == nil || stats == nil {
+		return
+	}
+	cfg, err := m.GetConfig()
+	if err != nil || cfg == nil {
+		return
+	}
+	if !cfg.TelegramEnabled && !cfg.WebhookEnabled {
+		return
+	}
+
+	now := time.Now()
+
+	if cfg.NotifyOnResourceAlert {
+		m.evaluateResourceMetric(cfg, server, "cpu", "CPU 使用率", "%", stats.CPUPercent, cfg.CPUAlertThreshold, 5.0, now)
+		m.evaluateResourceMetric(cfg, server, "mem", "内存使用率", "%", stats.MemPercent, cfg.MemAlertThreshold, 5.0, now)
+		m.evaluateResourceMetric(cfg, server, "disk", "磁盘使用率", "%", stats.DiskPercent, cfg.DiskAlertThreshold, 5.0, now)
+		if cfg.LoadAlertThreshold > 0 {
+			m.evaluateResourceMetric(cfg, server, "load", "系统负载 (Load1)", "", stats.Load1, cfg.LoadAlertThreshold, cfg.LoadAlertThreshold*0.1, now)
+		}
+	}
+
+	if cfg.NotifyOnTrafficQuota && server.TrafficLimitBytes > 0 {
+		m.evaluateTrafficQuota(cfg, server, stats, now)
+	}
+}
+
+func (m *Manager) evaluateResourceMetric(
+	cfg *model.NotificationConfig,
+	server *model.Server,
+	metricKey, metricLabel, unit string,
+	value, threshold, hysteresis float64,
+	now time.Time,
+) {
+	if threshold <= 0 {
+		return
+	}
+	key := server.ID + ":" + metricKey
+	dur := time.Duration(cfg.ResourceAlertDurationSec) * time.Second
+	if dur <= 0 {
+		dur = 60 * time.Second
+	}
+	cooldown := time.Duration(cfg.ResourceAlertCooldownMin) * time.Minute
+	if cooldown <= 0 {
+		cooldown = 30 * time.Minute
+	}
+
+	m.mu.Lock()
+	if value >= threshold {
+		start, breaching := m.resBreachStart[key]
+		if !breaching {
+			m.resBreachStart[key] = now
+			m.mu.Unlock()
+			return
+		}
+		if now.Sub(start) < dur {
+			m.mu.Unlock()
+			return
+		}
+		lastAlert := m.resLastAlert[key]
+		if !lastAlert.IsZero() && now.Sub(lastAlert) < cooldown {
+			m.mu.Unlock()
+			return
+		}
+		m.resAlertActive[key] = true
+		m.resLastAlert[key] = now
+		m.mu.Unlock()
+
+		payload := model.NotificationPayload{
+			Event:      model.EventResourceAlert,
+			Title:      fmt.Sprintf("⚠️【QY-DASH 资源告警】%s 过高", metricLabel),
+			Message:    fmt.Sprintf("服务器「%s」%s 持续达到 %.1f%s（告警阈值 %.1f%s）。", server.Name, metricLabel, value, unit, threshold, unit),
+			ServerID:   server.ID,
+			ServerName: server.Name,
+			ServerHost: server.Host,
+			Details: map[string]any{
+				"metric":    metricKey,
+				"value":     value,
+				"threshold": threshold,
+			},
+			Timestamp: now.Unix(),
+		}
+		go m.Dispatch(context.Background(), cfg, payload)
+		return
+	}
+
+	// Recovery with hysteresis
+	wasActive := m.resAlertActive[key]
+	if value < threshold-hysteresis {
+		delete(m.resBreachStart, key)
+		if wasActive {
+			delete(m.resAlertActive, key)
+			m.mu.Unlock()
+			payload := model.NotificationPayload{
+				Event:      model.EventResourceRecover,
+				Title:      fmt.Sprintf("✅【QY-DASH 恢复】%s 已恢复正常", metricLabel),
+				Message:    fmt.Sprintf("服务器「%s」%s 已回落至 %.1f%s（低于阈值 %.1f%s）。", server.Name, metricLabel, value, unit, threshold, unit),
+				ServerID:   server.ID,
+				ServerName: server.Name,
+				ServerHost: server.Host,
+				Details: map[string]any{
+					"metric":    metricKey,
+					"value":     value,
+					"threshold": threshold,
+				},
+				Timestamp: now.Unix(),
+			}
+			go m.Dispatch(context.Background(), cfg, payload)
+			return
+		}
+	}
+	m.mu.Unlock()
+}
+
+func (m *Manager) evaluateTrafficQuota(cfg *model.NotificationConfig, server *model.Server, stats *model.ProbeStats, now time.Time) {
+	limit := uint64(server.TrafficLimitBytes)
+	if limit == 0 {
+		return
+	}
+	used := stats.TrafficUsedBytes
+	if used == 0 && (stats.MonthTotalSent > 0 || stats.MonthTotalRecv > 0) {
+		used = model.ComputeEffectiveTraffic(stats.MonthTotalSent, stats.MonthTotalRecv, server.TrafficCalcMode)
+	}
+	pct := float64(used) / float64(limit) * 100.0
+	warnPct := cfg.TrafficQuotaThresholdPct
+	if warnPct <= 0 {
+		warnPct = 80
+	}
+
+	var level string
+	var title string
+	if pct >= 100.0 {
+		level = "exceeded"
+		title = "🚨【QY-DASH 流量告警】月度流量配额已耗尽"
+	} else if pct >= warnPct {
+		level = "warning"
+		title = "⚠️【QY-DASH 流量预警】月度流量接近上限"
+	} else {
+		return
+	}
+
+	_, _, cycleKey := model.TrafficCycleWindow(server.TrafficResetDay, now)
+	alertKey := server.ID + ":" + level
+
+	m.mu.Lock()
+	if m.quotaAlertSent[alertKey] == cycleKey {
+		m.mu.Unlock()
+		return
+	}
+	m.quotaAlertSent[alertKey] = cycleKey
+	m.mu.Unlock()
+
+	usedGB := float64(used) / (1024 * 1024 * 1024)
+	limitGB := float64(limit) / (1024 * 1024 * 1024)
+	payload := model.NotificationPayload{
+		Event:      model.EventTrafficQuota,
+		Title:      title,
+		Message:    fmt.Sprintf("服务器「%s」本周期已用流量 %.2f GB / %.2f GB (%.1f%%)。", server.Name, usedGB, limitGB, pct),
+		ServerID:   server.ID,
+		ServerName: server.Name,
+		ServerHost: server.Host,
+		Details: map[string]any{
+			"used_bytes":  used,
+			"limit_bytes": limit,
+			"percent":     pct,
+			"cycle_key":   cycleKey,
+			"calc_mode":   model.NormalizeTrafficCalcMode(server.TrafficCalcMode),
+			"level":       level,
+		},
+		Timestamp: now.Unix(),
+	}
+	go m.Dispatch(context.Background(), cfg, payload)
 }

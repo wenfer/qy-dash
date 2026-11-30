@@ -20,6 +20,10 @@ import { PurgeReportModal } from './PurgeReportModal';
 import { PluginMarketModal } from './PluginMarketModal';
 import { TerminalShareModal } from './TerminalShareModal';
 import { RunScriptModal } from './RunScriptModal';
+import { PingTasksModal } from './PingTasksModal';
+import { SystemSettingsModal } from './SystemSettingsModal';
+import { Theme } from '../utils/theme';
+import { ThemePack } from '../types';
 
 const TerminalModal = React.lazy(() =>
   import('./TerminalModal').then((m) => ({ default: m.TerminalModal }))
@@ -40,6 +44,12 @@ interface DashboardModalsProps {
   onDeleteServer: (item: ServerWithStats) => void;
   purgingId: string | null;
   privacyMode?: boolean;
+  theme?: Theme;
+  onThemeChange?: (t: Theme) => void;
+  onThemePackApplied?: (pack: ThemePack | null) => void;
+  loginModalOpen?: boolean;
+  onCloseLoginModal?: () => void;
+  loginError?: string | null;
 }
 
 export const DashboardModals: React.FC<DashboardModalsProps> = ({
@@ -57,6 +67,12 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
   onDeleteServer,
   purgingId,
   privacyMode = false,
+  theme = 'light',
+  onThemeChange,
+  onThemePackApplied,
+  loginModalOpen,
+  onCloseLoginModal,
+  loginError,
 }) => {
   // Find fresh server reference for modals that need live status
   const getFreshServer = (item: ServerWithStats | null) => {
@@ -68,8 +84,10 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
     <>
       {/* Login Authentication */}
       <LoginModal
-        isOpen={isAuthenticated === false}
+        isOpen={loginModalOpen !== undefined ? loginModalOpen : isAuthenticated === false}
         onLoginSuccess={onLoginSuccess}
+        onCancel={onCloseLoginModal}
+        initialError={loginError}
       />
 
       {/* Server Create & Edit */}
@@ -234,6 +252,22 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         onClose={modals.closeScriptRunModal}
         servers={servers}
         initialServer={getFreshServer(modals.scriptRunItem)}
+      />
+
+      {/* Scheduled Ping Probe Tasks */}
+      <PingTasksModal
+        isOpen={modals.pingTasksModalOpen}
+        onClose={modals.closePingTasksModal}
+        servers={servers}
+      />
+
+      {/* System Settings: Public Status / 2FA / OIDC / Themes & i18n */}
+      <SystemSettingsModal
+        isOpen={modals.systemSettingsModalOpen}
+        onClose={modals.closeSystemSettingsModal}
+        theme={theme}
+        onThemeChange={onThemeChange || (() => {})}
+        onThemePackApplied={onThemePackApplied}
       />
     </>
   );

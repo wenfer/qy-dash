@@ -31,6 +31,11 @@ export interface Server {
   gfw_status_v4?: GFWStatus;
   gfw_status_v6?: GFWStatus;
   gfw_checked_at?: string;
+  // 月流量配额与公开状态页可见性
+  traffic_limit_bytes?: number;
+  traffic_reset_day?: number;
+  traffic_calc_mode?: 'both' | 'out' | 'in' | 'max' | string;
+  public_visible?: boolean;
   has_credential?: boolean;
   status: 'online' | 'offline' | 'unknown' | 'unreachable';
   ping_latency_ms: number;
@@ -47,7 +52,128 @@ export interface AgentInstallInfo {
   server_name?: string;
   install_cmd: string;
   docker_cmd: string;
+  windows_cmd?: string;
   version?: string;
+}
+
+export interface DiskPartitionInfo {
+  mount_point: string;
+  device?: string;
+  fs_type?: string;
+  total: number;
+  used: number;
+  percent: number;
+}
+
+export interface TemperatureSensor {
+  name: string;
+  temperature: number;
+}
+
+export interface MetricSample {
+  server_id?: string;
+  ts: number;
+  cpu_percent: number;
+  mem_percent: number;
+  disk_percent: number;
+  load_1: number;
+  net_upload_speed: number;
+  net_download_speed: number;
+  tcp_conn_count: number;
+  ping_latency_ms: number;
+  gpu_usage: number;
+  gpu_mem_percent: number;
+  cpu_temp: number;
+}
+
+export type PingTaskType = 'icmp' | 'tcp' | 'http';
+
+export interface PingTask {
+  id: string;
+  name: string;
+  type: PingTaskType;
+  target: string;
+  interval_sec: number;
+  timeout_ms: number;
+  server_ids: string[];
+  enabled: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface PingRecord {
+  task_id: string;
+  server_id: string;
+  ts: number;
+  latency_ms: number;
+  success: boolean;
+}
+
+export interface PingTaskSummary {
+  task_id: string;
+  task_name: string;
+  type: PingTaskType;
+  target: string;
+  avg_latency_ms: number;
+  min_latency_ms: number;
+  max_latency_ms: number;
+  loss_rate: number;
+  total_count: number;
+  fail_count: number;
+  latest_ms: number;
+  records: PingRecord[];
+}
+
+export interface PublicStatusConfig {
+  enabled: boolean;
+  site_title: string;
+  site_subtitle: string;
+  show_offline_servers: boolean;
+  show_ping_charts: boolean;
+}
+
+export interface OIDCConfig {
+  enabled: boolean;
+  provider_name: string;
+  issuer_url: string;
+  auth_url?: string;
+  token_url?: string;
+  userinfo_url?: string;
+  client_id: string;
+  client_secret?: string;
+  redirect_url?: string;
+  scopes?: string;
+  allowed_users?: string[];
+  allow_all_users: boolean;
+}
+
+export interface ThemePack {
+  id: string;
+  name: string;
+  author?: string;
+  version?: string;
+  description?: string;
+  light?: Record<string, string>;
+  dark?: Record<string, string>;
+  custom_css?: string;
+}
+
+export interface ThemeConfig {
+  active_theme_id: string;
+  default_mode?: 'light' | 'dark' | 'system';
+  custom_packs?: ThemePack[];
+}
+
+export interface GPUInfo {
+  index: number;
+  name: string;
+  vendor?: string;
+  usage: number;
+  mem_total: number;
+  mem_used: number;
+  mem_percent: number;
+  temperature?: number;
+  power_draw?: number;
 }
 
 export interface ProbeStats {
@@ -70,9 +196,13 @@ export interface ProbeStats {
   disk_total: number;
   disk_used: number;
   disk_percent: number;
+  disk_partitions?: DiskPartitionInfo[];
   load_1: number;
   load_5: number;
   load_15: number;
+  process_count?: number;
+  temperatures?: TemperatureSensor[];
+  gpus?: GPUInfo[];
 
   net_upload_speed: number;
   net_download_speed: number;
@@ -80,6 +210,7 @@ export interface ProbeStats {
   net_total_recv: number;
   month_total_sent?: number;
   month_total_recv?: number;
+  traffic_used_bytes?: number;
   tcp_conn_count: number;
 
   ping_latency_ms: number;
@@ -104,6 +235,7 @@ export interface XrayNode {
   domain?: string;
   cf_record_id_v4?: string;
   cf_record_id_v6?: string;
+  ddns_enabled?: boolean;
   share_link: string;
   is_running: boolean;
   installed_version?: string;
@@ -673,6 +805,17 @@ export interface NotificationConfig {
   notify_on_server_offline: boolean;
   notify_on_server_online: boolean;
   notify_on_server_expiry: boolean;
+
+  notify_on_resource_alert?: boolean;
+  cpu_alert_threshold?: number;
+  mem_alert_threshold?: number;
+  disk_alert_threshold?: number;
+  load_alert_threshold?: number;
+  resource_alert_duration_sec?: number;
+  resource_alert_cooldown_min?: number;
+
+  notify_on_traffic_quota?: boolean;
+  traffic_quota_threshold_pct?: number;
 }
 
 export interface NotificationChannelResult {

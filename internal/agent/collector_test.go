@@ -451,3 +451,74 @@ func TestSingBoxAndXrayStatusAreIndependent(t *testing.T) {
 		t.Fatal("sing-box stop was hidden by cache")
 	}
 }
+
+func TestCollectNvidiaGPUWithFakeProc(t *testing.T) {
+	f := newFakeProc(t)
+	mustWrite(t, f.procFile("driver/nvidia/version"), "NVRM version: NVIDIA UNIX x86_64 Kernel Module  550.54.14\n")
+
+	c := &Collector{
+		procRoot:      f.root,
+		osReleasePath: f.osRelease,
+		runCmd: func(name string, args ...string) ([]byte, error) {
+			f.forks++
+			if name == "nvidia-smi" {
+				return []byte("0, NVIDIA GeForce RTX 4090, 42, 24564, 8192, 58, 125.5\n1, Tesla T4, [N/A], 15360, 2048, 49, [Not Supported]\n"), nil
+			}
+			return nil, fmt.Errorf("not found")
+		},
+	}
+
+	stats := c.Collect("gpu-srv")
+	if len(stats.GPUs) != 2 {
+		t.Fatalf("expected 2 GPUs, got %+v", stats.GPUs)
+	}
+	g0 := stats.GPUs[0]
+	if g0.Index != 0 || g0.Name != "NVIDIA GeForce RTX 4090" || g0.Vendor != "NVIDIA" {
+		t.Fatalf("unexpected GPU 0 identity: %+v", g0)
+	}
+	if g0.Usage != 42 || g0.Temperature != 58 || g0.PowerDraw != 125.5 {
+		t.Fatalf("unexpected GPU 0 telemetry: %+v", g0)
+	}
+	if g0.MemTotal != 24564*1024*1024 || g0.MemUsed != 8192*1024*1024 {
+		t.Fatalf("unexpected GPU 0 VRAM: %+v", g0)
+	}
+	g1 := stats.GPUs[1]
+	if g1.Usage != 0 || g1.PowerDraw != 0 || g1.Temperature != 49 {
+		t.Fatalf("expected [N/A]/[Not Supported] fallback to 0, got %+v", g1)
+	}
+}
+
+func TestCollectAMDGPUViaSysfsWithoutFork(t *testing.T) {
+	f := newFakeProc(t)
+	drmDir := filepath.Join(t.TempDir(), "drm")
+	devDir := filepath.Join(drmDir, "card0", "device")
+	mustWrite(t, filepath.Join(devDir, "vendor"), "0x1002\n")
+	mustWrite(t, filepath.Join(devDir, "product_name"), "AMD Radeon RX 7900 XTX\n")
+	mustWrite(t, filepath.Join(devDir, "gpu_busy_percent"), "67\n")
+	mustWrite(t, filepath.Join(devDir, "mem_info_vram_total"), "25769803776\n")
+	mustWrite(t, filepath.Join(devDir, "mem_info_vram_used"), "6442450944\n")
+	mustWrite(t, filepath.Join(devDir, "hwmon", "hwmon0", "temp1_input"), "54000\n")
+	mustWrite(t, filepath.Join(devDir, "hwmon", "hwmon0", "power1_average"), "185000000\n")
+
+	c := &Collector{
+		procRoot:      f.root,
+		drmRoot:       drmDir,
+		osReleasePath: f.osRelease,
+		runCmd: func(name string, args ...string) ([]byte, error) {
+			f.forks++
+			return nil, fmt.Errorf("not found")
+		},
+	}
+
+	stats := c.Collect("amd-srv")
+	if len(stats.GPUs) != 1 {
+		t.Fatalf("expected 1 AMD GPU, got %+v", stats.GPUs)
+	}
+	g := stats.GPUs[0]
+	if g.Vendor != "AMD" || g.Name != "AMD Radeon RX 7900 XTX" || g.Usage != 67 {
+		t.Fatalf("unexpected AMD GPU: %+v", g)
+	}
+	if g.Temperature != 54 || g.PowerDraw != 185 {
+		t.Fatalf("unexpected AMD temp/power: %+v", g)
+	}
+}

@@ -25,7 +25,7 @@ type rawNetStats struct {
 }
 
 type serverMonthCache struct {
-	month     string // "2006-01"
+	cycleKey  string // "2006-01" or "2006-01-02"
 	sent      uint64
 	recv      uint64
 	proxySent uint64
@@ -60,12 +60,19 @@ type Manager struct {
 	onStatusChange          func(server *model.Server, oldStatus, newStatus model.ServerStatus)
 	onProxyTrafficDelta     func(serverID string, deltaBytes uint64)
 	onUserProxyTrafficDelta func(serverID string, deltas map[string]uint64)
+	onStatsEvaluated        func(server *model.Server, stats *model.ProbeStats)
 
 	trafficRepo        *store.TrafficRepository
+	metricsRepo        *store.MetricsRepository
 	trafficMu          sync.Mutex
 	lastRawStats       map[string]rawNetStats              // serverID -> rawNetStats (纯内存维护，用于增量计算)
 	pendingDeltas      map[string]*model.DailyTrafficDelta // serverID:date -> delta (内存累加，定时或按需批量落库)
-	serverMonthTraffic map[string]*serverMonthCache        // serverID -> serverMonthCache (单机当月累计流量缓存)
+	serverMonthTraffic map[string]*serverMonthCache        // serverID -> serverMonthCache (单机当前计费周期累计流量缓存)
+
+	metricsMu          sync.Mutex
+	pendingMetrics     []*model.MetricSample
+	lastMetricSampleAt map[string]time.Time
+	lastPruneAt        time.Time
 }
 
 func NewManager(
@@ -91,6 +98,7 @@ func NewManager(
 		lastRawStats:       make(map[string]rawNetStats),
 		pendingDeltas:      make(map[string]*model.DailyTrafficDelta),
 		serverMonthTraffic: make(map[string]*serverMonthCache),
+		lastMetricSampleAt: make(map[string]time.Time),
 	}
 }
 
@@ -99,6 +107,20 @@ func (m *Manager) SetTrafficRepo(repo *store.TrafficRepository) {
 	m.trafficMu.Lock()
 	m.trafficRepo = repo
 	m.trafficMu.Unlock()
+}
+
+// SetMetricsRepo sets the MetricsRepository for historical time-series persistence.
+func (m *Manager) SetMetricsRepo(repo *store.MetricsRepository) {
+	m.metricsMu.Lock()
+	m.metricsRepo = repo
+	m.metricsMu.Unlock()
+}
+
+// SetStatsEvaluateHook sets an asynchronous listener called on each fresh stats report (for alerts/quotas).
+func (m *Manager) SetStatsEvaluateHook(fn func(server *model.Server, stats *model.ProbeStats)) {
+	m.mu.Lock()
+	m.onStatsEvaluated = fn
+	m.mu.Unlock()
 }
 
 // SetStatusChangeHook sets an asynchronous listener called when a server changes online/offline status.
@@ -250,7 +272,8 @@ func (m *Manager) pollServer(server *model.Server) {
 		m.lastReportedMap[server.ID] = now
 		m.mu.Unlock()
 		server.LastReportedAt = &now
-		m.recordTrafficDelta(server.ID, stats)
+		m.recordTrafficDelta(server, stats)
+		m.recordMetricSample(server.ID, stats, now)
 	}
 
 	// Update in-memory cache
@@ -278,6 +301,15 @@ func (m *Manager) pollServer(server *model.Server) {
 
 	// Broadcast to WebSocket listeners
 	m.broadcast(sws)
+
+	m.mu.RLock()
+	evalHook := m.onStatsEvaluated
+	m.mu.RUnlock()
+	if evalHook != nil && stats != nil && stats.SSHReachable {
+		srvCopy := *server
+		statsCopy := *stats
+		go evalHook(&srvCopy, &statsCopy)
+	}
 }
 
 // UpdateAgentStats records metric reports directly from a C/S agent
@@ -289,7 +321,8 @@ func (m *Manager) UpdateAgentStats(server *model.Server, stats *model.ProbeStats
 	if stats != nil {
 		stats.Timestamp = now
 		stats.SSHReachable = true
-		m.recordTrafficDelta(server.ID, stats)
+		m.recordTrafficDelta(server, stats)
+		m.recordMetricSample(server.ID, stats, now)
 	}
 
 	m.mu.Lock()
@@ -347,6 +380,15 @@ func (m *Manager) UpdateAgentStats(server *model.Server, stats *model.ProbeStats
 
 	// Broadcast to WebSocket listeners
 	m.broadcast(sws)
+
+	m.mu.RLock()
+	evalHook := m.onStatsEvaluated
+	m.mu.RUnlock()
+	if evalHook != nil && stats != nil {
+		srvCopy := *server
+		statsCopy := *stats
+		go evalHook(&srvCopy, &statsCopy)
+	}
 }
 
 func (m *Manager) nodesWithServiceState(serverID string, stats *model.ProbeStats) (*model.XrayNode, []*model.XrayNode) {
@@ -457,52 +499,59 @@ func (m *Manager) ForgetServer(serverID string) {
 	m.trafficMu.Unlock()
 }
 
-// getServerMonthTrafficLocked 获取或初始化指定服务器在指定自然月中的累计流量缓存（调用方需持有 trafficMu）
-func (m *Manager) getServerMonthTrafficLocked(serverID, currentMonth string) (uint64, uint64) {
+// getServerCycleTrafficLocked 获取或初始化指定服务器在当前计费周期中的累计流量缓存（调用方需持有 trafficMu）
+func (m *Manager) getServerCycleTrafficLocked(server *model.Server, now time.Time) (uint64, uint64) {
 	if m.serverMonthTraffic == nil {
 		m.serverMonthTraffic = make(map[string]*serverMonthCache)
 	}
-	cache, ok := m.serverMonthTraffic[serverID]
-	if ok && cache != nil && cache.month == currentMonth {
+	startDate, endDate, cycleKey := model.TrafficCycleWindow(server.TrafficResetDay, now)
+	cache, ok := m.serverMonthTraffic[server.ID]
+	if ok && cache != nil && cache.cycleKey == cycleKey {
 		return cache.sent, cache.recv
 	}
 
 	var sent, recv uint64
 	if m.trafficRepo != nil {
-		dbSent, dbRecv, err := m.trafficRepo.GetServerMonthTraffic(serverID, currentMonth)
+		dbSent, dbRecv, err := m.trafficRepo.GetServerTrafficBetween(server.ID, startDate, endDate)
 		if err == nil {
 			sent = dbSent
 			recv = dbRecv
 		}
 	}
 	for _, d := range m.pendingDeltas {
-		if d.ServerID == serverID && strings.HasPrefix(d.Date, currentMonth) {
+		if d.ServerID == server.ID && d.Date >= startDate && d.Date <= endDate {
 			sent += d.Sent
 			recv += d.Recv
 		}
 	}
 
-	m.serverMonthTraffic[serverID] = &serverMonthCache{
-		month: currentMonth,
-		sent:  sent,
-		recv:  recv,
+	m.serverMonthTraffic[server.ID] = &serverMonthCache{
+		cycleKey: cycleKey,
+		sent:     sent,
+		recv:     recv,
 	}
 	return sent, recv
 }
 
-// GetServerMonthTraffic 获取指定服务器当月的出入站累计流量
+// GetServerMonthTraffic 获取指定服务器当前计费周期的出入站累计流量
 func (m *Manager) GetServerMonthTraffic(serverID string) (sent, recv uint64) {
+	var resetDay int
+	if m.serverRepo != nil {
+		if srv, err := m.serverRepo.GetByID(serverID); err == nil && srv != nil {
+			resetDay = srv.TrafficResetDay
+		}
+	}
 	m.trafficMu.Lock()
 	defer m.trafficMu.Unlock()
-	currentMonth := time.Now().Format("2006-01")
-	return m.getServerMonthTrafficLocked(serverID, currentMonth)
+	return m.getServerCycleTrafficLocked(&model.Server{ID: serverID, TrafficResetDay: resetDay}, time.Now())
 }
 
 // recordTrafficDelta 纯内存累加自然日流量增量，平稳运行期间完全不产生 SQLite I/O。
-func (m *Manager) recordTrafficDelta(serverID string, stats *model.ProbeStats) {
-	if stats == nil {
+func (m *Manager) recordTrafficDelta(server *model.Server, stats *model.ProbeStats) {
+	if server == nil || stats == nil {
 		return
 	}
+	serverID := server.ID
 	curSent := stats.NetTotalSent
 	curRecv := stats.NetTotalRecv
 	curUptime := stats.UptimeSeconds
@@ -510,13 +559,13 @@ func (m *Manager) recordTrafficDelta(serverID string, stats *model.ProbeStats) {
 	curProxyRecv := stats.ProxyTotalRecv
 	proxyActive := curProxySent > 0 || curProxyRecv > 0
 
-	today := time.Now().Format("2006-01-02")
-	currentMonth := time.Now().Format("2006-01")
+	nowLocal := time.Now()
+	today := nowLocal.Format("2006-01-02")
 
 	m.trafficMu.Lock()
 
-	// 确保单机当月累计流量缓存就绪
-	m.getServerMonthTrafficLocked(serverID, currentMonth)
+	// 确保单机当前周期累计流量缓存就绪
+	m.getServerCycleTrafficLocked(server, nowLocal)
 
 	prev, exists := m.lastRawStats[serverID]
 	if !exists || !prev.init {
@@ -534,6 +583,7 @@ func (m *Manager) recordTrafficDelta(serverID string, stats *model.ProbeStats) {
 		if cache := m.serverMonthTraffic[serverID]; cache != nil {
 			stats.MonthTotalSent = cache.sent
 			stats.MonthTotalRecv = cache.recv
+			stats.TrafficUsedBytes = model.ComputeEffectiveTraffic(cache.sent, cache.recv, server.TrafficCalcMode)
 			stats.MonthProxyTotalSent = cache.proxySent
 			stats.MonthProxyTotalRecv = cache.proxyRecv
 		}
@@ -663,6 +713,7 @@ func (m *Manager) recordTrafficDelta(serverID string, stats *model.ProbeStats) {
 		}
 		stats.MonthTotalSent = cache.sent
 		stats.MonthTotalRecv = cache.recv
+		stats.TrafficUsedBytes = model.ComputeEffectiveTraffic(cache.sent, cache.recv, server.TrafficCalcMode)
 		stats.MonthProxyTotalSent = cache.proxySent
 		stats.MonthProxyTotalRecv = cache.proxyRecv
 	}
@@ -698,22 +749,100 @@ func cloneUserProxy(m map[string]uint64) map[string]uint64 {
 	return cp
 }
 
-// FlushTraffic 将内存中所有待落盘的自然日流量增量以单次事务批量写入 SQLite。
+const metricSampleInterval = 30 * time.Second
+
+func (m *Manager) recordMetricSample(serverID string, stats *model.ProbeStats, now time.Time) {
+	if stats == nil || serverID == "" {
+		return
+	}
+	m.metricsMu.Lock()
+	defer m.metricsMu.Unlock()
+	if m.metricsRepo == nil {
+		return
+	}
+	if last, ok := m.lastMetricSampleAt[serverID]; ok && now.Sub(last) < metricSampleInterval {
+		return
+	}
+	m.lastMetricSampleAt[serverID] = now
+
+	var gpuUsage, gpuMemPct float64
+	if len(stats.GPUs) > 0 {
+		for _, g := range stats.GPUs {
+			gpuUsage += g.Usage
+			gpuMemPct += g.MemPercent
+		}
+		gpuUsage /= float64(len(stats.GPUs))
+		gpuMemPct /= float64(len(stats.GPUs))
+	}
+	var cpuTemp float64
+	for _, t := range stats.Temperatures {
+		if t.Temperature > cpuTemp {
+			cpuTemp = t.Temperature
+		}
+	}
+
+	m.pendingMetrics = append(m.pendingMetrics, &model.MetricSample{
+		ServerID:         serverID,
+		Timestamp:        now.Unix(),
+		CPUPercent:       stats.CPUPercent,
+		MemPercent:       stats.MemPercent,
+		DiskPercent:      stats.DiskPercent,
+		Load1:            stats.Load1,
+		NetUploadSpeed:   stats.NetUploadSpeed,
+		NetDownloadSpeed: stats.NetDownloadSpeed,
+		TCPConnCount:     stats.TCPConnCount,
+		PingLatencyMs:    stats.PingLatencyMs,
+		GPUUsage:         gpuUsage,
+		GPUMemPercent:    gpuMemPct,
+		CPUTemp:          cpuTemp,
+	})
+}
+
+// FlushTraffic 将内存中所有待落盘的自然日流量增量与时序监控样本批量写入 SQLite。
 func (m *Manager) FlushTraffic() error {
 	m.trafficMu.Lock()
-	defer m.trafficMu.Unlock()
-
 	repo := m.trafficRepo
-	if repo == nil || len(m.pendingDeltas) == 0 {
-		return nil
+	var batch []*model.DailyTrafficDelta
+	if repo != nil && len(m.pendingDeltas) > 0 {
+		batch = make([]*model.DailyTrafficDelta, 0, len(m.pendingDeltas))
+		for _, d := range m.pendingDeltas {
+			batch = append(batch, d)
+		}
+		m.pendingDeltas = make(map[string]*model.DailyTrafficDelta)
 	}
-	batch := make([]*model.DailyTrafficDelta, 0, len(m.pendingDeltas))
-	for _, d := range m.pendingDeltas {
-		batch = append(batch, d)
-	}
-	m.pendingDeltas = make(map[string]*model.DailyTrafficDelta)
+	m.trafficMu.Unlock()
 
-	return repo.RecordDeltas(batch)
+	var firstErr error
+	if repo != nil && len(batch) > 0 {
+		firstErr = repo.RecordDeltas(batch)
+	}
+
+	m.metricsMu.Lock()
+	mRepo := m.metricsRepo
+	var mBatch []*model.MetricSample
+	shouldPrune := false
+	if mRepo != nil {
+		if len(m.pendingMetrics) > 0 {
+			mBatch = m.pendingMetrics
+			m.pendingMetrics = nil
+		}
+		if m.lastPruneAt.IsZero() || time.Since(m.lastPruneAt) >= 6*time.Hour {
+			m.lastPruneAt = time.Now()
+			shouldPrune = true
+		}
+	}
+	m.metricsMu.Unlock()
+
+	if mRepo != nil && len(mBatch) > 0 {
+		if err := mRepo.InsertBatch(mBatch); err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	if mRepo != nil && shouldPrune {
+		_ = mRepo.PruneOlderThan(time.Now().Add(-31 * 24 * time.Hour).Unix())
+	}
+
+	return firstErr
 }
 
 // GetCurrentMonthTraffic 计算当前自然月全集群实际总出站与入站流量（合并 SQLite 历史与内存未落盘增量）。
@@ -772,7 +901,11 @@ func (m *Manager) GetAllServersWithStats() ([]*model.ServerWithStats, error) {
 	}
 
 	for _, s := range servers {
-		stats := m.statsMap[s.ID]
+		var stats *model.ProbeStats
+		if rawStats := m.statsMap[s.ID]; rawStats != nil {
+			cp := *rawStats
+			stats = &cp
+		}
 		lastReport, hasReport := m.lastReportedMap[s.ID]
 		// Synchronize runtime status for agent-managed servers using authoritative server receipt time
 		if s.AuthType == model.AuthTypeAgent || len(s.SSHCredentialEncrypted) == 0 {
@@ -799,8 +932,13 @@ func (m *Manager) GetAllServersWithStats() ([]*model.ServerWithStats, error) {
 		if len(nodes) > 0 {
 			primary = nodes[0]
 		}
-		if stats != nil && stats.MonthTotalSent == 0 && stats.MonthTotalRecv == 0 {
-			stats.MonthTotalSent, stats.MonthTotalRecv = m.GetServerMonthTraffic(s.ID)
+		if stats != nil {
+			if stats.MonthTotalSent == 0 && stats.MonthTotalRecv == 0 {
+				m.trafficMu.Lock()
+				stats.MonthTotalSent, stats.MonthTotalRecv = m.getServerCycleTrafficLocked(s, time.Now())
+				m.trafficMu.Unlock()
+			}
+			stats.TrafficUsedBytes = model.ComputeEffectiveTraffic(stats.MonthTotalSent, stats.MonthTotalRecv, s.TrafficCalcMode)
 		}
 		result = append(result, &model.ServerWithStats{
 			Server: *s,
@@ -810,6 +948,13 @@ func (m *Manager) GetAllServersWithStats() ([]*model.ServerWithStats, error) {
 		})
 	}
 	return result, nil
+}
+
+// InvalidateTrafficCache clears cached cycle traffic for a server so quota/reset-day edits take effect immediately.
+func (m *Manager) InvalidateTrafficCache(serverID string) {
+	m.trafficMu.Lock()
+	delete(m.serverMonthTraffic, serverID)
+	m.trafficMu.Unlock()
 }
 
 // GetGlobalOverview calculates aggregate summary across all servers

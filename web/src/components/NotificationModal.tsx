@@ -42,6 +42,15 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
   const [notifyOffline, setNotifyOffline] = useState(true);
   const [notifyOnline, setNotifyOnline] = useState(true);
   const [notifyExpiry, setNotifyExpiry] = useState(true);
+  const [notifyResource, setNotifyResource] = useState(false);
+  const [cpuThreshold, setCpuThreshold] = useState(90);
+  const [memThreshold, setMemThreshold] = useState(90);
+  const [diskThreshold, setDiskThreshold] = useState(90);
+  const [loadThreshold, setLoadThreshold] = useState(0);
+  const [durationSec, setDurationSec] = useState(60);
+  const [cooldownMin, setCooldownMin] = useState(30);
+  const [notifyQuota, setNotifyQuota] = useState(true);
+  const [quotaWarnPct, setQuotaWarnPct] = useState(80);
 
   // Status & testing states
   const [loading, setLoading] = useState(false);
@@ -79,6 +88,15 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
         setNotifyOffline(data.notify_on_server_offline ?? true);
         setNotifyOnline(data.notify_on_server_online ?? true);
         setNotifyExpiry(data.notify_on_server_expiry ?? true);
+        setNotifyResource(data.notify_on_resource_alert ?? false);
+        setCpuThreshold(data.cpu_alert_threshold ?? 90);
+        setMemThreshold(data.mem_alert_threshold ?? 90);
+        setDiskThreshold(data.disk_alert_threshold ?? 90);
+        setLoadThreshold(data.load_alert_threshold ?? 0);
+        setDurationSec(data.resource_alert_duration_sec ?? 60);
+        setCooldownMin(data.resource_alert_cooldown_min ?? 30);
+        setNotifyQuota(data.notify_on_traffic_quota ?? true);
+        setQuotaWarnPct(data.traffic_quota_threshold_pct ?? 80);
       }
     } catch {
       setSaveStatus({ type: 'error', text: '无法加载当前通知配置' });
@@ -115,6 +133,15 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
     notify_on_server_offline: notifyOffline,
     notify_on_server_online: notifyOnline,
     notify_on_server_expiry: notifyExpiry,
+    notify_on_resource_alert: notifyResource,
+    cpu_alert_threshold: Number(cpuThreshold) || 0,
+    mem_alert_threshold: Number(memThreshold) || 0,
+    disk_alert_threshold: Number(diskThreshold) || 0,
+    load_alert_threshold: Number(loadThreshold) || 0,
+    resource_alert_duration_sec: Number(durationSec) || 60,
+    resource_alert_cooldown_min: Number(cooldownMin) || 30,
+    notify_on_traffic_quota: notifyQuota,
+    traffic_quota_threshold_pct: Number(quotaWarnPct) || 80,
   });
 
   // Handle Save
@@ -622,6 +649,86 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                         />
                         <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-150 dark:border-slate-600 peer-checked:bg-accent"></div>
                       </label>
+                    </div>
+
+                    {/* Event: Resource Thresholds */}
+                    <div className="p-3.5 rounded-lg glass-section space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="pr-4">
+                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                            资源负载超阈值告警 (CPU / 内存 / 磁盘 / Load)
+                          </div>
+                          <div className="text-2xs text-slate-500 mt-0.5">
+                            持续超标达到设定秒数后触发告警，回落 5% 后自动发送恢复通知（0 表示关闭该项）
+                          </div>
+                        </div>
+                        <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                          <input
+                            type="checkbox"
+                            checked={notifyResource}
+                            onChange={(e) => setNotifyResource(e.target.checked)}
+                            className="sr-only peer"
+                          />
+                          <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-150 dark:border-slate-600 peer-checked:bg-accent"></div>
+                        </label>
+                      </div>
+                      {notifyResource && (
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-2xs">
+                          <div>
+                            <label className="block text-slate-500 mb-1">CPU 阈值 (%)</label>
+                            <input type="number" min={0} max={100} value={cpuThreshold} onChange={(e) => setCpuThreshold(Number(e.target.value))} className="w-full glass-input rounded px-2 py-1 font-mono text-xs" />
+                          </div>
+                          <div>
+                            <label className="block text-slate-500 mb-1">内存阈值 (%)</label>
+                            <input type="number" min={0} max={100} value={memThreshold} onChange={(e) => setMemThreshold(Number(e.target.value))} className="w-full glass-input rounded px-2 py-1 font-mono text-xs" />
+                          </div>
+                          <div>
+                            <label className="block text-slate-500 mb-1">磁盘阈值 (%)</label>
+                            <input type="number" min={0} max={100} value={diskThreshold} onChange={(e) => setDiskThreshold(Number(e.target.value))} className="w-full glass-input rounded px-2 py-1 font-mono text-xs" />
+                          </div>
+                          <div>
+                            <label className="block text-slate-500 mb-1">Load1 阈值 (0关闭)</label>
+                            <input type="number" min={0} step="0.5" value={loadThreshold} onChange={(e) => setLoadThreshold(Number(e.target.value))} className="w-full glass-input rounded px-2 py-1 font-mono text-xs" />
+                          </div>
+                          <div>
+                            <label className="block text-slate-500 mb-1">持续时间 (秒)</label>
+                            <input type="number" min={10} value={durationSec} onChange={(e) => setDurationSec(Number(e.target.value))} className="w-full glass-input rounded px-2 py-1 font-mono text-xs" />
+                          </div>
+                          <div>
+                            <label className="block text-slate-500 mb-1">静默冷却 (分钟)</label>
+                            <input type="number" min={1} value={cooldownMin} onChange={(e) => setCooldownMin(Number(e.target.value))} className="w-full glass-input rounded px-2 py-1 font-mono text-xs" />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Event: Monthly Traffic Quota */}
+                    <div className="p-3.5 rounded-lg glass-section space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <div className="pr-4">
+                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                            月度流量配额预警与超限告警
+                          </div>
+                          <div className="text-2xs text-slate-500 mt-0.5">
+                            为节点设置月流量上限后，达到预警百分比与 100% 耗尽时自动推送提醒
+                          </div>
+                        </div>
+                        <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                          <input
+                            type="checkbox"
+                            checked={notifyQuota}
+                            onChange={(e) => setNotifyQuota(e.target.checked)}
+                            className="sr-only peer"
+                          />
+                          <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-150 dark:border-slate-600 peer-checked:bg-accent"></div>
+                        </label>
+                      </div>
+                      {notifyQuota && (
+                        <div className="flex items-center gap-2 text-2xs">
+                          <span className="text-slate-500">提前预警阈值 (%):</span>
+                          <input type="number" min={10} max={99} value={quotaWarnPct} onChange={(e) => setQuotaWarnPct(Number(e.target.value))} className="w-20 glass-input rounded px-2 py-1 font-mono text-xs" />
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

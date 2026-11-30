@@ -15,7 +15,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"qy-dash/internal/model"
@@ -77,8 +76,22 @@ type Collector struct {
 	lastProxyRecv   uint64
 	lastUserProxy   map[string]uint64
 
+	// GPU 设备探测缓存（避免无 GPU 主机反复 fork）
+	gpuMu         sync.Mutex
+	nvidiaChecked bool
+	nvidiaAvail   bool
+	gpuLastCheck  time.Time
+
+	// 细粒度硬件采集缓存（进程数 / 多磁盘分区 / 温度传感器）
+	extraMu        sync.Mutex
+	extraLastCheck time.Time
+	lastProcCount  int
+	lastPartitions []model.DiskPartitionInfo
+	lastTemps      []model.TemperatureSensor
+
 	// 以下为可替换的外部依赖，仅测试使用。
 	procRoot      string
+	drmRoot       string
 	osReleasePath string
 	runCmd        func(name string, args ...string) ([]byte, error)
 }
@@ -86,6 +99,7 @@ type Collector struct {
 func NewCollector() *Collector {
 	return &Collector{
 		procRoot:      "/proc",
+		drmRoot:       "/sys/class/drm",
 		osReleasePath: "/etc/os-release",
 	}
 }
@@ -99,6 +113,13 @@ func (c *Collector) Collect(serverID string) *model.ProbeStats {
 		SSHReachable: true, // Agent is running locally on the VPS
 	}
 
+	// Non-Linux platforms (macOS / Windows) use cross-platform gopsutil collector
+	// unless a custom fake procRoot is injected by unit tests.
+	if runtime.GOOS != "linux" && (c.procRoot == "" || c.procRoot == "/proc") {
+		c.collectCrossPlatform(stats, now)
+		return stats
+	}
+
 	c.collectStatic(stats)
 	c.collectUptime(stats)
 	c.collectLoadAvg(stats)
@@ -107,6 +128,8 @@ func (c *Collector) Collect(serverID string) *model.ProbeStats {
 	c.collectDisk(stats)
 	c.collectNetwork(stats, now)
 	c.collectTCPConns(stats)
+	c.collectExtraHardware(stats)
+	c.collectGPU(stats)
 	stats.XrayActive = c.xrayActive()
 	singBox := c.singBoxActive()
 	stats.SingBoxActive = &singBox
@@ -317,19 +340,135 @@ func (c *Collector) collectMemory(stats *model.ProbeStats) {
 	}
 }
 
-func (c *Collector) collectDisk(stats *model.ProbeStats) {
-	var stat syscall.Statfs_t
-	if err := syscall.Statfs("/", &stat); err == nil {
-		// Calculate in bytes
-		total := stat.Blocks * uint64(stat.Bsize)
-		free := stat.Bfree * uint64(stat.Bsize)
-		if total > 0 && total >= free {
-			used := total - free
-			stats.DiskTotal = total
-			stats.DiskUsed = used
-			stats.DiskPercent = float64(used) / float64(total) * 100.0
+func (c *Collector) collectExtraHardware(stats *model.ProbeStats) {
+	c.extraMu.Lock()
+	defer c.extraMu.Unlock()
+
+	now := time.Now()
+	if !c.extraLastCheck.IsZero() && now.Sub(c.extraLastCheck) < 15*time.Second {
+		stats.ProcessCount = c.lastProcCount
+		stats.DiskPartitions = c.lastPartitions
+		stats.Temperatures = c.lastTemps
+		return
+	}
+	c.extraLastCheck = now
+
+	// 1. Process count (count numeric directories under procRoot)
+	if entries, err := os.ReadDir(c.procRoot); err == nil {
+		cnt := 0
+		for _, e := range entries {
+			if e.IsDir() && len(e.Name()) > 0 && e.Name()[0] >= '0' && e.Name()[0] <= '9' {
+				cnt++
+			}
+		}
+		c.lastProcCount = cnt
+		stats.ProcessCount = cnt
+	}
+
+	// 2. Multi-disk partitions (only when running against real /proc or mounts exists)
+	if data, err := os.ReadFile(c.procPath("mounts")); err == nil {
+		c.collectLinuxDiskPartitions(stats, data)
+		c.lastPartitions = stats.DiskPartitions
+	}
+
+	// 3. Temperature sensors (thermal_zone + hwmon, only on real Linux sysfs)
+	if c.procRoot == "/proc" {
+		temps := readLinuxTemperatures()
+		c.lastTemps = temps
+		stats.Temperatures = temps
+	}
+}
+
+func readLinuxTemperatures() []model.TemperatureSensor {
+	var temps []model.TemperatureSensor
+	seen := make(map[string]bool)
+
+	if zones, err := filepath.Glob("/sys/class/thermal/thermal_zone*"); err == nil {
+		for _, z := range zones {
+			raw, err := os.ReadFile(filepath.Join(z, "temp"))
+			if err != nil {
+				continue
+			}
+			milli, err := strconv.ParseFloat(strings.TrimSpace(string(raw)), 64)
+			if err != nil || milli <= 0 || milli > 150000 {
+				continue
+			}
+			label := filepath.Base(z)
+			if typeBytes, err := os.ReadFile(filepath.Join(z, "type")); err == nil {
+				if t := strings.TrimSpace(string(typeBytes)); t != "" {
+					label = t
+				}
+			}
+			if !seen[label] {
+				seen[label] = true
+				temps = append(temps, model.TemperatureSensor{
+					Name:        label,
+					Temperature: milli / 1000.0,
+				})
+			}
 		}
 	}
+
+	if hwmons, err := filepath.Glob("/sys/class/hwmon/hwmon*"); err == nil {
+		for _, hw := range hwmons {
+			hwName := filepath.Base(hw)
+			if nb, err := os.ReadFile(filepath.Join(hw, "name")); err == nil {
+				if s := strings.TrimSpace(string(nb)); s != "" {
+					hwName = s
+				}
+			}
+			inputs, _ := filepath.Glob(filepath.Join(hw, "temp*_input"))
+			for _, inp := range inputs {
+				raw, err := os.ReadFile(inp)
+				if err != nil {
+					continue
+				}
+				milli, err := strconv.ParseFloat(strings.TrimSpace(string(raw)), 64)
+				if err != nil || milli <= 0 || milli > 150000 {
+					continue
+				}
+				label := hwName
+				lblPath := strings.TrimSuffix(inp, "_input") + "_label"
+				if lb, err := os.ReadFile(lblPath); err == nil {
+					if s := strings.TrimSpace(string(lb)); s != "" {
+						label = hwName + "/" + s
+					}
+				}
+				if !seen[label] {
+					seen[label] = true
+					temps = append(temps, model.TemperatureSensor{
+						Name:        label,
+						Temperature: milli / 1000.0,
+					})
+				}
+			}
+		}
+	}
+	return temps
+}
+
+func splitLines(s string) []string {
+	return strings.Split(s, "\n")
+}
+
+func splitFields(s string) []string {
+	return strings.Fields(s)
+}
+
+func isVirtualFSType(fs string) bool {
+	switch strings.ToLower(strings.TrimSpace(fs)) {
+	case "proc", "sysfs", "tmpfs", "devtmpfs", "devpts", "cgroup", "cgroup2",
+		"pstore", "securityfs", "debugfs", "tracefs", "hugetlbfs", "mqueue",
+		"fusectl", "configfs", "binfmt_misc", "autofs", "efivarfs", "squashfs",
+		"overlay", "nsfs", "rpc_pipefs", "devfs", "fdescfs":
+		return true
+	default:
+		return false
+	}
+}
+
+func hasRealDevicePrefix(dev string) bool {
+	return strings.HasPrefix(dev, "/dev/")
 }
 
 func (c *Collector) collectNetwork(stats *model.ProbeStats, now time.Time) {
@@ -698,4 +837,135 @@ func MeasurePingLatency(targetHostPort string, timeout time.Duration) int64 {
 	}
 	_ = conn.Close()
 	return time.Since(start).Milliseconds()
+}
+
+const gpuRediscoverInterval = 5 * time.Minute
+
+func (c *Collector) collectGPU(stats *model.ProbeStats) {
+	if gpus := c.collectNvidiaGPU(); len(gpus) > 0 {
+		stats.GPUs = gpus
+		return
+	}
+	if gpus := c.collectAMDGPUViaSysfs(); len(gpus) > 0 {
+		stats.GPUs = gpus
+	}
+}
+
+func (c *Collector) collectNvidiaGPU() []model.GPUInfo {
+	c.gpuMu.Lock()
+	now := time.Now()
+	if !c.nvidiaChecked || (!c.nvidiaAvail && now.Sub(c.gpuLastCheck) >= gpuRediscoverInterval) {
+		c.nvidiaChecked = true
+		c.gpuLastCheck = now
+		if c.runCmd != nil {
+			// 测试模式下仅当伪造了 NVIDIA 驱动节点时才调用外部命令，保持无 GPU 测试零 fork
+			_, err := os.Stat(c.procPath("driver/nvidia/version"))
+			c.nvidiaAvail = err == nil
+		} else {
+			_, err := exec.LookPath("nvidia-smi")
+			c.nvidiaAvail = err == nil
+		}
+	}
+	avail := c.nvidiaAvail
+	c.gpuMu.Unlock()
+
+	if !avail {
+		return nil
+	}
+
+	out, err := c.run(
+		"nvidia-smi",
+		"--query-gpu=index,name,utilization.gpu,memory.total,memory.used,temperature.gpu,power.draw",
+		"--format=csv,noheader,nounits",
+	)
+	if err != nil || len(out) == 0 {
+		return nil
+	}
+	return model.ParseNvidiaSMICSV(string(out))
+}
+
+func (c *Collector) collectAMDGPUViaSysfs() []model.GPUInfo {
+	drmRoot := c.drmRoot
+	if drmRoot == "" {
+		if c.procRoot != "/proc" {
+			return nil
+		}
+		drmRoot = "/sys/class/drm"
+	}
+	entries, err := os.ReadDir(drmRoot)
+	if err != nil {
+		return nil
+	}
+
+	var gpus []model.GPUInfo
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, "card") || strings.Contains(name, "-") {
+			continue
+		}
+		idxStr := strings.TrimPrefix(name, "card")
+		idx, err := strconv.Atoi(idxStr)
+		if err != nil {
+			continue
+		}
+		devDir := filepath.Join(drmRoot, name, "device")
+		vendorBytes, err := os.ReadFile(filepath.Join(devDir, "vendor"))
+		if err != nil || !strings.EqualFold(strings.TrimSpace(string(vendorBytes)), "0x1002") {
+			continue
+		}
+
+		usage := readUintOrFloatFile(filepath.Join(devDir, "gpu_busy_percent"))
+		memTotal := uint64(readUintOrFloatFile(filepath.Join(devDir, "mem_info_vram_total")))
+		memUsed := uint64(readUintOrFloatFile(filepath.Join(devDir, "mem_info_vram_used")))
+		if memTotal == 0 && usage == 0 {
+			continue
+		}
+		var memPct float64
+		if memTotal > 0 {
+			memPct = float64(memUsed) / float64(memTotal) * 100.0
+		}
+
+		gpuName := "AMD GPU"
+		if prodBytes, err := os.ReadFile(filepath.Join(devDir, "product_name")); err == nil {
+			if p := strings.TrimSpace(string(prodBytes)); p != "" {
+				gpuName = p
+			}
+		}
+
+		var temp, power float64
+		if hwmons, err := os.ReadDir(filepath.Join(devDir, "hwmon")); err == nil && len(hwmons) > 0 {
+			hwDir := filepath.Join(devDir, "hwmon", hwmons[0].Name())
+			if t := readUintOrFloatFile(filepath.Join(hwDir, "temp1_input")); t > 0 {
+				temp = t / 1000.0
+			}
+			if pw := readUintOrFloatFile(filepath.Join(hwDir, "power1_average")); pw > 0 {
+				power = pw / 1_000_000.0
+			}
+		}
+
+		gpus = append(gpus, model.GPUInfo{
+			Index:       idx,
+			Name:        gpuName,
+			Vendor:      "AMD",
+			Usage:       usage,
+			MemTotal:    memTotal,
+			MemUsed:     memUsed,
+			MemPercent:  memPct,
+			Temperature: temp,
+			PowerDraw:   power,
+		})
+	}
+	return gpus
+}
+
+func readUintOrFloatFile(path string) float64 {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	v, err := strconv.ParseFloat(strings.TrimSpace(string(data)), 64)
+	if err != nil || v < 0 {
+		return 0
+	}
+	return v
 }

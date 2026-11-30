@@ -17,17 +17,39 @@ type NotificationConfig struct {
 	NotifyOnServerOffline bool `json:"notify_on_server_offline"` // Triggered when server heartbeat times out
 	NotifyOnServerOnline  bool `json:"notify_on_server_online"`  // Triggered when an offline server recovers
 	NotifyOnServerExpiry  bool `json:"notify_on_server_expiry"`  // Triggered when VPS is expiring within 7/3/1 days
+
+	// Resource threshold alerts
+	NotifyOnResourceAlert    bool    `json:"notify_on_resource_alert"`
+	CPUAlertThreshold        float64 `json:"cpu_alert_threshold"`         // 0 = disabled, e.g. 90 (%)
+	MemAlertThreshold        float64 `json:"mem_alert_threshold"`         // 0 = disabled, e.g. 90 (%)
+	DiskAlertThreshold       float64 `json:"disk_alert_threshold"`        // 0 = disabled, e.g. 90 (%)
+	LoadAlertThreshold       float64 `json:"load_alert_threshold"`        // 0 = disabled, Load1 threshold
+	ResourceAlertDurationSec int     `json:"resource_alert_duration_sec"` // Sustained breach duration in seconds
+	ResourceAlertCooldownMin int     `json:"resource_alert_cooldown_min"` // Cooldown minutes between repeat alerts
+
+	// Monthly traffic quota alerts
+	NotifyOnTrafficQuota     bool    `json:"notify_on_traffic_quota"`
+	TrafficQuotaThresholdPct float64 `json:"traffic_quota_threshold_pct"` // Warning threshold % (e.g. 80), plus 100% exceeded
 }
 
 // DefaultNotificationConfig returns default configuration with safe event presets
 func DefaultNotificationConfig() *NotificationConfig {
 	return &NotificationConfig{
-		TelegramEnabled:       false,
-		TelegramAPIHost:       "https://api.telegram.org",
-		WebhookEnabled:        false,
-		NotifyOnServerOffline: true,
-		NotifyOnServerOnline:  true,
-		NotifyOnServerExpiry:  true,
+		TelegramEnabled:          false,
+		TelegramAPIHost:          "https://api.telegram.org",
+		WebhookEnabled:           false,
+		NotifyOnServerOffline:    true,
+		NotifyOnServerOnline:     true,
+		NotifyOnServerExpiry:     true,
+		NotifyOnResourceAlert:    false,
+		CPUAlertThreshold:        90,
+		MemAlertThreshold:        90,
+		DiskAlertThreshold:       90,
+		LoadAlertThreshold:       0,
+		ResourceAlertDurationSec: 60,
+		ResourceAlertCooldownMin: 30,
+		NotifyOnTrafficQuota:     true,
+		TrafficQuotaThresholdPct: 80,
 	}
 }
 
@@ -35,10 +57,13 @@ func DefaultNotificationConfig() *NotificationConfig {
 type NotificationEvent string
 
 const (
-	EventServerOffline NotificationEvent = "server_offline"
-	EventServerOnline  NotificationEvent = "server_online"
-	EventServerExpiry  NotificationEvent = "server_expiry"
-	EventTest          NotificationEvent = "test"
+	EventServerOffline   NotificationEvent = "server_offline"
+	EventServerOnline    NotificationEvent = "server_online"
+	EventServerExpiry    NotificationEvent = "server_expiry"
+	EventResourceAlert   NotificationEvent = "resource_alert"
+	EventResourceRecover NotificationEvent = "resource_recover"
+	EventTrafficQuota    NotificationEvent = "traffic_quota"
+	EventTest            NotificationEvent = "test"
 )
 
 // NotificationPayload is the payload passed to notify channels

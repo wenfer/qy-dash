@@ -1,9 +1,125 @@
 package model
 
 import (
+	"strconv"
 	"strings"
 	"time"
 )
+
+// GPUInfo represents real-time telemetry for a single GPU device (benchmarked against Komari Monitor).
+type GPUInfo struct {
+	Index       int     `json:"index"`
+	Name        string  `json:"name"`
+	Vendor      string  `json:"vendor,omitempty"`
+	Usage       float64 `json:"usage"`                 // 0.0 - 100.0%
+	MemTotal    uint64  `json:"mem_total"`             // bytes
+	MemUsed     uint64  `json:"mem_used"`              // bytes
+	MemPercent  float64 `json:"mem_percent"`           // 0.0 - 100.0%
+	Temperature float64 `json:"temperature,omitempty"` // Celsius
+	PowerDraw   float64 `json:"power_draw,omitempty"`  // Watts
+}
+
+// ParseNvidiaSMICSV parses output from:
+// nvidia-smi --query-gpu=index,name,utilization.gpu,memory.total,memory.used,temperature.gpu,power.draw --format=csv,noheader,nounits
+func ParseNvidiaSMICSV(raw string) []GPUInfo {
+	var gpus []GPUInfo
+	for _, line := range strings.Split(strings.TrimSpace(raw), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		cols := strings.Split(line, ",")
+		if len(cols) < 5 {
+			continue
+		}
+		idx, err := strconv.Atoi(strings.TrimSpace(cols[0]))
+		if err != nil {
+			idx = len(gpus)
+		}
+		name := strings.TrimSpace(cols[1])
+		if name == "" {
+			name = "NVIDIA GPU"
+		}
+		usage := parseGPUFloat(cols[2])
+		if usage < 0 {
+			usage = 0
+		} else if usage > 100 {
+			usage = 100
+		}
+		memTotalMiB := parseGPUFloat(cols[3])
+		memUsedMiB := parseGPUFloat(cols[4])
+		memTotal := uint64(memTotalMiB * 1024 * 1024)
+		memUsed := uint64(memUsedMiB * 1024 * 1024)
+		var memPct float64
+		if memTotal > 0 {
+			memPct = float64(memUsed) / float64(memTotal) * 100.0
+		}
+		var temp, power float64
+		if len(cols) > 5 {
+			temp = parseGPUFloat(cols[5])
+		}
+		if len(cols) > 6 {
+			power = parseGPUFloat(cols[6])
+		}
+		gpus = append(gpus, GPUInfo{
+			Index:       idx,
+			Name:        name,
+			Vendor:      "NVIDIA",
+			Usage:       usage,
+			MemTotal:    memTotal,
+			MemUsed:     memUsed,
+			MemPercent:  memPct,
+			Temperature: temp,
+			PowerDraw:   power,
+		})
+	}
+	return gpus
+}
+
+func parseGPUFloat(raw string) float64 {
+	s := strings.TrimSpace(raw)
+	if s == "" || strings.HasPrefix(s, "[") || strings.EqualFold(s, "N/A") {
+		return 0
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || v < 0 {
+		return 0
+	}
+	return v
+}
+
+// DiskPartitionInfo represents storage telemetry for a single mounted partition.
+type DiskPartitionInfo struct {
+	MountPoint string  `json:"mount_point"`
+	Device     string  `json:"device,omitempty"`
+	FSType     string  `json:"fs_type,omitempty"`
+	Total      uint64  `json:"total"`
+	Used       uint64  `json:"used"`
+	Percent    float64 `json:"percent"`
+}
+
+// TemperatureSensor represents a hardware temperature sensor reading in Celsius.
+type TemperatureSensor struct {
+	Name        string  `json:"name"`
+	Temperature float64 `json:"temperature"`
+}
+
+// MetricSample represents a persisted time-series data point for a server.
+type MetricSample struct {
+	ServerID         string  `json:"server_id,omitempty"`
+	Timestamp        int64   `json:"ts"`
+	CPUPercent       float64 `json:"cpu_percent"`
+	MemPercent       float64 `json:"mem_percent"`
+	DiskPercent      float64 `json:"disk_percent"`
+	Load1            float64 `json:"load_1"`
+	NetUploadSpeed   uint64  `json:"net_upload_speed"`
+	NetDownloadSpeed uint64  `json:"net_download_speed"`
+	TCPConnCount     int     `json:"tcp_conn_count"`
+	PingLatencyMs    int64   `json:"ping_latency_ms"`
+	GPUUsage         float64 `json:"gpu_usage"`
+	GPUMemPercent    float64 `json:"gpu_mem_percent"`
+	CPUTemp          float64 `json:"cpu_temp"`
+}
 
 // ProbeStats represents comprehensive server monitoring metrics (benchmarked against Komari Monitor)
 type ProbeStats struct {
@@ -26,20 +142,25 @@ type ProbeStats struct {
 	MemPercent  float64 `json:"mem_percent"`  // 0.0 - 100.0%
 	SwapTotal   uint64  `json:"swap_total"`   // bytes
 	SwapUsed    uint64  `json:"swap_used"`    // bytes
-	DiskTotal   uint64  `json:"disk_total"`   // bytes
-	DiskUsed    uint64  `json:"disk_used"`    // bytes
-	DiskPercent float64 `json:"disk_percent"` // 0.0 - 100.0%
-	Load1       float64 `json:"load_1"`
-	Load5       float64 `json:"load_5"`
-	Load15      float64 `json:"load_15"`
+	DiskTotal      uint64              `json:"disk_total"`   // bytes
+	DiskUsed       uint64              `json:"disk_used"`    // bytes
+	DiskPercent    float64             `json:"disk_percent"` // 0.0 - 100.0%
+	DiskPartitions []DiskPartitionInfo `json:"disk_partitions,omitempty"`
+	Load1          float64             `json:"load_1"`
+	Load5          float64             `json:"load_5"`
+	Load15         float64             `json:"load_15"`
+	ProcessCount   int                 `json:"process_count,omitempty"`
+	Temperatures   []TemperatureSensor `json:"temperatures,omitempty"`
+	GPUs           []GPUInfo           `json:"gpus,omitempty"`
 
 	// Network Bandwidth & Cumulative Transfer (Komari metrics)
 	NetUploadSpeed   uint64 `json:"net_upload_speed"`   // Bytes/sec
 	NetDownloadSpeed uint64 `json:"net_download_speed"` // Bytes/sec
 	NetTotalSent     uint64 `json:"net_total_sent"`     // Cumulative Bytes out (from boot)
 	NetTotalRecv     uint64 `json:"net_total_recv"`     // Cumulative Bytes in (from boot)
-	MonthTotalSent   uint64 `json:"month_total_sent"`   // 当月累计出站 (当前自然月实际计量)
-	MonthTotalRecv   uint64 `json:"month_total_recv"`   // 当月累计入站 (当前自然月实际计量)
+	MonthTotalSent   uint64 `json:"month_total_sent"`   // 当前周期累计出站
+	MonthTotalRecv   uint64 `json:"month_total_recv"`   // 当前周期累计入站
+	TrafficUsedBytes uint64 `json:"traffic_used_bytes,omitempty"` // 按节点计费口径折算的周期已用流量
 	TCPConnCount     int    `json:"tcp_conn_count"`
 
 	// Proxy Core Traffic Metrics (from Xray/Sing-box Stats API)

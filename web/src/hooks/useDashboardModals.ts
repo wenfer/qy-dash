@@ -240,6 +240,16 @@ export function useDashboardModals() {
     setScriptRunModalOpen(false);
   }, []);
 
+  // Ping tasks modal
+  const [pingTasksModalOpen, setPingTasksModalOpen] = useState(false);
+  const openPingTasksModal = useCallback(() => setPingTasksModalOpen(true), []);
+  const closePingTasksModal = useCallback(() => setPingTasksModalOpen(false), []);
+
+  // System settings modal (Public status / 2FA / OIDC / Themes)
+  const [systemSettingsModalOpen, setSystemSettingsModalOpen] = useState(false);
+  const openSystemSettingsModal = useCallback(() => setSystemSettingsModalOpen(true), []);
+  const closeSystemSettingsModal = useCallback(() => setSystemSettingsModalOpen(false), []);
+
   return {
     // Server modal
     serverModalOpen,
@@ -348,6 +358,16 @@ export function useDashboardModals() {
     scriptRunItem,
     openScriptRunModal,
     closeScriptRunModal,
+
+    // Ping tasks modal
+    pingTasksModalOpen,
+    openPingTasksModal,
+    closePingTasksModal,
+
+    // System settings modal
+    systemSettingsModalOpen,
+    openSystemSettingsModal,
+    closeSystemSettingsModal,
   };
 }
 

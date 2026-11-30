@@ -164,8 +164,9 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 			SSHUser:  "root",
 			// 首个心跳可能早于异步公网 IP 探测。此时先留空，后续心跳
 			// 再按真实地址推断，不能把“尚未探测”误判为双栈。
-			NetworkType: "",
-			Status:      model.ServerStatusOnline,
+			NetworkType:   "",
+			PublicVisible: true,
+			Status:        model.ServerStatusOnline,
 		}
 
 		if report.IPv4 != "" {
@@ -765,7 +766,21 @@ if [ -n "$NODE_NAME" ]; then
     printf "🏷️  节点别名: ${GREEN}%s${PLAIN}\n" "${NODE_NAME}"
 fi
 
-# 3. 识别系统架构
+# 3. 识别操作系统与架构 (支持 Linux 与 macOS)
+OS_RAW="$(uname -s)"
+case "$OS_RAW" in
+    Linux|linux)
+        BIN_OS="linux"
+        ;;
+    Darwin|darwin)
+        BIN_OS="darwin"
+        ;;
+    *)
+        printf "${RED}❌ 不支持的操作系统: %s (Windows 请使用 PowerShell 安装命令)${PLAIN}\n" "${OS_RAW}"
+        exit 1
+        ;;
+esac
+
 ARCH="$(uname -m)"
 case "$ARCH" in
     x86_64|amd64)
@@ -779,7 +794,7 @@ case "$ARCH" in
         exit 1
         ;;
 esac
-printf "🔍 检测到系统架构: ${GREEN}%s (${BIN_ARCH})${PLAIN}\n" "${ARCH}"
+printf "🔍 检测到系统环境: ${GREEN}%s/%s (%s)${PLAIN}\n" "${BIN_OS}" "${BIN_ARCH}" "${ARCH}"
 
 # 4. 停止正在运行的旧服务，避免写入时遭遇 Text file busy
 if [ "$INIT_SYSTEM" = "systemd" ]; then
@@ -871,7 +886,7 @@ AGENT_TMP="/tmp/qy-dash-agent.tmp.$$"
 mkdir -p "${INSTALL_DIR}" /tmp
 rm -f "${AGENT_TMP}" "/usr/local/bin/qy-dash-agent.tmp" "/usr/local/bin/qy-agent.tmp" 2>/dev/null || true
 
-DOWNLOAD_URL="${SERVER_URL}/api/v1/agent/bin/${BIN_ARCH}"
+DOWNLOAD_URL="${SERVER_URL}/api/v1/agent/bin/${BIN_OS}-${BIN_ARCH}"
 printf "📥 正在从服务端下载最新 Agent: %s ...\n" "${DOWNLOAD_URL}"
 
 DOWNLOAD_SUCCESS=false
@@ -1082,50 +1097,111 @@ fi
 	_, _ = w.Write([]byte(scriptTemplate))
 }
 
-// GET /api/v1/agent/bin/:arch
+// GET /api/v1/agent/bin/:target
+// Supports: amd64, arm64, linux-amd64, linux-arm64, darwin-amd64, darwin-arm64, windows-amd64, windows-arm64
 func (s *Server) handleAgentBinaryDownload(w http.ResponseWriter, r *http.Request) {
-	// e.g. /api/v1/agent/bin/amd64 or /api/v1/agent/bin/arm64
-	path := r.URL.Path
-	arch := strings.TrimPrefix(path, "/api/v1/agent/bin/")
-	arch = strings.TrimPrefix(arch, "linux-")
+	raw := strings.TrimPrefix(r.URL.Path, "/api/v1/agent/bin/")
+	raw = strings.TrimSuffix(raw, ".exe")
+	raw = strings.TrimSpace(strings.ToLower(raw))
 
+	osName := "linux"
+	arch := "amd64"
+	switch {
+	case strings.HasPrefix(raw, "linux-"):
+		osName = "linux"
+		arch = strings.TrimPrefix(raw, "linux-")
+	case strings.HasPrefix(raw, "darwin-"):
+		osName = "darwin"
+		arch = strings.TrimPrefix(raw, "darwin-")
+	case strings.HasPrefix(raw, "windows-"):
+		osName = "windows"
+		arch = strings.TrimPrefix(raw, "windows-")
+	default:
+		arch = raw
+	}
 	if arch != "amd64" && arch != "arm64" {
-		arch = "amd64" // fallback
+		arch = "amd64"
 	}
 
-	// Possible binary search locations in container or local dev
+	ext := ""
+	if osName == "windows" {
+		ext = ".exe"
+	}
+	fileName := fmt.Sprintf("qy-agent-%s-%s%s", osName, arch, ext)
+	dashFileName := fmt.Sprintf("qy-dash-agent-%s-%s%s", osName, arch, ext)
+
 	candidatePaths := []string{
-		fmt.Sprintf("/app/agents/qy-agent-linux-%s", arch),
-		fmt.Sprintf("bin/dist/agents/qy-agent-linux-%s", arch),
-		fmt.Sprintf("bin/qy-agent-linux-%s", arch),
-		fmt.Sprintf("/app/bin/qy-agent-linux-%s", arch),
-		fmt.Sprintf("/data/agents/qy-agent-linux-%s", arch),
-		"/app/bin/qy-agent",
-		"/app/qy-agent",
-		"bin/qy-agent",
+		fmt.Sprintf("/app/agents/%s", fileName),
+		fmt.Sprintf("/app/agents/%s", dashFileName),
+		fmt.Sprintf("bin/dist/agents/%s", fileName),
+		fmt.Sprintf("bin/dist/agents/%s", dashFileName),
+		fmt.Sprintf("bin/%s", fileName),
+		fmt.Sprintf("/app/bin/%s", fileName),
+		fmt.Sprintf("/data/agents/%s", fileName),
+	}
+	if osName == "linux" {
+		candidatePaths = append(candidatePaths, "/app/bin/qy-agent", "/app/qy-agent", "bin/qy-agent")
 	}
 
 	for _, p := range candidatePaths {
 		if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
 			w.Header().Set("Content-Type", "application/octet-stream")
-			w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=qy-agent-linux-%s", arch))
+			w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", fileName))
 			http.ServeFile(w, r, p)
 			return
 		}
 	}
 
-	// If binary does not exist on disk, attempt current executable as fallback
 	if exe, err := os.Executable(); err == nil {
 		dir := filepath.Dir(exe)
-		binP := filepath.Join(dir, "qy-agent")
-		if fi, err := os.Stat(binP); err == nil && !fi.IsDir() {
-			w.Header().Set("Content-Type", "application/octet-stream")
-			http.ServeFile(w, r, binP)
-			return
+		binP := filepath.Join(dir, "qy-agent"+ext)
+		if osName == "linux" {
+			if fi, err := os.Stat(binP); err == nil && !fi.IsDir() {
+				w.Header().Set("Content-Type", "application/octet-stream")
+				http.ServeFile(w, r, binP)
+				return
+			}
 		}
 	}
 
-	s.writeError(w, http.StatusNotFound, fmt.Sprintf("未在服务端找到适用于 %s 架构的 qy-agent 二进制文件", arch))
+	s.writeError(w, http.StatusNotFound, fmt.Sprintf("未在服务端找到适用于 %s/%s 的 qy-agent 二进制文件", osName, arch))
+}
+
+// GET /install.ps1 & GET /api/v1/agent/install.ps1
+func (s *Server) handleAgentInstallPS1(w http.ResponseWriter, r *http.Request) {
+	ps1 := `# QY-DASH Agent Windows PowerShell Installer
+param(
+    [string]$Server = "",
+    [string]$Secret = "",
+    [string]$Id = "",
+    [string]$Name = ""
+)
+$ErrorActionPreference = "Stop"
+if (-not $Server -or -not $Secret) {
+    Write-Host "Usage: irm <URL>/install.ps1 | iex (or pass -Server and -Secret)" -ForegroundColor Red
+    exit 1
+}
+$arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
+$installDir = "$env:ProgramData\qy-agent"
+New-Item -ItemType Directory -Force -Path $installDir | Out-Null
+$binPath = "$installDir\qy-dash-agent.exe"
+$dlUrl = "$($Server.TrimEnd('/'))/api/v1/agent/bin/windows-$arch"
+Write-Host "Downloading QY-DASH Agent from $dlUrl ..." -ForegroundColor Cyan
+Invoke-WebRequest -Uri $dlUrl -OutFile $binPath -UseBasicParsing
+$argList = @("--server", $Server, "--secret", $Secret)
+if ($Id) { $argList += @("--id", $Id) }
+if ($Name) { $argList += @("--name", $Name) }
+$taskName = "QY-DASH-Agent"
+$action = New-ScheduledTaskAction -Execute $binPath -Argument ($argList -join " ")
+$trigger = New-ScheduledTaskTrigger -AtStartup
+$principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -RunLevel Highest
+Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
+Start-ScheduledTask -TaskName $taskName
+Write-Host "QY-DASH Agent installed and started via Task Scheduler ($taskName)." -ForegroundColor Green
+`
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(ps1))
 }
 
 func newRandomNodeID() string {
@@ -1163,6 +1239,7 @@ func (s *Server) handleAgentInstallInfo(w http.ResponseWriter, r *http.Request) 
 	installCmd := fmt.Sprintf("curl -fsSL %s/install.sh | sh -s -- --server %s --secret %s --id %s", serverURL, serverURL, secret, nodeID)
 	dockerCmd := fmt.Sprintf("docker run -d --name qy-dash-agent --restart always --net=host ghcr.io/%s:latest /app/qy-dash-agent --server %s --secret %s --id %s",
 		"wenfer/qy-dash", serverURL, secret, nodeID)
+	windowsCmd := fmt.Sprintf(`$s="$env:TEMP\qy-install.ps1"; irm %s/install.ps1 -OutFile $s; & $s -Server '%s' -Secret '%s' -Id '%s'`, serverURL, serverURL, secret, nodeID)
 
 	resp := map[string]any{
 		"server_url":  serverURL,
@@ -1170,6 +1247,7 @@ func (s *Server) handleAgentInstallInfo(w http.ResponseWriter, r *http.Request) 
 		"node_id":     nodeID,
 		"install_cmd": installCmd,
 		"docker_cmd":  dockerCmd,
+		"windows_cmd": windowsCmd,
 	}
 	if serverName != "" {
 		resp["server_name"] = serverName
@@ -1274,6 +1352,11 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 				s.agentHub.CloseTerminalSession(sessionID)
 			}
 
+		case model.FrameExecOutput:
+			if len(payload) > 0 {
+				s.agentHub.DispatchExecOutput(sessionID, payload)
+			}
+
 		case model.FrameExecResp:
 			if len(payload) >= 1 {
 				exitCode := int(payload[0])
@@ -1283,6 +1366,11 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 
 		case model.FrameFetchResp:
 			s.agentHub.DispatchFetchResult(sessionID, payload)
+
+		case model.FramePingResult:
+			if s.pingScheduler != nil {
+				s.pingScheduler.HandleAgentResults(clientID, payload)
+			}
 		}
 	}
 }

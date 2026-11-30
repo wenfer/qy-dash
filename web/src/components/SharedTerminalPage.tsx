@@ -238,7 +238,7 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
   if (!loading && error) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
-        <div className="max-w-md w-full p-6 rounded-lg bg-slate-900 border border-slate-800 shadow-xl text-center space-y-4">
+        <div className="max-w-md w-full p-6 rounded-lg bg-slate-900 border border-slate-800 text-center space-y-4">
           <AlertTriangle size={24} className="text-bad mx-auto" />
           <div>
             <h2 className="text-lg font-semibold text-white">终端分享链接已失效</h2>

@@ -45,6 +45,7 @@ import { useModalBackdrop } from '../hooks/useModalBackdrop';
 import { usePluginDrawerActions } from '../plugins/registry';
 import { PluginDrawerActionDefinition, DrawerActionContext } from '../plugins/types';
 import { PluginErrorBoundary } from '../plugins/PluginErrorBoundary';
+import { ServerChartsSection } from './MetricsChart';
 
 interface ServerDrawerProps {
   isOpen: boolean;
@@ -427,7 +428,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
       <div className="fixed inset-y-0 right-0 w-full sm:w-auto max-w-full flex sm:pl-10">
         <div
-          className="w-full sm:w-screen max-w-md glass-modal border-l border-slate-200/70 dark:border-white/10 flex flex-col justify-between shadow-2xl animate-in slide-in-from-right duration-200"
+          className="w-full sm:w-screen max-w-md glass-modal border-l border-slate-200/70 dark:border-white/10 flex flex-col justify-between animate-in slide-in-from-right duration-200"
           role="dialog"
           aria-modal="true"
           aria-labelledby="server-drawer-title"
@@ -557,6 +558,135 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 );
               })()}
             </div>
+
+            {/* GPU Telemetry Section */}
+            {stats?.gpus && stats.gpus.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <Activity size={15} className="text-accent shrink-0" />
+                    <span className="text-sm font-semibold text-slate-800 dark:text-white">
+                      GPU 监控 ({stats.gpus.length})
+                    </span>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  {stats.gpus.map((gpu) => {
+                    const usagePct = Math.min(100, Math.max(0, gpu.usage || 0));
+                    const vramPct = Math.min(100, Math.max(0, gpu.mem_percent || 0));
+                    const usageColor = usagePct > 90 ? 'bg-bad' : usagePct > 80 ? 'bg-warn' : 'bg-accent';
+                    const vramColor = vramPct > 90 ? 'bg-bad' : vramPct > 80 ? 'bg-warn' : 'bg-accent';
+                    return (
+                      <div key={gpu.index} className="p-3 rounded-lg glass-section space-y-2 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-slate-900 dark:text-white truncate">
+                            #{gpu.index} {gpu.name}
+                          </span>
+                          <div className="flex items-center gap-2 shrink-0 font-mono text-2xs text-slate-500 dark:text-slate-400">
+                            {gpu.temperature ? (
+                              <span className={gpu.temperature >= 85 ? 'text-bad font-semibold' : gpu.temperature >= 75 ? 'text-warn' : ''}>
+                                {gpu.temperature.toFixed(0)}°C
+                              </span>
+                            ) : null}
+                            {gpu.power_draw ? <span>{gpu.power_draw.toFixed(0)}W</span> : null}
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <div className="flex items-center justify-between text-2xs text-slate-600 dark:text-slate-400 mb-1">
+                              <span>核心负载</span>
+                              <span className="font-mono font-semibold text-slate-900 dark:text-white tabular-nums">
+                                {usagePct.toFixed(1)}%
+                              </span>
+                            </div>
+                            <div className="w-full bg-white/55 dark:bg-white/[0.08] rounded-full h-1.5 overflow-hidden">
+                              <div className={`h-1.5 rounded-full ${usageColor}`} style={{ width: `${usagePct}%` }} />
+                            </div>
+                          </div>
+                          <div>
+                            <div className="flex items-center justify-between text-2xs text-slate-600 dark:text-slate-400 mb-1">
+                              <span>显存</span>
+                              <span className="font-mono text-slate-900 dark:text-white tabular-nums">
+                                {gpu.mem_total > 0 ? `${formatBytes(gpu.mem_used)}/${formatBytes(gpu.mem_total)}` : '--'}
+                              </span>
+                            </div>
+                            <div className="w-full bg-white/55 dark:bg-white/[0.08] rounded-full h-1.5 overflow-hidden">
+                              <div className={`h-1.5 rounded-full ${vramColor}`} style={{ width: `${vramPct}%` }} />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 历史负载、网络趋势与定时 Ping 拨测 */}
+            <ServerChartsSection serverId={s.id} />
+
+            {/* 硬件明细：进程数、温度传感器与多磁盘分区 */}
+            {(Boolean(stats?.process_count) ||
+              (stats?.temperatures && stats.temperatures.length > 0) ||
+              (stats?.disk_partitions && stats.disk_partitions.length > 0)) && (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <HardDrive size={15} className="text-accent shrink-0" />
+                    <span className="text-sm font-semibold text-slate-800 dark:text-white">
+                      硬件传感器与磁盘分区
+                    </span>
+                  </div>
+                  {stats?.process_count ? (
+                    <span className="text-2xs font-mono text-slate-500 dark:text-slate-400">
+                      进程数: <strong className="text-slate-800 dark:text-white">{stats.process_count}</strong>
+                    </span>
+                  ) : null}
+                </div>
+
+                {stats?.temperatures && stats.temperatures.length > 0 && (
+                  <div className="p-2.5 rounded-lg glass-section flex flex-wrap gap-1.5">
+                    {stats.temperatures.map((temp) => (
+                      <span
+                        key={temp.name}
+                        className={`px-2 py-0.5 rounded glass-chip font-mono text-2xs ${
+                          temp.temperature >= 85
+                            ? 'text-bad font-semibold'
+                            : temp.temperature >= 70
+                            ? 'text-warn'
+                            : 'text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        {temp.name}: {temp.temperature.toFixed(1)}°C
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {stats?.disk_partitions && stats.disk_partitions.length > 0 && (
+                  <div className="p-3 rounded-lg glass-section space-y-2">
+                    {stats.disk_partitions.map((part) => (
+                      <div key={part.mount_point} className="space-y-1 text-2xs">
+                        <div className="flex items-center justify-between font-mono">
+                          <span className="text-slate-700 dark:text-slate-200 truncate" title={`${part.device || ''} (${part.fs_type || ''})`}>
+                            {part.mount_point} <span className="text-slate-400">({part.fs_type})</span>
+                          </span>
+                          <span className="text-slate-600 dark:text-slate-300 shrink-0">
+                            {formatBytes(part.used)} / {formatBytes(part.total)} ({part.percent.toFixed(0)}%)
+                          </span>
+                        </div>
+                        <div className="w-full bg-white/55 dark:bg-white/[0.08] rounded-full h-1 overflow-hidden">
+                          <div
+                            className={`h-1 rounded-full ${part.percent > 90 ? 'bg-bad' : part.percent > 80 ? 'bg-warn' : 'bg-teal-500'}`}
+                            style={{ width: `${Math.min(100, Math.max(0, part.percent))}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* 1. Network & System Diagnostic Tools */}
             <div>

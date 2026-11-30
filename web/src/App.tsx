@@ -9,9 +9,12 @@ import { ServerTable } from './components/ServerTable';
 import { DashboardModals } from './components/DashboardModals';
 import { useDashboardModals } from './hooks/useDashboardModals';
 import { SharedTerminalPage } from './components/SharedTerminalPage';
+import { PublicStatusPage } from './components/PublicStatusPage';
+import { LoginModal } from './components/LoginModal';
 import { isServerOnline } from './utils/format';
-import { apiFetch, getWsUrl, checkAuth, logout, reorderServers } from './utils/api';
-import { Theme, getStoredTheme, applyThemeToDocument } from './utils/theme';
+import { apiFetch, getWsUrl, checkAuth, logout, reorderServers, setAuthToken, getPublicStatus, getThemes } from './utils/api';
+import { Theme, getStoredTheme, applyThemeToDocument, BUILTIN_THEME_PACKS } from './utils/theme';
+import { ThemePack } from './types';
 import { usePluginTabs } from './plugins/registry';
 import { PluginErrorBoundary } from './plugins/PluginErrorBoundary';
 import {
@@ -178,6 +181,11 @@ const DashboardMain: React.FC = () => {
   const [purgingId, setPurgingId] = useState<string | null>(null);
 
   const [theme, setTheme] = useState<Theme>(getStoredTheme);
+  const [activeThemePack, setActiveThemePack] = useState<ThemePack | null>(null);
+  const [publicEnabled, setPublicEnabled] = useState(false);
+  const [showVisitorLogin, setShowVisitorLogin] = useState(false);
+  const [oidcError, setOidcError] = useState<string | null>(null);
+  const [isPublicHash, setIsPublicHash] = useState(() => window.location.hash.toLowerCase().startsWith('#/status'));
   const [privacyMode, setPrivacyMode] = useState<boolean>(() => {
     try {
       return localStorage.getItem('qy-dash:privacy-mode') === '1';
@@ -199,20 +207,56 @@ const DashboardMain: React.FC = () => {
   const handleToggleTheme = () => {
     const nextTheme: Theme = theme === 'light' ? 'dark' : 'light';
     setTheme(nextTheme);
-    applyThemeToDocument(nextTheme);
+    applyThemeToDocument(nextTheme, activeThemePack);
   };
 
   useEffect(() => {
-    applyThemeToDocument(theme);
-  }, [theme]);
+    applyThemeToDocument(theme, activeThemePack);
+  }, [theme, activeThemePack]);
 
-  // Check auth status on mount
+  // Check auth status, OIDC callback, public status & theme pack on mount
   useEffect(() => {
     let mounted = true;
 
+    const handleHashStatus = () => {
+      setIsPublicHash(window.location.hash.toLowerCase().startsWith('#/status'));
+    };
+    window.addEventListener('hashchange', handleHashStatus);
+
+    // Handle OIDC redirect fragment (#oidc_token=...&username=... or #oidc_error=...)
+    const rawHash = window.location.hash;
+    if (rawHash.startsWith('#oidc_token=')) {
+      const params = new URLSearchParams(rawHash.slice(1));
+      const tok = params.get('oidc_token');
+      const usr = params.get('username');
+      if (tok) {
+        setAuthToken(tok);
+        if (usr) setUsername(usr);
+        window.history.replaceState(null, '', '#/servers');
+      }
+    } else if (rawHash.startsWith('#oidc_error=')) {
+      const params = new URLSearchParams(rawHash.slice(1));
+      setOidcError(params.get('oidc_error') || 'OIDC 登录失败');
+      window.history.replaceState(null, '', '#/');
+    }
+
+    // Load active theme pack from server
+    getThemes()
+      .then((cfg) => {
+        if (!mounted) return;
+        const packs = [...BUILTIN_THEME_PACKS, ...(cfg.custom_packs || [])];
+        const found = packs.find((p) => p.id === cfg.active_theme_id) || BUILTIN_THEME_PACKS[0];
+        setActiveThemePack(found);
+      })
+      .catch(() => {});
+
     const verify = async () => {
-      const res = await checkAuth();
+      const [res, pub] = await Promise.all([
+        checkAuth(),
+        getPublicStatus().catch(() => ({ enabled: false })),
+      ]);
       if (!mounted) return;
+      setPublicEnabled(Boolean(pub.enabled));
       if (res.authenticated) {
         setIsAuthenticated(true);
         if (res.username) setUsername(res.username);
@@ -230,6 +274,7 @@ const DashboardMain: React.FC = () => {
 
     return () => {
       mounted = false;
+      window.removeEventListener('hashchange', handleHashStatus);
       window.removeEventListener('qy-auth-unauthorized', handleUnauthorized);
     };
   }, []);
@@ -743,6 +788,33 @@ const DashboardMain: React.FC = () => {
     );
   }
 
+  // Public Read-Only Status Page mode (when explicitly at #/status OR unauthenticated & public status enabled)
+  if (isPublicHash || (isAuthenticated === false && publicEnabled)) {
+    return (
+      <>
+        <PublicStatusPage
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
+          onRequestLogin={() => setShowVisitorLogin(true)}
+        />
+        <LoginModal
+          isOpen={showVisitorLogin}
+          onLoginSuccess={(user) => {
+            setUsername(user);
+            setIsAuthenticated(true);
+            setShowVisitorLogin(false);
+            if (isPublicHash) {
+              window.location.hash = '#/servers';
+              setIsPublicHash(false);
+            }
+          }}
+          onCancel={() => setShowVisitorLogin(false)}
+          initialError={oidcError}
+        />
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-transparent text-slate-900 dark:text-slate-100 transition-colors duration-150 selection:bg-accent/20 selection:text-accent dark:selection:text-accent">
       <Header
@@ -753,6 +825,8 @@ const DashboardMain: React.FC = () => {
         onOpenNotification={modals.openNotificationModal}
         onOpenPortCheck={() => modals.openPortCheckModal(null)}
         onOpenPluginMarket={modals.openPluginMarketModal}
+        onOpenPingTasks={modals.openPingTasksModal}
+        onOpenSystemSettings={modals.openSystemSettingsModal}
         viewMode={viewMode}
         onToggleViewMode={setViewMode}
         wsConnected={wsConnected}
@@ -1105,6 +1179,13 @@ const DashboardMain: React.FC = () => {
         onDeleteServer={handleDelete}
         purgingId={purgingId}
         privacyMode={privacyMode}
+        theme={theme}
+        onThemeChange={(t) => {
+          setTheme(t);
+          applyThemeToDocument(t, activeThemePack);
+        }}
+        onThemePackApplied={(p) => setActiveThemePack(p)}
+        loginError={oidcError}
       />
     </div>
   );

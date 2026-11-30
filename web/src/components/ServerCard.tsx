@@ -96,11 +96,11 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 
   const memPercent = stats?.mem_percent ?? 0;
   const memBarColor =
-    memPercent > 90 ? 'bg-bad' : memPercent > 80 ? 'bg-warn' : 'bg-indigo-500 dark:bg-indigo-400';
+    memPercent > 90 ? 'bg-bad' : memPercent > 80 ? 'bg-warn' : 'bg-accent';
 
   const diskPercent = stats?.disk_percent ?? 0;
   const diskBarColor =
-    diskPercent > 90 ? 'bg-bad' : diskPercent > 80 ? 'bg-warn' : 'bg-teal-500 dark:bg-teal-400';
+    diskPercent > 90 ? 'bg-bad' : diskPercent > 80 ? 'bg-warn' : 'bg-accent';
 
   const netTypeLabel = formatNetworkType(s.network_type, s.nat_port_range);
   const renewal = getRenewalInfo(s.expires_at);
@@ -378,6 +378,14 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 <span className="text-2xs px-1.5 py-0.5 rounded-sm font-medium bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/80 shrink-0">
                   域名
                 </span>
+                {proxyNodes.some((n) => n.ddns_enabled) && (
+                  <span
+                    className="text-2xs px-1.5 py-0.5 rounded-sm font-medium bg-accent/10 text-accent border border-accent/20 shrink-0"
+                    title="已开启 DDNS：公网 IP 变更时自动更新 Cloudflare 解析"
+                  >
+                    DDNS
+                  </span>
+                )}
                 <span
                   className="font-mono text-slate-800 dark:text-slate-200 truncate select-all text-xs font-normal"
                   title={privacyMode ? '已隐藏域名' : ips.domain}
@@ -404,7 +412,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           <div className="flex items-center justify-between text-2xs text-slate-500 dark:text-slate-400 pt-1 mt-0.5 border-t border-slate-100 dark:border-slate-800 font-normal">
             <span
               className="truncate min-w-0 flex-1 mr-1"
-              title={`${stats?.os || 'Linux'}${stats?.arch ? ` (${stats.arch})` : ''}${stats?.cpu_model ? ` | ${stats.cpu_model}` : ''}${stats?.cpu_cores ? ` (${stats.cpu_cores}C)` : ''}`}
+              title={`${stats?.os || 'Linux'}${stats?.arch ? ` (${stats.arch})` : ''}${stats?.cpu_model ? ` | ${stats.cpu_model}` : ''}${stats?.cpu_cores ? ` (${stats.cpu_cores}C)` : ''}${stats?.gpus && stats.gpus.length > 0 ? ` | GPU: ${stats.gpus.map((g) => g.name).join(', ')}` : ''}`}
             >
               {[
                 stats?.arch ? `${formatOS(stats?.os)} ${formatArch(stats?.arch)}` : formatOS(stats?.os),
@@ -476,8 +484,11 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   style={{ width: `${Math.min(100, Math.max(0, stats?.mem_percent ?? 0))}%` }}
                 />
               </div>
-              <div className="text-2xs text-slate-600 dark:text-slate-400 font-mono font-medium truncate mt-0.5">
-                {formatBytes(stats?.mem_used ?? 0)}
+              <div className="text-2xs text-slate-600 dark:text-slate-400 font-mono font-medium mt-0.5 flex flex-wrap items-baseline gap-x-0.5 leading-tight">
+                <span>{formatBytes(stats?.mem_used ?? 0)}</span>
+                <span className="text-slate-400 dark:text-slate-500">
+                  / {stats?.mem_total ? formatBytes(stats.mem_total) : '--'}
+                </span>
               </div>
             </div>
 
@@ -498,16 +509,68 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   style={{ width: `${Math.min(100, Math.max(0, stats?.disk_percent ?? 0))}%` }}
                 />
               </div>
-              <div className="text-2xs text-slate-600 dark:text-slate-400 font-mono font-medium truncate mt-0.5 flex items-center justify-between">
-                <span>{formatBytes(stats?.disk_used ?? 0)}</span>
+              <div className="text-2xs text-slate-600 dark:text-slate-400 font-mono font-medium mt-0.5 flex items-baseline justify-between gap-1 leading-tight">
+                <span className="flex flex-wrap items-baseline gap-x-0.5 min-w-0">
+                  <span>{formatBytes(stats?.disk_used ?? 0)}</span>
+                  <span className="text-slate-400 dark:text-slate-500">
+                    / {stats?.disk_total ? formatBytes(stats.disk_total) : '--'}
+                  </span>
+                </span>
                 {s.network_type === 'ipv4_nat' && (
-                  <span className="text-2xs text-slate-500 dark:text-slate-400 font-sans font-medium" title="NAT 小盘自动守护">
+                  <span className="text-2xs text-slate-500 dark:text-slate-400 font-sans font-medium shrink-0" title="NAT 小盘自动守护">
                     瘦身
                   </span>
                 )}
               </div>
             </div>
           </div>
+
+          {/* GPU Telemetry (shown only when GPU is detected) */}
+          {stats?.gpus && stats.gpus.length > 0 && (() => {
+            const gpus = stats.gpus;
+            const avgUsage = gpus.reduce((acc, g) => acc + (g.usage || 0), 0) / gpus.length;
+            const totalVram = gpus.reduce((acc, g) => acc + (g.mem_total || 0), 0);
+            const usedVram = gpus.reduce((acc, g) => acc + (g.mem_used || 0), 0);
+            const maxTemp = Math.max(...gpus.map((g) => g.temperature || 0));
+            const gpuBarColor = avgUsage > 90 ? 'bg-bad' : avgUsage > 80 ? 'bg-warn' : 'bg-accent';
+            const label = gpus.length === 1
+              ? gpus[0].name.replace(/^NVIDIA\s+(GeForce\s+)?/i, '')
+              : `${gpus.length}× ${gpus[0].name.replace(/^NVIDIA\s+(GeForce\s+)?/i, '')}`;
+            const tooltip = gpus
+              .map((g) => `#${g.index} ${g.name}: ${g.usage.toFixed(0)}% · 显存 ${formatBytes(g.mem_used)}/${formatBytes(g.mem_total)}${g.temperature ? ` · ${g.temperature.toFixed(0)}°C` : ''}${g.power_draw ? ` · ${g.power_draw.toFixed(0)}W` : ''}`)
+              .join('\n');
+
+            return (
+              <div className="mt-2 pt-1.5 border-t border-slate-100 dark:border-slate-800/80" title={tooltip}>
+                <div className="flex items-center justify-between text-2xs text-slate-700 dark:text-slate-300 mb-0.5 gap-2">
+                  <span className="font-semibold truncate min-w-0">
+                    GPU <span className="font-normal text-slate-500 dark:text-slate-400">· {label}</span>
+                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0 font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                    {totalVram > 0 && (
+                      <span className="text-slate-500 dark:text-slate-400">
+                        {formatBytes(usedVram)}/{formatBytes(totalVram)}
+                      </span>
+                    )}
+                    {maxTemp > 0 && (
+                      <span className={maxTemp >= 85 ? 'text-bad font-semibold' : maxTemp >= 75 ? 'text-warn' : 'text-slate-500 dark:text-slate-400'}>
+                        {maxTemp.toFixed(0)}°C
+                      </span>
+                    )}
+                    <span className="font-semibold text-slate-900 dark:text-white">
+                      {avgUsage.toFixed(0)}%
+                    </span>
+                  </div>
+                </div>
+                <div className="w-full bg-white/55 dark:bg-white/[0.08] rounded-full h-1 overflow-hidden">
+                  <div
+                    className={`h-1 rounded-full transition-[width] duration-150 ease-out ${isOnline ? gpuBarColor : 'bg-slate-300 dark:bg-slate-600'}`}
+                    style={{ width: `${Math.min(100, Math.max(0, avgUsage))}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Real-time Network Rates */}
@@ -537,6 +600,27 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </div>
           </div>
         </div>
+
+        {(s.traffic_limit_bytes ?? 0) > 0 && (() => {
+          const limit = s.traffic_limit_bytes!;
+          const used = stats?.traffic_used_bytes ?? ((stats?.month_total_sent ?? 0) + (stats?.month_total_recv ?? 0));
+          const pct = Math.min(100, Math.max(0, (used / limit) * 100));
+          const barColor = pct >= 100 ? 'bg-bad' : pct >= 80 ? 'bg-warn' : 'bg-ok';
+          const modeLabel = s.traffic_calc_mode === 'out' ? '仅出站' : s.traffic_calc_mode === 'in' ? '仅入站' : s.traffic_calc_mode === 'max' ? '取大值' : '双向';
+          return (
+            <div className="mb-1 pb-1.5 border-t border-slate-100 dark:border-slate-800/70 pt-1.5">
+              <div className="flex items-center justify-between text-2xs text-slate-500 dark:text-slate-400 mb-0.5">
+                <span>流量配额 ({modeLabel}{s.traffic_reset_day ? ` · ${s.traffic_reset_day}日重置` : ''})</span>
+                <span className="font-mono font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                  {formatBytes(used)} / {formatBytes(limit)} ({pct.toFixed(0)}%)
+                </span>
+              </div>
+              <div className="w-full bg-white/55 dark:bg-white/[0.08] rounded-full h-1 overflow-hidden">
+                <div className={`h-1 rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {proxyNodes.length > 0 && (

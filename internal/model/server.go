@@ -72,6 +72,12 @@ type Server struct {
 	GFWStatusV6  GFWStatus  `json:"gfw_status_v6"`             // unknown / normal / blocked
 	GFWCheckedAt *time.Time `json:"gfw_checked_at,omitempty"`  // 上次被墙检测时间
 
+	// ---- 月流量配额与访客状态页可见性 ----
+	TrafficLimitBytes int64  `json:"traffic_limit_bytes"` // 月流量上限（字节），0 表示不限
+	TrafficResetDay   int    `json:"traffic_reset_day"`   // 账单重置日（1-31），0 表示自然月 1 日
+	TrafficCalcMode   string `json:"traffic_calc_mode"`   // both(双向合计) | out(仅出站) | in(仅入站) | max(取大值)
+	PublicVisible     bool   `json:"public_visible"`      // 是否在公开只读状态页展示
+
 	Status        ServerStatus `json:"status"`          // online / offline / unknown
 	PingLatencyMs int64        `json:"ping_latency_ms"` // Latency in ms (-1 if unreachable)
 	SortOrder     int          `json:"sort_order"`      // 手动排序权重（升序）
@@ -267,4 +273,77 @@ func DaysUntilExpiry(expiresAt *time.Time, now time.Time) (days int, hasExpiry b
 
 	diffDays := int(expDate.Sub(nowDate).Hours() / 24)
 	return diffDays, true
+}
+
+// NormalizeTrafficCalcMode normalizes traffic accounting mode to one of:
+// "both" (default), "out", "in", or "max".
+func NormalizeTrafficCalcMode(mode string) string {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case "out", "upload", "egress":
+		return "out"
+	case "in", "download", "ingress":
+		return "in"
+	case "max":
+		return "max"
+	default:
+		return "both"
+	}
+}
+
+// ComputeEffectiveTraffic computes billed traffic bytes from sent/recv counters
+// according to the configured calculation mode ("both", "out", "in", "max").
+func ComputeEffectiveTraffic(sent, recv uint64, mode string) uint64 {
+	switch NormalizeTrafficCalcMode(mode) {
+	case "out":
+		return sent
+	case "in":
+		return recv
+	case "max":
+		if sent >= recv {
+			return sent
+		}
+		return recv
+	default:
+		return sent + recv
+	}
+}
+
+// TrafficCycleWindow returns the inclusive [startDate, endDate] ("YYYY-MM-DD") and cycleKey
+// for the server's active billing cycle containing now.
+// When resetDay <= 0, it uses the natural calendar month.
+// When resetDay is 1..31, it starts on that day of the current or previous month (clamped to month length).
+func TrafficCycleWindow(resetDay int, now time.Time) (startDate, endDate, cycleKey string) {
+	if resetDay <= 0 {
+		y, m, _ := now.Date()
+		first := time.Date(y, m, 1, 0, 0, 0, 0, now.Location())
+		last := first.AddDate(0, 1, -1)
+		return first.Format("2006-01-02"), last.Format("2006-01-02"), first.Format("2006-01")
+	}
+	if resetDay > 31 {
+		resetDay = 31
+	}
+
+	clampDay := func(year int, month time.Month, day int, loc *time.Location) time.Time {
+		lastOfMonth := time.Date(year, month+1, 0, 0, 0, 0, 0, loc).Day()
+		if day > lastOfMonth {
+			day = lastOfMonth
+		}
+		return time.Date(year, month, day, 0, 0, 0, 0, loc)
+	}
+
+	y, m, d := now.Date()
+	loc := now.Location()
+	curReset := clampDay(y, m, resetDay, loc)
+	var start time.Time
+	if d >= curReset.Day() {
+		start = curReset
+	} else {
+		prev := time.Date(y, m, 1, 0, 0, 0, 0, loc).AddDate(0, -1, 0)
+		start = clampDay(prev.Year(), prev.Month(), resetDay, loc)
+	}
+	nextReset := start.AddDate(0, 1, 0)
+	nextReset = clampDay(nextReset.Year(), nextReset.Month(), resetDay, loc)
+	end := nextReset.AddDate(0, 0, -1)
+	sStr := start.Format("2006-01-02")
+	return sStr, end.Format("2006-01-02"), sStr
 }
