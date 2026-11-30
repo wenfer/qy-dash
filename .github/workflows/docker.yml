@@ -45,7 +45,7 @@ jobs:
           REG_IMG=$(echo "${{ env.GHCR_REGISTRY }}/${{ github.repository_owner }}/qy-dash" | tr '[:upper:]' '[:lower:]')
           echo "REGISTRY_IMAGE=${REG_IMG}" >> $GITHUB_ENV
           if [[ "${{ github.event_name }}" != "workflow_dispatch" || "${{ inputs.push }}" == "true" ]]; then
-            echo "BUILD_OUTPUT=type=image,name=${REG_IMG},push-by-digest=true,name-canonical=true,push=true" >> $GITHUB_ENV
+            echo "BUILD_OUTPUT=type=image,name=${REG_IMG}:build-${{ github.run_id }}-${{ matrix.arch }},push=true" >> $GITHUB_ENV
           else
             echo "BUILD_OUTPUT=type=image,push=false" >> $GITHUB_ENV
           fi
@@ -123,8 +123,8 @@ jobs:
             org.opencontainers.image.url=https://github.com/wenfer/qy-plugins
             org.opencontainers.image.documentation=https://github.com/wenfer/qy-plugins/blob/main/docs/USER_GUIDE.md
 
-      # 7. Native Docker Packaging & Push by Digest (Pure native runner, no QEMU)
-      - name: Build and Push by Digest
+      # 7. Native Docker Packaging & Push Arch Tag (Pure native runner, no QEMU)
+      - name: Build and Push Arch Image
         id: build
         uses: docker/build-push-action@v7
         with:
@@ -135,23 +135,6 @@ jobs:
             TARGETARCH=${{ matrix.arch }}
           labels: ${{ steps.meta.outputs.labels }}
           outputs: ${{ env.BUILD_OUTPUT }}
-
-      # 8. Export and Upload Digest Artifact
-      - name: Export digest
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.push }}
-        run: |
-          mkdir -p /tmp/digests
-          digest="${{ steps.build.outputs.digest }}"
-          touch "/tmp/digests/${digest#sha256:}"
-
-      - name: Upload digest
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.push }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: digests-${{ matrix.arch }}
-          path: /tmp/digests/*
-          if-no-files-found: error
-          retention-days: 1
 
   # ---------------------------------------------------------------------------
   # 2. Merge Manifests & Deploy Job (Combine amd64 + arm64 manifests)
@@ -171,13 +154,6 @@ jobs:
       - name: Configure Image Name
         run: |
           echo "REGISTRY_IMAGE=$(echo "${{ env.GHCR_REGISTRY }}/${{ github.repository_owner }}/qy-dash" | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
-
-      - name: Download digests
-        uses: actions/download-artifact@v4
-        with:
-          path: /tmp/digests
-          pattern: digests-*
-          merge-multiple: true
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -207,21 +183,14 @@ jobs:
             org.opencontainers.image.documentation=https://github.com/wenfer/qy-plugins/blob/main/docs/USER_GUIDE.md
 
       - name: Create Multi-Arch Manifest List and Push
-        working-directory: /tmp/digests
         run: |
-          echo "📥 已下载架构镜像摘要列表:"
-          ls -lh
           TAGS=$(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON")
           echo "🏷️ 生成的目标镜像标签: $TAGS"
-          DIGESTS=""
-          for f in *; do
-            if [[ -f "$f" ]]; then
-              DIGESTS="${DIGESTS} ${{ env.REGISTRY_IMAGE }}@sha256:$f"
-            fi
-          done
-          echo "📦 关联的多架构摘要:${DIGESTS}"
+          AMD64_REF="${{ env.REGISTRY_IMAGE }}:build-${{ github.run_id }}-amd64"
+          ARM64_REF="${{ env.REGISTRY_IMAGE }}:build-${{ github.run_id }}-arm64"
+          echo "📦 关联的多架构源镜像: ${AMD64_REF} ${ARM64_REF}"
           set -x
-          docker buildx imagetools create $TAGS $DIGESTS
+          docker buildx imagetools create $TAGS "$AMD64_REF" "$ARM64_REF"
 
       - name: Inspect Multi-Arch Manifest
         run: |
