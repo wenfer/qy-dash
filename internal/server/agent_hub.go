@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -32,8 +33,12 @@ type AgentHub struct {
 }
 
 type execWaiter struct {
-	clientID string
-	ch       chan *ExecResult
+	clientID  string
+	ch        chan *ExecResult
+	onChunk   func([]byte)
+	mu        sync.Mutex
+	buf       strings.Builder
+	hasChunks bool
 }
 
 type fetchWaiter struct {
@@ -269,6 +274,11 @@ func (h *AgentHub) ExecScript(ctx context.Context, clientID string, script strin
 
 // ExecScriptFull executes a script on the remote agent and returns the complete ExecResult (ExitCode and Output)
 func (h *AgentHub) ExecScriptFull(ctx context.Context, clientID string, script string) (*ExecResult, error) {
+	return h.ExecScriptStream(ctx, clientID, script, nil)
+}
+
+// ExecScriptStream executes a script on the remote agent and streams output chunks via onChunk as they arrive.
+func (h *AgentHub) ExecScriptStream(ctx context.Context, clientID string, script string, onChunk func([]byte)) (*ExecResult, error) {
 	agent := h.GetAgent(clientID)
 	if agent == nil {
 		return nil, fmt.Errorf("目标主机 Agent (ID: %s) 处于离线状态", clientID)
@@ -282,6 +292,7 @@ func (h *AgentHub) ExecScriptFull(ctx context.Context, clientID string, script s
 	w := &execWaiter{
 		clientID: clientID,
 		ch:       make(chan *ExecResult, 1),
+		onChunk:  onChunk,
 	}
 	h.execMu.Lock()
 	h.execWaiters[sessionID] = w
@@ -305,6 +316,28 @@ func (h *AgentHub) ExecScriptFull(ctx context.Context, clientID string, script s
 	}
 }
 
+// DispatchExecOutput forwards a streaming output chunk from agent to the waiting caller.
+func (h *AgentHub) DispatchExecOutput(sessionID uint32, chunk []byte) {
+	if len(chunk) == 0 {
+		return
+	}
+	h.execMu.Lock()
+	w, ok := h.execWaiters[sessionID]
+	h.execMu.Unlock()
+	if !ok || w == nil {
+		return
+	}
+
+	copied := append([]byte(nil), chunk...)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.hasChunks = true
+	w.buf.Write(copied)
+	if w.onChunk != nil {
+		w.onChunk(copied)
+	}
+}
+
 // DispatchExecResult dispatches the command execution response from agent to the waiting caller
 func (h *AgentHub) DispatchExecResult(sessionID uint32, exitCode int, output string) {
 	h.execMu.Lock()
@@ -312,8 +345,21 @@ func (h *AgentHub) DispatchExecResult(sessionID uint32, exitCode int, output str
 	h.execMu.Unlock()
 
 	if ok && w != nil {
+		w.mu.Lock()
+		finalOutput := output
+		if w.hasChunks {
+			if output != "" && w.buf.Len() == 0 {
+				w.buf.WriteString(output)
+			}
+			finalOutput = w.buf.String()
+		} else if output != "" && w.onChunk != nil {
+			// Fallback for older agents that only send output in FrameExecResp
+			w.onChunk([]byte(output))
+		}
+		w.mu.Unlock()
+
 		select {
-		case w.ch <- &ExecResult{ExitCode: exitCode, Output: output}:
+		case w.ch <- &ExecResult{ExitCode: exitCode, Output: finalOutput}:
 		default:
 		}
 	}

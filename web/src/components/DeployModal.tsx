@@ -37,6 +37,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
   const [sni, setSni] = useState(DEFAULT_REALITY_SNI);
   const [subdomain, setSubdomain] = useState('');
   const [autoCF, setAutoCF] = useState(false);
+  const [enableDDNS, setEnableDDNS] = useState(false);
   const [enableBBR, setEnableBBR] = useState(true);
 
   const [deploying, setDeploying] = useState(false);
@@ -61,9 +62,11 @@ export const DeployModal: React.FC<DeployModalProps> = ({
     if (item && initializedServerIdRef.current !== item.server.id) {
       initializedServerIdRef.current = item.server.id;
       const s = item.server;
-      const existingReality = getProxyNodes(item).find((node) => node.protocol === 'vless_reality');
-      const existingHysteria = getProxyNodes(item).find((node) => node.protocol === 'hysteria2');
+      const allNodes = getProxyNodes(item);
+      const existingReality = allNodes.find((node) => node.protocol === 'vless_reality');
+      const existingHysteria = allNodes.find((node) => node.protocol === 'hysteria2');
       const domainNode = [existingReality, existingHysteria, item.node].find((node) => node?.domain);
+      const ddnsNode = allNodes.find((node) => node?.ddns_enabled);
       let defaultPort = existingReality?.listen_port || 443;
       if (!existingReality && s.network_type === 'ipv4_nat' && s.nat_port_range) {
         const firstPort = parseInt(s.nat_port_range.split('-')[0].split(',')[0]);
@@ -87,6 +90,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
 
       let initialAutoCF = false;
       let initialSubdomain = domainNode?.domain || '';
+      const initialEnableDDNS = Boolean(ddnsNode?.ddns_enabled);
 
       if (hasCloudflare && cfConfig?.domain) {
         if (domainNode?.domain) {
@@ -94,17 +98,18 @@ export const DeployModal: React.FC<DeployModalProps> = ({
           const isCFManaged = Boolean(domainNode.cf_record_id_v4 || domainNode.cf_record_id_v6);
           const cleanDomain = cfConfig.domain.trim().replace(/^\.+|\.+$/g, '').toLowerCase();
           const belongsToCFDomain = cleanDomain ? domainNode.domain.toLowerCase().endsWith(cleanDomain) : false;
-          initialAutoCF = isCFManaged || belongsToCFDomain;
+          initialAutoCF = isCFManaged || belongsToCFDomain || initialEnableDDNS;
         } else {
           // 新部署或已有节点尚未绑定域名：配置了 Cloudflare Key 则默认自动勾选，并按主机名预填子域名
           initialAutoCF = true;
           initialSubdomain = getCleanSubdomain(s.name, cfConfig.domain);
         }
       } else {
-        initialAutoCF = Boolean(cfConfig?.domain && domainNode && (domainNode.cf_record_id_v4 || domainNode.cf_record_id_v6));
+        initialAutoCF = Boolean(cfConfig?.domain && domainNode && (domainNode.cf_record_id_v4 || domainNode.cf_record_id_v6 || initialEnableDDNS));
       }
 
       setAutoCF(initialAutoCF);
+      setEnableDDNS(initialAutoCF && initialEnableDDNS);
       setSubdomain(initialSubdomain);
 
       setDeploying(false);
@@ -150,8 +155,8 @@ export const DeployModal: React.FC<DeployModalProps> = ({
       setErrorMsg('请输入完整域名，例如 node.example.com，不要包含协议、端口或路径');
       return;
     }
-    if (autoCF && (!cfConfig?.domain || !domain)) {
-      setErrorMsg('自动同步 DNS 需要先配置 Cloudflare 并填写节点连接域名');
+    if ((autoCF || enableDDNS) && (!cfConfig?.domain || !domain)) {
+      setErrorMsg('自动同步 DNS / 开启 DDNS 需要先配置 Cloudflare 并填写节点连接域名');
       return;
     }
 
@@ -182,7 +187,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
 
     setLogs([
       `[准备] ${item.server.name} (${item.server.host})`,
-      `[参数] ${core === 'sing-box' ? 'sing-box' : 'Xray-core'} · ${netStackDesc}${enableBBR ? ' · 启用 BBR' : ''}`,
+      `[参数] ${core === 'sing-box' ? 'sing-box' : 'Xray-core'} · ${netStackDesc}${enableBBR ? ' · 启用 BBR' : ''}${enableDDNS ? ' · 开启 DDNS' : ''}`,
     ]);
 
     try {
@@ -199,7 +204,8 @@ export const DeployModal: React.FC<DeployModalProps> = ({
           enable_bbr: enableBBR,
           dest_sni: sni.trim(),
           subdomain: domain,
-          auto_bind_cf: autoCF,
+          auto_bind_cf: autoCF || enableDDNS,
+          enable_ddns: enableDDNS,
         }),
       });
 
@@ -429,7 +435,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
               </p>
             </div>
 
-            <div className="space-y-1 pt-1">
+            <div className="space-y-1.5 pt-1">
               <div className="flex items-center space-x-2">
                 <input
                   type="checkbox"
@@ -437,8 +443,11 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   checked={autoCF}
                   disabled={!cfConfig?.domain}
                   onChange={(e) => {
-                    setAutoCF(e.target.checked);
-                    if (e.target.checked && !subdomain.trim() && cfConfig?.domain) {
+                    const checked = e.target.checked;
+                    setAutoCF(checked);
+                    if (!checked) {
+                      setEnableDDNS(false);
+                    } else if (!subdomain.trim() && cfConfig?.domain) {
                       setSubdomain(getCleanSubdomain(item.server.name, cfConfig.domain));
                     }
                   }}
@@ -456,6 +465,34 @@ export const DeployModal: React.FC<DeployModalProps> = ({
               {autoCF && cfConfig?.domain && (
                 <p className="text-xs text-slate-500 dark:text-slate-400 pl-6">
                   已关联 Cloudflare 域名: <span className="font-mono text-slate-700 dark:text-slate-300">{cfConfig.domain}</span>，部署时将自动同步 A / AAAA 记录。
+                </p>
+              )}
+
+              <div className="flex items-center space-x-2 pl-6 pt-1">
+                <input
+                  type="checkbox"
+                  id="enableDDNS"
+                  checked={enableDDNS}
+                  disabled={!cfConfig?.domain}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setEnableDDNS(checked);
+                    if (checked) {
+                      setAutoCF(true);
+                      if (!subdomain.trim() && cfConfig?.domain) {
+                        setSubdomain(getCleanSubdomain(item.server.name, cfConfig.domain));
+                      }
+                    }
+                  }}
+                  className="w-4 h-4 rounded-sm text-accent bg-white/75 dark:bg-white/[0.07] border-slate-300 dark:border-slate-800 focus:ring-0 disabled:opacity-50 cursor-pointer"
+                />
+                <label htmlFor="enableDDNS" className="text-slate-700 dark:text-slate-300 text-xs cursor-pointer select-none font-medium">
+                  开启 DDNS（公网 IP 变更时自动更新 Cloudflare 解析）
+                </label>
+              </div>
+              {enableDDNS && cfConfig?.domain && (
+                <p className="text-xs text-slate-500 dark:text-slate-400 pl-12">
+                  开启后无需全局开关，当该节点公网 IPv4 / IPv6 发生变化时，会自动将最新 IP 更新到 Cloudflare。
                 </p>
               )}
             </div>

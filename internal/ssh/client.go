@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"strconv"
 	"sync"
@@ -108,6 +109,26 @@ func (c *Client) Run(cmd string) (string, string, error) {
 // `curl -m 60` 最坏要 240 秒，期间 HTTP 请求无法取消，调用方也拿不到
 // 超时控制权——上层即使传了带 deadline 的 ctx 也形同虚设。
 func (c *Client) RunContext(ctx context.Context, cmd string) (string, string, error) {
+	return c.RunStreamContext(ctx, cmd, nil)
+}
+
+type syncStreamWriter struct {
+	mu      sync.Mutex
+	onChunk func([]byte)
+}
+
+func (w *syncStreamWriter) Write(p []byte) (int, error) {
+	if len(p) > 0 && w.onChunk != nil {
+		copied := append([]byte(nil), p...)
+		w.mu.Lock()
+		w.onChunk(copied)
+		w.mu.Unlock()
+	}
+	return len(p), nil
+}
+
+// RunStreamContext 执行远程命令，同时通过 onChunk 实时回调 stdout/stderr 输出片段。
+func (c *Client) RunStreamContext(ctx context.Context, cmd string, onChunk func([]byte)) (string, string, error) {
 	session, err := c.client.NewSession()
 	if err != nil {
 		return "", "", fmt.Errorf("创建 SSH Session 失败: %w", err)
@@ -115,8 +136,14 @@ func (c *Client) RunContext(ctx context.Context, cmd string) (string, string, er
 	defer session.Close()
 
 	var stdoutBuf, stderrBuf bytes.Buffer
-	session.Stdout = &stdoutBuf
-	session.Stderr = &stderrBuf
+	if onChunk != nil {
+		sw := &syncStreamWriter{onChunk: onChunk}
+		session.Stdout = io.MultiWriter(&stdoutBuf, sw)
+		session.Stderr = io.MultiWriter(&stderrBuf, sw)
+	} else {
+		session.Stdout = &stdoutBuf
+		session.Stderr = &stderrBuf
+	}
 
 	// ctx 取消时向远端进程发信号：只 Close 本地 session 的话，
 	// 远端 curl 仍会继续跑完，端口与临时文件也就继续占着。

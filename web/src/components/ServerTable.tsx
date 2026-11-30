@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { ServerWithStats } from '../types';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
 import {
+  formatBytes,
   formatSpeed,
   getLatencyBadge,
   formatNetworkType,
@@ -90,7 +91,8 @@ export const ServerTable: React.FC<ServerTableProps> = ({
               <th className="py-2.5 px-3 whitespace-nowrap min-w-[110px] w-[120px]">系统</th>
               <th className="py-2.5 px-3 whitespace-nowrap min-w-[110px] w-[120px]">状态 / 延迟</th>
               <th className="py-2.5 px-3 whitespace-nowrap min-w-[70px] w-[75px]">CPU</th>
-              <th className="py-2.5 px-3 whitespace-nowrap min-w-[70px] w-[75px]">内存</th>
+              <th className="py-2.5 px-3 whitespace-nowrap min-w-[110px] w-[120px]">内存</th>
+              <th className="py-2.5 px-3 whitespace-nowrap min-w-[110px] w-[120px]">磁盘</th>
               <th className="py-2.5 px-3 whitespace-nowrap min-w-[150px] w-[160px]">带宽 ↑/↓</th>
               <th className="py-2.5 px-3 whitespace-nowrap min-w-[160px] w-[170px]">代理核心</th>
               <th className="py-2.5 px-3 text-right whitespace-nowrap min-w-[80px] w-[80px]">操作</th>
@@ -383,15 +385,42 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   </td>
 
                   <td className="py-2 px-3 whitespace-nowrap">
-                    <span className={`font-mono tabular-nums whitespace-nowrap ${isOnline ? 'text-slate-900 dark:text-slate-200 font-medium' : 'text-slate-500 dark:text-slate-500'}`}>
-                      {(stats?.cpu_percent ?? 0).toFixed(1)}%
-                    </span>
+                    <div className="flex flex-col space-y-0.5 whitespace-nowrap">
+                      <span className={`font-mono tabular-nums whitespace-nowrap ${isOnline ? 'text-slate-900 dark:text-slate-200 font-medium' : 'text-slate-500 dark:text-slate-500'}`}>
+                        {(stats?.cpu_percent ?? 0).toFixed(1)}%
+                      </span>
+                      {stats?.gpus && stats.gpus.length > 0 && (() => {
+                        const avgGpu = stats.gpus.reduce((acc, g) => acc + (g.usage || 0), 0) / stats.gpus.length;
+                        const tip = stats.gpus.map((g) => `#${g.index} ${g.name}: ${g.usage.toFixed(0)}%${g.temperature ? ` (${g.temperature.toFixed(0)}°C)` : ''}`).join(' | ');
+                        return (
+                          <span className="text-2xs font-mono tabular-nums text-emerald-600 dark:text-emerald-400 whitespace-nowrap" title={tip}>
+                            GPU {avgGpu.toFixed(0)}%
+                          </span>
+                        );
+                      })()}
+                    </div>
                   </td>
 
                   <td className="py-2 px-3 whitespace-nowrap">
-                    <span className={`font-mono tabular-nums whitespace-nowrap ${isOnline ? 'text-slate-900 dark:text-slate-200 font-medium' : 'text-slate-500 dark:text-slate-500'}`}>
-                      {(stats?.mem_percent ?? 0).toFixed(1)}%
-                    </span>
+                    <div className="flex flex-col space-y-0.5 whitespace-nowrap">
+                      <span className={`font-mono tabular-nums whitespace-nowrap ${isOnline ? 'text-slate-900 dark:text-slate-200 font-medium' : 'text-slate-500 dark:text-slate-500'}`}>
+                        {(stats?.mem_percent ?? 0).toFixed(1)}%
+                      </span>
+                      <span className="text-2xs font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        {formatBytes(stats?.mem_used ?? 0)} / {stats?.mem_total ? formatBytes(stats.mem_total) : '--'}
+                      </span>
+                    </div>
+                  </td>
+
+                  <td className="py-2 px-3 whitespace-nowrap">
+                    <div className="flex flex-col space-y-0.5 whitespace-nowrap">
+                      <span className={`font-mono tabular-nums whitespace-nowrap ${isOnline ? 'text-slate-900 dark:text-slate-200 font-medium' : 'text-slate-500 dark:text-slate-500'}`}>
+                        {(stats?.disk_percent ?? 0).toFixed(1)}%
+                      </span>
+                      <span className="text-2xs font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        {formatBytes(stats?.disk_used ?? 0)} / {stats?.disk_total ? formatBytes(stats.disk_total) : '--'}
+                      </span>
+                    </div>
                   </td>
 
                   <td className="py-2 px-3 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">

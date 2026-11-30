@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
   Play,
@@ -16,7 +16,7 @@ import {
   FileCode2,
 } from 'lucide-react';
 import { ServerWithStats, ShellScript, ScriptExecution } from '../types';
-import { listScripts, runScriptOnServer } from '../utils/api';
+import { listScripts, runScriptOnServerStream } from '../utils/api';
 import { isServerOnline, getServerIPs } from '../utils/format';
 import { flagWithFallback } from '../utils/geo';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
@@ -58,14 +58,37 @@ export const RunScriptModal: React.FC<RunScriptModalProps> = ({
 
   const [running, setRunning] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [statusLogs, setStatusLogs] = useState<string[]>([]);
+  const [liveOutput, setLiveOutput] = useState('');
+  const [elapsedMs, setElapsedMs] = useState(0);
   const [result, setResult] = useState<ScriptExecution | null>(null);
   const [copiedOutput, setCopiedOutput] = useState(false);
 
-  const backdropProps = useModalBackdrop(onClose);
+  const wasOpenRef = useRef(false);
+  const outputPreRef = useRef<HTMLPreElement | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
+  const backdropProps = useModalBackdrop(() => {
+    if (!running) onClose();
+  });
+
+  // 仅在弹窗由关闭变为打开时重置表单与输出，避免后台 WebSocket 刷新 servers 列表时把执行结果黑窗冲掉
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      wasOpenRef.current = false;
+      abortRef.current?.abort();
+      abortRef.current = null;
+      return;
+    }
+    if (wasOpenRef.current) {
+      return;
+    }
+    wasOpenRef.current = true;
+
     setErrorMsg(null);
+    setStatusLogs([]);
+    setLiveOutput('');
+    setElapsedMs(0);
     setResult(null);
     setArgs('');
     setScriptSearch('');
@@ -86,6 +109,25 @@ export const RunScriptModal: React.FC<RunScriptModalProps> = ({
       setSelectedServerId('');
     }
   }, [isOpen, initialScript, initialServer, servers, externalScripts]);
+
+  // 实时计时器
+  useEffect(() => {
+    if (!running) return;
+    const startedAt = Date.now();
+    setElapsedMs(0);
+    const timer = window.setInterval(() => {
+      setElapsedMs(Date.now() - startedAt);
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [running]);
+
+  // 输出更新时自动滚动到底部
+  useEffect(() => {
+    const el = outputPreRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [statusLogs, liveOutput, result]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -146,39 +188,68 @@ export const RunScriptModal: React.FC<RunScriptModalProps> = ({
       setErrorMsg('请选择目标 VPS 节点');
       return;
     }
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setRunning(true);
     setErrorMsg(null);
+    setStatusLogs([]);
+    setLiveOutput('');
     setResult(null);
     try {
-      const exec = await runScriptOnServer(selectedScriptId, selectedServerId, {
-        args: args.trim(),
-        timeout_sec: timeoutSec,
-      });
+      const exec = await runScriptOnServerStream(
+        selectedScriptId,
+        selectedServerId,
+        {
+          args: args.trim(),
+          timeout_sec: timeoutSec,
+          signal: controller.signal,
+        },
+        {
+          onLog: (msg) => {
+            setStatusLogs((prev) => [...prev, msg]);
+          },
+          onOutput: (chunk) => {
+            setLiveOutput((prev) => prev + chunk);
+          },
+          onDone: (execRes) => {
+            setResult(execRes);
+          },
+        }
+      );
       setResult(exec);
       onExecuted?.(exec);
     } catch (err: any) {
-      setErrorMsg(err?.message || '运行脚本失败');
+      if (err?.name !== 'AbortError') {
+        setErrorMsg(err?.message || '运行脚本失败');
+      }
     } finally {
       setRunning(false);
     }
   };
 
-  const cleanOutput = result ? stripAnsi(result.output || '') : '';
+  const cleanLiveOutput = stripAnsi(liveOutput);
+  const cleanResultOutput = result ? stripAnsi(result.output || '') : '';
+  const displayOutput = cleanLiveOutput || cleanResultOutput;
+  const fullCopyText = displayOutput || statusLogs.join('\n');
 
   const handleCopyOutput = () => {
-    if (!cleanOutput) return;
-    navigator.clipboard.writeText(cleanOutput);
+    if (!fullCopyText) return;
+    navigator.clipboard.writeText(fullCopyText);
     setCopiedOutput(true);
     setTimeout(() => setCopiedOutput(false), 1800);
   };
 
   const handleDownloadOutput = () => {
-    if (!result) return;
-    const blob = new Blob([cleanOutput || '(无输出)'], { type: 'text/plain;charset=utf-8' });
+    const content = [statusLogs.join('\n'), displayOutput].filter(Boolean).join('\n\n');
+    const blob = new Blob([content || '(无输出)'], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${result.script_name}_${result.server_name}_${new Date().toISOString().slice(0, 19)}.log`;
+    const scriptName = result?.script_name || activeScript?.name || 'script';
+    const serverName = result?.server_name || activeServer?.server.name || 'server';
+    a.download = `${scriptName}_${serverName}_${new Date().toISOString().slice(0, 19)}.log`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -381,48 +452,80 @@ export const RunScriptModal: React.FC<RunScriptModalProps> = ({
             </div>
           )}
 
-          {/* Execution Result Terminal */}
-          {result && (
+          {/* Execution Live Log & Result Terminal */}
+          {(running || result || statusLogs.length > 0 || displayOutput.length > 0) && (
             <div className="rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-950">
               <div className="px-3 py-2 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-2xs">
                 <div className="flex items-center gap-2">
-                  {result.status === 'success' ? (
-                    <span className="inline-flex items-center gap-1 text-ok font-semibold">
-                      <CheckCircle2 size={12} />
-                      <span>执行成功 (Exit 0)</span>
+                  {running ? (
+                    <span className="inline-flex items-center gap-1.5 text-accent font-semibold">
+                      <Loader2 size={12} className="animate-spin" />
+                      <span>正在实时执行...</span>
                     </span>
+                  ) : result ? (
+                    result.status === 'success' ? (
+                      <span className="inline-flex items-center gap-1 text-ok font-semibold">
+                        <CheckCircle2 size={12} />
+                        <span>执行成功 (Exit 0)</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-bad font-semibold">
+                        <AlertTriangle size={12} />
+                        <span>执行失败 (Exit {result.exit_code})</span>
+                      </span>
+                    )
                   ) : (
                     <span className="inline-flex items-center gap-1 text-bad font-semibold">
                       <AlertTriangle size={12} />
-                      <span>执行失败 (Exit {result.exit_code})</span>
+                      <span>执行中断</span>
                     </span>
                   )}
-                  <span className="text-slate-400 font-mono">
-                    通道: {result.channel === 'ssh' ? 'SSH' : 'Agent'}
+                  {result && (
+                    <span className="text-slate-400 font-mono">
+                      通道: {result.channel === 'ssh' ? 'SSH' : 'Agent'}
+                    </span>
+                  )}
+                  <span className="text-slate-400 font-mono tabular-nums">
+                    耗时: {result ? `${result.duration_ms}ms` : `${(elapsedMs / 1000).toFixed(1)}s`}
                   </span>
-                  <span className="text-slate-400 font-mono">耗时: {result.duration_ms}ms</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
+                    disabled={!fullCopyText}
                     onClick={handleCopyOutput}
-                    className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center gap-1 cursor-pointer"
+                    className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center gap-1 cursor-pointer disabled:opacity-40"
                   >
                     {copiedOutput ? <Check size={11} className="text-ok" /> : <Copy size={11} />}
                     <span>{copiedOutput ? '已复制' : '复制输出'}</span>
                   </button>
                   <button
                     type="button"
+                    disabled={!fullCopyText}
                     onClick={handleDownloadOutput}
-                    className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center gap-1 cursor-pointer"
+                    className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center gap-1 cursor-pointer disabled:opacity-40"
                   >
                     <Download size={11} />
                     <span>下载日志</span>
                   </button>
                 </div>
               </div>
-              <pre className="p-3 text-xs font-mono text-slate-200 overflow-auto max-h-72 whitespace-pre-wrap break-all leading-relaxed">
-                {cleanOutput.trim() ? cleanOutput : '(脚本执行完成，无标准输出)'}
+              <pre
+                ref={outputPreRef}
+                className="p-3 text-xs font-mono text-slate-200 overflow-auto max-h-72 whitespace-pre-wrap break-all leading-relaxed space-y-1"
+              >
+                {statusLogs.length > 0 && (
+                  <div className="text-slate-400 space-y-0.5 pb-1.5 mb-1.5 border-b border-slate-800/80">
+                    {statusLogs.map((line, i) => (
+                      <div key={i}>{line}</div>
+                    ))}
+                  </div>
+                )}
+                {displayOutput.trim()
+                  ? displayOutput
+                  : running
+                  ? '等待远端输出...'
+                  : '(脚本执行完成，无标准输出)'}
               </pre>
             </div>
           )}

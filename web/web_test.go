@@ -43,6 +43,9 @@ func TestHandler(t *testing.T) {
 		if !strings.Contains(string(body), "<div id=\"root\">") {
 			t.Fatalf("expected root div in html body, got %s", string(body))
 		}
+		if strings.Contains(string(body), "\"./assets/") {
+			t.Fatalf("expected root-relative /assets/ paths in index.html, got relative ./assets/ in %s", string(body))
+		}
 	})
 
 	t.Run("Hashed Asset Cache-Control", func(t *testing.T) {
@@ -92,12 +95,27 @@ func TestHandler(t *testing.T) {
 	})
 
 	t.Run("Missing Asset 404", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/assets/not-exists.js", nil)
+		for _, p := range []string{"/assets/not-exists.js", "/terminal/share/assets/not-exists.js"} {
+			req := httptest.NewRequest(http.MethodGet, p, nil)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusNotFound {
+				t.Fatalf("expected 404 for %s, got %d", p, rec.Code)
+			}
+		}
+	})
+
+	t.Run("Shared Terminal SPA Route", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/terminal/share/0123456789abcdef", nil)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("expected 404, got %d", rec.Code)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", rec.Code)
+		}
+		if !strings.Contains(rec.Header().Get("Content-Type"), "text/html") {
+			t.Fatalf("expected text/html, got %s", rec.Header().Get("Content-Type"))
 		}
 	})
 }

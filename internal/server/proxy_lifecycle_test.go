@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"qy-dash/internal/model"
 	"qy-dash/internal/subscriber"
@@ -523,5 +524,55 @@ func TestDeployWithBBROption(t *testing.T) {
 	}
 	if !hasBBR {
 		t.Errorf("expected BBR script when enable_bbr=true")
+	}
+}
+
+func TestDeployWithDDNSOptionValidationAndPersistence(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	srv := seedLifecycleServer(t, s)
+
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+		return func(script string) (string, error) {
+			if strings.Contains(script, "is-active sing-box") || strings.Contains(script, "is-active xray") {
+				return "active", nil
+			}
+			return "x86_64", nil
+		}, "", nil
+	}
+
+	// 1. 开启 enable_ddns 但未传 subdomain → 400
+	w := deployRequest(s, srv.ID, `{"core":"sing-box","reality_port":24443,"hysteria2_port":34443,"enable_ddns":true}`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 when enable_ddns=true without subdomain, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// 2. 开启 enable_ddns + subdomain 但未配置 Cloudflare Token → 400
+	w = deployRequest(s, srv.ID, `{"core":"sing-box","reality_port":24443,"hysteria2_port":34443,"subdomain":"node.example.com","enable_ddns":true}`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 when enable_ddns=true without Cloudflare token, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// 3. 写入 Cloudflare 配置后部署：即使测试环境下外部 CF API 不可达，节点也应保存 ddns_enabled=true（且 dns_ok=false）
+	if err := s.settingsRepo.SaveCloudflare(&model.CloudflareConfig{
+		APIToken: "dummy-token",
+		ZoneID:   "dummy-zone",
+		Domain:   "example.com",
+	}, s.crypto); err != nil {
+		t.Fatal(err)
+	}
+	cfCtx, cfCancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cfCancel()
+	w = httptest.NewRecorder()
+	s.handleDeploy(w, httptest.NewRequest(http.MethodPost, "/deploy", strings.NewReader(`{"core":"sing-box","reality_port":24443,"hysteria2_port":34443,"subdomain":"node.example.com","enable_ddns":true}`)).WithContext(cfCtx), srv.ID)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 deploy with dns warning on unreachable CF API, got %d: %s", w.Code, w.Body.String())
+	}
+	nodes, err := s.nodeRepo.ListByServerID(srv.ID)
+	if err != nil || len(nodes) == 0 {
+		t.Fatalf("expected deployed nodes, got %+v, err=%v", nodes, err)
+	}
+	if !nodes[0].DDNSEnabled {
+		t.Fatalf("expected primary node DDNSEnabled=true, got %+v", nodes[0])
 	}
 }

@@ -200,7 +200,16 @@ func (m *Manager) Status(ctx context.Context) (model.DDNSConfig, int, error) {
 	if err != nil {
 		return cfg, 0, err
 	}
-	return cfg, len(nodes), nil
+	if cfg.Enabled {
+		return cfg, len(nodes), nil
+	}
+	managed := 0
+	for _, n := range nodes {
+		if n.IsDDNSEnabled() {
+			managed++
+		}
+	}
+	return cfg, managed, nil
 }
 
 // Start launches the periodic sweep loop.
@@ -221,10 +230,12 @@ func (m *Manager) Start(ctx context.Context) {
 				if newInterval != m.interval {
 					ticker.Reset(newInterval)
 				}
-				if enabled := m.LoadConfig().Enabled; enabled {
+				if m.LoadConfig().Enabled {
 					if _, err := m.Sweep(ctx); err != nil {
 						log.Printf("[DDNS] 周期巡检失败: %v", err)
 					}
+				} else if _, err := m.SweepDDNSEnabled(ctx); err != nil {
+					log.Printf("[DDNS] 周期巡检失败: %v", err)
 				}
 			}
 		}
@@ -245,11 +256,30 @@ func (m *Manager) currentInterval() time.Duration {
 	return m.interval
 }
 
+// shouldAutoSyncServer reports whether an IP change on serverID should trigger
+// automatic Cloudflare synchronization (via either the global DDNS switch or a
+// per-node DDNS toggle enabled during deployment).
+func (m *Manager) shouldAutoSyncServer(serverID string) bool {
+	if m.LoadConfig().Enabled {
+		return true
+	}
+	nodes, err := m.nodeRepo.ListByServerID(serverID)
+	if err != nil {
+		return false
+	}
+	for _, n := range nodes {
+		if n.IsDDNSEnabled() {
+			return true
+		}
+	}
+	return false
+}
+
 // NotifyServerIP is called by the server when a node reports a new public IP.
 // It returns immediately; the actual Cloudflare write happens in the background
 // so a slow API call can never delay an agent heartbeat.
 func (m *Manager) NotifyServerIP(serverID string) {
-	if m.LoadConfig().Enabled {
+	if m.shouldAutoSyncServer(serverID) {
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer cancel()
@@ -264,13 +294,34 @@ func (m *Manager) NotifyServerIP(serverID string) {
 	}
 }
 
-// Sweep checks Cloudflare-managed nodes and repairs drifted records.
+// Sweep checks all Cloudflare-managed nodes and repairs drifted records.
 func (m *Manager) Sweep(ctx context.Context) ([]SyncOutcome, error) {
 	nodes, err := m.nodeRepo.ListWithDomain()
 	if err != nil {
 		return nil, err
 	}
+	return m.sweepNodes(ctx, nodes)
+}
 
+// SweepDDNSEnabled checks only nodes with per-node DDNS enabled.
+func (m *Manager) SweepDDNSEnabled(ctx context.Context) ([]SyncOutcome, error) {
+	allNodes, err := m.nodeRepo.ListWithDomain()
+	if err != nil {
+		return nil, err
+	}
+	nodes := make([]*model.XrayNode, 0, len(allNodes))
+	for _, n := range allNodes {
+		if n.IsDDNSEnabled() {
+			nodes = append(nodes, n)
+		}
+	}
+	if len(nodes) == 0 {
+		return nil, nil
+	}
+	return m.sweepNodes(ctx, nodes)
+}
+
+func (m *Manager) sweepNodes(ctx context.Context, nodes []*model.XrayNode) ([]SyncOutcome, error) {
 	// A Cloudflare client is only built when there is actually something to do.
 	cfCfg, err := m.settingsRepo.GetCloudflare(m.crypto)
 	if err != nil || cfCfg == nil || strings.TrimSpace(cfCfg.APIToken) == "" {
@@ -294,13 +345,25 @@ func (m *Manager) Sweep(ctx context.Context) ([]SyncOutcome, error) {
 	return outcomes, nil
 }
 
-// SyncServer reconciles the single node belonging to serverID.
+// SyncServer reconciles the Cloudflare-managed node belonging to serverID.
 func (m *Manager) SyncServer(ctx context.Context, serverID string) (*SyncOutcome, error) {
-	node, err := m.nodeRepo.GetByServerID(serverID)
+	nodes, err := m.nodeRepo.ListByServerID(serverID)
 	if err != nil {
 		return nil, err
 	}
-	if !node.IsCloudflareManaged() {
+	var target *model.XrayNode
+	for _, n := range nodes {
+		if !n.IsCloudflareManaged() {
+			continue
+		}
+		if target == nil || n.IsDDNSEnabled() {
+			target = n
+			if n.IsDDNSEnabled() {
+				break
+			}
+		}
+	}
+	if target == nil {
 		// Direct IP and manually managed domains never trigger Cloudflare writes.
 		return nil, nil
 	}
@@ -310,7 +373,7 @@ func (m *Manager) SyncServer(ctx context.Context, serverID string) (*SyncOutcome
 		return nil, fmt.Errorf("系统尚未配置有效的 Cloudflare API Token")
 	}
 
-	if o := m.reconcileNode(ctx, node, cfCfg); o != nil {
+	if o := m.reconcileNode(ctx, target, cfCfg); o != nil {
 		m.recordSweepResult([]SyncOutcome{*o})
 		return o, nil
 	}

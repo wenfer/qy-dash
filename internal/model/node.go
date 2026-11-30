@@ -50,6 +50,7 @@ type XrayNode struct {
 	Domain              string       `json:"domain"`             // Client connection domain, manually or Cloudflare managed
 	CFRecordIDV4        string       `json:"cf_record_id_v4"`    // Cloudflare DNS A Record ID
 	CFRecordIDV6        string       `json:"cf_record_id_v6"`    // Cloudflare DNS AAAA Record ID
+	DDNSEnabled         bool         `json:"ddns_enabled"`       // Per-node DDNS: auto-update Cloudflare when public IP changes
 	ShareLink           string       `json:"share_link"`         // Client link: vless://...
 	IsRunning           bool         `json:"is_running"`         // Systemd service active status
 	InstalledVersion    string       `json:"installed_version"`  // Xray-core version, e.g. "v1.8.24"
@@ -62,6 +63,11 @@ type XrayNode struct {
 func (n *XrayNode) IsCloudflareManaged() bool {
 	return n != nil && strings.TrimSpace(n.Domain) != "" &&
 		(strings.TrimSpace(n.CFRecordIDV4) != "" || strings.TrimSpace(n.CFRecordIDV6) != "")
+}
+
+// IsDDNSEnabled reports whether this node has per-node Cloudflare DDNS active.
+func (n *XrayNode) IsDDNSEnabled() bool {
+	return n.IsCloudflareManaged() && n.DDNSEnabled
 }
 
 // ProtocolSuffix returns the uppercase tag suffix for a protocol instance,

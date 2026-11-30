@@ -385,3 +385,92 @@ func TestStopIsIdempotent(t *testing.T) {
 	// Stop 带有 sync.Once，重复调用不应 panic
 	mgr.Stop()
 }
+
+func TestPerNodeDDNSWhenGlobalDisabled(t *testing.T) {
+	mgr, serverRepo, nodeRepo, _ := newTestManager(t)
+
+	// 全局 DDNS 默认关闭
+	if mgr.LoadConfig().Enabled {
+		t.Fatal("全局 DDNS 默认应关闭")
+	}
+
+	// 服务器 1：节点开启单节点 DDNS
+	srvEnabled := &model.Server{
+		ID:          "srv-ddns-on",
+		Name:        "DDNS-On",
+		Host:        "203.0.113.10",
+		NetworkType: model.NetworkTypeIPv4Only,
+		Status:      model.ServerStatusOnline,
+	}
+	if err := serverRepo.Create(srvEnabled); err != nil {
+		t.Fatal(err)
+	}
+	if err := nodeRepo.Create(&model.XrayNode{
+		ServerID:            srvEnabled.ID,
+		Protocol:            model.ProtocolVLESSReality,
+		ListenPort:          443,
+		Domain:              "on.example.com",
+		CFRecordIDV4:        "rec-on",
+		DDNSEnabled:         true,
+		PrivateKeyEncrypted: []byte("priv"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 服务器 2：已绑定 CF 域名，但未开启单节点 DDNS
+	srvDisabled := &model.Server{
+		ID:          "srv-ddns-off",
+		Name:        "DDNS-Off",
+		Host:        "203.0.113.11",
+		NetworkType: model.NetworkTypeIPv4Only,
+		Status:      model.ServerStatusOnline,
+	}
+	if err := serverRepo.Create(srvDisabled); err != nil {
+		t.Fatal(err)
+	}
+	if err := nodeRepo.Create(&model.XrayNode{
+		ServerID:            srvDisabled.ID,
+		Protocol:            model.ProtocolVLESSReality,
+		ListenPort:          443,
+		Domain:              "off.example.com",
+		CFRecordIDV4:        "rec-off",
+		DDNSEnabled:         false,
+		PrivateKeyEncrypted: []byte("priv"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if !mgr.shouldAutoSyncServer(srvEnabled.ID) {
+		t.Fatal("开启了单节点 DDNS 的节点在全局开关关闭时也应自动同步")
+	}
+	if mgr.shouldAutoSyncServer(srvDisabled.ID) {
+		t.Fatal("未开启单节点 DDNS 且全局开关关闭时不应自动同步")
+	}
+
+	// Status 应只统计正在自动维护的 1 个节点
+	_, managed, err := mgr.Status(context.Background())
+	if err != nil {
+		t.Fatalf("Status() 失败: %v", err)
+	}
+	if managed != 1 {
+		t.Fatalf("期望 managed_nodes=1，实际 %d", managed)
+	}
+
+	// SweepDDNSEnabled 应命中 srv-ddns-on 并因缺少 CF Token 报错，而非忽略
+	if _, err := mgr.SweepDDNSEnabled(context.Background()); err == nil {
+		t.Fatal("存在开启单节点 DDNS 的节点但缺少 CF Token 时应返回错误")
+	}
+
+	// 验证 UpdateRuntimeState 不会抹掉 ddns_enabled
+	n, err := nodeRepo.GetByServerID(srvEnabled.ID)
+	if err != nil || n == nil || !n.DDNSEnabled {
+		t.Fatalf("持久化后 DDNSEnabled 应为 true: %+v, %v", n, err)
+	}
+	if err := nodeRepo.UpdateRuntimeState(n.ID, 8443, n.UUID, n.Flow, n.ServerName, n.PublicKey, n.ShortID, n.ShareLink, true, "v1"); err != nil {
+		t.Fatal(err)
+	}
+	after, err := nodeRepo.GetByServerID(srvEnabled.ID)
+	if err != nil || after == nil || !after.DDNSEnabled {
+		t.Fatalf("UpdateRuntimeState 不应清零 DDNSEnabled: %+v, %v", after, err)
+	}
+}

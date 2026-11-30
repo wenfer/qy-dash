@@ -178,8 +178,8 @@ func (s *staticServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		target = s.indexFile
 	} else if file, ok := s.files[reqPath]; ok {
 		target = file
-	} else if strings.HasPrefix(reqPath, "/assets/") {
-		// Missing hashed asset should return 404 rather than fallback to index.html
+	} else if strings.Contains(reqPath, "/assets/") {
+		// Missing hashed asset (including nested SPA paths) should return 404 rather than fallback to index.html
 		http.NotFound(w, r)
 		return
 	} else {

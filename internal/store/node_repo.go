@@ -46,19 +46,23 @@ func (r *NodeRepository) Create(n *model.XrayNode) error {
 	INSERT INTO xray_nodes (
 		id, server_id, protocol, core, transport, listen_port, uuid, flow,
 		server_name, public_key, private_key_encrypted, credential_encrypted, tls_mode, short_id,
-		domain, cf_record_id_v4, cf_record_id_v6, share_link,
+		domain, cf_record_id_v4, cf_record_id_v6, ddns_enabled, share_link,
 		is_running, installed_version, last_deployed_at, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	isRunningInt := 0
 	if n.IsRunning {
 		isRunningInt = 1
 	}
+	ddnsInt := 0
+	if n.DDNSEnabled {
+		ddnsInt = 1
+	}
 
 	_, err := r.db.Exec(query,
 		n.ID, n.ServerID, string(n.Protocol), string(n.Core), n.Transport, n.ListenPort, n.UUID, n.Flow,
 		n.ServerName, n.PublicKey, n.PrivateKeyEncrypted, n.CredentialEncrypted, n.TLSMode, n.ShortID,
-		n.Domain, n.CFRecordIDV4, n.CFRecordIDV6, n.ShareLink,
+		n.Domain, n.CFRecordIDV4, n.CFRecordIDV6, ddnsInt, n.ShareLink,
 		isRunningInt, n.InstalledVersion, n.LastDeployedAt, n.CreatedAt, n.UpdatedAt,
 	)
 	if err != nil {
@@ -134,7 +138,7 @@ func (r *NodeRepository) Update(n *model.XrayNode) error {
 	UPDATE xray_nodes SET
 		protocol = ?, core = ?, transport = ?, listen_port = ?, uuid = ?, flow = ?,
 		server_name = ?, public_key = ?, private_key_encrypted = ?, credential_encrypted = ?, tls_mode = ?, short_id = ?,
-		domain = ?, cf_record_id_v4 = ?, cf_record_id_v6 = ?, share_link = ?,
+		domain = ?, cf_record_id_v4 = ?, cf_record_id_v6 = ?, ddns_enabled = ?, share_link = ?,
 		is_running = ?, installed_version = ?, last_deployed_at = ?, updated_at = ?
 	WHERE id = ?
 	`
@@ -142,11 +146,15 @@ func (r *NodeRepository) Update(n *model.XrayNode) error {
 	if n.IsRunning {
 		isRunningInt = 1
 	}
+	ddnsInt := 0
+	if n.DDNSEnabled {
+		ddnsInt = 1
+	}
 
 	_, err := r.db.Exec(query,
 		string(n.Protocol), string(n.Core), n.Transport, n.ListenPort, n.UUID, n.Flow,
 		n.ServerName, n.PublicKey, n.PrivateKeyEncrypted, n.CredentialEncrypted, n.TLSMode, n.ShortID,
-		n.Domain, n.CFRecordIDV4, n.CFRecordIDV6, n.ShareLink,
+		n.Domain, n.CFRecordIDV4, n.CFRecordIDV6, ddnsInt, n.ShareLink,
 		isRunningInt, n.InstalledVersion, n.LastDeployedAt, n.UpdatedAt,
 		n.ID,
 	)
@@ -175,9 +183,9 @@ func (r *NodeRepository) ReplaceServerNodes(serverID string, nodes []*model.Xray
 	query := `INSERT INTO xray_nodes (
 		id, server_id, protocol, core, transport, listen_port, uuid, flow,
 		server_name, public_key, private_key_encrypted, credential_encrypted, tls_mode, short_id,
-		domain, cf_record_id_v4, cf_record_id_v6, share_link,
+		domain, cf_record_id_v4, cf_record_id_v6, ddns_enabled, share_link,
 		is_running, installed_version, last_deployed_at, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	for _, n := range nodes {
 		if n == nil {
 			continue
@@ -205,10 +213,14 @@ func (r *NodeRepository) ReplaceServerNodes(serverID string, nodes []*model.Xray
 		if n.IsRunning {
 			running = 1
 		}
+		ddnsInt := 0
+		if n.DDNSEnabled {
+			ddnsInt = 1
+		}
 		if _, err := tx.Exec(query,
 			n.ID, n.ServerID, string(n.Protocol), string(n.Core), n.Transport, n.ListenPort, n.UUID, n.Flow,
 			n.ServerName, n.PublicKey, n.PrivateKeyEncrypted, n.CredentialEncrypted, n.TLSMode, n.ShortID,
-			n.Domain, n.CFRecordIDV4, n.CFRecordIDV6, n.ShareLink,
+			n.Domain, n.CFRecordIDV4, n.CFRecordIDV6, ddnsInt, n.ShareLink,
 			running, n.InstalledVersion, n.LastDeployedAt, n.CreatedAt, n.UpdatedAt,
 		); err != nil {
 			return fmt.Errorf("写入协议节点失败: %w", err)
@@ -233,7 +245,7 @@ func (r *NodeRepository) SetRunningByServerID(serverID string, running bool) err
 func scanNode(scan func(dest ...any) error) (*model.XrayNode, error) {
 	var n model.XrayNode
 	var protocol string
-	var isRunningInt int
+	var isRunningInt, ddnsEnabledInt int
 	var domain, cfV4, cfV6, shareLink, version sql.NullString
 	var lastDeployed sql.NullTime
 
@@ -241,7 +253,7 @@ func scanNode(scan func(dest ...any) error) (*model.XrayNode, error) {
 	var credential []byte
 	if err := scan(&n.ID, &n.ServerID, &protocol, &core, &n.Transport, &n.ListenPort, &n.UUID, &n.Flow,
 		&n.ServerName, &n.PublicKey, &n.PrivateKeyEncrypted, &credential, &n.TLSMode, &n.ShortID,
-		&domain, &cfV4, &cfV6, &shareLink,
+		&domain, &cfV4, &cfV6, &ddnsEnabledInt, &shareLink,
 		&isRunningInt, &version, &lastDeployed, &n.CreatedAt, &n.UpdatedAt); err != nil {
 		return nil, err
 	}
@@ -258,6 +270,7 @@ func scanNode(scan func(dest ...any) error) (*model.XrayNode, error) {
 	}
 	n.CredentialEncrypted = credential
 	n.IsRunning = isRunningInt == 1
+	n.DDNSEnabled = ddnsEnabledInt == 1
 	if domain.Valid {
 		n.Domain = domain.String
 	}
@@ -281,7 +294,7 @@ func scanNode(scan func(dest ...any) error) (*model.XrayNode, error) {
 
 const nodeColumns = `id, server_id, protocol, core, transport, listen_port, uuid, flow,
 	       server_name, public_key, private_key_encrypted, credential_encrypted, tls_mode, short_id,
-	       domain, cf_record_id_v4, cf_record_id_v6, share_link,
+	       domain, cf_record_id_v4, cf_record_id_v6, ddns_enabled, share_link,
 	       is_running, installed_version, last_deployed_at, created_at, updated_at`
 
 // ListWithDomain returns every node that has a Cloudflare-bound domain.

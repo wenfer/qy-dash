@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"qy-dash/internal/model"
@@ -523,6 +524,62 @@ func (s *Server) executeScriptOnServer(w http.ResponseWriter, r *http.Request, s
 		finalScript = "set -- " + cleanArgs + "\n" + finalScript
 	}
 
+	wantsStream := r.URL.Query().Get("stream") == "1" || strings.Contains(r.Header.Get("Accept"), "text/event-stream")
+
+	var rawCred string
+	useAgent := s.agentHub != nil && s.agentHub.IsAgentOnline(srv.ID)
+	useMockRunner := !useAgent && s.runnerProvider != nil
+	if !useAgent && !useMockRunner {
+		if len(srv.SSHCredentialEncrypted) > 0 && s.crypto != nil {
+			if cred, decErr := s.crypto.DecryptString(srv.SSHCredentialEncrypted); decErr == nil {
+				rawCred = cred
+			}
+		}
+		if rawCred == "" {
+			s.writeError(w, http.StatusBadRequest, "目标主机 Agent 处于离线状态且未配置 SSH 登录凭据，无法运行脚本")
+			return
+		}
+	}
+
+	var sseMu sync.Mutex
+	flusher, _ := w.(http.Flusher)
+	sendEvent := func(event string, payload any) {
+		if !wantsStream {
+			return
+		}
+		data, err := json.Marshal(payload)
+		if err != nil {
+			return
+		}
+		sseMu.Lock()
+		defer sseMu.Unlock()
+		_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, data)
+		if flusher != nil {
+			flusher.Flush()
+		}
+	}
+	sendLog := func(msg string) {
+		sendEvent("log", map[string]string{"message": msg})
+	}
+	onChunk := func(chunk []byte) {
+		if len(chunk) == 0 {
+			return
+		}
+		sendEvent("output", map[string]string{"chunk": string(chunk)})
+	}
+
+	if wantsStream {
+		w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("Connection", "keep-alive")
+		w.Header().Set("X-Accel-Buffering", "no")
+		w.WriteHeader(http.StatusOK)
+		if flusher != nil {
+			flusher.Flush()
+		}
+		sendLog(fmt.Sprintf("[准备] 目标节点: %s (%s) · 超时上限: %ds", srv.Name, srv.Host, timeoutSec))
+	}
+
 	ctx, cancel := context.WithTimeout(r.Context(), time.Duration(timeoutSec)*time.Second)
 	defer cancel()
 
@@ -534,9 +591,10 @@ func (s *Server) executeScriptOnServer(w http.ResponseWriter, r *http.Request, s
 		runErr   error
 	)
 
-	if s.agentHub != nil && s.agentHub.IsAgentOnline(srv.ID) {
+	if useAgent {
 		channel = "agent"
-		res, err := s.agentHub.ExecScriptFull(ctx, srv.ID, finalScript)
+		sendLog("[通道] 已连接 Agent 安全隧道，正在下发脚本并实时接收输出...")
+		res, err := s.agentHub.ExecScriptStream(ctx, srv.ID, finalScript, onChunk)
 		if err != nil {
 			runErr = err
 			exitCode = -1
@@ -547,38 +605,49 @@ func (s *Server) executeScriptOnServer(w http.ResponseWriter, r *http.Request, s
 				runErr = fmt.Errorf("脚本退出码 %d", exitCode)
 			}
 		}
-	} else if s.runnerProvider != nil {
+	} else if useMockRunner {
 		channel = "agent"
+		sendLog("[通道] 正在通过执行器运行脚本...")
 		runner, _, err := s.runnerProvider(ctx, srv)
 		if err != nil {
+			if wantsStream {
+				sendEvent("error", map[string]string{"error": err.Error()})
+				return
+			}
 			s.writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
 		if runner != nil {
 			output, runErr = runner(finalScript)
+			if output != "" {
+				onChunk([]byte(output))
+			}
 			if runErr != nil {
 				exitCode = 1
 			}
 		}
 	} else {
-		var rawCred string
-		if len(srv.SSHCredentialEncrypted) > 0 && s.crypto != nil {
-			if cred, decErr := s.crypto.DecryptString(srv.SSHCredentialEncrypted); decErr == nil {
-				rawCred = cred
-			}
-		}
-		if rawCred == "" {
-			s.writeError(w, http.StatusBadRequest, "目标主机 Agent 处于离线状态且未配置 SSH 登录凭据，无法运行脚本")
-			return
-		}
 		channel = "ssh"
+		sendLog(fmt.Sprintf("[通道] Agent 离线，正在通过 SSH 连接 %s:%d...", srv.Host, srv.SSHPort))
 		client, dialErr := ssh.DialContext(ctx, srv, rawCred, 10*time.Second)
 		if dialErr != nil {
-			s.writeError(w, http.StatusBadGateway, "SSH 连接失败: "+dialErr.Error())
+			errMsg := "SSH 连接失败: " + dialErr.Error()
+			if wantsStream {
+				sendEvent("error", map[string]string{"error": errMsg})
+				return
+			}
+			s.writeError(w, http.StatusBadGateway, errMsg)
 			return
 		}
 		defer client.Close()
-		stdout, stderr, err := client.RunContext(ctx, finalScript)
+		sendLog("[通道] SSH 连接已建立，开始执行脚本并实时读取输出...")
+		var stdout, stderr string
+		var err error
+		if wantsStream {
+			stdout, stderr, err = client.RunStreamContext(ctx, finalScript, onChunk)
+		} else {
+			stdout, stderr, err = client.RunContext(ctx, finalScript)
+		}
 		if stdout != "" && stderr != "" {
 			output = stdout + "\n" + stderr
 		} else if stdout != "" {
@@ -622,6 +691,10 @@ func (s *Server) executeScriptOnServer(w http.ResponseWriter, r *http.Request, s
 	}
 	_ = s.scriptRepo.CreateExecution(execRecord)
 
+	if wantsStream {
+		sendEvent("done", execRecord)
+		return
+	}
 	s.writeJSON(w, http.StatusOK, execRecord)
 }
 

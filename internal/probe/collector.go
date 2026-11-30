@@ -57,6 +57,8 @@ grep -m1 'model name' /proc/cpuinfo 2>/dev/null || echo "model name : CPU"
 grep -c '^processor' /proc/cpuinfo 2>/dev/null || echo "1"
 echo "===OS==="
 cat /etc/os-release 2>/dev/null | grep -E '^(PRETTY_NAME|NAME)=' | head -n 1 || echo 'NAME="Linux"'
+echo "===GPU==="
+if command -v nvidia-smi >/dev/null 2>&1; then nvidia-smi --query-gpu=index,name,utilization.gpu,memory.total,memory.used,temperature.gpu,power.draw --format=csv,noheader,nounits 2>/dev/null || true; fi
 `
 
 // Collect gathers a full snapshot of ProbeStats for the given server over SSH
@@ -307,5 +309,12 @@ func (c *Collector) parseProbeOutput(out string, stats *model.ProbeStats) {
 	}
 	if stats.OS == "" {
 		stats.OS = "Linux"
+	}
+
+	// 12. GPU
+	if val, ok := sections["GPU"]; ok {
+		if gpus := model.ParseNvidiaSMICSV(val); len(gpus) > 0 {
+			stats.GPUs = gpus
+		}
 	}
 }
