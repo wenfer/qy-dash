@@ -256,6 +256,10 @@ func TestAgentReportAndAutoRegister(t *testing.T) {
 }
 
 func TestAgentReportDoesNotPersistDockerBridgeAddress(t *testing.T) {
+	origBridgeCheck := isDockerBridgePeer
+	isDockerBridgePeer = func(ip string) bool { return ip == "172.19.0.1" }
+	defer func() { isDockerBridgePeer = origBridgeCheck }()
+
 	srv, serverRepo := setupAgentTestServer(t)
 	const nodeID = "docker-bridge-node"
 
@@ -304,6 +308,10 @@ func TestAgentReportDoesNotPersistDockerBridgeAddress(t *testing.T) {
 }
 
 func TestAgentHeartbeatRepairsPersistedDockerBridgeAddress(t *testing.T) {
+	origBridgeCheck := isDockerBridgePeer
+	isDockerBridgePeer = func(ip string) bool { return ip == "172.19.0.1" }
+	defer func() { isDockerBridgePeer = origBridgeCheck }()
+
 	srv, serverRepo := setupAgentTestServer(t)
 	const nodeID = "polluted-bridge-node"
 
@@ -364,6 +372,139 @@ func TestNormalizeAgentIPRejectsNonPublicAddresses(t *testing.T) {
 		if got := normalizeAgentIP(tt.raw, tt.wantIPv4); got != tt.want {
 			t.Errorf("normalizeAgentIP(%q, %v) = %q, want %q", tt.raw, tt.wantIPv4, got, tt.want)
 		}
+	}
+}
+
+func TestNormalizePeerIP(t *testing.T) {
+	tests := []struct {
+		raw       string
+		wantIP    string
+		wantIsV4  bool
+		wantPriv  bool
+	}{
+		{"192.168.1.50", "192.168.1.50", true, true},
+		{"10.0.0.8", "10.0.0.8", true, true},
+		{"172.16.10.20", "172.16.10.20", true, true},
+		{"100.64.0.5", "100.64.0.5", true, true},
+		{"127.0.0.1", "127.0.0.1", true, true},
+		{"::ffff:192.168.1.50", "192.168.1.50", true, true},
+		{"fd00::12%eth0", "fd00::12", false, true},
+		{"203.0.113.10", "203.0.113.10", true, false},
+		{"2001:db8::1", "2001:db8::1", false, false},
+		{"0.0.0.0", "", false, false},
+		{"169.254.1.1", "", false, false},
+		{"fe80::1", "", false, false},
+		{"not-an-ip", "", false, false},
+	}
+	for _, tt := range tests {
+		ip, isV4, priv := normalizePeerIP(tt.raw)
+		if ip != tt.wantIP || isV4 != tt.wantIsV4 || priv != tt.wantPriv {
+			t.Errorf("normalizePeerIP(%q) = (%q, %v, %v), want (%q, %v, %v)",
+				tt.raw, ip, isV4, priv, tt.wantIP, tt.wantIsV4, tt.wantPriv)
+		}
+	}
+}
+
+func TestAgentReportUsesPeerIPInIntranet(t *testing.T) {
+	srv, serverRepo := setupAgentTestServer(t)
+
+	// 1. 内网节点连接对端为 192.168.1.50，即使节点自身出网探到了宽带公网 IP，也必须保留内网对端 IP。
+	report := &model.AgentReport{
+		ClientID: "lan-node-01",
+		Secret:   "test-agent-secret",
+		Name:     "LAN-Server",
+		IPv4:     "114.80.12.34",
+		IPv6:     "240e::1",
+		Stats:    &model.ProbeStats{HostName: "lan-server"},
+	}
+	if _, err := srv.processAgentReport(report, "192.168.1.50"); err != nil {
+		t.Fatalf("内网上报失败: %v", err)
+	}
+	stored, err := serverRepo.GetByID("lan-node-01")
+	if err != nil || stored == nil {
+		t.Fatalf("读取内网节点失败: %v", err)
+	}
+	if stored.Host != "192.168.1.50" || stored.DetectedIPv4 != "192.168.1.50" {
+		t.Fatalf("内网节点应取对端内网 IPv4: host=%q detected_ipv4=%q", stored.Host, stored.DetectedIPv4)
+	}
+	if stored.DetectedIPv6 != "" {
+		t.Fatalf("内网 IPv4 连接不应混入宽带 IPv6: %q", stored.DetectedIPv6)
+	}
+
+	// 2. 覆盖其它内网网段（10.x / 100.64.x / IPv6 ULA）。
+	for _, tc := range []struct {
+		id     string
+		peer   string
+		wantV4 string
+		wantV6 string
+	}{
+		{"lan-10", "10.0.0.8", "10.0.0.8", ""},
+		{"lan-cgnat", "100.64.0.5", "100.64.0.5", ""},
+		{"lan-ula", "fd00::12", "", "fd00::12"},
+	} {
+		rep := &model.AgentReport{
+			ClientID: tc.id,
+			Secret:   "test-agent-secret",
+			Name:     tc.id,
+			IPv4:     "1.1.1.1",
+			Stats:    &model.ProbeStats{HostName: tc.id},
+		}
+		if _, err := srv.processAgentReport(rep, tc.peer); err != nil {
+			t.Fatalf("%s 上报失败: %v", tc.id, err)
+		}
+		got, _ := serverRepo.GetByID(tc.id)
+		if got.Host != tc.peer || got.DetectedIPv4 != tc.wantV4 || got.DetectedIPv6 != tc.wantV6 {
+			t.Fatalf("%s IP 不匹配: host=%q v4=%q v6=%q", tc.id, got.Host, got.DetectedIPv4, got.DetectedIPv6)
+		}
+	}
+
+	// 3. 存量曾误存为公网地址的节点在内网重新心跳后应被纠偏回内网对端 IP。
+	if err := serverRepo.Create(&model.Server{
+		ID:           "lan-legacy-node",
+		Name:         "Legacy LAN",
+		Host:         "114.80.12.34",
+		SSHPort:      22,
+		AuthType:     model.AuthTypeAgent,
+		NetworkType:  model.NetworkTypeDualStack,
+		DetectedIPv4: "114.80.12.34",
+		DetectedIPv6: "240e::1",
+		Status:       model.ServerStatusOnline,
+	}); err != nil {
+		t.Fatalf("预置节点失败: %v", err)
+	}
+	if _, err := srv.processAgentReport(&model.AgentReport{
+		ClientID: "lan-legacy-node",
+		Secret:   "test-agent-secret",
+		IPv4:     "114.80.12.34",
+		IPv6:     "240e::1",
+		Stats:    &model.ProbeStats{HostName: "legacy-lan"},
+	}, "192.168.1.88"); err != nil {
+		t.Fatalf("存量内网节点心跳失败: %v", err)
+	}
+	fixed, _ := serverRepo.GetByID("lan-legacy-node")
+	if fixed.Host != "192.168.1.88" || fixed.DetectedIPv4 != "192.168.1.88" || fixed.DetectedIPv6 != "" {
+		t.Fatalf("存量节点未纠偏回内网对端 IP: host=%q v4=%q v6=%q", fixed.Host, fixed.DetectedIPv4, fixed.DetectedIPv6)
+	}
+}
+
+func TestAgentReportPublicPeerIPPriorityAndDualStack(t *testing.T) {
+	srv, serverRepo := setupAgentTestServer(t)
+
+	// 公网连接对端 IPv4 优先于 Agent 自报 IPv4（例如节点出口挂代理时），同时允许补齐双栈 IPv6。
+	rep := &model.AgentReport{
+		ClientID: "wan-dual-node",
+		Secret:   "test-agent-secret",
+		Name:     "WAN Dual",
+		IPv4:     "198.51.100.99",
+		IPv6:     "2001:db8::1",
+		Stats:    &model.ProbeStats{HostName: "wan-dual"},
+	}
+	if _, err := srv.processAgentReport(rep, "203.0.113.10"); err != nil {
+		t.Fatalf("公网节点上报失败: %v", err)
+	}
+	stored, _ := serverRepo.GetByID("wan-dual-node")
+	if stored.Host != "203.0.113.10" || stored.DetectedIPv4 != "203.0.113.10" || stored.DetectedIPv6 != "2001:db8::1" {
+		t.Fatalf("公网对端/双栈解析异常: host=%q v4=%q v6=%q", stored.Host, stored.DetectedIPv4, stored.DetectedIPv6)
 	}
 }
 
@@ -525,6 +666,7 @@ func TestProcessAgentReportRejectsConcurrentDuplicateClientID(t *testing.T) {
 	pA, _ := json.Marshal(reportA)
 	rA := httptest.NewRequest(http.MethodPost, "/api/v1/agent/report", bytes.NewReader(pA))
 	rA.Header.Set("Content-Type", "application/json")
+	rA.RemoteAddr = "1.1.1.1:1234"
 	wA := httptest.NewRecorder()
 	srv.Router().ServeHTTP(wA, rA)
 	if wA.Code != http.StatusOK {
@@ -542,6 +684,7 @@ func TestProcessAgentReportRejectsConcurrentDuplicateClientID(t *testing.T) {
 	pB, _ := json.Marshal(reportB)
 	rB := httptest.NewRequest(http.MethodPost, "/api/v1/agent/report", bytes.NewReader(pB))
 	rB.Header.Set("Content-Type", "application/json")
+	rB.RemoteAddr = "2.2.2.2:1234"
 	wB := httptest.NewRecorder()
 	srv.Router().ServeHTTP(wB, rB)
 	if wB.Code != http.StatusConflict {

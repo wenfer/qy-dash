@@ -151,7 +151,7 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
   return (
     <div className="min-h-screen flex flex-col">
       <header className="sticky top-3 z-40 px-3 sm:px-4">
-        <div className="max-w-[1600px] mx-auto glass-panel px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-[1600px] mx-auto glass-navbar px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Activity size={20} className="text-accent shrink-0" />
             <div>

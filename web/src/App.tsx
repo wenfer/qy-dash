@@ -825,7 +825,6 @@ const DashboardMain: React.FC = () => {
         onOpenNotification={modals.openNotificationModal}
         onOpenPortCheck={() => modals.openPortCheckModal(null)}
         onOpenPluginMarket={modals.openPluginMarketModal}
-        onOpenPingTasks={modals.openPingTasksModal}
         onOpenSystemSettings={modals.openSystemSettingsModal}
         viewMode={viewMode}
         onToggleViewMode={setViewMode}

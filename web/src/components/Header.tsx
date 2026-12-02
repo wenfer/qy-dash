@@ -1,5 +1,5 @@
 import React from 'react';
-import { Settings, Plus, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Sun, Moon, Server, Bell, Boxes, FileCode2, Eye, EyeOff, Radio, Sliders } from 'lucide-react';
+import { Settings, Plus, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Sun, Moon, Server, Bell, Boxes, FileCode2, Eye, EyeOff, Sliders } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { APP_VERSION } from '../utils/version';
 import { Theme } from '../utils/theme';
@@ -16,7 +16,6 @@ interface HeaderProps {
   onOpenNotification?: () => void;
   onOpenPortCheck?: () => void;
   onOpenPluginMarket?: () => void;
-  onOpenPingTasks?: () => void;
   onOpenSystemSettings?: () => void;
   viewMode: 'grid' | 'table';
   onToggleViewMode: (mode: 'grid' | 'table') => void;
@@ -37,7 +36,6 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenNotification,
   onOpenPortCheck,
   onOpenPluginMarket,
-  onOpenPingTasks,
   onOpenSystemSettings,
   viewMode,
   onToggleViewMode,
@@ -66,7 +64,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
   return (
     <header className="sticky top-3 z-40 px-3 sm:px-4">
-      <div className="max-w-[1600px] 2xl:max-w-[1840px] 4xl:max-w-[2200px] 5xl:max-w-[2560px] 6xl:max-w-[2880px] 7xl:max-w-[3360px] mx-auto glass-panel px-4 sm:px-5 min-h-14 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="max-w-[1600px] 2xl:max-w-[1840px] 4xl:max-w-[2200px] 5xl:max-w-[2560px] 6xl:max-w-[2880px] 7xl:max-w-[3360px] mx-auto glass-navbar px-4 sm:px-5 min-h-14 py-2.5 flex flex-wrap items-center justify-between gap-3">
         {/* Brand Title & Real-time Stream Status */}
         <div className="flex items-center space-x-3 sm:space-x-4">
           <div className="flex items-center space-x-2.5">
@@ -260,18 +258,6 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Bell size={13} className="text-slate-500 dark:text-slate-400" />
               <span className="hidden sm:inline">告警通知</span>
-            </button>
-          )}
-
-          {/* Scheduled Ping Monitor */}
-          {onOpenPingTasks && (
-            <button
-              onClick={onOpenPingTasks}
-              className="glass-btn px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition inline-flex items-center space-x-1.5 cursor-pointer"
-              title="定时 Ping 拨测与丢包监控"
-            >
-              <Radio size={13} className="text-accent" />
-              <span className="hidden sm:inline">{t('nav.ping')}</span>
             </button>
           )}
 

@@ -268,6 +268,10 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         theme={theme}
         onThemeChange={onThemeChange || (() => {})}
         onThemePackApplied={onThemePackApplied}
+        onOpenPingTasks={() => {
+          modals.closeSystemSettingsModal();
+          modals.openPingTasksModal();
+        }}
       />
     </>
   );

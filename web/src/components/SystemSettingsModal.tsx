@@ -30,6 +30,7 @@ import {
   Trash2,
   Upload,
   ExternalLink,
+  Radio,
 } from 'lucide-react';
 
 interface SystemSettingsModalProps {
@@ -38,6 +39,7 @@ interface SystemSettingsModalProps {
   theme: Theme;
   onThemeChange: (t: Theme) => void;
   onThemePackApplied?: (pack: ThemePack | null) => void;
+  onOpenPingTasks?: () => void;
 }
 
 type TabKey = 'public' | '2fa' | 'oidc' | 'appearance';
@@ -48,6 +50,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
   theme,
   onThemeChange,
   onThemePackApplied,
+  onOpenPingTasks,
 }) => {
   const { locale, setLocale } = useI18n();
   const [activeTab, setActiveTab] = useState<TabKey>('public');
@@ -388,7 +391,19 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                 </label>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex items-center justify-between gap-2">
+                {onOpenPingTasks ? (
+                  <button
+                    type="button"
+                    onClick={onOpenPingTasks}
+                    className="px-3 py-1.5 rounded-lg glass-btn text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Radio size={13} className="text-accent" />
+                    <span>管理定时 Ping 拨测任务</span>
+                  </button>
+                ) : (
+                  <span />
+                )}
                 <button type="submit" className="px-4 py-2 rounded-lg bg-accent text-white font-semibold cursor-pointer">
                   保存状态页配置
                 </button>

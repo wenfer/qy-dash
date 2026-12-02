@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"qy-dash/internal/geo"
@@ -73,6 +74,103 @@ func normalizeAgentIP(raw string, wantIPv4 bool) string {
 	return ip.String()
 }
 
+// normalizePeerIP 规范化连接的对端 IP。
+// 与 normalizeAgentIP 不同，允许公网 IP 以及 RFC1918 私网、CGNAT (100.64.0.0/10)、
+// IPv6 ULA、回环等内网地址，仅拒绝未指定、组播与链路本地地址。
+func normalizePeerIP(raw string) (ipStr string, isV4 bool, isPrivate bool) {
+	clean := strings.TrimSpace(raw)
+	if idx := strings.IndexByte(clean, '%'); idx != -1 {
+		clean = clean[:idx]
+	}
+	ip := net.ParseIP(clean)
+	if ip == nil || ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() {
+		return "", false, false
+	}
+	if v4 := ip.To4(); v4 != nil {
+		priv := v4.IsPrivate() || v4.IsLoopback() || (v4[0] == 100 && v4[1]&0xc0 == 0x40)
+		return v4.String(), true, priv
+	}
+	priv := ip.IsPrivate() || ip.IsLoopback()
+	return ip.String(), false, priv
+}
+
+var (
+	containerGWsOnce sync.Once
+	containerGWs     map[string]struct{}
+
+	// isDockerBridgePeer 判断对端 IP 是否为当前 Docker bridge 容器自身的默认网关（SNAT 跳点）。
+	// 在宿主机或 --net=host / 正常内网部署下返回 false，确保真实内网 IP 不会被误过滤。
+	isDockerBridgePeer = detectDockerBridgePeer
+)
+
+func detectDockerBridgePeer(peerIP string) bool {
+	if peerIP == "" {
+		return false
+	}
+	ip := net.ParseIP(peerIP)
+	if ip == nil || !ip.IsPrivate() || ip.IsLoopback() {
+		return false
+	}
+	containerGWsOnce.Do(func() {
+		containerGWs = make(map[string]struct{})
+		if _, err := os.Stat("/.dockerenv"); err != nil {
+			return
+		}
+		data, err := os.ReadFile("/proc/net/route")
+		if err != nil {
+			return
+		}
+		for _, line := range strings.Split(string(data), "\n")[1:] {
+			fields := strings.Fields(line)
+			if len(fields) < 4 || fields[1] != "00000000" {
+				continue
+			}
+			flags, err := strconv.ParseUint(fields[3], 16, 32)
+			if err != nil || flags&0x2 == 0 {
+				continue
+			}
+			gwHex, err := strconv.ParseUint(fields[2], 16, 32)
+			if err != nil {
+				continue
+			}
+			// /proc/net/route on little-endian Linux encodes gateway bytes in host byte order
+			gw := net.IPv4(byte(gwHex), byte(gwHex>>8), byte(gwHex>>16), byte(gwHex>>24)).String()
+			containerGWs[gw] = struct{}{}
+		}
+	})
+	_, ok := containerGWs[ip.String()]
+	return ok
+}
+
+// resolveAgentPeerAddresses 以连接对端 IP 为核心解析节点最终地址。
+// - 若对端是内网/私网地址：节点 IP 直接取对端内网 IP，不再用 Agent 公网出口探测覆盖。
+// - 若对端是公网地址：对端地址优先写入对应协议族，另一协议族可由 Agent 自报双栈地址补齐。
+// - 若对端被识别为 Docker bridge 容器网关：忽略该 SNAT 地址并回退到 Agent 自报公网地址。
+func resolveAgentPeerAddresses(rawRemoteIP string, report *model.AgentReport) (peerIP string, peerIsV4, peerIsPrivate bool, effectiveV4, effectiveV6 string) {
+	report.IPv4 = normalizeAgentIP(report.IPv4, true)
+	report.IPv6 = normalizeAgentIP(report.IPv6, false)
+
+	peerIP, peerIsV4, peerIsPrivate = normalizePeerIP(rawRemoteIP)
+	if peerIP != "" && isDockerBridgePeer(peerIP) {
+		peerIP = ""
+		peerIsPrivate = false
+	}
+
+	if peerIP == "" {
+		return "", false, false, report.IPv4, report.IPv6
+	}
+	if peerIsPrivate {
+		if peerIsV4 {
+			return peerIP, true, true, peerIP, ""
+		}
+		return peerIP, false, true, "", peerIP
+	}
+	if peerIsV4 {
+		return peerIP, true, false, peerIP, report.IPv6
+	}
+	return peerIP, false, false, report.IPv4, peerIP
+}
+
 // verifyAgentSecret 校验 Agent 携带的密钥是否有效。
 //
 // 两个可接受来源：
@@ -118,16 +216,11 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		return nil, ErrAgentAuthFailed
 	}
 
-	// Agent 自报的公网地址才是节点身份的权威来源。面板运行在 Docker 中时，
-	// HTTP 对端经常是 172.16.0.0/12 内的网桥网关；它只描述连接经过哪里，
-	// 不是 VPS 地址，绝不能写进 Host / DetectedIP。
+	// 优先以连接对端 IP 作为节点身份地址（包括内网直连时的私网 / CGNAT 对端 IP）；
+	// 仅在检测到 Docker bridge 容器自身默认网关（docker-proxy SNAT 跳点）时忽略对端并回退到自报公网地址。
 	rawRemoteIP := strings.TrimSpace(remoteIP)
-	report.IPv4 = normalizeAgentIP(report.IPv4, true)
-	report.IPv6 = normalizeAgentIP(report.IPv6, false)
-	remoteIP = ""
-	if peerIP := net.ParseIP(rawRemoteIP); peerIP != nil {
-		remoteIP = normalizeAgentIP(rawRemoteIP, peerIP.To4() != nil)
-	}
+	peerIP, peerIsV4, peerIsPrivate, effectiveV4, effectiveV6 := resolveAgentPeerAddresses(rawRemoteIP, report)
+	remoteIP = peerIP
 
 	// 1. Check if the server is already a registered node in the database
 	srv, err := s.serverRepo.GetByID(report.ClientID)
@@ -147,12 +240,12 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 			nodeName = "Node-" + report.ClientID[:8]
 		}
 
-		host := report.IPv4
+		host := peerIP
 		if host == "" {
-			host = report.IPv6
+			host = effectiveV4
 		}
 		if host == "" {
-			host = remoteIP
+			host = effectiveV6
 		}
 
 		srv = &model.Server{
@@ -167,26 +260,20 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 			NetworkType:   "",
 			PublicVisible: true,
 			Status:        model.ServerStatusOnline,
-		}
-
-		if report.IPv4 != "" {
-			srv.DetectedIPv4 = report.IPv4
-		} else if parsed := net.ParseIP(remoteIP); parsed != nil && parsed.To4() != nil {
-			srv.DetectedIPv4 = remoteIP
-		}
-
-		if report.IPv6 != "" {
-			srv.DetectedIPv6 = report.IPv6
-		} else if parsed := net.ParseIP(remoteIP); parsed != nil && parsed.To4() == nil {
-			srv.DetectedIPv6 = remoteIP
+			DetectedIPv4:  effectiveV4,
+			DetectedIPv6:  effectiveV6,
 		}
 
 		if srv.DetectedIPv4 != "" && srv.DetectedIPv6 != "" {
 			srv.NetworkType = model.NetworkTypeDualStack
 		} else if srv.DetectedIPv6 != "" {
-			// 首个心跳若只含有 IPv6，可能由于异步公网 IPv4 探测仍在网络传输中，
-			// 暂设为 DualStack，允许后续心跳补齐上报的 IPv4，而非立即草率锁死为 ipv6_only
-			srv.NetworkType = model.NetworkTypeDualStack
+			if peerIsPrivate {
+				srv.NetworkType = model.NetworkTypeIPv6Only
+			} else {
+				// 首个公网心跳若只含有 IPv6，可能由于异步公网 IPv4 探测仍在网络传输中，
+				// 暂设为 DualStack，允许后续心跳补齐上报的 IPv4，而非立即草率锁死为 ipv6_only
+				srv.NetworkType = model.NetworkTypeDualStack
+			}
 		} else if srv.DetectedIPv4 != "" {
 			srv.NetworkType = model.NetworkTypeIPv4Only
 		}
@@ -194,7 +281,7 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		if err := s.serverRepo.Create(srv); err != nil {
 			return nil, fmt.Errorf("自动注册服务器失败: %w", err)
 		}
-		fmt.Printf("🎉 [Agent] 检测到新节点注册上线: %s (%s, IP: %s)\n", srv.Name, srv.ID, remoteIP)
+		fmt.Printf("🎉 [Agent] 检测到新节点注册上线: %s (%s, IP: %s)\n", srv.Name, srv.ID, host)
 	} else {
 		// 冲突拦截：若同一 client_id 在 30 秒内刚收到过另一台主机（IP 或主机名不同）的上报，
 		// 拒绝后来的机器，防止两台机器共用同一个编码导致主机列表信息来回闪烁覆盖。
@@ -202,9 +289,9 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		if val, ok := s.agentIdentities.Load(srv.ID); ok {
 			prev := val.(agentIdentitySnapshot)
 			if time.Since(prev.seenAt) <= 30*time.Second {
-				ipConflict := (report.IPv4 != "" && prev.ipv4 != "" && report.IPv4 != prev.ipv4) ||
-					(report.IPv6 != "" && prev.ipv6 != "" && report.IPv6 != prev.ipv6) ||
-					(report.IPv4 == "" && report.IPv6 == "" && remoteIP != "" && prev.remoteIP != "" && remoteIP != prev.remoteIP)
+				ipConflict := (peerIP != "" && prev.remoteIP != "" && peerIP != prev.remoteIP) ||
+					(!peerIsPrivate && report.IPv4 != "" && prev.ipv4 != "" && report.IPv4 != prev.ipv4) ||
+					(!peerIsPrivate && report.IPv6 != "" && prev.ipv6 != "" && report.IPv6 != prev.ipv6)
 				hostConflict := curHostName != "" && prev.hostName != "" && curHostName != prev.hostName
 				if ipConflict || hostConflict {
 					return nil, fmt.Errorf("%w (%s): 请在面板「添加主机」点击「换新编码」生成新编码后重新安装", ErrAgentClientIDConflict, srv.ID)
@@ -222,9 +309,8 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 
 		// 节点已存在：主机名称完全由数据库与控制台用户管理，心跳汇报决不能修改或覆盖主机名。
 
-		// 清理由旧版本写入的 Docker 网桥地址。只清理与本次私网 TCP 对端
-		// 完全相同的值，避免误删用户有意配置的内网管理地址。
-		if remoteIP == "" && rawRemoteIP != "" {
+		// 清理 Docker bridge 模式下可能误写入的容器网桥网关地址。
+		if peerIP == "" && rawRemoteIP != "" {
 			if strings.TrimSpace(srv.Host) == rawRemoteIP {
 				srv.Host = ""
 				changed = true
@@ -245,15 +331,9 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 				srv.DetectedIPv4 = ""
 				changed = true
 			}
-			if report.IPv6 != "" && srv.DetectedIPv6 != report.IPv6 {
-				srv.DetectedIPv6 = report.IPv6
+			if effectiveV6 != "" && srv.DetectedIPv6 != effectiveV6 {
+				srv.DetectedIPv6 = effectiveV6
 				changed = true
-			}
-			if srv.DetectedIPv6 == "" {
-				if parsed := net.ParseIP(remoteIP); parsed != nil && parsed.To4() == nil {
-					srv.DetectedIPv6 = remoteIP
-					changed = true
-				}
 			}
 			if srv.DetectedIPv6 != "" && srv.Host != srv.DetectedIPv6 {
 				srv.Host = srv.DetectedIPv6
@@ -261,83 +341,75 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 			}
 		} else if srv.NetworkType == model.NetworkTypeIPv4Only || srv.NetworkType == model.NetworkTypeIPv4NAT {
 			// IPv4-only / NAT 节点
-			if report.IPv6 != "" {
-				if srv.DetectedIPv6 != report.IPv6 {
-					srv.DetectedIPv6 = report.IPv6
+			if effectiveV6 != "" {
+				if srv.DetectedIPv6 != effectiveV6 {
+					srv.DetectedIPv6 = effectiveV6
 					changed = true
 				}
-				// 若当前为纯 IPv4 机器且探针上报了合法公网 IPv6，自动升级为双栈节点
+				// 若当前为纯 IPv4 机器且具备合法公网 IPv6，自动升级为双栈节点
 				if srv.NetworkType == model.NetworkTypeIPv4Only {
 					srv.NetworkType = model.NetworkTypeDualStack
 					changed = true
 				}
 			} else if srv.NetworkType == model.NetworkTypeIPv4Only {
-				// 仅在探针未检测到 IPv6 时，清理可能残留的无效 IPv6
+				// 仅在无有效 IPv6 时，清理可能残留的无效 IPv6
 				if srv.DetectedIPv6 != "" {
 					srv.DetectedIPv6 = ""
 					changed = true
 				}
 			}
 			if srv.NetworkType == model.NetworkTypeIPv4NAT {
-				// NAT 机器的 IPv4 通常为公网端口映射入口 IP，Agent 自测到的只能是出口网关 IP，
-				// 仅在尚未设置 DetectedIPv4 时才采纳 Agent 上报，已手动设置时严禁覆盖
-				if srv.DetectedIPv4 == "" && report.IPv4 != "" {
-					srv.DetectedIPv4 = report.IPv4
+				// NAT 机器的 IPv4 通常为公网端口映射入口 IP，仅在尚未设置 DetectedIPv4 时采纳自动解析结果，已手动设置时严禁覆盖
+				if srv.DetectedIPv4 == "" && effectiveV4 != "" {
+					srv.DetectedIPv4 = effectiveV4
 					changed = true
 				}
-			} else {
-				if report.IPv4 != "" && srv.DetectedIPv4 != report.IPv4 {
-					srv.DetectedIPv4 = report.IPv4
-					changed = true
-				}
-			}
-			if srv.DetectedIPv4 == "" {
-				if parsed := net.ParseIP(remoteIP); parsed != nil && parsed.To4() != nil {
-					srv.DetectedIPv4 = remoteIP
-					changed = true
-				}
+			} else if effectiveV4 != "" && srv.DetectedIPv4 != effectiveV4 {
+				srv.DetectedIPv4 = effectiveV4
+				changed = true
 			}
 			if srv.DetectedIPv4 != "" && srv.Host != srv.DetectedIPv4 {
 				srv.Host = srv.DetectedIPv4
 				changed = true
 			}
 		} else {
-			// Dual-stack 或未定类型：允许上报双栈
-			if report.IPv4 != "" && srv.DetectedIPv4 != report.IPv4 {
-				srv.DetectedIPv4 = report.IPv4
+			// Dual-stack 或未定类型：以对端连接 IP 为主，公网双栈场景允许补齐另一协议族
+			if effectiveV4 != "" && srv.DetectedIPv4 != effectiveV4 {
+				srv.DetectedIPv4 = effectiveV4
 				changed = true
 			}
-			if report.IPv6 != "" && srv.DetectedIPv6 != report.IPv6 {
-				srv.DetectedIPv6 = report.IPv6
+			if effectiveV6 != "" && srv.DetectedIPv6 != effectiveV6 {
+				srv.DetectedIPv6 = effectiveV6
 				changed = true
+			}
+			if peerIP != "" && peerIsPrivate {
+				if peerIsV4 && srv.DetectedIPv6 != "" {
+					srv.DetectedIPv6 = ""
+					changed = true
+				} else if !peerIsV4 && srv.DetectedIPv4 != "" {
+					srv.DetectedIPv4 = ""
+					changed = true
+				}
 			}
 			if srv.DetectedIPv4 == "" {
-				if parsed := net.ParseIP(remoteIP); parsed != nil && parsed.To4() != nil {
-					srv.DetectedIPv4 = remoteIP
-					changed = true
-				} else if parsed := net.ParseIP(srv.Host); parsed != nil && parsed.To4() != nil {
-					srv.DetectedIPv4 = srv.Host
+				if parsed := net.ParseIP(srv.Host); parsed != nil && parsed.To4() != nil {
+					srv.DetectedIPv4 = parsed.To4().String()
 					changed = true
 				}
 			}
 			if srv.DetectedIPv6 == "" {
-				if parsed := net.ParseIP(remoteIP); parsed != nil && parsed.To4() == nil {
-					srv.DetectedIPv6 = remoteIP
-					changed = true
-				} else if parsed := net.ParseIP(srv.Host); parsed != nil && parsed.To4() == nil {
-					srv.DetectedIPv6 = srv.Host
+				if parsed := net.ParseIP(srv.Host); parsed != nil && parsed.To4() == nil {
+					srv.DetectedIPv6 = parsed.String()
 					changed = true
 				}
 			}
 
-			// 优先使用 Agent 在 VPS 本机探测到的公网地址。只有旧版 Agent
-			// 未上报地址时，才回退到已确认可公网路由的连接来源。
-			preferredHost := report.IPv4
+			preferredHost := peerIP
 			if preferredHost == "" {
-				preferredHost = report.IPv6
+				preferredHost = effectiveV4
 			}
 			if preferredHost == "" {
-				preferredHost = remoteIP
+				preferredHost = effectiveV6
 			}
 			if preferredHost == "" {
 				preferredHost = srv.DetectedIPv4
@@ -579,9 +651,9 @@ func (s *Server) handleAgentCheckID(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rawRemoteIP := strings.TrimSpace(s.getClientIP(r))
-	remoteIP := ""
-	if peerIP := net.ParseIP(rawRemoteIP); peerIP != nil {
-		remoteIP = normalizeAgentIP(rawRemoteIP, peerIP.To4() != nil)
+	remoteIP, _, _ := normalizePeerIP(rawRemoteIP)
+	if remoteIP != "" && isDockerBridgePeer(remoteIP) {
+		remoteIP = ""
 	}
 	reqHost := strings.TrimSpace(req.Hostname)
 
