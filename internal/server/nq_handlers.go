@@ -162,6 +162,9 @@ func evaluateNQOutcome(output string, cancelled bool) (status, reportURL, errMsg
 	if reportURL != "" {
 		return "completed", reportURL, ""
 	}
+	if strings.Contains(clean, "No space left on device") {
+		return "failed", "", "目标主机磁盘或临时目录空间不足（No space left on device），请释放至少 1.5 GB 可用空间后重试"
+	}
 	// NodeQuality.sh post_cleanup ends with `exit 1` even on normal completion.
 	if strings.Contains(clean, "安装后清理") || strings.Contains(clean, "Clean Up after Installation") {
 		return "completed", "", ""
@@ -214,6 +217,53 @@ if ! command -v curl >/dev/null 2>&1; then
   exit 1
 fi
 
+SB_DIR=""
+SB_AVAIL=0
+SB_KIND=""
+for cand in /var/tmp /root /var/cache /opt /home /tmp; do
+  [ -d "$cand" ] && [ -w "$cand" ] || continue
+  FSTYPE=""
+  AVAIL=0
+  LINE=$(df -PTk "$cand" 2>/dev/null | awk 'NR==2 {print $2, $5}')
+  if [ -n "$LINE" ]; then
+    FSTYPE=${LINE%%%% *}
+    AVAIL=${LINE##* }
+  else
+    AVAIL=$(df -Pk "$cand" 2>/dev/null | awk 'NR==2 {print $4}')
+    if command -v stat >/dev/null 2>&1; then
+      FSTYPE=$(stat -f -c '%%T' "$cand" 2>/dev/null || true)
+    fi
+  fi
+  case "$AVAIL" in
+    ''|*[!0-9]*) AVAIL=0 ;;
+  esac
+  IS_DISK=1
+  case "$FSTYPE" in
+    tmpfs|ramfs|devtmpfs) IS_DISK=0 ;;
+  esac
+  if [ "$IS_DISK" -eq 1 ]; then
+    if [ "$SB_KIND" != "disk" ] || [ "$AVAIL" -gt "$SB_AVAIL" ]; then
+      SB_DIR="$cand"
+      SB_AVAIL="$AVAIL"
+      SB_KIND="disk"
+    fi
+  elif [ -z "$SB_DIR" ] || { [ "$SB_KIND" != "disk" ] && [ "$AVAIL" -gt "$SB_AVAIL" ]; }; then
+    SB_DIR="$cand"
+    SB_AVAIL="$AVAIL"
+    SB_KIND="${FSTYPE:-tmpfs}"
+  fi
+done
+[ -n "$SB_DIR" ] || SB_DIR="/tmp"
+SANDBOX_BASE="${SB_DIR%%/}/qy-nq-sb-%s"
+if ! mkdir -p "$SANDBOX_BASE" 2>/dev/null; then
+  SANDBOX_BASE="$WORKDIR/sb"
+  mkdir -p "$SANDBOX_BASE"
+fi
+echo "$SANDBOX_BASE" > "$WORKDIR/sandbox_dir"
+export TMPDIR="$SANDBOX_BASE"
+SB_AVAIL_MB=$((SB_AVAIL / 1024))
+echo "[QY-DASH] 沙箱目录: $SANDBOX_BASE (类型: ${SB_KIND:-unknown}, 可用空间: ${SB_AVAIL_MB} MB)"
+
 cd "$WORKDIR" || exit 1
 echo "[QY-DASH] 正在拉取 NodeQuality 官方脚本..."
 if ! curl -fsSL --connect-timeout 15 --max-time 60 "https://run.NodeQuality.com" -o "$WORKDIR/nq.sh"; then
@@ -229,8 +279,11 @@ printf '%%s\n%%s\n%%s\n%%s\n' '%s' '%s' '%s' '%s' > "$WORKDIR/answers.txt"
 chmod +x "$WORKDIR/nq.sh"
 
 set +e
-bash "$WORKDIR/nq.sh" %s < "$WORKDIR/answers.txt"
+bash "$WORKDIR/nq.sh" -d "$SANDBOX_BASE" %s < "$WORKDIR/answers.txt"
 RC=$?
+if [ -n "$SANDBOX_BASE" ] && ! mount 2>/dev/null | grep -Fq "$SANDBOX_BASE"; then
+  rm -rf "$SANDBOX_BASE" >/dev/null 2>&1 || true
+fi
 echo "DONE:$RC" > "$WORKDIR/status"
 QY_NQ_RUNNER
 
@@ -239,7 +292,7 @@ nohup sh "$WORKDIR/run.sh" </dev/null >/dev/null 2>&1 &
 PID=$!
 echo "$PID" > "$WORKDIR/pid"
 echo "STARTED:$PID"
-`, workDir, workDir, opts.HardwareMode, opts.IPQualityMode, opts.NetQualityMode, opts.BackrouteMode, flagStr)
+`, workDir, workDir, jobID, opts.HardwareMode, opts.IPQualityMode, opts.NetQualityMode, opts.BackrouteMode, flagStr)
 
 	return script, nil
 }
@@ -288,7 +341,18 @@ fi
 }
 
 func buildNQCleanupScript(jobID string) string {
-	return fmt.Sprintf(`rm -rf "/tmp/qy-nq-%s" >/dev/null 2>&1 || true`, jobID)
+	workDir := "/tmp/qy-nq-" + jobID
+	return fmt.Sprintf(`WORKDIR="%s"
+if [ -f "$WORKDIR/sandbox_dir" ]; then
+  SBDIR=$(cat "$WORKDIR/sandbox_dir" 2>/dev/null || true)
+  if [ -n "$SBDIR" ] && [ "$SBDIR" != "/" ] && ! mount 2>/dev/null | grep -Fq "$SBDIR"; then
+    rm -rf "$SBDIR" >/dev/null 2>&1 || true
+  fi
+fi
+if ! mount 2>/dev/null | grep -Fq "$WORKDIR"; then
+  rm -rf "$WORKDIR" >/dev/null 2>&1 || true
+fi
+`, workDir)
 }
 
 func parseNQPollOutput(raw string) (size int64, alive bool, statusLine string, chunk string) {

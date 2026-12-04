@@ -37,6 +37,10 @@ export interface Server {
   traffic_calc_mode?: 'both' | 'out' | 'in' | 'max' | string;
   public_visible?: boolean;
   warp_enabled?: boolean;
+  stealth_report?: boolean;
+  stealth_interval_sec?: number;
+  stealth_conn_threshold?: number;
+  stealth_no_tunnel?: boolean;
   has_credential?: boolean;
   status: 'online' | 'offline' | 'unknown' | 'unreachable';
   ping_latency_ms: number;

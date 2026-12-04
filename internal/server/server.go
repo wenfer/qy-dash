@@ -139,8 +139,9 @@ type Server struct {
 	portChecker        *probe.PortChecker
 	gfwChecker         *probe.GFWChecker
 	lastUpgradeAttempt sync.Map // serverID -> time.Time
-	lastAutoDiskClean  sync.Map // serverID -> time.Time
-	agentIdentities    sync.Map // serverID -> agentIdentitySnapshot
+	lastAutoDiskClean     sync.Map // serverID -> time.Time
+	agentIdentities       sync.Map // serverID -> agentIdentitySnapshot
+	agentStealthDeadlines sync.Map // serverID -> bool (true = use 180s WS read timeout)
 	pluginRepo         *store.PluginRepository
 	pluginEngine       *plugin.PluginEngine
 	pluginMarket       *market.CatalogClient

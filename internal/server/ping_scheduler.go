@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -122,6 +124,9 @@ func (p *PingScheduler) dispatchTasks(tasks []*model.PingTask) {
 			targetSet[id] = true
 		}
 		for _, srv := range servers {
+			if srv.StealthReport {
+				continue
+			}
 			if len(targetSet) > 0 && !targetSet[srv.ID] {
 				continue
 			}
@@ -136,6 +141,7 @@ func (p *PingScheduler) dispatchTasks(tasks []*model.PingTask) {
 		}
 	}
 
+	multiAgent := len(perAgent) > 1
 	for clientID, items := range perAgent {
 		agent := p.agentHub.GetAgent(clientID)
 		if agent == nil || len(items) == 0 {
@@ -145,7 +151,21 @@ func (p *PingScheduler) dispatchTasks(tasks []*model.PingTask) {
 		if err != nil {
 			continue
 		}
-		_ = agent.SendFrame(model.FramePingTask, 0, payload)
+		if multiAgent {
+			var b [8]byte
+			jitterMs := 0
+			if _, rErr := rand.Read(b[:]); rErr == nil {
+				jitterMs = int(binary.LittleEndian.Uint64(b[:]) % 2500)
+			}
+			go func(target *AgentControlClient, data []byte, delayMs int) {
+				if delayMs > 0 {
+					time.Sleep(time.Duration(delayMs) * time.Millisecond)
+				}
+				_ = target.SendFrame(model.FramePingTask, 0, data)
+			}(agent, payload, jitterMs)
+		} else {
+			_ = agent.SendFrame(model.FramePingTask, 0, payload)
+		}
 	}
 }
 
@@ -393,7 +413,7 @@ func normalizeAndValidatePingTask(task *model.PingTask) error {
 	if task.Type == model.PingTaskHTTP {
 		lower := strings.ToLower(task.Target)
 		if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
-			return fmt.Errorf("HTTP(S) 拨测目标必须以 http:// 或 https:// 开头")
+			return fmt.Errorf("HTTP(S) Ping 目标必须以 http:// 或 https:// 开头")
 		}
 	}
 	if task.IntervalSec <= 0 {

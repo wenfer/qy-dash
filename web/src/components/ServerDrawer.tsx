@@ -62,7 +62,6 @@ interface ServerDrawerProps {
   onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'agent' | 'system') => void;
   onOpenTerminal?: (item: ServerWithStats) => void;
   onOpenTerminalShare?: (item: ServerWithStats) => void;
-  onOpenScriptRun?: (item: ServerWithStats) => void;
   onOpenWARP?: (item: ServerWithStats) => void;
   onDeploy: (item: ServerWithStats) => void;
   onManageXrayConfig: (item: ServerWithStats) => void;
@@ -124,7 +123,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   onOpenLogs,
   onOpenTerminal,
   onOpenTerminalShare,
-  onOpenScriptRun,
   onOpenWARP,
   onDeploy,
   onManageXrayConfig,
@@ -443,6 +441,14 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   {!isOnline && <WifiOff size={10} />}
                   <span>{isOnline ? '在线' : '离线'}</span>
                 </span>
+                {s.stealth_report && (
+                  <span
+                    className="text-2xs font-medium px-2 py-0.5 rounded-sm border bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                    title={`静默上报已启用${s.stealth_no_tunnel ? '（无常驻连接）' : ''}：间隔 ~${s.stealth_interval_sec || 60}s，活跃连接数 >= ${s.stealth_conn_threshold || 300} 时暂停上报`}
+                  >
+                    {s.stealth_no_tunnel ? '静默 · 无长连' : '静默上报'}
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono truncate flex items-center gap-1.5">
                 <span>{s.host ? (privacyMode ? maskHost(s.host) : s.host) : '待分配/未探测到公网 IP'}</span>
@@ -600,7 +606,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               </div>
             )}
 
-            {/* 历史负载、网络趋势与定时 Ping 拨测 */}
+            {/* 历史负载、网络趋势与定时 Ping */}
             <ServerChartsSection serverId={s.id} />
 
             {/* 硬件明细：进程数、温度传感器与多磁盘分区 */}
@@ -1048,28 +1054,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </button>
                   </div>
                 </div>
-
-                {/* Script Library Execution on this Node */}
-                {onOpenScriptRun && (
-                  <div className="py-3 flex items-center justify-between">
-                    <div className="flex items-center space-x-2.5 min-w-0 pr-2">
-                      <Terminal size={16} className="text-accent shrink-0" />
-                      <div className="min-w-0">
-                        <div className="text-xs font-medium text-slate-800 dark:text-white">脚本库执行</div>
-                        <div className="text-2xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                          运行脚本库中的 Shell 脚本
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onOpenScriptRun(item)}
-                      className="px-2.5 py-1.5 rounded-md bg-accent/10 hover:bg-accent/20 text-xs font-medium text-accent border border-accent/25 transition cursor-pointer shrink-0 shadow-xs"
-                    >
-                      选择脚本运行
-                    </button>
-                  </div>
-                )}
               </div>
             </div>
 
@@ -1382,6 +1366,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     secret: reinstallInfo.secret,
                     nodeId: s.id,
                     useSudo: reinstallSudo,
+                    stealthReport: Boolean(s.stealth_report),
+                    stealthNoTunnel: Boolean(s.stealth_no_tunnel),
                   });
                   const cmdText =
                     reinstallTool === 'curl'
@@ -1411,7 +1397,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                           </div>
                           <label
                             className="inline-flex items-center space-x-1.5 text-2xs text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer select-none"
-                            title="勾选自动生成带 sudo 的提权命令"
+                            title="勾选后使用 sudo 安装，远程终端将自动复用当前登录用户权限"
                           >
                             <input
                               type="checkbox"

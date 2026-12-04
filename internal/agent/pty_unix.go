@@ -7,11 +7,32 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/user"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 
 	"github.com/creack/pty"
 )
+
+var (
+	ptyGeteuid        = os.Geteuid
+	ptyLookupUser     = user.Lookup
+	ptyReadPasswdFile = func() ([]byte, error) {
+		return os.ReadFile("/etc/passwd")
+	}
+)
+
+type ptyUserTarget struct {
+	username string
+	uid      uint32
+	gid      uint32
+	groups   []uint32
+	homeDir  string
+	shell    string
+}
 
 type UnixPTY struct {
 	ptmx   *os.File
@@ -21,36 +42,183 @@ type UnixPTY struct {
 }
 
 func StartPTY(cols, rows int) (PTY, error) {
-	shell := detectShell()
+	target, err := resolvePTYUserTarget()
+	if err != nil {
+		return nil, err
+	}
 
-	// Prepare process environment
-	cmd := exec.Command(shell, "-l")
-	cmd.Dir = getInitialDir()
-	cmd.Env = getTerminalEnv(shell)
+	var shell, initialDir string
+	if target != nil {
+		shell = target.shell
+		initialDir = target.homeDir
+	} else {
+		shell = detectShellForTarget("")
+		initialDir = getInitialDir()
+	}
+	env := getTerminalEnv(shell, target)
 
 	ws := &pty.Winsize{
 		Cols: uint16(cols),
 		Rows: uint16(rows),
 	}
 
-	ptmx, err := pty.StartWithSize(cmd, ws)
+	// Prepare process environment
+	cmd := exec.Command(shell, "-l")
+	cmd.Dir = initialDir
+	cmd.Env = env
+
+	ptmx, err := startPTYWithTarget(cmd, ws, target)
 	if err != nil {
 		// Fallback 1: Retry without -l (some minimal shells like busybox sh don't accept -l)
 		cmd = exec.Command(shell)
-		cmd.Dir = getInitialDir()
-		cmd.Env = getTerminalEnv(shell)
-		ptmx, err = pty.StartWithSize(cmd, ws)
+		cmd.Dir = initialDir
+		cmd.Env = env
+		ptmx, err = startPTYWithTarget(cmd, ws, target)
 	}
 
 	if err != nil {
 		// Fallback 2: Fallback to pipe-based shell if pty allocation is blocked by container/permission
-		return startPipeFallback(shell, cols, rows)
+		return startPipeFallback(shell, cols, rows, target)
 	}
 
 	return &UnixPTY{
 		ptmx: ptmx,
 		cmd:  cmd,
 	}, nil
+}
+
+func startPTYWithTarget(cmd *exec.Cmd, ws *pty.Winsize, target *ptyUserTarget) (*os.File, error) {
+	ptmx, tty, err := pty.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tty.Close() }()
+
+	if ws != nil {
+		if err := pty.Setsize(ptmx, ws); err != nil {
+			_ = ptmx.Close()
+			return nil, err
+		}
+	}
+
+	sysProcAttr := &syscall.SysProcAttr{
+		Setsid:  true,
+		Setctty: true,
+	}
+	if target != nil {
+		_ = os.Chown(tty.Name(), int(target.uid), -1)
+		sysProcAttr.Credential = &syscall.Credential{
+			Uid:    target.uid,
+			Gid:    target.gid,
+			Groups: target.groups,
+		}
+	}
+
+	if cmd.Stdout == nil {
+		cmd.Stdout = tty
+	}
+	if cmd.Stderr == nil {
+		cmd.Stderr = tty
+	}
+	if cmd.Stdin == nil {
+		cmd.Stdin = tty
+	}
+	cmd.SysProcAttr = sysProcAttr
+
+	if err := cmd.Start(); err != nil {
+		_ = ptmx.Close()
+		return nil, err
+	}
+	return ptmx, nil
+}
+
+func resolvePTYUserTarget() (*ptyUserTarget, error) {
+	termUser := strings.TrimSpace(os.Getenv("TERM_USER"))
+	if termUser == "" || termUser == "root" || ptyGeteuid() != 0 {
+		return nil, nil
+	}
+
+	u, err := ptyLookupUser(termUser)
+	if err != nil {
+		return nil, fmt.Errorf("查找远程终端用户 %q 失败: %w", termUser, err)
+	}
+
+	uid64, err := strconv.ParseUint(u.Uid, 10, 32)
+	if err != nil {
+		return nil, fmt.Errorf("解析用户 %q 的 UID 失败: %w", termUser, err)
+	}
+	if uid64 == 0 {
+		return nil, nil
+	}
+
+	gid64, err := strconv.ParseUint(u.Gid, 10, 32)
+	if err != nil {
+		return nil, fmt.Errorf("解析用户 %q 的 GID 失败: %w", termUser, err)
+	}
+
+	var groups []uint32
+	if groupIDs, err := u.GroupIds(); err == nil {
+		for _, gs := range groupIDs {
+			if g, parseErr := strconv.ParseUint(gs, 10, 32); parseErr == nil {
+				groups = append(groups, uint32(g))
+			}
+		}
+	}
+	if len(groups) == 0 {
+		groups = []uint32{uint32(gid64)}
+	}
+
+	homeDir := u.HomeDir
+	if homeDir == "" {
+		homeDir = "/"
+	} else if st, statErr := os.Stat(homeDir); statErr != nil || !st.IsDir() {
+		homeDir = "/"
+	}
+
+	shell := ""
+	if passwdData, readErr := ptyReadPasswdFile(); readErr == nil {
+		candidate := parsePasswdShell(passwdData, termUser)
+		if candidate != "" {
+			if _, statErr := os.Stat(candidate); statErr == nil {
+				shell = candidate
+			}
+		}
+	}
+	if shell == "" {
+		shell = detectShellForTarget("")
+	}
+
+	return &ptyUserTarget{
+		username: termUser,
+		uid:      uint32(uid64),
+		gid:      uint32(gid64),
+		groups:   groups,
+		homeDir:  homeDir,
+		shell:    shell,
+	}, nil
+}
+
+func parsePasswdShell(data []byte, username string) string {
+	for _, rawLine := range strings.Split(string(data), "\n") {
+		line := strings.TrimSpace(rawLine)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		fields := strings.Split(line, ":")
+		if len(fields) < 7 || fields[0] != username {
+			continue
+		}
+		sh := strings.TrimSpace(fields[6])
+		if sh == "" {
+			return ""
+		}
+		base := filepath.Base(sh)
+		if base == "nologin" || base == "false" {
+			return ""
+		}
+		return sh
+	}
+	return ""
 }
 
 func (p *UnixPTY) Read(b []byte) (int, error) {
@@ -92,11 +260,10 @@ func (p *UnixPTY) Close() error {
 	return nil
 }
 
-func detectShell() string {
-	shell := os.Getenv("SHELL")
-	if shell != "" {
-		if _, err := os.Stat(shell); err == nil {
-			return shell
+func detectShellForTarget(preferredEnvShell string) string {
+	if preferredEnvShell != "" {
+		if _, err := os.Stat(preferredEnvShell); err == nil {
+			return preferredEnvShell
 		}
 	}
 	candidates := []string{"/bin/bash", "/usr/bin/bash", "/bin/sh", "/usr/bin/sh", "/bin/zsh"}
@@ -106,6 +273,10 @@ func detectShell() string {
 		}
 	}
 	return "/bin/sh"
+}
+
+func detectShell() string {
+	return detectShellForTarget(os.Getenv("SHELL"))
 }
 
 func getInitialDir() string {
@@ -121,7 +292,7 @@ func getInitialDir() string {
 	return "/"
 }
 
-func getTerminalEnv(shell string) []string {
+func getTerminalEnv(shell string, target *ptyUserTarget) []string {
 	envMap := make(map[string]string)
 	for _, e := range os.Environ() {
 		parts := strings.SplitN(e, "=", 2)
@@ -132,14 +303,26 @@ func getTerminalEnv(shell string) []string {
 
 	envMap["TERM"] = "xterm-256color"
 	envMap["COLORTERM"] = "truecolor"
-	if envMap["SHELL"] == "" {
+	if target != nil {
+		envMap["USER"] = target.username
+		envMap["LOGNAME"] = target.username
+		envMap["HOME"] = target.homeDir
 		envMap["SHELL"] = shell
-	}
-	if envMap["USER"] == "" {
-		envMap["USER"] = "root"
-	}
-	if envMap["HOME"] == "" {
-		envMap["HOME"] = getInitialDir()
+		delete(envMap, "SUDO_USER")
+		delete(envMap, "SUDO_UID")
+		delete(envMap, "SUDO_GID")
+		delete(envMap, "SUDO_COMMAND")
+		delete(envMap, "XDG_RUNTIME_DIR")
+	} else {
+		if envMap["SHELL"] == "" {
+			envMap["SHELL"] = shell
+		}
+		if envMap["USER"] == "" {
+			envMap["USER"] = "root"
+		}
+		if envMap["HOME"] == "" {
+			envMap["HOME"] = getInitialDir()
+		}
 	}
 	if envMap["LANG"] == "" {
 		envMap["LANG"] = "en_US.UTF-8"
@@ -163,10 +346,21 @@ type PipePTY struct {
 	mu     sync.Mutex
 }
 
-func startPipeFallback(shell string, cols, rows int) (PTY, error) {
+func startPipeFallback(shell string, cols, rows int, target *ptyUserTarget) (PTY, error) {
 	cmd := exec.Command(shell)
-	cmd.Dir = getInitialDir()
-	cmd.Env = getTerminalEnv(shell)
+	if target != nil {
+		cmd.Dir = target.homeDir
+		cmd.SysProcAttr = &syscall.SysProcAttr{
+			Credential: &syscall.Credential{
+				Uid:    target.uid,
+				Gid:    target.gid,
+				Groups: target.groups,
+			},
+		}
+	} else {
+		cmd.Dir = getInitialDir()
+	}
+	cmd.Env = getTerminalEnv(shell, target)
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

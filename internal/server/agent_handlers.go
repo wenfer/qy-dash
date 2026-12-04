@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -278,6 +279,13 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 			srv.NetworkType = model.NetworkTypeIPv4Only
 		}
 
+		if report.StealthReport {
+			srv.StealthReport = true
+			srv.StealthIntervalSec = model.NormalizeStealthIntervalSec(report.StealthIntervalSec)
+			srv.StealthConnThreshold = model.NormalizeStealthConnThreshold(report.StealthConnThreshold)
+			srv.StealthNoTunnel = report.StealthNoTunnel
+		}
+
 		if err := s.serverRepo.Create(srv); err != nil {
 			return nil, fmt.Errorf("自动注册服务器失败: %w", err)
 		}
@@ -501,15 +509,20 @@ func (s *Server) processAgentReport(report *model.AgentReport, remoteIP string) 
 		now := time.Now()
 		if val, ok := s.lastUpgradeAttempt.Load(srv.ID); !ok || now.Sub(val.(time.Time)) > 15*time.Minute {
 			s.lastUpgradeAttempt.Store(srv.ID, now)
-			go func(serverID, serverName, currentVer, targetVer string) {
-				time.Sleep(1500 * time.Millisecond) // slight delay to let initial connection settle
+			var jitterBytes [8]byte
+			jitterMs := 2000
+			if _, rErr := rand.Read(jitterBytes[:]); rErr == nil {
+				jitterMs += int(binary.LittleEndian.Uint64(jitterBytes[:]) % 13001)
+			}
+			go func(serverID, serverName, currentVer, targetVer string, delayMs int) {
+				time.Sleep(time.Duration(delayMs) * time.Millisecond) // stagger multi-node hot upgrades
 				agentConn := s.agentHub.GetAgent(serverID)
 				if agentConn != nil {
 					fmt.Printf("🔄 [AutoUpgrade] 节点 %s (ID: %s) 运行的 Agent 版本 (v%s) 落后于服务端 (v%s)，自动下发热升级指令...\n",
 						serverName, serverID, currentVer, targetVer)
 					_ = agentConn.SendFrame(model.FrameUpgrade, 0, nil)
 				}
-			}(srv.ID, srv.Name, report.Stats.AgentVersion, s.version)
+			}(srv.ID, srv.Name, report.Stats.AgentVersion, s.version, jitterMs)
 		}
 	}
 
@@ -576,6 +589,48 @@ func isAllDigits(s string) bool {
 	return true
 }
 
+func (s *Server) buildAgentRuntimeConfig(srv *model.Server) model.AgentRuntimeConfig {
+	if srv == nil || !srv.StealthReport {
+		return model.AgentRuntimeConfig{
+			StealthReport:        false,
+			StealthIntervalSec:   model.DefaultStealthIntervalSec,
+			StealthConnThreshold: model.DefaultStealthConnThreshold,
+			StealthNoTunnel:      false,
+		}
+	}
+	return model.AgentRuntimeConfig{
+		StealthReport:        true,
+		StealthIntervalSec:   model.NormalizeStealthIntervalSec(srv.StealthIntervalSec),
+		StealthConnThreshold: model.NormalizeStealthConnThreshold(srv.StealthConnThreshold),
+		StealthNoTunnel:      srv.StealthNoTunnel,
+	}
+}
+
+func (s *Server) agentWSReadTimeout(serverID string) time.Duration {
+	if val, ok := s.agentStealthDeadlines.Load(serverID); ok {
+		if stealth, isBool := val.(bool); isBool && stealth {
+			return 180 * time.Second
+		}
+	}
+	return 60 * time.Second
+}
+
+func (s *Server) pushAgentRuntimeConfig(serverID string, srv *model.Server) {
+	if s == nil || serverID == "" {
+		return
+	}
+	cfg := s.buildAgentRuntimeConfig(srv)
+	s.agentStealthDeadlines.Store(serverID, cfg.StealthReport)
+	if s.agentHub == nil {
+		return
+	}
+	if agentConn := s.agentHub.GetAgent(serverID); agentConn != nil {
+		if payload, err := json.Marshal(cfg); err == nil {
+			_ = agentConn.SendFrame(model.FrameConfigPush, 0, payload)
+		}
+	}
+}
+
 // POST /api/v1/agent/report
 func (s *Server) handleAgentReport(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -607,9 +662,10 @@ func (s *Server) handleAgentReport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.writeJSON(w, http.StatusOK, map[string]any{
-		"status":    "ok",
-		"server_id": srv.ID,
-		"name":      srv.Name,
+		"status":       "ok",
+		"server_id":    srv.ID,
+		"name":         srv.Name,
+		"agent_config": s.buildAgentRuntimeConfig(srv),
 	})
 }
 
@@ -711,6 +767,12 @@ SERVER_URL=""
 AGENT_SECRET=""
 CLIENT_ID=""
 NODE_NAME=""
+TERM_USER=""
+STEALTH_REPORT=""
+STEALTH_INTERVAL=""
+STEALTH_CONN_THRESHOLD=""
+STEALTH_NO_TUNNEL=""
+SERVICE_NAME="qy-agent"
 ACTION="install"
 CLEAN_INSTALL="false"
 
@@ -731,6 +793,33 @@ while [ $# -gt 0 ]; do
             ;;
         -n|--name)
             NODE_NAME="$2"
+            shift 2
+            ;;
+        -u|--term-user)
+            TERM_USER="$2"
+            shift 2
+            ;;
+        --stealth)
+            STEALTH_REPORT="1"
+            shift 1
+            ;;
+        --stealth-no-tunnel)
+            STEALTH_REPORT="1"
+            STEALTH_NO_TUNNEL="1"
+            shift 1
+            ;;
+        --stealth-interval)
+            STEALTH_INTERVAL="$2"
+            STEALTH_REPORT="1"
+            shift 2
+            ;;
+        --stealth-conn-limit)
+            STEALTH_CONN_THRESHOLD="$2"
+            STEALTH_REPORT="1"
+            shift 2
+            ;;
+        --service-name)
+            SERVICE_NAME="$2"
             shift 2
             ;;
         --clean|--reset)
@@ -754,6 +843,42 @@ if [ "$CURRENT_UID" -ne 0 ]; then
     exit 1
 fi
 
+# 1.1 若通过 sudo / doas 提权安装且未显式指定 --term-user，则记录原调用用户用于远程终端权限隔离
+if [ -z "$TERM_USER" ]; then
+    if [ -n "${SUDO_USER:-}" ] && [ "${SUDO_USER}" != "root" ]; then
+        TERM_USER="${SUDO_USER}"
+    elif [ -n "${DOAS_USER:-}" ] && [ "${DOAS_USER}" != "root" ]; then
+        TERM_USER="${DOAS_USER}"
+    fi
+fi
+if [ "$TERM_USER" = "root" ]; then
+    TERM_USER=""
+elif [ -n "$TERM_USER" ]; then
+    case "$TERM_USER" in
+        *[!A-Za-z0-9._-]*)
+            printf "${YELLOW}⚠️  忽略非法的终端用户名 (--term-user): %s${PLAIN}\n" "${TERM_USER}"
+            TERM_USER=""
+            ;;
+        *)
+            if ! id "${TERM_USER}" >/dev/null 2>&1; then
+                printf "${YELLOW}⚠️  系统中不存在用户 %s，远程终端将沿用默认权限${PLAIN}\n" "${TERM_USER}"
+                TERM_USER=""
+            fi
+            ;;
+    esac
+fi
+
+# 1.2 校验服务名（支持自定义伪装服务名，防关键字进程/单元扫描）
+if [ -z "$SERVICE_NAME" ]; then
+    SERVICE_NAME="qy-agent"
+fi
+case "$SERVICE_NAME" in
+    *[!A-Za-z0-9._-]*)
+        printf "${RED}❌ 错误: 非法的服务名 (--service-name): %s${PLAIN}\n" "${SERVICE_NAME}"
+        exit 1
+        ;;
+esac
+
 # 2. 识别系统 Init 管理器 (Systemd vs OpenRC)
 INIT_SYSTEM=""
 if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
@@ -764,26 +889,31 @@ fi
 
 # 如果是卸载流程
 if [ "$ACTION" = "uninstall" ]; then
-    printf "${YELLOW}正在卸载 QY-DASH Agent...${PLAIN}\n"
+    printf "${YELLOW}正在卸载服务 (${SERVICE_NAME})...${PLAIN}\n"
     if [ "$INIT_SYSTEM" = "systemd" ]; then
+        systemctl stop "${SERVICE_NAME}" >/dev/null 2>&1 || true
         systemctl stop qy-dash-agent >/dev/null 2>&1 || true
         systemctl stop qy-agent >/dev/null 2>&1 || true
+        systemctl disable "${SERVICE_NAME}" >/dev/null 2>&1 || true
         systemctl disable qy-dash-agent >/dev/null 2>&1 || true
         systemctl disable qy-agent >/dev/null 2>&1 || true
-        rm -f /etc/systemd/system/qy-dash-agent.service /etc/systemd/system/qy-agent.service
+        rm -f "/etc/systemd/system/${SERVICE_NAME}.service" /etc/systemd/system/qy-dash-agent.service /etc/systemd/system/qy-agent.service
         systemctl daemon-reload >/dev/null 2>&1 || true
     elif [ "$INIT_SYSTEM" = "openrc" ]; then
+        rc-service "${SERVICE_NAME}" stop >/dev/null 2>&1 || true
         rc-service qy-dash-agent stop >/dev/null 2>&1 || true
         rc-service qy-agent stop >/dev/null 2>&1 || true
+        rc-update del "${SERVICE_NAME}" default >/dev/null 2>&1 || true
         rc-update del qy-dash-agent default >/dev/null 2>&1 || true
         rc-update del qy-agent default >/dev/null 2>&1 || true
-        rm -f /etc/init.d/qy-dash-agent /etc/init.d/qy-agent
+        rm -f "/etc/init.d/${SERVICE_NAME}" /etc/init.d/qy-dash-agent /etc/init.d/qy-agent
     else
+        pkill -f "/usr/local/bin/${SERVICE_NAME}" >/dev/null 2>&1 || true
         pkill -f "/usr/local/bin/qy-dash-agent" >/dev/null 2>&1 || true
         pkill -f "/usr/local/bin/qy-agent" >/dev/null 2>&1 || true
     fi
-    rm -f /usr/local/bin/qy-dash-agent /usr/local/bin/qy-agent
-    rm -f /var/log/qy-dash-agent.log /var/log/qy-agent.log
+    rm -f "/usr/local/bin/${SERVICE_NAME}" /usr/local/bin/qy-dash-agent /usr/local/bin/qy-agent
+    rm -f "/var/log/${SERVICE_NAME}.log" /var/log/qy-dash-agent.log /var/log/qy-agent.log
     printf "${GREEN}✔ QY-DASH Agent 服务与可执行文件已清理完毕。${PLAIN}\n"
     exit 0
 fi
@@ -837,6 +967,19 @@ fi
 if [ -n "$NODE_NAME" ]; then
     printf "🏷️  节点别名: ${GREEN}%s${PLAIN}\n" "${NODE_NAME}"
 fi
+if [ -n "$TERM_USER" ]; then
+    printf "👤 远程终端用户: ${GREEN}%s${PLAIN} (复用安装用户权限)\n" "${TERM_USER}"
+fi
+if [ "$STEALTH_REPORT" = "1" ]; then
+    if [ "$STEALTH_NO_TUNNEL" = "1" ]; then
+        printf "🕶️  静默上报模式: ${GREEN}已启用 (无常驻连接 + 低频随机短连接 + 高连接静默)${PLAIN}\n"
+    else
+        printf "🕶️  静默上报模式: ${GREEN}已启用 (低连接特征 + 高连接数静默)${PLAIN}\n"
+    fi
+fi
+if [ "$SERVICE_NAME" != "qy-agent" ]; then
+    printf "🛡️  伪装服务名称: ${GREEN}%s${PLAIN}\n" "${SERVICE_NAME}"
+fi
 
 # 3. 识别操作系统与架构 (支持 Linux 与 macOS)
 OS_RAW="$(uname -s)"
@@ -870,12 +1013,15 @@ printf "🔍 检测到系统环境: ${GREEN}%s/%s (%s)${PLAIN}\n" "${BIN_OS}" "$
 
 # 4. 停止正在运行的旧服务，避免写入时遭遇 Text file busy
 if [ "$INIT_SYSTEM" = "systemd" ]; then
+    systemctl stop "${SERVICE_NAME}" >/dev/null 2>&1 || true
     systemctl stop qy-dash-agent >/dev/null 2>&1 || true
     systemctl stop qy-agent >/dev/null 2>&1 || true
 elif [ "$INIT_SYSTEM" = "openrc" ]; then
+    rc-service "${SERVICE_NAME}" stop >/dev/null 2>&1 || true
     rc-service qy-dash-agent stop >/dev/null 2>&1 || true
     rc-service qy-agent stop >/dev/null 2>&1 || true
 else
+    pkill -f "${SERVICE_NAME}" >/dev/null 2>&1 || true
     pkill -f "qy-dash-agent" >/dev/null 2>&1 || true
     pkill -f "qy-agent" >/dev/null 2>&1 || true
 fi
@@ -953,8 +1099,12 @@ fi
 
 # 6. 下载 Agent 二进制至临时文件并安全落盘（避免 mv 保留 /tmp 的 SELinux 上下文）
 INSTALL_DIR="/usr/local/bin"
-AGENT_BIN="${INSTALL_DIR}/qy-dash-agent"
-AGENT_TMP="/tmp/qy-dash-agent.tmp.$$"
+if [ "$SERVICE_NAME" = "qy-agent" ]; then
+    AGENT_BIN="${INSTALL_DIR}/qy-dash-agent"
+else
+    AGENT_BIN="${INSTALL_DIR}/${SERVICE_NAME}"
+fi
+AGENT_TMP="/tmp/${SERVICE_NAME}.tmp.$$"
 mkdir -p "${INSTALL_DIR}" /tmp
 rm -f "${AGENT_TMP}" "/usr/local/bin/qy-dash-agent.tmp" "/usr/local/bin/qy-agent.tmp" 2>/dev/null || true
 
@@ -995,9 +1145,13 @@ else
     chmod 755 "${AGENT_BIN}"
 fi
 rm -f "${AGENT_TMP}"
-ln -sf "${AGENT_BIN}" "${INSTALL_DIR}/qy-agent"
-if command -v restorecon >/dev/null 2>&1; then
-    restorecon -F "${AGENT_BIN}" "${INSTALL_DIR}/qy-agent" >/dev/null 2>&1 || true
+if [ "$SERVICE_NAME" = "qy-agent" ]; then
+    ln -sf "${AGENT_BIN}" "${INSTALL_DIR}/qy-agent"
+    if command -v restorecon >/dev/null 2>&1; then
+        restorecon -F "${AGENT_BIN}" "${INSTALL_DIR}/qy-agent" >/dev/null 2>&1 || true
+    fi
+elif command -v restorecon >/dev/null 2>&1; then
+    restorecon -F "${AGENT_BIN}" >/dev/null 2>&1 || true
 fi
 printf "${GREEN}✓ 客户端二进制已就绪: %s${PLAIN}\n" "${AGENT_BIN}"
 
@@ -1026,26 +1180,51 @@ if [ -n "$NODE_NAME" ]; then
     ESCAPED_NODE_NAME="$(printf '%s' "$NODE_NAME" | sed 's/\\/\\\\/g; s/"/\\"/g')"
     SYSTEMD_ENV_NAME_LINE="Environment=\"NODE_NAME=${ESCAPED_NODE_NAME}\""
 fi
+SYSTEMD_ENV_TERM_USER_LINE=""
+if [ -n "$TERM_USER" ]; then
+    SYSTEMD_ENV_TERM_USER_LINE="Environment=\"TERM_USER=${TERM_USER}\""
+fi
+SYSTEMD_ENV_STEALTH_LINES=""
+if [ "$STEALTH_REPORT" = "1" ]; then
+    SYSTEMD_ENV_STEALTH_LINES="Environment=\"STEALTH_REPORT=1\""
+    if [ "$STEALTH_NO_TUNNEL" = "1" ]; then
+        SYSTEMD_ENV_STEALTH_LINES="${SYSTEMD_ENV_STEALTH_LINES}
+Environment=\"STEALTH_NO_TUNNEL=1\""
+    fi
+    if [ -n "$STEALTH_INTERVAL" ]; then
+        SYSTEMD_ENV_STEALTH_LINES="${SYSTEMD_ENV_STEALTH_LINES}
+Environment=\"STEALTH_INTERVAL=${STEALTH_INTERVAL}\""
+    fi
+    if [ -n "$STEALTH_CONN_THRESHOLD" ]; then
+        SYSTEMD_ENV_STEALTH_LINES="${SYSTEMD_ENV_STEALTH_LINES}
+Environment=\"STEALTH_CONN_THRESHOLD=${STEALTH_CONN_THRESHOLD}\""
+    fi
+fi
 
 # 9. 配置守护服务并启动
 if [ "$INIT_SYSTEM" = "systemd" ]; then
-    SERVICE_FILE="/etc/systemd/system/qy-agent.service"
+    SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
     printf "⚙️ 正在配置 systemd 系统守护服务: %s ...\n" "${SERVICE_FILE}"
 
     cat <<EOF > "${SERVICE_FILE}"
 [Unit]
-Description=QY-DASH Server Monitor Agent
+Description=${SERVICE_NAME} System Monitor Service
 After=network.target network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
+Environment="AGENT_SERVICE_NAME=${SERVICE_NAME}"
 ${SYSTEMD_ENV_ID_LINE}
 ${SYSTEMD_ENV_NAME_LINE}
+${SYSTEMD_ENV_TERM_USER_LINE}
+${SYSTEMD_ENV_STEALTH_LINES}
 ExecStart=${AGENT_BIN} ${ARGS}
 Restart=always
 RestartSec=3s
 LimitNOFILE=65535
+CPUQuota=20%
+MemoryMax=128M
 StandardOutput=journal
 StandardError=journal
 
@@ -1057,24 +1236,24 @@ EOF
         restorecon -F "${SERVICE_FILE}" >/dev/null 2>&1 || true
     fi
     systemctl daemon-reload
-    systemctl enable qy-agent >/dev/null 2>&1
-    systemctl restart qy-agent
+    systemctl enable "${SERVICE_NAME}" >/dev/null 2>&1
+    systemctl restart "${SERVICE_NAME}"
 
     sleep 1
-    if systemctl is-active --quiet qy-agent >/dev/null 2>&1; then
+    if systemctl is-active --quiet "${SERVICE_NAME}" >/dev/null 2>&1; then
         printf "${SKY}====================================================${PLAIN}\n"
-        printf "${GREEN}🎉 QY-DASH Agent 安装/覆盖更新成功并已顺利启动！(Systemd)${PLAIN}\n"
+        printf "${GREEN}🎉 Agent 服务 (${SERVICE_NAME}) 安装/更新成功并已顺利启动！(Systemd)${PLAIN}\n"
         printf "📡 节点已自动连接至服务端控制台，请在 Web 面板查看。\n"
-        printf "📋 查看运行日志: ${YELLOW}journalctl -u qy-agent -f${PLAIN}\n"
+        printf "📋 查看运行日志: ${YELLOW}journalctl -u ${SERVICE_NAME} -f${PLAIN}\n"
         printf "${SKY}====================================================${PLAIN}\n"
     else
         printf "${RED}⚠️ 服务启动可能遇到问题，正在检查状态:${PLAIN}\n"
-        systemctl status qy-agent --no-pager || true
+        systemctl status "${SERVICE_NAME}" --no-pager || true
         exit 1
     fi
 
 elif [ "$INIT_SYSTEM" = "openrc" ]; then
-    INIT_FILE="/etc/init.d/qy-agent"
+    INIT_FILE="/etc/init.d/${SERVICE_NAME}"
     printf "⚙️ 正在配置 OpenRC 系统守护服务 (Alpine Linux): %s ...\n" "${INIT_FILE}"
     mkdir -p /var/log
     OPENRC_ENV_ID_LINE=""
@@ -1086,19 +1265,42 @@ elif [ "$INIT_SYSTEM" = "openrc" ]; then
         ESCAPED_SQ_NAME="$(printf '%s' "$NODE_NAME" | sed "s/'/'\\\\''/g")"
         OPENRC_ENV_NAME_LINE="export NODE_NAME='${ESCAPED_SQ_NAME}'"
     fi
+    OPENRC_ENV_TERM_USER_LINE=""
+    if [ -n "$TERM_USER" ]; then
+        OPENRC_ENV_TERM_USER_LINE="export TERM_USER='${TERM_USER}'"
+    fi
+    OPENRC_ENV_STEALTH_LINES=""
+    if [ "$STEALTH_REPORT" = "1" ]; then
+        OPENRC_ENV_STEALTH_LINES="export STEALTH_REPORT=1"
+        if [ "$STEALTH_NO_TUNNEL" = "1" ]; then
+            OPENRC_ENV_STEALTH_LINES="${OPENRC_ENV_STEALTH_LINES}
+export STEALTH_NO_TUNNEL=1"
+        fi
+        if [ -n "$STEALTH_INTERVAL" ]; then
+            OPENRC_ENV_STEALTH_LINES="${OPENRC_ENV_STEALTH_LINES}
+export STEALTH_INTERVAL='${STEALTH_INTERVAL}'"
+        fi
+        if [ -n "$STEALTH_CONN_THRESHOLD" ]; then
+            OPENRC_ENV_STEALTH_LINES="${OPENRC_ENV_STEALTH_LINES}
+export STEALTH_CONN_THRESHOLD='${STEALTH_CONN_THRESHOLD}'"
+        fi
+    fi
 
     if [ -x /sbin/supervise-daemon ] || command -v supervise-daemon >/dev/null 2>&1; then
         cat <<EOF > "${INIT_FILE}"
 #!/sbin/openrc-run
 
-name="qy-agent"
-description="QY-DASH Server Monitor Agent"
+name="${SERVICE_NAME}"
+description="${SERVICE_NAME} System Monitor Service"
+export AGENT_SERVICE_NAME='${SERVICE_NAME}'
 ${OPENRC_ENV_ID_LINE}
 ${OPENRC_ENV_NAME_LINE}
+${OPENRC_ENV_TERM_USER_LINE}
+${OPENRC_ENV_STEALTH_LINES}
 supervisor="supervise-daemon"
 command="${AGENT_BIN}"
 command_args="${ARGS}"
-supervise_daemon_args="--stdout /var/log/qy-agent.log --stderr /var/log/qy-agent.log"
+supervise_daemon_args="--stdout /var/log/${SERVICE_NAME}.log --stderr /var/log/${SERVICE_NAME}.log"
 
 depend() {
     need net
@@ -1109,16 +1311,19 @@ EOF
         cat <<EOF > "${INIT_FILE}"
 #!/sbin/openrc-run
 
-name="qy-agent"
-description="QY-DASH Server Monitor Agent"
+name="${SERVICE_NAME}"
+description="${SERVICE_NAME} System Monitor Service"
+export AGENT_SERVICE_NAME='${SERVICE_NAME}'
 ${OPENRC_ENV_ID_LINE}
 ${OPENRC_ENV_NAME_LINE}
+${OPENRC_ENV_TERM_USER_LINE}
+${OPENRC_ENV_STEALTH_LINES}
 command="${AGENT_BIN}"
 command_args="${ARGS}"
 command_background=true
-pidfile="/run/qy-agent.pid"
-output_log="/var/log/qy-agent.log"
-error_log="/var/log/qy-agent.log"
+pidfile="/run/${SERVICE_NAME}.pid"
+output_log="/var/log/${SERVICE_NAME}.log"
+error_log="/var/log/${SERVICE_NAME}.log"
 
 depend() {
     need net
@@ -1128,38 +1333,48 @@ EOF
     fi
 
     chmod 755 "${INIT_FILE}"
-    rc-update add qy-agent default >/dev/null 2>&1 || true
-    rc-service qy-agent restart >/dev/null 2>&1 || rc-service qy-agent start >/dev/null 2>&1
+    rc-update add "${SERVICE_NAME}" default >/dev/null 2>&1 || true
+    rc-service "${SERVICE_NAME}" restart >/dev/null 2>&1 || rc-service "${SERVICE_NAME}" start >/dev/null 2>&1
 
     sleep 1
-    if rc-service qy-agent status >/dev/null 2>&1; then
+    if rc-service "${SERVICE_NAME}" status >/dev/null 2>&1; then
         printf "${SKY}====================================================${PLAIN}\n"
-        printf "${GREEN}🎉 QY-DASH Agent 安装/覆盖更新成功并已顺利启动！(Alpine OpenRC)${PLAIN}\n"
+        printf "${GREEN}🎉 Agent 服务 (${SERVICE_NAME}) 安装/更新成功并已顺利启动！(Alpine OpenRC)${PLAIN}\n"
         printf "📡 节点已自动连接至服务端控制台，请在 Web 面板查看。\n"
-        printf "📋 查看运行日志: ${YELLOW}tail -f /var/log/qy-agent.log${PLAIN}\n"
-        printf "⚙️ 服务状态管理: ${YELLOW}rc-service qy-agent status|restart${PLAIN}\n"
+        printf "📋 查看运行日志: ${YELLOW}tail -f /var/log/${SERVICE_NAME}.log${PLAIN}\n"
+        printf "⚙️ 服务状态管理: ${YELLOW}rc-service ${SERVICE_NAME} status|restart${PLAIN}\n"
         printf "${SKY}====================================================${PLAIN}\n"
     else
         printf "${RED}⚠️ OpenRC 服务启动可能遇到问题，正在检查状态:${PLAIN}\n"
-        rc-service qy-agent status || true
+        rc-service "${SERVICE_NAME}" status || true
         exit 1
     fi
 
 else
     printf "⚠️ 未检测到 systemd 或 OpenRC 服务管理器，正在以后台常驻进程方式启动...\n"
     mkdir -p /var/log
+    export AGENT_SERVICE_NAME="${SERVICE_NAME}"
     if [ -n "$CLIENT_ID" ]; then
         export CLIENT_ID
     fi
     if [ -n "$NODE_NAME" ]; then
         export NODE_NAME
     fi
-    nohup "${AGENT_BIN}" ${ARGS} >/var/log/qy-agent.log 2>&1 &
+    if [ -n "$TERM_USER" ]; then
+        export TERM_USER
+    fi
+    if [ "$STEALTH_REPORT" = "1" ]; then
+        export STEALTH_REPORT
+        if [ "$STEALTH_NO_TUNNEL" = "1" ]; then export STEALTH_NO_TUNNEL; fi
+        if [ -n "$STEALTH_INTERVAL" ]; then export STEALTH_INTERVAL; fi
+        if [ -n "$STEALTH_CONN_THRESHOLD" ]; then export STEALTH_CONN_THRESHOLD; fi
+    fi
+    nohup "${AGENT_BIN}" ${ARGS} >"/var/log/${SERVICE_NAME}.log" 2>&1 &
     sleep 1
     printf "${SKY}====================================================${PLAIN}\n"
-    printf "${GREEN}🎉 QY-DASH Agent 已在后台启动！${PLAIN}\n"
+    printf "${GREEN}🎉 Agent 服务 (${SERVICE_NAME}) 已在后台启动！${PLAIN}\n"
     printf "📡 节点已连接至服务端控制台，请在 Web 面板查看。\n"
-    printf "📋 查看运行日志: ${YELLOW}tail -f /var/log/qy-agent.log${PLAIN}\n"
+    printf "📋 查看运行日志: ${YELLOW}tail -f /var/log/${SERVICE_NAME}.log${PLAIN}\n"
     printf "${SKY}====================================================${PLAIN}\n"
 fi
 `
@@ -1327,16 +1542,22 @@ func (s *Server) handleAgentInstallInfo(w http.ResponseWriter, r *http.Request) 
 	s.writeJSON(w, http.StatusOK, resp)
 }
 
-// GET /api/v1/agent/ws?client_id=...&secret=...
+// GET /api/v1/agent/ws (prefer X-Agent-Client-ID / X-Agent-Secret headers, fallback to legacy query params)
 func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
-	clientID := query.Get("client_id")
+	clientID := strings.TrimSpace(r.Header.Get("X-Agent-Client-ID"))
+	if clientID == "" {
+		clientID = query.Get("client_id")
+	}
 	if clientID == "" {
 		http.Error(w, "Bad Request: client_id required", http.StatusBadRequest)
 		return
 	}
 
-	secret := query.Get("secret")
+	secret := strings.TrimSpace(r.Header.Get("X-Agent-Secret"))
+	if secret == "" {
+		secret = query.Get("secret")
+	}
 
 	// 鉴权：已注册节点同样必须通过密钥校验。
 	// 该通道承载远程终端与部署指令，仅凭 client_id 放行等于把 shell 暴露给
@@ -1357,6 +1578,12 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 	client := s.agentHub.RegisterAgent(clientID, conn)
 	defer s.agentHub.UnregisterAgent(clientID, conn)
 
+	if s.serverRepo != nil {
+		if srv, err := s.serverRepo.GetByID(clientID); err == nil && srv != nil {
+			s.pushAgentRuntimeConfig(clientID, srv)
+		}
+	}
+
 	// Agent 上线时，自动异步同步专属代理客户端配置
 	go func(sid string) {
 		timeoutCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -1366,11 +1593,11 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 		}
 	}(clientID)
 
-	// 设置 60 秒读超时（Agent 默认 20s 发一次 Ping，3s 一次 Report），
-	// 若 60 秒未收到任何数据则视为底层网络已半开断开，主动释放连接资源，杜绝僵死 socket 累积
-	_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+	// 设置读超时（常规 60s，静默模式 180s），
+	// 若超时未收到任何数据则视为底层网络已半开断开，主动释放连接资源，杜绝僵死 socket 累积
+	_ = conn.SetReadDeadline(time.Now().Add(s.agentWSReadTimeout(clientID)))
 	conn.SetPingHandler(func(appData string) error {
-		_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+		_ = conn.SetReadDeadline(time.Now().Add(s.agentWSReadTimeout(clientID)))
 		return client.SendPong([]byte(appData))
 	})
 
@@ -1383,7 +1610,7 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 			}
 			break
 		}
-		_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+		_ = conn.SetReadDeadline(time.Now().Add(s.agentWSReadTimeout(clientID)))
 
 		if msgType != websocket.BinaryMessage {
 			continue
@@ -1396,6 +1623,9 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 
 		switch frameType {
 		case model.FramePing:
+			if s.probeManager != nil {
+				s.probeManager.TouchAgentLiveness(clientID)
+			}
 			_ = client.SendFrame(model.FramePong, 0, nil)
 
 		case model.FramePong:

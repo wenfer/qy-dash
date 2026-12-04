@@ -361,7 +361,7 @@ func (r *PingRepository) PruneRecordsOlderThan(cutoffUnix int64) error {
 	return err
 }
 
-// RecentLossStats 返回指定任务和主机自 sinceUnix 以来的总拨测次数与失败次数。
+// RecentLossStats 返回指定任务和主机自 sinceUnix 以来的总 Ping 次数与失败次数。
 func (r *PingRepository) RecentLossStats(taskID, serverID string, sinceUnix int64) (total int, failed int, err error) {
 	err = r.db.QueryRow(`
 		SELECT COUNT(*), COALESCE(SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END), 0)

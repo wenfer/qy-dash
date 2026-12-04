@@ -331,7 +331,7 @@ export const ServerChartsSection: React.FC<ServerChartsSectionProps> = ({
         ) : chartTab === 'ping' ? (
           pingSummaries.length === 0 ? (
             <div className="py-6 text-center text-xs text-slate-400">
-              暂无定时 Ping 拨测任务或采样数据
+              暂无定时 Ping 任务或采样数据
             </div>
           ) : (
             <div className="space-y-4">

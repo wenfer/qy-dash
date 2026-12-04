@@ -14,6 +14,8 @@ import (
 	"qy-dash/internal/model"
 	"qy-dash/internal/probe"
 	"qy-dash/internal/store"
+
+	"github.com/gorilla/websocket"
 )
 
 func setupAgentTestServer(t *testing.T) (*Server, *store.ServerRepository) {
@@ -99,6 +101,15 @@ func TestAgentInstallScriptEndpoint(t *testing.T) {
 	}
 	if !strings.Contains(body, "--id|--client-id") || !strings.Contains(body, `/etc/qy-agent/client.id`) {
 		t.Errorf("script should accept --id/--client-id and persist /etc/qy-agent/client.id")
+	}
+	for _, want := range []string{
+		"SUDO_USER", "DOAS_USER", "--term-user", `Environment=\"TERM_USER=`, "export TERM_USER=",
+		"--stealth", "--stealth-no-tunnel", "--stealth-interval", "--stealth-conn-limit", "--service-name",
+		`STEALTH_REPORT=1`, `STEALTH_NO_TUNNEL=1`, "CPUQuota=20%", "MemoryMax=128M",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("script missing token %q", want)
+		}
 	}
 	// 用真实 POSIX sh 做语法检查
 	if shPath, err := exec.LookPath("sh"); err == nil {
@@ -725,5 +736,144 @@ func TestProcessAgentReportRejectsConcurrentDuplicateClientID(t *testing.T) {
 	}
 	if code := checkReq("brand-new-node-99", "test-agent-secret", "vps-b", "2.2.2.2:12345"); code != http.StatusOK {
 		t.Fatalf("check-id 新编码应返回 200，got %d", code)
+	}
+}
+
+func TestAgentStealthConfigPersistenceAndLivePush(t *testing.T) {
+	srv, serverRepo := setupAgentTestServer(t)
+
+	// 1. Agent registers with --stealth defaults enabled
+	report := model.AgentReport{
+		ClientID:             "stealth-node-1",
+		Secret:               "test-agent-secret",
+		Name:                 "Stealth-Host",
+		IPv4:                 "203.0.113.77",
+		StealthReport:        true,
+		StealthIntervalSec:   75,
+		StealthConnThreshold: 420,
+		Stats:                &model.ProbeStats{HostName: "stealth-vps", TCPConnCount: 12},
+	}
+	payload, _ := json.Marshal(report)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/agent/report", bytes.NewReader(payload))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	srv.Router().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on stealth registration, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	var reportResp struct {
+		Status      string                    `json:"status"`
+		AgentConfig *model.AgentRuntimeConfig `json:"agent_config"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &reportResp); err != nil {
+		t.Fatal(err)
+	}
+	if reportResp.AgentConfig == nil || !reportResp.AgentConfig.StealthReport || reportResp.AgentConfig.StealthIntervalSec != 75 || reportResp.AgentConfig.StealthConnThreshold != 420 {
+		t.Fatalf("unexpected agent_config in report response: %+v", reportResp.AgentConfig)
+	}
+
+	persisted, err := serverRepo.GetByID("stealth-node-1")
+	if err != nil || persisted == nil || !persisted.StealthReport || persisted.StealthIntervalSec != 75 || persisted.StealthConnThreshold != 420 {
+		t.Fatalf("unexpected persisted stealth fields: %+v (err=%v)", persisted, err)
+	}
+
+	// 2. Connect WS tunnel using X-Agent-* headers and verify server pushes FrameConfigPush immediately
+	ts := httptest.NewServer(srv.Router())
+	defer ts.Close()
+	wsURL := "ws" + strings.TrimPrefix(ts.URL, "http") + "/api/v1/agent/ws"
+	hdr := http.Header{}
+	hdr.Set("X-Agent-Client-ID", "stealth-node-1")
+	hdr.Set("X-Agent-Secret", "test-agent-secret")
+	wsConn, _, err := websocket.DefaultDialer.Dial(wsURL, hdr)
+	if err != nil {
+		t.Fatalf("dial agent ws via headers failed: %v", err)
+	}
+	defer wsConn.Close()
+
+	readConfigPush := func() model.AgentRuntimeConfig {
+		t.Helper()
+		_ = wsConn.SetReadDeadline(time.Now().Add(3 * time.Second))
+		for {
+			mt, data, readErr := wsConn.ReadMessage()
+			if readErr != nil {
+				t.Fatalf("ws ReadMessage failed waiting for FrameConfigPush: %v", readErr)
+			}
+			if mt != websocket.BinaryMessage {
+				continue
+			}
+			ft, _, p, ok := model.DecodeFrame(data)
+			if !ok || ft != model.FrameConfigPush {
+				continue
+			}
+			var cfg model.AgentRuntimeConfig
+			if unmErr := json.Unmarshal(p, &cfg); unmErr != nil {
+				t.Fatalf("unmarshal FrameConfigPush failed: %v", unmErr)
+			}
+			return cfg
+		}
+	}
+
+	initialPush := readConfigPush()
+	if !initialPush.StealthReport || initialPush.StealthIntervalSec != 75 || initialPush.StealthConnThreshold != 420 {
+		t.Fatalf("unexpected initial WS config push: %+v", initialPush)
+	}
+
+	// 3. Update server config via PUT /api/v1/servers/:id (including stealth_no_tunnel) and expect live FrameConfigPush
+	tok := srv.GenerateAuthToken("admin", time.Hour)
+	updateBody, _ := json.Marshal(map[string]any{
+		"name":                   "Stealth-Host",
+		"network_type":           "ipv4_only",
+		"stealth_report":         true,
+		"stealth_interval_sec":   120,
+		"stealth_conn_threshold": 550,
+		"stealth_no_tunnel":      true,
+	})
+	putReq := httptest.NewRequest(http.MethodPut, "/api/v1/servers/stealth-node-1", bytes.NewReader(updateBody))
+	putReq.Header.Set("Authorization", "Bearer "+tok)
+	putReq.Header.Set("Content-Type", "application/json")
+	putRec := httptest.NewRecorder()
+	srv.Router().ServeHTTP(putRec, putReq)
+	if putRec.Code != http.StatusOK {
+		t.Fatalf("PUT server update failed: %d: %s", putRec.Code, putRec.Body.String())
+	}
+
+	livePush := readConfigPush()
+	if !livePush.StealthReport || livePush.StealthIntervalSec != 120 || livePush.StealthConnThreshold != 550 || !livePush.StealthNoTunnel {
+		t.Fatalf("expected live FrameConfigPush with 120s/550 conns/no_tunnel=true, got %+v", livePush)
+	}
+
+	// 4. Verify stealth nodes are excluded from remote proxy fetch candidates and PingScheduler dispatch
+	avail, err := srv.ListAvailableNodes(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range avail {
+		if n.ID == "stealth-node-1" {
+			t.Fatalf("stealth node must not appear in ListAvailableNodes remote fetch pool")
+		}
+	}
+
+	if srv.pingScheduler != nil {
+		srv.pingScheduler.dispatchTasks([]*model.PingTask{{
+			ID:        "task-skip-stealth",
+			Name:      "Ping Check",
+			Enabled:   true,
+			Type:      model.PingTaskTCP,
+			Target:    "1.1.1.1:443",
+			TimeoutMs: 2000,
+		}})
+		_ = wsConn.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
+		for {
+			mt, data, rErr := wsConn.ReadMessage()
+			if rErr != nil {
+				break
+			}
+			if mt == websocket.BinaryMessage {
+				if ft, _, _, ok := model.DecodeFrame(data); ok && ft == model.FramePingTask {
+					t.Fatalf("PingScheduler must not dispatch ping tasks to stealth node")
+				}
+			}
+		}
 	}
 }

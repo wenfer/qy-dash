@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"strings"
 	"sync"
 	"testing"
@@ -70,11 +71,50 @@ func TestNQScriptBuilderAndParsers(t *testing.T) {
 		"https://run.NodeQuality.com",
 		"https://raw.githubusercontent.com/LloydAsp/NodeQuality/refs/heads/main/NodeQuality.sh",
 		"printf '%s\\n%s\\n%s\\n%s\\n' 'f' 'y' 'l' 'n'",
-		"-4 -E",
+		"-d \"$SANDBOX_BASE\" -4 -E",
 		"/tmp/qy-nq-0123456789abcdef",
+		"/var/tmp /root /var/cache /opt /home /tmp",
+		"tmpfs|ramfs|devtmpfs",
+		"$WORKDIR/sandbox_dir",
+		"mount 2>/dev/null | grep -Fq \"$SANDBOX_BASE\"",
 	} {
 		if !strings.Contains(script, want) {
 			t.Fatalf("launch script missing %q", want)
+		}
+	}
+	if strings.Contains(script, "%!") {
+		t.Fatalf("launch script contains unexpanded fmt.Sprintf marker: %s", script)
+	}
+
+	cleanupScript := buildNQCleanupScript("0123456789abcdef")
+	for _, want := range []string{
+		"$WORKDIR/sandbox_dir",
+		"mount 2>/dev/null | grep -Fq \"$SBDIR\"",
+		"mount 2>/dev/null | grep -Fq \"$WORKDIR\"",
+	} {
+		if !strings.Contains(cleanupScript, want) {
+			t.Fatalf("cleanup script missing %q", want)
+		}
+	}
+
+	// Validate POSIX shell syntax of outer launch, inner runner, and cleanup scripts.
+	const markerStart = "cat << 'QY_NQ_RUNNER' > \"$WORKDIR/run.sh\"\n"
+	const markerEnd = "\nQY_NQ_RUNNER\n"
+	startIdx := strings.Index(script, markerStart)
+	endIdx := strings.Index(script, markerEnd)
+	if startIdx < 0 || endIdx <= startIdx {
+		t.Fatalf("failed to extract inner run.sh payload")
+	}
+	innerRunner := script[startIdx+len(markerStart) : endIdx]
+	for name, shBody := range map[string]string{
+		"launch":  script,
+		"runner":  innerRunner,
+		"cleanup": cleanupScript,
+	} {
+		cmd := exec.Command("sh", "-n")
+		cmd.Stdin = strings.NewReader(shBody)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%s script failed sh -n check: %v\n%s", name, err, string(out))
 		}
 	}
 
@@ -101,6 +141,13 @@ func TestNQScriptBuilderAndParsers(t *testing.T) {
 	errStatus, _, errDetail := evaluateNQOutcome("__QY_NQ_ERR__:无法下载 NodeQuality 脚本", false)
 	if errStatus != "failed" || !strings.Contains(errDetail, "无法下载") {
 		t.Fatalf("expected failed outcome, got %q / %q", errStatus, errDetail)
+	}
+
+	// No space left on device must override post-cleanup exit-1 fallback even if no report URL exists.
+	noSpaceLog := "加载 BenchOs\ntar: BenchOs/usr/lib/python3.11/ftplib.py: Cannot write: No space left on device\n清理中，请稍后。\n安装后清理\n"
+	nsStatus, nsURL, nsErr := evaluateNQOutcome(noSpaceLog, false)
+	if nsStatus != "failed" || nsURL != "" || !strings.Contains(nsErr, "No space left on device") {
+		t.Fatalf("expected failed no-space outcome, got status=%q url=%q err=%q", nsStatus, nsURL, nsErr)
 	}
 }
 

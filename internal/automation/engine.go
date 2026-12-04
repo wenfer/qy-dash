@@ -755,7 +755,7 @@ func (e *Engine) OnGFWStatusChange(srv *model.Server, prevV4, prevV6, newV4, new
 	}
 }
 
-// EvaluatePingLoss 在定时 Ping 拨测发现丢包率高于阈值时评估自愈规则。
+// EvaluatePingLoss 在定时 Ping 发现丢包率高于阈值时评估自愈规则。
 func (e *Engine) EvaluatePingLoss(srv *model.Server, taskName string, lossPct float64) {
 	if e.repo == nil || e.executor == nil || srv == nil {
 		return
@@ -771,7 +771,7 @@ func (e *Engine) EvaluatePingLoss(srv *model.Server, taskName string, lossPct fl
 		if rule.Threshold > 0 && lossPct < rule.Threshold {
 			continue
 		}
-		reason := fmt.Sprintf("拨测任务「%s」近 10 分钟丢包率 %.1f%% >= 阈值 %.1f%%", taskName, lossPct, rule.Threshold)
+		reason := fmt.Sprintf("Ping 任务「%s」近 10 分钟丢包率 %.1f%% >= 阈值 %.1f%%", taskName, lossPct, rule.Threshold)
 		e.triggerRule(rule, srv, reason, false)
 	}
 }

@@ -1429,7 +1429,7 @@ func migratePingTasksSchema(db *sql.DB) error {
 	CREATE INDEX IF NOT EXISTS idx_ping_records_server_ts ON ping_records(server_id, ts);
 	`
 	if _, err := db.Exec(schema); err != nil {
-		return fmt.Errorf("创建定时 Ping 拨测表结构失败: %w", err)
+		return fmt.Errorf("创建定时 Ping 表结构失败: %w", err)
 	}
 	return nil
 }
@@ -1606,6 +1606,26 @@ func migrateProtocolEnhancementsSchema(db *sql.DB) error {
 	if !hasColumn(tx, "servers", "warp_config_encrypted") {
 		if _, err := tx.Exec("ALTER TABLE servers ADD COLUMN warp_config_encrypted BLOB"); err != nil {
 			return fmt.Errorf("迁移 servers.warp_config_encrypted 失败: %w", err)
+		}
+	}
+	if !hasColumn(tx, "servers", "stealth_report") {
+		if _, err := tx.Exec("ALTER TABLE servers ADD COLUMN stealth_report INTEGER NOT NULL DEFAULT 0"); err != nil {
+			return fmt.Errorf("迁移 servers.stealth_report 失败: %w", err)
+		}
+	}
+	if !hasColumn(tx, "servers", "stealth_interval_sec") {
+		if _, err := tx.Exec("ALTER TABLE servers ADD COLUMN stealth_interval_sec INTEGER NOT NULL DEFAULT 0"); err != nil {
+			return fmt.Errorf("迁移 servers.stealth_interval_sec 失败: %w", err)
+		}
+	}
+	if !hasColumn(tx, "servers", "stealth_conn_threshold") {
+		if _, err := tx.Exec("ALTER TABLE servers ADD COLUMN stealth_conn_threshold INTEGER NOT NULL DEFAULT 0"); err != nil {
+			return fmt.Errorf("迁移 servers.stealth_conn_threshold 失败: %w", err)
+		}
+	}
+	if !hasColumn(tx, "servers", "stealth_no_tunnel") {
+		if _, err := tx.Exec("ALTER TABLE servers ADD COLUMN stealth_no_tunnel INTEGER NOT NULL DEFAULT 0"); err != nil {
+			return fmt.Errorf("迁移 servers.stealth_no_tunnel 失败: %w", err)
 		}
 	}
 	if _, err := tx.Exec("UPDATE xray_nodes SET core = 'sing-box' WHERE protocol = 'anytls' AND (core != 'sing-box' OR core IS NULL OR core = '')"); err != nil {

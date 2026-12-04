@@ -28,7 +28,7 @@ func (s *Server) ListAvailableNodes(ctx context.Context) ([]model.AvailableProxy
 	}
 	var res []model.AvailableProxyNode
 	for _, srv := range servers {
-		if srv == nil {
+		if srv == nil || srv.StealthReport {
 			continue
 		}
 		// 校验 Agent 是否当前在线

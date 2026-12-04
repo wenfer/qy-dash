@@ -89,6 +89,9 @@ type Collector struct {
 	lastPartitions []model.DiskPartitionInfo
 	lastTemps      []model.TemperatureSensor
 
+	connMu           sync.Mutex
+	lastTCPConnCount int
+
 	// 以下为可替换的外部依赖，仅测试使用。
 	procRoot      string
 	drmRoot       string
@@ -536,6 +539,56 @@ func (c *Collector) collectTCPConns(stats *model.ProbeStats) {
 		}
 	}
 	stats.TCPConnCount = count
+	c.connMu.Lock()
+	c.lastTCPConnCount = count
+	c.connMu.Unlock()
+}
+
+// QuickActiveConnStats cheaply reads Linux /proc connection tables (TCP + UDP) and netfilter conntrack counters.
+// Returns (activeConns, conntrackCount, conntrackMax), where activeConns = max(tcp+udp, conntrackCount).
+func (c *Collector) QuickActiveConnStats() (activeConns int, conntrackCount int, conntrackMax int) {
+	if c == nil {
+		return 0, 0, 0
+	}
+	if runtime.GOOS != "linux" && (c.procRoot == "" || c.procRoot == "/proc") {
+		c.connMu.Lock()
+		n := c.lastTCPConnCount
+		c.connMu.Unlock()
+		return n, 0, 0
+	}
+	sockCount := 0
+	for _, name := range []string{"tcp", "tcp6", "udp", "udp6"} {
+		if data, err := os.ReadFile(c.procPath(filepath.Join("net", name))); err == nil {
+			lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+			if len(lines) > 1 {
+				sockCount += len(lines) - 1
+			}
+		}
+	}
+	if data, err := os.ReadFile(c.procPath(filepath.Join("sys", "net", "netfilter", "nf_conntrack_count"))); err == nil {
+		if v, convErr := strconv.Atoi(strings.TrimSpace(string(data))); convErr == nil && v >= 0 {
+			conntrackCount = v
+		}
+	}
+	if data, err := os.ReadFile(c.procPath(filepath.Join("sys", "net", "netfilter", "nf_conntrack_max"))); err == nil {
+		if v, convErr := strconv.Atoi(strings.TrimSpace(string(data))); convErr == nil && v > 0 {
+			conntrackMax = v
+		}
+	}
+	activeConns = sockCount
+	if conntrackCount > activeConns {
+		activeConns = conntrackCount
+	}
+	c.connMu.Lock()
+	c.lastTCPConnCount = activeConns
+	c.connMu.Unlock()
+	return activeConns, conntrackCount, conntrackMax
+}
+
+// QuickTCPConnCount returns the current active connection estimate (including netfilter conntrack when present).
+func (c *Collector) QuickTCPConnCount() int {
+	active, _, _ := c.QuickActiveConnStats()
+	return active
 }
 
 // xrayActive 判断 xray 是否在运行。

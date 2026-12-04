@@ -4,6 +4,9 @@ export interface BuildAgentInstallOptions {
   nodeId: string;
   nodeName?: string;
   useSudo?: boolean;
+  stealthReport?: boolean;
+  stealthNoTunnel?: boolean;
+  serviceName?: string;
 }
 
 export interface AgentInstallCommands {
@@ -39,16 +42,22 @@ export const buildAgentInstallCommands = ({
   nodeId,
   nodeName,
   useSudo = false,
+  stealthReport = false,
+  stealthNoTunnel = false,
+  serviceName,
 }: BuildAgentInstallOptions): AgentInstallCommands => {
   const cleanUrl = serverUrl.trim().replace(/\/+$/, '');
   const idFlag = nodeId.trim() ? ` --id ${formatShellArg(nodeId.trim())}` : '';
   const nameFlag = nodeName?.trim() ? ` --name ${formatShellArg(nodeName.trim())}` : '';
-  const args = `--server ${formatShellArg(cleanUrl)} --secret ${formatShellArg(secret)}${idFlag}${nameFlag}`;
+  const stealthFlag = stealthReport ? (stealthNoTunnel ? ' --stealth-no-tunnel' : ' --stealth') : '';
+  const cleanSvc = serviceName?.trim() || '';
+  const svcFlag = cleanSvc && cleanSvc !== 'qy-agent' ? ` --service-name ${formatShellArg(cleanSvc)}` : '';
+  const args = `--server ${formatShellArg(cleanUrl)} --secret ${formatShellArg(secret)}${idFlag}${nameFlag}${stealthFlag}`;
   const sudoSh = useSudo ? 'sudo ' : '';
 
   return {
-    curlCommand: `curl -fsSL ${cleanUrl}/install.sh | ${sudoSh}sh -s -- ${args}`,
-    wgetCommand: `wget -qO- ${cleanUrl}/install.sh | ${sudoSh}sh -s -- ${args}`,
+    curlCommand: `curl -fsSL ${cleanUrl}/install.sh | ${sudoSh}sh -s -- ${args}${svcFlag}`,
+    wgetCommand: `wget -qO- ${cleanUrl}/install.sh | ${sudoSh}sh -s -- ${args}${svcFlag}`,
     dockerCommand: `${sudoSh}docker run -d --name qy-dash-agent --restart always --net=host ghcr.io/wenfer/qy-dash:latest /app/qy-dash-agent ${args}`,
   };
 };

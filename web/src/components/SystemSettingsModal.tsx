@@ -288,7 +288,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">系统设置</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              DNS 自动化、告警通知、拨测任务、MCP 与安全外观配置
+              DNS 自动化、告警通知、Ping 任务、MCP 与安全外观配置
             </p>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer" aria-label="关闭设置">
@@ -301,7 +301,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
             [
               { id: 'cloudflare', label: 'Cloudflare', icon: Cloud },
               { id: 'notifications', label: '告警通知', icon: Bell },
-              { id: 'ping', label: '定时拨测', icon: Radio },
+              { id: 'ping', label: '定时 Ping', icon: Radio },
               { id: 'mcp', label: 'MCP 链接', icon: Link2 },
               { id: 'public', label: '状态页', icon: Globe },
               { id: '2fa', label: '2FA', icon: ShieldCheck },
@@ -433,7 +433,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   />
                 </label>
                 <label className="flex items-center justify-between p-3 rounded-lg glass-section cursor-pointer">
-                  <span>向访客开放 Ping 拨测走势</span>
+                  <span>向访客开放 Ping 走势</span>
                   <input
                     type="checkbox"
                     checked={pubCfg.show_ping_charts}

@@ -291,8 +291,12 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 			AutoCalcExpires   bool              `json:"auto_calc_expires"`
 			TrafficLimitBytes *int64            `json:"traffic_limit_bytes"`
 			TrafficResetDay   *int              `json:"traffic_reset_day"`
-			TrafficCalcMode   *string           `json:"traffic_calc_mode"`
-			PublicVisible     *bool             `json:"public_visible"`
+			TrafficCalcMode      *string           `json:"traffic_calc_mode"`
+			PublicVisible        *bool             `json:"public_visible"`
+			StealthReport        *bool             `json:"stealth_report"`
+			StealthIntervalSec   *int              `json:"stealth_interval_sec"`
+			StealthConnThreshold *int              `json:"stealth_conn_threshold"`
+			StealthNoTunnel      *bool             `json:"stealth_no_tunnel"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			s.writeError(w, http.StatusBadRequest, "解析请求参数失败: "+err.Error())
@@ -443,11 +447,33 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		if req.PublicVisible != nil {
 			srv.PublicVisible = *req.PublicVisible
 		}
+		if req.StealthReport != nil {
+			srv.StealthReport = *req.StealthReport
+		}
+		if req.StealthIntervalSec != nil {
+			srv.StealthIntervalSec = model.NormalizeStealthIntervalSec(*req.StealthIntervalSec)
+		} else if srv.StealthReport {
+			srv.StealthIntervalSec = model.NormalizeStealthIntervalSec(srv.StealthIntervalSec)
+		}
+		if req.StealthConnThreshold != nil {
+			srv.StealthConnThreshold = model.NormalizeStealthConnThreshold(*req.StealthConnThreshold)
+		} else if srv.StealthReport {
+			srv.StealthConnThreshold = model.NormalizeStealthConnThreshold(srv.StealthConnThreshold)
+		}
+		if req.StealthNoTunnel != nil {
+			srv.StealthNoTunnel = *req.StealthNoTunnel
+		}
+		if !srv.StealthReport {
+			srv.StealthNoTunnel = false
+		}
 
 		if err := s.serverRepo.Update(srv); err != nil {
 			s.writeError(w, http.StatusInternalServerError, "更新服务器记录失败: "+err.Error())
 			return
 		}
+
+		// Hot-push stealth/report policy over the active tunnel with zero agent restart.
+		s.pushAgentRuntimeConfig(srv.ID, srv)
 
 		// 及时向所有 WebSocket 监控监听端广播已更新的主机对象，保证各端界面同步
 		if s.probeManager != nil {

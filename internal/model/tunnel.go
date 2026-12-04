@@ -19,7 +19,16 @@ const (
 	FrameFetchResp  byte = 0x41 // Agent -> Server: Remote HTTP fetch response
 	FramePingTask   byte = 0x50 // Server -> Agent: Dispatch scheduled ping probe tasks
 	FramePingResult byte = 0x51 // Agent -> Server: Report ping probe task results
+	FrameConfigPush byte = 0x60 // Server -> Agent: Push runtime agent reporting/stealth config
 )
+
+// AgentRuntimeConfig carries live per-node reporting & stealth parameters pushed from the panel to the agent.
+type AgentRuntimeConfig struct {
+	StealthReport        bool `json:"stealth_report"`
+	StealthIntervalSec   int  `json:"stealth_interval_sec"`
+	StealthConnThreshold int  `json:"stealth_conn_threshold"`
+	StealthNoTunnel      bool `json:"stealth_no_tunnel"`
+}
 
 // RemoteFetchReq represents a remote HTTP fetch request executed by an agent.
 type RemoteFetchReq struct {

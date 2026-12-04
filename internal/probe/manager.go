@@ -201,12 +201,13 @@ func (m *Manager) pollServer(server *model.Server) {
 		m.mu.RUnlock()
 
 		// Heartbeat timeout check using authoritative server receipt time
+		timeout := agentTimeoutForServer(server)
 		isDead := false
 		if !hasReport || stats == nil {
 			if server.Status == model.ServerStatusOnline {
 				isDead = true
 			}
-		} else if time.Since(lastReport) > agentHeartbeatTimeout {
+		} else if time.Since(lastReport) > timeout {
 			isDead = true
 		}
 
@@ -247,7 +248,7 @@ func (m *Manager) pollServer(server *model.Server) {
 	lastReport, hasReport := m.lastReportedMap[server.ID]
 	lastSSHPoll := m.lastSSHPollMap[server.ID]
 	m.mu.RUnlock()
-	if cachedStats != nil && hasReport && time.Since(lastReport) < agentHeartbeatTimeout {
+	if cachedStats != nil && hasReport && time.Since(lastReport) < agentTimeoutForServer(server) {
 		return
 	}
 	if cachedStats != nil && !lastSSHPoll.IsZero() && time.Since(lastSSHPoll) < sshPollInterval {
@@ -426,7 +427,7 @@ func (m *Manager) BroadcastServer(server *model.Server) {
 
 	// Synchronize runtime status using authoritative receipt time
 	if server.AuthType == model.AuthTypeAgent || len(server.SSHCredentialEncrypted) == 0 {
-		if !hasReport || stats == nil || time.Since(lastReport) > agentHeartbeatTimeout {
+		if !hasReport || stats == nil || time.Since(lastReport) > agentTimeoutForServer(server) {
 			server.Status = model.ServerStatusOffline
 			server.PingLatencyMs = -1
 			if stats != nil {
@@ -909,7 +910,7 @@ func (m *Manager) GetAllServersWithStats() ([]*model.ServerWithStats, error) {
 		lastReport, hasReport := m.lastReportedMap[s.ID]
 		// Synchronize runtime status for agent-managed servers using authoritative server receipt time
 		if s.AuthType == model.AuthTypeAgent || len(s.SSHCredentialEncrypted) == 0 {
-			if !hasReport || stats == nil || time.Since(lastReport) > agentHeartbeatTimeout {
+			if !hasReport || stats == nil || time.Since(lastReport) > agentTimeoutForServer(s) {
 				s.Status = model.ServerStatusOffline
 				s.PingLatencyMs = -1
 				if stats != nil {
@@ -1011,4 +1012,29 @@ func (m *Manager) GetGlobalOverview() (*model.GlobalOverview, error) {
 	overview.TotalRecv = monthRecv
 
 	return overview, nil
+}
+
+func agentTimeoutForServer(server *model.Server) time.Duration {
+	if server != nil && server.StealthReport {
+		intervalSec := model.NormalizeStealthIntervalSec(server.StealthIntervalSec)
+		t := 3*time.Duration(intervalSec)*time.Second + 30*time.Second
+		if t < 3*time.Minute {
+			t = 3 * time.Minute
+		}
+		return t
+	}
+	return agentHeartbeatTimeout
+}
+
+// TouchAgentLiveness refreshes lastReportedMap when a silent/stealth agent sends a WS keepalive ping,
+// preventing false offline transitions while metric reporting is suppressed due to high TCP connection counts.
+func (m *Manager) TouchAgentLiveness(serverID string) {
+	if m == nil || serverID == "" {
+		return
+	}
+	m.mu.Lock()
+	if m.statsMap[serverID] != nil {
+		m.lastReportedMap[serverID] = time.Now()
+	}
+	m.mu.Unlock()
 }

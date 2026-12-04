@@ -492,3 +492,74 @@ func TestUserProxyTrafficDeltaAndHook(t *testing.T) {
 		t.Fatalf("out-2 增量错误: want 300, got %d", userDeltas["out-2"])
 	}
 }
+
+func TestStealthAgentTimeoutAndTouchLiveness(t *testing.T) {
+	if got := agentTimeoutForServer(nil); got != agentHeartbeatTimeout {
+		t.Fatalf("expected %v for nil server, got %v", agentHeartbeatTimeout, got)
+	}
+	if got := agentTimeoutForServer(&model.Server{StealthReport: false}); got != agentHeartbeatTimeout {
+		t.Fatalf("expected %v for normal server, got %v", agentHeartbeatTimeout, got)
+	}
+	if got := agentTimeoutForServer(&model.Server{StealthReport: true, StealthIntervalSec: 60}); got != 210*time.Second {
+		t.Fatalf("expected 210s for 60s stealth server, got %v", got)
+	}
+	if got := agentTimeoutForServer(&model.Server{StealthReport: true, StealthIntervalSec: 15}); got != 3*time.Minute {
+		t.Fatalf("expected 3m minimum floor for 15s stealth server, got %v", got)
+	}
+
+	db, err := store.InitDB(":memory:")
+	if err != nil {
+		t.Fatalf("failed to init db: %v", err)
+	}
+	defer db.Close()
+
+	serverRepo := store.NewServerRepository(db)
+	nodeRepo := store.NewNodeRepository(db)
+	crypto, _ := config.NewCryptoService("test-secret-key-32-chars-length!!")
+	mgr := NewManager(serverRepo, nodeRepo, crypto, 10*time.Second)
+
+	srv := &model.Server{
+		ID:                   "srv-stealth-1",
+		Name:                 "Stealth-Node",
+		Host:                 "198.51.100.50",
+		SSHPort:              22,
+		AuthType:             model.AuthTypeAgent,
+		NetworkType:          model.NetworkTypeIPv4Only,
+		StealthReport:        true,
+		StealthIntervalSec:   60,
+		StealthConnThreshold: 300,
+		Status:               model.ServerStatusOnline,
+	}
+	if err := serverRepo.Create(srv); err != nil {
+		t.Fatal(err)
+	}
+	mgr.UpdateAgentStats(srv, &model.ProbeStats{ServerID: srv.ID, UptimeSeconds: 100})
+
+	// 90s exceeds normal 60s timeout but is well inside stealth 210s timeout -> must stay online
+	mgr.mu.Lock()
+	mgr.lastReportedMap[srv.ID] = time.Now().UTC().Add(-90 * time.Second)
+	mgr.mu.Unlock()
+	mgr.pollServer(srv)
+	if srv.Status != model.ServerStatusOnline {
+		t.Fatalf("stealth server should stay online at 90s age (timeout=210s), got %s", srv.Status)
+	}
+
+	// Simulate an aged timestamp right near expiration, then TouchAgentLiveness via WS FramePing
+	mgr.mu.Lock()
+	mgr.lastReportedMap[srv.ID] = time.Now().UTC().Add(-205 * time.Second)
+	mgr.mu.Unlock()
+	mgr.TouchAgentLiveness(srv.ID)
+	mgr.pollServer(srv)
+	if srv.Status != model.ServerStatusOnline {
+		t.Fatalf("TouchAgentLiveness should keep stealth server online, got %s", srv.Status)
+	}
+
+	// Genuine expiration (>210s without any ping or report) transitions offline
+	mgr.mu.Lock()
+	mgr.lastReportedMap[srv.ID] = time.Now().UTC().Add(-220 * time.Second)
+	mgr.mu.Unlock()
+	mgr.pollServer(srv)
+	if srv.Status != model.ServerStatusOffline {
+		t.Fatalf("expected stealth server to transition offline after 220s, got %s", srv.Status)
+	}
+}

@@ -1659,7 +1659,7 @@ export const syncAllScriptSubscriptions = (): Promise<{ synced: number; failed: 
 };
 
 /* ============================================================
- * 历史时序指标、定时 Ping 拨测、公开状态页、2FA / OIDC 与主题配置 API
+ * 历史时序指标、定时 Ping、公开状态页、2FA / OIDC 与主题配置 API
  * ============================================================ */
 
 export type HistoryRange = '1h' | '24h' | '7d' | '30d';
@@ -1679,7 +1679,7 @@ export const getServerPingRecords = (
   isPublic = false
 ): Promise<{ server_id: string; range: string; summaries: PingTaskSummary[] }> => {
   const base = isPublic ? '/api/v1/public/servers' : '/api/v1/servers';
-  return requestJson(`${base}/${encodeURIComponent(serverId)}/ping-records?range=${range}`, undefined, '获取 Ping 拨测记录失败');
+  return requestJson(`${base}/${encodeURIComponent(serverId)}/ping-records?range=${range}`, undefined, '获取 Ping 记录失败');
 };
 
 export const listPingTasks = (): Promise<PingTask[]> =>

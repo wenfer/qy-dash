@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -25,14 +26,20 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+const neutralUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
 // Config represents client configuration for qy-agent
 type Config struct {
-	ServerURL string        // e.g. "http://panel.example.com:2026"
-	Secret    string        // Agent Secret
-	ClientID  string        // Optional explicit client ID (overrides generated ID)
-	NodeName  string        // Optional custom node name
-	Interval  time.Duration // Sampling and report interval
-	Version   string        // Agent version, e.g. "2.0.0"
+	ServerURL            string        // e.g. "http://panel.example.com:2026"
+	Secret               string        // Agent Secret
+	ClientID             string        // Optional explicit client ID (overrides generated ID)
+	NodeName             string        // Optional custom node name
+	Interval             time.Duration // Sampling and report interval
+	Version              string        // Agent version, e.g. "2.0.0"
+	StealthReport        bool          // Stealth mode: longer jittered interval & high-conn suppression
+	StealthIntervalSec   int           // Stealth interval seconds (15-600, default 60)
+	StealthConnThreshold int           // Pause reporting when TCP/conntrack active connections >= threshold (default 300)
+	StealthNoTunnel      bool          // Disable persistent WS tunnel under stealth mode (0 persistent conns)
 }
 
 type agentTerminalSession struct {
@@ -49,9 +56,10 @@ type Client struct {
 	collector *Collector
 	// geo 探测本机出口归属地（带24 小时缓存）
 	geo        *geoFetcher
-	cleaner    *DiskCleaner
-	httpClient *http.Client
-	targetAddr string
+	cleaner       *DiskCleaner
+	httpClient    *http.Client
+	extHTTPClient *http.Client
+	targetAddr    string
 	// ipMu 保护下面三个字段：探测在独立 goroutine 中进行，
 	// 与主循环（reportOnce）的读取并发发生，无同步即为数据竞争。
 	ipMu         sync.RWMutex
@@ -62,10 +70,29 @@ type Client struct {
 	ipCheckBusy bool
 
 	// Multiplexed Tunnel State
-	wsConn   *websocket.Conn
-	wsSendMu sync.Mutex
-	sessMu   sync.RWMutex
-	sessions map[uint32]*agentTerminalSession
+	wsConn      *websocket.Conn
+	wsSendMu    sync.Mutex
+	wsReadyCh   chan struct{}
+	wsReadyOnce sync.Once
+	sessMu      sync.RWMutex
+	sessions    map[uint32]*agentTerminalSession
+
+	// Runtime Reporting & Stealth Policy State
+	policyMu             sync.RWMutex
+	stealthReport        bool
+	stealthInterval      time.Duration
+	stealthConnThreshold int
+	stealthNoTunnel      bool
+	policyCh             chan struct{}
+	tunnelPolicyCh       chan struct{}
+	lastSkipLogAt        time.Time
+
+	// In-tunnel RTT measurement (reuses WS tunnel instead of extra TCP handshakes)
+	rttMu         sync.RWMutex
+	pingSentAt    time.Time
+	tunnelRTTMs   int64
+	hasTunnelRTT  bool
+	lastTCPPingAt time.Time
 
 	// Registration State: 仅首次注册汇报主机名及全量静态字段，心跳仅汇报动态指标
 	regMu        sync.RWMutex
@@ -101,13 +128,15 @@ func NewClient(cfg Config) (*Client, error) {
 	}
 
 	clientID := resolveClientID(cfg.ClientID)
+	stealthInterval := time.Duration(model.NormalizeStealthIntervalSec(cfg.StealthIntervalSec)) * time.Second
+	stealthConnThreshold := model.NormalizeStealthConnThreshold(cfg.StealthConnThreshold)
 
 	return &Client{
-		cfg:        cfg,
-		clientID:   clientID,
-		collector:  NewCollector(),
-		geo:        newGeoFetcher(),
-		cleaner:    NewDiskCleaner(),
+		cfg:       cfg,
+		clientID:  clientID,
+		collector: NewCollector(),
+		geo:       newGeoFetcher(),
+		cleaner:   NewDiskCleaner(),
 		httpClient: &http.Client{
 			Timeout: 8 * time.Second,
 			Transport: &http.Transport{
@@ -117,73 +146,261 @@ func NewClient(cfg Config) (*Client, error) {
 					KeepAlive: 30 * time.Second,
 				}).DialContext,
 				ForceAttemptHTTP2:   true,
-				MaxIdleConns:        100,
-				MaxIdleConnsPerHost: 10,
-				IdleConnTimeout:     90 * time.Second,
+				MaxIdleConns:        4,
+				MaxIdleConnsPerHost: 1,
+				MaxConnsPerHost:     2,
+				IdleConnTimeout:     120 * time.Second,
 				TLSHandshakeTimeout: 5 * time.Second,
 			},
 		},
-		targetAddr: targetAddr,
-		sessions:   make(map[uint32]*agentTerminalSession),
+		extHTTPClient: &http.Client{
+			Timeout: 4 * time.Second,
+			Transport: &http.Transport{
+				Proxy: http.ProxyFromEnvironment,
+				DialContext: (&net.Dialer{
+					Timeout:   3 * time.Second,
+					KeepAlive: 15 * time.Second,
+				}).DialContext,
+				MaxIdleConns:        2,
+				MaxIdleConnsPerHost: 1,
+				MaxConnsPerHost:     2,
+				IdleConnTimeout:     30 * time.Second,
+				TLSHandshakeTimeout: 4 * time.Second,
+			},
+		},
+		targetAddr:           targetAddr,
+		wsReadyCh:            make(chan struct{}),
+		sessions:             make(map[uint32]*agentTerminalSession),
+		stealthReport:        cfg.StealthReport || cfg.StealthNoTunnel,
+		stealthInterval:      stealthInterval,
+		stealthConnThreshold: stealthConnThreshold,
+		stealthNoTunnel:      cfg.StealthNoTunnel && (cfg.StealthReport || cfg.StealthNoTunnel),
+		policyCh:             make(chan struct{}, 1),
+		tunnelPolicyCh:       make(chan struct{}, 1),
 	}, nil
 }
 
 // Start begins periodic metric reporting to the master server
 func (c *Client) Start(ctx context.Context) error {
+	stealth, interval, threshold := c.currentPolicy()
+	noTunnel := c.isNoTunnelActive()
 	fmt.Printf("🚀 QY-Agent 启动成功!\n")
 	fmt.Printf("📍 Client ID: %s\n", c.clientID)
 	fmt.Printf("📡 服务端地址: %s\n", c.cfg.ServerURL)
-	fmt.Printf("⏱️ 上报间隔: %v\n\n", c.cfg.Interval)
+	if stealth {
+		if noTunnel {
+			fmt.Printf("🕶️  静默上报模式: 已启用 [无常驻连接] (间隔 ~%v ±15%%, 活跃连接 >= %d 时暂停上报)\n\n", interval, threshold)
+		} else {
+			fmt.Printf("🕶️  静默上报模式: 已启用 (间隔 ~%v ±15%%, 活跃连接 >= %d 时暂停上报)\n\n", interval, threshold)
+		}
+	} else {
+		fmt.Printf("⏱️ 上报间隔: %v\n\n", c.baseInterval())
+	}
 
-	ticker := time.NewTicker(c.cfg.Interval)
-	defer ticker.Stop()
+	// Start control loop first and briefly wait for tunnel readiness (unless no-tunnel stealth mode).
+	go c.runControlLoop(ctx)
+	if !noTunnel && c.wsReadyCh != nil {
+		readyTimer := time.NewTimer(1200 * time.Millisecond)
+		select {
+		case <-c.wsReadyCh:
+		case <-readyTimer.C:
+		case <-ctx.Done():
+			readyTimer.Stop()
+			return nil
+		}
+		readyTimer.Stop()
+	}
 
-	// 首次启动时先进行一次快速同步探测（最多等待 1.5 秒），避免首发心跳包因异步并发漏报 IPv4
-	c.initPublicIPs(ctx, 1500*time.Millisecond)
+	if stealth {
+		// In stealth mode, avoid third-party external HTTP IP lookups at startup; scan local IPv6 only.
+		c.scanLocalIPv6()
+	} else {
+		c.initPublicIPs(ctx, 1500*time.Millisecond)
+	}
 
 	// Initial report
 	c.reportOnce(ctx)
 
-	// Maintain persistent control channel for passive reverse connections
-	go c.runControlLoop(ctx)
+	timer := time.NewTimer(c.nextReportDelay())
+	defer timer.Stop()
 
 	for {
 		select {
 		case <-ctx.Done():
 			fmt.Println("🛑 QY-Agent 收到退出信号，已停止运行")
 			return nil
-		case <-ticker.C:
+		case <-c.policyCh:
+			if !timer.Stop() {
+				select {
+				case <-timer.C:
+				default:
+				}
+			}
+			timer.Reset(c.nextReportDelay())
+		case <-timer.C:
 			c.reportOnce(ctx)
+			timer.Reset(c.nextReportDelay())
 		}
 	}
 }
 
+func (c *Client) currentPolicy() (stealth bool, interval time.Duration, threshold int) {
+	c.policyMu.RLock()
+	stealth = c.stealthReport
+	interval = c.stealthInterval
+	threshold = c.stealthConnThreshold
+	c.policyMu.RUnlock()
+	if interval <= 0 {
+		interval = time.Duration(model.DefaultStealthIntervalSec) * time.Second
+	}
+	if threshold <= 0 {
+		threshold = model.DefaultStealthConnThreshold
+	}
+	return stealth, interval, threshold
+}
+
+func (c *Client) baseInterval() time.Duration {
+	if c.cfg.Interval > 0 {
+		return c.cfg.Interval
+	}
+	return 3 * time.Second
+}
+
+func (c *Client) nextReportDelay() time.Duration {
+	stealth, interval, _ := c.currentPolicy()
+	if !stealth {
+		return c.baseInterval()
+	}
+	return jitterDuration(interval, 0.15)
+}
+
+func (c *Client) wsKeepaliveDelay() time.Duration {
+	stealth, _, _ := c.currentPolicy()
+	if !stealth {
+		return 20 * time.Second
+	}
+	return jitterDuration(50*time.Second, 0.10)
+}
+
+func (c *Client) wsReadTimeout() time.Duration {
+	stealth, _, _ := c.currentPolicy()
+	if stealth {
+		return 180 * time.Second
+	}
+	return 60 * time.Second
+}
+
+func (c *Client) isNoTunnelActive() bool {
+	c.policyMu.RLock()
+	active := c.stealthReport && c.stealthNoTunnel
+	c.policyMu.RUnlock()
+	return active
+}
+
+func (c *Client) applyRuntimeConfig(cfg model.AgentRuntimeConfig) {
+	interval := time.Duration(model.NormalizeStealthIntervalSec(cfg.StealthIntervalSec)) * time.Second
+	threshold := model.NormalizeStealthConnThreshold(cfg.StealthConnThreshold)
+	noTunnel := cfg.StealthReport && cfg.StealthNoTunnel
+
+	c.policyMu.Lock()
+	prevNoTunnel := c.stealthReport && c.stealthNoTunnel
+	changed := c.stealthReport != cfg.StealthReport ||
+		c.stealthInterval != interval ||
+		c.stealthConnThreshold != threshold ||
+		c.stealthNoTunnel != noTunnel
+	c.stealthReport = cfg.StealthReport
+	c.stealthInterval = interval
+	c.stealthConnThreshold = threshold
+	c.stealthNoTunnel = noTunnel
+	c.policyMu.Unlock()
+
+	if !changed {
+		return
+	}
+	if cfg.StealthReport {
+		if noTunnel {
+			fmt.Printf("[%s] 🕶️ 服务端已切换为静默上报策略 [无常驻连接] (间隔 ~%v, 活跃连接 >= %d 暂停上报)\n",
+				time.Now().Format("15:04:05"), interval, threshold)
+		} else {
+			fmt.Printf("[%s] 🕶️ 服务端已切换为静默上报策略 (间隔 ~%v, 活跃连接 >= %d 暂停上报)\n",
+				time.Now().Format("15:04:05"), interval, threshold)
+		}
+	} else {
+		fmt.Printf("[%s] ⏱️ 服务端已恢复常规上报策略 (间隔 %v)\n",
+			time.Now().Format("15:04:05"), c.baseInterval())
+	}
+
+	if noTunnel {
+		// Drop any persistent WS socket immediately when switching into zero-tunnel mode.
+		c.wsSendMu.Lock()
+		if c.wsConn != nil {
+			_ = c.wsConn.Close()
+			c.wsConn = nil
+		}
+		c.wsSendMu.Unlock()
+		c.closeAllSessions()
+		if c.httpClient != nil {
+			c.httpClient.CloseIdleConnections()
+		}
+	}
+
+	if noTunnel != prevNoTunnel && c.tunnelPolicyCh != nil {
+		select {
+		case c.tunnelPolicyCh <- struct{}{}:
+		default:
+		}
+	}
+	if c.policyCh != nil {
+		select {
+		case c.policyCh <- struct{}{}:
+		default:
+		}
+	}
+}
+
+func jitterDuration(base time.Duration, ratio float64) time.Duration {
+	if base <= 0 {
+		return time.Second
+	}
+	if ratio <= 0 {
+		return base
+	}
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return base
+	}
+	v := binary.LittleEndian.Uint64(b[:])
+	// Map uint64 uniformly to [-ratio, +ratio]
+	unit := (float64(v) / float64(^uint64(0)))*2.0 - 1.0
+	d := time.Duration(float64(base) * (1.0 + unit*ratio))
+	if d < time.Second {
+		return time.Second
+	}
+	return d
+}
+
+func (c *Client) isTunnelConnected() bool {
+	c.wsSendMu.Lock()
+	connected := c.wsConn != nil
+	c.wsSendMu.Unlock()
+	return connected
+}
+
+func (c *Client) externalClient() *http.Client {
+	if c.extHTTPClient != nil {
+		return c.extHTTPClient
+	}
+	return &http.Client{Timeout: 4 * time.Second}
+}
+
 // 公网 IP 探测的节流参数。
 const (
-	// ipCheckInterval 探测成功后到下次探测的间隔。
-	ipCheckInterval = 5 * time.Minute
-	// ipCheckRetryDelay 探测失败后的重试间隔。
-	//
-	// 原实现的守卫把「距上次检查的时间」与「是否已拿到 IP」用 && 连接：
-	// 在无 IPv6 且所有 IPv4 出口均不可达时（有 IPv6 的机器是常态，
-	// 出口被封的机器则会走到这里），两个条件永远不同时满足，
-	// 于是每 3 秒新建一个探测 goroutine，每天泄漏 2.8 万个，
-	// 每个还内含最多 5 次 HTTP 请求。失败重试必须存在，但要**有上界**。
+	// ipCheckInterval 探测成功后到下次探测的间隔（拉长至 30 分钟以降低所有节点的外部短连接频率）。
+	ipCheckInterval   = 30 * time.Minute
 	ipCheckRetryDelay = time.Minute
 )
 
-// updatePublicIPs 刷新本机公网 IP。
-//
-// 修复的两个问题：
-//  1. goroutine 泄漏——原守卫在「拿不到任何 IP」时永不成立，
-//     导致每次心跳都新建一个探测 goroutine。现改为单飞 + 有上界的节流。
-//  2. 数据竞争——探测 goroutine 写 detectedIPv4/6、主循环读，
-//     原本无任何同步，go test -race 必然报竞态。现统一由 ipMu 保护。
-//
-// 探测接受 ctx：进程退出时未完成的 HTTP 请求会被立即取消，不会残留。
-func (c *Client) updatePublicIPs(ctx context.Context) {
-	// 1. 扫描本机网卡取全局单播 IPv6（纯本地系统调用，耗时 < 0.1ms，轻量同步执行）
-	// 当用户在 VPS 上刚配置完 IPv6 时，网卡立即生效，心跳即可秒级感知，无需干等下个 5 分钟外部探测周期
+func (c *Client) scanLocalIPv6() {
 	if addrs, err := net.InterfaceAddrs(); err == nil {
 		for _, addr := range addrs {
 			ipNet, ok := addr.(*net.IPNet)
@@ -197,6 +414,11 @@ func (c *Client) updatePublicIPs(ctx context.Context) {
 			}
 		}
 	}
+}
+
+func (c *Client) updatePublicIPs(ctx context.Context) {
+	// 1. 扫描本机网卡取全局单播 IPv6（纯本地系统调用，耗时 < 0.1ms，轻量同步执行）
+	c.scanLocalIPv6()
 
 	if !c.beginIPCheck() {
 		return
@@ -206,13 +428,19 @@ func (c *Client) updatePublicIPs(ctx context.Context) {
 	go c.discoverPublicIPs(ctx)
 }
 
-// beginIPCheck 决定是否发起一次公网 IP 探测。
-//
-// 两个独立闸门：
-//   - 单飞：已有探测在途时直接返回，杜绝并发叠加
-//   - 节流：距上次检查不足间隔时返回；**与是否拿到 IP 无关**，
-//     这是修复泄漏的关键——失败也要有重试上界
 func (c *Client) beginIPCheck() bool {
+	stealth, _, _ := c.currentPolicy()
+	if stealth {
+		// In stealth mode, never initiate third-party IP discovery requests; rely on local NIC + panel peer IP.
+		return false
+	}
+	if c.collector != nil {
+		_, ctCount, ctMax := c.collector.QuickActiveConnStats()
+		if ctMax > 0 && ctCount*100 >= ctMax*70 {
+			return false
+		}
+	}
+
 	c.ipMu.Lock()
 	defer c.ipMu.Unlock()
 
@@ -282,7 +510,7 @@ func (c *Client) initPublicIPs(ctx context.Context, timeout time.Duration) {
 
 		go func() {
 			defer close(done)
-			client := &http.Client{Timeout: timeout}
+			client := c.externalClient()
 			for _, ep := range []string{"https://api4.ipify.org", "https://checkip.amazonaws.com", "https://4.ident.me"} {
 				req, err := http.NewRequestWithContext(probeCtx, http.MethodGet, ep, nil)
 				if err != nil {
@@ -315,7 +543,7 @@ func (c *Client) initPublicIPs(ctx context.Context, timeout time.Duration) {
 func (c *Client) discoverPublicIPs(ctx context.Context) {
 	defer c.endIPCheck()
 
-	client := &http.Client{Timeout: 3 * time.Second}
+	client := c.externalClient()
 	get := func(endpoint string) string {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 		if err != nil {
@@ -366,16 +594,78 @@ func isPrivateIPv6(ip net.IP) bool {
 }
 
 func (c *Client) reportOnce(ctx context.Context) {
-	c.updatePublicIPs(ctx)
+	stealth, stealthInterval, connThreshold := c.currentPolicy()
+	noTunnel := c.isNoTunnelActive()
+
+	c.regMu.RLock()
+	isRegistered := c.registered
+	lastCC := c.lastSentCC
+	c.regMu.RUnlock()
+
+	activeConns, ctCount, ctMax := 0, 0, 0
+	if c.collector != nil {
+		activeConns, ctCount, ctMax = c.collector.QuickActiveConnStats()
+	}
+	stealthCTHigh := ctMax > 0 && ctCount*100 >= ctMax*60
+	normalCTHigh := ctMax > 0 && ctCount*100 >= ctMax*70
+
+	if stealth && isRegistered && (activeConns >= connThreshold || stealthCTHigh) {
+		c.policyMu.Lock()
+		shouldLog := c.lastSkipLogAt.IsZero() || time.Since(c.lastSkipLogAt) >= 5*time.Minute
+		if shouldLog {
+			c.lastSkipLogAt = time.Now()
+		}
+		c.policyMu.Unlock()
+		if shouldLog {
+			fmt.Printf("[%s] 🕶️ 当前活跃连接数 (%d, conntrack=%d/%d) 已触达静默保护阈值 (%d)，本次跳过上报\n",
+				time.Now().Format("15:04:05"), activeConns, ctCount, ctMax, connThreshold)
+		}
+		return
+	}
+
+	if stealth {
+		c.scanLocalIPv6()
+	} else {
+		c.updatePublicIPs(ctx)
+	}
 	stats := c.collector.Collect(c.clientID)
+	if activeConns > stats.TCPConnCount {
+		// Ensure panel reflects max(tcp+udp, conntrack) when conntrack is larger
+		stats.TCPConnCount = activeConns
+	}
+
+	// Re-check full active connection count right after collection under stealth mode.
+	if stealth && isRegistered && stats != nil && stats.TCPConnCount >= connThreshold {
+		return
+	}
 
 	// Autonomous disk auto-cleaning guard for small disks & NAT VPS
 	if stats != nil && stats.DiskTotal > 0 {
 		c.cleaner.CheckAndClean(ctx, stats.DiskTotal, stats.DiskUsed, stats.DiskPercent)
 	}
 
-	// Measure round-trip ping latency to Master
-	latency := MeasurePingLatency(c.targetAddr, 2*time.Second)
+	// Prefer in-tunnel Ping/Pong RTT to avoid opening extra TCP handshake sockets toward the panel.
+	var latency int64
+	if c.isTunnelConnected() {
+		c.rttMu.RLock()
+		if c.hasTunnelRTT {
+			latency = c.tunnelRTTMs
+		}
+		c.rttMu.RUnlock()
+	} else if !stealth && !normalCTHigh {
+		c.rttMu.Lock()
+		canTCPPing := c.lastTCPPingAt.IsZero() || time.Since(c.lastTCPPingAt) >= 30*time.Second
+		if canTCPPing {
+			c.lastTCPPingAt = time.Now()
+		}
+		cached := c.tunnelRTTMs
+		c.rttMu.Unlock()
+		if canTCPPing {
+			latency = MeasurePingLatency(c.targetAddr, 2*time.Second)
+		} else {
+			latency = cached
+		}
+	}
 	stats.PingLatencyMs = latency
 
 	ver := c.cfg.Version
@@ -385,15 +675,10 @@ func (c *Client) reportOnce(ctx context.Context) {
 	stats.AgentVersion = ver
 
 	ipv4, ipv6 := c.publicIPs()
-	// 归属地由 Agent 在**本机**探测：Cloudflare trace 只能反映发起请求方的
-	// 国家，服务端代查会得到面板服务器的归属地，对节点是错的。
-	// geoFetcher 内部有24 小时缓存，不会每 3 秒打一次外部请求。
-	countryCode := c.geo.CountryCode(ctx, ipv4)
-
-	c.regMu.RLock()
-	isRegistered := c.registered
-	lastCC := c.lastSentCC
-	c.regMu.RUnlock()
+	countryCode := ""
+	if !stealth {
+		countryCode = c.geo.CountryCode(ctx, ipv4)
+	}
 
 	report := &model.AgentReport{
 		ClientID: c.clientID,
@@ -407,6 +692,12 @@ func (c *Client) reportOnce(ctx context.Context) {
 		report.IPv4 = ipv4
 		report.IPv6 = ipv6
 		report.CountryCode = countryCode
+		if stealth {
+			report.StealthReport = true
+			report.StealthIntervalSec = int(stealthInterval.Seconds())
+			report.StealthConnThreshold = connThreshold
+			report.StealthNoTunnel = noTunnel
+		}
 	} else {
 		// 常规心跳：决不上报节点名称，避免污染或覆盖服务端用户自定义的命名；
 		// 主机名等系统静态信息仅初次注册时传递；
@@ -417,7 +708,7 @@ func (c *Client) reportOnce(ctx context.Context) {
 		// 始终携带最新已探测到的公网 IP，确保服务端网络类型切换（如切为双栈）或重启后能即刻同步最新地址
 		report.IPv4 = ipv4
 		report.IPv6 = ipv6
-		if countryCode != lastCC {
+		if countryCode != "" && countryCode != lastCC {
 			report.CountryCode = countryCode
 		}
 	}
@@ -432,24 +723,33 @@ func (c *Client) reportOnce(ctx context.Context) {
 		c.registered = true
 		c.lastSentIPv4 = ipv4
 		c.lastSentIPv6 = ipv6
-		c.lastSentCC = countryCode
+		if countryCode != "" {
+			c.lastSentCC = countryCode
+		}
 		c.regMu.Unlock()
 	}
 
-	// 1. Prioritize sending report over multiplexed single tunnel if connected
-	if err := c.sendTunnelFrame(model.FrameReport, 0, payload); err == nil {
-		onReportSuccess()
+	// 1. Prioritize sending report over multiplexed single tunnel if connected (and allowed)
+	if !noTunnel {
+		if err := c.sendTunnelFrame(model.FrameReport, 0, payload); err == nil {
+			onReportSuccess()
+			return
+		}
+	}
+
+	// Under stealth mode once registered, avoid opening extra fallback HTTP connections during high connection loads.
+	if stealth && isRegistered && (stealthCTHigh || (stats != nil && stats.TCPConnCount >= connThreshold)) {
 		return
 	}
 
-	// 2. Fallback to HTTP POST if tunnel is not established yet
+	// 2. Fallback to HTTP POST (or primary transport when stealth_no_tunnel is active)
 	reqURL := fmt.Sprintf("%s/api/v1/agent/report", c.cfg.ServerURL)
 	req, err := http.NewRequest(http.MethodPost, reqURL, bytes.NewReader(payload))
 	if err != nil {
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "qy-agent/2.0")
+	req.Header.Set("User-Agent", neutralUserAgent)
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -457,14 +757,23 @@ func (c *Client) reportOnce(ctx context.Context) {
 		return
 	}
 	defer func() {
-		// 无论何种状态码均读取完响应体，确保 Go 底层 HTTP 连接能够放回空闲池复用（Keep-Alive），
-		// 杜绝高频心跳导致成千上万个 TIME_WAIT 短连接堆积耗尽端口与连接数
 		_, _ = io.Copy(io.Discard, resp.Body)
 		_ = resp.Body.Close()
+		if c.isNoTunnelActive() && c.httpClient != nil {
+			c.httpClient.CloseIdleConnections()
+		}
 	}()
 
 	if resp.StatusCode == http.StatusOK {
 		onReportSuccess()
+		var ack struct {
+			AgentConfig *model.AgentRuntimeConfig `json:"agent_config"`
+		}
+		if body, readErr := io.ReadAll(io.LimitReader(resp.Body, 16*1024)); readErr == nil && len(body) > 0 {
+			if json.Unmarshal(body, &ack) == nil && ack.AgentConfig != nil {
+				c.applyRuntimeConfig(*ack.AgentConfig)
+			}
+		}
 	} else {
 		body, _ := io.ReadAll(resp.Body)
 		fmt.Printf("[%s] ⚠️ 服务端返回错误 (HTTP %d): %s\n", time.Now().Format("15:04:05"), resp.StatusCode, strings.TrimSpace(string(body)))
@@ -553,10 +862,7 @@ func (c *Client) getControlWSURL() (string, error) {
 		u.Scheme = "ws"
 	}
 	u.Path = "/api/v1/agent/ws"
-	q := u.Query()
-	q.Set("client_id", c.clientID)
-	q.Set("secret", c.cfg.Secret)
-	u.RawQuery = q.Encode()
+	u.RawQuery = ""
 	return u.String(), nil
 }
 
@@ -588,6 +894,18 @@ func (c *Client) runControlLoop(ctx context.Context) {
 	backoff := 1 * time.Second
 
 	for {
+		for c.isNoTunnelActive() {
+			if c.tunnelPolicyCh == nil {
+				<-ctx.Done()
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-c.tunnelPolicyCh:
+			}
+		}
+
 		select {
 		case <-ctx.Done():
 			return
@@ -599,16 +917,30 @@ func (c *Client) runControlLoop(ctx context.Context) {
 			Proxy:            http.ProxyFromEnvironment,
 		}
 		header := http.Header{}
-		header.Set("User-Agent", "qy-agent/2.0")
+		header.Set("User-Agent", neutralUserAgent)
+		header.Set("X-Agent-Client-ID", c.clientID)
+		header.Set("X-Agent-Secret", c.cfg.Secret)
 
 		conn, _, err := dialer.DialContext(ctx, wsURL, header)
 		if err != nil {
+			stealth, _, _ := c.currentPolicy()
+			waitDur := backoff
+			if stealth && waitDur < 5*time.Second {
+				waitDur = 5 * time.Second
+			}
+			maxBackoff := 10 * time.Second
+			if stealth {
+				maxBackoff = 60 * time.Second
+			}
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(backoff):
-				if backoff < 10*time.Second {
+			case <-time.After(waitDur):
+				if backoff < maxBackoff {
 					backoff *= 2
+					if backoff > maxBackoff {
+						backoff = maxBackoff
+					}
 				}
 				continue
 			}
@@ -617,27 +949,39 @@ func (c *Client) runControlLoop(ctx context.Context) {
 		c.wsSendMu.Lock()
 		c.wsConn = conn
 		c.wsSendMu.Unlock()
+		c.wsReadyOnce.Do(func() {
+			if c.wsReadyCh != nil {
+				close(c.wsReadyCh)
+			}
+		})
 
 		connectedAt := time.Now()
 		backoff = 1 * time.Second
 		fmt.Printf("[%s] 🔗 单一多路复用隧道已就绪 (0-RTT 终端支持)\n", time.Now().Format("15:04:05"))
 
-		// 发送立即探测帧，预热双向全双工通道并防止反代空闲断连
+		// Record ping timestamp so the Pong response populates tunnelRTTMs without extra TCP dials
+		c.rttMu.Lock()
+		c.pingSentAt = time.Now()
+		c.rttMu.Unlock()
 		_ = c.sendTunnelFrame(model.FramePing, 0, nil)
 
-		// Heartbeat ping in background
+		// Heartbeat ping in background (dynamic interval based on stealth policy)
 		pingDone := make(chan struct{})
 		go func() {
-			ticker := time.NewTicker(20 * time.Second)
-			defer ticker.Stop()
+			pingTimer := time.NewTimer(c.wsKeepaliveDelay())
+			defer pingTimer.Stop()
 			for {
 				select {
 				case <-pingDone:
 					return
-				case <-ticker.C:
+				case <-pingTimer.C:
+					c.rttMu.Lock()
+					c.pingSentAt = time.Now()
+					c.rttMu.Unlock()
 					if err := c.sendTunnelFrame(model.FramePing, 0, nil); err != nil {
 						return
 					}
+					pingTimer.Reset(c.wsKeepaliveDelay())
 				}
 			}
 		}()
@@ -661,6 +1005,10 @@ func (c *Client) runControlLoop(ctx context.Context) {
 			}
 		}
 
+		if c.isNoTunnelActive() {
+			continue
+		}
+
 		if readErr != nil && !errors.Is(readErr, context.Canceled) {
 			fmt.Printf("[%s] ⚠️ 隧道断开 (原因: %v)，准备重连...\n", time.Now().Format("15:04:05"), readErr)
 		} else {
@@ -670,10 +1018,10 @@ func (c *Client) runControlLoop(ctx context.Context) {
 }
 
 func (c *Client) handleTunnelFrames(ctx context.Context, conn *websocket.Conn) error {
-	// 设置 60 秒读超时（远大于 20 秒 Ping 周期），探测半开死链
-	_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+	// 设置读超时（常规 60s，静默模式 180s），探测半开死链
+	_ = conn.SetReadDeadline(time.Now().Add(c.wsReadTimeout()))
 	conn.SetPongHandler(func(string) error {
-		_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+		_ = conn.SetReadDeadline(time.Now().Add(c.wsReadTimeout()))
 		return nil
 	})
 
@@ -688,7 +1036,7 @@ func (c *Client) handleTunnelFrames(ctx context.Context, conn *websocket.Conn) e
 		if err != nil {
 			return err
 		}
-		_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+		_ = conn.SetReadDeadline(time.Now().Add(c.wsReadTimeout()))
 
 		if msgType != websocket.BinaryMessage {
 			continue
@@ -704,7 +1052,22 @@ func (c *Client) handleTunnelFrames(ctx context.Context, conn *websocket.Conn) e
 			_ = c.sendTunnelFrame(model.FramePong, 0, nil)
 
 		case model.FramePong:
-			// keepalive ack - 已通过上面的 SetReadDeadline 重置健康计时器
+			c.rttMu.Lock()
+			if !c.pingSentAt.IsZero() {
+				rtt := time.Since(c.pingSentAt).Milliseconds()
+				if rtt >= 0 {
+					c.tunnelRTTMs = rtt
+					c.hasTunnelRTT = true
+				}
+			}
+			c.rttMu.Unlock()
+
+		case model.FrameConfigPush:
+			var cfg model.AgentRuntimeConfig
+			if err := json.Unmarshal(payload, &cfg); err == nil {
+				c.applyRuntimeConfig(cfg)
+				_ = conn.SetReadDeadline(time.Now().Add(c.wsReadTimeout()))
+			}
 
 		case model.FrameTermOpen:
 			cols, rows, _ := model.DecodeWindowSize(payload)
@@ -841,10 +1204,13 @@ func (c *Client) performSelfUpgrade(downloadURL string) {
 	if err != nil {
 		return
 	}
-	req.Header.Set("User-Agent", "qy-agent-updater/2.0")
+	req.Header.Set("User-Agent", neutralUserAgent)
 
-	// Use dedicated HTTP client with generous timeout for downloading binary
-	upgradeClient := &http.Client{Timeout: 90 * time.Second}
+	// Use dedicated single-shot HTTP client with keepalives disabled so upgrade leaves no idle socket
+	upgradeClient := &http.Client{
+		Timeout:   90 * time.Second,
+		Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, DisableKeepAlives: true},
+	}
 	resp, err := upgradeClient.Do(req)
 	if err != nil || resp.StatusCode != http.StatusOK {
 		if resp != nil {
@@ -879,15 +1245,16 @@ func (c *Client) performSelfUpgrade(downloadURL string) {
 
 	fmt.Printf("[%s] ✔ Agent 二进制已热替换，准备重启进程生效...\n", time.Now().Format("15:04:05"))
 
+	svcName := agentServiceName()
 	// 优先使用 systemctl 重启自身服务 (Systemd 环境)
-	cmd := exec.Command("systemctl", "restart", "qy-agent")
+	cmd := exec.Command("systemctl", "restart", svcName)
 	if err := cmd.Start(); err == nil {
 		time.Sleep(500 * time.Millisecond)
 		os.Exit(0)
 	}
 
 	// 支持 OpenRC 重启自身服务 (Alpine Linux 等环境)
-	cmd = exec.Command("rc-service", "qy-agent", "restart")
+	cmd = exec.Command("rc-service", svcName, "restart")
 	if err := cmd.Start(); err == nil {
 		time.Sleep(500 * time.Millisecond)
 		os.Exit(0)
@@ -895,6 +1262,23 @@ func (c *Client) performSelfUpgrade(downloadURL string) {
 
 	// 非 systemd / OpenRC 环境退出，让外层守护进程自动拉起
 	os.Exit(0)
+}
+
+func agentServiceName() string {
+	raw := strings.TrimSpace(os.Getenv("AGENT_SERVICE_NAME"))
+	if raw == "" {
+		return "qy-agent"
+	}
+	var sb strings.Builder
+	for _, r := range raw {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' {
+			sb.WriteRune(r)
+		}
+	}
+	if sb.Len() == 0 {
+		return "qy-agent"
+	}
+	return sb.String()
 }
 
 func (c *Client) handleExecCommand(sessionID uint32, script string) {
@@ -1018,7 +1402,8 @@ func (c *Client) handleRemoteFetch(sessionID uint32, payload []byte) {
 	}
 
 	client := &http.Client{
-		Timeout: timeout,
+		Timeout:   timeout,
+		Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, DisableKeepAlives: true},
 	}
 
 	httpResp, err := client.Do(httpReq)
@@ -1065,6 +1450,19 @@ func (c *Client) handlePingTasks(parentCtx context.Context, sessionID uint32, pa
 	var batch model.PingTaskDispatchBatch
 	if err := json.Unmarshal(payload, &batch); err != nil {
 		return
+	}
+	stealth, _, threshold := c.currentPolicy()
+	if c.collector != nil {
+		activeConns, ctCount, ctMax := c.collector.QuickActiveConnStats()
+		stealthSkip := stealth && (activeConns >= threshold || (ctMax > 0 && ctCount*100 >= ctMax*60))
+		normalSkip := ctMax > 0 && ctCount*100 >= ctMax*80
+		if stealthSkip || normalSkip {
+			emptyRes := model.PingTaskResultBatch{Results: []model.PingTaskResultItem{}}
+			if resBytes, err := json.Marshal(emptyRes); err == nil {
+				_ = c.sendTunnelFrame(model.FramePingResult, sessionID, resBytes)
+			}
+			return
+		}
 	}
 	ctx, cancel := context.WithTimeout(parentCtx, 25*time.Second)
 	defer cancel()

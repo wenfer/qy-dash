@@ -33,6 +33,7 @@ const serverSelectColumns = `id, name, host, ssh_port, auth_type, ssh_user,
 	provider, provider_url, billing_price, billing_currency, billing_cycle, billing_start_at, expires_at,
 	gfw_status_v4, gfw_status_v6, gfw_checked_at,
 	traffic_limit_bytes, traffic_reset_day, traffic_calc_mode, public_visible, warp_enabled,
+	stealth_report, stealth_interval_sec, stealth_conn_threshold, stealth_no_tunnel,
 	status, ping_latency_ms, sort_order, created_at, updated_at`
 
 // scanServer 扫描一行服务器记录。
@@ -49,6 +50,7 @@ func scanServer(rows interface{ Scan(...any) error }) (*model.Server, error) {
 	var gfwStatusV4, gfwStatusV6 sql.NullString
 	var gfwCheckedAt sql.NullTime
 	var trafficLimitBytes, trafficResetDay, publicVisibleInt, warpEnabledInt sql.NullInt64
+	var stealthReportInt, stealthIntervalInt, stealthThresholdInt, stealthNoTunnelInt sql.NullInt64
 	var trafficCalcMode sql.NullString
 
 	if err := rows.Scan(&s.ID, &s.Name, &s.Host, &s.SSHPort, &authType, &s.SSHUser,
@@ -58,6 +60,7 @@ func scanServer(rows interface{ Scan(...any) error }) (*model.Server, error) {
 		&provider, &providerURL, &billingPrice, &billingCurrency, &billingCycle, &billingStartAt, &expiresAt,
 		&gfwStatusV4, &gfwStatusV6, &gfwCheckedAt,
 		&trafficLimitBytes, &trafficResetDay, &trafficCalcMode, &publicVisibleInt, &warpEnabledInt,
+		&stealthReportInt, &stealthIntervalInt, &stealthThresholdInt, &stealthNoTunnelInt,
 		&status, &s.PingLatencyMs, &s.SortOrder, &s.CreatedAt, &s.UpdatedAt,
 	); err != nil {
 		return nil, err
@@ -132,6 +135,14 @@ func scanServer(rows interface{ Scan(...any) error }) (*model.Server, error) {
 	s.TrafficCalcMode = model.NormalizeTrafficCalcMode(trafficCalcMode.String)
 	s.PublicVisible = !publicVisibleInt.Valid || publicVisibleInt.Int64 != 0
 	s.WARPEnabled = warpEnabledInt.Valid && warpEnabledInt.Int64 != 0
+	s.StealthReport = stealthReportInt.Valid && stealthReportInt.Int64 != 0
+	if stealthIntervalInt.Valid && stealthIntervalInt.Int64 > 0 {
+		s.StealthIntervalSec = int(stealthIntervalInt.Int64)
+	}
+	if stealthThresholdInt.Valid && stealthThresholdInt.Int64 > 0 {
+		s.StealthConnThreshold = int(stealthThresholdInt.Int64)
+	}
+	s.StealthNoTunnel = stealthNoTunnelInt.Valid && stealthNoTunnelInt.Int64 != 0
 	s.HasCredential = len(s.SSHCredentialEncrypted) > 0
 	return &s, nil
 }
@@ -176,6 +187,16 @@ func (r *ServerRepository) Create(s *model.Server) error {
 	if s.PublicVisible {
 		publicInt = 1
 	}
+	stealthInt := 0
+	stealthNoTunnelInt := 0
+	if s.StealthReport {
+		stealthInt = 1
+		s.StealthIntervalSec = model.NormalizeStealthIntervalSec(s.StealthIntervalSec)
+		s.StealthConnThreshold = model.NormalizeStealthConnThreshold(s.StealthConnThreshold)
+		if s.StealthNoTunnel {
+			stealthNoTunnelInt = 1
+		}
+	}
 
 	query := `
 	INSERT INTO servers (
@@ -186,8 +207,9 @@ func (r *ServerRepository) Create(s *model.Server) error {
 		provider, provider_url, billing_price, billing_currency, billing_cycle, billing_start_at, expires_at,
 		gfw_status_v4, gfw_status_v6, gfw_checked_at,
 		traffic_limit_bytes, traffic_reset_day, traffic_calc_mode, public_visible,
+		stealth_report, stealth_interval_sec, stealth_conn_threshold, stealth_no_tunnel,
 		status, ping_latency_ms, sort_order, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err := r.db.Exec(query,
 		s.ID, s.Name, s.Host, s.SSHPort, string(s.AuthType), s.SSHUser,
@@ -197,6 +219,7 @@ func (r *ServerRepository) Create(s *model.Server) error {
 		s.Provider, s.ProviderURL, s.BillingPrice, s.BillingCurrency, s.BillingCycle, nullTime(s.BillingStartAt), nullTime(s.ExpiresAt),
 		string(s.GFWStatusV4), string(s.GFWStatusV6), nullTime(s.GFWCheckedAt),
 		s.TrafficLimitBytes, s.TrafficResetDay, s.TrafficCalcMode, publicInt,
+		stealthInt, s.StealthIntervalSec, s.StealthConnThreshold, stealthNoTunnelInt,
 		string(s.Status), s.PingLatencyMs, s.SortOrder, s.CreatedAt, s.UpdatedAt,
 	)
 	if err != nil {
@@ -252,6 +275,16 @@ func (r *ServerRepository) Update(s *model.Server) error {
 	if s.PublicVisible {
 		publicInt = 1
 	}
+	stealthInt := 0
+	stealthNoTunnelInt := 0
+	if s.StealthReport {
+		stealthInt = 1
+		s.StealthIntervalSec = model.NormalizeStealthIntervalSec(s.StealthIntervalSec)
+		s.StealthConnThreshold = model.NormalizeStealthConnThreshold(s.StealthConnThreshold)
+		if s.StealthNoTunnel {
+			stealthNoTunnelInt = 1
+		}
+	}
 	query := `
 	UPDATE servers SET
 		name = ?, host = ?, ssh_port = ?, auth_type = ?, ssh_user = ?,
@@ -260,6 +293,7 @@ func (r *ServerRepository) Update(s *model.Server) error {
 		provider = ?, provider_url = ?, billing_price = ?, billing_currency = ?, billing_cycle = ?,
 		billing_start_at = ?, expires_at = ?,
 		traffic_limit_bytes = ?, traffic_reset_day = ?, traffic_calc_mode = ?, public_visible = ?,
+		stealth_report = ?, stealth_interval_sec = ?, stealth_conn_threshold = ?, stealth_no_tunnel = ?,
 		status = ?, ping_latency_ms = ?, sort_order = ?, updated_at = ?
 	WHERE id = ?
 	`
@@ -270,6 +304,7 @@ func (r *ServerRepository) Update(s *model.Server) error {
 		s.Provider, s.ProviderURL, s.BillingPrice, s.BillingCurrency, s.BillingCycle,
 		nullTime(s.BillingStartAt), nullTime(s.ExpiresAt),
 		s.TrafficLimitBytes, s.TrafficResetDay, s.TrafficCalcMode, publicInt,
+		stealthInt, s.StealthIntervalSec, s.StealthConnThreshold, stealthNoTunnelInt,
 		string(s.Status), s.PingLatencyMs, s.SortOrder, s.UpdatedAt,
 		s.ID,
 	)

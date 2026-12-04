@@ -108,7 +108,7 @@ export const PingTasksModal: React.FC<PingTasksModalProps> = ({
       setName('');
       setTarget('');
       setSelectedServers([]);
-      setFeedback({ text: `已创建定时拨测任务「${created.name}」` });
+      setFeedback({ text: `已创建定时 Ping 任务「${created.name}」` });
     } catch (err: any) {
       setFeedback({ text: err.message || '创建失败', error: true });
     }
@@ -136,7 +136,7 @@ export const PingTasksModal: React.FC<PingTasksModalProps> = ({
   const handleRunNow = async (id: string) => {
     try {
       await runPingTaskNow(id);
-      setFeedback({ text: '已向在线探针下发立即拨测指令，稍后刷新即可看到最新数据' });
+      setFeedback({ text: '已向在线探针下发立即 Ping 指令，稍后刷新即可看到最新数据' });
       setTimeout(() => {
         if (selectedTaskId === id) {
           getPingTaskRecords(id, range, selectedServerId).then(setSummary).catch(() => {});
@@ -152,7 +152,7 @@ export const PingTasksModal: React.FC<PingTasksModalProps> = ({
       {embedded && (
         <div className="flex items-center justify-between gap-2">
           <span className="text-2xs text-slate-500 dark:text-slate-400">
-            周期性从各探针节点拨测 ICMP / TCP / HTTP 延迟与丢包率
+            周期性从各探针节点执行 ICMP / TCP / HTTP Ping 延迟与丢包率检测
           </span>
           <button
             type="button"
@@ -203,7 +203,7 @@ export const PingTasksModal: React.FC<PingTasksModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-medium mb-1">拨测协议</label>
+                  <label className="block font-medium mb-1">Ping 协议</label>
                   <select value={type} onChange={(e) => setType(e.target.value as PingTaskType)} className="w-full glass-input rounded-lg px-2.5 py-1.5">
                     <option value="tcp">TCP Ping (host:port)</option>
                     <option value="icmp">ICMP Ping (IP/域名)</option>
@@ -224,7 +224,7 @@ export const PingTasksModal: React.FC<PingTasksModalProps> = ({
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 <div>
-                  <label className="block font-medium mb-1">拨测间隔 (秒, 最低10)</label>
+                  <label className="block font-medium mb-1">Ping 间隔 (秒, 最低10)</label>
                   <input type="number" min={10} value={intervalSec} onChange={(e) => setIntervalSec(Number(e.target.value))} className="w-full glass-input rounded-lg px-2.5 py-1.5 font-mono" />
                 </div>
                 <div>
@@ -394,7 +394,7 @@ export const PingTasksModal: React.FC<PingTasksModalProps> = ({
                         formatValue={(v) => `${v.toFixed(0)}ms`}
                       />
                     ) : (
-                      <div className="py-8 text-center text-slate-400">暂无该时段拨测记录，等待下一次定时执行或点击左侧运行按钮立即拨测</div>
+                      <div className="py-8 text-center text-slate-400">暂无该时段 Ping 记录，等待下一次定时执行或点击左侧运行按钮立即 Ping</div>
                     )}
                   </>
                 ) : (
@@ -415,10 +415,10 @@ export const PingTasksModal: React.FC<PingTasksModalProps> = ({
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
               <Radio size={18} className="text-accent" />
-              <span>定时 Ping 拨测任务 (ICMP / TCP / HTTP)</span>
+              <span>定时 Ping 任务 (ICMP / TCP / HTTP)</span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              周期性从各探针节点拨测三网及目标服务延迟与丢包率
+              周期性从各探针节点执行三网及目标服务 Ping 延迟与丢包率检测
             </p>
           </div>
           <div className="flex items-center gap-2">

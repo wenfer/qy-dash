@@ -54,6 +54,11 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   const [trafficResetDay, setTrafficResetDay] = useState('0');
   const [trafficCalcMode, setTrafficCalcMode] = useState<'both' | 'out' | 'in' | 'max'>('both');
   const [publicVisible, setPublicVisible] = useState(true);
+  const [stealthReport, setStealthReport] = useState(false);
+  const [stealthIntervalSec, setStealthIntervalSec] = useState('60');
+  const [stealthConnThreshold, setStealthConnThreshold] = useState('300');
+  const [stealthNoTunnel, setStealthNoTunnel] = useState(false);
+  const [customServiceName, setCustomServiceName] = useState('');
   const [installPlatform, setInstallPlatform] = useState<'unix' | 'windows'>('unix');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -101,6 +106,11 @@ export const ServerModal: React.FC<ServerModalProps> = ({
       setTrafficResetDay(String(initialServer.traffic_reset_day ?? 0));
       setTrafficCalcMode((initialServer.traffic_calc_mode as 'both' | 'out' | 'in' | 'max') || 'both');
       setPublicVisible(initialServer.public_visible !== false);
+      setStealthReport(Boolean(initialServer.stealth_report));
+      setStealthIntervalSec(String(initialServer.stealth_interval_sec && initialServer.stealth_interval_sec > 0 ? initialServer.stealth_interval_sec : 60));
+      setStealthConnThreshold(String(initialServer.stealth_conn_threshold && initialServer.stealth_conn_threshold > 0 ? initialServer.stealth_conn_threshold : 300));
+      setStealthNoTunnel(Boolean(initialServer.stealth_no_tunnel));
+      setCustomServiceName('');
       setCustomServerUrl(defaultOrigin);
       setShowEditInstallCmd(false);
       setUseSudo(false);
@@ -131,6 +141,11 @@ export const ServerModal: React.FC<ServerModalProps> = ({
       setNodeId(generateNodeClientId());
       nodeIdManuallyChangedRef.current = false;
       setUseSudo(false);
+      setStealthReport(false);
+      setStealthIntervalSec('60');
+      setStealthConnThreshold('300');
+      setStealthNoTunnel(false);
+      setCustomServiceName('');
 
       // Fetch Agent Install Info
       setCustomServerUrl(defaultOrigin);
@@ -182,6 +197,9 @@ export const ServerModal: React.FC<ServerModalProps> = ({
     nodeId: activeNodeId,
     nodeName: initialServer ? undefined : customNodeName,
     useSudo,
+    stealthReport,
+    stealthNoTunnel,
+    serviceName: customServiceName,
   });
 
   const activeShellCommand = shTool === 'curl' ? commands.curlCommand : commands.wgetCommand;
@@ -270,6 +288,10 @@ export const ServerModal: React.FC<ServerModalProps> = ({
         traffic_reset_day: resetDayNum,
         traffic_calc_mode: trafficCalcMode,
         public_visible: publicVisible,
+        stealth_report: stealthReport,
+        stealth_interval_sec: Math.max(15, Math.min(600, parseInt(stealthIntervalSec, 10) || 60)),
+        stealth_conn_threshold: Math.max(20, Math.min(100000, parseInt(stealthConnThreshold, 10) || 300)),
+        stealth_no_tunnel: stealthReport && stealthNoTunnel,
       };
 
       const res = await apiFetch(`/api/v1/servers/${initialServer.id}`, {
@@ -358,6 +380,33 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               </div>
             </div>
 
+            {stealthReport && (
+              <div className="px-3 py-2 glass-section rounded-md flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <label
+                  className="inline-flex items-center space-x-1.5 text-2xs text-slate-700 dark:text-slate-300 cursor-pointer select-none shrink-0"
+                  title="关闭常驻 WebSocket 长连接，改为纯低频 HTTPS 短连接上报（平时 0 常驻连接；启用时无法使用 Web 终端等实时反向指令，可随时关闭恢复）"
+                >
+                  <input
+                    type="checkbox"
+                    checked={stealthNoTunnel}
+                    onChange={(e) => setStealthNoTunnel(e.target.checked)}
+                    className="rounded border-slate-300 dark:border-slate-700 text-accent focus:ring-accent cursor-pointer h-3.5 w-3.5"
+                  />
+                  <span>关闭常驻连接 (0 常驻)</span>
+                </label>
+                <div className="flex items-center space-x-2 flex-1 min-w-0 sm:max-w-[260px]">
+                  <span className="text-2xs text-slate-500 dark:text-slate-400 shrink-0">伪装服务名</span>
+                  <input
+                    type="text"
+                    placeholder="如: sys-metricsd，留空默认 qy-agent"
+                    value={customServiceName}
+                    onChange={(e) => setCustomServiceName(e.target.value.replace(/[^A-Za-z0-9._-]/g, ''))}
+                    className="w-full glass-input rounded-md px-2 py-1 text-2xs font-mono text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent"
+                  />
+                </div>
+              </div>
+            )}
+
             {/* Bound Node ID Bar */}
             <div className="px-3 py-2 glass-section rounded-md flex items-center justify-between gap-2">
               <div className="flex items-center space-x-2 min-w-0">
@@ -367,7 +416,19 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               <div className="flex items-center space-x-3 shrink-0">
                 <label
                   className="inline-flex items-center space-x-1.5 text-2xs text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer select-none"
-                  title="勾选自动生成带 sudo 的提权命令"
+                  title="拉长上报间隔（默认 60 秒带随机抖动），并在 TCP 连接数过高时自动暂停上报，防止被商家风控查出连接特征"
+                >
+                  <input
+                    type="checkbox"
+                    checked={stealthReport}
+                    onChange={(e) => setStealthReport(e.target.checked)}
+                    className="rounded border-slate-300 dark:border-slate-700 text-accent focus:ring-accent cursor-pointer h-3.5 w-3.5"
+                  />
+                  <span>静默上报</span>
+                </label>
+                <label
+                  className="inline-flex items-center space-x-1.5 text-2xs text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer select-none"
+                  title="勾选后使用 sudo 安装，远程终端将自动复用当前登录用户权限"
                 >
                   <input
                     type="checkbox"
@@ -392,6 +453,33 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 </button>
               </div>
             </div>
+
+            {stealthReport && (
+              <div className="px-3 py-2 glass-section rounded-md flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <label
+                  className="inline-flex items-center space-x-1.5 text-2xs text-slate-700 dark:text-slate-300 cursor-pointer select-none shrink-0"
+                  title="关闭常驻 WebSocket 长连接，改为纯低频 HTTPS 短连接上报（平时 0 常驻连接；启用时无法使用 Web 终端等实时反向指令，可随时关闭恢复）"
+                >
+                  <input
+                    type="checkbox"
+                    checked={stealthNoTunnel}
+                    onChange={(e) => setStealthNoTunnel(e.target.checked)}
+                    className="rounded border-slate-300 dark:border-slate-700 text-accent focus:ring-accent cursor-pointer h-3.5 w-3.5"
+                  />
+                  <span>关闭常驻连接 (0 常驻)</span>
+                </label>
+                <div className="flex items-center space-x-2 flex-1 min-w-0 sm:max-w-[260px]">
+                  <span className="text-2xs text-slate-500 dark:text-slate-400 shrink-0">伪装服务名</span>
+                  <input
+                    type="text"
+                    placeholder="如: sys-metricsd，留空默认 qy-agent"
+                    value={customServiceName}
+                    onChange={(e) => setCustomServiceName(e.target.value.replace(/[^A-Za-z0-9._-]/g, ''))}
+                    className="w-full glass-input rounded-md px-2 py-1 text-2xs font-mono text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent"
+                  />
+                </div>
+              </div>
+            )}
 
             {/* Shell / Windows Command */}
             <div className="space-y-1.5">
@@ -460,6 +548,33 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               </div>
             </div>
 
+            {stealthReport && (
+              <div className="px-3 py-2 glass-section rounded-md flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <label
+                  className="inline-flex items-center space-x-1.5 text-2xs text-slate-700 dark:text-slate-300 cursor-pointer select-none shrink-0"
+                  title="关闭常驻 WebSocket 长连接，改为纯低频 HTTPS 短连接上报（平时 0 常驻连接；启用时无法使用 Web 终端等实时反向指令，可随时关闭恢复）"
+                >
+                  <input
+                    type="checkbox"
+                    checked={stealthNoTunnel}
+                    onChange={(e) => setStealthNoTunnel(e.target.checked)}
+                    className="rounded border-slate-300 dark:border-slate-700 text-accent focus:ring-accent cursor-pointer h-3.5 w-3.5"
+                  />
+                  <span>关闭常驻连接 (0 常驻)</span>
+                </label>
+                <div className="flex items-center space-x-2 flex-1 min-w-0 sm:max-w-[260px]">
+                  <span className="text-2xs text-slate-500 dark:text-slate-400 shrink-0">伪装服务名</span>
+                  <input
+                    type="text"
+                    placeholder="如: sys-metricsd，留空默认 qy-agent"
+                    value={customServiceName}
+                    onChange={(e) => setCustomServiceName(e.target.value.replace(/[^A-Za-z0-9._-]/g, ''))}
+                    className="w-full glass-input rounded-md px-2 py-1 text-2xs font-mono text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent"
+                  />
+                </div>
+              </div>
+            )}
+
             {/* Docker Command */}
             <div className="space-y-1.5">
               <div className="flex justify-between items-center text-slate-700 dark:text-slate-300">
@@ -489,6 +604,33 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 {dockerCommand}
               </div>
             </div>
+
+            {stealthReport && (
+              <div className="px-3 py-2 glass-section rounded-md flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <label
+                  className="inline-flex items-center space-x-1.5 text-2xs text-slate-700 dark:text-slate-300 cursor-pointer select-none shrink-0"
+                  title="关闭常驻 WebSocket 长连接，改为纯低频 HTTPS 短连接上报（平时 0 常驻连接；启用时无法使用 Web 终端等实时反向指令，可随时关闭恢复）"
+                >
+                  <input
+                    type="checkbox"
+                    checked={stealthNoTunnel}
+                    onChange={(e) => setStealthNoTunnel(e.target.checked)}
+                    className="rounded border-slate-300 dark:border-slate-700 text-accent focus:ring-accent cursor-pointer h-3.5 w-3.5"
+                  />
+                  <span>关闭常驻连接 (0 常驻)</span>
+                </label>
+                <div className="flex items-center space-x-2 flex-1 min-w-0 sm:max-w-[260px]">
+                  <span className="text-2xs text-slate-500 dark:text-slate-400 shrink-0">伪装服务名</span>
+                  <input
+                    type="text"
+                    placeholder="如: sys-metricsd，留空默认 qy-agent"
+                    value={customServiceName}
+                    onChange={(e) => setCustomServiceName(e.target.value.replace(/[^A-Za-z0-9._-]/g, ''))}
+                    className="w-full glass-input rounded-md px-2 py-1 text-2xs font-mono text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent"
+                  />
+                </div>
+              </div>
+            )}
 
             {/* Live Listener Prompt */}
             <div className="p-3 glass-section rounded-lg flex items-center justify-between text-slate-700 dark:text-slate-300 text-xs">
@@ -632,6 +774,33 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               </div>
             </div>
 
+            {stealthReport && (
+              <div className="px-3 py-2 glass-section rounded-md flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <label
+                  className="inline-flex items-center space-x-1.5 text-2xs text-slate-700 dark:text-slate-300 cursor-pointer select-none shrink-0"
+                  title="关闭常驻 WebSocket 长连接，改为纯低频 HTTPS 短连接上报（平时 0 常驻连接；启用时无法使用 Web 终端等实时反向指令，可随时关闭恢复）"
+                >
+                  <input
+                    type="checkbox"
+                    checked={stealthNoTunnel}
+                    onChange={(e) => setStealthNoTunnel(e.target.checked)}
+                    className="rounded border-slate-300 dark:border-slate-700 text-accent focus:ring-accent cursor-pointer h-3.5 w-3.5"
+                  />
+                  <span>关闭常驻连接 (0 常驻)</span>
+                </label>
+                <div className="flex items-center space-x-2 flex-1 min-w-0 sm:max-w-[260px]">
+                  <span className="text-2xs text-slate-500 dark:text-slate-400 shrink-0">伪装服务名</span>
+                  <input
+                    type="text"
+                    placeholder="如: sys-metricsd，留空默认 qy-agent"
+                    value={customServiceName}
+                    onChange={(e) => setCustomServiceName(e.target.value.replace(/[^A-Za-z0-9._-]/g, ''))}
+                    className="w-full glass-input rounded-md px-2 py-1 text-2xs font-mono text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent"
+                  />
+                </div>
+              </div>
+            )}
+
             {/* 指定节点重新接入命令（重装系统 / 迁移恢复原节点） */}
             <div className="glass-section rounded-lg p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -671,7 +840,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                       </div>
                       <label
                         className="inline-flex items-center space-x-1.5 text-2xs text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer select-none"
-                        title="勾选自动生成带 sudo 的提权命令"
+                        title="勾选后使用 sudo 安装，远程终端将自动复用当前登录用户权限"
                       >
                         <input
                           type="checkbox"
@@ -889,7 +1058,102 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   className="h-4 w-4 cursor-pointer"
                 />
               </label>
+
+              <div className="pt-2.5 border-t border-slate-200/70 dark:border-white/10 space-y-2.5">
+                <label className="flex items-center justify-between cursor-pointer gap-3">
+                  <div>
+                    <div className="font-medium text-slate-800 dark:text-slate-200">
+                      静默上报（防商家连接特征检测）
+                    </div>
+                    <div className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      始终复用单条加密长连接；启用后自动拉长随机心跳间隔，并在活跃 TCP 连接数达到阈值时自动暂停指标上报，实时下发生效无需重启。
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={stealthReport}
+                    onChange={(e) => setStealthReport(e.target.checked)}
+                    className="h-4 w-4 shrink-0 cursor-pointer"
+                  />
+                </label>
+
+                {stealthReport && (
+                  <div className="space-y-2.5 pt-0.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                          静默上报间隔 (秒, 15-600)
+                        </label>
+                        <input
+                          type="number"
+                          min="15"
+                          max="600"
+                          value={stealthIntervalSec}
+                          onChange={(e) => setStealthIntervalSec(e.target.value)}
+                          className="w-full glass-input rounded-lg px-2.5 py-1.5 font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                          高连接静默阈值 (TCP/Conntrack &ge;)
+                        </label>
+                        <input
+                          type="number"
+                          min="20"
+                          max="100000"
+                          value={stealthConnThreshold}
+                          onChange={(e) => setStealthConnThreshold(e.target.value)}
+                          className="w-full glass-input rounded-lg px-2.5 py-1.5 font-mono"
+                        />
+                      </div>
+                    </div>
+                    <label className="flex items-center justify-between cursor-pointer gap-3 pt-1">
+                      <div>
+                        <div className="text-slate-700 dark:text-slate-300 font-medium">
+                          关闭常驻长连接（0 常驻模式）
+                        </div>
+                        <div className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          仅低频随机短连接上报，平时 0 常驻 TCP 连接（将暂停 Web 终端与实时指令，取消勾选并在下次上报后自动恢复）。
+                        </div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={stealthNoTunnel}
+                        onChange={(e) => setStealthNoTunnel(e.target.checked)}
+                        className="h-4 w-4 shrink-0 cursor-pointer"
+                      />
+                    </label>
+                  </div>
+                )}
+              </div>
             </div>
+
+            {stealthReport && (
+              <div className="px-3 py-2 glass-section rounded-md flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <label
+                  className="inline-flex items-center space-x-1.5 text-2xs text-slate-700 dark:text-slate-300 cursor-pointer select-none shrink-0"
+                  title="关闭常驻 WebSocket 长连接，改为纯低频 HTTPS 短连接上报（平时 0 常驻连接；启用时无法使用 Web 终端等实时反向指令，可随时关闭恢复）"
+                >
+                  <input
+                    type="checkbox"
+                    checked={stealthNoTunnel}
+                    onChange={(e) => setStealthNoTunnel(e.target.checked)}
+                    className="rounded border-slate-300 dark:border-slate-700 text-accent focus:ring-accent cursor-pointer h-3.5 w-3.5"
+                  />
+                  <span>关闭常驻连接 (0 常驻)</span>
+                </label>
+                <div className="flex items-center space-x-2 flex-1 min-w-0 sm:max-w-[260px]">
+                  <span className="text-2xs text-slate-500 dark:text-slate-400 shrink-0">伪装服务名</span>
+                  <input
+                    type="text"
+                    placeholder="如: sys-metricsd，留空默认 qy-agent"
+                    value={customServiceName}
+                    onChange={(e) => setCustomServiceName(e.target.value.replace(/[^A-Za-z0-9._-]/g, ''))}
+                    className="w-full glass-input rounded-md px-2 py-1 text-2xs font-mono text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-accent"
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="flex justify-end space-x-2.5 pt-3 border-t border-slate-200/70 dark:border-white/10">
               <button

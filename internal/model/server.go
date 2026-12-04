@@ -79,6 +79,12 @@ type Server struct {
 	PublicVisible     bool   `json:"public_visible"`      // 是否在公开只读状态页展示
 	WARPEnabled       bool   `json:"warp_enabled"`        // 是否开启节点级 WARP 出站分流
 
+	// ---- 静默上报与连接特征防护 ----
+	StealthReport        bool `json:"stealth_report"`         // 是否启用静默上报（拉长间隔 + 高连接数静默）
+	StealthIntervalSec   int  `json:"stealth_interval_sec"`   // 静默上报间隔（秒，默认 60）
+	StealthConnThreshold int  `json:"stealth_conn_threshold"` // 高连接数静默阈值（TCP 连接数 >= 此值时暂停上报，默认 300）
+	StealthNoTunnel      bool `json:"stealth_no_tunnel"`      // 静默无长连接子模式（平时 0 常驻 WS 连接）
+
 	Status        ServerStatus `json:"status"`          // online / offline / unknown
 	PingLatencyMs int64        `json:"ping_latency_ms"` // Latency in ms (-1 if unreachable)
 	SortOrder     int          `json:"sort_order"`      // 手动排序权重（升序）
@@ -103,8 +109,49 @@ type AgentReport struct {
 	//
 	// 旧 Agent 不带此字段，服务端必须照常处理（不得报错），
 	// 否则一次服务端升级会让所有存量节点掉线。
-	CountryCode string      `json:"country_code,omitempty"`
-	Stats       *ProbeStats `json:"stats"`
+	CountryCode          string      `json:"country_code,omitempty"`
+	Stats                *ProbeStats `json:"stats"`
+	StealthReport        bool        `json:"stealth_report,omitempty"`
+	StealthIntervalSec   int         `json:"stealth_interval_sec,omitempty"`
+	StealthConnThreshold int         `json:"stealth_conn_threshold,omitempty"`
+	StealthNoTunnel      bool        `json:"stealth_no_tunnel,omitempty"`
+}
+
+const (
+	DefaultStealthIntervalSec   = 60
+	MinStealthIntervalSec       = 15
+	MaxStealthIntervalSec       = 600
+	DefaultStealthConnThreshold = 300
+	MinStealthConnThreshold     = 20
+	MaxStealthConnThreshold     = 100000
+)
+
+// NormalizeStealthIntervalSec clamps the stealth report interval to safe bounds [15, 600], defaulting to 60s.
+func NormalizeStealthIntervalSec(sec int) int {
+	if sec <= 0 {
+		return DefaultStealthIntervalSec
+	}
+	if sec < MinStealthIntervalSec {
+		return MinStealthIntervalSec
+	}
+	if sec > MaxStealthIntervalSec {
+		return MaxStealthIntervalSec
+	}
+	return sec
+}
+
+// NormalizeStealthConnThreshold clamps the high-connection suppression threshold to [20, 100000], defaulting to 300.
+func NormalizeStealthConnThreshold(threshold int) int {
+	if threshold <= 0 {
+		return DefaultStealthConnThreshold
+	}
+	if threshold < MinStealthConnThreshold {
+		return MinStealthConnThreshold
+	}
+	if threshold > MaxStealthConnThreshold {
+		return MaxStealthConnThreshold
+	}
+	return threshold
 }
 
 // ResolvedIPv4 returns the validated IPv4 address for the server, or empty string if none.

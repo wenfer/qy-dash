@@ -51,7 +51,7 @@ const TRIGGER_LABELS: Record<HealTriggerType, { label: string; hasThreshold: boo
   server_offline: { label: '主机心跳离线', hasThreshold: false, unit: '' },
   server_online: { label: '主机恢复上线', hasThreshold: false, unit: '' },
   gfw_blocked: { label: 'GFW 端口/IP 被阻断', hasThreshold: false, unit: '' },
-  ping_loss_high: { label: 'Ping 拨测高丢包', hasThreshold: true, unit: '%' },
+  ping_loss_high: { label: 'Ping 高丢包', hasThreshold: true, unit: '%' },
 };
 
 const ACTION_META: Record<HealActionType, { label: string; mutating: boolean }> = {

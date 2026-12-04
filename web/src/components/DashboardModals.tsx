@@ -212,7 +212,6 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         onOpenLogs={modals.openLogModal}
         onOpenTerminal={modals.openTerminalModal}
         onOpenTerminalShare={modals.openTerminalShareModal}
-        onOpenScriptRun={modals.openScriptRunModal}
         onOpenWARP={modals.openWarpModal}
         onEdit={modals.openServerModal}
         onDelete={onDeleteServer}

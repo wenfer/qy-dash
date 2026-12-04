@@ -16,7 +16,19 @@ import (
 	"qy-dash/internal/model"
 )
 
-var icmpTimeRegex = regexp.MustCompile(`(?:time|时间)[=<]\s*([0-9]+(?:\.[0-9]+)?)\s*ms`)
+var (
+	icmpTimeRegex  = regexp.MustCompile(`(?:time|时间)[=<]\s*([0-9]+(?:\.[0-9]+)?)\s*ms`)
+	pingHTTPClient = &http.Client{
+		Timeout: 5 * time.Second,
+		Transport: &http.Transport{
+			Proxy:               http.ProxyFromEnvironment,
+			MaxIdleConns:        4,
+			MaxIdleConnsPerHost: 1,
+			MaxConnsPerHost:     2,
+			IdleConnTimeout:     15 * time.Second,
+		},
+	}
+)
 
 // ExecutePingBatch executes a batch of ICMP / TCP / HTTP probe tasks concurrently on the agent.
 func ExecutePingBatch(ctx context.Context, batch model.PingTaskDispatchBatch) model.PingTaskResultBatch {
@@ -27,7 +39,8 @@ func ExecutePingBatch(ctx context.Context, batch model.PingTaskDispatchBatch) mo
 		return out
 	}
 
-	sem := make(chan struct{}, 8)
+	// Keep concurrent outbound probes low (3) to avoid connection bursts on strict hosts.
+	sem := make(chan struct{}, 3)
 	var wg sync.WaitGroup
 	now := time.Now().Unix()
 
@@ -72,10 +85,9 @@ func executeSinglePing(ctx context.Context, typ model.PingTaskType, target strin
 		if err != nil {
 			return -1, false
 		}
-		req.Header.Set("User-Agent", "qy-agent-probe/2.0")
-		client := &http.Client{Timeout: timeout}
+		req.Header.Set("User-Agent", neutralUserAgent)
 		start := time.Now()
-		resp, err := client.Do(req)
+		resp, err := pingHTTPClient.Do(req)
 		if err != nil {
 			return -1, false
 		}
