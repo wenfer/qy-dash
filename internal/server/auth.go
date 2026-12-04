@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -40,10 +41,12 @@ type loginGuard struct {
 	mu sync.Mutex
 	// failures 计数键为 "ip|username"
 	failures map[string]*loginAttempt
-	// revoked 已吊销 token → 过期时刻
+	// revoked 已吊销 token 的 SHA-256 摘要 → 过期时刻
 	revoked map[string]time.Time
 	// lastSweep 上次清理时间
-	lastSweep time.Time
+	lastSweep     time.Time
+	persistRevoke func(hash string, until time.Time)
+	pruneRevoked  func()
 }
 
 type loginAttempt struct {
@@ -107,26 +110,55 @@ func (g *loginGuard) recordSuccess(ip, username string) {
 	delete(g.failures, loginKey(ip, username))
 }
 
+func hashRevokedToken(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+// loadRevokedHashes imports persisted revoked token hashes on startup.
+func (g *loginGuard) loadRevokedHashes(hashes map[string]time.Time) {
+	if len(hashes) == 0 {
+		return
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	now := time.Now()
+	for h, until := range hashes {
+		if until.After(now) {
+			g.revoked[h] = until
+		}
+	}
+}
+
 // revoke 吊销一个 token（直到其自然过期）。
 func (g *loginGuard) revoke(token string, until time.Time) {
 	if token == "" {
 		return
 	}
+	hash := hashRevokedToken(token)
 	g.mu.Lock()
-	defer g.mu.Unlock()
-	g.revoked[token] = until
+	g.revoked[hash] = until
+	persist := g.persistRevoke
+	g.mu.Unlock()
+	if persist != nil {
+		persist(hash, until)
+	}
 }
 
 // isRevoked 判断 token 是否已被吊销。
 func (g *loginGuard) isRevoked(token string) bool {
+	if token == "" {
+		return false
+	}
+	hash := hashRevokedToken(token)
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	until, ok := g.revoked[token]
+	until, ok := g.revoked[hash]
 	if !ok {
 		return false
 	}
 	if time.Now().After(until) {
-		delete(g.revoked, token)
+		delete(g.revoked, hash)
 		return false
 	}
 	return true
@@ -148,6 +180,9 @@ func (g *loginGuard) sweepLocked() {
 		if now.After(until) {
 			delete(g.revoked, k)
 		}
+	}
+	if g.pruneRevoked != nil {
+		go g.pruneRevoked()
 	}
 }
 
@@ -204,9 +239,12 @@ func (s *Server) extractToken(r *http.Request) string {
 	if strings.HasPrefix(authHeader, "Bearer ") {
 		return strings.TrimPrefix(authHeader, "Bearer ")
 	}
-	// Fallback to query param (essential for WebSockets: /ws/metrics?token=... & /ws/tty?token=...)
-	if token := r.URL.Query().Get("token"); token != "" {
-		return token
+	// Restrict query-param token fallback strictly to WebSocket upgrade paths (/ws/*)
+	// so API tokens never leak into reverse-proxy logs, Referer headers, or browser history.
+	if strings.HasPrefix(r.URL.Path, "/ws/") || strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+		if token := r.URL.Query().Get("token"); token != "" {
+			return token
+		}
 	}
 	return ""
 }
@@ -247,11 +285,15 @@ func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Check TOTP 2FA if enabled
+	// Check TOTP 2FA if enabled (fail closed if TOTP config cannot be read/decrypted)
 	if s.settingsRepo != nil && s.crypto != nil {
-		if totpCfg, err := s.settingsRepo.GetTOTPConfig(s.crypto); err == nil && totpCfg != nil && totpCfg.Enabled {
+		totpCfg, err := s.settingsRepo.GetTOTPConfig(s.crypto)
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, "读取两步验证配置失败，拒绝登录以防绕过")
+			return
+		}
+		if totpCfg != nil && totpCfg.Enabled {
 			if strings.TrimSpace(req.TOTPCode) == "" {
-				s.loginGuard.recordSuccess(clientIP, req.Username)
 				s.writeJSON(w, http.StatusOK, map[string]any{
 					"requires_2fa": true,
 					"temp_token":   s.Generate2FATempToken(req.Username),
@@ -363,13 +405,14 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			return
 		}
 
-		_, valid := s.ValidateAuthToken(token)
+		username, valid := s.ValidateAuthToken(token)
 		if !valid {
 			s.writeError(w, http.StatusUnauthorized, "认证凭据无效或已过期，请重新登录")
 			return
 		}
 
-		next.ServeHTTP(w, r)
+		ctx := context.WithValue(r.Context(), "auth_user", username)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 

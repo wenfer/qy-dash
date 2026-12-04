@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -247,6 +248,12 @@ func (s *Server) handleThemeSettings(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, http.StatusBadRequest, "解析主题配置失败")
 			return
 		}
+		for _, pack := range req.CustomPacks {
+			if err := validateSafeCustomCSS(pack.CustomCSS); err != nil {
+				s.writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+		}
 		if strings.TrimSpace(req.ActiveThemeID) == "" {
 			req.ActiveThemeID = "apple-glass"
 		}
@@ -259,4 +266,17 @@ func (s *Server) handleThemeSettings(w http.ResponseWriter, r *http.Request) {
 	default:
 		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 	}
+}
+
+func validateSafeCustomCSS(css string) error {
+	if strings.TrimSpace(css) == "" {
+		return nil
+	}
+	lower := strings.ToLower(css)
+	for _, forbidden := range []string{"</style", "@import", "javascript:", "expression("} {
+		if strings.Contains(lower, forbidden) {
+			return fmt.Errorf("自定义 CSS 包含不安全语法 %q，已拒绝保存", forbidden)
+		}
+	}
+	return nil
 }

@@ -110,6 +110,23 @@ func (r *SettingsRepository) SetString(crypto *config.CryptoService, key, val st
 	return r.Set(key, encrypted)
 }
 
+// GetStringStrict retrieves and decrypts a string setting, propagating decryption errors.
+// A missing key yields an empty string rather than an error.
+func (r *SettingsRepository) GetStringStrict(crypto *config.CryptoService, key string) (string, error) {
+	enc, err := r.Get(key)
+	if err != nil {
+		return "", err
+	}
+	if len(enc) == 0 {
+		return "", nil
+	}
+	dec, err := crypto.DecryptString(enc)
+	if err != nil {
+		return "", fmt.Errorf("解密配置项 %s 失败: %w", key, err)
+	}
+	return dec, nil
+}
+
 // GetString retrieves and decrypts a string setting.
 // A missing key yields an empty string rather than an error.
 func (r *SettingsRepository) GetString(crypto *config.CryptoService, key string) (string, error) {
@@ -159,65 +176,57 @@ func (r *SettingsRepository) GetInt(crypto *config.CryptoService, key string) (i
 	return n, nil
 }
 
+func saveEncryptedJSON[T any](r *SettingsRepository, crypto *config.CryptoService, key string, val *T, errLabel string) error {
+	data, err := json.Marshal(val)
+	if err != nil {
+		if errLabel != "" {
+			return fmt.Errorf("序列化%s失败: %w", errLabel, err)
+		}
+		return err
+	}
+	return r.SetString(crypto, key, string(data))
+}
+
+func getEncryptedJSON[T any](r *SettingsRepository, crypto *config.CryptoService, key string, defaultFn func() *T) (*T, error) {
+	raw, err := r.GetString(crypto, key)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(raw) == "" {
+		return defaultFn(), nil
+	}
+	var cfg T
+	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
+		return defaultFn(), nil
+	}
+	return &cfg, nil
+}
+
 // SaveNotificationConfig encrypts and stores the notification settings as JSON.
 func (r *SettingsRepository) SaveNotificationConfig(cfg *model.NotificationConfig, crypto *config.CryptoService) error {
-	data, err := json.Marshal(cfg)
-	if err != nil {
-		return fmt.Errorf("序列化通知配置失败: %w", err)
-	}
-	return r.SetString(crypto, model.SettingKeyNotificationConfig, string(data))
+	return saveEncryptedJSON(r, crypto, model.SettingKeyNotificationConfig, cfg, "通知配置")
 }
 
 // GetNotificationConfig retrieves and decrypts the notification settings.
 // Returns default config if absent or unparsable.
 func (r *SettingsRepository) GetNotificationConfig(crypto *config.CryptoService) (*model.NotificationConfig, error) {
-	raw, err := r.GetString(crypto, model.SettingKeyNotificationConfig)
-	if err != nil {
-		return nil, err
-	}
-	if strings.TrimSpace(raw) == "" {
-		return model.DefaultNotificationConfig(), nil
-	}
-	var cfg model.NotificationConfig
-	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
-		return model.DefaultNotificationConfig(), nil
-	}
-	return &cfg, nil
+	return getEncryptedJSON(r, crypto, model.SettingKeyNotificationConfig, model.DefaultNotificationConfig)
 }
 
 func (r *SettingsRepository) SavePublicStatusConfig(cfg *model.PublicStatusConfig, crypto *config.CryptoService) error {
-	data, err := json.Marshal(cfg)
-	if err != nil {
-		return err
-	}
-	return r.SetString(crypto, model.SettingKeyPublicStatusConfig, string(data))
+	return saveEncryptedJSON(r, crypto, model.SettingKeyPublicStatusConfig, cfg, "")
 }
 
 func (r *SettingsRepository) GetPublicStatusConfig(crypto *config.CryptoService) (*model.PublicStatusConfig, error) {
-	raw, err := r.GetString(crypto, model.SettingKeyPublicStatusConfig)
-	if err != nil {
-		return nil, err
-	}
-	if strings.TrimSpace(raw) == "" {
-		return model.DefaultPublicStatusConfig(), nil
-	}
-	var cfg model.PublicStatusConfig
-	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
-		return model.DefaultPublicStatusConfig(), nil
-	}
-	return &cfg, nil
+	return getEncryptedJSON(r, crypto, model.SettingKeyPublicStatusConfig, model.DefaultPublicStatusConfig)
 }
 
 func (r *SettingsRepository) SaveTOTPConfig(cfg *model.TOTPConfig, crypto *config.CryptoService) error {
-	data, err := json.Marshal(cfg)
-	if err != nil {
-		return err
-	}
-	return r.SetString(crypto, model.SettingKeyTOTPConfig, string(data))
+	return saveEncryptedJSON(r, crypto, model.SettingKeyTOTPConfig, cfg, "")
 }
 
 func (r *SettingsRepository) GetTOTPConfig(crypto *config.CryptoService) (*model.TOTPConfig, error) {
-	raw, err := r.GetString(crypto, model.SettingKeyTOTPConfig)
+	raw, err := r.GetStringStrict(crypto, model.SettingKeyTOTPConfig)
 	if err != nil {
 		return nil, err
 	}
@@ -226,56 +235,77 @@ func (r *SettingsRepository) GetTOTPConfig(crypto *config.CryptoService) (*model
 	}
 	var cfg model.TOTPConfig
 	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
-		return &model.TOTPConfig{}, nil
+		return nil, fmt.Errorf("解析 2FA 配置失败: %w", err)
 	}
 	return &cfg, nil
 }
 
 func (r *SettingsRepository) SaveOIDCConfig(cfg *model.OIDCConfig, crypto *config.CryptoService) error {
-	data, err := json.Marshal(cfg)
-	if err != nil {
-		return err
-	}
-	return r.SetString(crypto, model.SettingKeyOIDCConfig, string(data))
+	return saveEncryptedJSON(r, crypto, model.SettingKeyOIDCConfig, cfg, "")
 }
 
 func (r *SettingsRepository) GetOIDCConfig(crypto *config.CryptoService) (*model.OIDCConfig, error) {
-	raw, err := r.GetString(crypto, model.SettingKeyOIDCConfig)
-	if err != nil {
-		return nil, err
-	}
-	if strings.TrimSpace(raw) == "" {
-		return &model.OIDCConfig{}, nil
-	}
-	var cfg model.OIDCConfig
-	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
-		return &model.OIDCConfig{}, nil
-	}
-	return &cfg, nil
+	return getEncryptedJSON(r, crypto, model.SettingKeyOIDCConfig, func() *model.OIDCConfig {
+		return &model.OIDCConfig{}
+	})
 }
 
 func (r *SettingsRepository) SaveThemeConfig(cfg *model.ThemeConfig, crypto *config.CryptoService) error {
-	data, err := json.Marshal(cfg)
-	if err != nil {
-		return err
-	}
-	return r.SetString(crypto, model.SettingKeyThemeConfig, string(data))
+	return saveEncryptedJSON(r, crypto, model.SettingKeyThemeConfig, cfg, "")
 }
 
 func (r *SettingsRepository) GetThemeConfig(crypto *config.CryptoService) (*model.ThemeConfig, error) {
-	raw, err := r.GetString(crypto, model.SettingKeyThemeConfig)
+	cfg, err := getEncryptedJSON(r, crypto, model.SettingKeyThemeConfig, func() *model.ThemeConfig {
+		return &model.ThemeConfig{ActiveThemeID: "apple-glass", DefaultMode: "light"}
+	})
 	if err != nil {
 		return nil, err
-	}
-	if strings.TrimSpace(raw) == "" {
-		return &model.ThemeConfig{ActiveThemeID: "apple-glass", DefaultMode: "light"}, nil
-	}
-	var cfg model.ThemeConfig
-	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
-		return &model.ThemeConfig{ActiveThemeID: "apple-glass", DefaultMode: "light"}, nil
 	}
 	if cfg.ActiveThemeID == "" {
 		cfg.ActiveThemeID = "apple-glass"
 	}
-	return &cfg, nil
+	return cfg, nil
+}
+
+// RevokeTokenHash records a SHA-256 token hash in SQLite so revocations survive restarts.
+func (r *SettingsRepository) RevokeTokenHash(hash string, expiresAt time.Time) error {
+	if r == nil || r.db == nil || hash == "" {
+		return nil
+	}
+	_, err := r.db.Exec(
+		`INSERT OR REPLACE INTO revoked_tokens (token_hash, expires_at) VALUES (?, ?)`,
+		hash, expiresAt.UTC(),
+	)
+	return err
+}
+
+// LoadRevokedTokenHashes returns all non-expired revoked token hashes and cleans up expired entries.
+func (r *SettingsRepository) LoadRevokedTokenHashes() (map[string]time.Time, error) {
+	out := make(map[string]time.Time)
+	if r == nil || r.db == nil {
+		return out, nil
+	}
+	_, _ = r.db.Exec(`DELETE FROM revoked_tokens WHERE expires_at <= CURRENT_TIMESTAMP`)
+	rows, err := r.db.Query(`SELECT token_hash, expires_at FROM revoked_tokens WHERE expires_at > CURRENT_TIMESTAMP`)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var h string
+		var exp time.Time
+		if err := rows.Scan(&h, &exp); err == nil && h != "" {
+			out[h] = exp
+		}
+	}
+	return out, rows.Err()
+}
+
+// PruneExpiredRevokedTokens removes expired revoked tokens from SQLite.
+func (r *SettingsRepository) PruneExpiredRevokedTokens() error {
+	if r == nil || r.db == nil {
+		return nil
+	}
+	_, err := r.db.Exec(`DELETE FROM revoked_tokens WHERE expires_at <= CURRENT_TIMESTAMP`)
+	return err
 }

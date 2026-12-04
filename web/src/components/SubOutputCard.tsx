@@ -350,15 +350,11 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
         </div>
       )}
 
-      <p className="text-2xs text-slate-600 dark:text-slate-400 flex items-start gap-1">
-        <TriangleAlert size={11} className="mt-0.5 shrink-0 text-warn" />
-        <span>
-          链接即凭据，任何人拿到都可拉取。客户端按 User-Agent 自动适配格式，也可追加
-          <code className="font-mono text-slate-800 dark:text-slate-300 bg-white/55 dark:bg-white/[0.08] px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">/clash</code>、
-          <code className="font-mono text-slate-800 dark:text-slate-300 bg-white/55 dark:bg-white/[0.08] px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">/singbox</code>、
-          <code className="font-mono text-slate-800 dark:text-slate-300 bg-white/55 dark:bg-white/[0.08] px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">/shoes</code> 或
-          <code className="font-mono text-slate-800 dark:text-slate-300 bg-white/55 dark:bg-white/[0.08] px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">?format=clash</code> 强制指定。
-        </span>
+      <p className="text-2xs text-slate-500 dark:text-slate-400">
+        按 User-Agent 自动适配格式，或追加
+        <code className="font-mono text-slate-800 dark:text-slate-300 bg-white/55 dark:bg-white/[0.08] px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">/clash</code>、
+        <code className="font-mono text-slate-800 dark:text-slate-300 bg-white/55 dark:bg-white/[0.08] px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">/singbox</code>、
+        <code className="font-mono text-slate-800 dark:text-slate-300 bg-white/55 dark:bg-white/[0.08] px-1 py-0.5 mx-0.5 rounded-sm border border-slate-200 dark:border-slate-700">/shoes</code>
       </p>
 
       {error && (

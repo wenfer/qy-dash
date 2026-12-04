@@ -887,7 +887,7 @@ func specializeBuiltinNodesForOutput(out *model.SubscriptionOutput, nodes []mode
 			if uri, ok := nodeToURI(nodeCopy); ok {
 				nodeCopy.RawLink = uri
 			}
-		case "hysteria2", "trojan":
+		case "hysteria2", "trojan", "anytls":
 			baseCred := nodeCopy.Params["password"]
 			exclusivePassword := DeriveSubClientPassword(out.ID, nodeID, baseCred)
 			nodeCopy.Params["password"] = exclusivePassword
@@ -2319,4 +2319,59 @@ func (m *Manager) checkNodeStatusWithLiveness(ctx context.Context, node model.Pr
 // sweepSongzhongCheck 周期巡检所有源中未打标或打标过期的节点
 func (m *Manager) sweepSongzhongCheck(ctx context.Context) {
 	_, _ = m.PatrolAllNodes(ctx, false)
+}
+
+// MarkServerNodesUnavailable 将指定服务器名下的所有自建节点在订阅节点池中标记为不可用，
+// 并立即清空订阅输出缓存，确保排障/阻断自愈后客户端订阅不再分发故障节点。
+func (m *Manager) MarkServerNodesUnavailable(serverID, reason string) (int, error) {
+	if m.nodeRepo == nil {
+		return 0, fmt.Errorf("节点仓库未初始化")
+	}
+	nodes, err := m.nodeRepo.ListByServerID(serverID)
+	if err != nil {
+		return 0, err
+	}
+	parsed := FetchBuiltinNodes(nodes)
+	if len(parsed) == 0 {
+		return 0, nil
+	}
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		reason = "自愈引擎标记为不可用"
+	}
+
+	now := time.Now()
+	statuses := make([]*model.SubSongzhongStatus, 0, len(parsed))
+	for _, pn := range parsed {
+		key := NodeKey(pn)
+		if key == "" {
+			continue
+		}
+		st := &model.SubSongzhongStatus{
+			NodeKey:    key,
+			IsAlive:    false,
+			LatencyMs:  0,
+			CheckError: reason,
+			Weight:     0,
+			CheckedAt:  now,
+		}
+		if prevVal, ok := m.songzhongMap.Load(key); ok {
+			if prev, ok := prevVal.(*model.SubSongzhongStatus); ok && prev != nil {
+				st.IsSongzhong = prev.IsSongzhong
+				st.Reason = prev.Reason
+			}
+		}
+		m.songzhongMap.Store(key, st)
+		statuses = append(statuses, st)
+	}
+
+	if len(statuses) > 0 && m.sourceRepo != nil {
+		if err := m.sourceRepo.SaveSongzhongStatusBatch(statuses); err != nil {
+			return 0, err
+		}
+	}
+	if m.cacheRepo != nil {
+		_ = m.cacheRepo.PurgeAll()
+	}
+	return len(statuses), nil
 }

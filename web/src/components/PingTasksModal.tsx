@@ -17,6 +17,7 @@ interface PingTasksModalProps {
   isOpen: boolean;
   onClose: () => void;
   servers: ServerWithStats[];
+  embedded?: boolean;
 }
 
 const PRESETS: { name: string; type: PingTaskType; target: string }[] = [
@@ -27,7 +28,12 @@ const PRESETS: { name: string; type: PingTaskType; target: string }[] = [
   { name: 'Google HTTPS', type: 'http', target: 'https://www.google.com/generate_204' },
 ];
 
-export const PingTasksModal: React.FC<PingTasksModalProps> = ({ isOpen, onClose, servers }) => {
+export const PingTasksModal: React.FC<PingTasksModalProps> = ({
+  isOpen,
+  onClose,
+  servers,
+  embedded = false,
+}) => {
   const [tasks, setTasks] = useState<PingTask[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string>('');
@@ -46,7 +52,7 @@ export const PingTasksModal: React.FC<PingTasksModalProps> = ({ isOpen, onClose,
   const [selectedServers, setSelectedServers] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean } | null>(null);
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, isOpen && !embedded);
 
   const loadTasks = async () => {
     setLoading(true);
@@ -141,35 +147,23 @@ export const PingTasksModal: React.FC<PingTasksModalProps> = ({ isOpen, onClose,
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto glass-backdrop flex items-center justify-center p-3 sm:p-4" {...backdropProps}>
-      <div className="relative glass-modal rounded-xl w-full max-w-3xl overflow-hidden my-6" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-5 py-4 border-b glass-chrome">
-          <div>
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <Radio size={18} className="text-accent" />
-              <span>定时 Ping 拨测任务 (ICMP / TCP / HTTP)</span>
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              周期性从各探针节点拨测三网及目标服务延迟与丢包率
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowCreate((v) => !v)}
-              className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent/85 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
-            >
-              <Plus size={13} />
-              <span>新建任务</span>
-            </button>
-            <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
-              <X size={18} />
-            </button>
-          </div>
+  const innerContent = (
+    <div className={embedded ? 'space-y-4 text-xs' : 'p-5 space-y-4 max-h-[75vh] overflow-y-auto text-xs'}>
+      {embedded && (
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-2xs text-slate-500 dark:text-slate-400">
+            周期性从各探针节点拨测 ICMP / TCP / HTTP 延迟与丢包率
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowCreate((v) => !v)}
+            className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent/85 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0"
+          >
+            <Plus size={13} />
+            <span>{showCreate ? '收起新建' : '新建任务'}</span>
+          </button>
         </div>
-
-        <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
+      )}
           {feedback && (
             <div className={`p-2.5 rounded-lg border flex items-center gap-2 glass-section ${feedback.error ? 'border-bad/40 text-bad' : 'border-ok/40 text-ok'}`}>
               {feedback.error ? <AlertCircle size={14} /> : <CheckCircle2 size={14} />}
@@ -409,7 +403,39 @@ export const PingTasksModal: React.FC<PingTasksModalProps> = ({ isOpen, onClose,
               </div>
             </div>
           )}
+    </div>
+  );
+
+  if (embedded) return innerContent;
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto glass-backdrop flex items-center justify-center p-3 sm:p-4" {...backdropProps}>
+      <div className="relative glass-modal rounded-xl w-full max-w-3xl overflow-hidden my-6" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-4 border-b glass-chrome">
+          <div>
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+              <Radio size={18} className="text-accent" />
+              <span>定时 Ping 拨测任务 (ICMP / TCP / HTTP)</span>
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              周期性从各探针节点拨测三网及目标服务延迟与丢包率
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowCreate((v) => !v)}
+              className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent/85 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+            >
+              <Plus size={13} />
+              <span>新建任务</span>
+            </button>
+            <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
+              <X size={18} />
+            </button>
+          </div>
         </div>
+        {innerContent}
       </div>
     </div>
   );

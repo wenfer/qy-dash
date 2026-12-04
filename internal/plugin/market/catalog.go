@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -394,19 +395,33 @@ func (c *CatalogClient) ListPlugins(ctx context.Context, query, tag string) ([]M
 }
 
 // isHostCompatible checks whether currentHost meets or exceeds minHost.
+// Supports both 8-digit CalVer (YYYYWWNN, e.g. 20264903) and SemVer (e.g. 1.2.3).
 func isHostCompatible(currentHost, minHost string) bool {
-	currentHost = strings.TrimPrefix(strings.TrimSpace(currentHost), "v")
-	minHost = strings.TrimPrefix(strings.TrimSpace(minHost), "v")
-	var cMajor, cMinor, cPatch int
-	var mMajor, mMinor, mPatch int
-	_, _ = fmt.Sscanf(currentHost, "%d.%d.%d", &cMajor, &cMinor, &cPatch)
-	_, _ = fmt.Sscanf(minHost, "%d.%d.%d", &mMajor, &mMinor, &mPatch)
+	if strings.TrimSpace(minHost) == "" {
+		return true
+	}
+	cParts := parseVersionSegments(currentHost)
+	mParts := parseVersionSegments(minHost)
+	for i := 0; i < 3; i++ {
+		if cParts[i] != mParts[i] {
+			return cParts[i] > mParts[i]
+		}
+	}
+	return true
+}
 
-	if cMajor != mMajor {
-		return cMajor > mMajor
+func parseVersionSegments(v string) [3]int {
+	var out [3]int
+	v = strings.TrimPrefix(strings.TrimSpace(v), "v")
+	if idx := strings.IndexAny(v, "-+"); idx >= 0 {
+		v = v[:idx]
 	}
-	if cMinor != mMinor {
-		return cMinor > mMinor
+	segs := strings.Split(v, ".")
+	for i := 0; i < len(segs) && i < 3; i++ {
+		n, err := strconv.Atoi(strings.TrimSpace(segs[i]))
+		if err == nil {
+			out[i] = n
+		}
 	}
-	return cPatch >= mPatch
+	return out
 }

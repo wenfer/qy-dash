@@ -704,3 +704,40 @@ func TestRenderShadowsocksPlugins(t *testing.T) {
 		t.Errorf("v2ray 输出应包含 URL 编码的标准 SIP003 插件参数: %s", uriStr)
 	}
 }
+
+func TestRenderAnyTLSAndHysteria2PortHopping(t *testing.T) {
+	hyURI := "hysteria2://hysecret@203.0.113.5:8443?sni=node.example.com&alpn=h3&insecure=1&mport=20000-30000#US-Hy2"
+	anyURI := "anytls://anysecret@203.0.113.5:9443?sni=node.example.com&insecure=1#US-AnyTLS"
+
+	n1, err := ParseURI(hyURI)
+	if err != nil {
+		t.Fatalf("ParseURI hy2 failed: %v", err)
+	}
+	n2, err := ParseURI(anyURI)
+	if err != nil {
+		t.Fatalf("ParseURI anytls failed: %v", err)
+	}
+	nodes := []model.ProxyNode{n1, n2}
+
+	clashMeta, err := Render(nodes, model.OutputFormatClashMeta)
+	if err != nil {
+		t.Fatalf("Render ClashMeta failed: %v", err)
+	}
+	if !strings.Contains(clashMeta.Content, "ports: 20000-30000") {
+		t.Errorf("expected ClashMeta hysteria2 ports field, got:\n%s", clashMeta.Content)
+	}
+	if !strings.Contains(clashMeta.Content, "type: anytls") || !strings.Contains(clashMeta.Content, "sni: node.example.com") {
+		t.Errorf("expected ClashMeta anytls with sni, got:\n%s", clashMeta.Content)
+	}
+
+	sbOut, err := Render(nodes, model.OutputFormatSingbox)
+	if err != nil {
+		t.Fatalf("Render sing-box failed: %v", err)
+	}
+	if !strings.Contains(sbOut.Content, `"20000:30000"`) || !strings.Contains(sbOut.Content, `"hop_interval": "30s"`) {
+		t.Errorf("expected sing-box hysteria2 server_ports and hop_interval, got:\n%s", sbOut.Content)
+	}
+	if !strings.Contains(sbOut.Content, `"type": "anytls"`) {
+		t.Errorf("expected sing-box anytls outbound, got:\n%s", sbOut.Content)
+	}
+}

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -21,7 +22,14 @@ type PingScheduler struct {
 	mu          sync.Mutex
 	lastRunAt   map[string]time.Time
 	lastPruneAt time.Time
+	onPingLoss  func(serverID, taskID, taskName string, lossPct float64)
 	stopChan    chan struct{}
+}
+
+func (p *PingScheduler) SetPingLossHook(fn func(serverID, taskID, taskName string, lossPct float64)) {
+	p.mu.Lock()
+	p.onPingLoss = fn
+	p.mu.Unlock()
 }
 
 func NewPingScheduler(pingRepo *store.PingRepository, serverRepo *store.ServerRepository, hub *AgentHub) *PingScheduler {
@@ -165,6 +173,30 @@ func (p *PingScheduler) HandleAgentResults(serverID string, payload []byte) {
 		})
 	}
 	_ = p.pingRepo.InsertRecords(records)
+
+	p.mu.Lock()
+	hook := p.onPingLoss
+	p.mu.Unlock()
+	if hook != nil {
+		failedTasks := make(map[string]struct{})
+		for _, r := range records {
+			if !r.Success && r.TaskID != "" {
+				failedTasks[r.TaskID] = struct{}{}
+			}
+		}
+		for taskID := range failedTasks {
+			total, failed, err := p.pingRepo.RecentLossStats(taskID, serverID, now-600)
+			if err != nil || total < 3 || failed <= 0 {
+				continue
+			}
+			lossPct := float64(failed) / float64(total) * 100.0
+			taskName := taskID
+			if t, err := p.pingRepo.GetTask(taskID); err == nil && t != nil && t.Name != "" {
+				taskName = t.Name
+			}
+			hook(serverID, taskID, taskName, lossPct)
+		}
+	}
 }
 
 // GET /api/v1/servers/:id/metrics?range=1h|24h|7d|30d
@@ -240,14 +272,9 @@ func (s *Server) handlePingTasks(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, http.StatusBadRequest, "解析任务参数失败: "+err.Error())
 			return
 		}
-		req.Name = strings.TrimSpace(req.Name)
-		req.Target = strings.TrimSpace(req.Target)
-		if req.Name == "" || req.Target == "" {
-			s.writeError(w, http.StatusBadRequest, "任务名称和探测目标不能为空")
+		if err := normalizeAndValidatePingTask(&req); err != nil {
+			s.writeError(w, http.StatusBadRequest, err.Error())
 			return
-		}
-		if req.Type != model.PingTaskICMP && req.Type != model.PingTaskTCP && req.Type != model.PingTaskHTTP {
-			req.Type = model.PingTaskTCP
 		}
 		if err := s.pingRepo.CreateTask(&req); err != nil {
 			s.writeError(w, http.StatusInternalServerError, err.Error())
@@ -327,15 +354,13 @@ func (s *Server) handlePingTaskByID(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, http.StatusBadRequest, "解析参数失败")
 			return
 		}
-		task.Name = strings.TrimSpace(req.Name)
-		task.Target = strings.TrimSpace(req.Target)
-		if task.Name == "" || task.Target == "" {
-			s.writeError(w, http.StatusBadRequest, "任务名称和探测目标不能为空")
+		if err := normalizeAndValidatePingTask(&req); err != nil {
+			s.writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		if req.Type == model.PingTaskICMP || req.Type == model.PingTaskTCP || req.Type == model.PingTaskHTTP {
-			task.Type = req.Type
-		}
+		task.Name = req.Name
+		task.Target = req.Target
+		task.Type = req.Type
 		task.IntervalSec = req.IntervalSec
 		task.TimeoutMs = req.TimeoutMs
 		task.ServerIDs = req.ServerIDs
@@ -354,4 +379,36 @@ func (s *Server) handlePingTaskByID(w http.ResponseWriter, r *http.Request) {
 	default:
 		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 	}
+}
+
+func normalizeAndValidatePingTask(task *model.PingTask) error {
+	task.Name = strings.TrimSpace(task.Name)
+	task.Target = strings.TrimSpace(task.Target)
+	if task.Name == "" || task.Target == "" {
+		return fmt.Errorf("任务名称和探测目标不能为空")
+	}
+	if task.Type != model.PingTaskICMP && task.Type != model.PingTaskTCP && task.Type != model.PingTaskHTTP {
+		task.Type = model.PingTaskTCP
+	}
+	if task.Type == model.PingTaskHTTP {
+		lower := strings.ToLower(task.Target)
+		if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
+			return fmt.Errorf("HTTP(S) 拨测目标必须以 http:// 或 https:// 开头")
+		}
+	}
+	if task.IntervalSec <= 0 {
+		task.IntervalSec = 60
+	} else if task.IntervalSec < 10 {
+		task.IntervalSec = 10
+	} else if task.IntervalSec > 86400 {
+		task.IntervalSec = 86400
+	}
+	if task.TimeoutMs <= 0 {
+		task.TimeoutMs = 3000
+	} else if task.TimeoutMs < 500 {
+		task.TimeoutMs = 500
+	} else if task.TimeoutMs > 30000 {
+		task.TimeoutMs = 30000
+	}
+	return nil
 }

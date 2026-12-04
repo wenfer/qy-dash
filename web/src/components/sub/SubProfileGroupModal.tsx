@@ -16,7 +16,6 @@ import {
   TEST_URL_PRESETS,
 } from '../../constants/subPresets';
 import { useModalBackdrop } from '../../hooks/useModalBackdrop';
-import { SubProfileUrlTestPickerModal } from './SubProfileUrlTestPickerModal';
 import { SubFilterRuleEditor } from './SubFilterRuleEditor';
 
 export interface SubProfileGroupModalProps {
@@ -60,7 +59,6 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
     }
   );
 
-  const [isUrlPickerOpen, setIsUrlPickerOpen] = useState(false);
   const [localNameError, setLocalNameError] = useState('');
   const [isCustomDialerProxy, setIsCustomDialerProxy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -157,7 +155,7 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
     }
   };
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, isOpen);
 
   if (!isOpen || !group || groupIndex === null) return null;
 
@@ -436,8 +434,8 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                   </>
                 )}
               </div>
-              <p className="text-2xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                若只需按勾选的策略组进行切换（不混入底层单节点），保持下方为「条件筛选」且不填节点筛选条件即可。
+              <p className="text-2xs text-slate-500 dark:text-slate-400">
+                仅切换子策略组时，下方保持「条件筛选」且留空筛选词即可。
               </p>
             </div>
 
@@ -464,24 +462,16 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                     <span>测速设置</span>
                   </label>
 
-                  <div className="flex items-center space-x-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setIsUrlPickerOpen(true)}
-                      className="text-2xs px-2 py-0.5 rounded-sm bg-accent/10 border border-accent/25 text-accent font-medium hover:bg-accent/15 transition cursor-pointer"
-                    >
-                      探针库
-                    </button>
-                    {/* 测速 URL 预设下拉选择框 */}
-                    <select
-                      value={matchedTestPreset ? matchedTestPreset.url : 'custom'}
-                      onChange={(e) => {
-                        if (e.target.value !== 'custom') {
-                          patchDraft({ url: e.target.value });
-                        }
-                      }}
-                      className="text-2xs px-2 py-0.5 rounded-md glass-input text-slate-800 dark:text-slate-200 font-medium outline-none cursor-pointer max-w-[180px]"
-                    >
+                  {/* 测速 URL 预设下拉选择框 */}
+                  <select
+                    value={matchedTestPreset ? matchedTestPreset.url : 'custom'}
+                    onChange={(e) => {
+                      if (e.target.value !== 'custom') {
+                        patchDraft({ url: e.target.value });
+                      }
+                    }}
+                    className="text-2xs px-2 py-0.5 rounded-md glass-input text-slate-800 dark:text-slate-200 font-medium outline-none cursor-pointer max-w-[180px]"
+                  >
                       <option value="custom">选择预设地址…</option>
                       <optgroup label="AI 服务">
                         {TEST_URL_PRESETS.filter((p) => p.category === 'ai').map((p) => (
@@ -505,7 +495,6 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
                         ))}
                       </optgroup>
                     </select>
-                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
@@ -593,17 +582,6 @@ export const SubProfileGroupModal: React.FC<SubProfileGroupModalProps> = ({
           </div>
         </div>
       </div>
-
-      {/* URL 探针库子弹窗 */}
-      <SubProfileUrlTestPickerModal
-        isOpen={isUrlPickerOpen}
-        onClose={() => setIsUrlPickerOpen(false)}
-        currentUrl={draft.url}
-        onSelect={(preset) => {
-          patchDraft({ url: preset.url });
-          setIsUrlPickerOpen(false);
-        }}
-      />
     </>
   );
 };

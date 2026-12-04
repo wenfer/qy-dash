@@ -355,6 +355,8 @@ type clashProxy struct {
 	Type                 string
 	Server               string
 	Port                 int
+	Ports                string
+	HopInterval          int
 	DialerProxy          string
 	Username             string
 	Password             string
@@ -901,6 +903,10 @@ func nodeToClashProxy(n model.ProxyNode) (clashProxy, bool) {
 		if p.Password == "" {
 			return clashProxy{}, false
 		}
+		if ports := paramAny(n.Params, "mport", "ports"); ports != "" {
+			p.Ports = ports
+			p.HopInterval = 30
+		}
 	case "hysteria":
 		p.Type = "hysteria"
 		p.Password = n.Params["password"]
@@ -1215,6 +1221,8 @@ type sbOutbound struct {
 	Tag               string       `json:"tag"`
 	Server            string       `json:"server,omitempty"`
 	ServerPort        int          `json:"server_port,omitempty"`
+	ServerPorts       []string     `json:"server_ports,omitempty"`
+	HopInterval       string       `json:"hop_interval,omitempty"`
 	Username          string       `json:"username,omitempty"`
 	UUID              string       `json:"uuid,omitempty"`
 	Password          string       `json:"password,omitempty"`
@@ -1365,6 +1373,11 @@ func nodeToSingboxOutbound(n model.ProxyNode) (sbOutbound, bool) {
 		if ob.Password == "" {
 			return sbOutbound{}, false
 		}
+		if ports := formatSingboxServerPorts(paramAny(n.Params, "mport", "ports")); len(ports) > 0 {
+			ob.ServerPorts = ports
+			ob.ServerPort = 0
+			ob.HopInterval = "30s"
+		}
 	case "hysteria":
 		ob.Type = "hysteria"
 		ob.AuthStr = n.Params["password"]
@@ -1455,4 +1468,22 @@ func nodeToSingboxOutbound(n model.ProxyNode) (sbOutbound, bool) {
 	}
 
 	return ob, true
+}
+
+func formatSingboxServerPorts(raw string) []string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		part = strings.ReplaceAll(part, "-", ":")
+		out = append(out, part)
+	}
+	return out
 }

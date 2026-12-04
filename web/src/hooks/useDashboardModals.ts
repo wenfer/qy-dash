@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import { Server, ServerWithStats } from '../types';
 import { UpgradeInfo } from '../components/AgentUpgradeModal';
 import { PurgeReportData } from '../components/PurgeReportModal';
+import type { SystemSettingsTab } from '../components/SystemSettingsModal';
 
 export type LogTab = 'xray' | 'agent' | 'system';
 
@@ -57,14 +58,7 @@ export function useDashboardModals() {
 
   // QR code modal
   const [qrModalOpen, setQrModalOpen] = useState(false);
-  const [qrItem, setQrItem] = useState<ServerWithStats | null>(null);
   const [customQR, setCustomQR] = useState<{ link: string; title: string } | null>(null);
-
-  const openQrModal = useCallback((item: ServerWithStats) => {
-    setQrItem(item);
-    setCustomQR(null);
-    setQrModalOpen(true);
-  }, []);
 
   const openCustomQR = useCallback((link: string, title: string) => {
     setCustomQR({ link, title });
@@ -88,16 +82,6 @@ export function useDashboardModals() {
   const closeXrayConfigModal = useCallback(() => {
     setXrayConfigModalOpen(false);
   }, []);
-
-  // Cloudflare settings modal
-  const [cfModalOpen, setCfModalOpen] = useState(false);
-  const openCfModal = useCallback(() => setCfModalOpen(true), []);
-  const closeCfModal = useCallback(() => setCfModalOpen(false), []);
-
-  // Notification settings modal
-  const [notificationModalOpen, setNotificationModalOpen] = useState(false);
-  const openNotificationModal = useCallback(() => setNotificationModalOpen(true), []);
-  const closeNotificationModal = useCallback(() => setNotificationModalOpen(false), []);
 
   // Web Terminal modal
   const [terminalModalOpen, setTerminalModalOpen] = useState(false);
@@ -162,6 +146,19 @@ export function useDashboardModals() {
 
   const closeRouteTestModal = useCallback(() => {
     setRouteTestModalOpen(false);
+  }, []);
+
+  // NodeQuality (NQ) benchmark modal
+  const [nqTestModalOpen, setNqTestModalOpen] = useState(false);
+  const [nqTestItem, setNqTestItem] = useState<ServerWithStats | null>(null);
+
+  const openNqTestModal = useCallback((item: ServerWithStats) => {
+    setNqTestItem(item);
+    setNqTestModalOpen(true);
+  }, []);
+
+  const closeNqTestModal = useCallback(() => {
+    setNqTestModalOpen(false);
   }, []);
 
   // Port connectivity check modal
@@ -240,14 +237,24 @@ export function useDashboardModals() {
     setScriptRunModalOpen(false);
   }, []);
 
-  // Ping tasks modal
-  const [pingTasksModalOpen, setPingTasksModalOpen] = useState(false);
-  const openPingTasksModal = useCallback(() => setPingTasksModalOpen(true), []);
-  const closePingTasksModal = useCallback(() => setPingTasksModalOpen(false), []);
+  // WARP Split-Routing modal (from ServerDrawer)
+  const [warpModalOpen, setWarpModalOpen] = useState(false);
+  const [warpItem, setWarpItem] = useState<ServerWithStats | null>(null);
+  const openWarpModal = useCallback((item: ServerWithStats) => {
+    setWarpItem(item);
+    setWarpModalOpen(true);
+  }, []);
+  const closeWarpModal = useCallback(() => {
+    setWarpModalOpen(false);
+  }, []);
 
-  // System settings modal (Public status / 2FA / OIDC / Themes)
+  // System settings modal (Cloudflare / Notifications / Ping / MCP / Public status / 2FA / OIDC / Themes)
   const [systemSettingsModalOpen, setSystemSettingsModalOpen] = useState(false);
-  const openSystemSettingsModal = useCallback(() => setSystemSettingsModalOpen(true), []);
+  const [systemSettingsTab, setSystemSettingsTab] = useState<SystemSettingsTab>('cloudflare');
+  const openSystemSettingsModal = useCallback((tab: SystemSettingsTab = 'cloudflare') => {
+    setSystemSettingsTab(tab);
+    setSystemSettingsModalOpen(true);
+  }, []);
   const closeSystemSettingsModal = useCallback(() => setSystemSettingsModalOpen(false), []);
 
   return {
@@ -266,9 +273,7 @@ export function useDashboardModals() {
 
     // QR modal
     qrModalOpen,
-    qrItem,
     customQR,
-    openQrModal,
     openCustomQR,
     closeQrModal,
 
@@ -277,16 +282,6 @@ export function useDashboardModals() {
     xrayConfigItem,
     openXrayConfigModal,
     closeXrayConfigModal,
-
-    // Cloudflare modal
-    cfModalOpen,
-    openCfModal,
-    closeCfModal,
-
-    // Notification modal
-    notificationModalOpen,
-    openNotificationModal,
-    closeNotificationModal,
 
     // Terminal modal
     terminalModalOpen,
@@ -317,6 +312,12 @@ export function useDashboardModals() {
     routeTestItem,
     openRouteTestModal,
     closeRouteTestModal,
+
+    // NQ test modal
+    nqTestModalOpen,
+    nqTestItem,
+    openNqTestModal,
+    closeNqTestModal,
 
     // Port check modal
     portCheckModalOpen,
@@ -359,13 +360,15 @@ export function useDashboardModals() {
     openScriptRunModal,
     closeScriptRunModal,
 
-    // Ping tasks modal
-    pingTasksModalOpen,
-    openPingTasksModal,
-    closePingTasksModal,
+    // WARP modal
+    warpModalOpen,
+    warpItem,
+    openWarpModal,
+    closeWarpModal,
 
     // System settings modal
     systemSettingsModalOpen,
+    systemSettingsTab,
     openSystemSettingsModal,
     closeSystemSettingsModal,
   };

@@ -24,17 +24,7 @@ import { detectSubNodes, getSubNodes, patrolSubNodes } from '../utils/api';
 import type { NodePatrolReport, SubNodesResponse, SubPreviewNode } from '../types';
 import { QUICK_REGION_PRESETS } from '../constants/subPresets';
 import { safeRegexMatch } from '../utils/regex';
-
-function formatTimeAgo(dateStr?: string): string {
-  if (!dateStr) return '尚未巡检';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime()) || d.getTime() <= 0) return '尚未巡检';
-  const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
-  if (diffSec < 60) return '刚刚';
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} 小时前`;
-  return `${Math.floor(diffSec / 86400)} 天前`;
-}
+import { formatRelativeTime } from '../utils/format';
 
 // 过滤 emoji 表情与国旗字符缓存（与后端 StripEmoji 对齐）
 const emojiCache = new Map<string, string>();
@@ -471,7 +461,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
           </span>
           <span className="text-slate-300 dark:text-slate-700">·</span>
           <span className="text-slate-600 dark:text-slate-300">
-            上次巡检: <strong className="font-semibold text-slate-900 dark:text-white">{formatTimeAgo(patrol?.last_patrol_at)}</strong>
+            上次巡检: <strong className="font-semibold text-slate-900 dark:text-white">{formatRelativeTime(patrol?.last_patrol_at, '尚未巡检')}</strong>
           </span>
           {patrol && patrol.total_nodes ? (
             <span className="inline-flex items-center gap-1.5 ml-1 px-2 py-0.5 rounded-full text-2xs bg-white/55 dark:bg-white/[0.08] font-medium">
@@ -494,7 +484,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
                 ? 'bg-warn/15 text-warn border border-warn/40'
                 : 'bg-ok hover:bg-ok/85 text-white'
             }`}
-            title="立即后台对每一个节点发起可用性测试，并自动标记不可用节点"
+            title="后台逐一巡检可用性并剔除失效节点"
           >
             {patrolling ? (
               <>
@@ -504,7 +494,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
             ) : (
               <>
                 <RefreshCw size={13} />
-                <span>立即巡检</span>
+                <span>节点巡检</span>
               </>
             )}
           </button>
@@ -649,35 +639,8 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
             )}
           </div>
 
-          {/* 右侧动作按纽与快捷翻页 */}
+          {/* 右侧动作按钮 */}
           <div className="flex items-center gap-2 shrink-0">
-            {/* 顶部快捷翻页器 */}
-            {pageSize > 0 && totalPages > 1 && (
-              <div className="flex items-center space-x-1 px-1.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] text-xs text-slate-600 dark:text-slate-300">
-                <button
-                  type="button"
-                  disabled={validCurrentPage <= 1}
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
-                  title="上一页"
-                >
-                  <ChevronLeft size={12} />
-                </button>
-                <span className="font-mono text-xs px-1 tabular-nums font-medium text-slate-700 dark:text-slate-300">
-                  {validCurrentPage} / {totalPages}
-                </span>
-                <button
-                  type="button"
-                  disabled={validCurrentPage >= totalPages}
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
-                  title="下一页"
-                >
-                  <ChevronRight size={12} />
-                </button>
-              </div>
-            )}
-
             <button
               onClick={handleStartDetect}
               disabled={detecting || loading}
@@ -686,17 +649,17 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
                   ? 'bg-accent/15 text-accent border border-accent/25'
                   : 'bg-accent hover:bg-accent/85 text-white'
               }`}
-              title="触发后台异步检测所有节点存活与握手延迟"
+              title="批量测试所有节点的握手延迟"
             >
               {detecting ? (
                 <>
                   <Loader2 size={13} className="animate-spin" />
-                  <span>正在检测...</span>
+                  <span>测速中...</span>
                 </>
               ) : (
                 <>
                   <Zap size={13} />
-                  <span>检测延迟</span>
+                  <span>批量测速</span>
                 </>
               )}
             </button>
@@ -791,13 +754,8 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
             </button>
           )}
 
-          {/* 排序方式与页码指示 */}
+          {/* 排序方式 */}
           <div className="ml-auto flex items-center gap-2">
-            {pageSize > 0 && totalPages > 1 && (
-              <span className="text-2xs font-medium text-slate-500 dark:text-slate-400 bg-white/55 dark:bg-white/[0.08] px-2 py-1 rounded-md shrink-0 tabular-nums">
-                第 {validCurrentPage} / {totalPages} 页
-              </span>
-            )}
             <span className="text-xs text-slate-500 dark:text-slate-400">排序:</span>
             <select
               value={sortBy}

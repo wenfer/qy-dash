@@ -25,6 +25,7 @@ func (s *Server) handleServerCleanDisk(w http.ResponseWriter, r *http.Request, s
 		return
 	}
 
+	s.extendWriteDeadline(w, 2*time.Minute)
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
 
@@ -93,9 +94,17 @@ func (s *Server) PerformDiskClean(ctx context.Context, serverID string) (*cleane
 	return res, nil
 }
 
-// checkAutoCleanDisk evaluates if a server's disk usage warrants automated disk cleanup
+// checkAutoCleanDisk evaluates if a server's disk usage warrants automated disk cleanup.
+// 当 automationEngine 启用时，由内置自愈规则 builtin_disk_clean 统一接管，确保遵守冷却/熔断与审计日志；
+// 仅在 automationEngine 未初始化时保留兜底清理逻辑。
 func (s *Server) checkAutoCleanDisk(srv *model.Server, stats *model.ProbeStats) {
+	if s.automationEngine != nil {
+		return
+	}
 	if srv == nil || stats == nil || stats.DiskTotal == 0 || stats.DiskPercent <= 0 {
+		return
+	}
+	if s.agentHub != nil && s.agentHub.IsAgentOnline(srv.ID) {
 		return
 	}
 

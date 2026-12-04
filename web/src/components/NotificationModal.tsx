@@ -20,11 +20,16 @@ import { useModalBackdrop } from '../hooks/useModalBackdrop';
 interface NotificationModalProps {
   isOpen: boolean;
   onClose: () => void;
+  embedded?: boolean;
 }
 
 type TabType = 'telegram' | 'webhook' | 'events';
 
-export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose }) => {
+export const NotificationModal: React.FC<NotificationModalProps> = ({
+  isOpen,
+  onClose,
+  embedded = false,
+}) => {
   const [activeTab, setActiveTab] = useState<TabType>('telegram');
 
   // Form states
@@ -163,13 +168,15 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
         throw new Error(data.error || '保存通知配置失败');
       }
       setSaveStatus({ type: 'success', text: '通知配置已保存并生效' });
-      if (closeTimerRef.current !== null) {
-        window.clearTimeout(closeTimerRef.current);
+      if (!embedded) {
+        if (closeTimerRef.current !== null) {
+          window.clearTimeout(closeTimerRef.current);
+        }
+        closeTimerRef.current = window.setTimeout(() => {
+          closeTimerRef.current = null;
+          onClose();
+        }, 1000);
       }
-      closeTimerRef.current = window.setTimeout(() => {
-        closeTimerRef.current = null;
-        onClose();
-      }, 1000);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       setSaveStatus({ type: 'error', text: msg });
@@ -229,36 +236,10 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
     }
   };
 
-  return (
-    <div
-      className="fixed inset-0 z-50 overflow-y-auto glass-backdrop flex items-center justify-center p-3 sm:p-4"
-      {...backdropProps}
-    >
-      <div
-        className="relative glass-modal rounded-xl w-full max-w-xl overflow-hidden my-8"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b glass-chrome">
-          <div>
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center space-x-2">
-              <Bell size={20} className="text-accent" />
-              <span>告警通知配置</span>
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              实时接收服务器离线、恢复与到期续费通知
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        {/* Tab Switcher */}
-        <div className="flex border-b glass-chrome px-6 pt-2 gap-2">
+  const innerBody = (
+    <>
+      {/* Tab Switcher */}
+      <div className={`flex border-b glass-chrome gap-2 ${embedded ? 'pb-0 mb-4' : 'px-6 pt-2'}`}>
           <button
             type="button"
             onClick={() => {
@@ -310,7 +291,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
 
         {/* Modal Form */}
         <form onSubmit={handleSave}>
-          <div className="p-6 max-h-[65vh] overflow-y-auto space-y-5">
+          <div className={embedded ? 'space-y-4' : 'p-6 max-h-[65vh] overflow-y-auto space-y-5'}>
             {loading ? (
               <div className="py-12 flex flex-col items-center justify-center space-y-3">
                 <Loader2 size={24} className="animate-spin text-accent" />
@@ -326,9 +307,6 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                       <div>
                         <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                           启用 Telegram 告警推送
-                        </div>
-                        <div className="text-2xs text-slate-500 mt-0.5">
-                          通过 Telegram Bot 实时接收节点失联、恢复与到期告警消息
                         </div>
                       </div>
                       <label className="relative inline-flex items-center cursor-pointer">
@@ -391,7 +369,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                         className="w-full px-3 py-2 rounded-lg glass-input text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:border-accent"
                       />
                       <p className="text-2xs text-slate-500">
-                        个人接收可向{' '}
+                        向{' '}
                         <a
                           href="https://t.me/userinfobot"
                           target="_blank"
@@ -401,7 +379,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           <span>@userinfobot</span>
                           <ExternalLink size={10} />
                         </a>{' '}
-                        获取；群组或频道接收请先将机器人加入群组，Chat ID 通常为以 -100 开头的长负数。
+                        获取个人 ID；群组 ID 通常以 -100 开头。
                       </p>
                     </div>
 
@@ -418,7 +396,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                         className="w-full px-3 py-2 rounded-lg glass-input text-xs text-slate-900 dark:text-white placeholder-slate-400 font-mono focus:outline-hidden focus:border-accent"
                       />
                       <p className="text-2xs text-slate-500">
-                        如国内控制端无法直连 Telegram，可配置反代端点（如自建 Cloudflare Worker 反向代理）。
+                        无法直连 Telegram 时可填写自建反代端点。
                       </p>
                     </div>
 
@@ -477,7 +455,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
                           启用 Webhook 推送
                         </div>
                         <div className="text-2xs text-slate-500 mt-0.5">
-                          通过 HTTP POST JSON 实时将告警推送到外部接口、Server酱、飞书、企业微信或自定义中继
+                          HTTP POST JSON 推送至飞书、企业微信、Server酱等端点
                         </div>
                       </div>
                       <label className="relative inline-flex items-center cursor-pointer">
@@ -755,14 +733,16 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
           </div>
 
           {/* Modal Footer */}
-          <div className="flex items-center justify-end space-x-3 px-6 py-4 border-t glass-chrome">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-lg glass-btn text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
-            >
-              取消
-            </button>
+          <div className={`flex items-center justify-end space-x-3 ${embedded ? 'pt-4 mt-4 border-t border-slate-200/70 dark:border-white/10' : 'px-6 py-4 border-t glass-chrome'}`}>
+            {!embedded && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-lg glass-btn text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
+              >
+                取消
+              </button>
+            )}
             <button
               type="submit"
               disabled={saving || loading}
@@ -782,6 +762,38 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
             </button>
           </div>
         </form>
+    </>
+  );
+
+  if (embedded) return innerBody;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 overflow-y-auto glass-backdrop flex items-center justify-center p-3 sm:p-4"
+      {...backdropProps}
+    >
+      <div
+        className="relative glass-modal rounded-xl w-full max-w-xl overflow-hidden my-8"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between px-6 py-4 border-b glass-chrome">
+          <div>
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center space-x-2">
+              <Bell size={20} className="text-accent" />
+              <span>告警通知配置</span>
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              实时接收服务器离线、恢复与到期续费通知
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
+          >
+            <X size={18} />
+          </button>
+        </div>
+        {innerBody}
       </div>
     </div>
   );

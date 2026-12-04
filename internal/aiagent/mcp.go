@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"reflect"
 	"strings"
 	"time"
 
@@ -78,11 +79,25 @@ func (h *MCPHandler) HandleMCPRequest(w http.ResponseWriter, r *http.Request, to
 			http.Error(w, "Streaming unsupported", http.StatusInternalServerError)
 			return
 		}
-		// Send initial endpoint event as per MCP SSE specification
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
+		// Send initial endpoint event as per MCP SSE specification and keep stream open
 		endpointURL := r.URL.Path
 		fmt.Fprintf(w, "event: endpoint\ndata: %s\n\n", endpointURL)
 		flusher.Flush()
-		return
+
+		ticker := time.NewTicker(25 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-r.Context().Done():
+				return
+			case <-ticker.C:
+				if _, err := fmt.Fprint(w, ": keepalive\n\n"); err != nil {
+					return
+				}
+				flusher.Flush()
+			}
+		}
 	}
 
 	if r.Method != http.MethodPost {
@@ -190,7 +205,7 @@ func (h *MCPHandler) dispatchMethod(ctx context.Context, token *model.AgentMCPTo
 			return nil, &JSONRPCError{Code: -32602, Message: "参数错误: " + err.Error()}
 		}
 		conf, err := h.agentRepo.GetConfirmation(p.ConfirmID)
-		if err != nil || conf == nil {
+		if err != nil || conf == nil || conf.TokenID != token.ID {
 			return nil, &JSONRPCError{Code: -32004, Message: "未找到确认记录"}
 		}
 		return conf, nil
@@ -269,12 +284,14 @@ func (h *MCPHandler) handleToolsCall(ctx context.Context, token *model.AgentMCPT
 			_, _ = rand.Read(confirmIDBytes)
 			confirmID := "conf_" + hex.EncodeToString(confirmIDBytes)
 
-			digest := fmt.Sprintf("调用写工具 %s，参数: %s", callReq.Name, string(callReq.Arguments))
+			frozenArgs := stripConfirmIDFromJSON(callReq.Arguments)
+			digest := fmt.Sprintf("调用写工具 %s，参数: %s", callReq.Name, frozenArgs)
 			conf := &model.AgentConfirmation{
 				ConfirmID:  confirmID,
 				TokenID:    token.ID,
+				ToolName:   callReq.Name,
 				PlanDigest: digest,
-				PlanData:   string(callReq.Arguments),
+				PlanData:   frozenArgs,
 				Status:     "pending",
 				ExpiresAt:  time.Now().UTC().Add(5 * time.Minute), // 5 minutes TTL
 			}
@@ -298,13 +315,19 @@ func (h *MCPHandler) handleToolsCall(ctx context.Context, token *model.AgentMCPT
 			}, nil
 		}
 
-		// Step B: User provided confirm_id, verify approval state
+		// Step B: User provided confirm_id, verify approval state, tool identity, and immutable arguments
 		conf, err := h.agentRepo.GetConfirmation(callReq.ConfirmID)
 		if err != nil || conf == nil {
 			return nil, &JSONRPCError{Code: -32004, Message: "未找到有效的确认记录或已过期"}
 		}
 		if conf.TokenID != token.ID {
 			return nil, &JSONRPCError{Code: -32004, Message: "确认记录与当前 MCP 令牌不匹配"}
+		}
+		if conf.ToolName != "" && conf.ToolName != callReq.Name {
+			return nil, &JSONRPCError{Code: -32004, Message: "确认记录与当前工具不匹配，已拒绝执行"}
+		}
+		if !jsonEqualIgnoringConfirmID(conf.PlanData, callReq.Arguments) {
+			return nil, &JSONRPCError{Code: -32004, Message: "调用参数与已批准的确认内容不一致，已拒绝执行"}
 		}
 		if conf.Status != "approved" {
 			return nil, &JSONRPCError{
@@ -318,14 +341,15 @@ func (h *MCPHandler) handleToolsCall(ctx context.Context, token *model.AgentMCPT
 			return nil, &JSONRPCError{Code: -32004, Message: "消费确认令牌失败（可能已被重放消费或过期）: " + err.Error()}
 		}
 
-		// Step D: Execute the confirmed write operation
+		// Step D: Execute using the frozen approved arguments from DB (never trust mutable second-step payload)
+		approvedArgs := json.RawMessage(conf.PlanData)
 		if callReq.Name == "apply_plan" {
 			var planReq struct {
 				Plan model.AgentPlan `json:"plan"`
 			}
-			if err := json.Unmarshal(callReq.Arguments, &planReq); err != nil || len(planReq.Plan.Steps) == 0 {
+			if err := json.Unmarshal(approvedArgs, &planReq); err != nil || len(planReq.Plan.Steps) == 0 {
 				var directPlan model.AgentPlan
-				if err2 := json.Unmarshal(callReq.Arguments, &directPlan); err2 == nil && len(directPlan.Steps) > 0 {
+				if err2 := json.Unmarshal(approvedArgs, &directPlan); err2 == nil && len(directPlan.Steps) > 0 {
 					planReq.Plan = directPlan
 				} else if err != nil {
 					return nil, &JSONRPCError{Code: -32602, Message: "Plan 参数解析失败: " + err.Error()}
@@ -360,12 +384,12 @@ func (h *MCPHandler) handleToolsCall(ctx context.Context, token *model.AgentMCPT
 			step := model.AgentPlanStep{
 				Seq:    1,
 				Skill:  callReq.Name,
-				Params: callReq.Arguments,
+				Params: approvedArgs,
 			}
 			plan := model.AgentPlan{
-				PlanID:   callReq.ConfirmID,
-				Summary:  conf.PlanDigest,
-				Steps:    []model.AgentPlanStep{step},
+				PlanID:  callReq.ConfirmID,
+				Summary: conf.PlanDigest,
+				Steps:   []model.AgentPlanStep{step},
 			}
 			preview, subURL, err := h.registry.ApplyPlan(ctx, &plan)
 			if err != nil {
@@ -687,4 +711,46 @@ func (h *MCPHandler) writeRPCError(w http.ResponseWriter, id any, code int, msg 
 		},
 	}
 	_ = json.NewEncoder(w).Encode(resp)
+}
+
+func stripConfirmIDFromJSON(raw json.RawMessage) string {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return "{}"
+	}
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(trimmed), &obj); err != nil || obj == nil {
+		return trimmed
+	}
+	delete(obj, "confirm_id")
+	b, err := json.Marshal(obj)
+	if err != nil {
+		return trimmed
+	}
+	return string(b)
+}
+
+func jsonEqualIgnoringConfirmID(saved string, incoming json.RawMessage) bool {
+	normA, errA := normalizeJSONWithoutConfirmID([]byte(saved))
+	normB, errB := normalizeJSONWithoutConfirmID(incoming)
+	if errA != nil || errB != nil {
+		return strings.TrimSpace(saved) == strings.TrimSpace(string(incoming))
+	}
+	return reflect.DeepEqual(normA, normB)
+}
+
+func normalizeJSONWithoutConfirmID(raw []byte) (any, error) {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return map[string]any{}, nil
+	}
+	var v any
+	if err := json.Unmarshal([]byte(trimmed), &v); err != nil {
+		return nil, err
+	}
+	if m, ok := v.(map[string]any); ok {
+		delete(m, "confirm_id")
+		return m, nil
+	}
+	return v, nil
 }

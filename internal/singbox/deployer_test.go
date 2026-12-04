@@ -153,3 +153,52 @@ func TestCleanInstallFailureDoesNotRestoreRemovedXray(t *testing.T) {
 		t.Fatal("failed clean installation must not restart the removed Xray core")
 	}
 }
+
+func TestDeployAnyTLSAndHysteriaPortHopping(t *testing.T) {
+	cryptoService, err := config.NewCryptoService("singbox-tri-test", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var scripts []string
+	runner := func(script string) (string, error) {
+		scripts = append(scripts, script)
+		if strings.TrimSpace(script) == "uname -m" {
+			return "x86_64", nil
+		}
+		if strings.Contains(script, "systemctl is-active sing-box") {
+			return "active", nil
+		}
+		return "ok", nil
+	}
+	res, err := NewDeployOrchestrator().Deploy(context.Background(), DeployOptions{
+		Server:              &model.Server{ID: "srv-1", Name: "US-1", Host: "198.51.100.1"},
+		RealityEnabled:      true,
+		HysteriaEnabled:     true,
+		AnyTLSEnabled:       true,
+		RealityPort:         24443,
+		HysteriaPort:        34443,
+		AnyTLSPort:          44443,
+		HysteriaPortHopping: "20000-20100",
+		DestSNI:             "cdn.jsdelivr.net",
+		CryptoService:       cryptoService,
+		Runner:              runner,
+	})
+	if err != nil {
+		t.Fatalf("tri-protocol deploy failed: %v", err)
+	}
+	if len(res.Nodes) != 3 {
+		t.Fatalf("expected 3 nodes, got %d", len(res.Nodes))
+	}
+	hyNode := res.Nodes[1]
+	anyNode := res.Nodes[2]
+	if hyNode.PortHopping != "20000-20100" || !strings.Contains(hyNode.ShareLink, "mport=20000-20100") {
+		t.Fatalf("unexpected hysteria2 port hopping node: %+v", hyNode)
+	}
+	if anyNode.Protocol != model.ProtocolAnyTLS || !strings.HasPrefix(anyNode.ShareLink, "anytls://") {
+		t.Fatalf("unexpected anytls node: %+v", anyNode)
+	}
+	joined := strings.Join(scripts, "\n")
+	if !strings.Contains(joined, "port-hop.sh") || !strings.Contains(joined, "ExecStartPre=/bin/sh /usr/local/etc/sing-box/port-hop.sh") {
+		t.Fatalf("expected port-hop.sh setup and systemd ExecStartPre")
+	}
+}

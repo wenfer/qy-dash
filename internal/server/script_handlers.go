@@ -518,27 +518,12 @@ func (s *Server) executeScriptOnServer(w http.ResponseWriter, r *http.Request, s
 	rc := http.NewResponseController(w)
 	_ = rc.SetWriteDeadline(time.Now().Add(time.Duration(timeoutSec+15) * time.Second))
 
-	finalScript := strings.ReplaceAll(sc.Content, "\r\n", "\n")
-	cleanArgs := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(args, "\r", " "), "\n", " "))
-	if cleanArgs != "" {
-		finalScript = "set -- " + cleanArgs + "\n" + finalScript
-	}
-
 	wantsStream := r.URL.Query().Get("stream") == "1" || strings.Contains(r.Header.Get("Accept"), "text/event-stream")
 
-	var rawCred string
-	useAgent := s.agentHub != nil && s.agentHub.IsAgentOnline(srv.ID)
-	useMockRunner := !useAgent && s.runnerProvider != nil
-	if !useAgent && !useMockRunner {
-		if len(srv.SSHCredentialEncrypted) > 0 && s.crypto != nil {
-			if cred, decErr := s.crypto.DecryptString(srv.SSHCredentialEncrypted); decErr == nil {
-				rawCred = cred
-			}
-		}
-		if rawCred == "" {
-			s.writeError(w, http.StatusBadRequest, "目标主机 Agent 处于离线状态且未配置 SSH 登录凭据，无法运行脚本")
-			return
-		}
+	// 预检执行通道可用性：离线且无 SSH 凭据时在写入 SSE Header 前直接返回 400
+	if _, _, err := s.resolveScriptChannel(srv); err != nil {
+		s.writeError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 
 	var sseMu sync.Mutex
@@ -583,6 +568,82 @@ func (s *Server) executeScriptOnServer(w http.ResponseWriter, r *http.Request, s
 	ctx, cancel := context.WithTimeout(r.Context(), time.Duration(timeoutSec)*time.Second)
 	defer cancel()
 
+	execRecord, httpStatus, err := s.runScriptDirect(ctx, srv, sc, args, wantsStream, sendLog, onChunk)
+	if err != nil {
+		if wantsStream {
+			sendEvent("error", map[string]string{"error": err.Error()})
+			return
+		}
+		if httpStatus == 0 {
+			httpStatus = http.StatusBadRequest
+		}
+		s.writeError(w, httpStatus, err.Error())
+		return
+	}
+
+	if wantsStream {
+		sendEvent("done", execRecord)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, execRecord)
+}
+
+func (s *Server) resolveScriptChannel(srv *model.Server) (channelMode string, rawCred string, err error) {
+	if s.agentHub != nil && s.agentHub.IsAgentOnline(srv.ID) {
+		return "agent", "", nil
+	}
+	if s.runnerProvider != nil {
+		return "mock", "", nil
+	}
+	if len(srv.SSHCredentialEncrypted) > 0 && s.crypto != nil {
+		if cred, decErr := s.crypto.DecryptString(srv.SSHCredentialEncrypted); decErr == nil {
+			rawCred = cred
+		}
+	}
+	if rawCred == "" {
+		return "", "", fmt.Errorf("目标主机 Agent 处于离线状态且未配置 SSH 登录凭据，无法运行脚本")
+	}
+	return "ssh", rawCred, nil
+}
+
+// runScriptDirect 供单机脚本执行接口、批量编排任务与自愈动作复用，自动持久化 script_executions 记录。
+func (s *Server) runScriptDirect(
+	ctx context.Context,
+	srv *model.Server,
+	sc *model.ShellScript,
+	args string,
+	stream bool,
+	onLog func(string),
+	onChunk func([]byte),
+) (*model.ScriptExecution, int, error) {
+	finalScript := strings.ReplaceAll(sc.Content, "\r\n", "\n")
+	cleanArgs := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(args, "\r", " "), "\n", " "))
+	if cleanArgs != "" {
+		safeSetCmd, argErr := buildSafeShellSetArgs(cleanArgs)
+		if argErr != nil {
+			return nil, http.StatusBadRequest, argErr
+		}
+		if safeSetCmd != "" {
+			finalScript = safeSetCmd + "\n" + finalScript
+		}
+	}
+
+	mode, rawCred, err := s.resolveScriptChannel(srv)
+	if err != nil {
+		return nil, http.StatusBadRequest, err
+	}
+
+	emitLog := func(msg string) {
+		if onLog != nil {
+			onLog(msg)
+		}
+	}
+	emitChunk := func(chunk []byte) {
+		if onChunk != nil && len(chunk) > 0 {
+			onChunk(chunk)
+		}
+	}
+
 	start := time.Now()
 	var (
 		channel  string
@@ -591,10 +652,11 @@ func (s *Server) executeScriptOnServer(w http.ResponseWriter, r *http.Request, s
 		runErr   error
 	)
 
-	if useAgent {
+	switch mode {
+	case "agent":
 		channel = "agent"
-		sendLog("[通道] 已连接 Agent 安全隧道，正在下发脚本并实时接收输出...")
-		res, err := s.agentHub.ExecScriptStream(ctx, srv.ID, finalScript, onChunk)
+		emitLog("[通道] 已连接 Agent 安全隧道，正在下发脚本并实时接收输出...")
+		res, err := s.agentHub.ExecScriptStream(ctx, srv.ID, finalScript, emitChunk)
 		if err != nil {
 			runErr = err
 			exitCode = -1
@@ -605,46 +667,35 @@ func (s *Server) executeScriptOnServer(w http.ResponseWriter, r *http.Request, s
 				runErr = fmt.Errorf("脚本退出码 %d", exitCode)
 			}
 		}
-	} else if useMockRunner {
+	case "mock":
 		channel = "agent"
-		sendLog("[通道] 正在通过执行器运行脚本...")
+		emitLog("[通道] 正在通过执行器运行脚本...")
 		runner, _, err := s.runnerProvider(ctx, srv)
 		if err != nil {
-			if wantsStream {
-				sendEvent("error", map[string]string{"error": err.Error()})
-				return
-			}
-			s.writeError(w, http.StatusBadRequest, err.Error())
-			return
+			return nil, http.StatusBadRequest, err
 		}
 		if runner != nil {
 			output, runErr = runner(finalScript)
 			if output != "" {
-				onChunk([]byte(output))
+				emitChunk([]byte(output))
 			}
 			if runErr != nil {
 				exitCode = 1
 			}
 		}
-	} else {
+	default:
 		channel = "ssh"
-		sendLog(fmt.Sprintf("[通道] Agent 离线，正在通过 SSH 连接 %s:%d...", srv.Host, srv.SSHPort))
+		emitLog(fmt.Sprintf("[通道] Agent 离线，正在通过 SSH 连接 %s:%d...", srv.Host, srv.SSHPort))
 		client, dialErr := ssh.DialContext(ctx, srv, rawCred, 10*time.Second)
 		if dialErr != nil {
-			errMsg := "SSH 连接失败: " + dialErr.Error()
-			if wantsStream {
-				sendEvent("error", map[string]string{"error": errMsg})
-				return
-			}
-			s.writeError(w, http.StatusBadGateway, errMsg)
-			return
+			return nil, http.StatusBadGateway, fmt.Errorf("SSH 连接失败: %s", dialErr.Error())
 		}
 		defer client.Close()
-		sendLog("[通道] SSH 连接已建立，开始执行脚本并实时读取输出...")
+		emitLog("[通道] SSH 连接已建立，开始执行脚本并实时读取输出...")
 		var stdout, stderr string
 		var err error
-		if wantsStream {
-			stdout, stderr, err = client.RunStreamContext(ctx, finalScript, onChunk)
+		if stream {
+			stdout, stderr, err = client.RunStreamContext(ctx, finalScript, emitChunk)
 		} else {
 			stdout, stderr, err = client.RunContext(ctx, finalScript)
 		}
@@ -689,13 +740,119 @@ func (s *Server) executeScriptOnServer(w http.ResponseWriter, r *http.Request, s
 		Error:      errStr,
 		DurationMs: durationMs,
 	}
-	_ = s.scriptRepo.CreateExecution(execRecord)
-
-	if wantsStream {
-		sendEvent("done", execRecord)
-		return
+	if s.scriptRepo != nil {
+		_ = s.scriptRepo.CreateExecution(execRecord)
 	}
-	s.writeJSON(w, http.StatusOK, execRecord)
+	return execRecord, 0, nil
+}
+
+// buildSafeShellSetArgs parses shell-like arguments (supporting single/double quotes and backslash escapes)
+// and re-emits them as a single-quoted POSIX `set -- 'arg1' 'arg2'` line so metacharacters like
+// `;`, `|`, `&`, `$(...)`, and backticks in arguments cannot execute arbitrary commands.
+func buildSafeShellSetArgs(raw string) (string, error) {
+	tokens, err := splitShellArgs(raw)
+	if err != nil {
+		return "", err
+	}
+	if len(tokens) == 0 {
+		return "", nil
+	}
+	quoted := make([]string, len(tokens))
+	for i, tok := range tokens {
+		if isBareSafeShellToken(tok) {
+			quoted[i] = tok
+		} else {
+			quoted[i] = "'" + strings.ReplaceAll(tok, "'", `'\''`) + "'"
+		}
+	}
+	return "set -- " + strings.Join(quoted, " "), nil
+}
+
+func isBareSafeShellToken(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			continue
+		}
+		switch r {
+		case '-', '_', '.', '/', '=', ':', '@', ',', '+':
+			continue
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+func splitShellArgs(input string) ([]string, error) {
+	var args []string
+	var cur strings.Builder
+	inToken := false
+	inSingle := false
+	inDouble := false
+	escaped := false
+
+	for _, r := range input {
+		if escaped {
+			cur.WriteRune(r)
+			escaped = false
+			inToken = true
+			continue
+		}
+		if inSingle {
+			if r == '\'' {
+				inSingle = false
+			} else {
+				cur.WriteRune(r)
+			}
+			inToken = true
+			continue
+		}
+		if inDouble {
+			switch r {
+			case '\\':
+				escaped = true
+			case '"':
+				inDouble = false
+			default:
+				cur.WriteRune(r)
+			}
+			inToken = true
+			continue
+		}
+		switch r {
+		case '\\':
+			escaped = true
+			inToken = true
+		case '\'':
+			inSingle = true
+			inToken = true
+		case '"':
+			inDouble = true
+			inToken = true
+		case ' ', '\t', '\r', '\n':
+			if inToken {
+				args = append(args, cur.String())
+				cur.Reset()
+				inToken = false
+			}
+		default:
+			cur.WriteRune(r)
+			inToken = true
+		}
+	}
+	if escaped {
+		return nil, fmt.Errorf("脚本参数末尾存在未完成的转义符 \\")
+	}
+	if inSingle || inDouble {
+		return nil, fmt.Errorf("脚本参数存在未闭合的引号")
+	}
+	if inToken {
+		args = append(args, cur.String())
+	}
+	return args, nil
 }
 
 // handleScriptExecutions 处理 GET /api/v1/scripts/executions

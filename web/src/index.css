@@ -288,6 +288,46 @@
     border-color: rgba(255, 255, 255, 0.1);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .glass-panel,
+    .glass-navbar,
+    .glass-modal,
+    .glass-card,
+    .glass-chip,
+    .glass-btn,
+    .glass-input,
+    .glass-chrome,
+    .glass-section {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      background: #ffffff;
+      border-color: #cbd5e1;
+    }
+
+    .glass-backdrop {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      background: rgba(15, 23, 42, 0.72);
+    }
+
+    .dark .glass-panel,
+    .dark .glass-navbar,
+    .dark .glass-modal,
+    .dark .glass-card,
+    .dark .glass-chip,
+    .dark .glass-btn,
+    .dark .glass-input,
+    .dark .glass-chrome,
+    .dark .glass-section {
+      background: #0f172a;
+      border-color: #334155;
+    }
+
+    .dark .glass-backdrop {
+      background: rgba(2, 6, 23, 0.84);
+    }
+  }
 }
 
 /* Custom crisp scrollbar */

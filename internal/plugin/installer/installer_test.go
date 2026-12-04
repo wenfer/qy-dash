@@ -423,3 +423,37 @@ func TestUnpack_ReservedPluginIDs(t *testing.T) {
 		})
 	}
 }
+
+func TestUnpack_SymlinkRejection(t *testing.T) {
+	destDir := t.TempDir()
+
+	buildWithSymlink := func(links [][2]string) []byte {
+		buf := new(bytes.Buffer)
+		zw := zip.NewWriter(buf)
+		add := func(name string, mode os.FileMode, data []byte) {
+			hdr := &zip.FileHeader{Name: name, Method: zip.Deflate}
+			hdr.SetMode(mode)
+			w, _ := zw.CreateHeader(hdr)
+			_, _ = w.Write(data)
+		}
+		add("plugin.json", 0644, []byte(`{"id":"sym-test","name":"Sym","version":"1.0.0","main":"bin/run"}`))
+		add("bin/run", 0755, []byte("#!/bin/sh\nexit 0"))
+		for _, l := range links {
+			add(l[0], os.ModeSymlink|0777, []byte(l[1]))
+		}
+		_ = zw.Close()
+		return buf.Bytes()
+	}
+
+	// Single symlink inside archive
+	singleZip := buildWithSymlink([][2]string{{"ui/link", "index.js"}})
+	if _, _, err := UnpackZipBytes(singleZip, destDir, DefaultUnpackOptions()); !errors.Is(err, ErrSecurityViolation) {
+		t.Fatalf("expected ErrSecurityViolation for single symlink entry, got: %v", err)
+	}
+
+	// Chained symlink Zip Slip payload (dir/a -> .., dir/a/b -> ..)
+	chainedZip := buildWithSymlink([][2]string{{"dir/a", ".."}, {"dir/a/b", ".."}})
+	if _, _, err := UnpackZipBytes(chainedZip, destDir, DefaultUnpackOptions()); !errors.Is(err, ErrSecurityViolation) {
+		t.Fatalf("expected ErrSecurityViolation for chained symlink entries, got: %v", err)
+	}
+}

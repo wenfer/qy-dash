@@ -44,8 +44,9 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
   const [copiedWeb, setCopiedWeb] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [copiedCurl, setCopiedCurl] = useState(false);
+  const [copiedToken, setCopiedToken] = useState<string | null>(null);
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, isOpen);
 
   const fetchShares = useCallback(async () => {
     if (!item) return;
@@ -361,12 +362,13 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
                           onClick={() => {
                             const url = `${origin}/terminal/share/${s.token}`;
                             copyToClipboard(url, () => {});
-                            alert('已复制该分享链接');
+                            setCopiedToken(s.token);
+                            setTimeout(() => setCopiedToken((prev) => (prev === s.token ? null : prev)), 1800);
                           }}
                           className="p-1.5 text-slate-500 hover:text-accent rounded-md hover:bg-slate-200 dark:hover:bg-slate-800 transition cursor-pointer"
-                          title="复制此分享链接"
+                          title={copiedToken === s.token ? '已复制分享链接' : '复制此分享链接'}
                         >
-                          <Copy size={13} />
+                          {copiedToken === s.token ? <Check size={13} className="text-ok" /> : <Copy size={13} />}
                         </button>
                         <button
                           type="button"

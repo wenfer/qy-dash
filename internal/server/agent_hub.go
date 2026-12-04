@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -66,6 +68,14 @@ func (c *AgentControlClient) SendFrame(frameType byte, sessionID uint32, payload
 	defer c.SendMu.Unlock()
 	_ = c.Conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 	return c.Conn.WriteMessage(websocket.BinaryMessage, frame)
+}
+
+// SendPong thread-safely writes a WebSocket Pong control frame to the agent.
+func (c *AgentControlClient) SendPong(appData []byte) error {
+	c.SendMu.Lock()
+	defer c.SendMu.Unlock()
+	_ = c.Conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	return c.Conn.WriteMessage(websocket.PongMessage, appData)
 }
 
 // TerminalSession represents an active virtual terminal session bridged to a browser
@@ -178,6 +188,51 @@ func (h *AgentHub) IsAgentOnline(clientID string) bool {
 	return h.GetAgent(clientID) != nil
 }
 
+// allocateSessionID generates a cryptographically random non-zero 32-bit session ID
+// unused across terminal, exec, and remote-fetch waiters.
+func (h *AgentHub) allocateSessionID() uint32 {
+	for i := 0; i < 16; i++ {
+		var buf [4]byte
+		var sid uint32
+		if _, err := rand.Read(buf[:]); err == nil {
+			sid = binary.BigEndian.Uint32(buf[:])
+		} else {
+			sid = atomic.AddUint32(&h.nextSessionID, 1)
+		}
+		if sid == 0 {
+			continue
+		}
+		if !h.isSessionIDInUse(sid) {
+			return sid
+		}
+	}
+	for {
+		sid := atomic.AddUint32(&h.nextSessionID, 1)
+		if sid != 0 && !h.isSessionIDInUse(sid) {
+			return sid
+		}
+	}
+}
+
+func (h *AgentHub) isSessionIDInUse(sid uint32) bool {
+	h.termMu.RLock()
+	_, inTerm := h.termSessions[sid]
+	h.termMu.RUnlock()
+	if inTerm {
+		return true
+	}
+	h.execMu.Lock()
+	_, inExec := h.execWaiters[sid]
+	h.execMu.Unlock()
+	if inExec {
+		return true
+	}
+	h.fetchMu.Lock()
+	_, inFetch := h.fetchWaiters[sid]
+	h.fetchMu.Unlock()
+	return inFetch
+}
+
 // CreateTerminalSession opens a new multiplexed terminal session on the existing Agent tunnel (0-RTT)
 func (h *AgentHub) CreateTerminalSession(clientID string, browserConn *websocket.Conn, cols, rows int) (*TerminalSession, *AgentControlClient, error) {
 	agent := h.GetAgent(clientID)
@@ -185,10 +240,7 @@ func (h *AgentHub) CreateTerminalSession(clientID string, browserConn *websocket
 		return nil, nil, fmt.Errorf("目标主机 Agent (ID: %s) 处于离线状态", clientID)
 	}
 
-	sessionID := atomic.AddUint32(&h.nextSessionID, 1)
-	if sessionID == 0 { // avoid 0 which is reserved for control
-		sessionID = atomic.AddUint32(&h.nextSessionID, 1)
-	}
+	sessionID := h.allocateSessionID()
 
 	sess := &TerminalSession{
 		SessionID:   sessionID,
@@ -217,6 +269,20 @@ func (h *AgentHub) GetTerminalSession(sessionID uint32) *TerminalSession {
 	h.termMu.RLock()
 	defer h.termMu.RUnlock()
 	return h.termSessions[sessionID]
+}
+
+// GetTerminalSessionForClient looks up a session by ID only if it belongs to clientID.
+func (h *AgentHub) GetTerminalSessionForClient(clientID string, sessionID uint32) *TerminalSession {
+	if clientID == "" {
+		return nil
+	}
+	h.termMu.RLock()
+	defer h.termMu.RUnlock()
+	sess := h.termSessions[sessionID]
+	if sess == nil || sess.ClientID != clientID {
+		return nil
+	}
+	return sess
 }
 
 // CloseTerminalSession removes the session and notifies the agent
@@ -284,10 +350,7 @@ func (h *AgentHub) ExecScriptStream(ctx context.Context, clientID string, script
 		return nil, fmt.Errorf("目标主机 Agent (ID: %s) 处于离线状态", clientID)
 	}
 
-	sessionID := atomic.AddUint32(&h.nextSessionID, 1)
-	if sessionID == 0 {
-		sessionID = atomic.AddUint32(&h.nextSessionID, 1)
-	}
+	sessionID := h.allocateSessionID()
 
 	w := &execWaiter{
 		clientID: clientID,
@@ -318,6 +381,18 @@ func (h *AgentHub) ExecScriptStream(ctx context.Context, clientID string, script
 
 // DispatchExecOutput forwards a streaming output chunk from agent to the waiting caller.
 func (h *AgentHub) DispatchExecOutput(sessionID uint32, chunk []byte) {
+	h.dispatchExecOutput("", sessionID, chunk)
+}
+
+// DispatchExecOutputForClient forwards a streaming output chunk only if sessionID belongs to clientID.
+func (h *AgentHub) DispatchExecOutputForClient(clientID string, sessionID uint32, chunk []byte) {
+	if clientID == "" {
+		return
+	}
+	h.dispatchExecOutput(clientID, sessionID, chunk)
+}
+
+func (h *AgentHub) dispatchExecOutput(clientID string, sessionID uint32, chunk []byte) {
 	if len(chunk) == 0 {
 		return
 	}
@@ -325,6 +400,9 @@ func (h *AgentHub) DispatchExecOutput(sessionID uint32, chunk []byte) {
 	w, ok := h.execWaiters[sessionID]
 	h.execMu.Unlock()
 	if !ok || w == nil {
+		return
+	}
+	if clientID != "" && w.clientID != clientID {
 		return
 	}
 
@@ -340,28 +418,45 @@ func (h *AgentHub) DispatchExecOutput(sessionID uint32, chunk []byte) {
 
 // DispatchExecResult dispatches the command execution response from agent to the waiting caller
 func (h *AgentHub) DispatchExecResult(sessionID uint32, exitCode int, output string) {
+	h.dispatchExecResult("", sessionID, exitCode, output)
+}
+
+// DispatchExecResultForClient dispatches the command execution response only if sessionID belongs to clientID.
+func (h *AgentHub) DispatchExecResultForClient(clientID string, sessionID uint32, exitCode int, output string) {
+	if clientID == "" {
+		return
+	}
+	h.dispatchExecResult(clientID, sessionID, exitCode, output)
+}
+
+func (h *AgentHub) dispatchExecResult(clientID string, sessionID uint32, exitCode int, output string) {
 	h.execMu.Lock()
 	w, ok := h.execWaiters[sessionID]
 	h.execMu.Unlock()
 
-	if ok && w != nil {
-		w.mu.Lock()
-		finalOutput := output
-		if w.hasChunks {
-			if output != "" && w.buf.Len() == 0 {
-				w.buf.WriteString(output)
-			}
-			finalOutput = w.buf.String()
-		} else if output != "" && w.onChunk != nil {
-			// Fallback for older agents that only send output in FrameExecResp
-			w.onChunk([]byte(output))
-		}
-		w.mu.Unlock()
+	if !ok || w == nil {
+		return
+	}
+	if clientID != "" && w.clientID != clientID {
+		return
+	}
 
-		select {
-		case w.ch <- &ExecResult{ExitCode: exitCode, Output: finalOutput}:
-		default:
+	w.mu.Lock()
+	finalOutput := output
+	if w.hasChunks {
+		if output != "" && w.buf.Len() == 0 {
+			w.buf.WriteString(output)
 		}
+		finalOutput = w.buf.String()
+	} else if output != "" && w.onChunk != nil {
+		// Fallback for older agents that only send output in FrameExecResp
+		w.onChunk([]byte(output))
+	}
+	w.mu.Unlock()
+
+	select {
+	case w.ch <- &ExecResult{ExitCode: exitCode, Output: finalOutput}:
+	default:
 	}
 }
 
@@ -372,10 +467,7 @@ func (h *AgentHub) FetchRemote(ctx context.Context, clientID string, req *model.
 		return nil, fmt.Errorf("目标主机 Agent (ID: %s) 处于离线状态", clientID)
 	}
 
-	sessionID := atomic.AddUint32(&h.nextSessionID, 1)
-	if sessionID == 0 {
-		sessionID = atomic.AddUint32(&h.nextSessionID, 1)
-	}
+	sessionID := h.allocateSessionID()
 
 	w := &fetchWaiter{
 		clientID: clientID,
@@ -413,19 +505,36 @@ func (h *AgentHub) FetchRemote(ctx context.Context, clientID string, req *model.
 
 // DispatchFetchResult dispatches the remote fetch response from agent to the waiting caller
 func (h *AgentHub) DispatchFetchResult(sessionID uint32, payload []byte) {
+	h.dispatchFetchResult("", sessionID, payload)
+}
+
+// DispatchFetchResultForClient dispatches the remote fetch response only if sessionID belongs to clientID.
+func (h *AgentHub) DispatchFetchResultForClient(clientID string, sessionID uint32, payload []byte) {
+	if clientID == "" {
+		return
+	}
+	h.dispatchFetchResult(clientID, sessionID, payload)
+}
+
+func (h *AgentHub) dispatchFetchResult(clientID string, sessionID uint32, payload []byte) {
+	h.fetchMu.Lock()
+	w, ok := h.fetchWaiters[sessionID]
+	h.fetchMu.Unlock()
+
+	if !ok || w == nil {
+		return
+	}
+	if clientID != "" && w.clientID != clientID {
+		return
+	}
+
 	var resp model.RemoteFetchResp
 	if err := json.Unmarshal(payload, &resp); err != nil {
 		resp = model.RemoteFetchResp{Error: fmt.Sprintf("反序列化代拉响应失败: %v", err)}
 	}
 
-	h.fetchMu.Lock()
-	w, ok := h.fetchWaiters[sessionID]
-	h.fetchMu.Unlock()
-
-	if ok && w != nil {
-		select {
-		case w.ch <- &resp:
-		default:
-		}
+	select {
+	case w.ch <- &resp:
+	default:
 	}
 }

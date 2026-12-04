@@ -239,9 +239,6 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               节点前缀（可选）
-              <span className="text-slate-500 font-normal ml-1">
-                未填写则保持原名；若填写将直接拼在节点名前（亦可在转换规则中用 &#123;source&#125; 自定义）
-              </span>
             </label>
             <input
               value={prefix}
@@ -360,33 +357,30 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 请求网络
-                <span className="text-slate-500 font-normal ml-1">
-                  若订阅源被墙或需境外网络，可由在线节点代拉
-                </span>
               </label>
               <select
                 value={proxyMode}
                 onChange={(e) => setProxyMode(e.target.value)}
                 className="w-full glass-input rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent cursor-pointer"
               >
-                <option value="direct">直连 (控制台本机网络直接拉取)</option>
+                <option value="direct">直连（面板本机拉取）</option>
                 <option value="auto">
-                  自动节点池代拉 (自动优选在线延迟最低节点{proxyNodes.length > 0 ? ` · ${proxyNodes.length} 个节点就绪` : ''})
+                  自动节点池代拉{proxyNodes.length > 0 ? `（${proxyNodes.length} 个在线）` : ''}
                 </option>
                 {proxyNodes.map((n) => (
                   <option key={n.id} value={`node:${n.id}`}>
-                    指定节点代拉: {n.name} {n.country_code ? `(${n.country_code})` : ''} {n.latency_ms > 0 ? `· ${Math.round(n.latency_ms)}ms` : ''}
+                    指定节点: {n.name} {n.country_code ? `(${n.country_code})` : ''} {n.latency_ms > 0 ? `· ${Math.round(n.latency_ms)}ms` : ''}
                   </option>
                 ))}
                 {proxyMode.startsWith('node:') && !proxyNodes.some((n) => `node:${n.id}` === proxyMode) && (
                   <option value={proxyMode} disabled>
-                    当前指定节点 (离线或不可用): {proxyMode.replace('node:', '')}
+                    指定节点离线: {proxyMode.replace('node:', '')}
                   </option>
                 )}
               </select>
               {proxyMode.startsWith('node:') && !proxyNodes.some((n) => `node:${n.id}` === proxyMode) && (
                 <p className="text-2xs text-warn mt-1">
-                  当前指定的探针节点离线，实际拉取时系统将自动降级为直连。
+                  指定节点离线，拉取时将自动降级为直连。
                 </p>
               )}
             </div>
@@ -396,36 +390,33 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 节点测活网络
-                <span className="text-slate-500 font-normal ml-1">
-                  家宽或需前置中转的节点无法从 CN 直连测活，可指定海外在线 VPS 节点代测
-                </span>
               </label>
               <select
                 value={probeMode}
                 onChange={(e) => setProbeMode(e.target.value)}
                 className="w-full glass-input rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-accent cursor-pointer"
               >
-                <option value="direct">直连测活 (控制台本机直接探测，默认)</option>
+                <option value="direct">直连测活（默认）</option>
                 <option value="follow">
-                  跟随请求网络设置 ({proxyMode === 'direct' ? '当前为直连' : proxyMode === 'auto' ? '当前为自动节点池' : '当前为指定节点'})
+                  跟随请求网络设置
                 </option>
                 <option value="auto">
-                  自动海外节点池代测 (优先选择非 CN 在线 VPS{proxyNodes.length > 0 ? ` · ${proxyNodes.length} 个节点就绪` : ''})
+                  自动海外节点池代测{proxyNodes.length > 0 ? `（${proxyNodes.length} 个在线）` : ''}
                 </option>
                 {proxyNodes.map((n) => (
                   <option key={n.id} value={`node:${n.id}`}>
-                    指定节点代测: {n.name} {n.country_code ? `(${n.country_code})` : ''} {n.latency_ms > 0 ? `· ${Math.round(n.latency_ms)}ms` : ''}
+                    指定节点: {n.name} {n.country_code ? `(${n.country_code})` : ''} {n.latency_ms > 0 ? `· ${Math.round(n.latency_ms)}ms` : ''}
                   </option>
                 ))}
                 {probeMode.startsWith('node:') && !proxyNodes.some((n) => `node:${n.id}` === probeMode) && (
                   <option value={probeMode} disabled>
-                    当前指定代测节点 (离线或不可用): {probeMode.replace('node:', '')}
+                    指定节点离线: {probeMode.replace('node:', '')}
                   </option>
                 )}
               </select>
               {probeMode.startsWith('node:') && !proxyNodes.some((n) => `node:${n.id}` === probeMode) && (
                 <p className="text-2xs text-warn mt-1">
-                  当前指定的代测节点离线，测活将返回代测不可用提示，不会误回退 CN 直连。
+                  指定的代测节点离线，测活将返回不可用提示。
                 </p>
               )}
               {probeMode === 'follow' && proxyMode === 'direct' && (

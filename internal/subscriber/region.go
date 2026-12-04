@@ -427,6 +427,11 @@ var regionCodes = map[string]string{
 	"🇨🇳中国":   "CN",
 }
 
+// DetectRegionCode 从名称推断地区码（HK/JP/US…）；未命中返回空串。
+func DetectRegionCode(name string) string {
+	return detectRegionCode(name)
+}
+
 // detectRegionCode 从名称推断地区码（HK/JP/US…）；未命中返回空串。
 func detectRegionCode(name string) string {
 	return regionCodes[detectRegion(name)]

@@ -13,7 +13,6 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
-  escapeRegexToken,
   findMatchingToken,
   regexToTokens,
   safeRegexMatch,
@@ -59,7 +58,6 @@ export interface EvalResult {
 export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
   filter,
   exclude,
-  groupName,
   scopeMode: externalScopeMode,
   onlySelfBuilt = false,
   excludeSongzhong = false,
@@ -456,6 +454,21 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
             >
               条件筛选
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setScopeMode('self');
+                onChange({ scope_mode: 'self', filter: '', only_self_built: true });
+              }}
+              className={`px-2.5 py-1 rounded text-2xs font-medium transition cursor-pointer ${
+                scopeMode === 'self'
+                  ? 'bg-white/70 dark:bg-white/10 text-accent shadow-2xs font-semibold'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              仅自建
+            </button>
           </div>
         </div>
 
@@ -521,7 +534,109 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
       )}
 
       {/* 第二部分：可视化标签模式 */}
-      {mode === 'visual' && scopeMode !== 'self' && (
+      {mode === 'visual' && scopeMode !== 'self' && (() => {
+        const renderExcludeEditor = (
+          title: string,
+          emptyHint: string,
+          placeholder: string,
+          fullWidth: boolean
+        ) => (
+          <div className={`space-y-1.5 p-2 rounded-md bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800 ${fullWidth ? '' : 'flex flex-col justify-between'}`}>
+            <div className="space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center space-x-1">
+                  <ShieldAlert size={12} className="text-bad shrink-0" />
+                  <span>{title}</span>
+                  <span className="text-slate-400 dark:text-slate-500 font-normal text-2xs">(命中即剔除):</span>
+                </span>
+                {excludeTokens.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onChange({ exclude: '' })}
+                    className="text-2xs text-bad hover:underline cursor-pointer transition-colors"
+                  >
+                    清空
+                  </button>
+                )}
+              </div>
+
+              <div
+                onClick={() => excludeInputRef.current?.focus()}
+                className="flex flex-wrap items-center gap-1.5 min-h-[30px] max-h-[68px] overflow-y-auto p-1.5 rounded bg-white/40 dark:bg-white/[0.04] border border-dashed border-slate-200/80 dark:border-white/10 cursor-text"
+              >
+                {excludeTokens.map((token) => (
+                  <span
+                    key={token}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      handleEditExcludeToken(token);
+                    }}
+                    title="双击编辑，点 × 删除"
+                    className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs bg-bad/10 text-bad border border-bad/25 hover:bg-bad/15 hover:border-bad/40 select-none cursor-pointer transition-colors"
+                  >
+                    <span className="font-mono text-xs font-medium">{token}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRemoveExcludeToken(token);
+                      }}
+                      className="text-bad hover:text-bad/80 cursor-pointer p-0.5 rounded transition-colors"
+                      title={`移除排除标签 "${token}"`}
+                    >
+                      <X size={10} />
+                    </button>
+                  </span>
+                ))}
+
+                {excludeTokens.length === 0 && (
+                  <span className="text-xs text-slate-400 italic px-1 select-none">
+                    {emptyHint}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1 pt-1">
+              <div className="flex items-center space-x-1">
+                <input
+                  ref={excludeInputRef}
+                  type="text"
+                  value={excludeInput}
+                  onChange={handleExcludeInputChange}
+                  onKeyDown={handleExcludeKeyDown}
+                  onBlur={handleExcludeBlur}
+                  placeholder={placeholder}
+                  className="flex-1 min-w-0 bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-bad font-mono"
+                />
+                <button
+                  type="button"
+                  disabled={!excludeInput.trim()}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleAddExcludeTokens(excludeInput)}
+                  className={`${fullWidth ? 'px-2.5' : 'px-2'} py-1 rounded bg-bad hover:bg-bad/85 active:bg-bad/80 disabled:opacity-40 text-white text-xs font-medium cursor-pointer transition flex items-center space-x-0.5 shrink-0`}
+                >
+                  <Plus size={12} />
+                  <span>{fullWidth ? '添加排除' : '加'}</span>
+                </button>
+              </div>
+
+              {!fullWidth && exclude && (
+                <div className="pt-0.5 flex items-center space-x-1 text-2xs">
+                  <span className="text-slate-400 shrink-0 text-3xs">正则:</span>
+                  <code
+                    className="font-mono text-bad truncate bg-white/55 dark:bg-white/[0.08] px-1 py-0.2 rounded text-3xs max-w-full"
+                    title={exclude}
+                  >
+                    {exclude}
+                  </code>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+
+        return (
         <div className="pt-0.5">
           {scopeMode === 'rule' ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -622,184 +737,15 @@ export const SubFilterRuleEditor: React.FC<SubFilterRuleEditorProps> = ({
               </div>
 
               {/* B. 排除关键词标签编辑器 */}
-              <div className="space-y-1.5 p-2 rounded-md bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800 flex flex-col justify-between">
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center space-x-1">
-                      <ShieldAlert size={12} className="text-bad shrink-0" />
-                      <span>排除词</span>
-                      <span className="text-slate-400 dark:text-slate-500 font-normal text-2xs">(命中即剔除):</span>
-                    </span>
-                    {excludeTokens.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => onChange({ exclude: '' })}
-                        className="text-2xs text-bad hover:text-bad hover:underline cursor-pointer transition-colors"
-                      >
-                        清空
-                      </button>
-                    )}
-                  </div>
-
-                  {/* 排除标签列表 */}
-                  <div
-                    onClick={() => excludeInputRef.current?.focus()}
-                    className="flex flex-wrap items-center gap-1.5 min-h-[30px] max-h-[68px] overflow-y-auto p-1.5 rounded bg-white/40 dark:bg-white/[0.04] border border-dashed border-slate-200/80 dark:border-white/10 cursor-text"
-                  >
-                    {excludeTokens.map((token) => (
-                      <span
-                        key={token}
-                        onDoubleClick={(e) => {
-                          e.stopPropagation();
-                          handleEditExcludeToken(token);
-                        }}
-                        title="双击编辑，点 × 删除"
-                        className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs bg-bad/10 text-bad border border-bad/25 hover:bg-bad/15 hover:border-bad/40 select-none cursor-pointer transition-colors"
-                      >
-                        <span className="font-mono text-xs font-medium">{token}</span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleRemoveExcludeToken(token);
-                          }}
-                          className="text-bad hover:text-bad/80 cursor-pointer p-0.5 rounded transition-colors"
-                          title={`移除排除标签 "${token}"`}
-                        >
-                          <X size={10} />
-                        </button>
-                      </span>
-                    ))}
-
-                    {excludeTokens.length === 0 && (
-                      <span className="text-xs text-slate-400 italic px-1 select-none">
-                        未添加排除词
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* 添加排除标签输入栏 */}
-                <div className="space-y-1 pt-1">
-                  <div className="flex items-center space-x-1">
-                    <input
-                      ref={excludeInputRef}
-                      type="text"
-                      value={excludeInput}
-                      onChange={handleExcludeInputChange}
-                      onKeyDown={handleExcludeKeyDown}
-                      onBlur={handleExcludeBlur}
-                      placeholder="排除词，回车/逗号添加"
-                      className="flex-1 min-w-0 bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-bad font-mono"
-                    />
-                    <button
-                      type="button"
-                      disabled={!excludeInput.trim()}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => handleAddExcludeTokens(excludeInput)}
-                      className="px-2 py-1 rounded bg-bad hover:bg-bad active:bg-bad disabled:opacity-40 text-white text-xs font-medium cursor-pointer transition flex items-center space-x-0.5 shrink-0"
-                    >
-                      <Plus size={12} />
-                      <span>加</span>
-                    </button>
-                  </div>
-
-                  {exclude && (
-                    <div className="pt-0.5 flex items-center space-x-1 text-2xs">
-                      <span className="text-slate-400 shrink-0 text-3xs">正则:</span>
-                      <code
-                        className="font-mono text-bad truncate bg-white/55 dark:bg-white/[0.08] px-1 py-0.2 rounded text-3xs max-w-full"
-                        title={exclude}
-                      >
-                        {exclude}
-                      </code>
-                    </div>
-                  )}
-                </div>
-              </div>
+              {renderExcludeEditor('排除词', '未添加排除词', '排除词，回车/逗号添加', false)}
             </div>
           ) : (
             /* scopeMode === 'all': 全量模式下仅展示排除词 */
-            <div className="space-y-1.5 p-2 rounded-md bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center space-x-1">
-                  <ShieldAlert size={12} className="text-bad shrink-0" />
-                  <span>全部节点模式 · 排除词</span>
-                  <span className="text-slate-400 dark:text-slate-500 font-normal text-2xs">(命中即剔除):</span>
-                </span>
-                {excludeTokens.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => onChange({ exclude: '' })}
-                    className="text-2xs text-bad hover:text-bad hover:underline cursor-pointer transition-colors"
-                  >
-                    清空
-                  </button>
-                )}
-              </div>
-
-              <div
-                onClick={() => excludeInputRef.current?.focus()}
-                className="flex flex-wrap items-center gap-1.5 min-h-[30px] max-h-[68px] overflow-y-auto p-1.5 rounded bg-white/40 dark:bg-white/[0.04] border border-dashed border-slate-200/80 dark:border-white/10 cursor-text"
-              >
-                {excludeTokens.map((token) => (
-                  <span
-                    key={token}
-                    onDoubleClick={(e) => {
-                      e.stopPropagation();
-                      handleEditExcludeToken(token);
-                    }}
-                    title="双击编辑，点 × 删除"
-                    className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs bg-bad/10 text-bad border border-bad/25 hover:bg-bad/15 hover:border-bad/40 select-none cursor-pointer transition-colors"
-                  >
-                    <span className="font-mono text-xs font-medium">{token}</span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleRemoveExcludeToken(token);
-                      }}
-                      className="text-bad hover:text-bad/80 cursor-pointer p-0.5 rounded transition-colors"
-                      title={`移除排除标签 "${token}"`}
-                    >
-                      <X size={10} />
-                    </button>
-                  </span>
-                ))}
-
-                {excludeTokens.length === 0 && (
-                  <span className="text-xs text-slate-400 italic px-1 select-none">
-                    未配置排除词，全部节点均入组
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center space-x-1 pt-0.5">
-                <input
-                  ref={excludeInputRef}
-                  type="text"
-                  value={excludeInput}
-                  onChange={handleExcludeInputChange}
-                  onKeyDown={handleExcludeKeyDown}
-                  onBlur={handleExcludeBlur}
-                  placeholder="输入排除词，如到期、官网、测试，逗号或回车添加"
-                  className="flex-1 bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-bad font-mono"
-                />
-                <button
-                  type="button"
-                  disabled={!excludeInput.trim()}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleAddExcludeTokens(excludeInput)}
-                  className="px-2.5 py-1 rounded bg-bad hover:bg-bad active:bg-bad disabled:opacity-40 text-white text-xs font-medium cursor-pointer transition flex items-center space-x-0.5 shrink-0"
-                >
-                  <Plus size={12} />
-                  <span>添加排除</span>
-                </button>
-              </div>
-            </div>
+            renderExcludeEditor('全部节点模式 · 排除词', '未配置排除词，全部节点均入组', '输入排除词，如到期、官网、测试，逗号或回车添加', true)
           )}
         </div>
-      )}
+        );
+      })()}
 
       {/* 第三部分：高级原生正则模式 */}
       {mode === 'raw' && scopeMode !== 'self' && (

@@ -27,6 +27,7 @@ import {
 import { requestJson, requestPostJson, requestDelete, apiFetch } from '../utils/api';
 import { formatBytes } from '../utils/format';
 import { loadPlugin, unloadPlugin } from '../plugins/loader';
+import { useModalBackdrop } from '../hooks/useModalBackdrop';
 import { PluginItem, MarketPluginItem, MarketResponse, MirrorConfig, PluginRepositoryItem } from '../plugins/types';
 
 interface PluginMarketModalProps {
@@ -53,8 +54,16 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
   const [marketPlugins, setMarketPlugins] = useState<MarketPluginItem[]>([]);
   const [loadingMarket, setLoadingMarket] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string>('all');
   const [catalogVersion, setCatalogVersion] = useState<string>('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   // Repositories state
   const [repositories, setRepositories] = useState<PluginRepositoryItem[]>([]);
@@ -131,7 +140,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
         params.set('refresh', 'true');
         params.set('_t', String(Date.now()));
       }
-      if (searchQuery.trim()) params.set('q', searchQuery.trim());
+      if (debouncedSearchQuery.trim()) params.set('q', debouncedSearchQuery.trim());
       if (selectedTag && selectedTag !== 'all') params.set('tag', selectedTag);
       if (selectedRepo && selectedRepo !== 'all') params.set('repo', selectedRepo);
 
@@ -150,7 +159,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
     } finally {
       setLoadingMarket(false);
     }
-  }, [searchQuery, selectedTag, selectedRepo]);
+  }, [debouncedSearchQuery, selectedTag, selectedRepo]);
 
   // 3. Fetch Repositories
   const fetchRepositories = useCallback(async () => {
@@ -495,40 +504,29 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
   };
 
   const autoEnableCheckboxId = useId();
+  const backdropProps = useModalBackdrop(onClose, isOpen);
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 glass-backdrop transition-opacity duration-150"
-        onClick={onClose}
-      />
-
+    <div
+      className="fixed inset-0 z-50 glass-backdrop flex items-center justify-center p-3 sm:p-4"
+      {...backdropProps}
+    >
       {/* Modal Dialog */}
       <div
-        className="relative w-full max-w-4xl glass-modal rounded-xl overflow-hidden z-10 duration-150 flex flex-col max-h-[90vh]"
+        className="relative w-full max-w-4xl glass-modal rounded-xl overflow-hidden duration-150 flex flex-col max-h-[90vh]"
         role="dialog"
         aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="px-5 py-3.5 border-b glass-chrome flex items-center justify-between gap-3">
           <div className="flex items-center space-x-2.5">
             <Boxes size={18} className="text-accent shrink-0" />
-            <div>
-              <div className="flex items-center space-x-2">
-                <h2 className="text-base font-semibold text-slate-900 dark:text-white tracking-tight">
-                  插件中心与扩展市场
-                </h2>
-                <span className="text-xs font-mono text-slate-400 bg-white/55 dark:bg-white/[0.08] px-1.5 py-0.5 rounded">
-                  ESM Hot-Plug
-                </span>
-              </div>
-              <p className="text-2xs text-slate-500 dark:text-slate-400">
-                插件独立进程运行，支持 ESM 扩展、SQLite 存储与多来源安装
-              </p>
-            </div>
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white tracking-tight">
+              插件中心与扩展市场
+            </h2>
           </div>
           <button
             onClick={onClose}
@@ -1568,10 +1566,9 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
 
         {/* Footer */}
         <div className="px-5 py-3 border-t glass-chrome flex items-center justify-between text-2xs text-slate-500 dark:text-slate-400">
-          <div className="flex items-center space-x-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-ok" />
-            <span>Plugin Supervisor: Fork/Exec UDS IPC</span>
-          </div>
+          <span className="tabular-nums">
+            已安装 {installedPlugins.length} 个插件 · 运行中 {installedPlugins.filter((p) => p.status === 'enabled').length} 个
+          </span>
           <button
             onClick={onClose}
             className="px-3 py-1.5 rounded-md glass-btn text-slate-700 dark:text-slate-300 text-xs font-medium cursor-pointer"

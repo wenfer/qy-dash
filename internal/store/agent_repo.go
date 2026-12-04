@@ -282,8 +282,8 @@ func (r *AgentRepository) UpdateMCPTokenLastUsed(id string) error {
 // CreateConfirmation creates a pending double-confirmation request for MCP write operations.
 func (r *AgentRepository) CreateConfirmation(c *model.AgentConfirmation) error {
 	query := `
-	INSERT INTO agent_confirmation (confirm_id, token_id, plan_digest, plan_data, status, expires_at, created_at)
-	VALUES (?, ?, ?, ?, ?, ?, ?)
+	INSERT INTO agent_confirmation (confirm_id, token_id, tool_name, plan_digest, plan_data, status, expires_at, created_at)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	if c.CreatedAt.IsZero() {
 		c.CreatedAt = time.Now().UTC()
@@ -292,7 +292,7 @@ func (r *AgentRepository) CreateConfirmation(c *model.AgentConfirmation) error {
 		c.Status = "pending"
 	}
 	_, err := r.db.Exec(query,
-		c.ConfirmID, c.TokenID, c.PlanDigest, c.PlanData,
+		c.ConfirmID, c.TokenID, c.ToolName, c.PlanDigest, c.PlanData,
 		c.Status, c.ExpiresAt, c.CreatedAt,
 	)
 	return err
@@ -301,13 +301,13 @@ func (r *AgentRepository) CreateConfirmation(c *model.AgentConfirmation) error {
 // GetConfirmation retrieves confirmation by confirm_id.
 func (r *AgentRepository) GetConfirmation(confirmID string) (*model.AgentConfirmation, error) {
 	query := `
-	SELECT confirm_id, token_id, plan_digest, plan_data, status, expires_at, created_at
+	SELECT confirm_id, token_id, tool_name, plan_digest, plan_data, status, expires_at, created_at
 	FROM agent_confirmation
 	WHERE confirm_id = ?
 	`
 	var c model.AgentConfirmation
 	err := r.db.QueryRow(query, confirmID).Scan(
-		&c.ConfirmID, &c.TokenID, &c.PlanDigest, &c.PlanData,
+		&c.ConfirmID, &c.TokenID, &c.ToolName, &c.PlanDigest, &c.PlanData,
 		&c.Status, &c.ExpiresAt, &c.CreatedAt,
 	)
 	if err == sql.ErrNoRows {
@@ -322,7 +322,7 @@ func (r *AgentRepository) GetConfirmation(confirmID string) (*model.AgentConfirm
 // ListPendingConfirmations returns all active pending confirmation requests.
 func (r *AgentRepository) ListPendingConfirmations() ([]model.AgentConfirmation, error) {
 	query := `
-	SELECT confirm_id, token_id, plan_digest, plan_data, status, expires_at, created_at
+	SELECT confirm_id, token_id, tool_name, plan_digest, plan_data, status, expires_at, created_at
 	FROM agent_confirmation
 	WHERE status = 'pending' AND expires_at > CURRENT_TIMESTAMP
 	ORDER BY created_at DESC
@@ -337,7 +337,7 @@ func (r *AgentRepository) ListPendingConfirmations() ([]model.AgentConfirmation,
 	for rows.Next() {
 		var c model.AgentConfirmation
 		if err := rows.Scan(
-			&c.ConfirmID, &c.TokenID, &c.PlanDigest, &c.PlanData,
+			&c.ConfirmID, &c.TokenID, &c.ToolName, &c.PlanDigest, &c.PlanData,
 			&c.Status, &c.ExpiresAt, &c.CreatedAt,
 		); err != nil {
 			return nil, err

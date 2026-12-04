@@ -578,8 +578,8 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               />
               <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
                 {networkType === 'ipv4_nat'
-                  ? 'NAT 机器必须填入服务商分配的公网入口/映射 IPv4 地址（探针自测仅能拿到出口网关 IP）。'
-                  : '机器仅识别到 IPv6 或处于 NAT 端口转发网络时，可在此手动指定公网入口 IPv4。'}
+                  ? 'NAT 机器需填入服务商分配的公网入口 IPv4。'
+                  : '留空由探针自动上报，NAT 转发环境可手动指定入口 IPv4。'}
               </p>
             </div>
 
@@ -587,10 +587,10 @@ export const ServerModal: React.FC<ServerModalProps> = ({
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block text-slate-700 dark:text-slate-300 font-medium">
-                  IPv6 地址 <span className="text-slate-400 dark:text-slate-500 font-normal">(公网 IPv6 地址)</span>
+                  IPv6 地址
                 </label>
                 {initialServer.detected_ipv6 && (
-                  <span className="text-2xs text-slate-500 dark:text-slate-400 dark:text-slate-500 font-mono">
+                  <span className="text-2xs text-slate-400 dark:text-slate-500 font-mono">
                     探针上报: {initialServer.detected_ipv6}
                   </span>
                 )}
@@ -603,15 +603,12 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 disabled={networkType === 'ipv4_only'}
                 className="w-full glass-input rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed"
               />
-              <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
-                支持双栈或仅 IPv6 节点，留空将由探针心跳自动识别并上报。
-              </p>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
-                  主机通信地址 <span className="text-slate-400 dark:text-slate-500 font-normal">(探针通信)</span>
+                  主机通信地址
                 </label>
                 <div
                   className="w-full glass-section rounded-lg px-3 py-2 text-slate-600 dark:text-slate-400 font-mono text-xs truncate select-all"
@@ -622,7 +619,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
               </div>
               <div>
                 <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
-                  最后上报时间 <span className="text-slate-400 dark:text-slate-500 font-normal">(在线状态)</span>
+                  最后上报时间
                 </label>
                 <div className="w-full glass-section rounded-lg px-3 py-2 text-slate-700 dark:text-slate-300 font-mono text-xs flex items-center justify-between">
                   <span>{initialServer.last_reported_at ? formatDateTime(initialServer.last_reported_at) : '从未上报'}</span>

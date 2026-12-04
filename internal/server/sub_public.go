@@ -184,7 +184,6 @@ func (s *Server) handleSubPublic(w http.ResponseWriter, r *http.Request) {
 		userinfo := fmt.Sprintf("upload=0; download=%d; total=%d; expire=%d",
 			out.TrafficUsedBytes, out.TrafficLimitBytes, expireTimestamp)
 		w.Header().Set("Subscription-Userinfo", userinfo)
-		w.Header().Set("subscription-userinfo", userinfo)
 	}
 
 	// 超额或到期拦截处理

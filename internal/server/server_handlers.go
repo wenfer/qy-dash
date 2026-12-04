@@ -135,6 +135,12 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Route: GET / POST / DELETE /api/v1/servers/:id/nq-test
+	if len(parts) >= 2 && parts[1] == "nq-test" {
+		s.handleServerNQTest(w, r, serverID)
+		return
+	}
+
 	// Route: POST /api/v1/servers/:id/connectivity-check
 	if len(parts) >= 2 && parts[1] == "connectivity-check" {
 		s.handleServerConnectivityCheck(w, r, serverID)
@@ -186,6 +192,12 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 	// Route: GET & POST /api/v1/servers/:id/ip-stack
 	if len(parts) >= 2 && parts[1] == "ip-stack" {
 		s.handleIPStack(w, r, serverID)
+		return
+	}
+
+	// Route: GET & PUT /api/v1/servers/:id/warp
+	if len(parts) >= 2 && parts[1] == "warp" {
+		s.handleServerWARP(w, r, serverID)
 		return
 	}
 
@@ -764,17 +776,21 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 	}
 
 	var req struct {
-		Core            model.ProxyCore `json:"core"`
-		Port            int             `json:"port"`
-		RealityPort     int             `json:"reality_port"`
-		Hysteria2Port   int             `json:"hysteria2_port"`
-		EnableReality   *bool           `json:"enable_reality"`
-		EnableHysteria2 *bool           `json:"enable_hysteria2"`
-		EnableBBR       *bool           `json:"enable_bbr"`
-		DestSNI         string          `json:"dest_sni"`
-		Subdomain       *string         `json:"subdomain"`
-		AutoBindCF      bool            `json:"auto_bind_cf"`
-		EnableDDNS      bool            `json:"enable_ddns"`
+		Core                  model.ProxyCore         `json:"core"`
+		Port                  int                     `json:"port"`
+		RealityPort           int                     `json:"reality_port"`
+		Hysteria2Port         int                     `json:"hysteria2_port"`
+		AnyTLSPort            int                     `json:"anytls_port"`
+		Hysteria2PortHopping  string                  `json:"hysteria2_port_hopping"`
+		EnableReality         *bool                   `json:"enable_reality"`
+		EnableHysteria2       *bool                   `json:"enable_hysteria2"`
+		EnableAnyTLS          *bool                   `json:"enable_anytls"`
+		EnableBBR             *bool                   `json:"enable_bbr"`
+		DestSNI               string                  `json:"dest_sni"`
+		Subdomain             *string                 `json:"subdomain"`
+		AutoBindCF            bool                    `json:"auto_bind_cf"`
+		EnableDDNS            bool                    `json:"enable_ddns"`
+		WARP                  *model.ServerWARPConfig `json:"warp"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		s.writeError(w, http.StatusBadRequest, "Invalid body: "+err.Error())
@@ -799,19 +815,30 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 			req.Hysteria2Port = req.RealityPort - 1
 		}
 	}
+	if req.AnyTLSPort == 0 {
+		req.AnyTLSPort = req.Hysteria2Port + 1
+		if req.AnyTLSPort > 65535 || req.AnyTLSPort == req.RealityPort {
+			req.AnyTLSPort = req.Hysteria2Port + 2
+		}
+		if req.AnyTLSPort > 65535 {
+			req.AnyTLSPort = 9443
+		}
+	}
 
 	existingNodes, err := s.nodeRepo.ListByServerID(serverID)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	var existingReality, existingHysteria *model.XrayNode
+	var existingReality, existingHysteria, existingAnyTLS *model.XrayNode
 	for _, existing := range existingNodes {
 		switch existing.Protocol {
 		case model.ProtocolVLESSReality:
 			existingReality = existing
 		case model.ProtocolHysteria2:
 			existingHysteria = existing
+		case model.ProtocolAnyTLS:
+			existingAnyTLS = existing
 		}
 	}
 	if req.Core == model.ProxyCoreSingBox && existingReality != nil {
@@ -819,7 +846,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 			req.DestSNI = existingReality.ServerName
 		}
 	}
-	domain, err := resolveDeploymentDomain(req.Subdomain, existingReality, existingHysteria)
+	domain, err := resolveDeploymentDomain(req.Subdomain, existingReality, existingHysteria, existingAnyTLS)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -840,6 +867,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 	}
 	wasXray := existingReality != nil && existingReality.Core != model.ProxyCoreSingBox
 
+	s.extendWriteDeadline(w, 6*time.Minute)
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
 	defer cancel()
 
@@ -893,7 +921,15 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		attemptedNodes = append(attemptedNodes, &model.XrayNode{Protocol: model.ProtocolVLESSReality, ListenPort: port})
 	}
 	if req.Core == model.ProxyCoreSingBox && (req.EnableHysteria2 == nil || *req.EnableHysteria2) {
-		attemptedNodes = append(attemptedNodes, &model.XrayNode{Protocol: model.ProtocolHysteria2, ListenPort: req.Hysteria2Port})
+		attemptedNodes = append(attemptedNodes, &model.XrayNode{Protocol: model.ProtocolHysteria2, ListenPort: req.Hysteria2Port, PortHopping: req.Hysteria2PortHopping})
+	}
+	if req.Core == model.ProxyCoreSingBox && req.EnableAnyTLS != nil && *req.EnableAnyTLS {
+		attemptedNodes = append(attemptedNodes, &model.XrayNode{Protocol: model.ProtocolAnyTLS, ListenPort: req.AnyTLSPort})
+	}
+
+	effectiveWARP := req.WARP
+	if effectiveWARP == nil && s.serverRepo != nil {
+		effectiveWARP, _ = s.serverRepo.GetWARPConfig(serverID, s.crypto)
 	}
 
 	var nodes []*model.XrayNode
@@ -903,21 +939,26 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		enableBBR = *req.EnableBBR
 	}
 	if req.Core == model.ProxyCoreSingBox {
-		reality, hysteria := true, true
+		reality, hysteria, anytls := true, true, false
 		if req.EnableReality != nil {
 			reality = *req.EnableReality
 		}
 		if req.EnableHysteria2 != nil {
 			hysteria = *req.EnableHysteria2
 		}
-		extraReality, extraHy := s.getActiveSingBoxUsersForServer(srv.ID)
+		if req.EnableAnyTLS != nil {
+			anytls = *req.EnableAnyTLS
+		}
+		extraReality, extraHy, extraAnyTLS := s.getActiveSingBoxUsersForServer(srv.ID)
 		result, deployErr := s.singboxDeployer.Deploy(ctx, singbox.DeployOptions{
-			Server: srv, RealityEnabled: reality, HysteriaEnabled: hysteria, EnableBBR: enableBBR,
-			RealityPort: req.RealityPort, HysteriaPort: req.Hysteria2Port,
+			Server: srv, RealityEnabled: reality, HysteriaEnabled: hysteria, AnyTLSEnabled: anytls, EnableBBR: enableBBR,
+			RealityPort: req.RealityPort, HysteriaPort: req.Hysteria2Port, AnyTLSPort: req.AnyTLSPort,
+			HysteriaPortHopping: req.Hysteria2PortHopping,
 			DestSNI: req.DestSNI, Subdomain: domain,
 			CryptoService: s.crypto, Runner: remoteRunner, LogFunc: logFunc, BeforeInstall: beforeInstall,
-			ExistingReality: existingReality, ExistingHysteria: existingHysteria,
-			ExtraRealityUsers: extraReality, ExtraHysteriaUsers: extraHy,
+			ExistingReality: existingReality, ExistingHysteria: existingHysteria, ExistingAnyTLS: existingAnyTLS,
+			ExtraRealityUsers: extraReality, ExtraHysteriaUsers: extraHy, ExtraAnyTLSUsers: extraAnyTLS,
+			WARP: effectiveWARP,
 		})
 		err = deployErr
 		if result != nil {
@@ -936,6 +977,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 			AgentRunner:   agentRunner,
 			BeforeInstall: beforeInstall,
 			ExtraClients:  extraClients,
+			WARP:          effectiveWARP,
 			LogFunc:       logFunc,
 		})
 		err = deployErr
@@ -1013,6 +1055,10 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 			s.writeError(w, http.StatusInternalServerError, "保存节点数据失败，已尝试清理新安装核心，请重新安装: "+err.Error())
 			return
 		}
+	}
+
+	if req.WARP != nil && s.serverRepo != nil {
+		_ = s.serverRepo.SaveWARPConfig(serverID, req.WARP, s.crypto)
 	}
 
 	var primary *model.XrayNode
@@ -1245,6 +1291,9 @@ func (s *Server) handleServerGFWCheck(w http.ResponseWriter, r *http.Request, se
 			log.Printf("更新服务器 %s GFW 状态失败: %v", serverID, err)
 		} else if updated, err := s.serverRepo.GetByID(serverID); err == nil && updated != nil {
 			s.probeManager.BroadcastServer(updated)
+			if s.automationEngine != nil {
+				s.automationEngine.OnGFWStatusChange(updated, srv.GFWStatusV4, srv.GFWStatusV6, v4Status, v6Status)
+			}
 		}
 	}
 
@@ -1297,6 +1346,9 @@ func (s *Server) handleServerGFWStatus(w http.ResponseWriter, r *http.Request, s
 
 	// 实时广播给所有 WebSocket 连接，消除延迟与状态闪动
 	s.probeManager.BroadcastServer(updated)
+	if s.automationEngine != nil {
+		s.automationEngine.OnGFWStatusChange(updated, srv.GFWStatusV4, srv.GFWStatusV6, v4Status, v6Status)
+	}
 
 	s.writeJSON(w, http.StatusOK, map[string]any{
 		"success": true,

@@ -3,6 +3,7 @@ package xray
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -26,6 +27,7 @@ type DeployOptions struct {
 	AgentRunner   func(script string) (string, error)
 	BeforeInstall func() error
 	ExtraClients  []VLESSClient
+	WARP          *model.ServerWARPConfig
 }
 
 // DeployResult holds the outcome of a successful deployment
@@ -41,6 +43,8 @@ func NewDeployOrchestrator() *DeployOrchestrator {
 	return &DeployOrchestrator{}
 }
 
+var safeVersionPattern = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z._-]+)?$`)
+
 func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*DeployResult, error) {
 	log := func(format string, args ...any) {
 		msg := fmt.Sprintf(format, args...)
@@ -51,6 +55,9 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 
 	if opts.XrayVersion == "" {
 		opts.XrayVersion = "v1.8.24"
+	}
+	if !safeVersionPattern.MatchString(opts.XrayVersion) {
+		return nil, fmt.Errorf("非法的 Xray 版本号格式: %q", opts.XrayVersion)
 	}
 	if opts.DestSNI == "" {
 		opts.DestSNI = DefaultDestSNI
@@ -84,7 +91,15 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 		return nil, err
 	}
 
-	cfgJSON, err := GenerateRealityConfigWithClients(opts.Port, nodeUUID, opts.DestSNI, keyPair.PrivateKey, shortID, opts.ExtraClients)
+	cfgJSON, err := GenerateRealityConfigWithOptions(RealityConfigOptions{
+		Port:         opts.Port,
+		UUID:         nodeUUID,
+		DestSNI:      opts.DestSNI,
+		PrivateKey:   keyPair.PrivateKey,
+		ShortID:      shortID,
+		ExtraClients: opts.ExtraClients,
+		WARP:         opts.WARP,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("生成 Xray 配置文件失败: %w", err)
 	}
@@ -174,6 +189,15 @@ fi
 	}
 	// 4. Download and Install Xray binary
 	log("[4/6] 正在远端下载并安装 Xray-core (%s)...", opts.XrayVersion)
+	xrayInstallPkgs := proxycore.InstallPackagesShellSnippet(
+		"! command -v curl >/dev/null 2>&1 || ! command -v unzip >/dev/null 2>&1",
+		"    if ! command -v curl >/dev/null 2>&1; then PKGS=\"$PKGS curl wget\"; fi\n    if ! command -v unzip >/dev/null 2>&1; then PKGS=\"$PKGS unzip\"; fi",
+	)
+	mirrorURLs := proxycore.MirrorDownloadURLs("https://github.com/XTLS/Xray-core/releases/download/${VERSION}/${TARGET_FILE}")
+	var mirrorURLArgs []string
+	for _, u := range mirrorURLs {
+		mirrorURLArgs = append(mirrorURLArgs, fmt.Sprintf("    %q", u))
+	}
 	installScript := fmt.Sprintf(`
 set -e
 ARCH="%s"
@@ -182,37 +206,14 @@ mkdir -p /tmp/xray_install
 cd /tmp/xray_install
 
 echo "准备检查并补齐安装工具 (curl, unzip, wget)..."
-if ! command -v curl >/dev/null 2>&1 || ! command -v unzip >/dev/null 2>&1; then
-    PKGS="ca-certificates"
-    if ! command -v curl >/dev/null 2>&1; then PKGS="$PKGS curl wget"; fi
-    if ! command -v unzip >/dev/null 2>&1; then PKGS="$PKGS unzip"; fi
-    if command -v apt-get >/dev/null 2>&1; then
-        apt-get update -qq >/dev/null 2>&1 || true
-        apt-get install -y -qq $PKGS >/dev/null 2>&1 || true
-    elif command -v dnf >/dev/null 2>&1; then
-        dnf install -y -q --setopt=timeout=10 $PKGS >/dev/null 2>&1 || true
-    elif command -v microdnf >/dev/null 2>&1; then
-        microdnf install -y $PKGS >/dev/null 2>&1 || true
-    elif command -v yum >/dev/null 2>&1; then
-        yum install -y -q --setopt=timeout=10 --setopt=retries=1 $PKGS >/dev/null 2>&1 || true
-    elif command -v apk >/dev/null 2>&1; then
-        apk add --no-cache $PKGS >/dev/null 2>&1 || true
-    elif command -v zypper >/dev/null 2>&1; then
-        zypper --non-interactive install --no-recommends $PKGS >/dev/null 2>&1 || true
-    elif command -v pacman >/dev/null 2>&1; then
-        pacman -Sy --noconfirm --needed $PKGS >/dev/null 2>&1 || true
-    fi
-fi
+%s
 
 TARGET_FILE="Xray-linux-${ARCH}.zip"
 DOWNLOAD_SUCCESS=0
 
 # 多镜像高可用下载链路 (官方源 -> 全球加速镜像 -> 境内加速镜像)
 for URL in \
-    "https://github.com/XTLS/Xray-core/releases/download/${VERSION}/${TARGET_FILE}" \
-    "https://gh-proxy.com/https://github.com/XTLS/Xray-core/releases/download/${VERSION}/${TARGET_FILE}" \
-    "https://ghproxy.net/https://github.com/XTLS/Xray-core/releases/download/${VERSION}/${TARGET_FILE}" \
-    "https://github.moeyy.xyz/https://github.com/XTLS/Xray-core/releases/download/${VERSION}/${TARGET_FILE}"; do
+%s; do
     echo "正在尝试从镜像下载: ${URL}"
     rm -f xray.zip
     if curl -f -L --show-error -m 60 --connect-timeout 8 -o xray.zip "${URL}"; then
@@ -266,7 +267,7 @@ fi
 cd /
 rm -rf /tmp/xray_install
 echo "✔ Xray-core 二进制已部署至 /usr/local/bin/xray"
-`, xrayArch, opts.XrayVersion)
+`, xrayArch, opts.XrayVersion, xrayInstallPkgs, strings.Join(mirrorURLArgs, " \\\n"))
 
 	out, err := runner(installScript)
 	if strings.TrimSpace(out) != "" {
@@ -298,16 +299,7 @@ EOF
 chmod 600 /usr/local/etc/xray/config.json
 
 # 自动放行防火墙端口
-if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "active"; then
-    ufw allow %d/tcp >/dev/null 2>&1 || true
-fi
-if command -v firewall-cmd >/dev/null 2>&1 && command -v systemctl >/dev/null 2>&1 && systemctl is-active firewalld >/dev/null 2>&1; then
-    firewall-cmd --add-port=%d/tcp --permanent >/dev/null 2>&1 || true
-    firewall-cmd --reload >/dev/null 2>&1 || true
-fi
-if command -v iptables >/dev/null 2>&1; then
-    iptables -I INPUT -p tcp --dport %d -j ACCEPT >/dev/null 2>&1 || true
-fi
+%s
 
 # 识别系统守护类型 (Systemd vs OpenRC)
 if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
@@ -392,7 +384,7 @@ else
     pkill -x xray >/dev/null 2>&1 || true
     nohup /usr/local/bin/xray run -config /usr/local/etc/xray/config.json >/var/log/xray.log 2>&1 &
 fi
-`, cfgJSON, opts.Port, opts.Port, opts.Port)
+`, cfgJSON, proxycore.OpenFirewallShellSnippet(opts.Port, 0))
 
 	_, err = runner(serviceSetupScript)
 	if err != nil {

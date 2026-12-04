@@ -1,19 +1,41 @@
 import React from 'react';
-import { Settings, Plus, LayoutGrid, List, Activity, User, LogOut, Network, Share2, Sun, Moon, Server, Bell, Boxes, FileCode2, Eye, EyeOff, Sliders } from 'lucide-react';
-import * as LucideIcons from 'lucide-react';
+import {
+  Plus,
+  LayoutGrid,
+  List,
+  Activity,
+  User,
+  LogOut,
+  Network,
+  Share2,
+  Sun,
+  Moon,
+  Server,
+  Boxes,
+  FileCode2,
+  Eye,
+  EyeOff,
+  Sliders,
+  Globe,
+  ShieldCheck,
+  Database,
+  Terminal,
+  Cpu,
+  Bell,
+  Zap,
+} from 'lucide-react';
 import { APP_VERSION } from '../utils/version';
 import { Theme } from '../utils/theme';
 import { usePluginTabs } from '../plugins/registry';
-import { LOCALE_OPTIONS, useI18n } from '../i18n';
+import { useI18n } from '../i18n';
+import { resolvePluginIcon } from '../utils/pluginIcons';
 
-export type NavPage = 'servers' | 'subscriptions' | 'scripts' | string;
+export type NavPage = 'servers' | 'subscriptions' | 'scripts' | 'automation' | string;
 
 interface HeaderProps {
   currentPage: NavPage;
   onNavigatePage: (page: NavPage) => void;
   onAddServer: () => void;
-  onOpenCloudflare: () => void;
-  onOpenNotification?: () => void;
   onOpenPortCheck?: () => void;
   onOpenPluginMarket?: () => void;
   onOpenSystemSettings?: () => void;
@@ -26,14 +48,13 @@ interface HeaderProps {
   onToggleTheme: () => void;
   privacyMode?: boolean;
   onTogglePrivacy?: () => void;
+  pendingHealCount?: number;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   currentPage,
   onNavigatePage,
   onAddServer,
-  onOpenCloudflare,
-  onOpenNotification,
   onOpenPortCheck,
   onOpenPluginMarket,
   onOpenSystemSettings,
@@ -46,21 +67,13 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleTheme,
   privacyMode = false,
   onTogglePrivacy,
+  pendingHealCount = 0,
 }) => {
-  const { locale, setLocale, t } = useI18n();
+  const { t } = useI18n();
   const pluginTabs = usePluginTabs();
 
   const renderTabIcon = (icon?: string | React.ComponentType<{ className?: string; size?: number }>) => {
-    if (!icon) return <Boxes size={13} />;
-    if (typeof icon === 'function') {
-      const IconComp = icon;
-      return <IconComp size={13} />;
-    }
-    const LucideIcon = (LucideIcons as any)[icon];
-    if (LucideIcon) {
-      return <LucideIcon size={13} />;
-    }
-    return <Boxes size={13} />;
+    return resolvePluginIcon(icon, 13) || <Boxes size={13} />;
   };
   return (
     <header className="sticky top-3 z-40 px-3 sm:px-4">
@@ -124,6 +137,22 @@ export const Header: React.FC<HeaderProps> = ({
               <FileCode2 size={13} className={currentPage === 'scripts' ? 'text-accent' : ''} />
               <span>{t('nav.scripts')}</span>
             </button>
+            <button
+              onClick={() => onNavigatePage('automation')}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
+                currentPage === 'automation'
+                  ? 'bg-white/80 dark:bg-white/15 text-slate-900 dark:text-white font-semibold'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
+            >
+              <Zap size={13} className={currentPage === 'automation' ? 'text-accent' : ''} />
+              <span>{t('nav.automation')}</span>
+              {pendingHealCount > 0 && (
+                <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-warn text-white text-2xs font-bold leading-tight">
+                  {pendingHealCount}
+                </span>
+              )}
+            </button>
 
             {/* Dynamic Plugin Navigation Tabs */}
             {pluginTabs.map((tab) => {
@@ -150,7 +179,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Global Action Controls */}
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Privacy / Screenshot Masking Toggle */}
           {onTogglePrivacy && (
             <button
@@ -161,34 +190,20 @@ export const Header: React.FC<HeaderProps> = ({
                   ? 'bg-accent/15 border-accent/35 text-accent hover:bg-accent/25'
                   : 'glass-btn border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
-              title={privacyMode ? '已隐藏 IP 等关键信息（截图脱敏中，点击恢复显示）' : '隐藏 IP 等关键信息（方便截图外发）'}
-              aria-label={privacyMode ? '恢复显示 IP 等关键信息' : '隐藏 IP 等关键信息'}
+              title={privacyMode ? '已隐藏敏感信息（点击恢复）' : '隐藏 IP/域名等敏感信息'}
+              aria-label={privacyMode ? '恢复显示敏感信息' : '隐藏敏感信息'}
               aria-pressed={privacyMode}
             >
               {privacyMode ? <EyeOff size={14} /> : <Eye size={14} />}
             </button>
           )}
 
-          {/* Language Switcher */}
-          <select
-            aria-label="Language"
-            value={locale}
-            onChange={(e) => setLocale(e.target.value as any)}
-            className="hidden sm:block glass-chip px-2 py-1 rounded-md text-xs text-slate-700 dark:text-slate-200 cursor-pointer"
-          >
-            {LOCALE_OPTIONS.map((opt) => (
-              <option key={opt.code} value={opt.code}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-
           {/* Theme Switcher (Light / Dark) */}
           <button
             onClick={onToggleTheme}
             className="glass-btn p-1.5 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
-            title={theme === 'light' ? '切换至深色模式' : '切换至浅色模式'}
-            aria-label="切换明亮/深色主题"
+            title={theme === 'light' ? '切换深色模式' : '切换浅色模式'}
+            aria-label="切换明暗主题"
           >
             {theme === 'light' ? (
               <Moon size={14} className="text-slate-600 hover:text-slate-900" />
@@ -207,7 +222,8 @@ export const Header: React.FC<HeaderProps> = ({
                     ? 'bg-white/80 dark:bg-white/15 text-slate-900 dark:text-white'
                     : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
                 }`}
-                title="卡片网格视图"
+                title="卡片视图"
+                aria-label="卡片视图"
                 aria-pressed={viewMode === 'grid'}
               >
                 <LayoutGrid size={14} />
@@ -219,7 +235,8 @@ export const Header: React.FC<HeaderProps> = ({
                     ? 'bg-white/80 dark:bg-white/15 text-slate-900 dark:text-white'
                     : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
                 }`}
-                title="紧凑表格视图"
+                title="表格视图"
+                aria-label="表格视图"
                 aria-pressed={viewMode === 'table'}
               >
                 <List size={14} />
@@ -231,33 +248,11 @@ export const Header: React.FC<HeaderProps> = ({
           {onOpenPortCheck && (
             <button
               onClick={onOpenPortCheck}
-              className="hidden sm:flex glass-btn px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition items-center space-x-1.5 cursor-pointer"
-              title="端口连通性检查 (TCPing)"
+              className="glass-btn px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition inline-flex items-center space-x-1.5 cursor-pointer"
+              title="端口检测 (TCP/UDP)"
             >
               <Network size={13} className="text-slate-500 dark:text-slate-400" />
-              <span className="hidden sm:inline">端口检测</span>
-            </button>
-          )}
-
-          {/* Cloudflare Integration */}
-          <button
-            onClick={onOpenCloudflare}
-            className="hidden sm:flex glass-btn px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition items-center space-x-1.5 cursor-pointer"
-            title="Cloudflare DNS 自动化配置"
-          >
-            <Settings size={13} className="text-slate-500 dark:text-slate-400" />
-            <span className="hidden sm:inline">Cloudflare DNS</span>
-          </button>
-
-          {/* Notifications & Alerts */}
-          {onOpenNotification && (
-            <button
-              onClick={onOpenNotification}
-              className="glass-btn px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition inline-flex items-center space-x-1.5 cursor-pointer"
-              title="告警通知配置 (Telegram / Webhook)"
-            >
-              <Bell size={13} className="text-slate-500 dark:text-slate-400" />
-              <span className="hidden sm:inline">告警通知</span>
+              <span className="hidden md:inline">端口检测</span>
             </button>
           )}
 
@@ -266,21 +261,22 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={onOpenPluginMarket}
               className="glass-btn px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition inline-flex items-center space-x-1.5 cursor-pointer"
-              title="插件中心与扩展市场"
+              title="插件中心"
             >
               <Boxes size={13} className="text-accent" />
-              <span className="hidden sm:inline">{t('header.plugins')}</span>
+              <span className="hidden md:inline">插件中心</span>
             </button>
           )}
 
-          {/* System Settings (Public Status / 2FA / OIDC / Theme Packs) */}
+          {/* Unified System Settings */}
           {onOpenSystemSettings && (
             <button
               onClick={onOpenSystemSettings}
-              className="glass-btn p-1.5 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
-              title="系统设置 (状态页 / 2FA / OIDC / 主题包)"
+              className="glass-btn px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition inline-flex items-center space-x-1.5 cursor-pointer"
+              title="系统设置"
             >
-              <Sliders size={14} />
+              <Sliders size={13} className="text-slate-500 dark:text-slate-400" />
+              <span className="hidden sm:inline">系统设置</span>
             </button>
           )}
 

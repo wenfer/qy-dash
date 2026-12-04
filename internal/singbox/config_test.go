@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"qy-dash/internal/model"
 )
 
 // Set SING_BOX_BINARY to validate the generated schema with the real core.
@@ -238,5 +240,48 @@ func TestGenerateConfig_BlockCN(t *testing.T) {
 	}
 	if !strings.Contains(cfgDisabled, `"action": "sniff"`) || !strings.Contains(cfgDisabled, `"protocol": "bittorrent"`) {
 		t.Errorf("无论是否启用 BlockCN 都应包含 sniff 与 bittorrent 阻断规则: %s", cfgDisabled)
+	}
+}
+
+func TestGenerateTriProtocolAndWARPConfig(t *testing.T) {
+	cfg, err := GenerateConfig(ConfigOptions{
+		Reality:  &RealityInboundOptions{Port: 24443, UUID: "u1", ServerName: "cdn.jsdelivr.net", PrivateKey: "priv", ShortID: "1234abcd"},
+		Hysteria: &Hysteria2InboundOptions{Port: 34443, Password: "hy-pw", ServerName: "node.example.com", CertificatePath: "/etc/tls.crt", KeyPath: "/etc/tls.key"},
+		AnyTLS:   &AnyTLSInboundOptions{Port: 44443, Password: "any-pw", ServerName: "node.example.com", CertificatePath: "/etc/tls.crt", KeyPath: "/etc/tls.key"},
+		WARP: &model.ServerWARPConfig{
+			Enabled:      true,
+			Mode:         "wireguard",
+			RouteMode:    "domains",
+			Presets:      []string{"openai"},
+			WGPrivateKey: "wg-priv-key",
+			WGAddressV4:  "172.16.0.2/32",
+			WGReserved:   []int{1, 2, 3},
+		},
+	})
+	if err != nil {
+		t.Fatalf("GenerateConfig failed: %v", err)
+	}
+	if !strings.Contains(cfg, `"type": "anytls"`) || !strings.Contains(cfg, `"padding_scheme"`) {
+		t.Fatalf("expected anytls inbound with padding_scheme: %s", cfg)
+	}
+	if !strings.Contains(cfg, `"endpoints"`) || !strings.Contains(cfg, `"type": "wireguard"`) || !strings.Contains(cfg, `"openai.com"`) {
+		t.Fatalf("expected wireguard endpoint and openai domain rule: %s", cfg)
+	}
+
+	// Global SOCKS5 WARP mode
+	cfgSocks, err := GenerateConfig(ConfigOptions{
+		AnyTLS: &AnyTLSInboundOptions{Port: 44443, Password: "any-pw", ServerName: "node.example.com", CertificatePath: "/etc/tls.crt", KeyPath: "/etc/tls.key"},
+		WARP: &model.ServerWARPConfig{
+			Enabled:   true,
+			Mode:      "socks5",
+			RouteMode: "global",
+			SocksAddr: "127.0.0.1:40000",
+		},
+	})
+	if err != nil {
+		t.Fatalf("GenerateConfig socks5 global failed: %v", err)
+	}
+	if !strings.Contains(cfgSocks, `"type": "socks"`) || !strings.Contains(cfgSocks, `"final": "warp-out"`) {
+		t.Fatalf("expected socks warp-out and global final: %s", cfgSocks)
 	}
 }

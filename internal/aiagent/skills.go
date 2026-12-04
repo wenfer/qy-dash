@@ -1518,25 +1518,8 @@ func (r *SkillRegistry) ApplyPlan(ctx context.Context, plan *model.AgentPlan) (*
 
 // detectRegionFromName extracts basic country/region code from node name
 func detectRegionFromName(name string) string {
-	lower := strings.ToLower(name)
-	switch {
-	case strings.Contains(lower, "香港") || strings.Contains(lower, "hk") || strings.Contains(lower, "hong kong"):
-		return "HK"
-	case strings.Contains(lower, "台湾") || strings.Contains(lower, "tw") || strings.Contains(lower, "taiwan"):
-		return "TW"
-	case strings.Contains(lower, "日本") || strings.Contains(lower, "jp") || strings.Contains(lower, "japan") || strings.Contains(lower, "东京") || strings.Contains(lower, "大阪"):
-		return "JP"
-	case strings.Contains(lower, "美国") || strings.Contains(lower, "us") || strings.Contains(lower, "united states") || strings.Contains(lower, "洛杉矶") || strings.Contains(lower, "硅谷"):
-		return "US"
-	case strings.Contains(lower, "新加坡") || strings.Contains(lower, "sg") || strings.Contains(lower, "singapore"):
-		return "SG"
-	case strings.Contains(lower, "韩国") || strings.Contains(lower, "kr") || strings.Contains(lower, "korea") || strings.Contains(lower, "首尔"):
-		return "KR"
-	case strings.Contains(lower, "英国") || strings.Contains(lower, "uk") || strings.Contains(lower, "united kingdom") || strings.Contains(lower, "伦敦"):
-		return "UK"
-	case strings.Contains(lower, "德国") || strings.Contains(lower, "de") || strings.Contains(lower, "germany") || strings.Contains(lower, "法兰克福"):
-		return "DE"
-	default:
-		return "OTHER"
+	if code := subscriber.DetectRegionCode(name); code != "" {
+		return code
 	}
+	return "OTHER"
 }

@@ -32,6 +32,7 @@ interface CloudflareModalProps {
   onClose: () => void;
   onSuccess: (cfg: CloudflareConfig) => void;
   initialConfig: CloudflareConfig | null;
+  embedded?: boolean;
 }
 
 export const CloudflareModal: React.FC<CloudflareModalProps> = ({
@@ -39,6 +40,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
   onClose,
   onSuccess,
   initialConfig,
+  embedded = false,
 }) => {
   const [token, setToken] = useState('');
   const [domain, setDomain] = useState('');
@@ -93,7 +95,7 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
     setDdnsSyncMsg(null);
   }, [initialConfig, isOpen]);
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, isOpen && !embedded);
 
   if (!isOpen) return null;
 
@@ -220,9 +222,11 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
         text: `配置已保存：${domain.trim() || '已生效'}`,
       });
       onSuccess(updatedCfg);
-      setTimeout(() => {
-        onClose();
-      }, 1000);
+      if (!embedded) {
+        setTimeout(() => {
+          onClose();
+        }, 1000);
+      }
     } catch (err: any) {
       setStatusMsg({
         type: 'error',
@@ -233,42 +237,26 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
     }
   };
 
-  return (
-    <div
-      className="fixed inset-0 z-50 glass-backdrop flex items-center justify-center p-4"
-      {...backdropProps}
-    >
-      <div className="glass-modal rounded-xl max-w-lg w-full p-6 relative animate-in fade-in zoom-in-95 duration-150">
-        <div className="flex justify-between items-center mb-4">
-          <div>
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">Cloudflare API 配置</h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-sm hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
-          >
-            <X size={18} />
-          </button>
+  const formContent = (
+    <>
+      {statusMsg && (
+        <div
+          className={`mb-4 text-xs p-3 rounded-lg flex items-center space-x-2 glass-section ${
+            statusMsg.type === 'success'
+              ? 'text-ok font-medium'
+              : 'text-bad font-medium'
+          }`}
+        >
+          {statusMsg.type === 'success' ? (
+            <CheckCircle2 size={16} className="shrink-0 text-ok" />
+          ) : (
+            <AlertCircle size={16} className="shrink-0 text-bad" />
+          )}
+          <span>{statusMsg.text}</span>
         </div>
+      )}
 
-        {statusMsg && (
-          <div
-            className={`mb-4 text-xs p-3 rounded-lg flex items-center space-x-2 glass-section ${
-              statusMsg.type === 'success'
-                ? 'text-ok font-medium'
-                : 'text-bad font-medium'
-            }`}
-          >
-            {statusMsg.type === 'success' ? (
-              <CheckCircle2 size={16} className="shrink-0 text-ok" />
-            ) : (
-              <AlertCircle size={16} className="shrink-0 text-bad" />
-            )}
-            <span>{statusMsg.text}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSave} className="space-y-4 text-xs">
+      <form onSubmit={handleSave} className="space-y-4 text-xs">
           {/* Token Input with Validation Action */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
@@ -491,7 +479,11 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
                   <span>巡检间隔</span>
                   <select
                     value={ddnsInterval}
-                    onChange={(e) => setDdnsInterval(Number(e.target.value))}
+                    onChange={(e) => {
+                      const next = Number(e.target.value);
+                      setDdnsInterval(next);
+                      void persistDdns(ddnsEnabled, next);
+                    }}
                     disabled={!ddnsEnabled || ddnsLoading}
                     className="glass-input rounded-sm px-2 py-0.5 text-slate-900 dark:text-slate-200 text-xs focus:outline-none focus:border-accent disabled:opacity-50 cursor-pointer"
                   >
@@ -554,13 +546,15 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
 
           {/* Modal Actions */}
           <div className="flex items-center justify-end space-x-2.5 pt-3 border-t border-slate-200/70 dark:border-white/10">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-lg glass-btn text-slate-700 dark:text-slate-300 font-medium cursor-pointer"
-            >
-              取消
-            </button>
+            {!embedded && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-lg glass-btn text-slate-700 dark:text-slate-300 font-medium cursor-pointer"
+              >
+                取消
+              </button>
+            )}
             <button
               type="submit"
               disabled={saving || verifying}
@@ -570,6 +564,30 @@ export const CloudflareModal: React.FC<CloudflareModalProps> = ({
             </button>
           </div>
         </form>
+    </>
+  );
+
+  if (embedded) return formContent;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 glass-backdrop flex items-center justify-center p-4"
+      {...backdropProps}
+    >
+      <div
+        className="glass-modal rounded-xl max-w-lg w-full p-6 relative animate-in fade-in zoom-in-95 duration-150"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="text-base font-semibold text-slate-900 dark:text-white">Cloudflare API 配置</h3>
+          <button
+            onClick={onClose}
+            className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-sm hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
+          >
+            <X size={18} />
+          </button>
+        </div>
+        {formContent}
       </div>
     </div>
   );

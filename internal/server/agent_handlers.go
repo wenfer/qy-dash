@@ -1371,8 +1371,7 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 	_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
 	conn.SetPingHandler(func(appData string) error {
 		_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
-		_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-		return conn.WriteMessage(websocket.PongMessage, []byte(appData))
+		return client.SendPong([]byte(appData))
 	})
 
 	// Multiplexed packet reading loop over the single persistent WebSocket
@@ -1405,16 +1404,18 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 		case model.FrameReport:
 			var report model.AgentReport
 			if err := json.Unmarshal(payload, &report); err == nil {
+				// Enforce binding to the authenticated WS clientID to prevent cross-node spoofing
+				report.ClientID = clientID
 				_, _ = s.processAgentReport(&report, remoteIP)
 			}
 
 		case model.FrameTermData:
-			if sess := s.agentHub.GetTerminalSession(sessionID); sess != nil {
+			if sess := s.agentHub.GetTerminalSessionForClient(clientID, sessionID); sess != nil {
 				_ = sess.WriteToBrowser(websocket.BinaryMessage, payload)
 			}
 
 		case model.FrameTermClose:
-			if sess := s.agentHub.GetTerminalSession(sessionID); sess != nil {
+			if sess := s.agentHub.GetTerminalSessionForClient(clientID, sessionID); sess != nil {
 				if len(payload) > 0 {
 					errMsg := string(payload)
 					_ = sess.WriteToBrowser(websocket.TextMessage, []byte(fmt.Sprintf("\r\n\033[1;31m✖ 终端会话退出: %s\033[0m\r\n", errMsg)))
@@ -1426,18 +1427,18 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 
 		case model.FrameExecOutput:
 			if len(payload) > 0 {
-				s.agentHub.DispatchExecOutput(sessionID, payload)
+				s.agentHub.DispatchExecOutputForClient(clientID, sessionID, payload)
 			}
 
 		case model.FrameExecResp:
 			if len(payload) >= 1 {
 				exitCode := int(payload[0])
 				output := string(payload[1:])
-				s.agentHub.DispatchExecResult(sessionID, exitCode, output)
+				s.agentHub.DispatchExecResultForClient(clientID, sessionID, exitCode, output)
 			}
 
 		case model.FrameFetchResp:
-			s.agentHub.DispatchFetchResult(sessionID, payload)
+			s.agentHub.DispatchFetchResultForClient(clientID, sessionID, payload)
 
 		case model.FramePingResult:
 			if s.pingScheduler != nil {

@@ -173,6 +173,12 @@ func writeClashProxy(w *yamlWriter, p clashProxy) {
 	w.kvString(4, "type", p.Type)
 	w.kvString(4, "server", p.Server)
 	w.kvInt(4, "port", p.Port)
+	if p.Ports != "" {
+		w.kvString(4, "ports", p.Ports)
+	}
+	if p.HopInterval > 0 {
+		w.kvInt(4, "hop-interval", p.HopInterval)
+	}
 	if p.DialerProxy != "" {
 		w.kvString(4, "dialer-proxy", p.DialerProxy)
 	}
@@ -240,7 +246,7 @@ func writeClashProxy(w *yamlWriter, p clashProxy) {
 		// 就整类节点全部失败，且客户端无任何报错提示。
 		sniKey := "servername"
 		switch p.Type {
-		case "hysteria2", "hysteria", "tuic":
+		case "hysteria2", "hysteria", "tuic", "anytls":
 			sniKey = "sni"
 		}
 		w.kvString(4, sniKey, p.Servername)

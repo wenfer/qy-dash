@@ -48,23 +48,13 @@ import {
 } from '../utils/api';
 import { RunScriptModal } from './RunScriptModal';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
+import { formatRelativeTime } from '../utils/format';
 
 type ScriptTab = 'scripts' | 'subscriptions' | 'executions';
 
 interface ScriptLibraryPageProps {
   servers: ServerWithStats[];
 }
-
-const formatRelativeTime = (iso?: string): string => {
-  if (!iso) return '从未';
-  const t = new Date(iso).getTime();
-  if (Number.isNaN(t)) return '未知';
-  const diffSec = Math.floor((Date.now() - t) / 1000);
-  if (diffSec < 60) return '刚刚';
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} 小时前`;
-  return new Date(iso).toLocaleString();
-};
 
 const SOURCE_BADGE: Record<string, { label: string; cls: string }> = {
   manual: {
@@ -131,6 +121,8 @@ export const ScriptLibraryPage: React.FC<ScriptLibraryPageProps> = ({ servers })
   const [savingSub, setSavingSub] = useState(false);
   const [syncingSubId, setSyncingSubId] = useState<string | null>(null);
   const [syncingAll, setSyncingAll] = useState(false);
+  const [deletingSub, setDeletingSub] = useState<ScriptSubscription | null>(null);
+  const [deletingSubPending, setDeletingSubPending] = useState(false);
 
   // Run Script Modal
   const [runModalOpen, setRunModalOpen] = useState(false);
@@ -466,23 +458,36 @@ export const ScriptLibraryPage: React.FC<ScriptLibraryPageProps> = ({ servers })
     }
   };
 
-  const handleDeleteSub = async (sub: ScriptSubscription) => {
-    const delScripts = window.confirm(
-      `是否连同删除订阅「${sub.name}」同步下来的脚本？\n\n点击「确定」将一并删除关联脚本；点击「取消」仅删除订阅源并保留脚本。`
-    );
+  const handleDeleteSub = (sub: ScriptSubscription) => {
+    setDeletingSub(sub);
+  };
+
+  const confirmDeleteSub = async (deleteScripts: boolean) => {
+    if (!deletingSub) return;
+    const target = deletingSub;
+    setDeletingSubPending(true);
     try {
-      await deleteScriptSubscription(sub.id, delScripts);
+      await deleteScriptSubscription(target.id, deleteScripts);
+      setDeletingSub(null);
       await loadAll();
-      showToast(`已删除脚本订阅「${sub.name}」`);
+      showToast(`已删除脚本订阅「${target.name}」`);
     } catch (err: any) {
       showToast(err?.message || '删除订阅失败', true);
+    } finally {
+      setDeletingSubPending(false);
     }
   };
 
-  const editorBackdrop = useModalBackdrop(() => setEditorOpen(false));
-  const importBackdrop = useModalBackdrop(() => setImportOpen(false));
-  const subBackdrop = useModalBackdrop(() => setSubModalOpen(false));
-  const execBackdrop = useModalBackdrop(() => setSelectedExec(null));
+  const editorBackdrop = useModalBackdrop(() => setEditorOpen(false), editorOpen);
+  const importBackdrop = useModalBackdrop(() => setImportOpen(false), importOpen);
+  const subBackdrop = useModalBackdrop(() => setSubModalOpen(false), subModalOpen);
+  const execBackdrop = useModalBackdrop(() => setSelectedExec(null), Boolean(selectedExec));
+  const deleteSubBackdrop = useModalBackdrop(
+    () => {
+      if (!deletingSubPending) setDeletingSub(null);
+    },
+    Boolean(deletingSub)
+  );
 
   return (
     <div className="space-y-3">
@@ -862,8 +867,8 @@ export const ScriptLibraryPage: React.FC<ScriptLibraryPageProps> = ({ servers })
               <div className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                 暂无脚本订阅链接
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-lg mx-auto leading-relaxed">
-                支持订阅单个 Raw `.sh` 链接、GitHub 仓库/目录链接（自动拉取其中 `.sh` 脚本）或 JSON 脚本清单链接，并按周期自动更新；已重命名的脚本在更新时仍会保留您的自定义名称。
+              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                添加 Raw .sh、GitHub 仓库目录或 JSON 清单链接，按周期自动同步脚本。
               </p>
               <button
                 type="button"
@@ -1029,7 +1034,7 @@ export const ScriptLibraryPage: React.FC<ScriptLibraryPageProps> = ({ servers })
                         </span>
                       </td>
                       <td className="py-2.5 px-4 font-mono text-2xs text-slate-500">{ex.duration_ms}ms</td>
-                      <td className="py-2.5 px-4 text-2xs text-slate-500">{formatRelativeTime(ex.created_at)}</td>
+                      <td className="py-2.5 px-4 text-2xs text-slate-500">{formatRelativeTime(ex.created_at, '从未')}</td>
                       <td className="py-2.5 px-4 text-right">
                         <button
                           type="button"
@@ -1381,8 +1386,8 @@ export const ScriptLibraryPage: React.FC<ScriptLibraryPageProps> = ({ servers })
                   placeholder="https://github.com/user/repo/tree/main/scripts 或 Raw/JSON URL"
                   className="w-full px-3 py-1.5 glass-input rounded-lg text-xs font-mono text-slate-900 dark:text-white"
                 />
-                <p className="text-2xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                  支持单个脚本 Raw URL、GitHub 仓库/目录链接（自动发现 `.sh` 脚本）或 JSON 脚本清单链接。重命名后的脚本在自动更新时仍会保留您的名称。
+                <p className="text-2xs text-slate-500 dark:text-slate-400">
+                  支持 Raw .sh、GitHub 目录或 JSON 清单；更新时保留自定义重命名。
                 </p>
               </div>
 
@@ -1483,7 +1488,70 @@ export const ScriptLibraryPage: React.FC<ScriptLibraryPageProps> = ({ servers })
         </div>
       )}
 
-      {/* Modal 5: Run Script on Target VPS */}
+      {/* Modal 5: Delete Script Subscription Confirm */}
+      {deletingSub && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 glass-backdrop"
+          {...deleteSubBackdrop}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md glass-modal rounded-xl p-5 space-y-4"
+            role="dialog"
+            aria-modal="true"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertTriangle size={18} className="text-warn shrink-0" />
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  删除脚本订阅「{deletingSub.name}」
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={deletingSubPending}
+                onClick={() => setDeletingSub(null)}
+                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                aria-label="取消删除"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              请选择是否一并删除该订阅已同步到本地的脚本文件：
+            </p>
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={deletingSubPending}
+                onClick={() => setDeletingSub(null)}
+                className="px-3 py-1.5 rounded-lg glass-btn text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-50"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                disabled={deletingSubPending}
+                onClick={() => confirmDeleteSub(false)}
+                className="px-3 py-1.5 rounded-lg glass-btn text-xs font-semibold text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-700 cursor-pointer disabled:opacity-50"
+              >
+                仅删除订阅（保留脚本）
+              </button>
+              <button
+                type="button"
+                disabled={deletingSubPending}
+                onClick={() => confirmDeleteSub(true)}
+                className="px-3 py-1.5 rounded-lg bg-bad hover:bg-bad/85 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {deletingSubPending && <Loader2 size={12} className="animate-spin" />}
+                <span>连同删除关联脚本</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal 6: Run Script on Target VPS */}
       <RunScriptModal
         isOpen={runModalOpen}
         onClose={() => setRunModalOpen(false)}

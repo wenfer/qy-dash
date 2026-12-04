@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"qy-dash/internal/aiagent"
+	"qy-dash/internal/automation"
 	"qy-dash/internal/config"
 	"qy-dash/internal/ddns"
 	"qy-dash/internal/model"
@@ -125,6 +126,10 @@ type Server struct {
 	subRateLimiter     *subLimiter
 	trustedProxies     *proxyTrust
 	loginGuard         *loginGuard
+	totpMu             sync.Mutex
+	lastTOTPStep       int64
+	shareRateLimiter   *subLimiter
+	mcpRateLimiter     *subLimiter
 	authKey            []byte
 	agentHub           *AgentHub
 	qualityTester      *probe.IPQualityTester
@@ -149,9 +154,13 @@ type Server struct {
 	mcpHandler         *aiagent.MCPHandler
 	scriptRepo         *store.ScriptRepository
 	scriptManager      *scripts.Manager
+	nqRepo             *store.NQRepository
+	nqJobs             sync.Map // serverID -> *nqActiveJob
 	metricsRepo        *store.MetricsRepository
 	pingRepo           *store.PingRepository
 	pingScheduler      *PingScheduler
+	automationRepo     *store.AutomationRepository
+	automationEngine   *automation.Engine
 }
 
 func NewServer(
@@ -273,9 +282,11 @@ func NewServer(
 		mcpHandler:      mcpHandler,
 		scriptRepo:      scriptRepo,
 		scriptManager:   scriptMgr,
-		subRateLimiter:  newSubLimiter(),
-		trustedProxies:  newProxyTrust(cfg.TrustedProxies),
-		loginGuard:      newLoginGuard(),
+		subRateLimiter:   newSubLimiter(),
+		shareRateLimiter: newSubLimiterWith(60, 10),
+		mcpRateLimiter:   newSubLimiterWith(120, 20),
+		trustedProxies:   newProxyTrust(cfg.TrustedProxies),
+		loginGuard:       newLoginGuard(),
 		authKey:         authKey,
 		agentHub:        NewAgentHub(),
 		qualityTester:   probe.NewIPQualityTester(),
@@ -287,6 +298,17 @@ func NewServer(
 	subMgr.SetProxyFetcher(srv)
 	subMgr.SetNodeProber(srv)
 	dnsMgr.SetChangeHook(srv.notifyDDNSChange)
+	if settingsRepo != nil {
+		srv.loginGuard.persistRevoke = func(hash string, until time.Time) {
+			_ = settingsRepo.RevokeTokenHash(hash, until)
+		}
+		srv.loginGuard.pruneRevoked = func() {
+			_ = settingsRepo.PruneExpiredRevokedTokens()
+		}
+		if loaded, err := settingsRepo.LoadRevokedTokenHashes(); err == nil {
+			srv.loginGuard.loadRevokedHashes(loaded)
+		}
+	}
 	var trafficRepo *store.TrafficRepository
 	if db != nil {
 		trafficRepo = store.NewTrafficRepository(db)
@@ -294,7 +316,19 @@ func NewServer(
 		pingRepo := store.NewPingRepository(db)
 		srv.metricsRepo = metricsRepo
 		srv.pingRepo = pingRepo
+		srv.nqRepo = store.NewNQRepository(db)
+		_ = srv.nqRepo.MarkOrphanedRunningFailed()
 		srv.pingScheduler = NewPingScheduler(pingRepo, serverRepo, srv.agentHub)
+		srv.automationRepo = store.NewAutomationRepository(db)
+		srv.automationEngine = automation.NewEngine(srv.automationRepo, srv)
+		srv.pingScheduler.SetPingLossHook(func(serverID, taskID, taskName string, lossPct float64) {
+			if srv.automationEngine == nil {
+				return
+			}
+			if target, err := serverRepo.GetByID(serverID); err == nil && target != nil {
+				srv.automationEngine.EvaluatePingLoss(target, taskName, lossPct)
+			}
+		})
 		if probeManager != nil {
 			probeManager.SetTrafficRepo(trafficRepo)
 			probeManager.SetMetricsRepo(metricsRepo)
@@ -303,9 +337,15 @@ func NewServer(
 	if probeManager != nil {
 		probeManager.SetStatusChangeHook(func(server *model.Server, oldStatus, newStatus model.ServerStatus) {
 			notifyMgr.OnServerStatusChange(server, oldStatus, newStatus)
+			if srv.automationEngine != nil {
+				srv.automationEngine.OnServerStatusChange(server, oldStatus, newStatus)
+			}
 		})
 		probeManager.SetStatsEvaluateHook(func(server *model.Server, stats *model.ProbeStats) {
 			notifyMgr.EvaluateServerStats(server, stats)
+			if srv.automationEngine != nil {
+				srv.automationEngine.EvaluateMetrics(server, stats)
+			}
 		})
 		probeManager.SetProxyTrafficHook(func(serverID string, deltaBytes uint64) {
 			srv.handleProxyTrafficDelta(serverID, deltaBytes)
@@ -331,10 +371,11 @@ func NewServer(
 		srv.pluginRepo = pluginRepo
 
 		engineCfg := plugin.EngineConfig{
-			PluginRepo: pluginRepo,
-			ServerRepo: serverRepo,
-			ProbeMgr:   probeManager,
-			NotifyMgr:  notifyMgr,
+			HostVersion: ver,
+			PluginRepo:  pluginRepo,
+			ServerRepo:  serverRepo,
+			ProbeMgr:    probeManager,
+			NotifyMgr:   notifyMgr,
 		}
 		if pe, err := plugin.NewPluginEngine(engineCfg); err == nil {
 			srv.pluginEngine = pe
@@ -395,6 +436,9 @@ func (s *Server) StartBackgroundJobs(ctx context.Context) {
 	if s.pingScheduler != nil {
 		s.pingScheduler.Start(ctx)
 	}
+	if s.automationEngine != nil {
+		s.automationEngine.Start(ctx)
+	}
 	if s.pluginEngine != nil {
 		_ = s.pluginEngine.Start(ctx)
 	}
@@ -416,6 +460,9 @@ func (s *Server) Stop() {
 	}
 	if s.pingScheduler != nil {
 		s.pingScheduler.Stop()
+	}
+	if s.automationEngine != nil {
+		s.automationEngine.Stop()
 	}
 	if s.pluginEngine != nil {
 		_ = s.pluginEngine.Shutdown(context.Background())
@@ -475,6 +522,7 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/ddns", s.handleDDNSConfig)
 	mux.HandleFunc("/api/v1/ddns/sync", s.handleDDNSSync)
 	mux.HandleFunc("/api/v1/network/connectivity-check", s.handleNetworkConnectivityCheck)
+	mux.HandleFunc("/api/v1/warp/register", s.handleWARPRegister)
 
 	// Subscription Conversion Admin Routes (Protected)
 	mux.HandleFunc("/api/v1/subscriptions/sources", s.handleSubSources)
@@ -512,6 +560,18 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/scripts/subscriptions/sync-all", s.handleScriptSubscriptionsSyncAll)
 	mux.HandleFunc("/api/v1/scripts/subscriptions/", s.handleScriptSubscriptionByID)
 	mux.HandleFunc("/api/v1/scripts/", s.handleScriptByID)
+
+	// Automation (Fleet Ops, Cron & Self-Healing Playbook) Routes (Protected)
+	mux.HandleFunc("/api/v1/automation/summary", s.handleAutomationSummary)
+	mux.HandleFunc("/api/v1/automation/fleet/run", s.handleAutomationFleetRun)
+	mux.HandleFunc("/api/v1/automation/fleet/jobs", s.handleAutomationFleetJobs)
+	mux.HandleFunc("/api/v1/automation/fleet/jobs/", s.handleAutomationFleetJobByID)
+	mux.HandleFunc("/api/v1/automation/cron", s.handleAutomationCron)
+	mux.HandleFunc("/api/v1/automation/cron/", s.handleAutomationCronByID)
+	mux.HandleFunc("/api/v1/automation/heal/rules", s.handleAutomationHealRules)
+	mux.HandleFunc("/api/v1/automation/heal/rules/", s.handleAutomationHealRuleByID)
+	mux.HandleFunc("/api/v1/automation/heal/runs", s.handleAutomationHealRuns)
+	mux.HandleFunc("/api/v1/automation/heal/runs/", s.handleAutomationHealRunAction)
 
 	// Plugin System REST API Routes (Protected)
 	mux.HandleFunc("/api/v1/plugins", s.handlePlugins)
@@ -602,6 +662,21 @@ func (w *gzipResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return nil, nil, fmt.Errorf("underlying ResponseWriter does not implement http.Hijacker")
 }
 
+// Unwrap exposes the underlying ResponseWriter so http.NewResponseController
+// (e.g. SetWriteDeadline for long-running SSE / deploy endpoints) works through gzip.
+func (w *gzipResponseWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
+func (s *Server) extendWriteDeadline(w http.ResponseWriter, d time.Duration) {
+	rc := http.NewResponseController(w)
+	if d <= 0 {
+		_ = rc.SetWriteDeadline(time.Time{})
+		return
+	}
+	_ = rc.SetWriteDeadline(time.Now().Add(d))
+}
+
 func (s *Server) gzipMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Skip if client doesn't support gzip
@@ -634,8 +709,11 @@ func (s *Server) gzipMiddleware(next http.Handler) http.Handler {
 func (s *Server) corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 		if r.Method == "OPTIONS" {
 			w.WriteHeader(http.StatusOK)
 			return
@@ -669,8 +747,15 @@ func isDefaultPassword(pass string) bool {
 // getServerURL returns the canonical base URL (scheme://host) for the incoming request
 func (s *Server) getServerURL(r *http.Request) string {
 	scheme := "http"
-	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+	if r.TLS != nil {
 		scheme = "https"
+	} else if strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+		peer := peerIP(r)
+		trustedProxy := !s.trustedProxies.empty() && s.trustedProxies.isTrusted(peer)
+		localReverseProxy := s.trustedProxies.empty() && peer != nil && (peer.IsLoopback() || peer.IsPrivate())
+		if trustedProxy || localReverseProxy {
+			scheme = "https"
+		}
 	}
 	return fmt.Sprintf("%s://%s", scheme, r.Host)
 }
@@ -705,26 +790,16 @@ func (s *Server) handleUserProxyTrafficDelta(serverID string, deltas map[string]
 	}
 }
 
-// handleProxyTrafficDelta 当节点产生真实代理流量增量时触发，自动累加到包含该节点的订阅输出配额中。
-func (s *Server) handleProxyTrafficDelta(serverID string, deltaBytes uint64) {
-	if deltaBytes == 0 || s.subOutputRepo == nil {
-		return
+// listLocalSubOutputs 返回所有已启用且纳入了本机自建节点的输出订阅列表，供流量统计与代理凭据派生共用。
+func (s *Server) listLocalSubOutputs() []*model.SubscriptionOutput {
+	if s.subOutputRepo == nil {
+		return nil
 	}
-
-	// 检查该服务器是否配置了自建代理节点
-	if s.nodeRepo != nil {
-		nodes, err := s.nodeRepo.ListByServerID(serverID)
-		if err == nil && len(nodes) == 0 {
-			return
-		}
-	}
-
 	outputs, err := s.subOutputRepo.List()
 	if err != nil || len(outputs) == 0 {
-		return
+		return nil
 	}
 
-	// 建立规则与订阅源的自建节点属性索引，避免在循环中重复查询
 	ruleEmbeds := make(map[string]bool)
 	if s.subRuleRepo != nil {
 		if rules, err := s.subRuleRepo.List(); err == nil {
@@ -747,15 +822,11 @@ func (s *Server) handleProxyTrafficDelta(serverID string, deltaBytes uint64) {
 		}
 	}
 
-	needsSync := false
+	var localOutputs []*model.SubscriptionOutput
 	for _, out := range outputs {
 		if out == nil || !out.Enabled {
 			continue
 		}
-
-		// 判定该输出订阅是否包含自建节点：
-		// 1. 其引用的任何转换规则开启了 embed_local_nodes
-		// 2. 其引用的任何源是 builtin_xray 源
 		includesLocal := false
 		for _, ruleID := range out.RuleIDs {
 			if ruleEmbeds[ruleID] {
@@ -771,11 +842,34 @@ func (s *Server) handleProxyTrafficDelta(serverID string, deltaBytes uint64) {
 				}
 			}
 		}
-
-		if !includesLocal {
-			continue
+		if includesLocal {
+			localOutputs = append(localOutputs, out)
 		}
+	}
+	return localOutputs
+}
 
+// handleProxyTrafficDelta 当节点产生真实代理流量增量时触发，自动累加到包含该节点的订阅输出配额中。
+func (s *Server) handleProxyTrafficDelta(serverID string, deltaBytes uint64) {
+	if deltaBytes == 0 || s.subOutputRepo == nil {
+		return
+	}
+
+	// 检查该服务器是否配置了自建代理节点
+	if s.nodeRepo != nil {
+		nodes, err := s.nodeRepo.ListByServerID(serverID)
+		if err == nil && len(nodes) == 0 {
+			return
+		}
+	}
+
+	outputs := s.listLocalSubOutputs()
+	if len(outputs) == 0 {
+		return
+	}
+
+	needsSync := false
+	for _, out := range outputs {
 		// 检查每月自动重置配额
 		_, _ = s.subOutputRepo.CheckAndAutoReset(out)
 
@@ -806,7 +900,7 @@ func (s *Server) SetPluginInstaller(i *installer.PluginInstaller)  { s.pluginIns
 
 // getActiveSubClientsForServer 获取分配给指定服务器节点的所有有效输出订阅专属 VLESS clients
 func (s *Server) getActiveSubClientsForServer(serverID string) []xray.VLESSClient {
-	if s.subOutputRepo == nil || s.nodeRepo == nil {
+	if s.nodeRepo == nil {
 		return nil
 	}
 
@@ -815,31 +909,9 @@ func (s *Server) getActiveSubClientsForServer(serverID string) []xray.VLESSClien
 		return nil
 	}
 
-	outputs, err := s.subOutputRepo.List()
-	if err != nil || len(outputs) == 0 {
+	outputs := s.listLocalSubOutputs()
+	if len(outputs) == 0 {
 		return nil
-	}
-
-	ruleEmbeds := make(map[string]bool)
-	if s.subRuleRepo != nil {
-		if rules, err := s.subRuleRepo.List(); err == nil {
-			for _, r := range rules {
-				if r != nil && r.EmbedLocalNodes {
-					ruleEmbeds[r.ID] = true
-				}
-			}
-		}
-	}
-
-	builtinSources := make(map[string]bool)
-	if s.subSourceRepo != nil {
-		if sources, err := s.subSourceRepo.List(); err == nil {
-			for _, src := range sources {
-				if src != nil && src.SourceType == model.SubSourceBuiltinXray {
-					builtinSources[src.ID] = true
-				}
-			}
-		}
 	}
 
 	now := time.Now()
@@ -847,10 +919,6 @@ func (s *Server) getActiveSubClientsForServer(serverID string) []xray.VLESSClien
 	seen := make(map[string]bool)
 
 	for _, out := range outputs {
-		if out == nil || !out.Enabled {
-			continue
-		}
-
 		// 检查每月自动重置配额
 		if out.TrafficResetDay > 0 {
 			if reset, _ := s.subOutputRepo.CheckAndAutoReset(out); reset {
@@ -865,26 +933,6 @@ func (s *Server) getActiveSubClientsForServer(serverID string) []xray.VLESSClien
 
 		// 检查是否超额阻断
 		if out.TrafficLimitBytes > 0 && out.TrafficUsedBytes >= out.TrafficLimitBytes && out.OverQuotaAction == "block" {
-			continue
-		}
-
-		includesLocal := false
-		for _, ruleID := range out.RuleIDs {
-			if ruleEmbeds[ruleID] {
-				includesLocal = true
-				break
-			}
-		}
-		if !includesLocal {
-			for _, srcID := range out.SourceIDs {
-				if builtinSources[srcID] || srcID == "builtin_xray" {
-					includesLocal = true
-					break
-				}
-			}
-		}
-
-		if !includesLocal {
 			continue
 		}
 
@@ -911,58 +959,33 @@ func (s *Server) getActiveSubClientsForServer(serverID string) []xray.VLESSClien
 // getActiveSingBoxUsersForServer 是 activeSingBoxUsersForNodes 的数据库版本，
 // 供常规同步路径使用。修复流程会先轮换内存中的凭据再下发配置，因此必须使用
 // 接受 nodes 参数的版本，否则派生用户仍会按旧密码计算，造成新一轮认证失败。
-func (s *Server) getActiveSingBoxUsersForServer(serverID string) (realityUsers []singbox.SingBoxUser, hyUsers []singbox.SingBoxUser) {
+func (s *Server) getActiveSingBoxUsersForServer(serverID string) (realityUsers []singbox.SingBoxUser, hyUsers []singbox.SingBoxUser, anytlsUsers []singbox.SingBoxUser) {
 	if s.nodeRepo == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	nodes, err := s.nodeRepo.ListByServerID(serverID)
 	if err != nil || len(nodes) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	return s.activeSingBoxUsersForNodes(serverID, nodes)
 }
 
-func (s *Server) activeSingBoxUsersForNodes(serverID string, nodes []*model.XrayNode) (realityUsers []singbox.SingBoxUser, hyUsers []singbox.SingBoxUser) {
-	if s.subOutputRepo == nil || len(nodes) == 0 {
-		return nil, nil
+func (s *Server) activeSingBoxUsersForNodes(serverID string, nodes []*model.XrayNode) (realityUsers []singbox.SingBoxUser, hyUsers []singbox.SingBoxUser, anytlsUsers []singbox.SingBoxUser) {
+	if len(nodes) == 0 {
+		return nil, nil, nil
 	}
 
-	outputs, err := s.subOutputRepo.List()
-	if err != nil || len(outputs) == 0 {
-		return nil, nil
-	}
-
-	ruleEmbeds := make(map[string]bool)
-	if s.subRuleRepo != nil {
-		if rules, err := s.subRuleRepo.List(); err == nil {
-			for _, r := range rules {
-				if r != nil && r.EmbedLocalNodes {
-					ruleEmbeds[r.ID] = true
-				}
-			}
-		}
-	}
-
-	builtinSources := make(map[string]bool)
-	if s.subSourceRepo != nil {
-		if sources, err := s.subSourceRepo.List(); err == nil {
-			for _, src := range sources {
-				if src != nil && src.SourceType == model.SubSourceBuiltinXray {
-					builtinSources[src.ID] = true
-				}
-			}
-		}
+	outputs := s.listLocalSubOutputs()
+	if len(outputs) == 0 {
+		return nil, nil, nil
 	}
 
 	now := time.Now()
 	seenUUID := make(map[string]bool)
-	seenPass := make(map[string]bool)
+	seenHyPass := make(map[string]bool)
+	seenAnyPass := make(map[string]bool)
 
 	for _, out := range outputs {
-		if out == nil || !out.Enabled {
-			continue
-		}
-
 		// 检查每月自动重置配额
 		if out.TrafficResetDay > 0 {
 			if reset, _ := s.subOutputRepo.CheckAndAutoReset(out); reset {
@@ -978,32 +1001,13 @@ func (s *Server) activeSingBoxUsersForNodes(serverID string, nodes []*model.Xray
 			continue
 		}
 
-		includesLocal := false
-		for _, ruleID := range out.RuleIDs {
-			if ruleEmbeds[ruleID] {
-				includesLocal = true
-				break
-			}
-		}
-		if !includesLocal {
-			for _, srcID := range out.SourceIDs {
-				if builtinSources[srcID] || srcID == "builtin_xray" {
-					includesLocal = true
-					break
-				}
-			}
-		}
-
-		if !includesLocal {
-			continue
-		}
-
 		tag := subscriber.SubClientUserTag(out.ID)
 
 		for _, n := range nodes {
 			proto := strings.ToLower(string(n.Protocol))
 			isReality := strings.Contains(proto, "reality") || strings.Contains(proto, "vless")
 			isHy2 := strings.Contains(proto, "hysteria")
+			isAnyTLS := n.Protocol == model.ProtocolAnyTLS || proto == "anytls"
 
 			if isReality {
 				uuid := subscriber.DeriveSubClientUUID(out.ID, n.ID)
@@ -1024,9 +1028,25 @@ func (s *Server) activeSingBoxUsersForNodes(serverID string, nodes []*model.Xray
 					continue
 				}
 				pass := subscriber.DeriveSubClientPassword(out.ID, n.ID, basePass)
-				if !seenPass[pass] {
-					seenPass[pass] = true
+				if !seenHyPass[pass] {
+					seenHyPass[pass] = true
 					hyUsers = append(hyUsers, singbox.SingBoxUser{
+						Name:     tag,
+						Password: pass,
+					})
+				}
+			}
+
+			if isAnyTLS {
+				basePass, err := s.passwordBaseSecret(n, "AnyTLS")
+				if err != nil {
+					log.Printf("[代理同步] %v，跳过该订阅用户的派生", err)
+					continue
+				}
+				pass := subscriber.DeriveSubClientPassword(out.ID, n.ID, basePass)
+				if !seenAnyPass[pass] {
+					seenAnyPass[pass] = true
+					anytlsUsers = append(anytlsUsers, singbox.SingBoxUser{
 						Name:     tag,
 						Password: pass,
 					})
@@ -1035,14 +1055,15 @@ func (s *Server) activeSingBoxUsersForNodes(serverID string, nodes []*model.Xray
 		}
 	}
 
-	return realityUsers, hyUsers
+	return realityUsers, hyUsers, anytlsUsers
 }
 
 // hysteriaBaseSecret 返回 Hysteria2 的 base secret，供核心侧派生订阅专有密码。
-// 关键：必须与订阅渲染侧 specializeBuiltinNodesForOutput 使用**同一个来源**
-// （即 ShareLink 中解析出的 password）。若核心侧用 CredentialEncrypted 而订阅侧用
-// ShareLink，一旦数据库密文与分享链接分叉，所有订阅客户端的派生密码都会认证失败。
 func (s *Server) hysteriaBaseSecret(n *model.XrayNode) (string, error) {
+	return s.passwordBaseSecret(n, "Hysteria2")
+}
+
+func (s *Server) passwordBaseSecret(n *model.XrayNode, label string) (string, error) {
 	if n.ShareLink != "" {
 		if parsed, err := subscriber.ParseURI(n.ShareLink); err == nil && parsed.Params != nil {
 			if pwd := strings.TrimSpace(parsed.Params["password"]); pwd != "" {
@@ -1053,13 +1074,13 @@ func (s *Server) hysteriaBaseSecret(n *model.XrayNode) (string, error) {
 	if len(n.CredentialEncrypted) > 0 && s.crypto != nil {
 		pwd, err := s.crypto.DecryptString(n.CredentialEncrypted)
 		if err != nil {
-			return "", fmt.Errorf("节点 %q Hysteria2 密码解密失败: %w", nodeLabel(n), err)
+			return "", fmt.Errorf("节点 %q %s 密码解密失败: %w", nodeLabel(n), label, err)
 		}
 		if strings.TrimSpace(pwd) != "" {
 			return strings.TrimSpace(pwd), nil
 		}
 	}
-	return "", fmt.Errorf("节点 %q Hysteria2 base secret 为空（分享链接与数据库均无可用密码）", nodeLabel(n))
+	return "", fmt.Errorf("节点 %q %s base secret 为空（分享链接与数据库均无可用密码）", nodeLabel(n), label)
 }
 
 // nodeLabel 为日志提供稳定可读的节点标识（XrayNode 没有 Name 字段）。
@@ -1138,9 +1159,14 @@ func validateRealityIdentity(n *model.XrayNode, privKey string, params map[strin
 }
 
 func (s *Server) syncSingBoxNodes(ctx context.Context, serverID string, nodes []*model.XrayNode, runner func(string) (string, error)) error {
-	realityUsers, hyUsers := s.activeSingBoxUsersForNodes(serverID, nodes)
+	return s.syncSingBoxNodesWithWARP(ctx, serverID, nodes, nil, runner)
+}
+
+func (s *Server) syncSingBoxNodesWithWARP(ctx context.Context, serverID string, nodes []*model.XrayNode, warpOverride *model.ServerWARPConfig, runner func(string) (string, error)) error {
+	realityUsers, hyUsers, anytlsUsers := s.activeSingBoxUsersForNodes(serverID, nodes)
 	var realities []singbox.RealityInboundOptions
 	var hysterias []singbox.Hysteria2InboundOptions
+	var anytlsList []singbox.AnyTLSInboundOptions
 
 	for _, n := range nodes {
 		proto := strings.ToLower(string(n.Protocol))
@@ -1185,15 +1211,38 @@ func (s *Server) syncSingBoxNodes(ctx context.Context, serverID string, nodes []
 				KeyPath:         "/usr/local/etc/sing-box/tls.key",
 				ExtraUsers:      hyUsers,
 			})
+		case n.Protocol == model.ProtocolAnyTLS || proto == "anytls":
+			pwd, err := s.passwordBaseSecret(n, "AnyTLS")
+			if err != nil {
+				return fmt.Errorf("节点 %s: %w", nodeLabel(n), err)
+			}
+			tlsName := n.ServerName
+			if tlsName == "" {
+				tlsName = n.Domain
+			}
+			anytlsList = append(anytlsList, singbox.AnyTLSInboundOptions{
+				Port:            n.ListenPort,
+				Password:        pwd,
+				ServerName:      tlsName,
+				CertificatePath: "/usr/local/etc/sing-box/tls.crt",
+				KeyPath:         "/usr/local/etc/sing-box/tls.key",
+				ExtraUsers:      anytlsUsers,
+			})
 		}
 	}
 
-	if len(realities) == 0 && len(hysterias) == 0 {
+	if len(realities) == 0 && len(hysterias) == 0 && len(anytlsList) == 0 {
 		return nil
 	}
+	warpCfg := warpOverride
+	if warpCfg == nil && s.serverRepo != nil {
+		warpCfg, _ = s.serverRepo.GetWARPConfig(serverID, s.crypto)
+	}
 	newCfg, err := singbox.GenerateConfig(singbox.ConfigOptions{
-		Realities: realities,
-		Hysterias: hysterias,
+		Realities:   realities,
+		Hysterias:   hysterias,
+		AnyTLSSlice: anytlsList,
+		WARP:        warpCfg,
 	})
 	if err != nil {
 		return fmt.Errorf("生成 sing-box 配置失败: %w", err)
@@ -1237,7 +1286,15 @@ systemctl reload sing-box 2>/dev/null || systemctl restart sing-box 2>/dev/null 
 }
 
 func (s *Server) syncXrayNodes(ctx context.Context, srv *model.Server, rawCred string, nodes []*model.XrayNode, runner func(string) (string, error)) error {
+	return s.syncXrayNodesWithWARP(ctx, srv, rawCred, nodes, nil, runner)
+}
+
+func (s *Server) syncXrayNodesWithWARP(ctx context.Context, srv *model.Server, rawCred string, nodes []*model.XrayNode, warpOverride *model.ServerWARPConfig, runner func(string) (string, error)) error {
 	extraClients := s.getActiveSubClientsForServer(srv.ID)
+	warpCfg := warpOverride
+	if warpCfg == nil && s.serverRepo != nil {
+		warpCfg, _ = s.serverRepo.GetWARPConfig(srv.ID, s.crypto)
+	}
 	var errs []error
 	for _, n := range nodes {
 		if n.Protocol != model.ProtocolVLESSReality && n.Protocol != model.ProtocolVLESS {
@@ -1252,7 +1309,15 @@ func (s *Server) syncXrayNodes(ctx context.Context, srv *model.Server, rawCred s
 				continue
 			}
 		}
-		newCfg, err := xray.GenerateRealityConfigWithClients(n.ListenPort, n.UUID, n.ServerName, privKey, n.ShortID, extraClients)
+		newCfg, err := xray.GenerateRealityConfigWithOptions(xray.RealityConfigOptions{
+			Port:         n.ListenPort,
+			UUID:         n.UUID,
+			DestSNI:      n.ServerName,
+			PrivateKey:   privKey,
+			ShortID:      n.ShortID,
+			ExtraClients: extraClients,
+			WARP:         warpCfg,
+		})
 		if err != nil {
 			errs = append(errs, fmt.Errorf("节点 %s 生成 Xray 配置失败: %w", nodeLabel(n), err))
 			continue
@@ -1334,7 +1399,7 @@ func (s *Server) syncProxyClientsForServer(ctx context.Context, serverID string,
 func (s *Server) applyProxyClients(ctx context.Context, srv *model.Server, runner func(string) (string, error), rawCred string, nodes []*model.XrayNode) error {
 	hasSingBox := false
 	for _, n := range nodes {
-		if n.Core == model.ProxyCoreSingBox || n.Protocol == model.ProtocolHysteria2 || strings.Contains(strings.ToLower(string(n.Protocol)), "hysteria") {
+		if n.Core == model.ProxyCoreSingBox || n.Protocol == model.ProtocolHysteria2 || n.Protocol == model.ProtocolAnyTLS || strings.Contains(strings.ToLower(string(n.Protocol)), "hysteria") {
 			hasSingBox = true
 			break
 		}

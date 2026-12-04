@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 )
@@ -213,6 +214,9 @@ func ExecCleanup(ctx context.Context, runner func(string) (string, error)) (*Cle
 
 // LocalCleanup executes the cleanup script locally (used by qy-agent daemon on the VPS)
 func LocalCleanup(ctx context.Context) (*CleanResult, error) {
+	if runtime.GOOS == "windows" {
+		return nil, fmt.Errorf("Windows 探针暂不支持自动磁盘清理")
+	}
 	cmd := exec.CommandContext(ctx, "sh", "-c", DiskCleanupScript)
 	out, err := cmd.CombinedOutput()
 	if err != nil {

@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"qy-dash/internal/model"
 )
 
 func TestGenerateRealityKeyPair(t *testing.T) {
@@ -262,6 +264,30 @@ func TestGenerateShortIDFormat(t *testing.T) {
 	// 50 次 32 位随机，出现碰撞的概率可忽略
 	if len(seen) < 45 {
 		t.Fatalf("shortId 随机性不足，50 次仅 %d 个不同值", len(seen))
+	}
+}
+
+func TestGenerateRealityConfigWithWARP(t *testing.T) {
+	cfgJSON, err := GenerateRealityConfigWithOptions(RealityConfigOptions{
+		Port:       443,
+		UUID:       "test-uuid",
+		DestSNI:    "cdn.jsdelivr.net",
+		PrivateKey: "privkey",
+		ShortID:    "1234abcd",
+		WARP: &model.ServerWARPConfig{
+			Enabled:      true,
+			Mode:         "wireguard",
+			RouteMode:    "domains",
+			Presets:      []string{"openai"},
+			WGPrivateKey: "wg-priv",
+			WGAddressV4:  "172.16.0.2/32",
+		},
+	})
+	if err != nil {
+		t.Fatalf("GenerateRealityConfigWithOptions failed: %v", err)
+	}
+	if !strings.Contains(cfgJSON, `"tag": "warp-out"`) || !strings.Contains(cfgJSON, `"domain:openai.com"`) {
+		t.Fatalf("expected xray warp-out wireguard outbound and domain rule: %s", cfgJSON)
 	}
 }
 

@@ -871,6 +871,15 @@ func (r *SubCacheRepo) PurgeExpired() error {
 	return nil
 }
 
+// PurgeAll 清空全部订阅输出缓存，确保节点状态变更立即生效。
+func (r *SubCacheRepo) PurgeAll() error {
+	_, err := r.db.Exec("DELETE FROM sub_cache")
+	if err != nil {
+		return fmt.Errorf("清空订阅缓存失败: %w", err)
+	}
+	return nil
+}
+
 // ---- 共享扫描函数 ----
 
 const subSourceColumns = `id, name, prefix, source_type, url_encrypted, format, enabled, sort_order,

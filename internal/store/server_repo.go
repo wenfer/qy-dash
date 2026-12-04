@@ -2,9 +2,11 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"time"
 
+	"qy-dash/internal/config"
 	"qy-dash/internal/model"
 
 	"github.com/google/uuid"
@@ -30,7 +32,7 @@ const serverSelectColumns = `id, name, host, ssh_port, auth_type, ssh_user,
 	country_code, country_name, geo_resolved_at, geo_resolved_ip,
 	provider, provider_url, billing_price, billing_currency, billing_cycle, billing_start_at, expires_at,
 	gfw_status_v4, gfw_status_v6, gfw_checked_at,
-	traffic_limit_bytes, traffic_reset_day, traffic_calc_mode, public_visible,
+	traffic_limit_bytes, traffic_reset_day, traffic_calc_mode, public_visible, warp_enabled,
 	status, ping_latency_ms, sort_order, created_at, updated_at`
 
 // scanServer 扫描一行服务器记录。
@@ -46,7 +48,7 @@ func scanServer(rows interface{ Scan(...any) error }) (*model.Server, error) {
 	var billingStartAt, expiresAt sql.NullTime
 	var gfwStatusV4, gfwStatusV6 sql.NullString
 	var gfwCheckedAt sql.NullTime
-	var trafficLimitBytes, trafficResetDay, publicVisibleInt sql.NullInt64
+	var trafficLimitBytes, trafficResetDay, publicVisibleInt, warpEnabledInt sql.NullInt64
 	var trafficCalcMode sql.NullString
 
 	if err := rows.Scan(&s.ID, &s.Name, &s.Host, &s.SSHPort, &authType, &s.SSHUser,
@@ -55,7 +57,7 @@ func scanServer(rows interface{ Scan(...any) error }) (*model.Server, error) {
 		&countryCode, &countryName, &geoResolvedAt, &geoResolvedIP,
 		&provider, &providerURL, &billingPrice, &billingCurrency, &billingCycle, &billingStartAt, &expiresAt,
 		&gfwStatusV4, &gfwStatusV6, &gfwCheckedAt,
-		&trafficLimitBytes, &trafficResetDay, &trafficCalcMode, &publicVisibleInt,
+		&trafficLimitBytes, &trafficResetDay, &trafficCalcMode, &publicVisibleInt, &warpEnabledInt,
 		&status, &s.PingLatencyMs, &s.SortOrder, &s.CreatedAt, &s.UpdatedAt,
 	); err != nil {
 		return nil, err
@@ -129,6 +131,7 @@ func scanServer(rows interface{ Scan(...any) error }) (*model.Server, error) {
 	}
 	s.TrafficCalcMode = model.NormalizeTrafficCalcMode(trafficCalcMode.String)
 	s.PublicVisible = !publicVisibleInt.Valid || publicVisibleInt.Int64 != 0
+	s.WARPEnabled = warpEnabledInt.Valid && warpEnabledInt.Int64 != 0
 	s.HasCredential = len(s.SSHCredentialEncrypted) > 0
 	return &s, nil
 }
@@ -404,4 +407,70 @@ func (r *ServerRepository) UpdateGFWStatus(id string, v4Status, v6Status model.G
 func (r *ServerRepository) Delete(id string) error {
 	_, err := r.db.Exec("DELETE FROM servers WHERE id = ?", id)
 	return err
+}
+
+// GetWARPConfig 解密并读取指定服务器的节点级 WARP 分流配置。
+func (r *ServerRepository) GetWARPConfig(serverID string, crypto *config.CryptoService) (*model.ServerWARPConfig, error) {
+	var enc []byte
+	var enabledInt int
+	err := r.db.QueryRow(`SELECT warp_enabled, warp_config_encrypted FROM servers WHERE id = ?`, serverID).Scan(&enabledInt, &enc)
+	if err == sql.ErrNoRows {
+		return nil, fmt.Errorf("服务器不存在")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("读取服务器 WARP 配置失败: %w", err)
+	}
+	if len(enc) == 0 {
+		cfg := model.DefaultServerWARPConfig()
+		cfg.Enabled = enabledInt != 0
+		return cfg, nil
+	}
+	if crypto == nil {
+		return nil, fmt.Errorf("缺少加密服务，无法解密 WARP 配置")
+	}
+	raw, err := crypto.DecryptString(enc)
+	if err != nil {
+		return nil, fmt.Errorf("解密 WARP 配置失败: %w", err)
+	}
+	var cfg model.ServerWARPConfig
+	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
+		return nil, fmt.Errorf("解析 WARP 配置失败: %w", err)
+	}
+	cfg.Enabled = enabledInt != 0
+	cfg.Normalize()
+	return &cfg, nil
+}
+
+// SaveWARPConfig 加密持久化指定服务器的 WARP 分流配置并同步 warp_enabled 状态。
+func (r *ServerRepository) SaveWARPConfig(serverID string, cfg *model.ServerWARPConfig, crypto *config.CryptoService) error {
+	if cfg == nil {
+		cfg = model.DefaultServerWARPConfig()
+	}
+	cfg.Normalize()
+	if crypto == nil {
+		return fmt.Errorf("缺少加密服务，拒绝以明文保存 WARP 配置")
+	}
+	raw, err := json.Marshal(cfg)
+	if err != nil {
+		return err
+	}
+	enc, err := crypto.EncryptString(string(raw))
+	if err != nil {
+		return fmt.Errorf("加密 WARP 配置失败: %w", err)
+	}
+	enabledInt := 0
+	if cfg.Enabled {
+		enabledInt = 1
+	}
+	res, err := r.db.Exec(
+		`UPDATE servers SET warp_enabled = ?, warp_config_encrypted = ?, updated_at = ? WHERE id = ?`,
+		enabledInt, enc, time.Now().UTC(), serverID,
+	)
+	if err != nil {
+		return fmt.Errorf("保存 WARP 配置失败: %w", err)
+	}
+	if affected, _ := res.RowsAffected(); affected == 0 {
+		return fmt.Errorf("目标服务器不存在")
+	}
+	return nil
 }

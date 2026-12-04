@@ -3,6 +3,7 @@ import { Server, ServerWithStats, GlobalOverview, CloudflareConfig, PurgeResult 
 import { Header, NavPage } from './components/Header';
 import { SubscriptionPage, SubTab } from './components/SubscriptionPage';
 import { ScriptLibraryPage } from './components/ScriptLibraryPage';
+import { AutomationPage } from './components/AutomationPage';
 import { OverviewStats } from './components/OverviewStats';
 import { ServerCard } from './components/ServerCard';
 import { ServerTable } from './components/ServerTable';
@@ -12,7 +13,7 @@ import { SharedTerminalPage } from './components/SharedTerminalPage';
 import { PublicStatusPage } from './components/PublicStatusPage';
 import { LoginModal } from './components/LoginModal';
 import { isServerOnline } from './utils/format';
-import { apiFetch, getWsUrl, checkAuth, logout, reorderServers, setAuthToken, getPublicStatus, getThemes } from './utils/api';
+import { apiFetch, getWsUrl, checkAuth, logout, reorderServers, setAuthToken, getPublicStatus, getThemes, getAutomationSummary } from './utils/api';
 import { Theme, getStoredTheme, applyThemeToDocument, BUILTIN_THEME_PACKS } from './utils/theme';
 import { ThemePack } from './types';
 import { usePluginTabs } from './plugins/registry';
@@ -27,6 +28,7 @@ import {
   AlertTriangle,
   Globe,
   ArrowUpDown,
+  Zap,
 } from 'lucide-react';
 import { getRenewalInfo } from './utils/billing';
 import { flagOf } from './utils/geo';
@@ -111,6 +113,7 @@ const DashboardMain: React.FC = () => {
     if (hashLower.startsWith('#/plugin/')) {
       return hash.slice(9);
     }
+    if (hashLower.startsWith('#/automation')) return 'automation';
     if (hashLower.startsWith('#/scripts')) return 'scripts';
     if (hashLower.includes('sub') || hashLower.includes('node') || hashLower.includes('agent') || hashLower.includes('ai')) return 'subscriptions';
     return 'servers';
@@ -134,6 +137,8 @@ const DashboardMain: React.FC = () => {
       if (hashLower.startsWith('#/plugin/')) {
         const tabId = hash.slice(9);
         setCurrentPage(tabId);
+      } else if (hashLower.startsWith('#/automation')) {
+        setCurrentPage('automation');
       } else if (hashLower.startsWith('#/scripts')) {
         setCurrentPage('scripts');
       } else if (hashLower.includes('sub') || hashLower.includes('node') || hashLower.includes('agent') || hashLower.includes('ai')) {
@@ -157,6 +162,8 @@ const DashboardMain: React.FC = () => {
     setCurrentPage(page);
     if (page === 'subscriptions') {
       window.location.hash = '#/subscriptions';
+    } else if (page === 'automation') {
+      window.location.hash = '#/automation';
     } else if (page === 'scripts') {
       window.location.hash = '#/scripts';
     } else if (page === 'servers') {
@@ -168,7 +175,7 @@ const DashboardMain: React.FC = () => {
 
   // Automatic fallback: If active tab is an unmounted plugin tab, fallback to 'servers'
   useEffect(() => {
-    if (currentPage !== 'servers' && currentPage !== 'subscriptions' && currentPage !== 'scripts') {
+    if (currentPage !== 'servers' && currentPage !== 'subscriptions' && currentPage !== 'scripts' && currentPage !== 'automation') {
       const exists = pluginTabs.some((t) => t.id === currentPage);
       if (!exists) {
         setCurrentPage('servers');
@@ -179,6 +186,7 @@ const DashboardMain: React.FC = () => {
 
   // Dual-sided purge progress feedback (host ID currently being purged)
   const [purgingId, setPurgingId] = useState<string | null>(null);
+  const [pendingHealCount, setPendingHealCount] = useState<number>(0);
 
   const [theme, setTheme] = useState<Theme>(getStoredTheme);
   const [activeThemePack, setActiveThemePack] = useState<ThemePack | null>(null);
@@ -300,6 +308,9 @@ const DashboardMain: React.FC = () => {
         const cfData = await cfRes.json();
         setCfConfig(cfData);
       }
+      getAutomationSummary()
+        .then((sum) => setPendingHealCount(sum.pending_approvals || 0))
+        .catch(() => {});
     } catch (err) {
       console.error('Failed to fetch dashboard data:', err);
     } finally {
@@ -584,7 +595,7 @@ const DashboardMain: React.FC = () => {
     statusFilter !== 'all' ||
     searchQuery.trim() !== '' ||
     countryFilter !== 'all' ||
-    (sortBy !== 'manual' && sortBy !== 'created_asc');
+    sortBy !== 'manual';
 
   // 一键重置所有搜索、筛选与排序
   const handleResetFilters = () => {
@@ -680,13 +691,8 @@ const DashboardMain: React.FC = () => {
   const handleDelete = async (item: ServerWithStats) => {
     const hasNode = !!item.node;
     const confirmed = window.confirm(
-      `确定删除主机 [${item.server.name}]？将同时执行：\n\n` +
-        `  1. 远程卸载代理核心${hasNode ? '' : '（未部署，跳过）'}\n` +
-        `  2. 远程卸载 qy-agent\n` +
-        `  3. 删除关联的 Cloudflare DNS 记录\n` +
-        `  4. 清除本机主机与节点记录\n\n` +
-        `删除后该主机停止监控，需重新安装才能接入。\n` +
-        `若主机失联，远端文件可能残留，但 DNS 与本机记录会被清除。`
+      `确定删除主机「${item.server.name}」？\n` +
+        `将卸载探针${hasNode ? '及代理核心' : ''}，并清除 Cloudflare DNS 与本机记录。`
     );
     if (!confirmed) return;
 
@@ -727,11 +733,7 @@ const DashboardMain: React.FC = () => {
   };
 
   const handleUninstallXray = async (item: ServerWithStats) => {
-    if (
-      !confirm(
-        `确定卸载主机 [${item.server.name}] 的代理核心？\n\n将远程停止核心、删除配置文件与关联的 Cloudflare DNS 记录。主机保留 qy-agent 监控。`
-      )
-    ) {
+    if (!confirm(`确定卸载主机「${item.server.name}」的代理核心并清理对应 DNS 记录？`)) {
       return;
     }
     try {
@@ -821,11 +823,9 @@ const DashboardMain: React.FC = () => {
         currentPage={currentPage}
         onNavigatePage={handleNavigatePage}
         onAddServer={() => modals.openServerModal(null)}
-        onOpenCloudflare={modals.openCfModal}
-        onOpenNotification={modals.openNotificationModal}
         onOpenPortCheck={() => modals.openPortCheckModal(null)}
         onOpenPluginMarket={modals.openPluginMarketModal}
-        onOpenSystemSettings={modals.openSystemSettingsModal}
+        onOpenSystemSettings={() => modals.openSystemSettingsModal()}
         viewMode={viewMode}
         onToggleViewMode={setViewMode}
         wsConnected={wsConnected}
@@ -835,9 +835,10 @@ const DashboardMain: React.FC = () => {
         onToggleTheme={handleToggleTheme}
         privacyMode={privacyMode}
         onTogglePrivacy={handleTogglePrivacy}
+        pendingHealCount={pendingHealCount}
       />
 
-      <main className="max-w-[1600px] 2xl:max-w-[1840px] 4xl:max-w-[2200px] 5xl:max-w-[2560px] 6xl:max-w-[2880px] mx-auto px-4 sm:px-6 lg:px-8 4xl:px-10 py-5 w-full flex-1">
+      <main className="max-w-[1600px] 2xl:max-w-[1840px] 4xl:max-w-[2200px] 5xl:max-w-[2560px] 6xl:max-w-[2880px] 7xl:max-w-[3360px] mx-auto px-4 sm:px-6 lg:px-8 4xl:px-10 py-5 w-full flex-1">
         {(() => {
           const activePluginTab = pluginTabs.find((t) => t.id === currentPage);
           if (activePluginTab) {
@@ -866,6 +867,7 @@ const DashboardMain: React.FC = () => {
                   setInitialSubTab(tab);
                   window.location.hash = `#/subscriptions/${tab}`;
                 }}
+                onOpenMCPSettings={() => modals.openSystemSettingsModal('mcp')}
               />
             );
           }
@@ -874,13 +876,17 @@ const DashboardMain: React.FC = () => {
             return <ScriptLibraryPage servers={servers} />;
           }
 
+          if (currentPage === 'automation') {
+            return <AutomationPage servers={servers} onPendingCountChange={setPendingHealCount} />;
+          }
+
           return (
             <>
               {/* Top High-Density Overview Bar */}
               <OverviewStats overview={overview} servers={servers} />
 
         {/* VPS 续费到期预警横幅（紧凑型） */}
-        {expiringServers.length > 0 && (
+        {expiringServers.length > 0 && statusFilter !== 'expiring' && (
           <div className="mb-2.5 px-3 py-1.5 bg-warn/10 border border-warn/25 rounded-md flex items-center justify-between gap-2 text-2xs text-warn">
             <div className="flex items-center space-x-2">
               <AlertTriangle size={13} className="text-warn shrink-0" />
@@ -1048,6 +1054,16 @@ const DashboardMain: React.FC = () => {
               )}
             </div>
 
+            <button
+              type="button"
+              onClick={() => handleNavigatePage('automation')}
+              className="glass-btn px-2.5 py-1.5 rounded-md text-xs text-slate-700 dark:text-slate-200 hover:text-accent flex items-center space-x-1 cursor-pointer whitespace-nowrap"
+              title="前往运维自动化批量编排多台主机"
+            >
+              <Zap size={12} className="text-accent" />
+              <span>批量运维</span>
+            </button>
+
             {/* Clear Filters Button */}
             {isFiltered && (
               <button
@@ -1060,17 +1076,6 @@ const DashboardMain: React.FC = () => {
                 <span>重置</span>
               </button>
             )}
-
-            {/* Primary Action Button: 添加主机 */}
-            <button
-              type="button"
-              onClick={() => modals.openServerModal(null)}
-              className="px-3 py-1.5 rounded-md bg-accent hover:bg-accent/85 text-white text-xs font-semibold transition flex items-center space-x-1.5 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
-              title="添加新主机节点"
-            >
-              <Plus size={13} />
-              <span>添加主机</span>
-            </button>
           </div>
         </div>
 
@@ -1101,10 +1106,7 @@ const DashboardMain: React.FC = () => {
         ) : filteredServers.length === 0 ? (
           /* Empty State: Search or filter has no results */
           <div className="bg-white/70 dark:bg-white/[0.06] border border-slate-200 dark:border-slate-800/70 rounded-lg p-10 text-center my-6 shadow-xs dark:shadow-none">
-            <div className="text-sm font-semibold text-slate-800 dark:text-slate-300 mb-1">未找到匹配的主机节点</div>
-            <p className="text-xs text-slate-500 mb-4">
-              未找到与当前搜索关键字或状态筛选相符的主机，您可以尝试重置筛选条件。
-            </p>
+            <div className="text-sm font-semibold text-slate-800 dark:text-slate-300 mb-3">未找到匹配的主机节点</div>
             <button
               onClick={handleResetFilters}
               className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition cursor-pointer"

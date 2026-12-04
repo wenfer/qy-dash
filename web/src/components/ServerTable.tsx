@@ -17,6 +17,7 @@ import {
   formatNodeName,
 } from '../utils/format';
 import { flagWithFallback } from '../utils/geo';
+import { copyToClipboard } from '../utils/clipboard';
 import {
   SquareTerminal,
   SlidersHorizontal,
@@ -71,7 +72,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   const [activeDraggableId, setActiveDraggableId] = useState<string | null>(null);
 
   const handleCopy = (id: string, text: string) => {
-    navigator.clipboard.writeText(text);
+    void copyToClipboard(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 1800);
   };
@@ -188,15 +189,6 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                           title="尚未解析归属地"
                         >
                           {flagWithFallback(s.country_code)}
-                        </span>
-                      )}
-                      {!isOnline && (
-                        <span
-                          className="shrink-0 px-1 py-0.5 rounded-sm text-2xs font-semibold bg-bad/10 dark:bg-slate-800 text-bad border border-bad/25 inline-flex items-center gap-0.5 whitespace-nowrap"
-                          title={`主机已离线，最后上报: ${lastReport.full}`}
-                        >
-                          <WifiOff size={9} />
-                          <span>离线</span>
                         </span>
                       )}
                       <span
@@ -329,7 +321,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                             </span>
                           )}
                           {s.gfw_status_v6 === 'normal' && (
-                            <span className="text-2xs font-normal px-1 py-0.5 rounded-xs bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700/60 shrink-0 whitespace-nowrap" title="IPv6 国内通畅">
+                            <span className="text-2xs font-medium px-1 py-0.5 rounded-xs bg-ok/10 text-ok border border-ok/25 shrink-0 whitespace-nowrap" title="IPv6 国内通畅">
                               通畅
                             </span>
                           )}
@@ -450,7 +442,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                               isOnline && node.is_running ? 'text-ok' : 'text-slate-400'
                             }`}
                           >
-                            {!isOnline ? 'offline' : node.is_running ? 'running' : 'stopped'}
+                            {!isOnline ? '离线' : node.is_running ? '运行中' : '已停止'}
                           </span>
                         </div>
                         <div className="space-y-0.5 text-2xs text-slate-500 dark:text-slate-400">

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { PublicStatusConfig, OIDCConfig, ThemeConfig, ThemePack } from '../types';
+import { PublicStatusConfig, OIDCConfig, ThemeConfig, ThemePack, CloudflareConfig, ServerWithStats } from '../types';
 import {
   getPublicStatusSettings,
   savePublicStatusSettings,
@@ -14,8 +14,12 @@ import {
   saveThemeSettings,
 } from '../utils/api';
 import { BUILTIN_THEME_PACKS, Theme, applyThemeToDocument } from '../utils/theme';
-import { LOCALE_OPTIONS, useI18n } from '../i18n';
+import { copyToClipboard } from '../utils/clipboard';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
+import { CloudflareModal } from './CloudflareModal';
+import { NotificationModal } from './NotificationModal';
+import { PingTasksModal } from './PingTasksModal';
+import { MCPModal } from './MCPModal';
 import {
   X,
   Globe,
@@ -31,29 +35,45 @@ import {
   Upload,
   ExternalLink,
   Radio,
+  Cloud,
+  Bell,
+  Link2,
 } from 'lucide-react';
+
+export type SystemSettingsTab =
+  | 'cloudflare'
+  | 'notifications'
+  | 'ping'
+  | 'mcp'
+  | 'public'
+  | '2fa'
+  | 'oidc'
+  | 'appearance';
 
 interface SystemSettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialTab?: SystemSettingsTab;
   theme: Theme;
   onThemeChange: (t: Theme) => void;
   onThemePackApplied?: (pack: ThemePack | null) => void;
-  onOpenPingTasks?: () => void;
+  cfConfig?: CloudflareConfig | null;
+  onCfConfigSuccess?: (cfg: CloudflareConfig) => void;
+  servers?: ServerWithStats[];
 }
-
-type TabKey = 'public' | '2fa' | 'oidc' | 'appearance';
 
 export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
   isOpen,
   onClose,
+  initialTab = 'cloudflare',
   theme,
   onThemeChange,
   onThemePackApplied,
-  onOpenPingTasks,
+  cfConfig = null,
+  onCfConfigSuccess,
+  servers = [],
 }) => {
-  const { locale, setLocale } = useI18n();
-  const [activeTab, setActiveTab] = useState<TabKey>('public');
+  const [activeTab, setActiveTab] = useState<SystemSettingsTab>(initialTab);
   const [statusMsg, setStatusMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -99,10 +119,11 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
   const [importJSON, setImportJSON] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, isOpen);
 
   useEffect(() => {
     if (!isOpen) return;
+    setActiveTab(initialTab);
     setStatusMsg(null);
     setLoading(true);
     Promise.all([
@@ -124,12 +145,12 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
         if (thm) setThemeCfg(thm);
       })
       .finally(() => setLoading(false));
-  }, [isOpen]);
+  }, [isOpen, initialTab]);
 
   if (!isOpen) return null;
 
   const copyText = (val: string, key: string) => {
-    navigator.clipboard.writeText(val);
+    void copyToClipboard(val);
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 1800);
   };
@@ -262,26 +283,30 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto glass-backdrop flex items-center justify-center p-3 sm:p-4" {...backdropProps}>
-      <div className="relative glass-modal rounded-xl w-full max-w-2xl overflow-hidden my-6" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-6 py-4 border-b glass-chrome">
+      <div className="relative glass-modal rounded-xl w-full max-w-3xl overflow-hidden my-6 flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-6 py-4 border-b glass-chrome shrink-0">
           <div>
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">系统与安全设置</h3>
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">系统设置</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              公开状态页、两步验证 (2FA)、OIDC SSO、社区主题包与多语言
+              DNS 自动化、告警通知、拨测任务、MCP 与安全外观配置
             </p>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
+          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer" aria-label="关闭设置">
             <X size={18} />
           </button>
         </div>
 
-        <div className="flex border-b glass-chrome px-6 pt-2 gap-1.5 overflow-x-auto">
+        <div className="flex border-b glass-chrome px-5 pt-2 gap-1 overflow-x-auto shrink-0">
           {(
             [
-              { id: 'public', label: '公开状态页', icon: Globe },
-              { id: '2fa', label: '两步验证 2FA', icon: ShieldCheck },
-              { id: 'oidc', label: 'OIDC 单点登录', icon: KeyRound },
-              { id: 'appearance', label: '主题与多语言', icon: Palette },
+              { id: 'cloudflare', label: 'Cloudflare', icon: Cloud },
+              { id: 'notifications', label: '告警通知', icon: Bell },
+              { id: 'ping', label: '定时拨测', icon: Radio },
+              { id: 'mcp', label: 'MCP 链接', icon: Link2 },
+              { id: 'public', label: '状态页', icon: Globe },
+              { id: '2fa', label: '2FA', icon: ShieldCheck },
+              { id: 'oidc', label: 'OIDC', icon: KeyRound },
+              { id: 'appearance', label: '主题', icon: Palette },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -306,7 +331,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
           })}
         </div>
 
-        <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto text-xs">
+        <div className="p-6 space-y-4 overflow-y-auto flex-1 text-xs">
           {statusMsg && (
             <div className={`p-3 rounded-lg border flex items-center gap-2 glass-section ${statusMsg.error ? 'border-bad/40 text-bad' : 'border-ok/40 text-ok'}`}>
               {statusMsg.error ? <AlertCircle size={14} /> : <CheckCircle2 size={14} />}
@@ -314,7 +339,34 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
             </div>
           )}
 
-          {loading ? (
+          {activeTab === 'cloudflare' ? (
+            <CloudflareModal
+              embedded
+              isOpen={isOpen && activeTab === 'cloudflare'}
+              onClose={onClose}
+              initialConfig={cfConfig}
+              onSuccess={(cfg) => onCfConfigSuccess?.(cfg)}
+            />
+          ) : activeTab === 'notifications' ? (
+            <NotificationModal
+              embedded
+              isOpen={isOpen && activeTab === 'notifications'}
+              onClose={onClose}
+            />
+          ) : activeTab === 'ping' ? (
+            <PingTasksModal
+              embedded
+              isOpen={isOpen && activeTab === 'ping'}
+              onClose={onClose}
+              servers={servers}
+            />
+          ) : activeTab === 'mcp' ? (
+            <MCPModal
+              embedded
+              isOpen={isOpen && activeTab === 'mcp'}
+              onClose={onClose}
+            />
+          ) : loading ? (
             <div className="py-10 flex justify-center">
               <Loader2 size={18} className="animate-spin text-accent" />
             </div>
@@ -391,19 +443,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                 </label>
               </div>
 
-              <div className="flex items-center justify-between gap-2">
-                {onOpenPingTasks ? (
-                  <button
-                    type="button"
-                    onClick={onOpenPingTasks}
-                    className="px-3 py-1.5 rounded-lg glass-btn text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Radio size={13} className="text-accent" />
-                    <span>管理定时 Ping 拨测任务</span>
-                  </button>
-                ) : (
-                  <span />
-                )}
+              <div className="flex items-center justify-end">
                 <button type="submit" className="px-4 py-2 rounded-lg bg-accent text-white font-semibold cursor-pointer">
                   保存状态页配置
                 </button>
@@ -605,38 +645,22 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
             </form>
           ) : (
             <div className="space-y-4">
-              {/* Language & Color Mode */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="p-3 rounded-lg glass-section space-y-1.5">
-                  <label className="block font-semibold">界面语言 (i18n)</label>
-                  <select
-                    value={locale}
-                    onChange={(e) => setLocale(e.target.value as any)}
-                    className="w-full glass-input rounded-lg px-3 py-1.5"
-                  >
-                    {LOCALE_OPTIONS.map((opt) => (
-                      <option key={opt.code} value={opt.code}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="p-3 rounded-lg glass-section space-y-1.5">
-                  <label className="block font-semibold">明暗外观模式</label>
-                  <div className="flex gap-2">
-                    {(['light', 'dark'] as Theme[]).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => onThemeChange(m)}
-                        className={`flex-1 py-1.5 rounded-lg border font-medium cursor-pointer ${
-                          theme === m ? 'border-accent bg-accent/10 text-accent' : 'border-slate-200 dark:border-slate-700'
-                        }`}
-                      >
-                        {m === 'light' ? '浅色 Light' : '深色 Dark'}
-                      </button>
-                    ))}
-                  </div>
+              {/* Color Mode */}
+              <div className="p-3 rounded-lg glass-section flex items-center justify-between gap-3">
+                <span className="font-semibold">明暗外观模式</span>
+                <div className="flex gap-2 w-48">
+                  {(['light', 'dark'] as Theme[]).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => onThemeChange(m)}
+                      className={`flex-1 py-1.5 rounded-lg border font-medium cursor-pointer ${
+                        theme === m ? 'border-accent bg-accent/10 text-accent' : 'border-slate-200 dark:border-slate-700'
+                      }`}
+                    >
+                      {m === 'light' ? '浅色' : '深色'}
+                    </button>
+                  ))}
                 </div>
               </div>
 

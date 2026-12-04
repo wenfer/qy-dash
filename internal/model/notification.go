@@ -63,6 +63,11 @@ const (
 	EventResourceAlert   NotificationEvent = "resource_alert"
 	EventResourceRecover NotificationEvent = "resource_recover"
 	EventTrafficQuota    NotificationEvent = "traffic_quota"
+	EventHealTriggered   NotificationEvent = "heal_triggered"
+	EventHealExecuted    NotificationEvent = "heal_executed"
+	EventHealPending     NotificationEvent = "heal_pending"
+	EventCronFailed      NotificationEvent = "cron_failed"
+	EventCronSuccess     NotificationEvent = "cron_success"
 	EventTest            NotificationEvent = "test"
 )
 

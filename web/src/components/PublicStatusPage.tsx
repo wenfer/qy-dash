@@ -4,7 +4,8 @@ import { getPublicStatus, PublicStatusResponse } from '../utils/api';
 import { formatBytes, formatSpeed, formatUptime, formatOS, formatArch, isServerOnline, getLatencyBadge } from '../utils/format';
 import { flagWithFallback } from '../utils/geo';
 import { ServerChartsSection } from './MetricsChart';
-import { useI18n, LOCALE_OPTIONS } from '../i18n';
+import { useI18n } from '../i18n';
+import { useModalBackdrop } from '../hooks/useModalBackdrop';
 import { Theme, applyThemeToDocument, BUILTIN_THEME_PACKS } from '../utils/theme';
 import {
   Activity,
@@ -35,7 +36,7 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
   onToggleTheme,
   onRequestLogin,
 }) => {
-  const { t, locale, setLocale } = useI18n();
+  const { t } = useI18n();
   const [statusData, setStatusData] = useState<PublicStatusResponse | null>(null);
   const [servers, setServers] = useState<ServerWithStats[]>([]);
   const [overview, setOverview] = useState<GlobalOverview | null>(null);
@@ -71,28 +72,49 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
 
   useEffect(() => {
     if (!statusData?.enabled) return;
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${protocol}//${window.location.host}/ws/public/metrics`);
-    ws.onopen = () => setWsConnected(true);
-    ws.onclose = () => setWsConnected(false);
-    ws.onmessage = (ev) => {
-      try {
-        const sws: ServerWithStats = JSON.parse(ev.data);
-        setServers((prev) => {
-          const idx = prev.findIndex((x) => x.server.id === sws.server.id);
-          if (idx >= 0) {
-            const next = [...prev];
-            next[idx] = sws;
-            return next;
-          }
-          return [...prev, sws];
-        });
-      } catch {}
+    let disposed = false;
+    let ws: WebSocket | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let attempt = 0;
+
+    const connectWS = () => {
+      if (disposed) return;
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${protocol}//${window.location.host}/ws/public/metrics`);
+      ws.onopen = () => {
+        attempt = 0;
+        setWsConnected(true);
+      };
+      ws.onclose = () => {
+        setWsConnected(false);
+        if (disposed) return;
+        const delay = Math.min(30000, 1500 * Math.pow(2, attempt));
+        attempt += 1;
+        reconnectTimer = setTimeout(connectWS, delay);
+      };
+      ws.onmessage = (ev) => {
+        try {
+          const sws: ServerWithStats = JSON.parse(ev.data);
+          setServers((prev) => {
+            const idx = prev.findIndex((x) => x.server.id === sws.server.id);
+            if (idx >= 0) {
+              const next = [...prev];
+              next[idx] = sws;
+              return next;
+            }
+            return [...prev, sws];
+          });
+        } catch {}
+      };
     };
+
+    connectWS();
     const timer = setInterval(fetchStatus, 15000);
     return () => {
+      disposed = true;
       clearInterval(timer);
-      ws.close();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      ws?.close();
     };
   }, [statusData?.enabled]);
 
@@ -166,21 +188,11 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <select
-              value={locale}
-              onChange={(e) => setLocale(e.target.value as any)}
-              className="glass-chip px-2 py-1 rounded-md text-xs text-slate-700 dark:text-slate-200 cursor-pointer"
-            >
-              {LOCALE_OPTIONS.map((o) => (
-                <option key={o.code} value={o.code}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-
             <button
               type="button"
               onClick={onToggleTheme}
+              aria-label="Toggle theme"
+              title="Toggle theme"
               className="glass-btn p-1.5 rounded-md text-slate-600 dark:text-slate-300 cursor-pointer"
             >
               {theme === 'light' ? <Moon size={14} /> : <Sun size={14} />}
@@ -190,6 +202,8 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
+                aria-label="Grid view"
+                title="Grid view"
                 className={`p-1 rounded cursor-pointer ${viewMode === 'grid' ? 'bg-white/80 dark:bg-white/15 text-slate-900 dark:text-white' : 'text-slate-400'}`}
               >
                 <LayoutGrid size={14} />
@@ -197,6 +211,8 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
               <button
                 type="button"
                 onClick={() => setViewMode('table')}
+                aria-label="Table view"
+                title="Table view"
                 className={`p-1 rounded cursor-pointer ${viewMode === 'table' ? 'bg-white/80 dark:bg-white/15 text-slate-900 dark:text-white' : 'text-slate-400'}`}
               >
                 <List size={14} />
@@ -396,50 +412,76 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
       </main>
 
       {/* Read-only Detail Drawer */}
-      {freshSelected && (
-        <div className="fixed inset-0 z-50 overflow-hidden">
-          <div className="fixed inset-0 glass-backdrop" onClick={() => setSelectedServer(null)} />
-          <div className="fixed inset-y-0 right-0 w-full max-w-lg glass-modal border-l border-slate-200/70 dark:border-white/10 flex flex-col">
-            <div className="p-5 border-b glass-chrome flex items-center justify-between">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-base">{flagWithFallback(freshSelected.server.country_code)}</span>
-                <h2 className="text-base font-semibold text-slate-900 dark:text-white truncate">{freshSelected.server.name}</h2>
-              </div>
-              <button onClick={() => setSelectedServer(null)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer">
-                <X size={18} />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
-              <div className="grid grid-cols-2 gap-2.5 p-3 rounded-lg glass-section">
-                <div><span className="text-slate-400">OS:</span> {formatOS(freshSelected.stats?.os)}</div>
-                <div><span className="text-slate-400">Arch:</span> {formatArch(freshSelected.stats?.arch)}</div>
-                <div className="col-span-2 truncate"><span className="text-slate-400">CPU:</span> {freshSelected.stats?.cpu_model || '--'} ({freshSelected.stats?.cpu_cores || 0} Cores)</div>
-                <div><span className="text-slate-400">Load:</span> {freshSelected.stats?.load_1?.toFixed(2) ?? '--'} / {freshSelected.stats?.load_5?.toFixed(2) ?? '--'}</div>
-                <div><span className="text-slate-400">Processes:</span> {freshSelected.stats?.process_count ?? '--'}</div>
-              </div>
+      <PublicServerDrawer
+        server={freshSelected}
+        showPingCharts={statusData.show_ping_charts !== false}
+        onClose={() => setSelectedServer(null)}
+      />
+    </div>
+  );
+};
 
-              {freshSelected.stats?.temperatures && freshSelected.stats.temperatures.length > 0 && (
-                <div className="p-3 rounded-lg glass-section space-y-1.5">
-                  <div className="font-semibold flex items-center gap-1.5"><Thermometer size={13} className="text-warn" /> 温度传感器</div>
-                  <div className="flex flex-wrap gap-2">
-                    {freshSelected.stats.temperatures.map((temp) => (
-                      <span key={temp.name} className="px-2 py-0.5 rounded glass-chip font-mono text-2xs">
-                        {temp.name}: {temp.temperature.toFixed(1)}°C
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
+interface PublicServerDrawerProps {
+  server: ServerWithStats | null;
+  showPingCharts: boolean;
+  onClose: () => void;
+}
 
-              <ServerChartsSection
-                serverId={freshSelected.server.id}
-                isPublic={true}
-                showPingCharts={statusData.show_ping_charts !== false}
-              />
-            </div>
+const PublicServerDrawer: React.FC<PublicServerDrawerProps> = ({ server, showPingCharts, onClose }) => {
+  const backdropProps = useModalBackdrop(onClose, Boolean(server));
+  if (!server) return null;
+  return (
+    <div className="fixed inset-0 z-50 overflow-hidden">
+      <div className="fixed inset-0 glass-backdrop" {...backdropProps} />
+      <div
+        className="fixed inset-y-0 right-0 w-full max-w-lg glass-modal border-l border-slate-200/70 dark:border-white/10 flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+      >
+        <div className="p-5 border-b glass-chrome flex items-center justify-between">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-base">{flagWithFallback(server.server.country_code)}</span>
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white truncate">{server.server.name}</h2>
           </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close details"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+          >
+            <X size={18} />
+          </button>
         </div>
-      )}
+        <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
+          <div className="grid grid-cols-2 gap-2.5 p-3 rounded-lg glass-section">
+            <div><span className="text-slate-400">OS:</span> {formatOS(server.stats?.os)}</div>
+            <div><span className="text-slate-400">Arch:</span> {formatArch(server.stats?.arch)}</div>
+            <div className="col-span-2 truncate"><span className="text-slate-400">CPU:</span> {server.stats?.cpu_model || '--'} ({server.stats?.cpu_cores || 0} Cores)</div>
+            <div><span className="text-slate-400">Load:</span> {server.stats?.load_1?.toFixed(2) ?? '--'} / {server.stats?.load_5?.toFixed(2) ?? '--'}</div>
+            <div><span className="text-slate-400">Processes:</span> {server.stats?.process_count ?? '--'}</div>
+          </div>
+
+          {server.stats?.temperatures && server.stats.temperatures.length > 0 && (
+            <div className="p-3 rounded-lg glass-section space-y-1.5">
+              <div className="font-semibold flex items-center gap-1.5"><Thermometer size={13} className="text-warn" /> Temperatures</div>
+              <div className="flex flex-wrap gap-2">
+                {server.stats.temperatures.map((temp) => (
+                  <span key={temp.name} className="px-2 py-0.5 rounded glass-chip font-mono text-2xs">
+                    {temp.name}: {temp.temperature.toFixed(1)}°C
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <ServerChartsSection
+            serverId={server.server.id}
+            isPublic={true}
+            showPingCharts={showPingCharts}
+          />
+        </div>
+      </div>
     </div>
   );
 };

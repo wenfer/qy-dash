@@ -26,13 +26,41 @@ type oidcDiscoveryDoc struct {
 	UserinfoEndpoint      string `json:"userinfo_endpoint"`
 }
 
+func validateHTTPSScheme(raw string) error {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return fmt.Errorf("无效的 URL: %w", err)
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return fmt.Errorf("仅支持 http/https 协议，拒绝 %q", u.Scheme)
+	}
+	if u.Hostname() == "" {
+		return fmt.Errorf("URL 缺少主机名")
+	}
+	return nil
+}
+
 func (s *Server) resolveOIDCEndpoints(ctx context.Context, cfg *model.OIDCConfig) (authURL, tokenURL, userInfoURL string, err error) {
 	if cfg.AuthURL != "" && cfg.TokenURL != "" {
+		if err := validateHTTPSScheme(cfg.AuthURL); err != nil {
+			return "", "", "", fmt.Errorf("OIDC 授权端点不合法: %w", err)
+		}
+		if err := validateHTTPSScheme(cfg.TokenURL); err != nil {
+			return "", "", "", fmt.Errorf("OIDC 令牌端点不合法: %w", err)
+		}
+		if cfg.UserInfoURL != "" {
+			if err := validateHTTPSScheme(cfg.UserInfoURL); err != nil {
+				return "", "", "", fmt.Errorf("OIDC UserInfo 端点不合法: %w", err)
+			}
+		}
 		return cfg.AuthURL, cfg.TokenURL, cfg.UserInfoURL, nil
 	}
 	issuer := strings.TrimRight(strings.TrimSpace(cfg.IssuerURL), "/")
 	if issuer == "" {
 		return "", "", "", fmt.Errorf("未配置 OIDC Issuer URL 或手动端点")
+	}
+	if err := validateHTTPSScheme(issuer); err != nil {
+		return "", "", "", fmt.Errorf("OIDC Issuer URL 不合法: %w", err)
 	}
 	wellKnown := issuer + "/.well-known/openid-configuration"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, wellKnown, nil)
@@ -54,6 +82,17 @@ func (s *Server) resolveOIDCEndpoints(ctx context.Context, cfg *model.OIDCConfig
 	}
 	if doc.AuthorizationEndpoint == "" || doc.TokenEndpoint == "" {
 		return "", "", "", fmt.Errorf("OIDC Discovery 缺少必要端点")
+	}
+	if err := validateHTTPSScheme(doc.AuthorizationEndpoint); err != nil {
+		return "", "", "", fmt.Errorf("Discovery 授权端点不合法: %w", err)
+	}
+	if err := validateHTTPSScheme(doc.TokenEndpoint); err != nil {
+		return "", "", "", fmt.Errorf("Discovery 令牌端点不合法: %w", err)
+	}
+	if doc.UserinfoEndpoint != "" {
+		if err := validateHTTPSScheme(doc.UserinfoEndpoint); err != nil {
+			return "", "", "", fmt.Errorf("Discovery UserInfo 端点不合法: %w", err)
+		}
 	}
 	return doc.AuthorizationEndpoint, doc.TokenEndpoint, doc.UserinfoEndpoint, nil
 }
@@ -182,11 +221,17 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/#oidc_error="+url.QueryEscape("缺少授权码或状态参数"), http.StatusFound)
 		return
 	}
+	stateKey := "oidc_state:" + state
+	if s.loginGuard.isRevoked(stateKey) {
+		http.Redirect(w, r, "/#oidc_error="+url.QueryEscape("OIDC 状态参数已被使用，请重新发起登录"), http.StatusFound)
+		return
+	}
 	verifier, ok := s.verifyOIDCState(state)
 	if !ok {
 		http.Redirect(w, r, "/#oidc_error="+url.QueryEscape("OIDC 状态校验失败或已过期"), http.StatusFound)
 		return
 	}
+	s.loginGuard.revoke(stateKey, time.Now().Add(11*time.Minute))
 
 	cfg, err := s.settingsRepo.GetOIDCConfig(s.crypto)
 	if err != nil || !cfg.Enabled {
@@ -246,15 +291,20 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	claims := map[string]any{}
 	if tokenPayload.IDToken != "" {
 		parseJWTPayloadClaims(tokenPayload.IDToken, claims)
+		if err := validateIDTokenClaims(claims, cfg, time.Now()); err != nil {
+			http.Redirect(w, r, "/#oidc_error="+url.QueryEscape("ID Token 校验失败: "+err.Error()), http.StatusFound)
+			return
+		}
 	}
 	if userInfoEndpoint != "" {
-		uReq, _ := http.NewRequestWithContext(ctx, http.MethodGet, userInfoEndpoint, nil)
-		uReq.Header.Set("Authorization", "Bearer "+tokenPayload.AccessToken)
-		uReq.Header.Set("Accept", "application/json")
-		if uResp, err := client.Do(uReq); err == nil {
-			defer uResp.Body.Close()
-			if uResp.StatusCode == http.StatusOK {
-				_ = json.NewDecoder(io.LimitReader(uResp.Body, 1<<20)).Decode(&claims)
+		if uReq, err := http.NewRequestWithContext(ctx, http.MethodGet, userInfoEndpoint, nil); err == nil {
+			uReq.Header.Set("Authorization", "Bearer "+tokenPayload.AccessToken)
+			uReq.Header.Set("Accept", "application/json")
+			if uResp, err := client.Do(uReq); err == nil {
+				defer uResp.Body.Close()
+				if uResp.StatusCode == http.StatusOK {
+					_ = json.NewDecoder(io.LimitReader(uResp.Body, 1<<20)).Decode(&claims)
+				}
 			}
 		}
 	}
@@ -309,6 +359,43 @@ func parseJWTPayloadClaims(jwtStr string, out map[string]any) {
 		return
 	}
 	_ = json.Unmarshal(raw, &out)
+}
+
+func validateIDTokenClaims(claims map[string]any, cfg *model.OIDCConfig, now time.Time) error {
+	if expVal, ok := claims["exp"].(float64); ok {
+		if int64(expVal)+60 < now.Unix() {
+			return fmt.Errorf("id_token 已过期")
+		}
+	}
+	if cfg != nil && strings.TrimSpace(cfg.IssuerURL) != "" {
+		if iss, ok := claims["iss"].(string); ok && iss != "" {
+			want := strings.TrimRight(strings.TrimSpace(cfg.IssuerURL), "/")
+			got := strings.TrimRight(strings.TrimSpace(iss), "/")
+			if !strings.EqualFold(want, got) {
+				return fmt.Errorf("id_token issuer 不匹配")
+			}
+		}
+	}
+	if cfg != nil && strings.TrimSpace(cfg.ClientID) != "" {
+		if audRaw, exists := claims["aud"]; exists && audRaw != nil {
+			matched := false
+			switch v := audRaw.(type) {
+			case string:
+				matched = v == cfg.ClientID
+			case []any:
+				for _, item := range v {
+					if s, ok := item.(string); ok && s == cfg.ClientID {
+						matched = true
+						break
+					}
+				}
+			}
+			if !matched {
+				return fmt.Errorf("id_token audience 不包含当前 client_id")
+			}
+		}
+	}
+	return nil
 }
 
 func firstNonEmpty(vals ...string) string {

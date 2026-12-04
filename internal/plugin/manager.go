@@ -54,11 +54,12 @@ func validatePluginID(id string) error {
 
 // EngineConfig holds dependencies for the central plugin engine.
 type EngineConfig struct {
-	SocketDir  string
-	PluginRepo *store.PluginRepository
-	ServerRepo *store.ServerRepository
-	ProbeMgr   *probe.Manager
-	NotifyMgr  *notification.Manager
+	HostVersion string
+	SocketDir   string
+	PluginRepo  *store.PluginRepository
+	ServerRepo  *store.ServerRepository
+	ProbeMgr    *probe.Manager
+	NotifyMgr   *notification.Manager
 }
 
 type runningPlugin struct {
@@ -312,9 +313,13 @@ func (e *PluginEngine) awaitHandshake(ctx context.Context, rp *runningPlugin) {
 
 		// Auth success: reply HandshakeResp
 		_ = conn.SetDeadline(time.Time{})
+		hostVer := e.cfg.HostVersion
+		if hostVer == "" {
+			hostVer = "1.0.0"
+		}
 		respPayload, _ := json.Marshal(ipc.HandshakeResp{
 			Success:      true,
-			HostVersion:  "1.0.0",
+			HostVersion:  hostVer,
 			Capabilities: []string{"metrics", "storage", "notifications", "servers"},
 		})
 		resp := ipc.NewFrame(ipc.TypeHandshakeResp, frame.SeqID, respPayload)

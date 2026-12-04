@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import * as LucideIcons from 'lucide-react';
+import { PLUGIN_ICON_MAP } from '../utils/pluginIcons';
 import { Button, Badge, Card, Modal } from './components/ui';
 import { pluginRegistry } from './registry';
 import { requestJson, requestPostJson, requestDelete } from '../utils/api';
@@ -19,7 +19,7 @@ export function createPluginSDK(): QYPluginSDK {
     slots: ['navigation_tabs', 'drawer_actions', 'overview_widgets'],
     React,
     ReactDOM,
-    icons: LucideIcons as any,
+    icons: PLUGIN_ICON_MAP as any,
     api: {
       get: <T = any>(url: string) => requestJson<T>(url),
       post: <T = any>(url: string, body?: any) => requestPostJson<T>(url, body),

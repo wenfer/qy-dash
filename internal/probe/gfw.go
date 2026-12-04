@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"qy-dash/internal/model"
+	"qy-dash/internal/netutil"
 )
 
 // GFWPortResult holds per-port overseas and domestic reachability details.
@@ -70,9 +72,7 @@ func NewGFWChecker(portChecker *PortChecker) *GFWChecker {
 	}
 	return &GFWChecker{
 		PortChecker: portChecker,
-		HTTPClient: &http.Client{
-			Timeout: 6 * time.Second,
-		},
+		HTTPClient:  netutil.NewSafeHTTPClient(6*time.Second, nil),
 	}
 }
 
@@ -329,6 +329,12 @@ func (c *GFWChecker) probeViaDomesticEndpoint(
 	if err != nil {
 		return nil, fmt.Errorf("解析国内探测接口 URL 失败: %w", err)
 	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return nil, fmt.Errorf("国内探测接口仅支持 http/https 协议，拒绝 %q", u.Scheme)
+	}
+	if u.Hostname() == "" {
+		return nil, fmt.Errorf("国内探测接口缺少主机名")
+	}
 
 	q := u.Query()
 	q.Set("host", host)
@@ -342,7 +348,11 @@ func (c *GFWChecker) probeViaDomesticEndpoint(
 	}
 	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; qy-dash-checker/2.0)")
 
-	resp, err := c.HTTPClient.Do(req)
+	client := c.HTTPClient
+	if client == nil {
+		client = netutil.NewSafeHTTPClient(6*time.Second, nil)
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -353,7 +363,7 @@ func (c *GFWChecker) probeViaDomesticEndpoint(
 	}
 
 	var res DomesticProbeResponse
-	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&res); err != nil {
 		return nil, fmt.Errorf("解析国内探测接口返回失败: %w", err)
 	}
 

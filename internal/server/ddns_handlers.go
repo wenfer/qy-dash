@@ -95,6 +95,7 @@ func (s *Server) handleDDNSSync(w http.ResponseWriter, r *http.Request) {
 	serverID := r.URL.Query().Get("server_id")
 
 	// Bound generously: the propagation check intentionally waits and retries.
+	s.extendWriteDeadline(w, 2*time.Minute)
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
 

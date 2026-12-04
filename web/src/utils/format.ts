@@ -252,10 +252,10 @@ export function isServerOnline(server?: Server | null, stats?: ProbeStats | null
 /**
  * 将时间戳格式化为友好的人类可读相对时间（如“刚刚”、“3 分钟前”、“2 小时前”）。
  */
-export function formatRelativeTime(dateInput?: string | Date | null): string {
-  if (!dateInput) return '从未上报';
+export function formatRelativeTime(dateInput?: string | Date | null, emptyText = '从未上报'): string {
+  if (!dateInput) return emptyText;
   const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
-  if (!date || isNaN(date.getTime())) return '未知时间';
+  if (!date || isNaN(date.getTime()) || date.getTime() <= 0) return emptyText === '从未上报' ? '未知时间' : emptyText;
 
   const now = Date.now();
   const diffSec = Math.floor((now - date.getTime()) / 1000);

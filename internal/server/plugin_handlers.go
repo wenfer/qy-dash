@@ -1004,17 +1004,30 @@ func (s *Server) handlePluginAssets(w http.ResponseWriter, r *http.Request, id, 
 		}
 	}
 
+	realRoot, err := filepath.EvalSymlinks(rootDir)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
 	var foundPath string
 	cleanRoot := filepath.Clean(rootDir) + string(os.PathSeparator)
 
 	for _, cand := range candidates {
 		cleanCand := filepath.Clean(cand)
-		// Zip Slip / Traversal guard
+		// Lexical traversal guard
 		if !strings.HasPrefix(cleanCand, cleanRoot) && cleanCand != filepath.Clean(rootDir) {
 			continue
 		}
-		if fi, err := os.Stat(cleanCand); err == nil && !fi.IsDir() {
-			foundPath = cleanCand
+		realCand, evalErr := filepath.EvalSymlinks(cleanCand)
+		if evalErr != nil {
+			continue
+		}
+		// Symlink containment guard against resolved rootDir
+		if realCand != realRoot && !strings.HasPrefix(realCand, realRoot+string(os.PathSeparator)) {
+			continue
+		}
+		if fi, err := os.Stat(realCand); err == nil && !fi.IsDir() {
+			foundPath = realCand
 			break
 		}
 	}
@@ -1053,6 +1066,11 @@ func (s *Server) handlePluginAssets(w http.ResponseWriter, r *http.Request, id, 
 		w.Header().Set("Content-Type", "application/octet-stream")
 	}
 
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if foundExt == ".html" || foundExt == ".htm" || foundExt == ".svg" {
+		// Isolate active HTML/SVG assets from same-origin cookies/localStorage access
+		w.Header().Set("Content-Security-Policy", "sandbox")
+	}
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Cache-Control", "public, max-age=60")
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"regexp"
 	"strings"
 	"time"
 
@@ -14,24 +15,30 @@ import (
 )
 
 type DeployOptions struct {
-	Server          *model.Server
-	RealityEnabled  bool
-	HysteriaEnabled bool
-	EnableBBR       bool
-	RealityPort     int
-	HysteriaPort    int
-	DestSNI         string
-	Subdomain       string
-	Version         string
-	CryptoService   *config.CryptoService
-	LogFunc         func(string)
-	Runner          func(string) (string, error)
-	BeforeInstall   func() error
+	Server              *model.Server
+	RealityEnabled      bool
+	HysteriaEnabled     bool
+	AnyTLSEnabled       bool
+	EnableBBR           bool
+	RealityPort         int
+	HysteriaPort        int
+	AnyTLSPort          int
+	HysteriaPortHopping string
+	DestSNI             string
+	Subdomain           string
+	Version             string
+	CryptoService       *config.CryptoService
+	LogFunc             func(string)
+	Runner              func(string) (string, error)
+	BeforeInstall       func() error
 	// Preserve existing client identities during core migration and edits.
 	ExistingReality    *model.XrayNode
 	ExistingHysteria   *model.XrayNode
+	ExistingAnyTLS     *model.XrayNode
 	ExtraRealityUsers  []SingBoxUser
 	ExtraHysteriaUsers []SingBoxUser
+	ExtraAnyTLSUsers   []SingBoxUser
+	WARP               *model.ServerWARPConfig
 }
 
 type DeployResult struct {
@@ -42,6 +49,8 @@ type DeployResult struct {
 type DeployOrchestrator struct{}
 
 func NewDeployOrchestrator() *DeployOrchestrator { return &DeployOrchestrator{} }
+
+var safeVersionPattern = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z._-]+)?$`)
 
 func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*DeployResult, error) {
 	_ = ctx
@@ -56,25 +65,56 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 	if opts.CryptoService == nil {
 		return nil, fmt.Errorf("缺少凭据加密服务，拒绝以明文保存协议密钥")
 	}
-	if !opts.RealityEnabled && !opts.HysteriaEnabled {
+	if !opts.RealityEnabled && !opts.HysteriaEnabled && !opts.AnyTLSEnabled {
 		return nil, fmt.Errorf("至少需要选择一种部署协议")
 	}
 	if opts.Version == "" {
 		opts.Version = DefaultVersion
 	}
+	if !safeVersionPattern.MatchString(opts.Version) {
+		return nil, fmt.Errorf("非法的 sing-box 版本号格式: %q", opts.Version)
+	}
 	if opts.DestSNI == "" {
 		opts.DestSNI = xray.DefaultDestSNI
 	}
 	if opts.RealityEnabled && opts.HysteriaEnabled && opts.RealityPort == opts.HysteriaPort {
-		return nil, fmt.Errorf("双协议部署请使用不同端口，便于防火墙与故障定位")
+		return nil, fmt.Errorf("多协议部署请使用不同端口，便于防火墙与故障定位")
 	}
-	for label, port := range map[string]int{"VLESS Reality": opts.RealityPort, "Hysteria2": opts.HysteriaPort} {
-		enabled := label == "VLESS Reality" && opts.RealityEnabled || label == "Hysteria2" && opts.HysteriaEnabled
-		if enabled && (port < 1 || port > 65535) {
-			return nil, fmt.Errorf("%s 端口必须在 1-65535 之间", label)
+	if opts.RealityEnabled && opts.AnyTLSEnabled && opts.RealityPort == opts.AnyTLSPort {
+		return nil, fmt.Errorf("Reality 与 AnyTLS 请使用不同 TCP 端口")
+	}
+	if opts.HysteriaEnabled && opts.AnyTLSEnabled && opts.HysteriaPort == opts.AnyTLSPort {
+		return nil, fmt.Errorf("Hysteria2 与 AnyTLS 请使用不同端口")
+	}
+	for _, spec := range []struct {
+		label   string
+		enabled bool
+		port    int
+	}{
+		{"VLESS Reality", opts.RealityEnabled, opts.RealityPort},
+		{"Hysteria2", opts.HysteriaEnabled, opts.HysteriaPort},
+		{"AnyTLS", opts.AnyTLSEnabled, opts.AnyTLSPort},
+	} {
+		if spec.enabled && (spec.port < 1 || spec.port > 65535) {
+			return nil, fmt.Errorf("%s 端口必须在 1-65535 之间", spec.label)
 		}
-		if enabled && opts.Server.NetworkType == model.NetworkTypeIPv4NAT && !model.IsPortAllowed(port, opts.Server.NATPortRange) {
-			return nil, fmt.Errorf("%s 端口 %d 不在 NAT 端口段 [%s] 内", label, port, opts.Server.NATPortRange)
+		if spec.enabled && opts.Server.NetworkType == model.NetworkTypeIPv4NAT && !model.IsPortAllowed(spec.port, opts.Server.NATPortRange) {
+			return nil, fmt.Errorf("%s 端口 %d 不在 NAT 端口段 [%s] 内", spec.label, spec.port, opts.Server.NATPortRange)
+		}
+	}
+
+	var hopStart, hopEnd int
+	var normalizedHop string
+	if opts.HysteriaEnabled && strings.TrimSpace(opts.HysteriaPortHopping) != "" {
+		var hopErr error
+		hopStart, hopEnd, normalizedHop, hopErr = model.ParsePortHoppingRange(opts.HysteriaPortHopping)
+		if hopErr != nil {
+			return nil, hopErr
+		}
+		if opts.Server.NetworkType == model.NetworkTypeIPv4NAT {
+			if err := model.ValidatePortHoppingAgainstNAT(normalizedHop, opts.Server.NATPortRange); err != nil {
+				return nil, err
+			}
 		}
 	}
 
@@ -90,10 +130,11 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 		tlsName = strings.TrimSpace(opts.Subdomain)
 	}
 
-	log("[1/7] 校验 sing-box 双协议参数与端口约束...")
+	log("[1/7] 校验 sing-box 协议参数与端口约束...")
 	var realityCfg *RealityInboundOptions
 	var hysteriaCfg *Hysteria2InboundOptions
-	var realityPrivate, realityPublic, uuid, shortID, hyPassword string
+	var anytlsCfg *AnyTLSInboundOptions
+	var realityPrivate, realityPublic, uuid, shortID, hyPassword, anytlsPassword string
 	var err error
 	if opts.RealityEnabled {
 		if existing := opts.ExistingReality; existing != nil {
@@ -149,8 +190,28 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 			ExtraUsers: opts.ExtraHysteriaUsers,
 		}
 	}
+	if opts.AnyTLSEnabled {
+		if existing := opts.ExistingAnyTLS; existing != nil {
+			if len(existing.CredentialEncrypted) == 0 {
+				return nil, fmt.Errorf("现有 AnyTLS 节点缺少加密凭据，已拒绝轮换客户端密码")
+			}
+			anytlsPassword, err = opts.CryptoService.DecryptString(existing.CredentialEncrypted)
+			if err != nil || strings.TrimSpace(anytlsPassword) == "" {
+				return nil, fmt.Errorf("无法解密现有 AnyTLS 密码: %v", err)
+			}
+		} else {
+			anytlsPassword, err = GeneratePassword()
+			if err != nil {
+				return nil, err
+			}
+		}
+		anytlsCfg = &AnyTLSInboundOptions{
+			Port: opts.AnyTLSPort, Password: anytlsPassword, ServerName: tlsName, CertificatePath: "/usr/local/etc/sing-box/tls.crt", KeyPath: "/usr/local/etc/sing-box/tls.key",
+			ExtraUsers: opts.ExtraAnyTLSUsers,
+		}
+	}
 
-	cfgJSON, err := GenerateConfig(ConfigOptions{Reality: realityCfg, Hysteria: hysteriaCfg})
+	cfgJSON, err := GenerateConfig(ConfigOptions{Reality: realityCfg, Hysteria: hysteriaCfg, AnyTLS: anytlsCfg, WARP: opts.WARP})
 	if err != nil {
 		return nil, err
 	}
@@ -182,34 +243,17 @@ WORK=/tmp/qy-sing-box-install
 rm -rf "$WORK"
 mkdir -p "$WORK" /usr/local/bin /usr/local/etc/sing-box
 cd "$WORK"
-if ! command -v curl >/dev/null 2>&1 || ! command -v tar >/dev/null 2>&1 || ! command -v openssl >/dev/null 2>&1; then
-  PKGS="ca-certificates"
-  if ! command -v curl >/dev/null 2>&1; then PKGS="$PKGS curl"; fi
-  if ! command -v tar >/dev/null 2>&1; then PKGS="$PKGS tar"; fi
-  if ! command -v openssl >/dev/null 2>&1; then PKGS="$PKGS openssl"; fi
-  if command -v apt-get >/dev/null 2>&1; then
-    apt-get update -qq >/dev/null 2>&1 || true
-    apt-get install -y -qq $PKGS >/dev/null 2>&1 || true
-  elif command -v dnf >/dev/null 2>&1; then
-    dnf install -y -q --setopt=timeout=10 $PKGS >/dev/null 2>&1 || true
-  elif command -v microdnf >/dev/null 2>&1; then
-    microdnf install -y $PKGS >/dev/null 2>&1 || true
-  elif command -v yum >/dev/null 2>&1; then
-    yum install -y -q --setopt=timeout=10 --setopt=retries=1 $PKGS >/dev/null 2>&1 || true
-  elif command -v apk >/dev/null 2>&1; then
-    apk add --no-cache $PKGS >/dev/null 2>&1 || true
-  elif command -v zypper >/dev/null 2>&1; then
-    zypper --non-interactive install --no-recommends $PKGS >/dev/null 2>&1 || true
-  elif command -v pacman >/dev/null 2>&1; then
-    pacman -Sy --noconfirm --needed $PKGS >/dev/null 2>&1 || true
-  fi
-fi
+` + proxycore.InstallPackagesShellSnippet(
+		`! command -v curl >/dev/null 2>&1 || ! command -v tar >/dev/null 2>&1 || ! command -v openssl >/dev/null 2>&1`,
+		`    if ! command -v curl >/dev/null 2>&1; then PKGS="$PKGS curl"; fi
+    if ! command -v tar >/dev/null 2>&1; then PKGS="$PKGS tar"; fi
+    if ! command -v openssl >/dev/null 2>&1; then PKGS="$PKGS openssl"; fi`,
+	) + `
 FILE="sing-box-${VERSION}-linux-${ARCH}.tar.gz"
 OK=0
 for URL in \
-  "https://github.com/SagerNet/sing-box/releases/download/v${VERSION}/${FILE}" \
-  "https://gh-proxy.com/https://github.com/SagerNet/sing-box/releases/download/v${VERSION}/${FILE}" \
-  "https://ghproxy.net/https://github.com/SagerNet/sing-box/releases/download/v${VERSION}/${FILE}"; do
+  "` + strings.Join(proxycore.MirrorDownloadURLs("https://github.com/SagerNet/sing-box/releases/download/v${VERSION}/${FILE}"), `" \
+  "`) + `"; do
   rm -f sing-box.tar.gz
   if curl -fL --show-error -m 90 --connect-timeout 8 -o sing-box.tar.gz "$URL" && tar -tzf sing-box.tar.gz >/dev/null 2>&1; then
     OK=1
@@ -236,7 +280,7 @@ rm -rf "$WORK"
 
 	log("[4/7] 生成协议密钥、TLS 证书与 sing-box 配置...")
 	certScript := ""
-	if opts.HysteriaEnabled {
+	if opts.HysteriaEnabled || opts.AnyTLSEnabled {
 		san := "DNS:" + tlsName
 		if net.ParseIP(tlsName) != nil {
 			san = "IP:" + tlsName
@@ -249,12 +293,31 @@ chmod 600 /usr/local/etc/sing-box/tls.key /usr/local/etc/sing-box/tls.crt
 `, tlsName, san)
 	}
 
-	tcpPort, udpPort := 0, 0
+	var tcpPorts, udpPorts []int
+	var hopRules []proxycore.PortHopRule
 	if opts.RealityEnabled {
-		tcpPort = opts.RealityPort
+		tcpPorts = append(tcpPorts, opts.RealityPort)
+	}
+	if opts.AnyTLSEnabled {
+		tcpPorts = append(tcpPorts, opts.AnyTLSPort)
 	}
 	if opts.HysteriaEnabled {
-		udpPort = opts.HysteriaPort
+		udpPorts = append(udpPorts, opts.HysteriaPort)
+		if hopStart > 0 {
+			hopRules = append(hopRules, proxycore.PortHopRule{Start: hopStart, End: hopEnd, ListenPort: opts.HysteriaPort})
+		}
+	}
+	hopScriptBlock := ""
+	execStartPreLine := ""
+	if len(hopRules) > 0 {
+		hopScriptBlock = fmt.Sprintf(`cat << 'QY_PORT_HOP' > /usr/local/etc/sing-box/port-hop.sh
+%sQY_PORT_HOP
+chmod 700 /usr/local/etc/sing-box/port-hop.sh
+sh /usr/local/etc/sing-box/port-hop.sh
+`, proxycore.PortHoppingScript(hopRules))
+		execStartPreLine = "ExecStartPre=/bin/sh /usr/local/etc/sing-box/port-hop.sh\n"
+	} else {
+		hopScriptBlock = "rm -f /usr/local/etc/sing-box/port-hop.sh\n"
 	}
 	serviceScript := fmt.Sprintf(`
 set -e
@@ -264,31 +327,10 @@ cat << 'QY_SING_BOX_CONFIG' > /usr/local/etc/sing-box/config.json
 QY_SING_BOX_CONFIG
 chmod 600 /usr/local/etc/sing-box/config.json
 %s
+%s
 /usr/local/bin/sing-box check -c /usr/local/etc/sing-box/config.json
 
-TCP_PORT=%d
-UDP_PORT=%d
-if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q active; then
-  [ "$TCP_PORT" -eq 0 ] || ufw allow "$TCP_PORT/tcp" >/dev/null 2>&1 || true
-  [ "$UDP_PORT" -eq 0 ] || ufw allow "$UDP_PORT/udp" >/dev/null 2>&1 || true
-fi
-if command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active firewalld >/dev/null 2>&1; then
-  [ "$TCP_PORT" -eq 0 ] || firewall-cmd --add-port="$TCP_PORT/tcp" --permanent >/dev/null 2>&1 || true
-  [ "$UDP_PORT" -eq 0 ] || firewall-cmd --add-port="$UDP_PORT/udp" --permanent >/dev/null 2>&1 || true
-  firewall-cmd --reload >/dev/null 2>&1 || true
-fi
-if command -v iptables >/dev/null 2>&1; then
-  [ "$TCP_PORT" -eq 0 ] || iptables -I INPUT -p tcp --dport "$TCP_PORT" -j ACCEPT >/dev/null 2>&1 || true
-fi
-if command -v ip6tables >/dev/null 2>&1; then
-  [ "$TCP_PORT" -eq 0 ] || ip6tables -I INPUT -p tcp --dport "$TCP_PORT" -j ACCEPT >/dev/null 2>&1 || true
-fi
-if command -v iptables >/dev/null 2>&1; then
-  [ "$UDP_PORT" -eq 0 ] || iptables -I INPUT -p udp --dport "$UDP_PORT" -j ACCEPT >/dev/null 2>&1 || true
-fi
-if command -v ip6tables >/dev/null 2>&1; then
-  [ "$UDP_PORT" -eq 0 ] || ip6tables -I INPUT -p udp --dport "$UDP_PORT" -j ACCEPT >/dev/null 2>&1 || true
-fi
+` + proxycore.OpenFirewallMultiShellSnippet(tcpPorts, udpPorts, hopRules) + `
 
 if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
   cat << 'QY_SYSTEMD' > /etc/systemd/system/sing-box.service
@@ -299,7 +341,7 @@ Wants=network-online.target
 
 [Service]
 User=root
-ExecStart=/usr/local/bin/sing-box run -c /usr/local/etc/sing-box/config.json
+%sExecStart=/usr/local/bin/sing-box run -c /usr/local/etc/sing-box/config.json
 Restart=on-failure
 RestartSec=3s
 LimitNOFILE=1048576
@@ -335,7 +377,7 @@ else
   sleep 1
   pgrep -x sing-box >/dev/null 2>&1
 fi
-`, cfgJSON, certScript, tcpPort, udpPort)
+`, cfgJSON, certScript, hopScriptBlock, execStartPreLine)
 	if out, runErr := opts.Runner(serviceScript); runErr != nil {
 		return nil, fmt.Errorf("应用 sing-box 配置失败: %w\n%s", runErr, strings.TrimSpace(out))
 	}
@@ -379,11 +421,40 @@ fi`)
 	}
 	if opts.HysteriaEnabled {
 		name := baseName + " [HYSTERIA2]"
-		link := BuildHysteria2ShareLink(Hysteria2LinkOptions{Password: hyPassword, Host: connHost, Port: opts.HysteriaPort, ServerName: tlsName, NodeName: name, Insecure: true})
+		link := BuildHysteria2ShareLink(Hysteria2LinkOptions{
+			Password: hyPassword, Host: connHost, Port: opts.HysteriaPort, ServerName: tlsName,
+			NodeName: name, Insecure: true, PortHopping: normalizedHop,
+		})
 		credentialEnc, _ := opts.CryptoService.EncryptString(hyPassword)
 		domain := opts.Subdomain
-		node := &model.XrayNode{ServerID: opts.Server.ID, Protocol: model.ProtocolHysteria2, Core: model.ProxyCoreSingBox, Transport: "udp-quic", ListenPort: opts.HysteriaPort, ServerName: tlsName, PrivateKeyEncrypted: []byte{}, CredentialEncrypted: credentialEnc, Domain: domain, ShareLink: link, TLSMode: "self_signed", IsRunning: true, InstalledVersion: "v" + opts.Version, LastDeployedAt: &now}
+		node := &model.XrayNode{
+			ServerID: opts.Server.ID, Protocol: model.ProtocolHysteria2, Core: model.ProxyCoreSingBox,
+			Transport: "udp-quic", ListenPort: opts.HysteriaPort, PortHopping: normalizedHop,
+			ServerName: tlsName, PrivateKeyEncrypted: []byte{}, CredentialEncrypted: credentialEnc,
+			Domain: domain, ShareLink: link, TLSMode: "self_signed", IsRunning: true,
+			InstalledVersion: "v" + opts.Version, LastDeployedAt: &now,
+		}
 		if existing := opts.ExistingHysteria; existing != nil {
+			node.ID = existing.ID
+		}
+		result.Nodes = append(result.Nodes, node)
+		result.Links = append(result.Links, link)
+	}
+	if opts.AnyTLSEnabled {
+		name := baseName + " [AnyTLS]"
+		link := BuildAnyTLSShareLink(AnyTLSLinkOptions{
+			Password: anytlsPassword, Host: connHost, Port: opts.AnyTLSPort,
+			ServerName: tlsName, NodeName: name, Insecure: true,
+		})
+		credentialEnc, _ := opts.CryptoService.EncryptString(anytlsPassword)
+		node := &model.XrayNode{
+			ServerID: opts.Server.ID, Protocol: model.ProtocolAnyTLS, Core: model.ProxyCoreSingBox,
+			Transport: "tcp", ListenPort: opts.AnyTLSPort, ServerName: tlsName,
+			PrivateKeyEncrypted: []byte{}, CredentialEncrypted: credentialEnc,
+			Domain: opts.Subdomain, ShareLink: link, TLSMode: "self_signed", IsRunning: true,
+			InstalledVersion: "v" + opts.Version, LastDeployedAt: &now,
+		}
+		if existing := opts.ExistingAnyTLS; existing != nil {
 			node.ID = existing.ID
 		}
 		result.Nodes = append(result.Nodes, node)

@@ -36,6 +36,7 @@ export interface Server {
   traffic_reset_day?: number;
   traffic_calc_mode?: 'both' | 'out' | 'in' | 'max' | string;
   public_visible?: boolean;
+  warp_enabled?: boolean;
   has_credential?: boolean;
   status: 'online' | 'offline' | 'unknown' | 'unreachable';
   ping_latency_ms: number;
@@ -231,6 +232,7 @@ export interface XrayNode {
   server_name: string;
   public_key: string;
   short_id: string;
+  port_hopping?: string;
   tls_mode?: 'reality' | 'self_signed' | 'acme' | string;
   domain?: string;
   cf_record_id_v4?: string;
@@ -789,6 +791,41 @@ export interface ServerRouteTestResult {
 }
 
 /* ============================================================
+ * NodeQuality (NQ) 一键无痕综合测评
+ * ============================================================ */
+
+export interface NQTestOptions {
+  hardware_mode: 'y' | 'f' | 'v' | 'n';
+  ip_quality_mode: 'y' | 'n';
+  net_quality_mode: 'y' | 'l' | 'n';
+  backroute_mode: 'y' | 'n';
+  ip_version: '' | '4' | '6';
+  language: 'cn' | 'en';
+}
+
+export interface NQTestResult {
+  id: string;
+  server_id: string;
+  server_name: string;
+  status: 'running' | 'completed' | 'failed' | 'cancelled';
+  stage: string;
+  options: NQTestOptions;
+  report_url?: string;
+  raw_output?: string;
+  error?: string;
+  started_at: string;
+  finished_at?: string;
+  duration_ms: number;
+}
+
+export interface NQTestStatusResponse {
+  running: boolean;
+  current?: NQTestResult | null;
+  latest?: NQTestResult | null;
+  history: NQTestResult[];
+}
+
+/* ============================================================
  * 告警与通知 (Alerts & Notifications)
  * ============================================================ */
 
@@ -1025,6 +1062,201 @@ export interface ScriptExecution {
   error?: string;
   duration_ms: number;
   created_at: string;
+}
+
+/* ============================================================
+ * 运维自动化与批量编排 (Fleet Ops, Cron & Self-Healing)
+ * ============================================================ */
+
+export type FleetActionType =
+  | 'run_script'
+  | 'clean_disk'
+  | 'upgrade_agent'
+  | 'restart_proxy'
+  | 'gfw_check';
+
+export type FleetJobStatus = 'running' | 'success' | 'partial' | 'failed';
+export type FleetItemStatus = 'pending' | 'running' | 'success' | 'failed' | 'skipped';
+
+export interface FleetRunRequest {
+  action: FleetActionType;
+  script_id?: string;
+  args?: string;
+  server_ids?: string[];
+  country_codes?: string[];
+  online_only?: boolean;
+  concurrency?: number;
+  timeout_sec?: number;
+}
+
+export interface FleetJobItem {
+  id: string;
+  job_id: string;
+  server_id: string;
+  server_name: string;
+  server_host: string;
+  channel: string;
+  status: FleetItemStatus;
+  exit_code: number;
+  output: string;
+  error?: string;
+  duration_ms: number;
+  started_at?: string;
+  finished_at?: string;
+}
+
+export interface FleetJob {
+  id: string;
+  trigger_source: 'manual' | 'cron' | string;
+  cron_task_id?: string;
+  action: FleetActionType | string;
+  script_id?: string;
+  script_name?: string;
+  args?: string;
+  total_count: number;
+  success_count: number;
+  failed_count: number;
+  skipped_count: number;
+  concurrency: number;
+  timeout_sec: number;
+  status: FleetJobStatus;
+  started_at: string;
+  finished_at?: string;
+  items?: FleetJobItem[];
+}
+
+export interface OpsCronTask {
+  id: string;
+  name: string;
+  description: string;
+  cron_expr: string;
+  action: FleetActionType;
+  script_id?: string;
+  args?: string;
+  server_ids: string[];
+  country_codes: string[];
+  online_only: boolean;
+  timeout_sec: number;
+  concurrency: number;
+  enabled: boolean;
+  notify_on_failure: boolean;
+  notify_on_success: boolean;
+  last_run_at?: string;
+  next_run_at?: string;
+  last_status: string;
+  last_summary?: string;
+  last_job_id?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type HealTriggerType =
+  | 'disk_high'
+  | 'cpu_high'
+  | 'mem_high'
+  | 'load_high'
+  | 'proxy_down'
+  | 'server_offline'
+  | 'server_online'
+  | 'gfw_blocked'
+  | 'ping_loss_high';
+
+export type HealActionType =
+  | 'clean_disk'
+  | 'restart_proxy'
+  | 'run_script'
+  | 'collect_diag_notify'
+  | 'disable_sub_node'
+  | 'stop_proxy';
+
+export type HealRiskLevel = 'safe' | 'mutating';
+export type HealExecMode = 'auto' | 'confirm' | 'dry_run';
+export type HealRunStatus =
+  | 'pending_approval'
+  | 'running'
+  | 'success'
+  | 'failed'
+  | 'dry_run'
+  | 'rejected'
+  | 'skipped';
+
+export interface HealRule {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  trigger_type: HealTriggerType;
+  threshold: number;
+  duration_sec: number;
+  server_ids: string[];
+  country_codes: string[];
+  action: HealActionType;
+  script_id?: string;
+  args?: string;
+  risk_level: HealRiskLevel;
+  exec_mode: HealExecMode;
+  cooldown_min: number;
+  max_daily_runs: number;
+  notify: boolean;
+  last_fired_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface HealRun {
+  id: string;
+  rule_id: string;
+  rule_name: string;
+  server_id: string;
+  server_name: string;
+  trigger_type: HealTriggerType | string;
+  trigger_reason: string;
+  action: HealActionType | string;
+  risk_level: HealRiskLevel;
+  exec_mode: HealExecMode;
+  status: HealRunStatus;
+  output: string;
+  error?: string;
+  duration_ms: number;
+  approved_by?: string;
+  approved_at?: string;
+  created_at: string;
+  finished_at?: string;
+}
+
+export interface AutomationSummary {
+  pending_approvals: number;
+  enabled_rules: number;
+  total_rules: number;
+  enabled_cron_tasks: number;
+  total_cron_tasks: number;
+  today_heal_runs: number;
+  today_heal_success: number;
+  today_heal_failed: number;
+}
+
+/* ============================================================
+ * 节点级 WARP 出站分流 (Per-Server Cloudflare WARP)
+ * ============================================================ */
+
+export interface ServerWARPConfig {
+  enabled: boolean;
+  mode: 'wireguard' | 'socks5';
+  route_mode: 'domains' | 'global';
+  presets: string[];
+  custom_domains: string[];
+  socks_addr?: string;
+  socks_user?: string;
+  socks_pass?: string;
+  has_socks_pass?: boolean;
+  wg_endpoint?: string;
+  wg_private_key?: string;
+  has_wg_private_key?: boolean;
+  wg_public_key?: string;
+  wg_address_v4?: string;
+  wg_address_v6?: string;
+  wg_reserved?: number[];
+  wg_mtu?: number;
 }
 
 

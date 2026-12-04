@@ -3,6 +3,11 @@ package xray
 import (
 	"encoding/json"
 	"fmt"
+	"net"
+	"strconv"
+	"strings"
+
+	"qy-dash/internal/model"
 )
 
 // ServerConfig represents the Xray JSON configuration structure
@@ -102,6 +107,7 @@ type Sniffing struct {
 type OutboundConfig struct {
 	Protocol string `json:"protocol"`
 	Tag      string `json:"tag"`
+	Settings any    `json:"settings,omitempty"`
 }
 
 // DefaultDestSNI is the fallback SNI used when none is specified.
@@ -159,13 +165,43 @@ var RecommendedSNIList = []string{
 	"xp.apple.com",
 }
 
+// RealityConfigOptions 封装生成 Xray Reality 配置的全部选项。
+type RealityConfigOptions struct {
+	Port         int
+	UUID         string
+	DestSNI      string
+	PrivateKey   string
+	ShortID      string
+	ExtraClients []VLESSClient
+	WARP         *model.ServerWARPConfig
+}
+
 // GenerateRealityConfig creates an Xray server JSON configuration for VLESS-Reality
 func GenerateRealityConfig(port int, uuid string, destSNI string, privateKey string, shortID string) (string, error) {
-	return GenerateRealityConfigWithClients(port, uuid, destSNI, privateKey, shortID, nil)
+	return GenerateRealityConfigWithOptions(RealityConfigOptions{
+		Port:       port,
+		UUID:       uuid,
+		DestSNI:    destSNI,
+		PrivateKey: privateKey,
+		ShortID:    shortID,
+	})
 }
 
 // GenerateRealityConfigWithClients creates an Xray server JSON configuration with multi-user client credentials support
 func GenerateRealityConfigWithClients(port int, uuid string, destSNI string, privateKey string, shortID string, extraClients []VLESSClient) (string, error) {
+	return GenerateRealityConfigWithOptions(RealityConfigOptions{
+		Port:         port,
+		UUID:         uuid,
+		DestSNI:      destSNI,
+		PrivateKey:   privateKey,
+		ShortID:      shortID,
+		ExtraClients: extraClients,
+	})
+}
+
+// GenerateRealityConfigWithOptions 支持额外客户端及节点级 WARP 出站分流规则。
+func GenerateRealityConfigWithOptions(opts RealityConfigOptions) (string, error) {
+	port, uuid, destSNI, privateKey, shortID, extraClients := opts.Port, opts.UUID, opts.DestSNI, opts.PrivateKey, opts.ShortID, opts.ExtraClients
 	if destSNI == "" {
 		destSNI = DefaultDestSNI
 	}
@@ -287,6 +323,87 @@ func GenerateRealityConfigWithClients(port int, uuid string, destSNI string, pri
 				},
 			},
 		},
+	}
+
+	if opts.WARP != nil && opts.WARP.Enabled {
+		warpCfg := *opts.WARP
+		warpCfg.Normalize()
+		if err := warpCfg.Validate(); err != nil {
+			return "", fmt.Errorf("Xray WARP 配置无效: %w", err)
+		}
+		if warpCfg.Mode == "socks5" {
+			host, portStr, _ := net.SplitHostPort(warpCfg.SocksAddr)
+			sPort, _ := strconv.Atoi(portStr)
+			srvEntry := map[string]any{
+				"address": host,
+				"port":    sPort,
+			}
+			if warpCfg.SocksUser != "" || warpCfg.SocksPass != "" {
+				srvEntry["users"] = []map[string]any{{
+					"user": warpCfg.SocksUser,
+					"pass": warpCfg.SocksPass,
+				}}
+			}
+			cfg.Outbounds = append(cfg.Outbounds, OutboundConfig{
+				Protocol: "socks",
+				Tag:      "warp-out",
+				Settings: map[string]any{
+					"servers": []any{srvEntry},
+				},
+			})
+		} else {
+			var addrs []string
+			if warpCfg.WGAddressV4 != "" {
+				a4 := warpCfg.WGAddressV4
+				if !strings.Contains(a4, "/") {
+					a4 += "/32"
+				}
+				addrs = append(addrs, a4)
+			}
+			if warpCfg.WGAddressV6 != "" {
+				a6 := warpCfg.WGAddressV6
+				if !strings.Contains(a6, "/") {
+					a6 += "/128"
+				}
+				addrs = append(addrs, a6)
+			}
+			wgSettings := map[string]any{
+				"secretKey":  warpCfg.WGPrivateKey,
+				"address":    addrs,
+				"mtu":        warpCfg.WGMTU,
+				"kernelMode": false,
+				"peers": []any{map[string]any{
+					"publicKey":  warpCfg.WGPublicKey,
+					"endpoint":   warpCfg.WGEndpoint,
+					"allowedIPs": []string{"0.0.0.0/0", "::/0"},
+				}},
+			}
+			if len(warpCfg.WGReserved) == 3 {
+				wgSettings["reserved"] = warpCfg.WGReserved
+			}
+			cfg.Outbounds = append(cfg.Outbounds, OutboundConfig{
+				Protocol: "wireguard",
+				Tag:      "warp-out",
+				Settings: wgSettings,
+			})
+		}
+		if warpCfg.RouteMode == "global" {
+			cfg.Routing.Rules = append(cfg.Routing.Rules, RoutingRule{
+				Type:        "field",
+				InboundTag:  []string{"vless-reality-in"},
+				OutboundTag: "warp-out",
+			})
+		} else if domains := warpCfg.ResolveDomains(); len(domains) > 0 {
+			xrayDomains := make([]string, 0, len(domains))
+			for _, d := range domains {
+				xrayDomains = append(xrayDomains, "domain:"+d)
+			}
+			cfg.Routing.Rules = append(cfg.Routing.Rules, RoutingRule{
+				Type:        "field",
+				Domain:      xrayDomains,
+				OutboundTag: "warp-out",
+			})
+		}
 	}
 
 	data, err := json.MarshalIndent(cfg, "", "  ")

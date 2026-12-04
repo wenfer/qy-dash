@@ -143,6 +143,7 @@ type AgentMCPToken struct {
 type AgentConfirmation struct {
 	ConfirmID  string    `json:"confirm_id"`
 	TokenID    string    `json:"token_id"`
+	ToolName   string    `json:"tool_name"`
 	PlanDigest string    `json:"plan_digest"`
 	PlanData   string    `json:"plan_data"` // Serialized JSON of the plan/steps
 	Status     string    `json:"status"`    // "pending" | "approved" | "consumed" | "rejected" | "expired"

@@ -32,6 +32,11 @@ func (r *NodeRepository) Create(n *model.XrayNode) error {
 		if n.Transport == "" || n.Transport == "tcp" {
 			n.Transport = "udp-quic"
 		}
+	} else if n.Protocol == model.ProtocolAnyTLS {
+		n.Core = model.ProxyCoreSingBox
+		if n.Transport == "" {
+			n.Transport = "tcp"
+		}
 	} else if n.Core == "" {
 		n.Core = model.ProxyCoreXray
 	}
@@ -45,10 +50,10 @@ func (r *NodeRepository) Create(n *model.XrayNode) error {
 	query := `
 	INSERT INTO xray_nodes (
 		id, server_id, protocol, core, transport, listen_port, uuid, flow,
-		server_name, public_key, private_key_encrypted, credential_encrypted, tls_mode, short_id,
+		server_name, public_key, private_key_encrypted, credential_encrypted, tls_mode, short_id, port_hopping,
 		domain, cf_record_id_v4, cf_record_id_v6, ddns_enabled, share_link,
 		is_running, installed_version, last_deployed_at, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	isRunningInt := 0
 	if n.IsRunning {
@@ -61,7 +66,7 @@ func (r *NodeRepository) Create(n *model.XrayNode) error {
 
 	_, err := r.db.Exec(query,
 		n.ID, n.ServerID, string(n.Protocol), string(n.Core), n.Transport, n.ListenPort, n.UUID, n.Flow,
-		n.ServerName, n.PublicKey, n.PrivateKeyEncrypted, n.CredentialEncrypted, n.TLSMode, n.ShortID,
+		n.ServerName, n.PublicKey, n.PrivateKeyEncrypted, n.CredentialEncrypted, n.TLSMode, n.ShortID, n.PortHopping,
 		n.Domain, n.CFRecordIDV4, n.CFRecordIDV6, ddnsInt, n.ShareLink,
 		isRunningInt, n.InstalledVersion, n.LastDeployedAt, n.CreatedAt, n.UpdatedAt,
 	)
@@ -122,6 +127,11 @@ func (r *NodeRepository) Update(n *model.XrayNode) error {
 		if n.Transport == "" || n.Transport == "tcp" {
 			n.Transport = "udp-quic"
 		}
+	} else if n.Protocol == model.ProtocolAnyTLS {
+		n.Core = model.ProxyCoreSingBox
+		if n.Transport == "" {
+			n.Transport = "tcp"
+		}
 	} else if n.Core == "" {
 		n.Core = model.ProxyCoreXray
 	}
@@ -137,7 +147,7 @@ func (r *NodeRepository) Update(n *model.XrayNode) error {
 	query := `
 	UPDATE xray_nodes SET
 		protocol = ?, core = ?, transport = ?, listen_port = ?, uuid = ?, flow = ?,
-		server_name = ?, public_key = ?, private_key_encrypted = ?, credential_encrypted = ?, tls_mode = ?, short_id = ?,
+		server_name = ?, public_key = ?, private_key_encrypted = ?, credential_encrypted = ?, tls_mode = ?, short_id = ?, port_hopping = ?,
 		domain = ?, cf_record_id_v4 = ?, cf_record_id_v6 = ?, ddns_enabled = ?, share_link = ?,
 		is_running = ?, installed_version = ?, last_deployed_at = ?, updated_at = ?
 	WHERE id = ?
@@ -153,7 +163,7 @@ func (r *NodeRepository) Update(n *model.XrayNode) error {
 
 	_, err := r.db.Exec(query,
 		string(n.Protocol), string(n.Core), n.Transport, n.ListenPort, n.UUID, n.Flow,
-		n.ServerName, n.PublicKey, n.PrivateKeyEncrypted, n.CredentialEncrypted, n.TLSMode, n.ShortID,
+		n.ServerName, n.PublicKey, n.PrivateKeyEncrypted, n.CredentialEncrypted, n.TLSMode, n.ShortID, n.PortHopping,
 		n.Domain, n.CFRecordIDV4, n.CFRecordIDV6, ddnsInt, n.ShareLink,
 		isRunningInt, n.InstalledVersion, n.LastDeployedAt, n.UpdatedAt,
 		n.ID,
@@ -182,10 +192,10 @@ func (r *NodeRepository) ReplaceServerNodes(serverID string, nodes []*model.Xray
 	now := time.Now().UTC()
 	query := `INSERT INTO xray_nodes (
 		id, server_id, protocol, core, transport, listen_port, uuid, flow,
-		server_name, public_key, private_key_encrypted, credential_encrypted, tls_mode, short_id,
+		server_name, public_key, private_key_encrypted, credential_encrypted, tls_mode, short_id, port_hopping,
 		domain, cf_record_id_v4, cf_record_id_v6, ddns_enabled, share_link,
 		is_running, installed_version, last_deployed_at, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	for _, n := range nodes {
 		if n == nil {
 			continue
@@ -199,7 +209,9 @@ func (r *NodeRepository) ReplaceServerNodes(serverID string, nodes []*model.Xray
 		if n.ServerID != serverID {
 			return fmt.Errorf("节点 %s 不属于服务器 %s", n.ID, serverID)
 		}
-		if n.Core == "" {
+		if n.Protocol == model.ProtocolAnyTLS {
+			n.Core = model.ProxyCoreSingBox
+		} else if n.Core == "" {
 			n.Core = model.ProxyCoreXray
 		}
 		if n.Transport == "" {
@@ -219,7 +231,7 @@ func (r *NodeRepository) ReplaceServerNodes(serverID string, nodes []*model.Xray
 		}
 		if _, err := tx.Exec(query,
 			n.ID, n.ServerID, string(n.Protocol), string(n.Core), n.Transport, n.ListenPort, n.UUID, n.Flow,
-			n.ServerName, n.PublicKey, n.PrivateKeyEncrypted, n.CredentialEncrypted, n.TLSMode, n.ShortID,
+			n.ServerName, n.PublicKey, n.PrivateKeyEncrypted, n.CredentialEncrypted, n.TLSMode, n.ShortID, n.PortHopping,
 			n.Domain, n.CFRecordIDV4, n.CFRecordIDV6, ddnsInt, n.ShareLink,
 			running, n.InstalledVersion, n.LastDeployedAt, n.CreatedAt, n.UpdatedAt,
 		); err != nil {
@@ -250,9 +262,10 @@ func scanNode(scan func(dest ...any) error) (*model.XrayNode, error) {
 	var lastDeployed sql.NullTime
 
 	var core string
+	var portHopping sql.NullString
 	var credential []byte
 	if err := scan(&n.ID, &n.ServerID, &protocol, &core, &n.Transport, &n.ListenPort, &n.UUID, &n.Flow,
-		&n.ServerName, &n.PublicKey, &n.PrivateKeyEncrypted, &credential, &n.TLSMode, &n.ShortID,
+		&n.ServerName, &n.PublicKey, &n.PrivateKeyEncrypted, &credential, &n.TLSMode, &n.ShortID, &portHopping,
 		&domain, &cfV4, &cfV6, &ddnsEnabledInt, &shareLink,
 		&isRunningInt, &version, &lastDeployed, &n.CreatedAt, &n.UpdatedAt); err != nil {
 		return nil, err
@@ -265,8 +278,16 @@ func scanNode(scan func(dest ...any) error) (*model.XrayNode, error) {
 		if n.Transport == "" || n.Transport == "tcp" {
 			n.Transport = "udp-quic"
 		}
+	} else if n.Protocol == model.ProtocolAnyTLS {
+		n.Core = model.ProxyCoreSingBox
+		if n.Transport == "" {
+			n.Transport = "tcp"
+		}
 	} else if n.Core == "" {
 		n.Core = model.ProxyCoreXray
+	}
+	if portHopping.Valid {
+		n.PortHopping = portHopping.String
 	}
 	n.CredentialEncrypted = credential
 	n.IsRunning = isRunningInt == 1
@@ -293,7 +314,7 @@ func scanNode(scan func(dest ...any) error) (*model.XrayNode, error) {
 }
 
 const nodeColumns = `id, server_id, protocol, core, transport, listen_port, uuid, flow,
-	       server_name, public_key, private_key_encrypted, credential_encrypted, tls_mode, short_id,
+	       server_name, public_key, private_key_encrypted, credential_encrypted, tls_mode, short_id, port_hopping,
 	       domain, cf_record_id_v4, cf_record_id_v6, ddns_enabled, share_link,
 	       is_running, installed_version, last_deployed_at, created_at, updated_at`
 

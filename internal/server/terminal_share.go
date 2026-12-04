@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"qy-dash/internal/model"
@@ -25,6 +26,35 @@ type TerminalShareSession struct {
 	CreatedAt       time.Time `json:"created_at"`
 	CreatedBy       string    `json:"created_by"`
 	DurationMinutes int       `json:"duration_minutes"`
+
+	sessionsMu     sync.Mutex
+	activeSessions map[uint32]*TerminalSession
+}
+
+func (s *TerminalShareSession) attachSession(ts *TerminalSession) {
+	s.sessionsMu.Lock()
+	defer s.sessionsMu.Unlock()
+	if s.activeSessions == nil {
+		s.activeSessions = make(map[uint32]*TerminalSession)
+	}
+	s.activeSessions[ts.SessionID] = ts
+}
+
+func (s *TerminalShareSession) detachSession(sessionID uint32) {
+	s.sessionsMu.Lock()
+	defer s.sessionsMu.Unlock()
+	delete(s.activeSessions, sessionID)
+}
+
+func (s *TerminalShareSession) drainSessions() []*TerminalSession {
+	s.sessionsMu.Lock()
+	defer s.sessionsMu.Unlock()
+	list := make([]*TerminalSession, 0, len(s.activeSessions))
+	for _, ts := range s.activeSessions {
+		list = append(list, ts)
+	}
+	s.activeSessions = nil
+	return list
 }
 
 // CreateTerminalShareRequest is the request body for creating a share token.
@@ -152,16 +182,39 @@ func (s *Server) ListTerminalShares(serverID string) []*TerminalShareSession {
 	return list
 }
 
-// RevokeTerminalShare removes a terminal share session.
+// RevokeTerminalShare removes a terminal share session and terminates any active WS connections.
 func (s *Server) RevokeTerminalShare(token string) bool {
-	s.terminalSharesMu.Lock()
-	defer s.terminalSharesMu.Unlock()
+	return s.revokeTerminalShare("", token)
+}
 
-	if _, ok := s.terminalShares[token]; ok {
-		delete(s.terminalShares, token)
-		return true
+// RevokeTerminalShareForServer removes a terminal share session owned by serverID and closes active WS connections.
+func (s *Server) RevokeTerminalShareForServer(serverID, token string) bool {
+	return s.revokeTerminalShare(serverID, token)
+}
+
+func (s *Server) revokeTerminalShare(serverID, token string) bool {
+	s.terminalSharesMu.Lock()
+	sess, ok := s.terminalShares[token]
+	if !ok || (serverID != "" && sess.ServerID != serverID) {
+		s.terminalSharesMu.Unlock()
+		return false
 	}
-	return false
+	delete(s.terminalShares, token)
+	s.terminalSharesMu.Unlock()
+
+	for _, ts := range sess.drainSessions() {
+		if !ts.IsClosed() {
+			_ = ts.WriteToBrowser(websocket.TextMessage, []byte(
+				"\r\n\r\n\033[1;31m✖ 终端分享链接已被管理员吊销，连接已断开。\033[0m\r\n",
+			))
+		}
+		if s.agentHub != nil {
+			s.agentHub.CloseTerminalSession(ts.SessionID)
+		} else {
+			ts.Close()
+		}
+	}
+	return true
 }
 
 // handleServerTerminalShare handles admin routes for managing terminal shares:
@@ -215,7 +268,10 @@ func (s *Server) handleServerTerminalShare(w http.ResponseWriter, r *http.Reques
 			return
 		}
 		token := subParts[0]
-		s.RevokeTerminalShare(token)
+		if !s.RevokeTerminalShareForServer(serverID, token) {
+			s.writeError(w, http.StatusNotFound, "终端分享令牌不存在或不属于当前主机")
+			return
+		}
 		s.writeJSON(w, http.StatusOK, map[string]string{
 			"message": "已成功吊销终端分享链接",
 		})
@@ -229,6 +285,14 @@ func (s *Server) handleServerTerminalShare(w http.ResponseWriter, r *http.Reques
 // GET  /api/v1/terminal/share/:token/info
 // POST /api/v1/terminal/share/:token/exec
 func (s *Server) handlePublicTerminalShareAPI(w http.ResponseWriter, r *http.Request) {
+	if s.shareRateLimiter != nil {
+		if allowed, retryAfter := s.shareRateLimiter.allow(s.getClientIP(r)); !allowed {
+			w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+			s.writeError(w, http.StatusTooManyRequests, "请求过于频繁，请稍后再试")
+			return
+		}
+	}
+
 	// Path prefix: /api/v1/terminal/share/
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/terminal/share/")
 	parts := strings.Split(strings.Trim(path, "/"), "/")
@@ -273,6 +337,7 @@ func (s *Server) handlePublicTerminalShareAPI(w http.ResponseWriter, r *http.Req
 			return
 		}
 
+		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 		var req ExecShareCommandRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			s.writeError(w, http.StatusBadRequest, "无效的 JSON 请求体")
@@ -326,29 +391,43 @@ func (s *Server) handlePublicTerminalShareAPI(w http.ResponseWriter, r *http.Req
 // handlePublicTerminalShareWS handles real-time bidirectional Web TTY terminal connections over WebSocket
 // for shared capability tokens.
 func (s *Server) handlePublicTerminalShareWS(w http.ResponseWriter, r *http.Request) {
-	conn, err := shareWSUpgrader.Upgrade(w, r, nil)
-	if err != nil {
-		return
+	if s.shareRateLimiter != nil {
+		if allowed, retryAfter := s.shareRateLimiter.allow(s.getClientIP(r)); !allowed {
+			w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+			http.Error(w, "Too Many Requests", http.StatusTooManyRequests)
+			return
+		}
 	}
-	defer conn.Close()
 
-	// Extract token from path: /ws/terminal/share/:token
+	// Validate capability token and target server BEFORE WebSocket upgrade so unauthenticated
+	// callers cannot tie up upgraded connections.
 	path := strings.TrimPrefix(r.URL.Path, "/ws/terminal/share/")
 	token := strings.Trim(path, "/")
 	if token == "" {
 		token = r.URL.Query().Get("token")
 	}
-
 	if token == "" {
-		_ = conn.WriteMessage(websocket.TextMessage, []byte("\r\n\033[1;31m✖ 错误: 未提供终端分享 Token\033[0m\r\n"))
+		http.Error(w, "Unauthorized: missing terminal share token", http.StatusUnauthorized)
 		return
 	}
 
 	sess, ok := s.GetTerminalShare(token)
 	if !ok {
-		_ = conn.WriteMessage(websocket.TextMessage, []byte("\r\n\033[1;31m✖ 错误: 终端分享链接无效或已过期\033[0m\r\n"))
+		http.Error(w, "Unauthorized: invalid or expired terminal share token", http.StatusUnauthorized)
 		return
 	}
+
+	srv, err := s.serverRepo.GetByID(sess.ServerID)
+	if err != nil || srv == nil {
+		http.Error(w, "Not Found: target server does not exist", http.StatusNotFound)
+		return
+	}
+
+	conn, err := shareWSUpgrader.Upgrade(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer conn.Close()
 
 	query := r.URL.Query()
 	cols, _ := strconv.Atoi(query.Get("cols"))
@@ -358,13 +437,6 @@ func (s *Server) handlePublicTerminalShareWS(w http.ResponseWriter, r *http.Requ
 	rows, _ := strconv.Atoi(query.Get("rows"))
 	if rows <= 0 {
 		rows = 36
-	}
-
-	// Check if server still exists
-	srv, err := s.serverRepo.GetByID(sess.ServerID)
-	if err != nil || srv == nil {
-		_ = conn.WriteMessage(websocket.TextMessage, []byte("\r\n\033[1;31m✖ 错误: 目标服务器不存在或已删除\033[0m\r\n"))
-		return
 	}
 
 	// Create multiplexed terminal session on the existing Agent tunnel
@@ -377,23 +449,27 @@ func (s *Server) handlePublicTerminalShareWS(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	defer s.agentHub.CloseTerminalSession(sessHub.SessionID)
+	sess.attachSession(sessHub)
+	defer sess.detachSession(sessHub.SessionID)
 
 	remaining := time.Until(sess.ExpiresAt)
 	if remaining <= 0 {
-		_ = conn.WriteMessage(websocket.TextMessage, []byte("\r\n\033[1;31m✖ 临时会话已过期\033[0m\r\n"))
+		_ = sessHub.WriteToBrowser(websocket.TextMessage, []byte("\r\n\033[1;31m✖ 临时会话已过期\033[0m\r\n"))
 		return
 	}
 
 	// Schedule automatic disconnect when token expires
 	timer := time.AfterFunc(remaining, func() {
-		_ = conn.WriteMessage(websocket.TextMessage, []byte(
-			"\r\n\r\n\033[1;31m✖ 临时排查终端授权时间已截止，会话自动断开。\033[0m\r\n",
-		))
-		conn.Close()
+		if !sessHub.IsClosed() {
+			_ = sessHub.WriteToBrowser(websocket.TextMessage, []byte(
+				"\r\n\r\n\033[1;31m✖ 临时排查终端授权时间已截止，会话自动断开。\033[0m\r\n",
+			))
+		}
+		s.agentHub.CloseTerminalSession(sessHub.SessionID)
 	})
 	defer timer.Stop()
 
-	_ = conn.WriteMessage(websocket.TextMessage, []byte(
+	_ = sessHub.WriteToBrowser(websocket.TextMessage, []byte(
 		fmt.Sprintf("\r\n\033[1;36m⚡ 正在通过 Agent 隧道连接临时排查终端 (%s)...\033[0m\r\n"+
 			"\033[1;33m⏳ 本会话有效期限至: %s (到期自动断开)\033[0m\r\n\r\n",
 			srv.Name, sess.ExpiresAt.Format("2006-01-02 15:04:05")),

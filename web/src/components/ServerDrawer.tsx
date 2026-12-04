@@ -29,14 +29,16 @@ import {
   Network,
   Boxes,
   Share2,
-  Bot,
   Terminal,
+  SquareTerminal,
   Copy,
   Check,
   Zap,
+  Cpu,
 } from 'lucide-react';
-import * as LucideIcons from 'lucide-react';
+import { resolvePluginIcon } from '../utils/pluginIcons';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch, getServerIPs } from '../utils/format';
+import { copyToClipboard } from '../utils/clipboard';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
 import { cleanServerDisk, controlServerPower, getServerRouteTest, runFullGFWDetection, getServerIPStack, setServerIPStack, getAgentInstallInfo, ServerIPStackStatus, requestJson, requestPostJson, requestDelete } from '../utils/api';
 import { buildAgentInstallCommands } from '../utils/agentInstall';
@@ -53,12 +55,15 @@ interface ServerDrawerProps {
   item: ServerWithStats | null;
   onRefresh?: () => void;
   onCheckIPQuality?: (item: ServerWithStats) => void;
+  onRunNQTest?: (item: ServerWithStats) => void;
   onTestRoute?: (item: ServerWithStats) => void;
   onCheckPortConnectivity?: (item: ServerWithStats) => void;
   onProbeXray?: (item: ServerWithStats) => void;
   onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'agent' | 'system') => void;
+  onOpenTerminal?: (item: ServerWithStats) => void;
   onOpenTerminalShare?: (item: ServerWithStats) => void;
   onOpenScriptRun?: (item: ServerWithStats) => void;
+  onOpenWARP?: (item: ServerWithStats) => void;
   onDeploy: (item: ServerWithStats) => void;
   onManageXrayConfig: (item: ServerWithStats) => void;
   onToggleXray: (item: ServerWithStats, action: 'start' | 'stop' | 'restart') => void;
@@ -75,16 +80,7 @@ const PluginDrawerActionButton: React.FC<{
   context: DrawerActionContext;
 }> = ({ action, context }) => {
   const renderActionIcon = (icon?: string | React.ComponentType<{ className?: string; size?: number }>) => {
-    if (!icon) return null;
-    if (typeof icon === 'function') {
-      const IconComp = icon;
-      return <IconComp size={12} className="shrink-0" />;
-    }
-    const LucideIcon = (LucideIcons as any)[icon];
-    if (LucideIcon) {
-      return <LucideIcon size={12} className="shrink-0" />;
-    }
-    return null;
+    return resolvePluginIcon(icon, 12, 'shrink-0');
   };
 
   if (action.component) {
@@ -121,12 +117,15 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   item,
   onRefresh,
   onCheckIPQuality,
+  onRunNQTest,
   onTestRoute,
   onCheckPortConnectivity,
   onProbeXray,
   onOpenLogs,
+  onOpenTerminal,
   onOpenTerminalShare,
   onOpenScriptRun,
+  onOpenWARP,
   onDeploy,
   onManageXrayConfig,
   onToggleXray,
@@ -338,17 +337,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     }
   }, [isOpen, item?.server.id]);
 
-  // Close drawer on Escape
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
   useEffect(() => {
     if (!isOpen || !item) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
@@ -359,7 +347,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     };
   }, [isOpen, item?.server.id]);
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, isOpen);
 
   if (!isOpen || !item) return null;
 
@@ -460,8 +448,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 <span>{s.host ? (privacyMode ? maskHost(s.host) : s.host) : '待分配/未探测到公网 IP'}</span>
                 <span>&bull;</span>
                 <span title={stats?.os || 'Linux'}>{formatOS(stats?.os)}{stats?.arch ? ` (${formatArch(stats.arch)})` : ''}</span>
-                <span>&bull;</span>
-                <span title={`完整时间: ${lastReport.full}`}>最后上报: {lastReport.relative}</span>
               </p>
             </div>
             <button
@@ -526,34 +512,26 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 </div>
               </div>
 
-              {/* 续费状态与提醒通知 */}
+              {/* 续费状态提醒 */}
               {(() => {
                 const renewal = getRenewalInfo(s.expires_at);
                 if (!renewal.hasExpiry) return null;
                 return (
-                  <div className="text-xs flex items-center justify-between">
-                    <div className="flex items-center space-x-1.5">
-                      {renewal.isWarning ? (
-                        <AlertTriangle size={13} className="shrink-0 text-warn" />
-                      ) : (
-                        <Calendar size={13} className="shrink-0 text-slate-400 dark:text-slate-500" />
-                      )}
-                      <span className={
-                        renewal.status === 'expired'
-                          ? 'text-bad font-semibold'
-                          : renewal.isWarning
-                          ? 'text-warn font-semibold'
-                          : 'text-slate-700 dark:text-slate-300'
-                      }>
-                        {renewal.statusLabel && <strong>{renewal.statusLabel}</strong>}
-                        {renewal.badgeText} ({renewal.dateFormatted})
-                      </span>
-                    </div>
-                    {renewal.isWarning && (
-                      <span className="text-2xs font-semibold text-warn">
-                        待续费
-                      </span>
+                  <div className="text-xs flex items-center space-x-1.5">
+                    {renewal.isWarning ? (
+                      <AlertTriangle size={13} className="shrink-0 text-warn" />
+                    ) : (
+                      <Calendar size={13} className="shrink-0 text-slate-400 dark:text-slate-500" />
                     )}
+                    <span className={
+                      renewal.status === 'expired'
+                        ? 'text-bad font-semibold'
+                        : renewal.isWarning
+                        ? 'text-warn font-semibold'
+                        : 'text-slate-600 dark:text-slate-400'
+                    }>
+                      {renewal.statusLabel}{renewal.badgeText}
+                    </span>
                   </div>
                 );
               })()}
@@ -701,8 +679,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       <Globe size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
                       <div className="min-w-0">
                         <div className="text-xs font-medium text-slate-800 dark:text-white">IP 质量检测</div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                          检查 IPv4/IPv6、流媒体可用性及线路风险
+                        <div className="text-2xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          流媒体解锁与风控评估
                         </div>
                       </div>
                     </div>
@@ -715,6 +693,28 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   </div>
                 )}
 
+                {/* NodeQuality (NQ) Benchmark */}
+                {onRunNQTest && (
+                  <div className="py-3 flex items-center justify-between">
+                    <div className="flex items-center space-x-2.5 min-w-0 pr-2">
+                      <Cpu size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-slate-800 dark:text-white">NodeQuality (NQ) 综合体检</div>
+                        <div className="text-2xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
+                          硬件、IP 质量、网络测速与三网回程测评
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onRunNQTest(item)}
+                      className="min-h-8 px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-xs"
+                    >
+                      开始测评
+                    </button>
+                  </div>
+                )}
+
                 {/* Use the protocol-aware probe for Xray nodes and TCP port checks elsewhere. */}
                 {canCheckConnectivity && (
                   <div className="py-3 flex items-center justify-between">
@@ -722,10 +722,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       <Activity size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
                       <div className="min-w-0">
                         <div className="text-xs font-medium text-slate-800 dark:text-white">节点连通性检查</div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                          {useProtocolProbe
-                            ? '验证 Reality 代理出网与当前网络直连'
-                            : '检查 TCP 与 QUIC/UDP 端口及 VPS 本地监听'}
+                        <div className="text-2xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          {useProtocolProbe ? '代理出网与直连握手' : 'TCP / UDP 端口监听'}
                         </div>
                       </div>
                     </div>
@@ -815,8 +813,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                             );
                           })()}
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                          双向探测海外与国内直连，独立区分 IPv4 与 IPv6 墙状态
+                        <div className="text-2xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          独立探测 IPv4 / IPv6 阻断状态
                         </div>
                       </div>
                     </div>
@@ -857,7 +855,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                             if (ips.ipv4) lines.push(`IP-CIDR,${ips.ipv4}/32,DIRECT,no-resolve`);
                             if (ips.ipv6) lines.push(`IP-CIDR6,${ips.ipv6}/128,DIRECT`);
                             if (ips.domain) lines.push(`DOMAIN,${ips.domain},DIRECT`);
-                            navigator.clipboard.writeText(lines.join('\n'));
+                            void copyToClipboard(lines.join('\n'));
                             setCopiedDirectRules(true);
                             setTimeout(() => setCopiedDirectRules(false), 2000);
                           }}
@@ -901,8 +899,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       <Network size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
                       <div className="min-w-0">
                         <span className="text-xs font-medium text-slate-800 dark:text-white block">网卡出网控制</span>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                          按协议栈阻断出网（防送中/防墙），不影响入站与面板管理
+                        <div className="text-2xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          按协议栈阻断出站，不影响入站与面板通信
                         </div>
                       </div>
                     </div>
@@ -912,8 +910,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   </div>
 
                   {!ipStackLoading && !ipStack && (
-                    <div className="text-2xs text-slate-500 dark:text-slate-400 dark:text-slate-500 py-1">
-                      未获取到网卡出网状态（主机离线或无可用通道）
+                    <div className="text-2xs text-slate-400 dark:text-slate-500 py-1">
+                      暂未获取到网卡出网状态
                     </div>
                   )}
 
@@ -1037,8 +1035,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                             </span>
                           )}
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                          检查电信、联通、移动回程线路及骨干网类型
+                        <div className="text-2xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          三网去回程路由与骨干网检测
                         </div>
                       </div>
                     </div>
@@ -1058,8 +1056,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       <Terminal size={16} className="text-accent shrink-0" />
                       <div className="min-w-0">
                         <div className="text-xs font-medium text-slate-800 dark:text-white">脚本库执行</div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                          从脚本库选择 Shell 脚本并在当前节点运行
+                        <div className="text-2xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          运行脚本库中的 Shell 脚本
                         </div>
                       </div>
                     </div>
@@ -1107,6 +1105,11 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                           <div className="text-2xs text-slate-500 dark:text-slate-400">{nodeProtocolLabel(proxyNode)} · {nodeTransport(proxyNode).toUpperCase()}</div>
                           <div className="font-mono text-slate-800 dark:text-slate-200 font-semibold mt-0.5">
                             :{privacyMode ? MASKED_PORT : proxyNode.listen_port}
+                            {proxyNode.port_hopping && !privacyMode && (
+                              <span className="ml-1.5 text-2xs font-normal text-accent">
+                                (跳跃 {proxyNode.port_hopping})
+                              </span>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -1170,21 +1173,25 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       type="button"
                       onClick={() => onDeploy(item)}
                       className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-accent hover:text-accent border border-slate-200 dark:border-slate-700 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-                      title="重新填写参数，并可切换 Xray 或 sing-box TCP+UDP 部署方案"
+                      title="重新配置或切换核心"
                     >
                       <Settings size={12} className="text-accent" />
                       <span>重新安装</span>
                     </button>
 
-                    {onOpenLogs && (
+                    {onOpenWARP && (
                       <button
                         type="button"
-                        onClick={() => onOpenLogs(item, 'xray')}
-                        className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-                        title="查看代理核心运行日志"
+                        onClick={() => onOpenWARP(item)}
+                        className={`px-3 py-1.5 rounded-md text-xs font-medium border transition flex items-center space-x-1.5 cursor-pointer shadow-xs ${
+                          s.warp_enabled
+                            ? 'bg-accent/15 border-accent/40 text-accent'
+                            : 'bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                        }`}
+                        title="配置该节点出站 WARP 分流（AI/流媒体/防送中）"
                       >
-                        <FileText size={12} className="text-accent" />
-                        <span>运行日志</span>
+                        <ShieldCheck size={12} className={s.warp_enabled ? 'text-accent' : ''} />
+                        <span>{s.warp_enabled ? 'WARP 分流已开启' : 'WARP 分流'}</span>
                       </button>
                     )}
 
@@ -1210,6 +1217,15 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     >
                       部署代理核心
                     </button>
+                    {onOpenWARP && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenWARP(item)}
+                        className="px-3 py-1.5 rounded-lg bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-medium transition cursor-pointer shadow-xs"
+                      >
+                        {s.warp_enabled ? 'WARP 分流已开启' : '预配置 WARP'}
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -1229,13 +1245,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 >
                   v{stats?.agent_version || '--'}
                 </span>
-                {canUpgrade && (
-                  <span className="text-2xs font-semibold text-warn shrink-0">
-                    可升级
-                  </span>
-                )}
               </div>
-              <div className="text-2xs text-slate-500 dark:text-slate-400 font-mono truncate text-right">
+              <div className="text-2xs text-slate-500 dark:text-slate-400 font-mono truncate text-right" title={`完整时间: ${lastReport.full}`}>
                 运行 {formatUptime(stats?.uptime_seconds ?? 0)} &bull; 上报 {lastReport.relative}
               </div>
             </div>
@@ -1248,7 +1259,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <Boxes size={14} className="text-accent" />
                     <span>插件功能与扩展</span>
                   </div>
-                  <span className="text-2xs text-slate-500 dark:text-slate-400 dark:text-slate-500 font-mono">
+                  <span className="text-2xs text-slate-400 dark:text-slate-500 font-mono">
                     {drawerActions.length} 个扩展
                   </span>
                 </div>
@@ -1311,8 +1322,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     onClick={() => handleExecutePower(powerConfirmAction)}
                     className={`px-3 py-1 rounded-md text-xs font-medium text-white transition cursor-pointer flex items-center space-x-1 shadow-xs ${
                       powerConfirmAction === 'reboot'
-                        ? 'bg-warn hover:bg-warn'
-                        : 'bg-bad hover:bg-bad'
+                        ? 'bg-warn hover:bg-warn/85'
+                        : 'bg-bad hover:bg-bad/85'
                     }`}
                   >
                     {powerLoading ? (
@@ -1414,7 +1425,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            navigator.clipboard.writeText(cmdText);
+                            void copyToClipboard(cmdText);
                             setReinstallCopied(true);
                             setTimeout(() => setReinstallCopied(false), 2000);
                           }}
@@ -1445,6 +1456,17 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
             {/* Row 1: 探针维护与系统电源操作 */}
             <div className="flex items-center justify-between gap-1.5 flex-wrap">
               <div className="flex items-center space-x-1.5 flex-wrap gap-y-1.5">
+                {onOpenTerminal && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenTerminal(item)}
+                    className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1 cursor-pointer shadow-xs"
+                    title="打开 Web 交互终端"
+                  >
+                    <SquareTerminal size={12} className="text-accent" />
+                    <span>Web 终端</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleToggleReinstallCmd}
@@ -1453,7 +1475,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       ? 'bg-accent/10 text-accent border-accent/25'
                       : 'bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border-slate-200 dark:border-slate-700/80'
                   }`}
-                  title="查看并复制绑定当前节点编码的重新接入命令"
+                  title="查看重新接入命令"
                 >
                   <Terminal size={12} className="text-accent" />
                   <span>接入命令</span>
@@ -1461,12 +1483,12 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 {onOpenLogs && (
                   <button
                     type="button"
-                    onClick={() => onOpenLogs(item, 'agent')}
+                    onClick={() => onOpenLogs(item, node ? 'xray' : 'agent')}
                     className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1 cursor-pointer shadow-xs"
-                    title="查看 Agent 探针运行日志"
+                    title="查看代理核心与探针运行日志"
                   >
                     <FileText size={12} className="text-accent" />
-                    <span>探针日志</span>
+                    <span>查看日志</span>
                   </button>
                 )}
                 {onOpenTerminalShare && (
@@ -1474,10 +1496,10 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     type="button"
                     onClick={() => onOpenTerminalShare(item)}
                     className="px-2.5 py-1.5 rounded-md bg-accent/10 hover:bg-accent/15 dark:hover:bg-accent/15 text-xs font-medium text-accent border border-accent/25 transition flex items-center space-x-1 cursor-pointer shadow-xs"
-                    title="生成临时终端分享链接 (可用于 AI 排查问题)"
+                    title="生成临时终端分享链接"
                   >
                     <Share2 size={12} className="text-accent" />
-                    <span>分享终端 (AI)</span>
+                    <span>分享终端</span>
                   </button>
                 )}
                 {canUpgrade && (
@@ -1514,33 +1536,24 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               </div>
             </div>
 
-            {/* Row 2: 主机配置操作与关闭 */}
+            {/* Row 2: 编辑与删除 */}
             <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between gap-2 whitespace-nowrap">
-              <div className="flex items-center space-x-2">
-                <button
-                  type="button"
-                  onClick={() => onEdit(item)}
-                  className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-                >
-                  <Edit2 size={12} />
-                  <span>编辑主机</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDelete(item)}
-                  disabled={isDeleting}
-                  className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-bad hover:text-bad border border-slate-200 dark:border-slate-700/80 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isDeleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
-                  <span>{isDeleting ? '删除中...' : '删除主机'}</span>
-                </button>
-              </div>
               <button
                 type="button"
-                onClick={onClose}
-                className="px-3.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700/80 text-xs font-medium transition cursor-pointer shadow-xs"
+                onClick={() => onEdit(item)}
+                className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
               >
-                关闭
+                <Edit2 size={12} />
+                <span>编辑主机</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onDelete(item)}
+                disabled={isDeleting}
+                className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-bad hover:text-bad border border-slate-200 dark:border-slate-700/80 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isDeleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+                <span>{isDeleting ? '删除中...' : '删除主机'}</span>
               </button>
             </div>
           </div>

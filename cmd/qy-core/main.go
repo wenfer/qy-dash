@@ -52,7 +52,7 @@ func main() {
 	}
 
 	listenAddr := flag.String("listen", defaultListen, "Web 控制台与 API 监听地址 (支持环境变量 LISTEN)")
-	dbPath := flag.String("db", defaultDB, "SQLite 数据库存储路径 (支持环境变量 DB_PATH, 默认 ~/.qy-core/qy-core.db)")
+	dbPath := flag.String("db", defaultDB, "SQLite 数据库存储路径 (支持环境变量 DB_PATH, 默认 ~/.qy-dash/qy-dash.db)")
 	secret := flag.String("secret", defaultSecret, "加密主密钥 (支持环境变量 SECRET, 留空则使用本机安全密钥)")
 	trustedProxies := flag.String("trusted-proxies", defaultTrustedProxies, "可信反向代理网段(逗号分隔 CIDR, 支持环境变量 TRUSTED_PROXIES; 留空=不信任任何代理头)")
 	probeInterval := flag.Duration("interval", 3*time.Second, "探针采样时间间隔 (默认 3s)")

@@ -15,10 +15,18 @@ import (
 	"time"
 
 	"qy-dash/internal/model"
+	"qy-dash/internal/netutil"
 )
 
 // AllowLoopbackForTesting allows tests to connect to httptest servers
 var AllowLoopbackForTesting = false
+
+func newAIHTTPClient(timeout time.Duration) *http.Client {
+	if AllowLoopbackForTesting {
+		return netutil.NewSafeHTTPClient(timeout, func(net.IP) error { return nil })
+	}
+	return netutil.NewSafeHTTPClient(timeout, nil)
+}
 
 // ValidateBaseURL performs SSRF validation on the LLM API base URL
 func ValidateBaseURL(rawURL string) error {
@@ -38,17 +46,7 @@ func ValidateBaseURL(rawURL string) error {
 		return nil
 	}
 
-	// Resolve host and check for private / loopback IP addresses
-	ips, err := net.LookupIP(host)
-	if err != nil {
-		return fmt.Errorf("解析主机 %s 失败: %w", host, err)
-	}
-	for _, ip := range ips {
-		if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
-			return fmt.Errorf("禁止使用内网或回环地址作为 AI 接口地址 (%s -> %s)", host, ip.String())
-		}
-	}
-	return nil
+	return netutil.ValidateHTTPURL(context.Background(), rawURL, nil)
 }
 
 // OpenAIRequest represents a chat completion request to an OpenAI-compatible endpoint
@@ -146,7 +144,7 @@ func TestConnection(ctx context.Context, cfg *model.AIAgentConfig, rawAPIKey str
 		}
 	}
 
-	client := &http.Client{Timeout: 15 * time.Second}
+	client := newAIHTTPClient(15 * time.Second)
 	start := time.Now()
 	resp, err := client.Do(httpReq)
 	latency := time.Since(start).Milliseconds()
@@ -155,7 +153,7 @@ func TestConnection(ctx context.Context, cfg *model.AIAgentConfig, rawAPIKey str
 	}
 	defer resp.Body.Close()
 
-	respBytes, err := io.ReadAll(resp.Body)
+	respBytes, err := io.ReadAll(io.LimitReader(resp.Body, 10<<20))
 	if err != nil {
 		return "", latency, fmt.Errorf("读取响应失败: %w", err)
 	}
@@ -257,7 +255,7 @@ func RunChatLoop(
 	totalTokensUsed := 0
 
 	// 7. Multi-turn tool execution loop (max 6 iterations)
-	httpClient := &http.Client{Timeout: 60 * time.Second}
+	httpClient := newAIHTTPClient(60 * time.Second)
 
 	for iter := 0; iter < 6; iter++ {
 		reqPayload := OpenAIRequest{
@@ -293,7 +291,7 @@ func RunChatLoop(
 			return nil, fmt.Errorf("请求 AI 接口失败: %w", err)
 		}
 
-		respBytes, err := io.ReadAll(resp.Body)
+		respBytes, err := io.ReadAll(io.LimitReader(resp.Body, 10<<20))
 		resp.Body.Close()
 		if err != nil {
 			return nil, fmt.Errorf("读取 AI 响应失败: %w", err)

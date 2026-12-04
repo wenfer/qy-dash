@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 
 	"qy-dash/internal/model"
@@ -46,6 +47,7 @@ func TestGFWChecker_DualStackBlockedV4NormalV6(t *testing.T) {
 	}
 
 	checker := NewGFWChecker(portChecker)
+	checker.HTTPClient = ts.Client()
 
 	srv := &model.Server{
 		ID:           "srv-1",
@@ -155,6 +157,7 @@ func TestGFWChecker_FiltersUDPAndChecksAllTCPPorts(t *testing.T) {
 	}
 
 	checker := NewGFWChecker(portChecker)
+	checker.HTTPClient = ts.Client()
 	srv := &model.Server{
 		ID:           "srv-multi",
 		NetworkType:  model.NetworkTypeIPv4Only,
@@ -210,5 +213,37 @@ func TestGFWChecker_UDPOnlyFallsBackToSSHPort(t *testing.T) {
 	}
 	if len(res.PortsChecked) != 1 || res.PortsChecked[0] != 2222 {
 		t.Fatalf("expected fallback to SSH port 2222, got %v", res.PortsChecked)
+	}
+}
+
+func TestGFWChecker_BlocksLoopbackSSRFByDefault(t *testing.T) {
+	var hits atomic.Int32
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		_ = json.NewEncoder(w).Encode(DomesticProbeResponse{Open: true, Status: "open"})
+	}))
+	defer ts.Close()
+
+	portChecker := NewPortChecker()
+	portChecker.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		server, client := net.Pipe()
+		go func() { _ = server.Close() }()
+		return client, nil
+	}
+
+	checker := NewGFWChecker(portChecker)
+	srv := &model.Server{
+		ID:           "srv-ssrf",
+		NetworkType:  model.NetworkTypeIPv4Only,
+		DetectedIPv4: "198.51.100.10",
+	}
+	nodes := []*model.XrayNode{{Protocol: model.ProtocolVLESSReality, Transport: "tcp", ListenPort: 443}}
+
+	res := checker.CheckServer(context.Background(), srv, nodes, ts.URL)
+	if hits.Load() != 0 {
+		t.Fatalf("default GFWChecker HTTPClient must block loopback SSRF, got %d hits", hits.Load())
+	}
+	if res.V4Result == nil || res.V4Result.ChinaOpen != nil {
+		t.Fatalf("expected ChinaOpen to remain nil when domestic probe URL is blocked, got %+v", res.V4Result)
 	}
 }

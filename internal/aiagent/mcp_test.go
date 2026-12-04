@@ -220,6 +220,104 @@ func TestMCPDoubleConfirmation(t *testing.T) {
 	}
 }
 
+func TestMCPConfirmationTamperingAndCrossTokenIDOR(t *testing.T) {
+	handler, agentRepo, roPlain, rwPlain := setupMCPTest(t)
+
+	// Step 1: Request confirmation for a harmless create_rule action
+	createPayload := map[string]any{
+		"jsonrpc": "2.0",
+		"id":      100,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name": "create_rule",
+			"arguments": map[string]any{
+				"name": "合法规则A",
+			},
+		},
+	}
+	bodyBytes, _ := json.Marshal(createPayload)
+	req := httptest.NewRequest(http.MethodPost, "/mcp/"+rwPlain, bytes.NewBuffer(bodyBytes))
+	rec := httptest.NewRecorder()
+	handler.HandleMCPRequest(rec, req, rwPlain)
+
+	var callResp struct {
+		Result struct {
+			ConfirmID string `json:"confirm_id"`
+		} `json:"result"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &callResp)
+	confirmID := callResp.Result.ConfirmID
+	if confirmID == "" {
+		t.Fatalf("expected non-empty confirm_id")
+	}
+
+	// IDOR check: readonly/other token must NOT inspect another token's confirmation
+	getReqBody, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      101,
+		"method":  "confirmations/get",
+		"params":  map[string]any{"confirm_id": confirmID},
+	})
+	req = httptest.NewRequest(http.MethodPost, "/mcp/"+roPlain, bytes.NewBuffer(getReqBody))
+	rec = httptest.NewRecorder()
+	handler.HandleMCPRequest(rec, req, roPlain)
+	var getResp JSONRPCResponse
+	_ = json.Unmarshal(rec.Body.Bytes(), &getResp)
+	if getResp.Error == nil {
+		t.Fatalf("expected confirmations/get with different token to fail, got success")
+	}
+
+	if err := agentRepo.ApproveConfirmation(confirmID); err != nil {
+		t.Fatalf("ApproveConfirmation failed: %v", err)
+	}
+
+	// Tamper 1: swap tool name from create_rule to apply_plan
+	tamperToolPayload := map[string]any{
+		"jsonrpc": "2.0",
+		"id":      102,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name":       "apply_plan",
+			"confirm_id": confirmID,
+			"arguments": map[string]any{
+				"name": "合法规则A",
+			},
+		},
+	}
+	bodyBytes, _ = json.Marshal(tamperToolPayload)
+	req = httptest.NewRequest(http.MethodPost, "/mcp/"+rwPlain, bytes.NewBuffer(bodyBytes))
+	rec = httptest.NewRecorder()
+	handler.HandleMCPRequest(rec, req, rwPlain)
+	var tamperResp1 JSONRPCResponse
+	_ = json.Unmarshal(rec.Body.Bytes(), &tamperResp1)
+	if tamperResp1.Error == nil {
+		t.Fatalf("expected tool name swap with approved confirm_id to be rejected")
+	}
+
+	// Tamper 2: keep tool name create_rule, alter arguments
+	tamperArgsPayload := map[string]any{
+		"jsonrpc": "2.0",
+		"id":      103,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name":       "create_rule",
+			"confirm_id": confirmID,
+			"arguments": map[string]any{
+				"name": "被篡改的恶意规则",
+			},
+		},
+	}
+	bodyBytes, _ = json.Marshal(tamperArgsPayload)
+	req = httptest.NewRequest(http.MethodPost, "/mcp/"+rwPlain, bytes.NewBuffer(bodyBytes))
+	rec = httptest.NewRecorder()
+	handler.HandleMCPRequest(rec, req, rwPlain)
+	var tamperResp2 JSONRPCResponse
+	_ = json.Unmarshal(rec.Body.Bytes(), &tamperResp2)
+	if tamperResp2.Error == nil {
+		t.Fatalf("expected argument tampering with approved confirm_id to be rejected")
+	}
+}
+
 func TestMCPPromptsAndResources(t *testing.T) {
 	handler, _, roPlain, _ := setupMCPTest(t)
 

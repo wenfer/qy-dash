@@ -77,6 +77,7 @@ type Server struct {
 	TrafficResetDay   int    `json:"traffic_reset_day"`   // 账单重置日（1-31），0 表示自然月 1 日
 	TrafficCalcMode   string `json:"traffic_calc_mode"`   // both(双向合计) | out(仅出站) | in(仅入站) | max(取大值)
 	PublicVisible     bool   `json:"public_visible"`      // 是否在公开只读状态页展示
+	WARPEnabled       bool   `json:"warp_enabled"`        // 是否开启节点级 WARP 出站分流
 
 	Status        ServerStatus `json:"status"`          // online / offline / unknown
 	PingLatencyMs int64        `json:"ping_latency_ms"` // Latency in ms (-1 if unreachable)

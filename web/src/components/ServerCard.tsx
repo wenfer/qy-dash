@@ -16,6 +16,7 @@ import {
   formatArch,
 } from '../utils/format';
 import { flagWithFallback } from '../utils/geo';
+import { copyToClipboard } from '../utils/clipboard';
 import {
   SquareTerminal,
   Copy,
@@ -25,8 +26,6 @@ import {
   Layers,
   SlidersHorizontal,
   WifiOff,
-  Clock,
-  Store,
   AlertTriangle,
   ExternalLink,
   Edit2,
@@ -84,7 +83,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
   const handleCopy = (e: React.MouseEvent, field: 'ipv4' | 'ipv6' | 'domain', text: string) => {
     e.stopPropagation();
     if (!text) return;
-    navigator.clipboard.writeText(text);
+    void copyToClipboard(text);
     setCopiedField(field);
     setTimeout(() => setCopiedField(null), 1800);
   };
@@ -189,7 +188,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 title={`主机已离线，最后上报时间: ${lastReport.full}`}
               >
                 <WifiOff size={10} />
-                <span>离线</span>
+                <span>离线 · {lastReport.relative}</span>
               </span>
             )}
           </div>
@@ -210,23 +209,6 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </span>
           </div>
         </div>
-
-        {/* 离线状态提示与最后上报时间横幅 */}
-        {!isOnline && (
-          <div className="bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-md px-2 py-1 flex items-center justify-between text-xs mb-2">
-            <div className="flex items-center space-x-1.5 min-w-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-bad shrink-0" />
-              <span className="font-medium text-bad text-xs">节点离线</span>
-            </div>
-            <div
-              className="text-2xs text-slate-500 dark:text-slate-400 dark:text-slate-500 font-mono flex items-center space-x-1 shrink-0 ml-1"
-              title={`离线前最后上报时间: ${lastReport.full}`}
-            >
-              <Clock size={10} className="text-slate-400 dark:text-slate-500 shrink-0" />
-              <span>{lastReport.relative}</span>
-            </div>
-          </div>
-        )}
 
         {/* VPS 商家、资费与到期续费预警栏 */}
         {(s.provider || priceLabel || renewal.hasExpiry) && (
@@ -432,13 +414,9 @@ export const ServerCard: React.FC<ServerCardProps> = ({
               >
                 v{stats?.agent_version || '--'}
               </span>
-              {isOnline ? (
+              {isOnline && (
                 <span title={`最近一次正常状态上报: ${lastReport.full}`}>
                   {formatUptime(stats?.uptime_seconds ?? 0)}
-                </span>
-              ) : (
-                <span className="text-bad text-2xs" title={`离线前最后上报: ${lastReport.full}`}>
-                  {lastReport.relative}
                 </span>
               )}
             </div>

@@ -212,14 +212,14 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
                 ) : (
                   <>
                     <AlertCircle size={11} className="shrink-0" />
-                    <span>需关联含「含自建」规则</span>
+                    <span>需在全局转换规则开启「并入自建节点」</span>
                   </>
                 )}
               </span>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               {selfBuiltNodes.length > 0
-                ? '自建节点由系统管理。勾选下方「含自建」的转换规则后，它们会自动进入该订阅及对应策略组。'
+                ? '全局转换规则开启「并入自建节点」后，自建节点会自动进入该订阅。'
                 : '当前没有运行中的自建节点。'}
             </p>
           </div>
@@ -228,7 +228,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">引用外部机场源</label>
             {sources.length === 0 ? (
               <div className="p-3 rounded-lg glass-section text-xs text-slate-600 dark:text-slate-400">
-                未配置外部机场源（若勾选了含自建规则，此输出订阅将作为纯自建 VPS 节点专线使用）。
+                未配置外部机场源（仅输出自建节点）。
               </div>
             ) : (
               <div className="space-y-1.5 max-h-40 overflow-y-auto glass-section p-3 rounded-lg">

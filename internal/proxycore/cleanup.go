@@ -43,8 +43,18 @@ if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
   systemctl daemon-reload
   systemctl reset-failed xray sing-box >/dev/null 2>&1 || true
 fi
-rm -rf /tmp/qy-sing-box-install /tmp/xray_install
-`
+	rm -rf /tmp/qy-sing-box-install /tmp/xray_install
+	for tbl in iptables ip6tables; do
+	  if command -v "$tbl" >/dev/null 2>&1; then
+	    while "$tbl" -t nat -S PREROUTING 2>/dev/null | grep -q "qy-hy2-hop"; do
+	      RULE="$("$tbl" -t nat -S PREROUTING 2>/dev/null | grep "qy-hy2-hop" | head -n 1)"
+	      [ -z "$RULE" ] && break
+	      DEL_ARGS="${RULE#-A }"
+	      "$tbl" -t nat -D $DEL_ARGS >/dev/null 2>&1 || break
+	    done
+	  fi
+	done
+	`
 	seen := make(map[string]bool)
 	for _, node := range nodes {
 		if node == nil || node.ListenPort < 1 || node.ListenPort > 65535 {
@@ -55,11 +65,9 @@ rm -rf /tmp/qy-sing-box-install /tmp/xray_install
 			protocol = "udp"
 		}
 		key := fmt.Sprintf("%d/%s", node.ListenPort, protocol)
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		script += fmt.Sprintf(`
+		if !seen[key] {
+			seen[key] = true
+			script += fmt.Sprintf(`
 # Remove only the old node's exact port rules, including duplicate legacy rules.
 if command -v ufw >/dev/null 2>&1; then ufw --force delete allow %s >/dev/null 2>&1 || true; fi
 if command -v firewall-cmd >/dev/null 2>&1; then
@@ -74,6 +82,28 @@ for table in iptables ip6tables; do
   fi
 done
 `, key, key, key, protocol, node.ListenPort, protocol, node.ListenPort)
+		}
+
+		if start, end, _, err := model.ParsePortHoppingRange(node.PortHopping); err == nil && start > 0 {
+			hopKey := fmt.Sprintf("%d-%d/udp", start, end)
+			if !seen[hopKey] {
+				seen[hopKey] = true
+				script += fmt.Sprintf(`
+if command -v ufw >/dev/null 2>&1; then ufw --force delete allow %d:%d/udp >/dev/null 2>&1 || true; fi
+if command -v firewall-cmd >/dev/null 2>&1; then
+  firewall-cmd --remove-port=%d-%d/udp >/dev/null 2>&1 || true
+  firewall-cmd --permanent --remove-port=%d-%d/udp >/dev/null 2>&1 || true
+fi
+for table in iptables ip6tables; do
+  if command -v "$table" >/dev/null 2>&1; then
+    while "$table" -C INPUT -p udp --dport %d:%d -j ACCEPT >/dev/null 2>&1; do
+      "$table" -D INPUT -p udp --dport %d:%d -j ACCEPT
+    done
+  fi
+done
+`, start, end, start, end, start, end, start, end, start, end)
+			}
+		}
 	}
 	return script
 }

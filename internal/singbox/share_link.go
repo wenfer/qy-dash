@@ -7,6 +7,9 @@ import (
 	"net"
 	"net/url"
 	"strconv"
+	"strings"
+
+	"qy-dash/internal/xray"
 )
 
 type RealityLinkOptions struct {
@@ -15,6 +18,12 @@ type RealityLinkOptions struct {
 }
 
 type Hysteria2LinkOptions struct {
+	Password, Host, ServerName, NodeName, PortHopping string
+	Port                                              int
+	Insecure                                          bool
+}
+
+type AnyTLSLinkOptions struct {
 	Password, Host, ServerName, NodeName string
 	Port                                 int
 	Insecure                             bool
@@ -23,22 +32,21 @@ type Hysteria2LinkOptions struct {
 func GeneratePassword() (string, error) {
 	b := make([]byte, 24)
 	if _, err := rand.Read(b); err != nil {
-		return "", fmt.Errorf("生成 Hysteria2 密码失败: %w", err)
+		return "", fmt.Errorf("生成协议密码失败: %w", err)
 	}
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
 func BuildRealityShareLink(p RealityLinkOptions) string {
-	q := url.Values{}
-	q.Set("encryption", "none")
-	q.Set("flow", "xtls-rprx-vision")
-	q.Set("security", "reality")
-	q.Set("sni", p.ServerName)
-	q.Set("fp", "chrome")
-	q.Set("pbk", p.PublicKey)
-	q.Set("sid", p.ShortID)
-	q.Set("type", "tcp")
-	return fmt.Sprintf("vless://%s@%s?%s#%s", url.PathEscape(p.UUID), endpoint(p.Host, p.Port), q.Encode(), url.QueryEscape(p.NodeName))
+	return xray.BuildRealityShareLink(xray.ShareLinkParams{
+		UUID:      url.PathEscape(p.UUID),
+		Host:      p.Host,
+		Port:      p.Port,
+		PublicKey: p.PublicKey,
+		ShortID:   p.ShortID,
+		SNI:       p.ServerName,
+		NodeName:  p.NodeName,
+	})
 }
 
 func BuildHysteria2ShareLink(p Hysteria2LinkOptions) string {
@@ -48,7 +56,21 @@ func BuildHysteria2ShareLink(p Hysteria2LinkOptions) string {
 	if p.Insecure {
 		q.Set("insecure", "1")
 	}
+	if hop := strings.TrimSpace(p.PortHopping); hop != "" {
+		q.Set("mport", hop)
+	}
 	return fmt.Sprintf("hysteria2://%s@%s?%s#%s", url.User(p.Password).String(), endpoint(p.Host, p.Port), q.Encode(), url.QueryEscape(p.NodeName))
+}
+
+func BuildAnyTLSShareLink(p AnyTLSLinkOptions) string {
+	q := url.Values{}
+	if p.ServerName != "" {
+		q.Set("sni", p.ServerName)
+	}
+	if p.Insecure {
+		q.Set("insecure", "1")
+	}
+	return fmt.Sprintf("anytls://%s@%s?%s#%s", url.User(p.Password).String(), endpoint(p.Host, p.Port), q.Encode(), url.QueryEscape(p.NodeName))
 }
 
 func endpoint(host string, port int) string {

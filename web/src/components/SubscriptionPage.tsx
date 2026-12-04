@@ -40,12 +40,12 @@ import { SubPreviewModal } from './SubPreviewModal';
 import { SubImportExportModal } from './SubImportExportModal';
 import { SubNodesManager } from './SubNodesManager';
 import { SubAIAgentTab } from './sub/SubAIAgentTab';
-import { PluginErrorBoundary } from '../plugins/PluginErrorBoundary';
 
 interface SubscriptionPageProps {
   servers?: ServerWithStats[];
   initialTab?: SubTab;
   onTabChange?: (tab: SubTab) => void;
+  onOpenMCPSettings?: () => void;
 }
 
 export type SubTab = 'outputs' | 'sources' | 'rules' | 'profiles' | 'nodes' | 'agent';
@@ -54,6 +54,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
   servers,
   initialTab = 'outputs',
   onTabChange,
+  onOpenMCPSettings,
 }) => {
   const [activeTab, setActiveTab] = useState<SubTab>(initialTab);
   const [nodeTotalCount, setNodeTotalCount] = useState<number>(0);
@@ -457,52 +458,12 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
 
             {/* 3. 全局转换规则 */}
             {activeTab === 'rules' && (
-              <div className="flex items-start gap-4 w-full">
-                <div className="flex-1 min-w-0">
-                  <SubRuleForm
-                    key={rules[0]?.id || 'global-sub-rule'}
-                    rule={rules[0] || null}
-                    isEmbedded
-                    onSaved={() => loadData()}
-                  />
-                </div>
-                {/* 右侧：转换处理流水线说明卡片 */}
-                <div className="w-72 shrink-0 hidden lg:flex flex-col glass-modal rounded-lg p-3 shadow-xs sticky top-20 text-xs space-y-2.5">
-                  <div className="flex items-center space-x-1.5 font-semibold text-slate-900 dark:text-slate-100 pb-2 border-b border-slate-100 dark:border-slate-800">
-                    <Filter size={14} className="text-accent" />
-                    <span>处理顺序</span>
-                  </div>
-                  <p className="text-2xs text-slate-500 dark:text-slate-400">
-                    外部节点按以下顺序处理：
-                  </p>
-                  <div className="space-y-1.5 text-2xs text-slate-700 dark:text-slate-300">
-                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-white/50 dark:bg-white/[0.05] border border-slate-100 dark:border-slate-800">
-                      <span className="font-semibold text-accent tabular-nums">1.</span>
-                      <span>协议限定筛选（白名单）</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-white/50 dark:bg-white/[0.05] border border-slate-100 dark:border-slate-800">
-                      <span className="font-semibold text-accent tabular-nums">2.</span>
-                      <span>排除关键词（占位/引流清理）</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-white/50 dark:bg-white/[0.05] border border-slate-100 dark:border-slate-800">
-                      <span className="font-semibold text-accent tabular-nums">3.</span>
-                      <span>去重策略（完整链接/主机端口）</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-white/50 dark:bg-white/[0.05] border border-slate-100 dark:border-slate-800">
-                      <span className="font-semibold text-accent tabular-nums">4.</span>
-                      <span>排序策略（按地区/名称排序）</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-white/50 dark:bg-white/[0.05] border border-slate-100 dark:border-slate-800">
-                      <span className="font-semibold text-accent tabular-nums">5.</span>
-                      <span>重命名模板（标准化节点名）</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 p-1.5 rounded bg-white/50 dark:bg-white/[0.05] border border-slate-100 dark:border-slate-800">
-                      <span className="font-semibold text-accent tabular-nums">6.</span>
-                      <span>并入自建 VPS 节点</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <SubRuleForm
+                key={rules[0]?.id || 'global-sub-rule'}
+                rule={rules[0] || null}
+                isEmbedded
+                onSaved={() => loadData()}
+              />
             )}
 
             {/* 4. 全局分流规则 */}
@@ -527,12 +488,11 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
 
             {/* 6. 订阅转换 AI 助手 */}
             {activeTab === 'agent' && (
-              <PluginErrorBoundary pluginId="subscriber" componentName="AI 助手">
-                <SubAIAgentTab
-                  onSwitchTab={handleTabSwitch}
-                  onRefreshData={handleGlobalRefresh}
-                />
-              </PluginErrorBoundary>
+              <SubAIAgentTab
+                onSwitchTab={handleTabSwitch}
+                onRefreshData={handleGlobalRefresh}
+                onOpenMCPSettings={onOpenMCPSettings}
+              />
             )}
           </>
         )}

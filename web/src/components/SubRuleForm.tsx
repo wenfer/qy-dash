@@ -181,10 +181,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
           <div className="glass-section rounded-lg p-3 space-y-2.5">
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                包含关键词
-                <span className="text-slate-500 font-normal ml-1">
-                  (白名单，留空表示不限；填后仅保留命中任一关键词的节点)
-                </span>
+                包含关键词 <span className="text-slate-500 font-normal">(白名单，留空不限)</span>
               </label>
               <TagInput
                 value={includeKeywords}
@@ -195,10 +192,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                排除关键词
-                <span className="text-slate-500 font-normal ml-1">
-                  (输入后按回车或逗号自动生成标签，命中即剔除占位/引流节点)
-                </span>
+                排除关键词 <span className="text-slate-500 font-normal">(黑名单，回车添加)</span>
               </label>
               <TagInput
                 value={excludeKeywords}

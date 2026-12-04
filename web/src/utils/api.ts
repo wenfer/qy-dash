@@ -41,6 +41,14 @@ import {
   OIDCConfig,
   ThemeConfig,
   GlobalOverview,
+  FleetJob,
+  FleetJobItem,
+  FleetRunRequest,
+  OpsCronTask,
+  HealRule,
+  HealRun,
+  AutomationSummary,
+  ServerWARPConfig,
 } from '../types';
 
 const TOKEN_KEY = 'qy_token';
@@ -1743,6 +1751,330 @@ export const getThemes = async (): Promise<ThemeConfig> => {
 
 export const saveThemeSettings = (cfg: ThemeConfig): Promise<ThemeConfig> =>
   requestPostJson('/api/v1/settings/themes', cfg, '保存主题配置失败');
+
+/* ============================================================
+ * 运维自动化与批量编排 (Fleet Ops, Cron & Self-Healing)
+ * ============================================================ */
+
+export const getAutomationSummary = (): Promise<AutomationSummary> =>
+  requestJson('/api/v1/automation/summary', undefined, '获取自动化汇总失败');
+
+export interface FleetStreamEvent {
+  type: 'job_start' | 'item_start' | 'item_output' | 'item_done' | 'job_done' | string;
+  job?: FleetJob;
+  item?: FleetJobItem;
+  server_id?: string;
+  server_name?: string;
+  chunk?: string;
+}
+
+export interface FleetStreamCallbacks {
+  onJobStart?: (job: FleetJob) => void;
+  onItemStart?: (item: FleetJobItem) => void;
+  onItemOutput?: (serverId: string, chunk: string) => void;
+  onItemDone?: (item: FleetJobItem) => void;
+  onJobDone?: (job: FleetJob) => void;
+}
+
+export const runFleetJobStream = async (
+  req: FleetRunRequest,
+  callbacks?: FleetStreamCallbacks,
+  signal?: AbortSignal
+): Promise<FleetJob> => {
+  const res = await apiFetch('/api/v1/automation/fleet/run?stream=1', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+    },
+    body: JSON.stringify(req),
+    signal,
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || '执行批量编排任务失败');
+  }
+
+  const contentType = res.headers.get('Content-Type') || '';
+  if (contentType.includes('application/json') || !res.body) {
+    const job: FleetJob = await res.json();
+    callbacks?.onJobDone?.(job);
+    return job;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let finalJob: FleetJob | null = null;
+
+  const processBlock = (block: string) => {
+    const lines = block.split(/\r?\n/);
+    let eventName = 'message';
+    const dataLines: string[] = [];
+    for (const line of lines) {
+      if (line.startsWith('event:')) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith('data:')) {
+        dataLines.push(line.slice(5).trimStart());
+      }
+    }
+    if (dataLines.length === 0) return;
+    const rawData = dataLines.join('\n');
+    let parsed: any = null;
+    try {
+      parsed = JSON.parse(rawData);
+    } catch {
+      parsed = rawData;
+    }
+
+    if (eventName === 'error') {
+      throw new Error(parsed?.error || '批量任务执行出错');
+    } else if (eventName === 'job_start' && parsed?.job) {
+      callbacks?.onJobStart?.(parsed.job as FleetJob);
+    } else if (eventName === 'item_start' && parsed?.item) {
+      callbacks?.onItemStart?.(parsed.item as FleetJobItem);
+    } else if (eventName === 'item_output' && parsed?.server_id && parsed?.chunk) {
+      callbacks?.onItemOutput?.(String(parsed.server_id), String(parsed.chunk));
+    } else if (eventName === 'item_done' && parsed?.item) {
+      callbacks?.onItemDone?.(parsed.item as FleetJobItem);
+    } else if (eventName === 'job_done' && parsed?.job) {
+      finalJob = parsed.job as FleetJob;
+      callbacks?.onJobDone?.(finalJob);
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split(/\r?\n\r?\n/);
+    buffer = parts.pop() || '';
+    for (const part of parts) {
+      if (part.trim()) processBlock(part);
+    }
+  }
+  buffer += decoder.decode();
+  if (buffer.trim()) {
+    processBlock(buffer);
+  }
+  if (!finalJob) {
+    throw new Error('批量任务输出流意外中断，未收到汇总结果');
+  }
+  return finalJob;
+};
+
+export const listFleetJobs = (limit = 30): Promise<FleetJob[]> =>
+  requestJson(`/api/v1/automation/fleet/jobs?limit=${limit}`, undefined, '获取批量任务历史失败');
+
+export const getFleetJob = (id: string): Promise<FleetJob> =>
+  requestJson(`/api/v1/automation/fleet/jobs/${encodeURIComponent(id)}`, undefined, '获取批量任务详情失败');
+
+export const listCronTasks = (): Promise<OpsCronTask[]> =>
+  requestJson('/api/v1/automation/cron', undefined, '获取定时任务列表失败');
+
+export const createCronTask = (task: Partial<OpsCronTask>): Promise<OpsCronTask> =>
+  requestPostJson('/api/v1/automation/cron', task, '创建定时任务失败');
+
+export const updateCronTask = (id: string, task: Partial<OpsCronTask>): Promise<OpsCronTask> =>
+  requestPutJson(`/api/v1/automation/cron/${encodeURIComponent(id)}`, task, '更新定时任务失败');
+
+export const deleteCronTask = (id: string): Promise<void> =>
+  requestDelete(`/api/v1/automation/cron/${encodeURIComponent(id)}`, '删除定时任务失败');
+
+export const runCronTaskNow = (id: string): Promise<{ status: string; job?: FleetJob }> =>
+  requestPostJson(`/api/v1/automation/cron/${encodeURIComponent(id)}/run`, {}, '立即执行定时任务失败');
+
+export const listHealRules = (): Promise<HealRule[]> =>
+  requestJson('/api/v1/automation/heal/rules', undefined, '获取自愈规则失败');
+
+export const createHealRule = (rule: Partial<HealRule>): Promise<HealRule> =>
+  requestPostJson('/api/v1/automation/heal/rules', rule, '创建自愈规则失败');
+
+export const updateHealRule = (id: string, rule: Partial<HealRule>): Promise<HealRule> =>
+  requestPutJson(`/api/v1/automation/heal/rules/${encodeURIComponent(id)}`, rule, '更新自愈规则失败');
+
+export const deleteHealRule = (id: string): Promise<void> =>
+  requestDelete(`/api/v1/automation/heal/rules/${encodeURIComponent(id)}`, '删除自愈规则失败');
+
+export const testHealRule = (id: string, serverId: string, dryRun = true): Promise<HealRun> =>
+  requestPostJson(
+    `/api/v1/automation/heal/rules/${encodeURIComponent(id)}/test`,
+    { server_id: serverId, dry_run: dryRun },
+    '演练测试自愈规则失败'
+  );
+
+export const listHealRuns = (params?: {
+  status?: string;
+  rule_id?: string;
+  server_id?: string;
+  limit?: number;
+}): Promise<HealRun[]> => {
+  const q = new URLSearchParams();
+  if (params?.status) q.set('status', params.status);
+  if (params?.rule_id) q.set('rule_id', params.rule_id);
+  if (params?.server_id) q.set('server_id', params.server_id);
+  if (params?.limit) q.set('limit', String(params.limit));
+  const qs = q.toString();
+  return requestJson(`/api/v1/automation/heal/runs${qs ? '?' + qs : ''}`, undefined, '获取自愈审计记录失败');
+};
+
+export const approveHealRun = (id: string): Promise<HealRun> =>
+  requestPostJson(`/api/v1/automation/heal/runs/${encodeURIComponent(id)}/approve`, {}, '批准执行自愈动作失败');
+
+export const rejectHealRun = (id: string): Promise<HealRun> =>
+  requestPostJson(`/api/v1/automation/heal/runs/${encodeURIComponent(id)}/reject`, {}, '拒绝自愈动作失败');
+
+export const getServerWARP = (
+  serverId: string
+): Promise<{ config: ServerWARPConfig; presets: string[] }> =>
+  requestJson(`/api/v1/servers/${encodeURIComponent(serverId)}/warp`, undefined, '读取 WARP 分流配置失败');
+
+export const saveServerWARP = (
+  serverId: string,
+  config: ServerWARPConfig
+): Promise<{ success: boolean; applied_to_core: boolean; message: string; config: ServerWARPConfig }> =>
+  requestPutJson(`/api/v1/servers/${encodeURIComponent(serverId)}/warp`, config, '保存并应用 WARP 分流配置失败');
+
+export const registerFreeWARP = (): Promise<ServerWARPConfig> =>
+  requestPostJson('/api/v1/warp/register', {}, '向 Cloudflare WARP 注册免费密钥失败');
+
+/* ============================================================
+ * NodeQuality (NQ) 一键综合测评 API
+ * ============================================================ */
+
+export interface NQStreamCallbacks {
+  onMeta?: (result: import('../types').NQTestResult) => void;
+  onStage?: (stage: string) => void;
+  onReportUrl?: (url: string) => void;
+  onOutput?: (chunk: string) => void;
+  onDone?: (result: import('../types').NQTestResult) => void;
+}
+
+export const getServerNQTestStatus = (
+  serverId: string
+): Promise<import('../types').NQTestStatusResponse> =>
+  requestJson(
+    `/api/v1/servers/${encodeURIComponent(serverId)}/nq-test`,
+    undefined,
+    '获取 NodeQuality 测评状态失败'
+  );
+
+export const cancelServerNQTest = (serverId: string): Promise<void> =>
+  requestDelete(`/api/v1/servers/${encodeURIComponent(serverId)}/nq-test`, '取消 NodeQuality 测评失败');
+
+async function consumeNQSSEStream(
+  res: Response,
+  callbacks?: NQStreamCallbacks
+): Promise<import('../types').NQTestResult> {
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'NodeQuality 测评请求失败');
+  }
+
+  const contentType = res.headers.get('Content-Type') || '';
+  if (contentType.includes('application/json') || !res.body) {
+    const rec: import('../types').NQTestResult = await res.json();
+    callbacks?.onMeta?.(rec);
+    if (rec.raw_output) callbacks?.onOutput?.(rec.raw_output);
+    callbacks?.onDone?.(rec);
+    return rec;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let finalResult: import('../types').NQTestResult | null = null;
+
+  const processBlock = (block: string) => {
+    const lines = block.split(/\r?\n/);
+    let eventName = 'message';
+    const dataLines: string[] = [];
+    for (const line of lines) {
+      if (line.startsWith('event:')) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith('data:')) {
+        dataLines.push(line.slice(5).trimStart());
+      }
+    }
+    if (dataLines.length === 0) return;
+    const rawData = dataLines.join('\n');
+    let parsed: any = null;
+    try {
+      parsed = JSON.parse(rawData);
+    } catch {
+      parsed = rawData;
+    }
+
+    if (eventName === 'meta' && parsed) {
+      callbacks?.onMeta?.(parsed);
+    } else if (eventName === 'stage' && parsed?.stage) {
+      callbacks?.onStage?.(String(parsed.stage));
+    } else if (eventName === 'report_url' && parsed?.report_url) {
+      callbacks?.onReportUrl?.(String(parsed.report_url));
+    } else if (eventName === 'output' && parsed?.chunk) {
+      callbacks?.onOutput?.(String(parsed.chunk));
+    } else if (eventName === 'error') {
+      throw new Error(parsed?.error || 'NodeQuality 测评发生错误');
+    } else if (eventName === 'done' && parsed) {
+      finalResult = parsed;
+      callbacks?.onDone?.(parsed);
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split(/\r?\n\r?\n/);
+    buffer = parts.pop() || '';
+    for (const part of parts) {
+      if (part.trim()) processBlock(part);
+    }
+  }
+  buffer += decoder.decode();
+  if (buffer.trim()) {
+    processBlock(buffer);
+  }
+  if (!finalResult) {
+    throw new Error('NodeQuality 实时输出流中断');
+  }
+  return finalResult;
+}
+
+export const startServerNQTestStream = async (
+  serverId: string,
+  options: import('../types').NQTestOptions,
+  callbacks?: NQStreamCallbacks,
+  signal?: AbortSignal
+): Promise<import('../types').NQTestResult> => {
+  const res = await apiFetch(`/api/v1/servers/${encodeURIComponent(serverId)}/nq-test?stream=1`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+    },
+    body: JSON.stringify(options),
+    signal,
+  });
+  return consumeNQSSEStream(res, callbacks);
+};
+
+export const attachServerNQTestStream = async (
+  serverId: string,
+  callbacks?: NQStreamCallbacks,
+  signal?: AbortSignal
+): Promise<import('../types').NQTestResult> => {
+  const res = await apiFetch(`/api/v1/servers/${encodeURIComponent(serverId)}/nq-test?stream=1`, {
+    method: 'GET',
+    headers: {
+      Accept: 'text/event-stream',
+    },
+    signal,
+  });
+  return consumeNQSSEStream(res, callbacks);
+};
+
 
 
 

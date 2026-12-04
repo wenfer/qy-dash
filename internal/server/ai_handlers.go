@@ -128,6 +128,7 @@ func (s *Server) handleAIChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.extendWriteDeadline(w, 3*time.Minute)
 	start := time.Now()
 	resp, err := aiagent.RunChatLoop(r.Context(), cfg, rawKey, s.aiRegistry, &req)
 	durationMS := time.Since(start).Milliseconds()
@@ -135,7 +136,7 @@ func (s *Server) handleAIChat(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		// Log error trace
 		_ = s.agentRepo.RecordTrace(&model.AgentTrace{
-			TraceID:    "err_" + time.Now().Format("150405"),
+			TraceID:    fmt.Sprintf("err_%d", time.Now().UnixNano()),
 			SessionID:  req.SessionID,
 			DurationMS: durationMS,
 			Error:      err.Error(),

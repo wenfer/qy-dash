@@ -115,10 +115,7 @@ func CompressHistory(history []model.AgentMessage, budgetH int) []model.AgentMes
 
 	for _, msg := range earlyHistory {
 		if msg.Role == "user" {
-			summary := strings.TrimSpace(msg.Content)
-			if len(summary) > 60 {
-				summary = summary[:60] + "..."
-			}
+			summary := truncateRunes(strings.TrimSpace(msg.Content), 60)
 			userTopics = append(userTopics, summary)
 		} else if msg.Role == "tool" || len(msg.ToolCalls) > 0 {
 			for _, tc := range msg.ToolCalls {
@@ -162,10 +159,24 @@ func TruncateToolResult(resultJSON string, budgetT int) string {
 		}
 	}
 
-	// Fallback to character truncation
+	// Fallback to rune-safe character truncation to avoid splitting multi-byte UTF-8 text
 	maxChars := int(float64(budgetT) * 2.0)
-	if maxChars > len(resultJSON) {
-		maxChars = len(resultJSON)
+	if maxChars < 1 {
+		maxChars = 1
 	}
-	return resultJSON[:maxChars] + "... [内容超出工具预算已裁剪]"
+	if utf8.RuneCountInString(resultJSON) <= maxChars {
+		return resultJSON
+	}
+	return truncateRunes(resultJSON, maxChars) + " [内容超出工具预算已裁剪]"
+}
+
+func truncateRunes(s string, maxRunes int) string {
+	if maxRunes <= 0 {
+		return ""
+	}
+	runes := []rune(s)
+	if len(runes) <= maxRunes {
+		return s
+	}
+	return string(runes[:maxRunes]) + "..."
 }

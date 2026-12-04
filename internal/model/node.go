@@ -47,6 +47,7 @@ type XrayNode struct {
 	CredentialEncrypted []byte       `json:"-"`                  // Hysteria2 password 等协议凭据
 	TLSMode             string       `json:"tls_mode,omitempty"` // reality / self_signed / acme
 	ShortID             string       `json:"short_id"`           // Reality short ID
+	PortHopping         string       `json:"port_hopping,omitempty"` // Hysteria2 端口跳跃范围，如 "20000-30000"
 	Domain              string       `json:"domain"`             // Client connection domain, manually or Cloudflare managed
 	CFRecordIDV4        string       `json:"cf_record_id_v4"`    // Cloudflare DNS A Record ID
 	CFRecordIDV6        string       `json:"cf_record_id_v6"`    // Cloudflare DNS AAAA Record ID

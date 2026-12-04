@@ -31,9 +31,12 @@ export const DeployModal: React.FC<DeployModalProps> = ({
 }) => {
   const [port, setPort] = useState(443);
   const [hysteria2Port, setHysteria2Port] = useState(8443);
+  const [anytlsPort, setAnytlsPort] = useState(9443);
+  const [hysteria2PortHopping, setHysteria2PortHopping] = useState('');
   const [core, setCore] = useState<'xray' | 'sing-box'>('sing-box');
   const [enableReality, setEnableReality] = useState(true);
   const [enableHysteria2, setEnableHysteria2] = useState(true);
+  const [enableAnyTLS, setEnableAnyTLS] = useState(false);
   const [sni, setSni] = useState(DEFAULT_REALITY_SNI);
   const [subdomain, setSubdomain] = useState('');
   const [autoCF, setAutoCF] = useState(false);
@@ -65,7 +68,8 @@ export const DeployModal: React.FC<DeployModalProps> = ({
       const allNodes = getProxyNodes(item);
       const existingReality = allNodes.find((node) => node.protocol === 'vless_reality');
       const existingHysteria = allNodes.find((node) => node.protocol === 'hysteria2');
-      const domainNode = [existingReality, existingHysteria, item.node].find((node) => node?.domain);
+      const existingAnyTLS = allNodes.find((node) => node.protocol === 'anytls');
+      const domainNode = [existingReality, existingHysteria, existingAnyTLS, item.node].find((node) => node?.domain);
       const ddnsNode = allNodes.find((node) => node?.ddns_enabled);
       let defaultPort = existingReality?.listen_port || 443;
       if (!existingReality && s.network_type === 'ipv4_nat' && s.nat_port_range) {
@@ -77,10 +81,15 @@ export const DeployModal: React.FC<DeployModalProps> = ({
       }
       setPort(defaultPort);
       const hyPort = generateRandomPort([defaultPort]);
-      setHysteria2Port(existingHysteria?.listen_port || hyPort);
+      const resolvedHyPort = existingHysteria?.listen_port || hyPort;
+      setHysteria2Port(resolvedHyPort);
+      setHysteria2PortHopping(existingHysteria?.port_hopping || '');
+      const anyPort = generateRandomPort([defaultPort, resolvedHyPort]);
+      setAnytlsPort(existingAnyTLS?.listen_port || anyPort);
       setCore(item.node?.core === 'xray' || (item.node && !item.node.core) ? 'xray' : 'sing-box');
       setEnableReality(item.node ? Boolean(existingReality) : true);
       setEnableHysteria2(item.node?.core === 'sing-box' ? Boolean(existingHysteria) : true);
+      setEnableAnyTLS(item.node?.core === 'sing-box' ? Boolean(existingAnyTLS) : false);
       setSni(existingReality?.server_name || DEFAULT_REALITY_SNI);
       setEnableBBR(true);
 
@@ -160,7 +169,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
       return;
     }
 
-    if (core === 'sing-box' && !enableReality && !enableHysteria2) {
+    if (core === 'sing-box' && !enableReality && !enableHysteria2 && !enableAnyTLS) {
       setErrorMsg('至少选择一种部署协议');
       return;
     }
@@ -172,9 +181,26 @@ export const DeployModal: React.FC<DeployModalProps> = ({
       setErrorMsg('请输入合法的 Hysteria2 UDP 端口 (1 - 65535)');
       return;
     }
-    if (core === 'sing-box' && enableReality && enableHysteria2 && port === hysteria2Port) {
-      setErrorMsg('双协议需要使用不同端口，便于防火墙配置和故障定位');
+    if (core === 'sing-box' && enableAnyTLS && (!anytlsPort || anytlsPort <= 0 || anytlsPort > 65535)) {
+      setErrorMsg('请输入合法的 AnyTLS TCP 端口 (1 - 65535)');
       return;
+    }
+    if (core === 'sing-box') {
+      const activePorts: number[] = [];
+      if (enableReality) activePorts.push(port);
+      if (enableHysteria2) activePorts.push(hysteria2Port);
+      if (enableAnyTLS) activePorts.push(anytlsPort);
+      if (new Set(activePorts).size !== activePorts.length) {
+        setErrorMsg('同时部署多协议时请使用互不相同的端口，便于防火墙配置与排障');
+        return;
+      }
+    }
+    if (core === 'sing-box' && enableHysteria2 && hysteria2PortHopping.trim()) {
+      const m = /^(\d+)-(\d+)$/.exec(hysteria2PortHopping.trim());
+      if (!m || Number(m[1]) < 1 || Number(m[2]) > 65535 || Number(m[1]) >= Number(m[2])) {
+        setErrorMsg('端口跳跃范围格式无效（应为 起始端口-结束端口，如 20000-30000）');
+        return;
+      }
     }
 
     setDeploying(true);
@@ -199,8 +225,11 @@ export const DeployModal: React.FC<DeployModalProps> = ({
           port,
           reality_port: port,
           hysteria2_port: hysteria2Port,
+          anytls_port: anytlsPort,
+          hysteria2_port_hopping: enableHysteria2 ? hysteria2PortHopping.trim() : '',
           enable_reality: core === 'xray' ? true : enableReality,
           enable_hysteria2: core === 'sing-box' && enableHysteria2,
+          enable_anytls: core === 'sing-box' && enableAnyTLS,
           enable_bbr: enableBBR,
           dest_sni: sni.trim(),
           subdomain: domain,
@@ -297,8 +326,8 @@ export const DeployModal: React.FC<DeployModalProps> = ({
         {!deploying && !deployDone && (
           <div className="space-y-3.5 text-xs mb-4 overflow-y-auto pr-1">
             {isReinstall && (
-              <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-                重新安装会停止并清理旧核心、配置及端口规则，期间代理会中断。sing-box 可沿用已有协议凭据；安装失败后需重新安装。
+              <p className="text-slate-600 dark:text-slate-400">
+                重新安装会停止并清理旧核心与配置，期间代理会短暂中断。
               </p>
             )}
             <fieldset>
@@ -321,27 +350,31 @@ export const DeployModal: React.FC<DeployModalProps> = ({
 
             {core === 'sing-box' && (
               <fieldset>
-                <legend className="text-slate-700 dark:text-slate-300 font-medium mb-1.5">部署协议</legend>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <legend className="text-slate-700 dark:text-slate-300 font-medium mb-1.5">部署协议（支持多协议共存）</legend>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <label className="flex items-start gap-2 py-1 cursor-pointer">
                     <input className="mt-0.5" type="checkbox" checked={enableReality} onChange={(e) => setEnableReality(e.target.checked)} />
                     <span><span className="block font-medium text-slate-800 dark:text-slate-200">VLESS Reality</span><span className="text-slate-500 dark:text-slate-400">TCP · Vision</span></span>
                   </label>
                   <label className="flex items-start gap-2 py-1 cursor-pointer">
                     <input className="mt-0.5" type="checkbox" checked={enableHysteria2} onChange={(e) => setEnableHysteria2(e.target.checked)} />
-                    <span><span className="block font-medium text-slate-800 dark:text-slate-200">Hysteria2</span><span className="text-slate-500 dark:text-slate-400">QUIC · UDP</span></span>
+                    <span><span className="block font-medium text-slate-800 dark:text-slate-200">Hysteria2</span><span className="text-slate-500 dark:text-slate-400">QUIC · UDP 跳跃</span></span>
+                  </label>
+                  <label className="flex items-start gap-2 py-1 cursor-pointer">
+                    <input className="mt-0.5" type="checkbox" checked={enableAnyTLS} onChange={(e) => setEnableAnyTLS(e.target.checked)} />
+                    <span><span className="block font-medium text-slate-800 dark:text-slate-200">AnyTLS</span><span className="text-slate-500 dark:text-slate-400">TCP · 填充抗阻断</span></span>
                   </label>
                 </div>
               </fieldset>
             )}
 
-            <div className={`grid grid-cols-1 gap-3 ${core === 'sing-box' && enableReality && enableHysteria2 ? 'sm:grid-cols-2' : ''}`}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {(core === 'xray' || enableReality) && <div>
                 <div className="flex items-center justify-between mb-1">
                   <label htmlFor="reality-port" className="block text-slate-700 dark:text-slate-300 font-medium">Reality TCP 端口</label>
                   <button
                     type="button"
-                    onClick={() => setPort(generateRandomPort(core === 'sing-box' && enableHysteria2 ? [hysteria2Port] : []))}
+                    onClick={() => setPort(generateRandomPort(core === 'sing-box' ? [enableHysteria2 ? hysteria2Port : 0, enableAnyTLS ? anytlsPort : 0].filter(Boolean) : []))}
                     className="text-accent flex items-center gap-1 cursor-pointer"
                     title="随机选择 TCP 端口"
                   >
@@ -374,7 +407,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setHysteria2Port(generateRandomPort(enableReality ? [port] : []));
+                        setHysteria2Port(generateRandomPort([enableReality ? port : 0, enableAnyTLS ? anytlsPort : 0].filter(Boolean)));
                       }}
                       className="text-accent flex items-center gap-1 cursor-pointer"
                       title="随机选择 UDP 端口"
@@ -394,13 +427,71 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   <p className="text-slate-500 dark:text-slate-400 mt-1">需要放行 UDP 入站；与 Reality 使用独立端口。</p>
                 </div>
               )}
+
+              {core === 'sing-box' && enableAnyTLS && (
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label htmlFor="anytls-port" className="block text-slate-700 dark:text-slate-300 font-medium">AnyTLS TCP 端口</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAnytlsPort(generateRandomPort([enableReality ? port : 0, enableHysteria2 ? hysteria2Port : 0].filter(Boolean)));
+                      }}
+                      className="text-accent flex items-center gap-1 cursor-pointer"
+                      title="随机选择 AnyTLS TCP 端口"
+                    >
+                      <Shuffle size={11} />随机
+                    </button>
+                  </div>
+                  <input
+                    id="anytls-port"
+                    type="number"
+                    min={1}
+                    max={65535}
+                    value={anytlsPort || ''}
+                    onChange={(e) => setAnytlsPort(parseInt(e.target.value, 10) || 0)}
+                    className="w-full glass-input rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent"
+                  />
+                  <p className="text-slate-500 dark:text-slate-400 mt-1">TLS 流量填充抗封锁协议，需要放行此 TCP 端口。</p>
+                </div>
+              )}
+
+              {core === 'sing-box' && enableHysteria2 && (
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label htmlFor="hy2-port-hopping" className="block text-slate-700 dark:text-slate-300 font-medium">
+                      Hy2 端口跳跃范围（选填）
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setHysteria2PortHopping('20000-30000')}
+                      className="text-accent cursor-pointer"
+                    >
+                      填入 20000-30000
+                    </button>
+                  </div>
+                  <input
+                    id="hy2-port-hopping"
+                    type="text"
+                    placeholder="例如: 20000-30000（留空不启用）"
+                    value={hysteria2PortHopping}
+                    onChange={(e) => setHysteria2PortHopping(e.target.value)}
+                    className="w-full glass-input rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent"
+                  />
+                  <p className="text-slate-500 dark:text-slate-400 mt-1">
+                    {isNAT
+                      ? `NAT 机型的跳跃段必须完全落在 [${item.server.nat_port_range}] 内。`
+                      : '自动配置 iptables NAT REDIRECT 并将 mport 写入订阅分享链接。'}
+                  </p>
+                </div>
+              )}
             </div>
 
             {(core === 'xray' || enableReality) && <RealitySNIField serverId={item.server.id} value={sni} onChange={setSni} />}
 
-            {core === 'sing-box' && enableHysteria2 && (
-              <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
-                Hysteria2 使用自动生成的自签名证书，链接包含 <code className="font-mono">insecure=1</code>：传输加密，客户端不通过公共 CA 验证服务器身份。
+            {core === 'sing-box' && (enableHysteria2 || enableAnyTLS) && (
+              <p className="text-2xs text-slate-500 dark:text-slate-400">
+                Hysteria2 与 AnyTLS 默认使用自签名 TLS 证书（分享链接自动携带 <code className="font-mono">insecure=1</code>）。
               </p>
             )}
 
@@ -430,8 +521,8 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                 onChange={(e) => setSubdomain(e.target.value)}
                 className="w-full glass-input rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-accent"
               />
-              <p id="node-domain-help" className="text-slate-500 dark:text-slate-400 mt-1">
-                留空使用 VPS 地址。填写域名后，客户端将通过该域名连接；它与 Reality 目标伪装域名（SNI）不同。
+              <p id="node-domain-help" className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
+                留空则直连 VPS IP（与 Reality 伪装域名 SNI 互不冲突）。
               </p>
             </div>
 
@@ -458,13 +549,13 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                 </label>
               </div>
               {!autoCF && (
-                <p className="text-xs text-slate-500 dark:text-slate-400 pl-6">
-                  {cfConfig?.domain ? '' : '尚未配置 Cloudflare。'}使用自定义域名时，请自行将 A / AAAA 记录解析到 VPS 公网 IP，并关闭 CDN 代理；面板不会修改这些记录。
+                <p className="text-2xs text-slate-500 dark:text-slate-400 pl-6">
+                  {cfConfig?.domain ? '需自行解析域名 A / AAAA 记录并关闭 CDN 代理。' : '未配置 Cloudflare，自定义域名需自行解析并关闭 CDN 代理。'}
                 </p>
               )}
               {autoCF && cfConfig?.domain && (
-                <p className="text-xs text-slate-500 dark:text-slate-400 pl-6">
-                  已关联 Cloudflare 域名: <span className="font-mono text-slate-700 dark:text-slate-300">{cfConfig.domain}</span>，部署时将自动同步 A / AAAA 记录。
+                <p className="text-2xs text-slate-500 dark:text-slate-400 pl-6">
+                  将自动同步到 <span className="font-mono text-slate-700 dark:text-slate-300">{cfConfig.domain}</span>
                 </p>
               )}
 
@@ -487,18 +578,13 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   className="w-4 h-4 rounded-sm text-accent bg-white/75 dark:bg-white/[0.07] border-slate-300 dark:border-slate-800 focus:ring-0 disabled:opacity-50 cursor-pointer"
                 />
                 <label htmlFor="enableDDNS" className="text-slate-700 dark:text-slate-300 text-xs cursor-pointer select-none font-medium">
-                  开启 DDNS（公网 IP 变更时自动更新 Cloudflare 解析）
+                  开启 DDNS（IP 变更自动更新解析）
                 </label>
               </div>
-              {enableDDNS && cfConfig?.domain && (
-                <p className="text-xs text-slate-500 dark:text-slate-400 pl-12">
-                  开启后无需全局开关，当该节点公网 IPv4 / IPv6 发生变化时，会自动将最新 IP 更新到 Cloudflare。
-                </p>
-              )}
             </div>
 
             {/* BBR Congestion Control Option */}
-            <div className="space-y-1 pt-1">
+            <div className="pt-1">
               <div className="flex items-center space-x-2">
                 <input
                   type="checkbox"
@@ -508,12 +594,9 @@ export const DeployModal: React.FC<DeployModalProps> = ({
                   className="w-4 h-4 rounded-sm text-accent bg-white/75 dark:bg-white/[0.07] border-slate-300 dark:border-slate-800 focus:ring-0 cursor-pointer"
                 />
                 <label htmlFor="enableBBR" className="text-slate-700 dark:text-slate-300 text-xs cursor-pointer select-none font-medium">
-                  启用 BBR 拥塞控制算法（推荐）
+                  启用 BBR 拥塞控制（推荐）
                 </label>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 pl-6">
-                在 VPS 系统内核中配置并启用 BBR + fq 队列调度算法，优化跨国高延迟或丢包环境下的 TCP 节点连接速度。
-              </p>
             </div>
 
             <button

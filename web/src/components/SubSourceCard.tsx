@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AlertCircle, Check, Copy, Database, Edit3, ExternalLink, Eye, EyeOff, Globe, Loader2, Power, RotateCw, Trash2 } from 'lucide-react';
 import { deleteSubSource, getSubSourceURL, refreshSubSource, updateSubSource } from '../utils/api';
 import { copyToClipboard } from '../utils/clipboard';
+import { formatRelativeTime } from '../utils/format';
 import type { SubscriptionSource } from '../types';
 import { SubTrafficInfo } from './SubTrafficInfo';
 import { hasTrafficStats, parseSubUserInfo } from '../utils/subUserinfo';
@@ -27,20 +28,6 @@ function formatTime(value?: string): string {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return '—';
   return d.toLocaleString('zh-CN', { hour12: false });
-}
-
-/** 相对时间，避免长列表里绝对时间难比较 */
-function relativeTime(value?: string): string {
-  if (!value) return '';
-  const d = new Date(value).getTime();
-  if (Number.isNaN(d)) return '';
-  const diff = Date.now() - d;
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return '刚刚';
-  if (mins < 60) return `${mins} 分钟前`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} 小时前`;
-  return `${Math.floor(hours / 24)} 天前`;
 }
 
 export const SubSourceCard: React.FC<SubSourceCardProps> = ({
@@ -226,29 +213,13 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
             )}
             <span className="text-slate-300 dark:text-slate-700 font-mono">&bull;</span>
             <span className="text-xs font-mono" title={formatTime(source.last_success_at)}>
-              拉取 {relativeTime(source.last_success_at) || '从未'}
+              拉取 {formatRelativeTime(source.last_success_at, '从未')}
             </span>
           </div>
         </div>
 
         {/* 右侧操作按钮组 */}
         <div className="flex items-center gap-0.5 shrink-0">
-          {!isBuiltin && (
-            <button
-              onClick={handleCopyUrl}
-              disabled={loadingUrl}
-              title={copied ? '已复制订阅链接' : '复制订阅链接'}
-              className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-accent hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
-            >
-              {loadingUrl ? (
-                <Loader2 size={13} className="animate-spin" />
-              ) : copied ? (
-                <Check size={13} className="text-ok" />
-              ) : (
-                <Copy size={13} />
-              )}
-            </button>
-          )}
           <button
             onClick={handleRefresh}
             disabled={refreshing}

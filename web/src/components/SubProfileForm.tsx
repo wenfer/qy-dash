@@ -284,7 +284,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     }
 
     setActiveNavIndex(index);
-    setEditingGroupIndex(index);
 
     setTimeout(() => {
       const el = document.getElementById(`sub-profile-group-${index}`);
@@ -399,6 +398,10 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
       } else if (sourceIndex > editingGroupIndex && targetIndex <= editingGroupIndex) {
         setEditingGroupIndex(editingGroupIndex + 1);
       }
+    }
+
+    if (profile?.id || isEmbedded) {
+      void submitProfile(next);
     }
   };
 
@@ -907,18 +910,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             </button>
           </div>
 
-          {activeTab === 'groups' && (
-            <div className="flex items-center space-x-2 py-1.5">
-              <button
-                onClick={() => addGroup()}
-                className="text-xs px-2.5 py-1 rounded-md bg-accent hover:bg-accent/85 text-white transition flex items-center space-x-1 cursor-pointer font-medium"
-              >
-                <Plus size={12} />
-                <span>添加策略组</span>
-              </button>
-            </div>
-          )}
-
           {activeTab === 'providers' && (
             <button
               onClick={() => setProviders((prev) => [emptyProvider(), ...prev])}
@@ -1081,12 +1072,16 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           allGroups={groups}
           selfBuiltNodes={selfBuiltNodes}
           nameError={editingGroupIndex !== null ? groupNameErrors.get(editingGroupIndex) : undefined}
-          saveError=""
+          saveError={error}
           onClose={() => setEditingGroupIndex(null)}
-          onSave={(idx, updated) => {
-            patchGroup(idx, updated);
-            setEditingGroupIndex(null);
-            return Promise.resolve(true);
+          onSave={async (idx, updated) => {
+            const nextGroups = groups.map((g, i) => (i === idx ? updated : g));
+            setGroups(nextGroups);
+            const ok = await submitProfile(nextGroups);
+            if (ok) {
+              setEditingGroupIndex(null);
+            }
+            return ok;
           }}
           onApplyTemplate={applyTemplateToGroup}
         />
@@ -1107,19 +1102,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         </span>
       </div>
 
-      {/* 快捷批量操作与新建 */}
-      <div className="flex items-center justify-between gap-1 text-2xs shrink-0">
-        <span className="text-slate-500 dark:text-slate-400 text-2xs">
-          点击条目弹窗编辑
-        </span>
-        <button
-          type="button"
-          onClick={() => addGroup()}
-          className="text-accent hover:text-accent py-0.5 px-1.5 rounded hover:bg-accent/10 transition cursor-pointer font-medium flex items-center gap-0.5"
-        >
-          <Plus size={11} />
-          <span>添加新策略</span>
-        </button>
+      {/* 快捷定位提示 */}
+      <div className="text-slate-500 dark:text-slate-400 text-2xs shrink-0">
+        点击条目快速滚动定位
       </div>
 
       {/* 快速检索过滤输入框 */}

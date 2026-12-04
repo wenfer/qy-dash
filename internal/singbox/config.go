@@ -5,7 +5,10 @@ import (
 	"fmt"
 	"net"
 	"regexp"
+	"strconv"
 	"strings"
+
+	"qy-dash/internal/model"
 )
 
 const DefaultVersion = "1.12.0"
@@ -36,17 +39,28 @@ type Hysteria2InboundOptions struct {
 	ExtraUsers      []SingBoxUser
 }
 
+type AnyTLSInboundOptions struct {
+	Port            int
+	Password        string
+	ServerName      string
+	CertificatePath string
+	KeyPath         string
+	ExtraUsers      []SingBoxUser
+}
+
 type ConfigOptions struct {
-	// Reality / Hysteria 保留为单节点入口，供首次部署等场景使用（tag 稳定为 vless-reality-in / hysteria2-in）。
+	// Reality / Hysteria / AnyTLS 保留单数入口，供首次部署等场景使用。
 	Reality  *RealityInboundOptions
 	Hysteria *Hysteria2InboundOptions
+	AnyTLS   *AnyTLSInboundOptions
 
-	// Realities / Hysterias 用于同一台主机托管多个同协议节点。
-	// 历史实现用单个 *Options 在节点循环里反复赋值，导致同主机同协议只有最后一个节点生效，
-	// 其余节点的端口根本没有 inbound 监听——客户端表现为「节点全部连不上」。
-	// 两者与单数入口可共存；tag 会在超过一个时自动加序号后缀以保证唯一。
-	Realities []RealityInboundOptions
-	Hysterias []Hysteria2InboundOptions
+	// Realities / Hysterias / AnyTLSSlice 用于同一台主机托管多个同协议节点。
+	Realities   []RealityInboundOptions
+	Hysterias   []Hysteria2InboundOptions
+	AnyTLSSlice []AnyTLSInboundOptions
+
+	// WARP 节点级分流出站配置（可选）。
+	WARP *model.ServerWARPConfig
 
 	// BlockCN 控制是否阻断出站回国流量 (CN IP / CN 域名) 及私有内网 IP，默认启用。
 	// nil 时默认取 true。
@@ -66,6 +80,11 @@ func GenerateConfig(opts ConfigOptions) (string, error) {
 		hysterias = append([]Hysteria2InboundOptions{*opts.Hysteria}, hysterias...)
 	}
 	hyTags := inboundTags(len(hysterias), "hysteria2-in")
+	anytlsList := append([]AnyTLSInboundOptions(nil), opts.AnyTLSSlice...)
+	if opts.AnyTLS != nil {
+		anytlsList = append([]AnyTLSInboundOptions{*opts.AnyTLS}, anytlsList...)
+	}
+	anytlsTags := inboundTags(len(anytlsList), "anytls-in")
 
 	for idx, r := range realities {
 		if r.Port < 1 || r.Port > 65535 || r.UUID == "" || r.PrivateKey == "" || r.ShortID == "" {
@@ -165,6 +184,58 @@ func GenerateConfig(opts ConfigOptions) (string, error) {
 		})
 	}
 
+	for idx, a := range anytlsList {
+		if a.Port < 1 || a.Port > 65535 || a.Password == "" {
+			return "", fmt.Errorf("AnyTLS 配置参数不完整 (端口 %d)", a.Port)
+		}
+		if !validServerName(a.ServerName) {
+			return "", fmt.Errorf("AnyTLS TLS 名称不是有效的域名或 IP: %q", a.ServerName)
+		}
+		if a.CertificatePath == "" || a.KeyPath == "" {
+			return "", fmt.Errorf("AnyTLS 证书路径不能为空")
+		}
+		anytlsUsers := []any{map[string]any{
+			"name":     "admin",
+			"password": a.Password,
+		}}
+		for _, u := range a.ExtraUsers {
+			if u.Password != "" {
+				name := u.Name
+				if name == "" {
+					name = "sub-anytls"
+				}
+				anytlsUsers = append(anytlsUsers, map[string]any{
+					"name":     name,
+					"password": u.Password,
+				})
+			}
+		}
+		inbounds = append(inbounds, map[string]any{
+			"type":        "anytls",
+			"tag":         anytlsTags[idx],
+			"listen":      "::",
+			"listen_port": a.Port,
+			"users":       anytlsUsers,
+			"padding_scheme": []string{
+				"stop=8",
+				"0=30-30",
+				"1=100-400",
+				"2=400-500,c,500-1000,c,500-1000,c,500-1000,c,500-1000",
+				"3=9-9,500-1000",
+				"4=500-1000",
+				"5=500-1000",
+				"6=500-1000",
+				"7=500-1000",
+			},
+			"tls": map[string]any{
+				"enabled":          true,
+				"server_name":      a.ServerName,
+				"certificate_path": a.CertificatePath,
+				"key_path":         a.KeyPath,
+			},
+		})
+	}
+
 	if len(inbounds) == 0 {
 		return "", fmt.Errorf("至少需要启用一种入站协议")
 	}
@@ -210,8 +281,83 @@ func GenerateConfig(opts ConfigOptions) (string, error) {
 		)
 	}
 
+	outbounds := []any{
+		map[string]any{"type": "direct", "tag": "direct"},
+		map[string]any{"type": "block", "tag": "block"},
+	}
+	var endpoints []any
+	routeFinal := "direct"
+
+	if opts.WARP != nil && opts.WARP.Enabled {
+		warpCfg := *opts.WARP
+		warpCfg.Normalize()
+		if err := warpCfg.Validate(); err != nil {
+			return "", fmt.Errorf("WARP 配置无效: %w", err)
+		}
+		if warpCfg.Mode == "socks5" {
+			host, portStr, _ := net.SplitHostPort(warpCfg.SocksAddr)
+			port, _ := strconv.Atoi(portStr)
+			socksOut := map[string]any{
+				"type":        "socks",
+				"tag":         "warp-out",
+				"server":      host,
+				"server_port": port,
+			}
+			if warpCfg.SocksUser != "" {
+				socksOut["username"] = warpCfg.SocksUser
+			}
+			if warpCfg.SocksPass != "" {
+				socksOut["password"] = warpCfg.SocksPass
+			}
+			outbounds = append(outbounds, socksOut)
+		} else {
+			epHost, epPortStr, _ := net.SplitHostPort(warpCfg.WGEndpoint)
+			epPort, _ := strconv.Atoi(epPortStr)
+			var addrs []string
+			if warpCfg.WGAddressV4 != "" {
+				a4 := warpCfg.WGAddressV4
+				if !strings.Contains(a4, "/") {
+					a4 += "/32"
+				}
+				addrs = append(addrs, a4)
+			}
+			if warpCfg.WGAddressV6 != "" {
+				a6 := warpCfg.WGAddressV6
+				if !strings.Contains(a6, "/") {
+					a6 += "/128"
+				}
+				addrs = append(addrs, a6)
+			}
+			peer := map[string]any{
+				"address":     epHost,
+				"port":        epPort,
+				"public_key":  warpCfg.WGPublicKey,
+				"allowed_ips": []string{"0.0.0.0/0", "::/0"},
+			}
+			if len(warpCfg.WGReserved) == 3 {
+				peer["reserved"] = warpCfg.WGReserved
+			}
+			endpoints = append(endpoints, map[string]any{
+				"type":        "wireguard",
+				"tag":         "warp-out",
+				"address":     addrs,
+				"private_key": warpCfg.WGPrivateKey,
+				"mtu":         warpCfg.WGMTU,
+				"peers":       []any{peer},
+			})
+		}
+		if warpCfg.RouteMode == "global" {
+			routeFinal = "warp-out"
+		} else if domains := warpCfg.ResolveDomains(); len(domains) > 0 {
+			rules = append(rules, map[string]any{
+				"domain_suffix": domains,
+				"outbound":      "warp-out",
+			})
+		}
+	}
+
 	routeCfg := map[string]any{
-		"final": "direct",
+		"final": routeFinal,
 	}
 	if len(rules) > 0 {
 		routeCfg["rules"] = rules
@@ -232,14 +378,14 @@ func GenerateConfig(opts ConfigOptions) (string, error) {
 	}
 
 	cfg := map[string]any{
-		"log":      map[string]any{"level": "warn", "timestamp": true},
-		"inbounds": inbounds,
-		"outbounds": []any{
-			map[string]any{"type": "direct", "tag": "direct"},
-			map[string]any{"type": "block", "tag": "block"},
-		},
+		"log":          map[string]any{"level": "warn", "timestamp": true},
+		"inbounds":     inbounds,
+		"outbounds":    outbounds,
 		"route":        routeCfg,
 		"experimental": experimentalCfg,
+	}
+	if len(endpoints) > 0 {
+		cfg["endpoints"] = endpoints
 	}
 	b, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {

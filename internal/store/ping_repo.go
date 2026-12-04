@@ -183,29 +183,10 @@ func (r *PingRepository) InsertRecords(records []model.PingRecord) error {
 }
 
 // QueryRecords retrieves ping records for a task (and optional serverID) within rangeStr, returning a summary.
+// Wider ranges (bucket > 1) are downsampled into time buckets while computing exact summary stats from raw rows.
 func (r *PingRepository) QueryRecords(task *model.PingTask, serverID, rangeStr string, now time.Time) (*model.PingTaskSummary, error) {
-	dur, _ := ParseHistoryRange(rangeStr)
+	dur, bucket := ParseHistoryRange(rangeStr)
 	since := now.Add(-dur).Unix()
-
-	var rows *sql.Rows
-	var err error
-	if serverID != "" {
-		rows, err = r.db.Query(`
-			SELECT task_id, server_id, ts, latency_ms, success
-			FROM ping_records
-			WHERE task_id = ? AND server_id = ? AND ts >= ?
-			ORDER BY ts ASC`, task.ID, serverID, since)
-	} else {
-		rows, err = r.db.Query(`
-			SELECT task_id, server_id, ts, latency_ms, success
-			FROM ping_records
-			WHERE task_id = ? AND ts >= ?
-			ORDER BY ts ASC`, task.ID, since)
-	}
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
 
 	sum := &model.PingTaskSummary{
 		TaskID:   task.ID,
@@ -216,39 +197,131 @@ func (r *PingRepository) QueryRecords(task *model.PingTask, serverID, rangeStr s
 		Records:  []model.PingRecord{},
 	}
 
-	var latencySum float64
-	var okCount int
-	for rows.Next() {
-		var rec model.PingRecord
-		var succInt int
-		if err := rows.Scan(&rec.TaskID, &rec.ServerID, &rec.Timestamp, &rec.LatencyMs, &succInt); err != nil {
+	if bucket <= 1 {
+		var rows *sql.Rows
+		var err error
+		if serverID != "" {
+			rows, err = r.db.Query(`
+				SELECT task_id, server_id, ts, latency_ms, success
+				FROM ping_records
+				WHERE task_id = ? AND server_id = ? AND ts >= ?
+				ORDER BY ts ASC`, task.ID, serverID, since)
+		} else {
+			rows, err = r.db.Query(`
+				SELECT task_id, server_id, ts, latency_ms, success
+				FROM ping_records
+				WHERE task_id = ? AND ts >= ?
+				ORDER BY ts ASC`, task.ID, since)
+		}
+		if err != nil {
 			return nil, err
 		}
-		rec.Success = succInt != 0
-		sum.Records = append(sum.Records, rec)
-		sum.TotalCount++
-		if rec.Success && rec.LatencyMs >= 0 {
-			okCount++
-			latencySum += rec.LatencyMs
-			if sum.MinLatencyMs == 0 || rec.LatencyMs < sum.MinLatencyMs {
-				sum.MinLatencyMs = rec.LatencyMs
+		defer rows.Close()
+
+		var latencySum float64
+		var okCount int
+		for rows.Next() {
+			var rec model.PingRecord
+			var succInt int
+			if err := rows.Scan(&rec.TaskID, &rec.ServerID, &rec.Timestamp, &rec.LatencyMs, &succInt); err != nil {
+				return nil, err
 			}
-			if rec.LatencyMs > sum.MaxLatencyMs {
-				sum.MaxLatencyMs = rec.LatencyMs
+			rec.Success = succInt != 0
+			sum.Records = append(sum.Records, rec)
+			sum.TotalCount++
+			if rec.Success && rec.LatencyMs >= 0 {
+				okCount++
+				latencySum += rec.LatencyMs
+				if sum.MinLatencyMs == 0 || rec.LatencyMs < sum.MinLatencyMs {
+					sum.MinLatencyMs = rec.LatencyMs
+				}
+				if rec.LatencyMs > sum.MaxLatencyMs {
+					sum.MaxLatencyMs = rec.LatencyMs
+				}
+			} else {
+				sum.FailCount++
 			}
-		} else {
-			sum.FailCount++
+			sum.LatestMs = rec.LatencyMs
 		}
-		sum.LatestMs = rec.LatencyMs
+		if okCount > 0 {
+			sum.AvgLatencyMs = latencySum / float64(okCount)
+		}
+		if sum.TotalCount > 0 {
+			sum.LossRate = float64(sum.FailCount) / float64(sum.TotalCount) * 100.0
+		}
+		return sum, rows.Err()
 	}
 
-	if okCount > 0 {
-		sum.AvgLatencyMs = latencySum / float64(okCount)
+	// Exact summary aggregation over raw rows for wide ranges
+	whereClause := "WHERE task_id = ? AND ts >= ?"
+	aggArgs := []any{task.ID, since}
+	if serverID != "" {
+		whereClause = "WHERE task_id = ? AND server_id = ? AND ts >= ?"
+		aggArgs = []any{task.ID, serverID, since}
+	}
+
+	var totalCount, okCount int
+	var avgMs, minMs, maxMs sql.NullFloat64
+	err := r.db.QueryRow(`
+		SELECT COUNT(*),
+		       COALESCE(SUM(CASE WHEN success != 0 AND latency_ms >= 0 THEN 1 ELSE 0 END), 0),
+		       AVG(CASE WHEN success != 0 AND latency_ms >= 0 THEN latency_ms END),
+		       MIN(CASE WHEN success != 0 AND latency_ms >= 0 THEN latency_ms END),
+		       MAX(CASE WHEN success != 0 AND latency_ms >= 0 THEN latency_ms END)
+		FROM ping_records `+whereClause, aggArgs...).Scan(&totalCount, &okCount, &avgMs, &minMs, &maxMs)
+	if err != nil {
+		return nil, err
+	}
+	sum.TotalCount = totalCount
+	sum.FailCount = totalCount - okCount
+	if avgMs.Valid {
+		sum.AvgLatencyMs = avgMs.Float64
+	}
+	if minMs.Valid {
+		sum.MinLatencyMs = minMs.Float64
+	}
+	if maxMs.Valid {
+		sum.MaxLatencyMs = maxMs.Float64
 	}
 	if sum.TotalCount > 0 {
 		sum.LossRate = float64(sum.FailCount) / float64(sum.TotalCount) * 100.0
 	}
-	return sum, nil
+
+	var latestMs float64
+	if err := r.db.QueryRow(`
+		SELECT latency_ms FROM ping_records `+whereClause+` ORDER BY ts DESC, id DESC LIMIT 1`, aggArgs...).Scan(&latestMs); err == nil {
+		sum.LatestMs = latestMs
+	}
+
+	// Downsampled bucketed series for chart rendering
+	bucketQuery := `
+		SELECT (ts / ?) * ? AS bucket_ts,
+		       COALESCE(AVG(CASE WHEN success != 0 AND latency_ms >= 0 THEN latency_ms END), -1),
+		       MAX(CASE WHEN success != 0 THEN 1 ELSE 0 END)
+		FROM ping_records ` + whereClause + `
+		GROUP BY (ts / ?)
+		ORDER BY bucket_ts ASC`
+	bucketArgs := append([]any{bucket, bucket}, aggArgs...)
+	bucketArgs = append(bucketArgs, bucket)
+
+	bRows, err := r.db.Query(bucketQuery, bucketArgs...)
+	if err != nil {
+		return nil, err
+	}
+	defer bRows.Close()
+
+	for bRows.Next() {
+		var rec model.PingRecord
+		var succInt int
+		rec.TaskID = task.ID
+		rec.ServerID = serverID
+		if err := bRows.Scan(&rec.Timestamp, &rec.LatencyMs, &succInt); err != nil {
+			return nil, err
+		}
+		rec.Success = succInt != 0
+		sum.Records = append(sum.Records, rec)
+	}
+	return sum, bRows.Err()
 }
 
 // QueryServerSummaries returns ping task summaries for a given server across all tasks that have records or target this server.
@@ -286,4 +359,15 @@ func taskAppliesToServer(t *model.PingTask, serverID string) bool {
 func (r *PingRepository) PruneRecordsOlderThan(cutoffUnix int64) error {
 	_, err := r.db.Exec("DELETE FROM ping_records WHERE ts < ?", cutoffUnix)
 	return err
+}
+
+// RecentLossStats 返回指定任务和主机自 sinceUnix 以来的总拨测次数与失败次数。
+func (r *PingRepository) RecentLossStats(taskID, serverID string, sinceUnix int64) (total int, failed int, err error) {
+	err = r.db.QueryRow(`
+		SELECT COUNT(*), COALESCE(SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END), 0)
+		FROM ping_records
+		WHERE task_id = ? AND server_id = ? AND ts >= ?`,
+		taskID, serverID, sinceUnix,
+	).Scan(&total, &failed)
+	return total, failed, err
 }

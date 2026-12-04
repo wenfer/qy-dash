@@ -62,7 +62,7 @@ func (s *Server) handleWSTTY(w http.ResponseWriter, r *http.Request) {
 	}
 	defer s.agentHub.CloseTerminalSession(sess.SessionID)
 
-	_ = conn.WriteMessage(websocket.TextMessage, []byte(
+	_ = sess.WriteToBrowser(websocket.TextMessage, []byte(
 		"\r\n\033[1;36m⚡ 正在通过 Agent 多路复用隧道直连交互式终端 ("+srv.Name+")...\033[0m\r\n",
 	))
 

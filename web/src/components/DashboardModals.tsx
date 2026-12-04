@@ -1,16 +1,15 @@
 import { SingBoxConfigModal } from './SingBoxConfigModal';
 import React from 'react';
-import { Server, ServerWithStats, CloudflareConfig } from '../types';
+import { CloudflareConfig, Server, ServerWithStats, ThemePack } from '../types';
 import { DashboardModalsState } from '../hooks/useDashboardModals';
 import { ServerModal } from './ServerModal';
 import { DeployModal } from './DeployModal';
 import { QRCodeModal } from './QRCodeModal';
-import { CloudflareModal } from './CloudflareModal';
-import { NotificationModal } from './NotificationModal';
 import { LoginModal } from './LoginModal';
 import { XrayConfigModal } from './XrayConfigModal';
 import { IPQualityModal } from './IPQualityModal';
 import { RouteTestModal } from './RouteTestModal';
+import { NQTestModal } from './NQTestModal';
 import { PortCheckModal } from './PortCheckModal';
 import { XrayProbeModal } from './XrayProbeModal';
 import { ServerDrawer } from './ServerDrawer';
@@ -20,10 +19,9 @@ import { PurgeReportModal } from './PurgeReportModal';
 import { PluginMarketModal } from './PluginMarketModal';
 import { TerminalShareModal } from './TerminalShareModal';
 import { RunScriptModal } from './RunScriptModal';
-import { PingTasksModal } from './PingTasksModal';
+import { WARPConfigModal } from './WARPConfigModal';
 import { SystemSettingsModal } from './SystemSettingsModal';
 import { Theme } from '../utils/theme';
-import { ThemePack } from '../types';
 
 const TerminalModal = React.lazy(() =>
   import('./TerminalModal').then((m) => ({ default: m.TerminalModal }))
@@ -47,8 +45,6 @@ interface DashboardModalsProps {
   theme?: Theme;
   onThemeChange?: (t: Theme) => void;
   onThemePackApplied?: (pack: ThemePack | null) => void;
-  loginModalOpen?: boolean;
-  onCloseLoginModal?: () => void;
   loginError?: string | null;
 }
 
@@ -70,8 +66,6 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
   theme = 'light',
   onThemeChange,
   onThemePackApplied,
-  loginModalOpen,
-  onCloseLoginModal,
   loginError,
 }) => {
   // Find fresh server reference for modals that need live status
@@ -84,9 +78,8 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
     <>
       {/* Login Authentication */}
       <LoginModal
-        isOpen={loginModalOpen !== undefined ? loginModalOpen : isAuthenticated === false}
+        isOpen={isAuthenticated === false}
         onLoginSuccess={onLoginSuccess}
-        onCancel={onCloseLoginModal}
         initialError={loginError}
       />
 
@@ -117,33 +110,19 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
       <QRCodeModal
         isOpen={modals.qrModalOpen}
         onClose={modals.closeQrModal}
-        item={modals.qrItem}
+        item={null}
         customLink={modals.customQR?.link}
         customTitle={modals.customQR?.title}
       />
 
       {/* Xray Server Config JSON Editor */}
-      {modals.xrayConfigItem?.node?.core === 'sing-box' ? <SingBoxConfigModal isOpen={modals.xrayConfigModalOpen} onClose={modals.closeXrayConfigModal} item={modals.xrayConfigItem} /> : <XrayConfigModal
+      {modals.xrayConfigItem?.node?.core === 'sing-box' ? <SingBoxConfigModal isOpen={modals.xrayConfigModalOpen} onClose={modals.closeXrayConfigModal} onShowQR={modals.openCustomQR} item={modals.xrayConfigItem} /> : <XrayConfigModal
         isOpen={modals.xrayConfigModalOpen}
         onClose={modals.closeXrayConfigModal}
         onSuccess={fetchAllData}
         onShowQR={modals.openCustomQR}
         item={modals.xrayConfigItem}
       />}
-
-      {/* Cloudflare DDNS & Global Settings */}
-      <CloudflareModal
-        isOpen={modals.cfModalOpen}
-        onClose={modals.closeCfModal}
-        onSuccess={setCfConfig}
-        initialConfig={cfConfig}
-      />
-
-      {/* Alert Notifications Settings */}
-      <NotificationModal
-        isOpen={modals.notificationModalOpen}
-        onClose={modals.closeNotificationModal}
-      />
 
       {/* Web SSH Terminal */}
       {modals.terminalModalOpen && (
@@ -180,6 +159,13 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         serverItem={modals.routeTestItem}
       />
 
+      {/* NodeQuality (NQ) Comprehensive Benchmark */}
+      <NQTestModal
+        isOpen={modals.nqTestModalOpen}
+        onClose={modals.closeNqTestModal}
+        serverItem={modals.nqTestItem}
+      />
+
       {/* TCP Port Connectivity Check */}
       <PortCheckModal
         isOpen={modals.portCheckModalOpen}
@@ -214,6 +200,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         item={getFreshServer(modals.drawerItem)}
         onRefresh={fetchAllData}
         onCheckIPQuality={modals.openIpQualityModal}
+        onRunNQTest={modals.openNqTestModal}
         onTestRoute={modals.openRouteTestModal}
         onCheckPortConnectivity={modals.openPortCheckModal}
         onProbeXray={modals.openProbeModal}
@@ -223,8 +210,10 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         onUninstallXray={onUninstallXray}
         onUpgradeAgent={onUpgradeAgent}
         onOpenLogs={modals.openLogModal}
+        onOpenTerminal={modals.openTerminalModal}
         onOpenTerminalShare={modals.openTerminalShareModal}
         onOpenScriptRun={modals.openScriptRunModal}
+        onOpenWARP={modals.openWarpModal}
         onEdit={modals.openServerModal}
         onDelete={onDeleteServer}
         isDeleting={purgingId === modals.drawerItem?.server.id}
@@ -254,24 +243,25 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
         initialServer={getFreshServer(modals.scriptRunItem)}
       />
 
-      {/* Scheduled Ping Probe Tasks */}
-      <PingTasksModal
-        isOpen={modals.pingTasksModalOpen}
-        onClose={modals.closePingTasksModal}
-        servers={servers}
+      {/* Node-level WARP Split-Routing Config */}
+      <WARPConfigModal
+        isOpen={modals.warpModalOpen}
+        onClose={modals.closeWarpModal}
+        onSuccess={fetchAllData}
+        item={getFreshServer(modals.warpItem)}
       />
 
-      {/* System Settings: Public Status / 2FA / OIDC / Themes & i18n */}
+      {/* System Settings (Cloudflare / Notifications / Ping / MCP / Public Status / 2FA / OIDC / Themes) */}
       <SystemSettingsModal
         isOpen={modals.systemSettingsModalOpen}
         onClose={modals.closeSystemSettingsModal}
+        initialTab={modals.systemSettingsTab}
         theme={theme}
         onThemeChange={onThemeChange || (() => {})}
         onThemePackApplied={onThemePackApplied}
-        onOpenPingTasks={() => {
-          modals.closeSystemSettingsModal();
-          modals.openPingTasksModal();
-        }}
+        cfConfig={cfConfig}
+        onCfConfigSuccess={setCfConfig}
+        servers={servers}
       />
     </>
   );

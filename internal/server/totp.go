@@ -64,9 +64,14 @@ func computeTOTPCode(secret string, counter int64) (string, error) {
 }
 
 func verifyTOTPCode(secret, code string, now time.Time) bool {
+	_, ok := verifyTOTPCodeStep(secret, code, now)
+	return ok
+}
+
+func verifyTOTPCodeStep(secret, code string, now time.Time) (int64, bool) {
 	code = strings.TrimSpace(code)
 	if len(code) != 6 {
-		return false
+		return 0, false
 	}
 	step := now.Unix() / totpPeriodSeconds
 	for delta := int64(-1); delta <= 1; delta++ {
@@ -75,10 +80,10 @@ func verifyTOTPCode(secret, code string, now time.Time) bool {
 			continue
 		}
 		if subtle.ConstantTimeCompare([]byte(code), []byte(expected)) == 1 {
-			return true
+			return step + delta, true
 		}
 	}
-	return false
+	return 0, false
 }
 
 func generateRecoveryCodes(count int) (plain []string, hashed []string, err error) {
@@ -106,7 +111,13 @@ func (s *Server) verifyTOTPOrRecovery(code string) bool {
 	if err != nil || !cfg.Enabled || cfg.Secret == "" {
 		return false
 	}
-	if verifyTOTPCode(cfg.Secret, code, time.Now()) {
+	if matchedStep, ok := verifyTOTPCodeStep(cfg.Secret, code, time.Now()); ok {
+		s.totpMu.Lock()
+		defer s.totpMu.Unlock()
+		if matchedStep <= s.lastTOTPStep {
+			return false
+		}
+		s.lastTOTPStep = matchedStep
 		return true
 	}
 	targetHash := hashRecoveryCode(code)

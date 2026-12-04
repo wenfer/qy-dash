@@ -305,6 +305,38 @@ func migrateSchema(db *sql.DB) error {
 	if err := migratePingTasksSchema(db); err != nil {
 		return err
 	}
+	if err := migrateAutomationSchema(db); err != nil {
+		return err
+	}
+	if err := migrateProtocolEnhancementsSchema(db); err != nil {
+		return err
+	}
+
+	if _, err := db.Exec(`
+		CREATE TABLE IF NOT EXISTS revoked_tokens (
+			token_hash TEXT PRIMARY KEY,
+			expires_at DATETIME NOT NULL
+		);
+		CREATE INDEX IF NOT EXISTS idx_revoked_tokens_expires_at ON revoked_tokens(expires_at);
+
+		CREATE TABLE IF NOT EXISTS nq_test_results (
+			id           TEXT PRIMARY KEY,
+			server_id    TEXT NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+			server_name  TEXT NOT NULL DEFAULT '',
+			status       TEXT NOT NULL DEFAULT 'running',
+			stage        TEXT NOT NULL DEFAULT '',
+			options_json TEXT NOT NULL DEFAULT '{}',
+			report_url   TEXT NOT NULL DEFAULT '',
+			raw_output   TEXT NOT NULL DEFAULT '',
+			error        TEXT NOT NULL DEFAULT '',
+			started_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			finished_at  DATETIME,
+			duration_ms  INTEGER NOT NULL DEFAULT 0
+		);
+		CREATE INDEX IF NOT EXISTS idx_nq_test_results_server_started ON nq_test_results(server_id, started_at DESC);
+	`); err != nil {
+		return fmt.Errorf("初始化安全与 NQ 扩展表失败: %w", err)
+	}
 	return migrateNodeCountryPrefix(db)
 }
 
@@ -650,12 +682,17 @@ func migrateSubSchemaTx(q querier) error {
 			return fmt.Errorf("迁移 sub_outputs.strip_emoji 失败: %w", err)
 		}
 	}
-	// Emoji 过滤已改为全局默认行为：对旧库中存量的 0 值进行就地刷成 1
-	if _, err := q.Exec("UPDATE conversion_rules SET filter_emoji = 1 WHERE filter_emoji = 0"); err != nil {
-		return fmt.Errorf("更新 conversion_rules.filter_emoji 默认值失败: %w", err)
-	}
-	if _, err := q.Exec("UPDATE sub_outputs SET strip_emoji = 1 WHERE strip_emoji = 0"); err != nil {
-		return fmt.Errorf("更新 sub_outputs.strip_emoji 默认值失败: %w", err)
+	// Emoji 过滤已改为全局默认行为：仅在首次升级时一次性刷默认值，避免重启覆盖用户显式关闭的选项
+	if !hasTable(q, "settings") || !hasMigrationMarker(q, "_mig_sub_emoji_v1") {
+		if _, err := q.Exec("UPDATE conversion_rules SET filter_emoji = 1 WHERE filter_emoji = 0"); err != nil {
+			return fmt.Errorf("更新 conversion_rules.filter_emoji 默认值失败: %w", err)
+		}
+		if _, err := q.Exec("UPDATE sub_outputs SET strip_emoji = 1 WHERE strip_emoji = 0"); err != nil {
+			return fmt.Errorf("更新 sub_outputs.strip_emoji 默认值失败: %w", err)
+		}
+		if hasTable(q, "settings") {
+			_ = setMigrationMarker(q, "_mig_sub_emoji_v1")
+		}
 	}
 
 	// 2. 输出：rule_id → rule_ids（多规则数组）
@@ -724,13 +761,18 @@ func migrateSubSchemaTx(q querier) error {
 			return fmt.Errorf("迁移 sub_outputs.profile_id 失败: %w", err)
 		}
 	}
-	// 自动将未指定 profile_id 的历史存量输出关联到全局分流规则首选方案，保证全局策略组排序及配置对存量输出生效
-	_, _ = q.Exec(`
-		UPDATE sub_outputs 
-		SET profile_id = (SELECT id FROM sub_profiles ORDER BY created_at ASC LIMIT 1)
-		WHERE (profile_id = '' OR profile_id IS NULL)
-		  AND EXISTS (SELECT 1 FROM sub_profiles)
-	`)
+	// 仅在首次迁移时将未指定 profile_id 的存量输出关联到首选方案，避免重启覆盖用户刻意解绑的空值
+	if !hasTable(q, "settings") || !hasMigrationMarker(q, "_mig_sub_profile_backfill_v1") {
+		_, _ = q.Exec(`
+			UPDATE sub_outputs 
+			SET profile_id = (SELECT id FROM sub_profiles ORDER BY created_at ASC LIMIT 1)
+			WHERE (profile_id = '' OR profile_id IS NULL)
+			  AND EXISTS (SELECT 1 FROM sub_profiles)
+		`)
+		if hasTable(q, "settings") {
+			_ = setMigrationMarker(q, "_mig_sub_profile_backfill_v1")
+		}
+	}
 
 	// 6.0 订阅链接新增流量控制与配额统计列
 	if !hasColumn(q, "sub_outputs", "traffic_limit_bytes") {
@@ -1051,6 +1093,20 @@ func repairRuleIDsColumn(q querier) error {
 	return nil
 }
 
+func hasMigrationMarker(q querier, key string) bool {
+	rows, err := q.Query("SELECT 1 FROM settings WHERE key = ? LIMIT 1", key)
+	if err != nil {
+		return false
+	}
+	defer rows.Close()
+	return rows.Next()
+}
+
+func setMigrationMarker(q querier, key string) error {
+	_, err := q.Exec("INSERT OR IGNORE INTO settings (key, value_encrypted) VALUES (?, X'31')", key)
+	return err
+}
+
 // hasColumn 报告表中是否存在指定列（基于 PRAGMA table_info）。
 func hasColumn(q querier, table, column string) bool {
 	rows, err := q.Query("PRAGMA table_info(" + table + ")")
@@ -1216,6 +1272,7 @@ func migrateAIAgentSchema(db *sql.DB) error {
 	CREATE TABLE IF NOT EXISTS agent_confirmation (
 		confirm_id  TEXT PRIMARY KEY,
 		token_id    TEXT NOT NULL,
+		tool_name   TEXT NOT NULL DEFAULT '',
 		plan_digest TEXT NOT NULL,
 		plan_data   TEXT NOT NULL DEFAULT '',
 		status      TEXT NOT NULL DEFAULT 'pending',
@@ -1227,6 +1284,11 @@ func migrateAIAgentSchema(db *sql.DB) error {
 	`
 	if _, err := db.Exec(schema); err != nil {
 		return fmt.Errorf("创建 AI Agent 相关表结构失败: %w", err)
+	}
+	if !hasColumn(db, "agent_confirmation", "tool_name") {
+		if _, err := db.Exec("ALTER TABLE agent_confirmation ADD COLUMN tool_name TEXT NOT NULL DEFAULT ''"); err != nil {
+			return fmt.Errorf("迁移 agent_confirmation.tool_name 列失败: %w", err)
+		}
 	}
 	return nil
 }
@@ -1370,4 +1432,184 @@ func migratePingTasksSchema(db *sql.DB) error {
 		return fmt.Errorf("创建定时 Ping 拨测表结构失败: %w", err)
 	}
 	return nil
+}
+
+func migrateAutomationSchema(db *sql.DB) error {
+	schema := `
+	CREATE TABLE IF NOT EXISTS fleet_jobs (
+		id             TEXT PRIMARY KEY,
+		trigger_source TEXT NOT NULL DEFAULT 'manual',
+		cron_task_id   TEXT NOT NULL DEFAULT '',
+		action         TEXT NOT NULL,
+		script_id      TEXT NOT NULL DEFAULT '',
+		script_name    TEXT NOT NULL DEFAULT '',
+		args           TEXT NOT NULL DEFAULT '',
+		total_count    INTEGER NOT NULL DEFAULT 0,
+		success_count  INTEGER NOT NULL DEFAULT 0,
+		failed_count   INTEGER NOT NULL DEFAULT 0,
+		skipped_count  INTEGER NOT NULL DEFAULT 0,
+		concurrency    INTEGER NOT NULL DEFAULT 5,
+		timeout_sec    INTEGER NOT NULL DEFAULT 120,
+		status         TEXT NOT NULL DEFAULT 'running',
+		started_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		finished_at    DATETIME
+	);
+	CREATE INDEX IF NOT EXISTS idx_fleet_jobs_started ON fleet_jobs(started_at DESC);
+
+	CREATE TABLE IF NOT EXISTS fleet_job_items (
+		id          TEXT PRIMARY KEY,
+		job_id      TEXT NOT NULL REFERENCES fleet_jobs(id) ON DELETE CASCADE,
+		server_id   TEXT NOT NULL,
+		server_name TEXT NOT NULL,
+		server_host TEXT NOT NULL DEFAULT '',
+		channel     TEXT NOT NULL DEFAULT '',
+		status      TEXT NOT NULL DEFAULT 'pending',
+		exit_code   INTEGER NOT NULL DEFAULT 0,
+		output      TEXT NOT NULL DEFAULT '',
+		error       TEXT NOT NULL DEFAULT '',
+		duration_ms INTEGER NOT NULL DEFAULT 0,
+		started_at  DATETIME,
+		finished_at DATETIME
+	);
+	CREATE INDEX IF NOT EXISTS idx_fleet_job_items_job_id ON fleet_job_items(job_id);
+
+	CREATE TABLE IF NOT EXISTS ops_cron_tasks (
+		id                TEXT PRIMARY KEY,
+		name              TEXT NOT NULL,
+		description       TEXT NOT NULL DEFAULT '',
+		cron_expr         TEXT NOT NULL,
+		action            TEXT NOT NULL,
+		script_id         TEXT NOT NULL DEFAULT '',
+		args              TEXT NOT NULL DEFAULT '',
+		server_ids        TEXT NOT NULL DEFAULT '[]',
+		country_codes     TEXT NOT NULL DEFAULT '[]',
+		online_only       INTEGER NOT NULL DEFAULT 1,
+		timeout_sec       INTEGER NOT NULL DEFAULT 120,
+		concurrency       INTEGER NOT NULL DEFAULT 5,
+		enabled           INTEGER NOT NULL DEFAULT 1,
+		notify_on_failure INTEGER NOT NULL DEFAULT 1,
+		notify_on_success INTEGER NOT NULL DEFAULT 0,
+		last_run_at       DATETIME,
+		next_run_at       DATETIME,
+		last_status       TEXT NOT NULL DEFAULT 'never',
+		last_summary      TEXT NOT NULL DEFAULT '',
+		last_job_id       TEXT NOT NULL DEFAULT '',
+		created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE TABLE IF NOT EXISTS heal_rules (
+		id             TEXT PRIMARY KEY,
+		name           TEXT NOT NULL,
+		description    TEXT NOT NULL DEFAULT '',
+		enabled        INTEGER NOT NULL DEFAULT 1,
+		trigger_type   TEXT NOT NULL,
+		threshold      REAL NOT NULL DEFAULT 0,
+		duration_sec   INTEGER NOT NULL DEFAULT 0,
+		server_ids     TEXT NOT NULL DEFAULT '[]',
+		country_codes  TEXT NOT NULL DEFAULT '[]',
+		action         TEXT NOT NULL,
+		script_id      TEXT NOT NULL DEFAULT '',
+		args           TEXT NOT NULL DEFAULT '',
+		risk_level     TEXT NOT NULL DEFAULT 'safe',
+		exec_mode      TEXT NOT NULL DEFAULT 'auto',
+		cooldown_min   INTEGER NOT NULL DEFAULT 30,
+		max_daily_runs INTEGER NOT NULL DEFAULT 3,
+		notify         INTEGER NOT NULL DEFAULT 1,
+		last_fired_at  DATETIME,
+		created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE TABLE IF NOT EXISTS heal_runs (
+		id             TEXT PRIMARY KEY,
+		rule_id        TEXT NOT NULL,
+		rule_name      TEXT NOT NULL,
+		server_id      TEXT NOT NULL,
+		server_name    TEXT NOT NULL,
+		trigger_type   TEXT NOT NULL,
+		trigger_reason TEXT NOT NULL DEFAULT '',
+		action         TEXT NOT NULL,
+		risk_level     TEXT NOT NULL DEFAULT 'safe',
+		exec_mode      TEXT NOT NULL DEFAULT 'auto',
+		status         TEXT NOT NULL DEFAULT 'running',
+		output         TEXT NOT NULL DEFAULT '',
+		error          TEXT NOT NULL DEFAULT '',
+		duration_ms    INTEGER NOT NULL DEFAULT 0,
+		approved_by    TEXT NOT NULL DEFAULT '',
+		approved_at    DATETIME,
+		created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		finished_at    DATETIME
+	);
+	CREATE INDEX IF NOT EXISTS idx_heal_runs_created ON heal_runs(created_at DESC);
+	CREATE INDEX IF NOT EXISTS idx_heal_runs_status ON heal_runs(status);
+	CREATE INDEX IF NOT EXISTS idx_heal_runs_rule_server_created ON heal_runs(rule_id, server_id, created_at DESC);
+	`
+	if _, err := db.Exec(schema); err != nil {
+		return fmt.Errorf("创建运维自动化表结构失败: %w", err)
+	}
+
+	if !hasTable(db, "settings") || !hasMigrationMarker(db, "_mig_automation_defaults_v1") {
+		defaults := `
+		INSERT OR IGNORE INTO heal_rules (
+			id, name, description, enabled, trigger_type, threshold, duration_sec,
+			server_ids, country_codes, action, script_id, args, risk_level, exec_mode,
+			cooldown_min, max_daily_runs, notify
+		) VALUES
+		(
+			'builtin_disk_clean',
+			'磁盘高水位自动瘦身',
+			'磁盘占用持续超过 85% 时自动执行安全日志与缓存清理，防止小盘/NAT VPS 写满宕机',
+			1, 'disk_high', 85, 60, '[]', '[]', 'clean_disk', '', '', 'safe', 'auto', 720, 2, 1
+		),
+		(
+			'builtin_high_load_diag',
+			'高负载自动采集诊断快照',
+			'CPU 占用持续超过 95% 达 2 分钟时自动采集系统负载与核心状态并推送通知',
+			0, 'cpu_high', 95, 120, '[]', '[]', 'collect_diag_notify', '', '', 'safe', 'auto', 30, 3, 1
+		),
+		(
+			'builtin_gfw_disable_sub',
+			'端口阻断自动下线订阅节点',
+			'检测到节点 IP/端口被 GFW 阻断时生成待审批任务，批准后将该主机自建节点从活跃订阅池临时摘除',
+			0, 'gfw_blocked', 0, 0, '[]', '[]', 'disable_sub_node', '', '', 'mutating', 'confirm', 60, 2, 1
+		);
+		`
+		if _, err := db.Exec(defaults); err != nil {
+			return fmt.Errorf("初始化默认自愈规则失败: %w", err)
+		}
+		if hasTable(db, "settings") {
+			_ = setMigrationMarker(db, "_mig_automation_defaults_v1")
+		}
+	}
+
+	return nil
+}
+
+func migrateProtocolEnhancementsSchema(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("开启协议增强字段迁移事务失败: %w", err)
+	}
+	defer tx.Rollback()
+
+	if !hasColumn(tx, "xray_nodes", "port_hopping") {
+		if _, err := tx.Exec("ALTER TABLE xray_nodes ADD COLUMN port_hopping TEXT NOT NULL DEFAULT ''"); err != nil {
+			return fmt.Errorf("迁移 xray_nodes.port_hopping 失败: %w", err)
+		}
+	}
+	if !hasColumn(tx, "servers", "warp_enabled") {
+		if _, err := tx.Exec("ALTER TABLE servers ADD COLUMN warp_enabled INTEGER NOT NULL DEFAULT 0"); err != nil {
+			return fmt.Errorf("迁移 servers.warp_enabled 失败: %w", err)
+		}
+	}
+	if !hasColumn(tx, "servers", "warp_config_encrypted") {
+		if _, err := tx.Exec("ALTER TABLE servers ADD COLUMN warp_config_encrypted BLOB"); err != nil {
+			return fmt.Errorf("迁移 servers.warp_config_encrypted 失败: %w", err)
+		}
+	}
+	if _, err := tx.Exec("UPDATE xray_nodes SET core = 'sing-box' WHERE protocol = 'anytls' AND (core != 'sing-box' OR core IS NULL OR core = '')"); err != nil {
+		return fmt.Errorf("修正 AnyTLS 节点 core 归属失败: %w", err)
+	}
+	return tx.Commit()
 }

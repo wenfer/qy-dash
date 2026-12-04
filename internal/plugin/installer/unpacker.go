@@ -125,8 +125,7 @@ func UnpackZipReader(zr *zip.Reader, destDir string, opts UnpackOptions) (*Manif
 	// Pass 1: Security Inspection & Pre-Validation
 	// ==========================================
 	for _, f := range zr.File {
-		targetPath, err := ValidateZipEntry(f.Name, cleanDest)
-		if err != nil {
+		if _, err := ValidateZipEntry(f.Name, cleanDest); err != nil {
 			return nil, nil, err
 		}
 
@@ -139,25 +138,9 @@ func UnpackZipReader(zr *zip.Reader, destDir string, opts UnpackOptions) (*Manif
 			return nil, nil, fmt.Errorf("%w: archive total uncompressed size (%d) exceeds max limit (%d)", ErrSecurityViolation, totalUncompressed, opts.MaxTotalBytes)
 		}
 
-		// Inspect symlink targets inside archive
+		// Forbid all symlink entries inside zip archives to prevent multi-hop symlink Zip Slip escapes.
 		if f.Mode()&os.ModeSymlink != 0 {
-			rc, err := f.Open()
-			if err != nil {
-				return nil, nil, err
-			}
-			linkTargetBytes, err := io.ReadAll(rc)
-			_ = rc.Close()
-			if err != nil {
-				return nil, nil, err
-			}
-			linkTarget := string(linkTargetBytes)
-			if filepath.IsAbs(linkTarget) || strings.HasPrefix(linkTarget, "/") || strings.HasPrefix(linkTarget, "\\") {
-				return nil, nil, fmt.Errorf("%w: symlink %q targets absolute path %q", ErrSecurityViolation, f.Name, linkTarget)
-			}
-			resolvedLink := filepath.Clean(filepath.Join(filepath.Dir(targetPath), linkTarget))
-			if !strings.HasPrefix(resolvedLink, cleanDest+string(os.PathSeparator)) && resolvedLink != cleanDest {
-				return nil, nil, fmt.Errorf("%w: symlink %q resolves outside destination: %s", ErrSecurityViolation, f.Name, resolvedLink)
-			}
+			return nil, nil, fmt.Errorf("%w: symlinks are forbidden in plugin archives (%q)", ErrSecurityViolation, f.Name)
 		}
 
 		// Detect root manifest
@@ -192,6 +175,13 @@ func UnpackZipReader(zr *zip.Reader, destDir string, opts UnpackOptions) (*Manif
 	// ==========================================
 	// Pass 2: Controlled Extraction & Permissions
 	// ==========================================
+	if err := os.MkdirAll(cleanDest, 0755); err != nil {
+		return nil, nil, err
+	}
+	realDest, err := filepath.EvalSymlinks(cleanDest)
+	if err != nil {
+		return nil, nil, err
+	}
 	var totalExtracted int64
 
 	for _, f := range zr.File {
@@ -204,23 +194,19 @@ func UnpackZipReader(zr *zip.Reader, destDir string, opts UnpackOptions) (*Manif
 			continue
 		}
 
-		if err := os.MkdirAll(filepath.Dir(targetPath), 0755); err != nil {
+		parentDir := filepath.Dir(targetPath)
+		if err := os.MkdirAll(parentDir, 0755); err != nil {
 			return nil, nil, err
 		}
-
-		// Handle symlink creation
-		if f.Mode()&os.ModeSymlink != 0 {
-			rc, err := f.Open()
-			if err != nil {
-				return nil, nil, err
-			}
-			linkTarget, _ := io.ReadAll(rc)
-			_ = rc.Close()
-			_ = os.Remove(targetPath)
-			if err := os.Symlink(string(linkTarget), targetPath); err != nil {
-				return nil, nil, err
-			}
-			continue
+		realParent, err := filepath.EvalSymlinks(parentDir)
+		if err != nil {
+			return nil, nil, err
+		}
+		if realParent != realDest && !strings.HasPrefix(realParent, realDest+string(os.PathSeparator)) {
+			return nil, nil, fmt.Errorf("%w: parent directory %q resolves outside destination %s", ErrSecurityViolation, parentDir, realDest)
+		}
+		if lfi, lerr := os.Lstat(targetPath); lerr == nil && lfi.Mode()&os.ModeSymlink != 0 {
+			return nil, nil, fmt.Errorf("%w: refusing to overwrite symlink target %q", ErrSecurityViolation, f.Name)
 		}
 
 		// Regular file extraction
