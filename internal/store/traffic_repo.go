@@ -78,9 +78,9 @@ func (r *TrafficRepository) GetMonthTraffic(yearMonth string) (sent, recv uint64
 	query := `
 	SELECT COALESCE(SUM(bytes_sent), 0), COALESCE(SUM(bytes_recv), 0)
 	FROM server_traffic_daily
-	WHERE date LIKE ? || '-%'
+	WHERE date >= ? AND date <= ?
 	`
-	row := r.db.QueryRow(query, yearMonth)
+	row := r.db.QueryRow(query, yearMonth+"-01", yearMonth+"-31")
 	if err := row.Scan(&sent, &recv); err != nil {
 		return 0, 0, fmt.Errorf("查询本月流量统计失败: %w", err)
 	}
@@ -92,9 +92,9 @@ func (r *TrafficRepository) GetServerMonthTraffic(serverID, yearMonth string) (s
 	query := `
 	SELECT COALESCE(SUM(bytes_sent), 0), COALESCE(SUM(bytes_recv), 0)
 	FROM server_traffic_daily
-	WHERE server_id = ? AND date LIKE ? || '-%'
+	WHERE server_id = ? AND date >= ? AND date <= ?
 	`
-	row := r.db.QueryRow(query, serverID, yearMonth)
+	row := r.db.QueryRow(query, serverID, yearMonth+"-01", yearMonth+"-31")
 	if err := row.Scan(&sent, &recv); err != nil {
 		return 0, 0, fmt.Errorf("查询服务器本月流量统计失败: %w", err)
 	}

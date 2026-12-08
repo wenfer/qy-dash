@@ -1008,3 +1008,87 @@ func TestManagerGetAllNodesAndDetectAllNodes(t *testing.T) {
 		t.Fatalf("重新启用后应恢复 2 个节点, got %d", len(reEnabledNodes))
 	}
 }
+
+func TestManagerPatrolRespectsCooldownInterval(t *testing.T) {
+	f := newMgrFixture(t)
+	ctx := context.Background()
+
+	// Disable test stub shortcut so patrolAllNodesInternal executes filtering & cooldown logic
+	f.mgr.disableBackgroundProbe = false
+	f.mgr.patrolInterval = 1 * time.Hour
+
+	upstream := f.newUpstream(t, b64Sub("vless://11111111-1111-1111-1111-111111111111@203.0.113.10:443#US-01"))
+	src := f.seedRemoteSource(t, "冷却测试源", upstream, 0)
+	src.ProbeMode = model.SubProbeModeAuto
+	if err := f.sourceRepo.Update(src); err != nil {
+		t.Fatalf("Update source failed: %v", err)
+	}
+	if err := f.mgr.RefreshSource(ctx, src.ID); err != nil {
+		t.Fatalf("RefreshSource failed: %v", err)
+	}
+
+	nodes, err := f.mgr.GetAllNodes(ctx)
+	if err != nil || len(nodes) == 0 {
+		t.Fatalf("expected seeded node, got len=%d err=%v", len(nodes), err)
+	}
+	nodeKey := NodeKey(nodes[0])
+
+	var probeCalls int
+	f.mgr.SetServerQualityGetter(func(_ context.Context, _ string, _ string) *model.IPQualityResult {
+		return &model.IPQualityResult{IsSongzhong: false, SongzhongReason: "test-ok"}
+	})
+	f.mgr.SetNodeProber(&testNodeProber{
+		onProbe: func(targets []model.RemoteNodeProbeTarget) []model.RemoteNodeProbeResult {
+			probeCalls++
+			out := make([]model.RemoteNodeProbeResult, 0, len(targets))
+			for _, tgt := range targets {
+				out = append(out, model.RemoteNodeProbeResult{
+					Key:       tgt.Key,
+					IsAlive:   true,
+					LatencyMs: 42.0,
+				})
+			}
+			return out
+		},
+	})
+
+	// Seed a fresh status checked 5 minutes ago
+	f.mgr.songzhongMap.Store(nodeKey, &model.SubSongzhongStatus{
+		NodeKey:   nodeKey,
+		IsAlive:   true,
+		LatencyMs: 25.0,
+		CheckedAt: time.Now().Add(-5 * time.Minute),
+	})
+
+	// Non-force patrol must skip recently checked node
+	rep, err := f.mgr.PatrolAllNodes(ctx, false)
+	if err != nil {
+		t.Fatalf("PatrolAllNodes(false) failed: %v", err)
+	}
+	if probeCalls != 0 {
+		t.Fatalf("expected 0 probe calls within cooldown window, got %d", probeCalls)
+	}
+	if rep.TotalNodes != 1 || rep.AliveNodes != 1 {
+		t.Fatalf("expected cached node accounted in patrol report, got %+v", rep)
+	}
+
+	// Force patrol must re-probe regardless of cooldown
+	if _, err := f.mgr.PatrolAllNodes(ctx, true); err != nil {
+		t.Fatalf("PatrolAllNodes(true) failed: %v", err)
+	}
+	if probeCalls == 0 {
+		t.Fatalf("expected force patrol to invoke prober")
+	}
+}
+
+type testNodeProber struct {
+	onProbe func(targets []model.RemoteNodeProbeTarget) []model.RemoteNodeProbeResult
+}
+
+func (p *testNodeProber) ProbeNodesViaNode(_ context.Context, _ string, targets []model.RemoteNodeProbeTarget) ([]model.RemoteNodeProbeResult, error) {
+	return p.onProbe(targets), nil
+}
+
+func (p *testNodeProber) ProbeNodesWithAutoNode(_ context.Context, targets []model.RemoteNodeProbeTarget) ([]model.RemoteNodeProbeResult, error) {
+	return p.onProbe(targets), nil
+}

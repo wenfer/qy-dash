@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AlertCircle, Check, Copy, Database, Edit3, ExternalLink, Eye, EyeOff, Globe, Loader2, Power, RotateCw, Trash2 } from 'lucide-react';
 import { deleteSubSource, getSubSourceURL, refreshSubSource, updateSubSource } from '../utils/api';
+import { confirmAction } from '../utils/feedback';
 import { copyToClipboard } from '../utils/clipboard';
 import { formatRelativeTime } from '../utils/format';
 import type { SubscriptionSource } from '../types';
@@ -122,7 +123,13 @@ export const SubSourceCard: React.FC<SubSourceCardProps> = ({
   };
 
   const handleDelete = async () => {
-    if (!window.confirm(`确定删除订阅源「${source.name}」？`)) return;
+    const confirmed = await confirmAction({
+      title: '删除订阅源',
+      message: `删除订阅源“${source.name}”后无法恢复。`,
+      confirmLabel: '删除',
+      destructive: true,
+    });
+    if (!confirmed) return;
     setDeleting(true);
     setError('');
     try {

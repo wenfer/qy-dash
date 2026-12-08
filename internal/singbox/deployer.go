@@ -229,19 +229,14 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 		arch = "armv7"
 	}
 
-	if opts.BeforeInstall != nil {
-		if err := opts.BeforeInstall(); err != nil {
-			return nil, err
-		}
-	}
 	log("[3/7] 下载并校验 sing-box 核心...")
-	installScript := fmt.Sprintf(`
+	downloadScript := fmt.Sprintf(`
 set -e
 VERSION="%s"
 ARCH="%s"
 WORK=/tmp/qy-sing-box-install
 rm -rf "$WORK"
-mkdir -p "$WORK" /usr/local/bin /usr/local/etc/sing-box
+mkdir -p "$WORK"
 cd "$WORK"
 ` + proxycore.InstallPackagesShellSnippet(
 		`! command -v curl >/dev/null 2>&1 || ! command -v tar >/dev/null 2>&1 || ! command -v openssl >/dev/null 2>&1`,
@@ -261,10 +256,29 @@ for URL in \
   fi
 done
 if [ "$OK" -ne 1 ]; then
+  rm -rf "$WORK"
   echo "无法下载或校验 sing-box 发布包" >&2
   exit 1
 fi
 tar -xzf sing-box.tar.gz
+BIN="$(find . -type f -name sing-box | head -n 1)"
+test -n "$BIN"
+`, opts.Version, arch)
+	if out, runErr := opts.Runner(downloadScript); runErr != nil {
+		return nil, fmt.Errorf("下载或校验 sing-box 失败（已保留原有服务）: %w\n%s", runErr, strings.TrimSpace(out))
+	}
+
+	if opts.BeforeInstall != nil {
+		if err := opts.BeforeInstall(); err != nil {
+			return nil, err
+		}
+	}
+
+	installScript := `
+set -e
+WORK=/tmp/qy-sing-box-install
+cd "$WORK"
+mkdir -p /usr/local/bin /usr/local/etc/sing-box
 BIN="$(find . -type f -name sing-box | head -n 1)"
 test -n "$BIN"
 install -m 755 "$BIN" /usr/local/bin/sing-box
@@ -273,7 +287,7 @@ if command -v restorecon >/dev/null 2>&1; then
 fi
 /usr/local/bin/sing-box version
 rm -rf "$WORK"
-`, opts.Version, arch)
+`
 	if out, runErr := opts.Runner(installScript); runErr != nil {
 		return nil, fmt.Errorf("安装 sing-box 失败: %w\n%s", runErr, strings.TrimSpace(out))
 	}

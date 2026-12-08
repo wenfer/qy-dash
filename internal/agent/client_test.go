@@ -3,12 +3,18 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"qy-dash/internal/model"
+
+	"github.com/gorilla/websocket"
 )
 
 func TestAgentRegistrationVsHeartbeatReporting(t *testing.T) {
@@ -104,5 +110,87 @@ func TestNewClientUsesExplicitClientID(t *testing.T) {
 	}
 	if client.clientID != "92dcda0602a2ca29" {
 		t.Fatalf("expected explicit clientID 92dcda0602a2ca29, got %q", client.clientID)
+	}
+}
+
+func TestAgentRemoteFetchBlocksSSRFAndRedactsURLError(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+
+	frameCh := make(chan model.RemoteFetchResp, 4)
+	upgrader := websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return true }}
+	wsSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		for {
+			_, msg, err := conn.ReadMessage()
+			if err != nil {
+				return
+			}
+			ft, _, payload, ok := model.DecodeFrame(msg)
+			if !ok {
+				continue
+			}
+			if ft == model.FrameFetchResp {
+				var resp model.RemoteFetchResp
+				if json.Unmarshal(payload, &resp) == nil {
+					frameCh <- resp
+				}
+			}
+		}
+	}))
+	defer wsSrv.Close()
+
+	wsURL := "ws" + strings.TrimPrefix(wsSrv.URL, "http")
+	wsConn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
+	if err != nil {
+		t.Fatalf("dial ws failed: %v", err)
+	}
+	defer wsConn.Close()
+
+	client, err := NewClient(Config{
+		ServerURL: wsSrv.URL,
+		Secret:    "sec",
+		ClientID:  "ssrf-test-agent",
+	})
+	if err != nil {
+		t.Fatalf("NewClient failed: %v", err)
+	}
+	client.wsConn = wsConn
+
+	for _, targetURL := range []string{
+		"http://127.0.0.1:8080/sub?token=supersecret123",
+		"http://169.254.169.254/latest/meta-data/?secret=awskey",
+	} {
+		reqBytes, _ := json.Marshal(model.RemoteFetchReq{URL: targetURL, TimeoutSec: 3})
+		client.handleRemoteFetch(101, reqBytes)
+
+		select {
+		case resp := <-frameCh:
+			if resp.Error == "" {
+				t.Fatalf("expected SSRF error for %s, got empty error", targetURL)
+			}
+			if strings.Contains(resp.Error, "supersecret123") || strings.Contains(resp.Error, "awskey") {
+				t.Fatalf("remote fetch error leaked sensitive URL query: %s", resp.Error)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatalf("timed out waiting for FrameFetchResp for %s", targetURL)
+		}
+	}
+
+	// Verify redactURLError strips userinfo/path/query from *url.Error
+	uErr := &url.Error{
+		Op:  "Get",
+		URL: "https://user:pass@sub.example.com/api/v1/sub?token=leaky-tok",
+		Err: errors.New("dial tcp timeout"),
+	}
+	redacted := redactURLError(uErr)
+	if strings.Contains(redacted, "leaky-tok") || strings.Contains(redacted, "user:pass") {
+		t.Fatalf("redactURLError leaked credentials: %s", redacted)
+	}
+	if !strings.Contains(redacted, "https://sub.example.com/...") {
+		t.Fatalf("expected redacted scheme://host, got: %s", redacted)
 	}
 }

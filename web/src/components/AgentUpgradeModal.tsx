@@ -22,7 +22,7 @@ export const AgentUpgradeModal: React.FC<AgentUpgradeModalProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, isOpen);
 
   if (!isOpen || !upgradeInfo) return null;
 

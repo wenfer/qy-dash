@@ -3,6 +3,7 @@ import { ServerWithStats, TerminalShareSession, CreateTerminalShareResponse } fr
 import { createTerminalShare, listTerminalShares, revokeTerminalShare } from '../utils/api';
 import { buildTerminalShareCurl, buildTerminalSharePrompt } from '../utils/terminalShare';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
+import { showToast } from '../utils/feedback';
 import {
   X,
   Share2,
@@ -95,7 +96,7 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
       }
       await fetchShares();
     } catch (err: any) {
-      alert(`吊销失败: ${err.message}`);
+      showToast(`吊销失败: ${err.message}`, 'error');
     }
   };
 
@@ -132,7 +133,7 @@ export const TerminalShareModal: React.FC<TerminalShareModalProps> = ({ isOpen, 
 
   return (
     <div
-      className="fixed inset-0 z-50 glass-backdrop flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-[60] glass-backdrop flex items-center justify-center p-3 sm:p-4"
       {...backdropProps}
     >
       <div className="glass-modal rounded-xl max-w-2xl w-full flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[90vh]">

@@ -563,3 +563,64 @@ func TestStealthAgentTimeoutAndTouchLiveness(t *testing.T) {
 		t.Fatalf("expected stealth server to transition offline after 220s, got %s", srv.Status)
 	}
 }
+
+func TestManagerGetStatsCopyUpdateDiskStatsAndIdempotentStop(t *testing.T) {
+	db, err := store.InitDB(":memory:")
+	if err != nil {
+		t.Fatalf("InitDB failed: %v", err)
+	}
+	defer db.Close()
+
+	serverRepo := store.NewServerRepository(db)
+	nodeRepo := store.NewNodeRepository(db)
+	mgr := NewManager(serverRepo, nodeRepo, nil, 10*time.Second)
+
+	srv := &model.Server{
+		ID:          "srv-copy-test",
+		Name:        "CopyTest",
+		Host:        "203.0.113.88",
+		AuthType:    model.AuthTypeAgent,
+		NetworkType: model.NetworkTypeIPv4Only,
+		Status:      model.ServerStatusOnline,
+	}
+	if err := serverRepo.Create(srv); err != nil {
+		t.Fatal(err)
+	}
+	mgr.UpdateAgentStats(srv, &model.ProbeStats{
+		ServerID:    srv.ID,
+		DiskUsed:    100,
+		DiskTotal:   1000,
+		DiskPercent: 10.0,
+	})
+
+	// Mutating returned copy must not affect internal statsMap
+	copy1 := mgr.GetStats(srv.ID)
+	copy1.DiskUsed = 999999
+	if copy2 := mgr.GetStats(srv.ID); copy2.DiskUsed != 100 {
+		t.Fatalf("expected GetStats to return defensive copy, got DiskUsed=%d", copy2.DiskUsed)
+	}
+
+	// Concurrent UpdateAgentStats, GetStats, and UpdateDiskStats must be race-free
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			for j := 0; j < 20; j++ {
+				mgr.UpdateDiskStats(srv.ID, uint64(idx*100+j), 2000, 25.5)
+				if st := mgr.GetStats(srv.ID); st != nil {
+					_ = st.DiskUsed
+				}
+			}
+		}(i)
+	}
+	wg.Wait()
+
+	// ForgetServer & idempotent Stop
+	mgr.ForgetServer(srv.ID)
+	if mgr.GetStats(srv.ID) != nil {
+		t.Fatalf("expected nil stats after ForgetServer")
+	}
+	mgr.Stop()
+	mgr.Stop()
+}

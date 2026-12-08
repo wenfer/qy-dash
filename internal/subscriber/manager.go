@@ -426,9 +426,6 @@ func (m *Manager) Sweep(ctx context.Context) error {
 	if _, err := m.loadBuiltinNodes(); err != nil {
 		log.Printf("[订阅转换] 周期同步自建节点失败: %v", err)
 	}
-
-	// 异步扫描需要巡检送中状态的节点
-	go m.sweepSongzhongCheck(ctx)
 	return nil
 }
 
@@ -1953,9 +1950,15 @@ func (m *Manager) patrolAllNodesInternal(ctx context.Context, force bool) (*mode
 		return &rep, nil
 	}
 
-	// 找出所有需要巡检的唯一节点
+	interval := m.patrolInterval
+	if interval <= 0 {
+		interval = defaultPatrolInterval
+	}
+
+	// 找出所有需要巡检的唯一节点（非 force 模式下跳过冷却窗口内的节点）
 	seenKey := make(map[string]struct{})
 	var toCheck []model.ProxyNode
+	var cachedStatuses []*model.SubSongzhongStatus
 	for _, n := range nodes {
 		if n.IsTrafficInfo || nodeRequiresFronting(n) {
 			continue
@@ -1968,15 +1971,27 @@ func (m *Manager) patrolAllNodesInternal(ctx context.Context, force bool) (*mode
 			continue
 		}
 		seenKey[key] = struct{}{}
+		if !force {
+			if prevVal, ok := m.songzhongMap.Load(key); ok {
+				if prev, ok := prevVal.(*model.SubSongzhongStatus); ok && prev != nil && !prev.CheckedAt.IsZero() && time.Since(prev.CheckedAt) < interval {
+					cachedStatuses = append(cachedStatuses, prev)
+					continue
+				}
+			}
+		}
 		toCheck = append(toCheck, n)
 	}
 
 	toSave := m.evaluateAndSaveNodes(ctx, toCheck)
+	allStatuses := make([]*model.SubSongzhongStatus, 0, len(cachedStatuses)+len(toSave))
+	allStatuses = append(allStatuses, cachedStatuses...)
+	allStatuses = append(allStatuses, toSave...)
+
 	var aliveCount, deadCount, szCount int
 	var totalLat float64
 	var latencyCount int
 
-	for _, st := range toSave {
+	for _, st := range allStatuses {
 		if st.IsAlive {
 			aliveCount++
 			if st.LatencyMs > 0 {
@@ -2007,7 +2022,7 @@ func (m *Manager) patrolAllNodesInternal(ctx context.Context, force bool) (*mode
 	m.patrolReport = model.NodePatrolReport{
 		LastPatrolAt:    nowUTC,
 		IsPatrolling:    false,
-		TotalNodes:      len(toCheck),
+		TotalNodes:      len(allStatuses),
 		AliveNodes:      aliveCount,
 		DeadNodes:       deadCount,
 		SongzhongNodes:  szCount,

@@ -14,6 +14,7 @@ import { FleetActionType, OpsCronTask, ServerWithStats, ShellScript } from '../.
 import { createCronTask, deleteCronTask, runCronTaskNow, updateCronTask } from '../../utils/api';
 import { formatRelativeTime } from '../../utils/format';
 import { useModalBackdrop } from '../../hooks/useModalBackdrop';
+import { confirmAction } from '../../utils/feedback';
 
 interface CronTasksTabProps {
   tasks: OpsCronTask[];
@@ -67,7 +68,7 @@ export const CronTasksTab: React.FC<CronTasksTabProps> = ({
 
   const backdropProps = useModalBackdrop(() => {
     if (!saving) setModalOpen(false);
-  });
+  }, modalOpen);
 
   const openCreate = () => {
     setEditing(null);
@@ -169,7 +170,13 @@ export const CronTasksTab: React.FC<CronTasksTabProps> = ({
   };
 
   const handleDelete = async (t: OpsCronTask) => {
-    if (!window.confirm(`确定删除定时任务「${t.name}」吗？`)) return;
+    const confirmed = await confirmAction({
+      title: '删除定时任务',
+      message: `删除定时任务“${t.name}”后无法恢复。`,
+      confirmLabel: '删除',
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       await deleteCronTask(t.id);
       onNotify('定时任务已删除');

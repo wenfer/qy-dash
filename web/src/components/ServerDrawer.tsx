@@ -15,10 +15,8 @@ import {
   Settings,
   Trash2,
   ArrowUpCircle,
-  Edit2,
   HardDrive,
   FileText,
-  WifiOff,
   Loader2,
   Power,
   AlertTriangle,
@@ -30,7 +28,6 @@ import {
   Boxes,
   Share2,
   Terminal,
-  SquareTerminal,
   Copy,
   Check,
   Zap,
@@ -41,6 +38,7 @@ import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNod
 import { copyToClipboard } from '../utils/clipboard';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
 import { cleanServerDisk, controlServerPower, getServerRouteTest, runFullGFWDetection, getServerIPStack, setServerIPStack, getAgentInstallInfo, ServerIPStackStatus, requestJson, requestPostJson, requestDelete } from '../utils/api';
+import { confirmAction } from '../utils/feedback';
 import { buildAgentInstallCommands } from '../utils/agentInstall';
 import { formatPrice, getRenewalInfo } from '../utils/billing';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
@@ -155,7 +153,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   const [cleanFeedback, setCleanFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
   const [powerLoading, setPowerLoading] = React.useState<'reboot' | 'shutdown' | null>(null);
   const [powerFeedback, setPowerFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
-  const [powerConfirmAction, setPowerConfirmAction] = React.useState<'reboot' | 'shutdown' | null>(null);
   const [routeSummary, setRouteSummary] = React.useState<string | null>(null);
   const [checkingGFW, setCheckingGFW] = React.useState(false);
   const [gfwFeedback, setGfwFeedback] = React.useState<string | null>(null);
@@ -172,6 +169,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   const [reinstallLoading, setReinstallLoading] = React.useState(false);
   const [reinstallError, setReinstallError] = React.useState<string | null>(null);
   const [reinstallCopied, setReinstallCopied] = React.useState(false);
+  const [drawerTab, setDrawerTab] = React.useState<'overview' | 'proxy' | 'maint'>('overview');
   const closeButtonRef = React.useRef<HTMLButtonElement | null>(null);
 
   const handleToggleReinstallCmd = async () => {
@@ -206,7 +204,13 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
         ? `${label} 承载面板管理通道，系统已配置豁免，面板通信不受影响。\n` +
           `禁用后，主机经 ${label} 出站访问互联网将被阻断（用于规避 IPv6 送中、GFW 污染）。\n`
         : `禁用后，主机经 ${label} 出站将被阻断（用于规避 IPv6 送中、GFW 污染），入站与管理通道不受影响。\n`;
-      if (!window.confirm(`确认禁用 ${label} 出网？\n\n${warning}`)) {
+      const confirmed = await confirmAction({
+        title: `禁用 ${label} 出网`,
+        message: warning.trim(),
+        confirmLabel: '禁用',
+        destructive: true,
+      });
+      if (!confirmed) {
         return;
       }
     }
@@ -303,29 +307,39 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   };
 
   useEffect(() => {
+    let cancelled = false;
     if (isOpen && item?.server.id) {
+      setDrawerTab('overview');
       setShowReinstallCmd(false);
       setReinstallInfo(null);
       setReinstallError(null);
       setReinstallCopied(false);
       getServerRouteTest(item.server.id)
         .then((res: any) => {
+          if (cancelled) return;
           if (res && res.overall_summary) {
             setRouteSummary(res.overall_summary);
           } else {
             setRouteSummary(null);
           }
         })
-        .catch(() => setRouteSummary(null));
+        .catch(() => {
+          if (!cancelled) setRouteSummary(null);
+        });
 
       setIPStackLoading(true);
       getServerIPStack(item.server.id)
-        .then(setIPStack)
-        .catch(() => setIPStack(null))
-        .finally(() => setIPStackLoading(false));
+        .then((res) => {
+          if (!cancelled) setIPStack(res);
+        })
+        .catch(() => {
+          if (!cancelled) setIPStack(null);
+        })
+        .finally(() => {
+          if (!cancelled) setIPStackLoading(false);
+        });
     } else {
       setPowerFeedback(null);
-      setPowerConfirmAction(null);
       setRouteSummary(null);
       setGfwFeedback(null);
       setGfwProxyWarning(null);
@@ -333,6 +347,9 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
       setIPStackFeedback(null);
       setIPStackBusy(null);
     }
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, item?.server.id]);
 
   useEffect(() => {
@@ -364,7 +381,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     try {
       const res = await cleanServerDisk(item.server.id);
       setCleanFeedback({
-        text: `清理成功！释放 ${res.freed_human} 空间，当前磁盘占用 ${res.disk_percent.toFixed(1)}%`,
+        text: `清理完成，释放 ${res.freed_human} 空间，当前磁盘占用 ${res.disk_percent.toFixed(1)}%`,
         isError: false,
       });
       onRefresh?.();
@@ -384,7 +401,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     if (!item?.server.id || powerLoading) return;
     setPowerLoading(action);
     setPowerFeedback(null);
-    setPowerConfirmAction(null);
     try {
       const res = await controlServerPower(item.server.id, action);
       setPowerFeedback({
@@ -404,6 +420,22 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     }
   };
 
+  const handleRequestPower = async (action: 'reboot' | 'shutdown') => {
+    if (!item || powerLoading) return;
+    const isReboot = action === 'reboot';
+    const confirmed = await confirmAction({
+      title: isReboot ? '重启主机' : '关闭主机',
+      message: isReboot
+        ? `“${item.server.name}”将立即重启，重启期间网络、SSH 及代理服务会短暂中断。`
+        : `“${item.server.name}”将关机停止运行，之后需在服务商控制台手动开机。`,
+      confirmLabel: isReboot ? '重启' : '关机',
+      destructive: true,
+    });
+    if (confirmed) {
+      await handleExecutePower(action);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-[45] overflow-hidden">
       {/* Backdrop */}
@@ -414,62 +446,108 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
 
       <div className="fixed inset-y-0 right-0 w-full sm:w-auto max-w-full flex sm:pl-10">
         <div
-          className="w-full sm:w-screen max-w-md glass-modal border-l border-slate-200/70 dark:border-white/10 flex flex-col justify-between animate-in slide-in-from-right duration-200"
+          className="w-full sm:w-screen max-w-md glass-modal rounded-l-[22px] border-l border-slate-200/70 dark:border-white/10 flex flex-col overflow-hidden animate-in slide-in-from-right duration-200"
           role="dialog"
           aria-modal="true"
           aria-labelledby="server-drawer-title"
         >
           {/* Drawer Header */}
-          <div className="p-5 border-b glass-chrome flex items-start justify-between">
-            <div className="min-w-0 pr-3">
-              <div className="flex items-center space-x-2.5">
+          <div className="px-5 py-4 border-b glass-chrome flex items-start justify-between gap-2 shrink-0">
+            <div className="min-w-0 pr-2">
+              <div className="flex items-center space-x-2">
                 <span
                   className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                     isOnline ? 'bg-ok' : 'bg-bad'
                   }`}
                 />
-                <h2 id="server-drawer-title" className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight truncate" title={s.name}>
+                <h2 id="server-drawer-title" className="text-lg font-semibold text-slate-900 dark:text-white tracking-tight truncate" title={s.name}>
                   {s.name}
                 </h2>
-                <span
-                  className={`text-2xs font-semibold px-2 py-0.5 rounded-sm border inline-flex items-center gap-1 ${
-                    isOnline
-                      ? 'bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                      : 'bg-white/55 dark:bg-white/[0.08] text-bad border-slate-200 dark:border-slate-700'
-                  }`}
-                >
-                  {!isOnline && <WifiOff size={10} />}
-                  <span>{isOnline ? '在线' : '离线'}</span>
-                </span>
+                {node && (
+                  <span className="text-2xs font-mono px-2 py-0.5 rounded-full glass-seg text-slate-700 dark:text-slate-300 shrink-0">
+                    {node.core === 'sing-box' ? 'sing-box' : 'xray'}
+                  </span>
+                )}
                 {s.stealth_report && (
                   <span
-                    className="text-2xs font-medium px-2 py-0.5 rounded-sm border bg-white/55 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
-                    title={`静默上报已启用${s.stealth_no_tunnel ? '（无常驻连接）' : ''}：间隔 ~${s.stealth_interval_sec || 60}s，活跃连接数 >= ${s.stealth_conn_threshold || 300} 时暂停上报`}
+                    className="text-2xs font-medium px-2 py-0.5 rounded-full glass-seg text-slate-600 dark:text-slate-300 shrink-0"
+                    title={`低频上报已启用${s.stealth_no_tunnel ? '（无常驻连接）' : ''}：间隔 ~${s.stealth_interval_sec || 60}s，活跃连接数 >= ${s.stealth_conn_threshold || 300} 时暂停上报`}
                   >
-                    {s.stealth_no_tunnel ? '静默 · 无长连' : '静默上报'}
+                    {s.stealth_no_tunnel ? '低频 · 无长连' : '低频上报'}
                   </span>
                 )}
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono truncate flex items-center gap-1.5">
-                <span>{s.host ? (privacyMode ? maskHost(s.host) : s.host) : '待分配/未探测到公网 IP'}</span>
+                <span>{s.host ? (privacyMode ? maskHost(s.host) : s.host) : '待分配/未获取公网 IP'}</span>
                 <span>&bull;</span>
                 <span title={stats?.os || 'Linux'}>{formatOS(stats?.os)}{stats?.arch ? ` (${formatArch(stats.arch)})` : ''}</span>
               </p>
             </div>
-            <button
-              ref={closeButtonRef}
-              type="button"
-              onClick={onClose}
-              aria-label="关闭主机管理抽屉"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer shrink-0"
-              title="关闭抽屉 (Esc)"
-            >
-              <X size={18} />
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              {onOpenTerminal && (
+                <button
+                  type="button"
+                  onClick={() => onOpenTerminal(item)}
+                  className="px-2.5 py-1 rounded-full bg-accent hover:bg-accent/90 text-white text-xs font-medium transition cursor-pointer"
+                  title="打开终端"
+                >
+                  终端
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onEdit(item)}
+                className="px-2.5 py-1 rounded-full glass-btn text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                title="编辑主机"
+              >
+                编辑
+              </button>
+              <button
+                ref={closeButtonRef}
+                type="button"
+                onClick={onClose}
+                aria-label="关闭主机详情"
+                className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer shrink-0"
+                title="关闭 (Esc)"
+              >
+                <X size={17} />
+              </button>
+            </div>
+          </div>
+
+          {/* Segmented Tab Switcher */}
+          <div className="px-5 py-2.5 border-b glass-chrome shrink-0">
+            <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-full glass-seg text-xs" role="tablist" aria-label="主机详情视图">
+              {([
+                { id: 'overview', label: '概览' },
+                { id: 'proxy', label: '代理' },
+                { id: 'maint', label: '维护' },
+              ] as const).map((tab) => {
+                const active = drawerTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setDrawerTab(tab.id)}
+                    className={`py-1.5 rounded-full text-xs transition cursor-pointer ${
+                      active
+                        ? 'glass-seg-active font-semibold'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Drawer Content Body */}
           <div className="flex-1 overflow-y-auto p-5 space-y-5">
+            {drawerTab === 'overview' && (
+              <>
             {/* VPS 商家与账单续费 */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
@@ -672,12 +750,181 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               </div>
             )}
 
-            {/* 1. Network & System Diagnostic Tools */}
-            <div>
-              <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
-                网络与运维诊断
-              </div>
-              <div className="border-y border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800">
+                {/* QY-Agent Telemetry Status */}
+                <div className="py-2.5 px-3 rounded-[14px] glass-section flex items-center justify-between text-xs gap-2">
+                  <div className="flex items-center space-x-2 min-w-0">
+                    <span className="font-medium text-slate-800 dark:text-slate-200 shrink-0">探针 Agent</span>
+                    <span
+                      className={`text-xs font-mono px-1.5 py-0.5 rounded-sm shrink-0 ${
+                        canUpgrade
+                          ? 'bg-white/55 dark:bg-white/[0.08] text-warn border border-slate-300 dark:border-slate-700 font-semibold'
+                          : 'bg-white/55 dark:bg-white/[0.08] text-accent border border-slate-200 dark:border-transparent'
+                      }`}
+                      title={`当前探针 Agent 运行版本: v${stats?.agent_version || '未知'}${canUpgrade ? ` (可更新至 v${APP_VERSION})` : ''}`}
+                    >
+                      v{stats?.agent_version || '--'}
+                    </span>
+                  </div>
+                  <div className="text-2xs text-slate-500 dark:text-slate-400 font-mono truncate text-right" title={`完整时间: ${lastReport.full}`}>
+                    运行 {formatUptime(stats?.uptime_seconds ?? 0)} &bull; 上报 {lastReport.relative}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {drawerTab === 'proxy' && (
+              <>
+                {/* 代理核心服务与节点 */}
+                <div>
+                  <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2 flex items-center justify-between">
+                    <span>代理服务</span>
+                    {node && (
+                      <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-2xs font-medium glass-seg text-slate-700 dark:text-slate-300">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            node.is_running ? 'bg-ok' : 'bg-slate-400 dark:bg-slate-500'
+                          }`}
+                        />
+                        <span>{node.is_running ? '运行中' : '已停止'}</span>
+                      </span>
+                    )}
+                  </div>
+
+                  {node ? (
+                    <div className="space-y-3">
+                      <div className="space-y-2 text-xs">
+                        <div>
+                          <div className="text-2xs text-slate-500 dark:text-slate-400">节点名称</div>
+                          <div className="text-slate-900 dark:text-slate-100 font-semibold mt-0.5 truncate" title={formatNodeName(s.country_code, s.name)}>
+                            {formatNodeName(s.country_code, s.name)}
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 border-y border-slate-200 dark:border-slate-800 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
+                          {proxyNodes.map((proxyNode) => (
+                            <div key={proxyNode.id || `${proxyNode.protocol}-${proxyNode.listen_port}`} className="py-2 sm:px-3 first:pl-0 last:pr-0">
+                              <div className="text-2xs text-slate-500 dark:text-slate-400">{nodeProtocolLabel(proxyNode)} · {nodeTransport(proxyNode).toUpperCase()}</div>
+                              <div className="font-mono text-slate-800 dark:text-slate-200 font-semibold mt-0.5">
+                                :{privacyMode ? MASKED_PORT : proxyNode.listen_port}
+                                {proxyNode.port_hopping && !privacyMode && (
+                                  <span className="ml-1.5 text-2xs font-normal text-accent">
+                                    (跳跃 {proxyNode.port_hopping})
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="text-2xs text-slate-500 dark:text-slate-400">核心：{node.core === 'sing-box' ? 'sing-box' : 'Xray-core'}</div>
+                      </div>
+
+                      {node.server_name && (
+                        <div className="text-xs">
+                          <div className="text-2xs text-slate-500 dark:text-slate-400">伪装域名 (Reality SNI)</div>
+                          <div className="font-mono text-accent truncate mt-0.5">
+                            {privacyMode ? maskDomain(node.server_name) : node.server_name}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800/60 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onToggleXray(item, node.is_running ? 'stop' : 'start')}
+                          className={`px-3 py-1.5 rounded-full text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer glass-btn ${
+                            node.is_running ? 'hover:text-bad' : 'hover:text-ok'
+                          }`}
+                        >
+                          {node.is_running ? (
+                            <>
+                              <Pause size={12} />
+                              <span>停止</span>
+                            </>
+                          ) : (
+                            <>
+                              <Play size={12} />
+                              <span>启动</span>
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onToggleXray(item, 'restart')}
+                          className="px-3 py-1.5 rounded-full glass-btn text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-warn transition flex items-center space-x-1.5 cursor-pointer"
+                          title="重载或重启代理核心"
+                        >
+                          <RotateCw size={12} />
+                          <span>重启</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onManageXrayConfig(item)}
+                          className="px-3 py-1.5 rounded-full glass-btn text-xs font-medium text-slate-700 dark:text-slate-200 transition flex items-center space-x-1.5 cursor-pointer"
+                        >
+                          <FileCode size={12} />
+                          <span>配置</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onDeploy(item)}
+                          className="px-3 py-1.5 rounded-full glass-btn text-xs font-medium text-accent transition flex items-center space-x-1.5 cursor-pointer"
+                          title="重新配置或切换核心"
+                        >
+                          <Settings size={12} className="text-accent" />
+                          <span>重装核心</span>
+                        </button>
+
+                        {onOpenWARP && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenWARP(item)}
+                            className={`px-3 py-1.5 rounded-full text-xs font-medium border transition flex items-center space-x-1.5 cursor-pointer ${
+                              s.warp_enabled
+                                ? 'bg-accent/15 border-accent/40 text-accent'
+                                : 'glass-btn text-slate-700 dark:text-slate-200'
+                            }`}
+                            title="配置出站 WARP 分流"
+                          >
+                            <ShieldCheck size={12} className={s.warp_enabled ? 'text-accent' : ''} />
+                            <span>{s.warp_enabled ? 'WARP 已开启' : 'WARP'}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="glass-section border-dashed rounded-[14px] p-4 text-center space-y-2.5">
+                      <ShieldCheck size={24} className="text-slate-400 dark:text-slate-600 mx-auto" />
+                      <div className="text-xs text-slate-600 dark:text-slate-300 font-medium">尚未部署代理节点</div>
+                      <div className="flex items-center justify-center space-x-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => onDeploy(item)}
+                          className="px-3.5 py-1.5 rounded-full bg-accent hover:bg-accent/90 text-white text-xs font-medium transition cursor-pointer"
+                        >
+                          部署代理核心
+                        </button>
+                        {onOpenWARP && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenWARP(item)}
+                            className="px-3 py-1.5 rounded-full glass-btn text-slate-700 dark:text-slate-200 text-xs font-medium transition cursor-pointer"
+                          >
+                            {s.warp_enabled ? 'WARP 已开启' : '预配置 WARP'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Network Diagnostic Tools */}
+                <div>
+                  <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                    网络测试与出网控制
+                  </div>
+                  <div className="border-y border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800">
                 {/* IP Quality & Songzhong Probe */}
                 {onCheckIPQuality && (
                   <div className="py-3 flex items-center justify-between">
@@ -692,7 +939,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </div>
                     <button
                       onClick={() => onCheckIPQuality(item)}
-                      className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-xs"
+                      className="px-3 py-1.5 rounded-full glass-btn text-xs font-medium text-slate-700 dark:text-slate-200 transition cursor-pointer shrink-0"
                     >
                       开始检测
                     </button>
@@ -705,18 +952,18 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <div className="flex items-center space-x-2.5 min-w-0 pr-2">
                       <Cpu size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
                       <div className="min-w-0">
-                        <div className="text-xs font-medium text-slate-800 dark:text-white">NodeQuality (NQ) 综合体检</div>
+                        <div className="text-xs font-medium text-slate-800 dark:text-white">NodeQuality 网络与性能测试</div>
                         <div className="text-2xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
-                          硬件、IP 质量、网络测速与三网回程测评
+                          硬件、IP 质量、网络测速与三网回程测试
                         </div>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => onRunNQTest(item)}
-                      className="min-h-8 px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-xs"
+                      className="min-h-8 px-3 py-1.5 rounded-full glass-btn text-xs font-medium text-slate-700 dark:text-slate-200 transition cursor-pointer shrink-0"
                     >
-                      开始测评
+                      开始测试
                     </button>
                   </div>
                 )}
@@ -727,7 +974,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     <div className="flex items-center space-x-2.5 min-w-0 pr-2">
                       <Activity size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
                       <div className="min-w-0">
-                        <div className="text-xs font-medium text-slate-800 dark:text-white">节点连通性检查</div>
+                        <div className="text-xs font-medium text-slate-800 dark:text-white">节点连通性测试</div>
                         <div className="text-2xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                           {useProtocolProbe ? '代理出网与直连握手' : 'TCP / UDP 端口监听'}
                         </div>
@@ -739,7 +986,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                         if (useProtocolProbe && item.node?.is_running !== false) onProbeXray?.(item);
                         else onCheckPortConnectivity?.(item);
                       }}
-                      className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-xs"
+                      className="px-3 py-1.5 rounded-full glass-btn text-xs font-medium text-slate-700 dark:text-slate-200 transition cursor-pointer shrink-0"
                     >
                       开始检测
                     </button>
@@ -985,44 +1232,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                   )}
                 </div>
 
-                {/* Disk Space Reclamation & Hygiene */}
-                <div className="py-3 flex flex-col space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2.5 min-w-0 pr-2">
-                      <HardDrive size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
-                      <div className="min-w-0">
-                        <div className="text-xs font-medium text-slate-800 dark:text-white">磁盘空间清理</div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                          已用 {formatBytes(stats?.disk_used ?? 0)} / {formatBytes(stats?.disk_total ?? 0)} ({(stats?.disk_percent ?? 0).toFixed(1)}%)
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      disabled={cleaningDisk || !isOnline}
-                      onClick={handleCleanDisk}
-                      className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 disabled:opacity-50 flex items-center gap-1.5 shadow-xs"
-                    >
-                      {cleaningDisk ? (
-                        <>
-                          <Loader2 size={13} className="animate-spin text-accent" />
-                          <span>清理中...</span>
-                        </>
-                      ) : (
-                        <span>一键清理</span>
-                      )}
-                    </button>
-                  </div>
-                  {cleanFeedback && (
-                    <div className={`text-xs px-2.5 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] ${
-                      cleanFeedback.isError
-                        ? 'text-bad font-medium'
-                        : 'text-ok font-medium'
-                    }`}>
-                      {cleanFeedback.text}
-                    </div>
-                  )}
-                </div>
-
                 {/* China Route Test (9929, 4837, CN2 GIA, CMIN2) */}
                 <div className="py-3 flex flex-col space-y-2">
                   <div className="flex items-center justify-between">
@@ -1048,7 +1257,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </div>
                     <button
                       onClick={() => onTestRoute?.(item)}
-                      className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-transparent transition cursor-pointer shrink-0 shadow-xs flex items-center gap-1.5"
+                      className="px-3 py-1.5 rounded-full glass-btn text-xs font-medium text-slate-700 dark:text-slate-200 transition cursor-pointer shrink-0 flex items-center gap-1.5"
                     >
                       <span>{routeSummary ? '查看线路' : '测试线路'}</span>
                     </button>
@@ -1057,491 +1266,286 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
               </div>
             </div>
 
-            {/* 2. Xray Service Section */}
-            <div>
-              <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2 flex items-center justify-between">
-                <span>代理节点服务</span>
-                {node && (
-                  <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-sm text-2xs font-medium bg-white/55 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        node.is_running ? 'bg-ok' : 'bg-slate-400 dark:bg-slate-500'
-                      }`}
-                    />
-                    <span>{node.is_running ? '服务运行中' : '服务已停止'}</span>
-                  </span>
-                )}
-              </div>
-
-              {node ? (
-                <div className="space-y-3">
-                  {/* Service Meta Details */}
-                  <div className="space-y-2 text-xs">
-                    <div>
-                      <div className="text-2xs text-slate-500 dark:text-slate-400">节点名称</div>
-                      <div className="text-slate-900 dark:text-slate-100 font-semibold mt-0.5 truncate" title={formatNodeName(s.country_code, s.name)}>
-                        {formatNodeName(s.country_code, s.name)}
+                {/* 插件功能与扩展 */}
+                {drawerActions.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                      <div className="flex items-center space-x-1.5">
+                        <Boxes size={14} className="text-accent" />
+                        <span>插件扩展</span>
                       </div>
+                      <span className="text-2xs text-slate-400 dark:text-slate-500 font-mono">
+                        {drawerActions.length} 个扩展
+                      </span>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 border-y border-slate-200 dark:border-slate-800 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
-                      {proxyNodes.map((proxyNode) => (
-                        <div key={proxyNode.id || `${proxyNode.protocol}-${proxyNode.listen_port}`} className="py-2 sm:px-3 first:pl-0 last:pr-0">
-                          <div className="text-2xs text-slate-500 dark:text-slate-400">{nodeProtocolLabel(proxyNode)} · {nodeTransport(proxyNode).toUpperCase()}</div>
-                          <div className="font-mono text-slate-800 dark:text-slate-200 font-semibold mt-0.5">
-                            :{privacyMode ? MASKED_PORT : proxyNode.listen_port}
-                            {proxyNode.port_hopping && !privacyMode && (
-                              <span className="ml-1.5 text-2xs font-normal text-accent">
-                                (跳跃 {proxyNode.port_hopping})
-                              </span>
-                            )}
-                          </div>
-                        </div>
+                    <div className="p-3 rounded-[14px] glass-section flex flex-wrap gap-2">
+                      {drawerActions.map((action) => (
+                        <PluginDrawerActionButton
+                          key={action.id}
+                          action={action}
+                          context={drawerContext}
+                        />
                       ))}
                     </div>
-                    <div className="text-2xs text-slate-500 dark:text-slate-400">核心：{node.core === 'sing-box' ? 'sing-box' : 'Xray-core'}</div>
                   </div>
-
-                  {node.server_name && (
-                    <div className="text-xs">
-                      <div className="text-2xs text-slate-500 dark:text-slate-400">伪装域名 (Reality SNI)</div>
-                      <div className="font-mono text-accent truncate mt-0.5">
-                        {privacyMode ? maskDomain(node.server_name) : node.server_name}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Actions Deck */}
-                  <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800/60 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onToggleXray(item, node.is_running ? 'stop' : 'start')}
-                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-xs ${
-                        node.is_running
-                          ? 'text-slate-700 dark:text-slate-200 hover:text-bad'
-                          : 'text-slate-700 dark:text-slate-200 hover:text-ok'
-                      }`}
-                    >
-                      {node.is_running ? (
-                        <>
-                          <Pause size={12} />
-                          <span>停止服务</span>
-                        </>
-                      ) : (
-                        <>
-                          <Play size={12} />
-                          <span>启动服务</span>
-                        </>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onToggleXray(item, 'restart')}
-                      className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-warn border border-slate-200 dark:border-slate-700 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-                      title="重载或重启代理核心服务"
-                    >
-                      <RotateCw size={12} />
-                      <span>重启服务</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onManageXrayConfig(item)}
-                      className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-                    >
-                      <FileCode size={12} />
-                      <span>查看配置</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onDeploy(item)}
-                      className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-accent hover:text-accent border border-slate-200 dark:border-slate-700 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-                      title="重新配置或切换核心"
-                    >
-                      <Settings size={12} className="text-accent" />
-                      <span>重新安装</span>
-                    </button>
-
-                    {onOpenWARP && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenWARP(item)}
-                        className={`px-3 py-1.5 rounded-md text-xs font-medium border transition flex items-center space-x-1.5 cursor-pointer shadow-xs ${
-                          s.warp_enabled
-                            ? 'bg-accent/15 border-accent/40 text-accent'
-                            : 'bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
-                        }`}
-                        title="配置该节点出站 WARP 分流（AI/流媒体/防送中）"
-                      >
-                        <ShieldCheck size={12} className={s.warp_enabled ? 'text-accent' : ''} />
-                        <span>{s.warp_enabled ? 'WARP 分流已开启' : 'WARP 分流'}</span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => onUninstallXray(item)}
-                      className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-bad hover:text-bad border border-slate-300 dark:border-slate-700 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-                    >
-                      <Trash2 size={12} />
-                      <span>卸载扩展</span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="glass-section border-dashed rounded-lg p-4 text-center space-y-2.5">
-                  <ShieldCheck size={26} className="text-slate-400 dark:text-slate-600 mx-auto" />
-                  <div className="text-xs text-slate-600 dark:text-slate-300 font-medium">尚未部署代理节点</div>
-                  <div className="flex items-center justify-center space-x-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => onDeploy(item)}
-                      className="px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent/85 text-white text-xs font-medium transition cursor-pointer shadow-xs"
-                    >
-                      部署代理核心
-                    </button>
-                    {onOpenWARP && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenWARP(item)}
-                        className="px-3 py-1.5 rounded-lg bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-medium transition cursor-pointer shadow-xs"
-                      >
-                        {s.warp_enabled ? 'WARP 分流已开启' : '预配置 WARP'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* 3. QY-Agent Telemetry Status */}
-            <div className="py-2.5 px-3 rounded-lg glass-section flex items-center justify-between text-xs gap-2">
-              <div className="flex items-center space-x-2 min-w-0">
-                <span className="font-medium text-slate-800 dark:text-slate-200 shrink-0">探针 Agent</span>
-                <span
-                  className={`text-xs font-mono px-1.5 py-0.5 rounded-sm shrink-0 ${
-                    canUpgrade
-                      ? 'bg-white/55 dark:bg-white/[0.08] text-warn border border-slate-300 dark:border-slate-700 font-semibold'
-                      : 'bg-white/55 dark:bg-white/[0.08] text-accent border border-slate-200 dark:border-transparent'
-                  }`}
-                  title={`当前探针 Agent 运行版本: v${stats?.agent_version || '未知'}${canUpgrade ? ` (可升级至 v${APP_VERSION})` : ''}`}
-                >
-                  v{stats?.agent_version || '--'}
-                </span>
-              </div>
-              <div className="text-2xs text-slate-500 dark:text-slate-400 font-mono truncate text-right" title={`完整时间: ${lastReport.full}`}>
-                运行 {formatUptime(stats?.uptime_seconds ?? 0)} &bull; 上报 {lastReport.relative}
-              </div>
-            </div>
-
-            {/* 4. 插件功能与扩展 (Plugin Drawer Actions) */}
-            {drawerActions.length > 0 && (
-              <div className="space-y-2">
-                <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                  <div className="flex items-center space-x-1.5">
-                    <Boxes size={14} className="text-accent" />
-                    <span>插件功能与扩展</span>
-                  </div>
-                  <span className="text-2xs text-slate-400 dark:text-slate-500 font-mono">
-                    {drawerActions.length} 个扩展
-                  </span>
-                </div>
-                <div className="p-3 rounded-lg glass-section flex flex-wrap gap-2">
-                  {drawerActions.map((action) => (
-                    <PluginDrawerActionButton
-                      key={action.id}
-                      action={action}
-                      context={drawerContext}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Drawer Footer: 探针维护、系统管理与操作 */}
-          <div className="border-t glass-chrome p-4 space-y-3 shrink-0">
-            {/* Inline Power Confirmation Dialog */}
-            {powerConfirmAction && (
-              <div className="p-3 rounded-lg bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800 text-xs space-y-2 shadow-sm">
-                <div className="flex items-start space-x-2">
-                  <AlertTriangle
-                    size={14}
-                    className={
-                      powerConfirmAction === 'reboot'
-                        ? 'text-warn mt-0.5 shrink-0'
-                        : 'text-bad mt-0.5 shrink-0'
-                    }
-                  />
-                  <div className="flex-1 text-slate-700 dark:text-slate-300 leading-snug">
-                    {powerConfirmAction === 'reboot' ? (
-                      <>
-                        确定要<span className="font-semibold text-warn">重启</span>主机「{s.name}」吗？
-                        <span className="block text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
-                          重启过程中网络通信、SSH 以及代理节点服务将短暂中断。
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        确定要<span className="font-semibold text-bad">关闭</span>主机「{s.name}」吗？
-                        <span className="block text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
-                          关机后主机停止运行，需到服务商控制台手动开机。
-                        </span>
-                      </>
-                    )}
-                  </div>
-                </div>
-                <div className="flex justify-end space-x-2 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setPowerConfirmAction(null)}
-                    className="px-2.5 py-1 rounded-md bg-white/55 dark:bg-white/[0.08] hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium transition cursor-pointer"
-                  >
-                    取消
-                  </button>
-                  <button
-                    type="button"
-                    disabled={powerLoading !== null}
-                    onClick={() => handleExecutePower(powerConfirmAction)}
-                    className={`px-3 py-1 rounded-md text-xs font-medium text-white transition cursor-pointer flex items-center space-x-1 shadow-xs ${
-                      powerConfirmAction === 'reboot'
-                        ? 'bg-warn hover:bg-warn/85'
-                        : 'bg-bad hover:bg-bad/85'
-                    }`}
-                  >
-                    {powerLoading ? (
-                      <>
-                        <Loader2 size={11} className="animate-spin" />
-                        <span>下发中...</span>
-                      </>
-                    ) : (
-                      <span>确认{powerConfirmAction === 'reboot' ? '重启' : '关机'}</span>
-                    )}
-                  </button>
-                </div>
-              </div>
+                )}
+              </>
             )}
 
-            {/* Power Command Feedback Notification */}
-            {powerFeedback && (
-              <div
-                className={`text-xs px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-white/10 ${
-                  powerFeedback.isError
-                    ? 'text-bad font-medium'
-                    : 'text-ok font-medium'
-                }`}
-              >
-                {powerFeedback.text}
-              </div>
-            )}
+            {drawerTab === 'maint' && (
+              <>
+                {/* 日常维护 */}
+                <div className="p-4 rounded-[14px] glass-section space-y-3">
+                  <div className="text-sm font-semibold text-slate-800 dark:text-white">日常维护</div>
 
-            {/* Re-onboard / Reinstall Command Panel (Bound to current server.id) */}
-            {showReinstallCmd && (
-              <div className="p-3 rounded-md bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center space-x-2 min-w-0">
-                    <span className="font-semibold text-slate-900 dark:text-white shrink-0">重新接入当前节点</span>
-                    <code className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate select-all">{s.id}</code>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowReinstallCmd(false)}
-                    className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer shrink-0"
-                    aria-label="收起接入命令"
-                  >
-                    <X size={13} />
-                  </button>
-                </div>
-                {reinstallLoading ? (
-                  <div className="py-2 text-2xs text-slate-500 flex items-center space-x-1.5">
-                    <Loader2 size={12} className="animate-spin text-accent" />
-                    <span>正在生成节点绑定命令...</span>
-                  </div>
-                ) : reinstallError ? (
-                  <div className="text-2xs text-bad">{reinstallError}</div>
-                ) : reinstallInfo ? (() => {
-                  const cmds = buildAgentInstallCommands({
-                    serverUrl: reinstallInfo.server_url || window.location.origin,
-                    secret: reinstallInfo.secret,
-                    nodeId: s.id,
-                    useSudo: reinstallSudo,
-                    stealthReport: Boolean(s.stealth_report),
-                    stealthNoTunnel: Boolean(s.stealth_no_tunnel),
-                  });
-                  const cmdText =
-                    reinstallTool === 'curl'
-                      ? cmds.curlCommand
-                      : reinstallTool === 'wget'
-                      ? cmds.wgetCommand
-                      : cmds.dockerCommand;
-                  return (
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center space-x-2">
-                          <div className="flex items-center bg-white/55 dark:bg-white/[0.06] border border-slate-200 dark:border-slate-800 rounded-sm p-0.5 text-2xs">
-                            {(['curl', 'wget', 'docker'] as const).map((tool) => (
-                              <button
-                                key={tool}
-                                type="button"
-                                onClick={() => setReinstallTool(tool)}
-                                className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer ${
-                                  reinstallTool === tool
-                                    ? 'bg-white/70 dark:bg-white/10 text-accent font-semibold'
-                                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                                }`}
-                              >
-                                {tool === 'curl' ? 'curl' : tool === 'wget' ? 'wget' : 'Docker'}
-                              </button>
-                            ))}
+                  <div className="py-2 border-b border-slate-200/70 dark:border-white/10 flex flex-col space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2.5 min-w-0 pr-2">
+                        <HardDrive size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-slate-800 dark:text-white">磁盘空间清理</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                            已用 {formatBytes(stats?.disk_used ?? 0)} / {formatBytes(stats?.disk_total ?? 0)} ({(stats?.disk_percent ?? 0).toFixed(1)}%)
                           </div>
-                          <label
-                            className="inline-flex items-center space-x-1.5 text-2xs text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer select-none"
-                            title="勾选后使用 sudo 安装，远程终端将自动复用当前登录用户权限"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={reinstallSudo}
-                              onChange={(e) => setReinstallSudo(e.target.checked)}
-                              className="rounded border-slate-300 dark:border-slate-700 text-accent focus:ring-accent cursor-pointer h-3.5 w-3.5"
-                            />
-                            <span>使用 sudo</span>
-                          </label>
+                        </div>
+                      </div>
+                      <button
+                        disabled={cleaningDisk || !isOnline}
+                        onClick={handleCleanDisk}
+                        className="px-3 py-1.5 rounded-full glass-btn text-xs font-medium text-slate-700 dark:text-slate-200 transition cursor-pointer shrink-0 disabled:opacity-50 flex items-center gap-1.5"
+                      >
+                        {cleaningDisk ? (
+                          <>
+                            <Loader2 size={13} className="animate-spin text-accent" />
+                            <span>清理中...</span>
+                          </>
+                        ) : (
+                          <span>清理磁盘</span>
+                        )}
+                      </button>
+                    </div>
+                    {cleanFeedback && (
+                      <div className={`text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-white/[0.05] ${
+                        cleanFeedback.isError
+                          ? 'text-bad font-medium'
+                          : 'text-ok font-medium'
+                      }`}>
+                        {cleanFeedback.text}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={handleToggleReinstallCmd}
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer ${
+                        showReinstallCmd
+                          ? 'bg-accent/15 text-accent border border-accent/30'
+                          : 'glass-btn text-slate-700 dark:text-slate-200'
+                      }`}
+                      title="查看重新接入命令"
+                    >
+                      <Terminal size={12} className="text-accent" />
+                      <span>接入命令</span>
+                    </button>
+                    {onOpenLogs && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenLogs(item, node ? 'xray' : 'agent')}
+                        className="px-3 py-1.5 rounded-full glass-btn text-xs font-medium text-slate-700 dark:text-slate-200 transition flex items-center space-x-1.5 cursor-pointer"
+                        title="查看代理核心与探针日志"
+                      >
+                        <FileText size={12} className="text-accent" />
+                        <span>查看日志</span>
+                      </button>
+                    )}
+                    {onOpenTerminalShare && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenTerminalShare(item)}
+                        className="px-3 py-1.5 rounded-full glass-btn text-xs font-medium text-accent transition flex items-center space-x-1.5 cursor-pointer"
+                        title="生成临时终端分享链接"
+                      >
+                        <Share2 size={12} className="text-accent" />
+                        <span>分享终端</span>
+                      </button>
+                    )}
+                    {canUpgrade && (
+                      <button
+                        type="button"
+                        onClick={() => onUpgradeAgent(item)}
+                        className="px-3 py-1.5 rounded-full bg-warn/10 hover:bg-warn/15 text-xs font-medium text-warn border border-warn/25 transition flex items-center space-x-1.5 cursor-pointer shrink-0"
+                        title={`更新探针至 v${APP_VERSION}`}
+                      >
+                        <ArrowUpCircle size={12} className="text-warn" />
+                        <span>更新探针</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Re-onboard / Reinstall Command Panel (Bound to current server.id) */}
+                  {showReinstallCmd && (
+                    <div className="p-3 rounded-[12px] bg-white/70 dark:bg-white/10 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center space-x-2 min-w-0">
+                          <span className="font-semibold text-slate-900 dark:text-white shrink-0">重新接入当前节点</span>
+                          <code className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate select-all">{s.id}</code>
                         </div>
                         <button
                           type="button"
-                          onClick={() => {
-                            void copyToClipboard(cmdText);
-                            setReinstallCopied(true);
-                            setTimeout(() => setReinstallCopied(false), 2000);
-                          }}
-                          className="text-accent hover:text-accent flex items-center space-x-1 text-2xs font-medium cursor-pointer"
+                          onClick={() => setShowReinstallCmd(false)}
+                          className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer shrink-0"
+                          aria-label="收起接入命令"
                         >
-                          {reinstallCopied ? (
-                            <>
-                              <Check size={12} className="text-ok" />
-                              <span className="text-ok">已复制</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy size={12} />
-                              <span>复制命令</span>
-                            </>
-                          )}
+                          <X size={13} />
                         </button>
                       </div>
-                      <div className="bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-sm p-2 font-mono text-xs text-slate-700 dark:text-slate-300 break-all select-all leading-relaxed">
-                        {cmdText}
-                      </div>
+                      {reinstallLoading ? (
+                        <div className="py-2 text-2xs text-slate-500 flex items-center space-x-1.5">
+                          <Loader2 size={12} className="animate-spin text-accent" />
+                          <span>正在生成节点绑定命令...</span>
+                        </div>
+                      ) : reinstallError ? (
+                        <div className="text-2xs text-bad">{reinstallError}</div>
+                      ) : reinstallInfo ? (() => {
+                        const cmds = buildAgentInstallCommands({
+                          serverUrl: reinstallInfo.server_url || window.location.origin,
+                          secret: reinstallInfo.secret,
+                          nodeId: s.id,
+                          useSudo: reinstallSudo,
+                          stealthReport: Boolean(s.stealth_report),
+                          stealthNoTunnel: Boolean(s.stealth_no_tunnel),
+                        });
+                        const cmdText =
+                          reinstallTool === 'curl'
+                            ? cmds.curlCommand
+                            : reinstallTool === 'wget'
+                            ? cmds.wgetCommand
+                            : cmds.dockerCommand;
+                        return (
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center space-x-2">
+                                <div className="flex items-center bg-white/55 dark:bg-white/[0.06] border border-slate-200 dark:border-slate-800 rounded-sm p-0.5 text-2xs">
+                                  {(['curl', 'wget', 'docker'] as const).map((tool) => (
+                                    <button
+                                      key={tool}
+                                      type="button"
+                                      onClick={() => setReinstallTool(tool)}
+                                      className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer ${
+                                        reinstallTool === tool
+                                          ? 'bg-white/70 dark:bg-white/10 text-accent font-semibold'
+                                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                                      }`}
+                                    >
+                                      {tool === 'curl' ? 'curl' : tool === 'wget' ? 'wget' : 'Docker'}
+                                    </button>
+                                  ))}
+                                </div>
+                                <label
+                                  className="inline-flex items-center space-x-1.5 text-2xs text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer select-none"
+                                  title="勾选后使用 sudo 安装，远程终端将自动复用当前登录用户权限"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={reinstallSudo}
+                                    onChange={(e) => setReinstallSudo(e.target.checked)}
+                                    className="rounded border-slate-300 dark:border-slate-700 text-accent focus:ring-accent cursor-pointer h-3.5 w-3.5"
+                                  />
+                                  <span>使用 sudo</span>
+                                </label>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void copyToClipboard(cmdText);
+                                  setReinstallCopied(true);
+                                  setTimeout(() => setReinstallCopied(false), 2000);
+                                }}
+                                className="text-accent hover:text-accent flex items-center space-x-1 text-2xs font-medium cursor-pointer"
+                              >
+                                {reinstallCopied ? (
+                                  <>
+                                    <Check size={12} className="text-ok" />
+                                    <span className="text-ok">已复制</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy size={12} />
+                                    <span>复制命令</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                            <div className="bg-white/50 dark:bg-white/[0.05] border border-slate-200 dark:border-slate-800 rounded-sm p-2 font-mono text-xs text-slate-700 dark:text-slate-300 break-all select-all leading-relaxed">
+                              {cmdText}
+                            </div>
+                          </div>
+                        );
+                      })() : null}
                     </div>
-                  );
-                })() : null}
-              </div>
+                  )}
+                </div>
+
+                {/* 危险操作隔离区 */}
+                <div className="p-4 rounded-[14px] glass-section border-bad/45 space-y-3">
+                  <div className="text-sm font-semibold text-bad">危险操作</div>
+
+                  {powerFeedback && (
+                    <div
+                      className={`text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-white/10 ${
+                        powerFeedback.isError ? 'text-bad font-medium' : 'text-ok font-medium'
+                      }`}
+                    >
+                      {powerFeedback.text}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {node && (
+                      <button
+                        type="button"
+                        onClick={() => onUninstallXray(item)}
+                        className="px-3 py-1.5 rounded-full glass-btn text-bad border-bad/35 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer"
+                      >
+                        <Trash2 size={12} />
+                        <span>卸载代理</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={powerLoading !== null || !isOnline}
+                      onClick={() => handleRequestPower('reboot')}
+                      className="px-3 py-1.5 rounded-full glass-btn text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-warn transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      title={!isOnline ? '主机已离线，无法下发电源指令' : '重启主机'}
+                    >
+                      <RotateCw size={12} className={powerLoading === 'reboot' ? 'animate-spin' : ''} />
+                      <span>重启主机</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={powerLoading !== null || !isOnline}
+                      onClick={() => handleRequestPower('shutdown')}
+                      className="px-3 py-1.5 rounded-full glass-btn text-xs font-medium text-bad transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      title={!isOnline ? '主机已离线，无法下发电源指令' : '关闭主机'}
+                    >
+                      <Power size={12} className={powerLoading === 'shutdown' ? 'animate-spin' : ''} />
+                      <span>安全关机</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDelete(item)}
+                      disabled={isDeleting}
+                      className="px-3.5 py-1.5 rounded-full bg-bad hover:bg-bad/90 text-white text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ml-auto"
+                    >
+                      {isDeleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+                      <span>{isDeleting ? '删除中...' : '删除主机'}</span>
+                    </button>
+                  </div>
+                </div>
+              </>
             )}
-
-            {/* Row 1: 探针维护与系统电源操作 */}
-            <div className="flex items-center justify-between gap-1.5 flex-wrap">
-              <div className="flex items-center space-x-1.5 flex-wrap gap-y-1.5">
-                {onOpenTerminal && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenTerminal(item)}
-                    className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1 cursor-pointer shadow-xs"
-                    title="打开 Web 交互终端"
-                  >
-                    <SquareTerminal size={12} className="text-accent" />
-                    <span>Web 终端</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleToggleReinstallCmd}
-                  className={`px-2.5 py-1.5 rounded-md text-xs font-medium border transition flex items-center space-x-1 cursor-pointer shadow-xs ${
-                    showReinstallCmd
-                      ? 'bg-accent/10 text-accent border-accent/25'
-                      : 'bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border-slate-200 dark:border-slate-700/80'
-                  }`}
-                  title="查看重新接入命令"
-                >
-                  <Terminal size={12} className="text-accent" />
-                  <span>接入命令</span>
-                </button>
-                {onOpenLogs && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenLogs(item, node ? 'xray' : 'agent')}
-                    className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1 cursor-pointer shadow-xs"
-                    title="查看代理核心与探针运行日志"
-                  >
-                    <FileText size={12} className="text-accent" />
-                    <span>查看日志</span>
-                  </button>
-                )}
-                {onOpenTerminalShare && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenTerminalShare(item)}
-                    className="px-2.5 py-1.5 rounded-md bg-accent/10 hover:bg-accent/15 dark:hover:bg-accent/15 text-xs font-medium text-accent border border-accent/25 transition flex items-center space-x-1 cursor-pointer shadow-xs"
-                    title="生成临时终端分享链接"
-                  >
-                    <Share2 size={12} className="text-accent" />
-                    <span>分享终端</span>
-                  </button>
-                )}
-                {canUpgrade && (
-                  <button
-                    type="button"
-                    onClick={() => onUpgradeAgent(item)}
-                    className="px-2.5 py-1.5 rounded-md bg-warn/10 hover:bg-warn/15 text-xs font-medium text-warn border border-warn/25 transition flex items-center space-x-1 cursor-pointer shrink-0 shadow-xs"
-                    title={`更新探针至最新 v${APP_VERSION}`}
-                  >
-                    <ArrowUpCircle size={12} className="text-warn" />
-                    <span>更新探针</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  disabled={powerLoading !== null || !isOnline}
-                  onClick={() => setPowerConfirmAction('reboot')}
-                  className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-warn border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
-                  title={!isOnline ? '主机已离线，无法下发电源指令' : '向系统下发重启指令 (reboot)'}
-                >
-                  <RotateCw size={12} className={powerLoading === 'reboot' ? 'animate-spin' : ''} />
-                  <span>重启主机</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={powerLoading !== null || !isOnline}
-                  onClick={() => setPowerConfirmAction('shutdown')}
-                  className="px-2.5 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-bad border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
-                  title={!isOnline ? '主机已离线，无法下发电源指令' : '向系统下发关机指令 (poweroff)'}
-                >
-                  <Power size={12} className={powerLoading === 'shutdown' ? 'animate-spin' : ''} />
-                  <span>安全关机</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Row 2: 编辑与删除 */}
-            <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between gap-2 whitespace-nowrap">
-              <button
-                type="button"
-                onClick={() => onEdit(item)}
-                className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium border border-slate-200 dark:border-slate-700/80 transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-              >
-                <Edit2 size={12} />
-                <span>编辑主机</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onDelete(item)}
-                disabled={isDeleting}
-                className="px-3 py-1.5 rounded-md bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-bad hover:text-bad border border-slate-200 dark:border-slate-700/80 text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isDeleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
-                <span>{isDeleting ? '删除中...' : '删除主机'}</span>
-              </button>
-            </div>
           </div>
         </div>
       </div>

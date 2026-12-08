@@ -474,3 +474,34 @@ func TestPerNodeDDNSWhenGlobalDisabled(t *testing.T) {
 		t.Fatalf("UpdateRuntimeState 不应清零 DDNSEnabled: %+v, %v", after, err)
 	}
 }
+
+func TestStartAppliesDynamicIntervalUpdateWithoutRace(t *testing.T) {
+	mgr, _, _, _ := newTestManager(t)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	// Seed a short starting interval so ticker fires during test under -race
+	mgr.mu.Lock()
+	mgr.interval = 15 * time.Millisecond
+	mgr.mu.Unlock()
+
+	mgr.Start(ctx)
+	defer mgr.Stop()
+
+	// Simulate an HTTP handler cancelling its request context right after SaveConfig
+	reqCtx, cancelReq := context.WithCancel(context.Background())
+	err := mgr.SaveConfig(reqCtx, model.DDNSConfig{
+		Enabled:  true,
+		Interval: 60 * time.Second,
+	})
+	cancelReq()
+	if err != nil {
+		t.Fatalf("SaveConfig failed: %v", err)
+	}
+
+	time.Sleep(50 * time.Millisecond)
+	if got := mgr.LoadConfig().Interval; got != 60*time.Second {
+		t.Fatalf("expected saved interval 60s, got %v", got)
+	}
+}

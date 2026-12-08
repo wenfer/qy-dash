@@ -88,6 +88,18 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit): Pr
 };
 
 /**
+ * Typed HTTP API error preserving status code for route fallback and auth error differentiation.
+ */
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+/**
  * Standard typed JSON request wrapper with unified error propagation.
  */
 export async function requestJson<T>(
@@ -98,7 +110,7 @@ export async function requestJson<T>(
   const res = await apiFetch(input, init);
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || defaultErrMsg);
+    throw new ApiError(res.status, err.error || defaultErrMsg);
   }
   return res.json();
 }
@@ -142,7 +154,7 @@ export async function requestDelete(
   const res = await apiFetch(url, { method: 'DELETE' });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || defaultErrMsg);
+    throw new ApiError(res.status, err.error || defaultErrMsg);
   }
 }
 
@@ -186,7 +198,9 @@ export const checkAuth = async (): Promise<{ authenticated: boolean; username?: 
       },
     });
     if (!res.ok) {
-      removeAuthToken();
+      if (res.status === 401 || res.status === 403) {
+        removeAuthToken();
+      }
       return { authenticated: false };
     }
     const data = await res.json();
@@ -474,7 +488,10 @@ export const checkServerGFW = async (
     );
   } catch (err: any) {
     // 兼容旧版服务端路由
-    if (err.message && (err.message.includes('404') || err.message.includes('Not Found') || err.message.includes('Method not allowed'))) {
+    if (
+      (err instanceof ApiError && (err.status === 404 || err.status === 405)) ||
+      (err.message && (err.message.includes('404') || err.message.includes('Not Found') || err.message.includes('Method not allowed')))
+    ) {
       return requestPostJson<GFWCheckResponse>(
         `/api/v1/servers/${serverId}/gfw-check`,
         { custom_probe_url: customProbeUrl },
@@ -496,7 +513,10 @@ export const reportServerGFWStatus = async (
       '同步阻断状态失败'
     );
   } catch (err: any) {
-    if (err.message && (err.message.includes('404') || err.message.includes('Not Found'))) {
+    if (
+      (err instanceof ApiError && (err.status === 404 || err.status === 405)) ||
+      (err.message && (err.message.includes('404') || err.message.includes('Not Found')))
+    ) {
       return requestPostJson<{ success: boolean; server: Server }>(
         `/api/v1/servers/${serverId}/gfw-status`,
         data,
@@ -1498,6 +1518,60 @@ export interface ScriptStreamCallbacks {
   onDone?: (exec: ScriptExecution) => void;
 }
 
+/**
+ * Shared SSE stream consumer parsing `event:` / `data:` blocks into typed event callbacks.
+ */
+async function consumeSSEStream(
+  res: Response,
+  onEvent: (eventName: string, parsed: any) => void
+): Promise<void> {
+  if (!res.body) return;
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  const processBlock = (block: string) => {
+    const lines = block.split(/\r?\n/);
+    let eventName = 'message';
+    const dataLines: string[] = [];
+    for (const line of lines) {
+      if (line.startsWith('event:')) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith('data:')) {
+        dataLines.push(line.slice(5).trimStart());
+      }
+    }
+    if (dataLines.length === 0) return;
+    const rawData = dataLines.join('\n');
+    let parsed: any = null;
+    try {
+      parsed = JSON.parse(rawData);
+    } catch {
+      parsed = rawData;
+    }
+    onEvent(eventName, parsed);
+  };
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split(/\r?\n\r?\n/);
+      buffer = parts.pop() || '';
+      for (const part of parts) {
+        if (part.trim()) processBlock(part);
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      processBlock(buffer);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export const runScriptOnServerStream = async (
   scriptId: string,
   serverId: string,
@@ -1520,7 +1594,7 @@ export const runScriptOnServerStream = async (
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || '执行脚本失败');
+    throw new ApiError(res.status, err.error || '执行脚本失败');
   }
 
   const contentType = res.headers.get('Content-Type') || '';
@@ -1531,31 +1605,8 @@ export const runScriptOnServerStream = async (
     return exec;
   }
 
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
   let finalExec: ScriptExecution | null = null;
-
-  const processBlock = (block: string) => {
-    const lines = block.split(/\r?\n/);
-    let eventName = 'message';
-    const dataLines: string[] = [];
-    for (const line of lines) {
-      if (line.startsWith('event:')) {
-        eventName = line.slice(6).trim();
-      } else if (line.startsWith('data:')) {
-        dataLines.push(line.slice(5).trimStart());
-      }
-    }
-    if (dataLines.length === 0) return;
-    const rawData = dataLines.join('\n');
-    let parsed: any = null;
-    try {
-      parsed = JSON.parse(rawData);
-    } catch {
-      parsed = rawData;
-    }
-
+  await consumeSSEStream(res, (eventName, parsed) => {
     if (eventName === 'log') {
       if (parsed?.message) callbacks?.onLog?.(String(parsed.message));
     } else if (eventName === 'output') {
@@ -1566,23 +1617,7 @@ export const runScriptOnServerStream = async (
       finalExec = parsed as ScriptExecution;
       callbacks?.onDone?.(finalExec);
     }
-  };
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const parts = buffer.split(/\r?\n\r?\n/);
-    buffer = parts.pop() || '';
-    for (const part of parts) {
-      if (part.trim()) processBlock(part);
-    }
-  }
-
-  buffer += decoder.decode();
-  if (buffer.trim()) {
-    processBlock(buffer);
-  }
+  });
 
   if (!finalExec) {
     throw new Error('脚本输出流意外中断，未收到执行结果');
@@ -1803,31 +1838,8 @@ export const runFleetJobStream = async (
     return job;
   }
 
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
   let finalJob: FleetJob | null = null;
-
-  const processBlock = (block: string) => {
-    const lines = block.split(/\r?\n/);
-    let eventName = 'message';
-    const dataLines: string[] = [];
-    for (const line of lines) {
-      if (line.startsWith('event:')) {
-        eventName = line.slice(6).trim();
-      } else if (line.startsWith('data:')) {
-        dataLines.push(line.slice(5).trimStart());
-      }
-    }
-    if (dataLines.length === 0) return;
-    const rawData = dataLines.join('\n');
-    let parsed: any = null;
-    try {
-      parsed = JSON.parse(rawData);
-    } catch {
-      parsed = rawData;
-    }
-
+  await consumeSSEStream(res, (eventName, parsed) => {
     if (eventName === 'error') {
       throw new Error(parsed?.error || '批量任务执行出错');
     } else if (eventName === 'job_start' && parsed?.job) {
@@ -1842,22 +1854,7 @@ export const runFleetJobStream = async (
       finalJob = parsed.job as FleetJob;
       callbacks?.onJobDone?.(finalJob);
     }
-  };
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const parts = buffer.split(/\r?\n\r?\n/);
-    buffer = parts.pop() || '';
-    for (const part of parts) {
-      if (part.trim()) processBlock(part);
-    }
-  }
-  buffer += decoder.decode();
-  if (buffer.trim()) {
-    processBlock(buffer);
-  }
+  });
   if (!finalJob) {
     throw new Error('批量任务输出流意外中断，未收到汇总结果');
   }
@@ -1981,31 +1978,8 @@ async function consumeNQSSEStream(
     return rec;
   }
 
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
   let finalResult: import('../types').NQTestResult | null = null;
-
-  const processBlock = (block: string) => {
-    const lines = block.split(/\r?\n/);
-    let eventName = 'message';
-    const dataLines: string[] = [];
-    for (const line of lines) {
-      if (line.startsWith('event:')) {
-        eventName = line.slice(6).trim();
-      } else if (line.startsWith('data:')) {
-        dataLines.push(line.slice(5).trimStart());
-      }
-    }
-    if (dataLines.length === 0) return;
-    const rawData = dataLines.join('\n');
-    let parsed: any = null;
-    try {
-      parsed = JSON.parse(rawData);
-    } catch {
-      parsed = rawData;
-    }
-
+  await consumeSSEStream(res, (eventName, parsed) => {
     if (eventName === 'meta' && parsed) {
       callbacks?.onMeta?.(parsed);
     } else if (eventName === 'stage' && parsed?.stage) {
@@ -2020,22 +1994,7 @@ async function consumeNQSSEStream(
       finalResult = parsed;
       callbacks?.onDone?.(parsed);
     }
-  };
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const parts = buffer.split(/\r?\n\r?\n/);
-    buffer = parts.pop() || '';
-    for (const part of parts) {
-      if (part.trim()) processBlock(part);
-    }
-  }
-  buffer += decoder.decode();
-  if (buffer.trim()) {
-    processBlock(buffer);
-  }
+  });
   if (!finalResult) {
     throw new Error('NodeQuality 实时输出流中断');
   }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"qy-dash/internal/model"
 
@@ -41,30 +42,35 @@ func InitDB(dbPath string) (*sql.DB, error) {
 		}
 	}
 
-	db, err := sql.Open("sqlite", dbPath)
+	isMemory := dbPath == ":memory:" || strings.HasPrefix(dbPath, "file::memory:")
+	dsn := dbPath
+	if !isMemory {
+		sep := "?"
+		if strings.Contains(dbPath, "?") {
+			sep = "&"
+		}
+		// Attach connection-scoped PRAGMAs via DSN so every connection in the pool
+		// inherits WAL, foreign_keys, busy_timeout, and synchronous=NORMAL.
+		dsn = dbPath + sep + "_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=temp_store(MEMORY)"
+	}
+
+	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("打开 SQLite 数据库失败: %w", err)
 	}
 
-	// Enable WAL mode & foreign keys.
-	//
-	// SQLite treats PRAGMA settings as per-connection, but database/sql hands
-	// out a pool of connections. Running the PRAGMAs once via db.Exec only
-	// configures whichever connection happened to serve that call, so any other
-	// connection the pool opens later silently runs with foreign_keys=OFF and
-	// ON DELETE CASCADE stops firing. Constraining the pool to a single
-	// connection keeps the settings attached to every statement.
-	pragmas := []string{
-		"PRAGMA journal_mode=WAL;",
-		"PRAGMA foreign_keys=ON;",
-		"PRAGMA busy_timeout=5000;",
-	}
-	db.SetMaxOpenConns(1)
-	for _, p := range pragmas {
-		if _, err := db.Exec(p); err != nil {
-			db.Close()
-			return nil, fmt.Errorf("配置 PRAGMA 失败: %w", err)
+	if isMemory {
+		db.SetMaxOpenConns(1)
+		for _, p := range []string{"PRAGMA foreign_keys=ON;", "PRAGMA busy_timeout=5000;"} {
+			if _, err := db.Exec(p); err != nil {
+				db.Close()
+				return nil, fmt.Errorf("配置 PRAGMA 失败: %w", err)
+			}
 		}
+	} else {
+		// WAL allows concurrent readers alongside writers when connection PRAGMAs are DSN-bound.
+		db.SetMaxOpenConns(4)
+		db.SetMaxIdleConns(4)
 	}
 
 	if err := migrateSchema(db); err != nil {

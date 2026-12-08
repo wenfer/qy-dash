@@ -6,8 +6,6 @@ import {
   History,
   Layers,
   RefreshCw,
-  CheckCircle2,
-  AlertTriangle,
 } from 'lucide-react';
 import {
   AutomationSummary,
@@ -25,6 +23,7 @@ import {
   listScripts,
 } from '../utils/api';
 import { formatRelativeTime } from '../utils/format';
+import { showToast } from '../utils/feedback';
 import { FleetOpsTab } from './automation/FleetOpsTab';
 import { CronTasksTab } from './automation/CronTasksTab';
 import { HealRulesTab } from './automation/HealRulesTab';
@@ -45,13 +44,9 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({ servers, onPendi
   const [healRuns, setHealRuns] = useState<HealRun[]>([]);
   const [auditFilter, setAuditFilter] = useState<string>('all');
   const [loading, setLoading] = useState(false);
-  const [toast, setToast] = useState<{ text: string; isError?: boolean } | null>(null);
 
   const notify = useCallback((text: string, isError = false) => {
-    setToast({ text, isError });
-    window.setTimeout(() => {
-      setToast((prev) => (prev?.text === text ? null : prev));
-    }, 4500);
+    showToast(text, isError ? 'error' : 'ok');
   }, []);
 
   const refreshAll = useCallback(async () => {
@@ -71,7 +66,7 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({ servers, onPendi
       setHealRuns(runs);
       onPendingCountChange?.(sum.pending_approvals || 0);
     } catch (err: any) {
-      notify(err?.message || '加载运维自动化数据失败', true);
+      notify(err?.message || '加载任务数据失败', true);
     } finally {
       setLoading(false);
     }
@@ -87,19 +82,6 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({ servers, onPendi
 
   return (
     <div className="space-y-4">
-      {toast && (
-        <div
-          className={`fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl border text-xs font-medium shadow-lg backdrop-blur-md flex items-center space-x-2 ${
-            toast.isError
-              ? 'bg-rose-500/15 border-rose-500/35 text-rose-600 dark:text-rose-300'
-              : 'bg-ok/15 border-ok/35 text-ok'
-          }`}
-        >
-          {toast.isError ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}
-          <span>{toast.text}</span>
-        </div>
-      )}
-
       {/* Top Overview Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <button
@@ -107,7 +89,7 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({ servers, onPendi
           onClick={() => setActiveTab('heal')}
           className="glass-panel p-3.5 text-left cursor-pointer hover:border-accent/40 transition"
         >
-          <div className="text-2xs text-slate-500 dark:text-slate-400">待审批自愈任务</div>
+          <div className="text-2xs text-slate-500 dark:text-slate-400">待确认任务</div>
           <div className="mt-1 flex items-baseline justify-between">
             <span
               className={`text-xl font-bold font-mono tabular-nums ${
@@ -121,13 +103,13 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({ servers, onPendi
         </button>
 
         <div className="glass-panel p-3.5">
-          <div className="text-2xs text-slate-500 dark:text-slate-400">启用自愈规则</div>
+          <div className="text-2xs text-slate-500 dark:text-slate-400">已启用规则</div>
           <div className="mt-1 flex items-baseline justify-between">
             <span className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
               {summary?.enabled_rules ?? 0}
               <span className="text-xs font-normal text-slate-400"> / {summary?.total_rules ?? 0}</span>
             </span>
-            <span className="text-2xs text-ok">分级护栏</span>
+            <span className="text-2xs text-ok">安全规则</span>
           </div>
         </div>
 
@@ -143,7 +125,7 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({ servers, onPendi
         </div>
 
         <div className="glass-panel p-3.5">
-          <div className="text-2xs text-slate-500 dark:text-slate-400">今日自愈触发</div>
+          <div className="text-2xs text-slate-500 dark:text-slate-400">今日执行</div>
           <div className="mt-1 flex items-baseline justify-between">
             <span className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
               {summary?.today_heal_runs ?? 0}
@@ -168,7 +150,7 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({ servers, onPendi
             }`}
           >
             <Layers size={13} className={activeTab === 'fleet' ? 'text-accent' : ''} />
-            <span>批量编排</span>
+            <span>批量操作</span>
           </button>
           <button
             type="button"
@@ -192,7 +174,7 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({ servers, onPendi
             }`}
           >
             <ShieldCheck size={13} className={activeTab === 'heal' ? 'text-accent' : ''} />
-            <span>自愈规则</span>
+            <span>自动处理</span>
             {pendingRuns.length > 0 && (
               <span className="px-1.5 py-0.2 rounded-full bg-warn text-white text-2xs font-bold">
                 {pendingRuns.length}
@@ -252,7 +234,7 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({ servers, onPendi
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center space-x-2">
               <Zap size={15} className="text-accent" />
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">自愈触发与审批审计日志</h3>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">执行记录</h3>
             </div>
             <select
               value={auditFilter}
@@ -269,7 +251,7 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({ servers, onPendi
           </div>
 
           {filteredAuditRuns.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-400">暂无符合条件的自愈审计记录</div>
+            <div className="py-10 text-center text-xs text-slate-400">暂无执行记录</div>
           ) : (
             <div className="space-y-2">
               {filteredAuditRuns.map((run) => (

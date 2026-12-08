@@ -56,7 +56,8 @@ type Manager struct {
 	lastSSHPollMap  map[string]time.Time         // serverID -> 上次 SSH 主动轮询时间
 	listeners       map[BroadcastListener]struct{}
 	listenerMu      sync.RWMutex
-	stopChan            chan struct{}
+	stopOnce        sync.Once
+	stopChan        chan struct{}
 	onStatusChange          func(server *model.Server, oldStatus, newStatus model.ServerStatus)
 	onProxyTrafficDelta     func(serverID string, deltaBytes uint64)
 	onUserProxyTrafficDelta func(serverID string, deltas map[string]uint64)
@@ -171,8 +172,10 @@ func (m *Manager) Start(ctx context.Context) {
 }
 
 func (m *Manager) Stop() {
-	_ = m.FlushTraffic()
-	close(m.stopChan)
+	m.stopOnce.Do(func() {
+		_ = m.FlushTraffic()
+		close(m.stopChan)
+	})
 }
 
 func (m *Manager) pollAll() {
@@ -217,7 +220,11 @@ func (m *Manager) pollServer(server *model.Server) {
 				server.Status = model.ServerStatusOffline
 				server.PingLatencyMs = -1
 				if stats != nil {
-					stats.SSHReachable = false
+					m.mu.Lock()
+					if cur := m.statsMap[server.ID]; cur != nil {
+						cur.SSHReachable = false
+					}
+					m.mu.Unlock()
 				}
 				_ = m.serverRepo.UpdateStatus(server.ID, model.ServerStatusOffline, -1)
 				node, nodes := m.nodesWithServiceState(server.ID, nil)
@@ -479,11 +486,27 @@ func (m *Manager) Unsubscribe(ch BroadcastListener) {
 	m.listenerMu.Unlock()
 }
 
-// GetStats returns cached ProbeStats for a specific server
+// GetStats returns a shallow copy of cached ProbeStats for a specific server.
 func (m *Manager) GetStats(serverID string) *model.ProbeStats {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	return m.statsMap[serverID]
+	src := m.statsMap[serverID]
+	if src == nil {
+		return nil
+	}
+	cp := *src
+	return &cp
+}
+
+// UpdateDiskStats atomically updates cached disk metrics for a server after cleanup.
+func (m *Manager) UpdateDiskStats(serverID string, used, total uint64, percent float64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if stats := m.statsMap[serverID]; stats != nil {
+		stats.DiskUsed = used
+		stats.DiskTotal = total
+		stats.DiskPercent = percent
+	}
 }
 
 // ForgetServer drops the cached metrics for a server so a removed host does not
@@ -492,12 +515,17 @@ func (m *Manager) ForgetServer(serverID string) {
 	m.mu.Lock()
 	delete(m.statsMap, serverID)
 	delete(m.lastReportedMap, serverID)
+	delete(m.lastSSHPollMap, serverID)
 	m.mu.Unlock()
 
 	m.trafficMu.Lock()
 	delete(m.lastRawStats, serverID)
 	delete(m.serverMonthTraffic, serverID)
 	m.trafficMu.Unlock()
+
+	m.metricsMu.Lock()
+	delete(m.lastMetricSampleAt, serverID)
+	m.metricsMu.Unlock()
 }
 
 // getServerCycleTrafficLocked 获取或初始化指定服务器在当前计费周期中的累计流量缓存（调用方需持有 trafficMu）

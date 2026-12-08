@@ -264,7 +264,7 @@ func (s *Server) handleSongzhongInject(w http.ResponseWriter, r *http.Request, s
 	if targetCC == "" {
 		targetCC = strings.ToUpper(strings.TrimSpace(srv.CountryCode))
 	}
-	if targetCC == "" || targetCC == "CN" {
+	if len(targetCC) != 2 || targetCC[0] < 'A' || targetCC[0] > 'Z' || targetCC[1] < 'A' || targetCC[1] > 'Z' || targetCC == "CN" {
 		targetCC = "US"
 	}
 

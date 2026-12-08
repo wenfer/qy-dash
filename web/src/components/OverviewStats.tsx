@@ -12,7 +12,7 @@ interface OverviewStatsProps {
   servers?: ServerWithStats[];
 }
 
-export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview, servers }) => {
+export const OverviewStats: React.FC<OverviewStatsProps> = React.memo(({ overview, servers }) => {
   const onlineCount = overview?.online_servers ?? 0;
   const totalCount = overview?.total_servers ?? 0;
   const activeNodes = overview?.active_xray_nodes ?? 0;
@@ -54,7 +54,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview, servers 
         <div className="glass-card px-3 py-2 flex flex-col justify-between">
           <div className="flex items-center justify-between text-2xs text-slate-500 dark:text-slate-400">
             <span className="font-medium">集群状态</span>
-            <span className="font-mono text-ok font-semibold tabular-nums">
+            <span className="text-ok font-semibold tabular-nums">
               {onlineRate}% 在线
             </span>
           </div>
@@ -81,7 +81,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview, servers 
           <div className="text-2xs font-medium text-slate-500 dark:text-slate-400">
             实时带宽
           </div>
-          <div className="mt-1 flex items-center justify-between text-xs font-mono">
+          <div className="mt-1 flex items-center justify-between text-xs tabular-nums">
             <div className="flex items-center space-x-1 text-accent font-semibold tabular-nums">
               <ArrowUp size={11} className="shrink-0" />
               <span>{formatSpeed(overview?.total_upload_speed ?? 0)}</span>
@@ -98,7 +98,7 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview, servers 
           <div className="text-2xs font-medium text-slate-500 dark:text-slate-400">
             当月流量
           </div>
-          <div className="mt-1 flex items-center justify-between text-2xs sm:text-xs font-mono">
+          <div className="mt-1 flex items-center justify-between text-2xs sm:text-xs tabular-nums">
             <div className="flex items-center space-x-1 text-slate-700 dark:text-slate-300 tabular-nums">
               <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" />
               <span className="text-slate-400 dark:text-slate-500 text-3xs">出</span>
@@ -154,4 +154,4 @@ export const OverviewStats: React.FC<OverviewStatsProps> = ({ overview, servers 
       )}
     </>
   );
-};
+});

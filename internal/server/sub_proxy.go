@@ -63,10 +63,10 @@ func (s *Server) FetchViaNode(ctx context.Context, serverID, rawURL string, head
 		return nil, fmt.Errorf("Agent 控制中心未就绪")
 	}
 
-	// 前置校验 URL 合法性
+	// 前置校验 URL 合法性（不回显原始 URL 避免暴露内嵌 token）
 	u, err := url.Parse(rawURL)
 	if err != nil {
-		return nil, fmt.Errorf("解析订阅 URL 失败: %w", err)
+		return nil, fmt.Errorf("解析订阅 URL 失败: 格式不合法")
 	}
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return nil, fmt.Errorf("仅支持 http/https 协议")

@@ -147,7 +147,7 @@ export const DeployModal: React.FC<DeployModalProps> = ({
     };
   }, [isOpen, item?.server.id, deploying]);
 
-  const backdropProps = useModalBackdrop(() => { if (!deploying) onClose(); });
+  const backdropProps = useModalBackdrop(() => { if (!deploying) onClose(); }, isOpen);
 
   if (!isOpen || !item) return null;
 

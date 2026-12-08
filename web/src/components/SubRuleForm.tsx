@@ -125,7 +125,7 @@ export const SubRuleForm: React.FC<SubRuleFormProps> = ({ rule, onClose, onSaved
     }
   };
 
-  const backdropProps = useModalBackdrop(onClose || (() => {}));
+  const backdropProps = useModalBackdrop(onClose || (() => {}), !isEmbedded);
 
   const formCard = (
     <div className={isEmbedded ? "glass-modal rounded-xl w-full flex flex-col overflow-hidden" : "glass-modal rounded-xl max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden"}>

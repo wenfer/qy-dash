@@ -34,12 +34,18 @@ type SkillDefinition struct {
 
 // SkillRegistry executes skills against the system's repositories and manager
 type SkillRegistry struct {
-	subManager    *subscriber.Manager
-	sourceRepo    *store.SubscriptionSourceRepo
-	ruleRepo      *store.ConversionRuleRepo
-	profileRepo   *store.SubProfileRepo
-	outputRepo    *store.SubscriptionOutputRepo
-	cryptoService *config.CryptoService
+	subManager       *subscriber.Manager
+	sourceRepo       *store.SubscriptionSourceRepo
+	ruleRepo         *store.ConversionRuleRepo
+	profileRepo      *store.SubProfileRepo
+	outputRepo       *store.SubscriptionOutputRepo
+	cryptoService    *config.CryptoService
+	onOutputsChanged func()
+}
+
+// SetOnOutputsChanged registers a callback invoked asynchronously after ApplyPlan creates or updates outputs.
+func (r *SkillRegistry) SetOnOutputsChanged(fn func()) {
+	r.onOutputsChanged = fn
 }
 
 func NewSkillRegistry(
@@ -1223,6 +1229,7 @@ func (r *SkillRegistry) ApplyPlan(ctx context.Context, plan *model.AgentPlan) (*
 	nameToID := make(map[string]string)
 
 	var lastOutputID string
+	var outputsChanged bool
 
 	for _, step := range plan.Steps {
 		if step.Cancelled {
@@ -1406,6 +1413,7 @@ func (r *SkillRegistry) ApplyPlan(ctx context.Context, plan *model.AgentPlan) (*
 				return nil, "", fmt.Errorf("步骤 %d (创建输出订阅) 失败: %w", step.Seq, err)
 			}
 			createdOutputs = append(createdOutputs, out.ID)
+			outputsChanged = true
 			refMap[stepRefKey] = out.ID
 			refMap[stepSeqStr] = out.ID
 			nameToID[out.Name] = out.ID
@@ -1493,6 +1501,7 @@ func (r *SkillRegistry) ApplyPlan(ctx context.Context, plan *model.AgentPlan) (*
 				rollback()
 				return nil, "", fmt.Errorf("步骤 %d (更新输出订阅) 失败: %w", step.Seq, err)
 			}
+			outputsChanged = true
 			refMap[stepRefKey] = existing.ID
 			refMap[stepSeqStr] = existing.ID
 			nameToID[existing.Name] = existing.ID
@@ -1511,6 +1520,10 @@ func (r *SkillRegistry) ApplyPlan(ctx context.Context, plan *model.AgentPlan) (*
 				subURL = "/sub/" + out.Token
 			}
 		}
+	}
+
+	if outputsChanged && r.onOutputsChanged != nil {
+		r.onOutputsChanged()
 	}
 
 	return preview, subURL, nil

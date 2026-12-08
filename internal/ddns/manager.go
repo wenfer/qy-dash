@@ -173,10 +173,13 @@ func (m *Manager) SaveConfig(ctx context.Context, cfg model.DDNSConfig) error {
 	m.mu.Unlock()
 
 	// Turning the feature on should take effect immediately rather than waiting
-	// for the next tick, so kick off a sweep right away.
+	// for the next tick, so kick off a sweep right away with an independent context
+	// rather than the transient HTTP request context.
 	if cfg.Enabled {
 		go func() {
-			if _, err := m.Sweep(ctx); err != nil {
+			sweepCtx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			defer cancel()
+			if _, err := m.Sweep(sweepCtx); err != nil {
 				log.Printf("[DDNS] 启用后立即巡检失败: %v", err)
 			}
 		}()
@@ -215,7 +218,8 @@ func (m *Manager) Status(ctx context.Context) (model.DDNSConfig, int, error) {
 // Start launches the periodic sweep loop.
 func (m *Manager) Start(ctx context.Context) {
 	go func() {
-		ticker := time.NewTicker(m.currentInterval())
+		activeInterval := m.currentInterval()
+		ticker := time.NewTicker(activeInterval)
 		defer ticker.Stop()
 
 		for {
@@ -227,8 +231,9 @@ func (m *Manager) Start(ctx context.Context) {
 			case <-ticker.C:
 				// Re-sync the ticker so a settings change applies without restart.
 				newInterval := m.currentInterval()
-				if newInterval != m.interval {
+				if newInterval != activeInterval {
 					ticker.Reset(newInterval)
+					activeInterval = newInterval
 				}
 				if m.LoadConfig().Enabled {
 					if _, err := m.Sweep(ctx); err != nil {

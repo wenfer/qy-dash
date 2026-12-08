@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -297,6 +298,7 @@ func TestQuickActiveConnStatsConntrackAndNormalProtection(t *testing.T) {
 
 func TestStealthNoTunnelAndHeaderAuth(t *testing.T) {
 	var wsConns atomic.Int32
+	var headerMu sync.Mutex
 	var gotHeaderID, gotHeaderSecret, gotUA string
 	var sendNoTunnel atomic.Bool
 	sendNoTunnel.Store(true)
@@ -305,10 +307,12 @@ func TestStealthNoTunnelAndHeaderAuth(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/v1/agent/ws":
-			wsConns.Add(1)
+			headerMu.Lock()
 			gotHeaderID = r.Header.Get("X-Agent-Client-ID")
 			gotHeaderSecret = r.Header.Get("X-Agent-Secret")
 			gotUA = r.Header.Get("User-Agent")
+			headerMu.Unlock()
+			wsConns.Add(1)
 			if r.URL.RawQuery != "" {
 				t.Errorf("expected WS URL to omit query secrets, got ?%s", r.URL.RawQuery)
 			}
@@ -367,10 +371,13 @@ func TestStealthNoTunnelAndHeaderAuth(t *testing.T) {
 	if wsConns.Load() == 0 {
 		t.Fatalf("expected WS tunnel to connect after server disabled stealth_no_tunnel")
 	}
-	if gotHeaderID != "no-tunnel-node" || gotHeaderSecret != "top-secret" {
-		t.Fatalf("unexpected WS auth headers: id=%q secret=%q", gotHeaderID, gotHeaderSecret)
+	headerMu.Lock()
+	hID, hSecret, ua := gotHeaderID, gotHeaderSecret, gotUA
+	headerMu.Unlock()
+	if hID != "no-tunnel-node" || hSecret != "top-secret" {
+		t.Fatalf("unexpected WS auth headers: id=%q secret=%q", hID, hSecret)
 	}
-	if strings.Contains(strings.ToLower(gotUA), "qy-agent") {
-		t.Fatalf("WS User-Agent must be neutral, got %q", gotUA)
+	if strings.Contains(strings.ToLower(ua), "qy-agent") {
+		t.Fatalf("WS User-Agent must be neutral, got %q", ua)
 	}
 }

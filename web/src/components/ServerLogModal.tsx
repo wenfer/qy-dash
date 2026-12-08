@@ -110,7 +110,7 @@ export const ServerLogModal: React.FC<ServerLogModalProps> = ({
     }
   }, [logText, stickToBottom]);
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, isOpen);
 
   if (!isOpen || !item) return null;
 

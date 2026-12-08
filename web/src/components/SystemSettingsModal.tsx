@@ -281,35 +281,54 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
   const publicUrl = `${window.location.origin}/#/status`;
   const oidcCallbackUrl = `${window.location.origin}/api/v1/auth/oidc/callback`;
 
+  const settingsGroups: Array<{
+    group: string;
+    items: ReadonlyArray<{ id: SystemSettingsTab; label: string; icon: React.ComponentType<{ size?: number; className?: string }> }>;
+  }> = [
+    {
+      group: '网络',
+      items: [
+        { id: 'cloudflare', label: 'Cloudflare', icon: Cloud },
+        { id: 'ping', label: '定时 Ping', icon: Radio },
+        { id: 'mcp', label: 'MCP', icon: Link2 },
+      ],
+    },
+    {
+      group: '通用',
+      items: [
+        { id: 'notifications', label: '通知', icon: Bell },
+        { id: 'public', label: '状态页', icon: Globe },
+        { id: 'appearance', label: '外观', icon: Palette },
+      ],
+    },
+    {
+      group: '安全',
+      items: [
+        { id: '2fa', label: '两步验证', icon: ShieldCheck },
+        { id: 'oidc', label: 'OIDC', icon: KeyRound },
+      ],
+    },
+  ];
+  const activeGroupLabel = settingsGroups.find((g) => g.items.some((i) => i.id === activeTab))?.group || '网络';
+
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto glass-backdrop flex items-center justify-center p-3 sm:p-4" {...backdropProps}>
-      <div className="relative glass-modal rounded-xl w-full max-w-3xl overflow-hidden my-6 flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-6 py-4 border-b glass-chrome shrink-0">
-          <div>
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">系统设置</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              DNS 自动化、告警通知、Ping 任务、MCP 与安全外观配置
-            </p>
+      <div className="relative glass-modal rounded-[22px] w-full max-w-4xl overflow-hidden my-6 flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-3.5 border-b glass-chrome shrink-0">
+          <div className="flex items-center gap-2.5">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">设置</h3>
+            <span className="text-xs text-slate-500 dark:text-slate-400">{activeGroupLabel}</span>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer" aria-label="关闭设置">
-            <X size={18} />
+          <button onClick={onClose} className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-white/10 cursor-pointer" aria-label="关闭设置">
+            <X size={17} />
           </button>
         </div>
 
-        <div className="flex border-b glass-chrome px-5 pt-2 gap-1 overflow-x-auto shrink-0">
-          {(
-            [
-              { id: 'cloudflare', label: 'Cloudflare', icon: Cloud },
-              { id: 'notifications', label: '告警通知', icon: Bell },
-              { id: 'ping', label: '定时 Ping', icon: Radio },
-              { id: 'mcp', label: 'MCP 链接', icon: Link2 },
-              { id: 'public', label: '状态页', icon: Globe },
-              { id: '2fa', label: '2FA', icon: ShieldCheck },
-              { id: 'oidc', label: 'OIDC', icon: KeyRound },
-              { id: 'appearance', label: '主题', icon: Palette },
-            ] as const
-          ).map((tab) => {
+        {/* 窄屏横向分类导航 */}
+        <div className="md:hidden flex border-b glass-chrome px-4 py-2 gap-1.5 overflow-x-auto shrink-0">
+          {settingsGroups.flatMap((g) => g.items).map((tab) => {
             const Icon = tab.icon;
+            const active = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
@@ -318,20 +337,53 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   setActiveTab(tab.id);
                   setStatusMsg(null);
                 }}
-                className={`px-3 py-2 text-xs font-semibold rounded-t-lg border-b-2 transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                  activeTab === tab.id
-                    ? 'border-accent text-accent bg-white/60 dark:bg-white/[0.08]'
-                    : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                className={`px-3 py-1 rounded-full text-xs font-medium transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                  active
+                    ? 'glass-seg-active font-semibold'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
-                <Icon size={13} />
+                <Icon size={13} className={active ? 'text-accent' : ''} />
                 <span>{tab.label}</span>
               </button>
             );
           })}
         </div>
 
-        <div className="p-6 space-y-4 overflow-y-auto flex-1 text-xs">
+        <div className="grid grid-cols-1 md:grid-cols-12 flex-1 min-h-0 overflow-hidden">
+          {/* 桌面左侧分组侧栏 */}
+          <aside className="hidden md:block md:col-span-4 lg:col-span-3 border-r glass-chrome p-3 space-y-4 overflow-y-auto">
+            {settingsGroups.map((grp) => (
+              <div key={grp.group} className="space-y-1">
+                <div className="px-2.5 text-2xs font-semibold text-slate-500 dark:text-slate-400">{grp.group}</div>
+                {grp.items.map((tab) => {
+                  const Icon = tab.icon;
+                  const active = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(tab.id);
+                        setStatusMsg(null);
+                      }}
+                      className={`w-full text-left px-2.5 py-2 rounded-[10px] text-xs transition flex items-center gap-2 cursor-pointer ${
+                        active
+                          ? 'glass-seg-active font-semibold'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white/40 dark:hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      <Icon size={14} className={active ? 'text-accent' : ''} />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </aside>
+
+          {/* 右侧配置内容区 */}
+          <div className="md:col-span-8 lg:col-span-9 p-5 sm:p-6 space-y-4 overflow-y-auto text-xs">
           {statusMsg && (
             <div className={`p-3 rounded-lg border flex items-center gap-2 glass-section ${statusMsg.error ? 'border-bad/40 text-bad' : 'border-ok/40 text-ok'}`}>
               {statusMsg.error ? <AlertCircle size={14} /> : <CheckCircle2 size={14} />}
@@ -760,6 +812,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
               </div>
             </div>
           )}
+          </div>
         </div>
       </div>
     </div>

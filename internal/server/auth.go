@@ -186,14 +186,25 @@ func (g *loginGuard) sweepLocked() {
 	}
 }
 
-// GenerateAuthToken generates a signed, tamper-proof, time-limited token for a username
+// GenerateAuthToken generates a signed, tamper-proof, time-limited token for a username.
+// Uses v2 JSON+HMAC encoding so identities containing ':' (such as OIDC urn:uuid:... subjects)
+// round-trip cleanly without breaking delimiter parsing.
 func (s *Server) GenerateAuthToken(username string, duration time.Duration) string {
 	expiresAt := time.Now().Add(duration).Unix()
-	payload := fmt.Sprintf("%s:%d", username, expiresAt)
+	payloadObj := struct {
+		U string `json:"u"`
+		E int64  `json:"e"`
+	}{
+		U: username,
+		E: expiresAt,
+	}
+	payloadBytes, _ := json.Marshal(payloadObj)
+	encodedPayload := base64.RawURLEncoding.EncodeToString(payloadBytes)
+	signingInput := "v2." + encodedPayload
 	mac := hmac.New(sha256.New, s.authKey)
-	mac.Write([]byte(payload))
+	mac.Write([]byte(signingInput))
 	sig := hex.EncodeToString(mac.Sum(nil))
-	return base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf("%s:%s", payload, sig)))
+	return signingInput + "." + sig
 }
 
 // ValidateAuthToken validates the token string and returns the username if valid
@@ -206,6 +217,38 @@ func (s *Server) ValidateAuthToken(tokenStr string) (string, bool) {
 	if s.loginGuard.isRevoked(tokenStr) {
 		return "", false
 	}
+
+	if strings.HasPrefix(tokenStr, "v2.") {
+		parts := strings.Split(tokenStr, ".")
+		if len(parts) != 3 {
+			return "", false
+		}
+		signingInput := "v2." + parts[1]
+		sig := parts[2]
+		mac := hmac.New(sha256.New, s.authKey)
+		mac.Write([]byte(signingInput))
+		expectedSig := hex.EncodeToString(mac.Sum(nil))
+		if subtle.ConstantTimeCompare([]byte(sig), []byte(expectedSig)) != 1 {
+			return "", false
+		}
+		raw, err := base64.RawURLEncoding.DecodeString(parts[1])
+		if err != nil {
+			return "", false
+		}
+		var payloadObj struct {
+			U string `json:"u"`
+			E int64  `json:"e"`
+		}
+		if err := json.Unmarshal(raw, &payloadObj); err != nil || payloadObj.U == "" {
+			return "", false
+		}
+		if time.Now().Unix() > payloadObj.E {
+			return "", false
+		}
+		return payloadObj.U, true
+	}
+
+	// Backward-compatible legacy token format: base64(username:exp:sig)
 	raw, err := base64.RawURLEncoding.DecodeString(tokenStr)
 	if err != nil {
 		return "", false

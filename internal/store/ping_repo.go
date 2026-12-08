@@ -289,7 +289,7 @@ func (r *PingRepository) QueryRecords(task *model.PingTask, serverID, rangeStr s
 
 	var latestMs float64
 	if err := r.db.QueryRow(`
-		SELECT latency_ms FROM ping_records `+whereClause+` ORDER BY ts DESC, id DESC LIMIT 1`, aggArgs...).Scan(&latestMs); err == nil {
+		SELECT latency_ms FROM ping_records `+whereClause+` ORDER BY ts DESC LIMIT 1`, aggArgs...).Scan(&latestMs); err == nil {
 		sum.LatestMs = latestMs
 	}
 

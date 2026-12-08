@@ -21,7 +21,7 @@ const STAGE_LABELS: Record<string, string> = {
 };
 
 export const PurgeReportModal: React.FC<PurgeReportModalProps> = ({ report, onClose }) => {
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, Boolean(report));
   if (!report) return null;
 
   const hasWarnings = Boolean(report.result.warnings?.length);

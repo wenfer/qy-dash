@@ -51,7 +51,7 @@ interface ServerTableProps {
   privacyMode?: boolean;
 }
 
-export const ServerTable: React.FC<ServerTableProps> = ({
+export const ServerTable: React.FC<ServerTableProps> = React.memo(({
   items,
   onOpenTTY,
   onOpenScriptRun,
@@ -81,7 +81,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
     <div className="glass-modal rounded-lg overflow-hidden shadow-xs">
       <div className="overflow-x-auto max-h-[calc(100vh-210px)] overflow-y-auto">
         <table className="w-full text-left text-xs min-w-[1150px]">
-          <thead className="sticky top-0 z-10 bg-white/55 dark:bg-slate-950/55 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-medium shadow-xs">
+          <thead className="sticky top-0 z-10 bg-white/95 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-medium shadow-xs">
             <tr>
               <th className="py-2.5 px-2 w-7 text-center text-slate-400 font-normal select-none">
                 <GripVertical size={13} className="mx-auto opacity-40" />
@@ -198,7 +198,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                         {netShort}
                       </span>
                       <span
-                        className={`text-xs font-mono font-normal shrink-0 whitespace-nowrap ${
+                        className={`text-xs tabular-nums font-normal shrink-0 whitespace-nowrap ${
                           canUpgrade ? 'text-warn font-semibold' : 'text-slate-400 dark:text-slate-500'
                         }`}
                         title={canUpgrade ? `Agent 可更新至 v${APP_VERSION}` : `Agent v${stats?.agent_version || '未知'}`}
@@ -234,7 +234,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                             </span>
                           )}
                           {priceLabel && (
-                            <span className="text-2xs text-slate-500 font-mono font-medium shrink-0 whitespace-nowrap">
+                            <span className="text-2xs text-slate-500 tabular-nums font-medium shrink-0 whitespace-nowrap">
                               {priceLabel}
                             </span>
                           )}
@@ -355,19 +355,19 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   <td className="py-2 px-3 whitespace-nowrap">
                     {isOnline ? (
                       <span
-                        className={`px-2 py-0.5 rounded-sm text-xs font-mono border whitespace-nowrap ${latencyBadge.className}`}
+                        className={`px-2 py-0.5 rounded-sm text-xs font-medium tabular-nums border whitespace-nowrap ${latencyBadge.className}`}
                         title={`在线正常 (上报: ${lastReport.relative})`}
                       >
                         {latencyBadge.text}
                       </span>
                     ) : (
                       <div className="space-y-0.5 whitespace-nowrap">
-                        <span className="px-1.5 py-0.5 rounded-sm text-xs font-mono border bg-bad/10 dark:bg-slate-800 text-bad border-bad/25 inline-flex items-center gap-1 font-semibold whitespace-nowrap">
+                        <span className="px-1.5 py-0.5 rounded-sm text-xs border bg-bad/10 dark:bg-slate-800 text-bad border-bad/25 inline-flex items-center gap-1 font-semibold whitespace-nowrap">
                           <WifiOff size={10} />
                           <span>离线</span>
                         </span>
                         <div
-                          className="text-2xs text-bad font-mono whitespace-nowrap"
+                          className="text-2xs text-bad tabular-nums whitespace-nowrap"
                           title={`离线前最后上报时间: ${lastReport.full}`}
                         >
                           {lastReport.relative}
@@ -378,14 +378,14 @@ export const ServerTable: React.FC<ServerTableProps> = ({
 
                   <td className="py-2 px-3 whitespace-nowrap">
                     <div className="flex flex-col space-y-0.5 whitespace-nowrap">
-                      <span className={`font-mono tabular-nums whitespace-nowrap ${isOnline ? 'text-slate-900 dark:text-slate-200 font-medium' : 'text-slate-500 dark:text-slate-500'}`}>
+                      <span className={`tabular-nums whitespace-nowrap ${isOnline ? 'text-slate-900 dark:text-slate-200 font-medium' : 'text-slate-500 dark:text-slate-500'}`}>
                         {(stats?.cpu_percent ?? 0).toFixed(1)}%
                       </span>
                       {stats?.gpus && stats.gpus.length > 0 && (() => {
                         const avgGpu = stats.gpus.reduce((acc, g) => acc + (g.usage || 0), 0) / stats.gpus.length;
                         const tip = stats.gpus.map((g) => `#${g.index} ${g.name}: ${g.usage.toFixed(0)}%${g.temperature ? ` (${g.temperature.toFixed(0)}°C)` : ''}`).join(' | ');
                         return (
-                          <span className="text-2xs font-mono tabular-nums text-emerald-600 dark:text-emerald-400 whitespace-nowrap" title={tip}>
+                          <span className="text-2xs tabular-nums text-emerald-600 dark:text-emerald-400 whitespace-nowrap" title={tip}>
                             GPU {avgGpu.toFixed(0)}%
                           </span>
                         );
@@ -395,10 +395,10 @@ export const ServerTable: React.FC<ServerTableProps> = ({
 
                   <td className="py-2 px-3 whitespace-nowrap">
                     <div className="flex flex-col space-y-0.5 whitespace-nowrap">
-                      <span className={`font-mono tabular-nums whitespace-nowrap ${isOnline ? 'text-slate-900 dark:text-slate-200 font-medium' : 'text-slate-500 dark:text-slate-500'}`}>
+                      <span className={`tabular-nums whitespace-nowrap ${isOnline ? 'text-slate-900 dark:text-slate-200 font-medium' : 'text-slate-500 dark:text-slate-500'}`}>
                         {(stats?.mem_percent ?? 0).toFixed(1)}%
                       </span>
-                      <span className="text-2xs font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                      <span className="text-2xs tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
                         {formatBytes(stats?.mem_used ?? 0)} / {stats?.mem_total ? formatBytes(stats.mem_total) : '--'}
                       </span>
                     </div>
@@ -406,16 +406,16 @@ export const ServerTable: React.FC<ServerTableProps> = ({
 
                   <td className="py-2 px-3 whitespace-nowrap">
                     <div className="flex flex-col space-y-0.5 whitespace-nowrap">
-                      <span className={`font-mono tabular-nums whitespace-nowrap ${isOnline ? 'text-slate-900 dark:text-slate-200 font-medium' : 'text-slate-500 dark:text-slate-500'}`}>
+                      <span className={`tabular-nums whitespace-nowrap ${isOnline ? 'text-slate-900 dark:text-slate-200 font-medium' : 'text-slate-500 dark:text-slate-500'}`}>
                         {(stats?.disk_percent ?? 0).toFixed(1)}%
                       </span>
-                      <span className="text-2xs font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                      <span className="text-2xs tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
                         {formatBytes(stats?.disk_used ?? 0)} / {stats?.disk_total ? formatBytes(stats.disk_total) : '--'}
                       </span>
                     </div>
                   </td>
 
-                  <td className="py-2 px-3 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                  <td className="py-2 px-3 tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
                     <span className={isOnline ? "text-accent font-semibold whitespace-nowrap" : "text-slate-500 dark:text-slate-500 whitespace-nowrap"}>
                       ↑{formatSpeed(isOnline ? (stats?.net_upload_speed ?? 0) : 0)}
                     </span>
@@ -527,4 +527,4 @@ export const ServerTable: React.FC<ServerTableProps> = ({
       </div>
     </div>
   );
-};
+});

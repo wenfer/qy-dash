@@ -12,6 +12,7 @@ export class PluginExtensionRegistry {
   private widgets = new Map<string, PluginWidgetDefinition>();
   private pluginSlots = new Map<string, Set<{ type: 'tab' | 'action' | 'widget'; id: string }>>();
   private errors = new Map<string, string>();
+  private initialized = false;
   private listeners = new Set<() => void>();
 
   private currentSnapshot: RegistrySnapshot = {
@@ -19,6 +20,7 @@ export class PluginExtensionRegistry {
     drawerActions: [],
     widgets: [],
     errors: {},
+    initialized: false,
   };
 
   constructor() {
@@ -45,7 +47,14 @@ export class PluginExtensionRegistry {
       drawerActions,
       widgets,
       errors,
+      initialized: this.initialized,
     };
+  }
+
+  public setInitialized(val: boolean): void {
+    if (this.initialized === val) return;
+    this.initialized = val;
+    this.notify();
   }
 
   private notify() {
@@ -253,6 +262,11 @@ export function usePluginDrawerActions(): PluginDrawerActionDefinition[] {
 export function usePluginWidgets(): PluginWidgetDefinition[] {
   const snapshot = usePluginSnapshot();
   return snapshot.widgets;
+}
+
+export function usePluginsInitialized(): boolean {
+  const snapshot = usePluginSnapshot();
+  return snapshot.initialized;
 }
 
 export function usePluginRegistry(): PluginExtensionRegistry {

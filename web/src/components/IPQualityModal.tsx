@@ -146,7 +146,7 @@ export const IPQualityModal: React.FC<IPQualityModalProps> = ({
     }
   };
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, isOpen);
 
   if (!isOpen || !serverItem) return null;
 

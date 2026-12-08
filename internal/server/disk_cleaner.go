@@ -83,11 +83,9 @@ func (s *Server) PerformDiskClean(ctx context.Context, serverID string) (*cleane
 		return nil, err
 	}
 
-	// Update cached stats in probe manager if available
-	if stats := s.probeManager.GetStats(serverID); stats != nil && res.AfterTotalBytes > 0 {
-		stats.DiskUsed = res.AfterUsedBytes
-		stats.DiskTotal = res.AfterTotalBytes
-		stats.DiskPercent = res.DiskPercent
+	// Update cached stats in probe manager safely under its mutex
+	if res.AfterTotalBytes > 0 {
+		s.probeManager.UpdateDiskStats(serverID, res.AfterUsedBytes, res.AfterTotalBytes, res.DiskPercent)
 	}
 
 	s.lastAutoDiskClean.Store(serverID, time.Now())

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -50,11 +51,14 @@ func main() {
 	if defaultTrustedProxies == "" {
 		defaultTrustedProxies = os.Getenv("QY_TRUSTED_PROXIES")
 	}
+	trustCFEnv := strings.ToLower(strings.TrimSpace(os.Getenv("TRUST_CF_HEADER")))
+	defaultTrustCF := trustCFEnv == "1" || trustCFEnv == "true" || trustCFEnv == "yes" || trustCFEnv == "on"
 
 	listenAddr := flag.String("listen", defaultListen, "Web 控制台与 API 监听地址 (支持环境变量 LISTEN)")
 	dbPath := flag.String("db", defaultDB, "SQLite 数据库存储路径 (支持环境变量 DB_PATH, 默认 ~/.qy-dash/qy-dash.db)")
 	secret := flag.String("secret", defaultSecret, "加密主密钥 (支持环境变量 SECRET, 留空则使用本机安全密钥)")
 	trustedProxies := flag.String("trusted-proxies", defaultTrustedProxies, "可信反向代理网段(逗号分隔 CIDR, 支持环境变量 TRUSTED_PROXIES; 留空=不信任任何代理头)")
+	trustCFHeader := flag.Bool("trust-cf-header", defaultTrustCF, "是否在可信代理后采信 CF-Connecting-IP (支持环境变量 TRUST_CF_HEADER)")
 	probeInterval := flag.Duration("interval", 3*time.Second, "探针采样时间间隔 (默认 3s)")
 	showVer := flag.Bool("v", false, "显示版本号")
 
@@ -105,7 +109,6 @@ func main() {
 		fmt.Fprintf(os.Stderr, "初始化数据库失败: %v\n", err)
 		os.Exit(1)
 	}
-	defer db.Close()
 
 	serverRepo := store.NewServerRepository(db)
 	nodeRepo := store.NewNodeRepository(db)
@@ -117,22 +120,22 @@ func main() {
 	if err != nil {
 		// 读失败不能当成「没有 authKey」放行：调和会因此跳过裁决
 		fmt.Fprintf(os.Stderr, "读取 authKey 失败: %v\n", err)
+		_ = db.Close()
 		os.Exit(1)
 	}
 	if err := crypto.ReconcileWithAuthKey(rawAuthKey); err != nil {
 		fmt.Fprintf(os.Stderr, "\n❌ %v\n\n", err)
+		_ = db.Close()
 		os.Exit(1)
 	}
 
 	// 3. Initialize Probe Manager
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
 
 	trafficRepo := store.NewTrafficRepository(db)
 	probeMgr := probe.NewManager(serverRepo, nodeRepo, crypto, *probeInterval)
 	probeMgr.SetTrafficRepo(trafficRepo)
 	probeMgr.Start(ctx)
-	defer probeMgr.Stop()
 
 	// 4. Initialize Core Server
 	coreServer := server.NewServer(
@@ -145,6 +148,7 @@ func main() {
 			Version:    version,
 
 			TrustedProxies: *trustedProxies,
+			TrustCFHeader:  *trustCFHeader,
 		},
 		db,
 		serverRepo,
@@ -153,13 +157,14 @@ func main() {
 		crypto,
 		probeMgr,
 	)
-	defer coreServer.Stop()
 
 	httpServer := &http.Server{
-		Addr:         *listenAddr,
-		Handler:      coreServer.Router(),
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 60 * time.Second,
+		Addr:              *listenAddr,
+		Handler:           coreServer.Router(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       120 * time.Second,
 	}
 
 	// 5. Launch background maintenance loops (IP auto-maintenance / DDNS)
@@ -187,6 +192,12 @@ func main() {
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		fmt.Fprintf(os.Stderr, "HTTP 服务关闭发生错误: %v\n", err)
 	}
+
+	// Explicit ordered teardown: cancel context -> stop managers -> stop probe -> close DB
+	cancel()
+	coreServer.Stop()
+	probeMgr.Stop()
+	_ = db.Close()
 
 	fmt.Println("✔ 服务已安全终止。")
 }

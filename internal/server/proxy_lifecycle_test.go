@@ -44,12 +44,16 @@ func TestCoreReinstallMatrixCleansBeforeEveryInstall(t *testing.T) {
 			if strings.Contains(script, "QY_PROXY_CORE_CLEANUP") {
 				cleanSeen = true
 			}
-			if strings.Contains(script, "VERSION=") {
+			// Binary installation into /usr/local/bin must happen only AFTER cleaning the old core,
+			// whereas staging download (VERSION=) runs before cleanup to protect the active core on network failure.
+			if strings.Contains(script, "cp -f xray /usr/local/bin/xray") || strings.Contains(script, `install -m 755 "$BIN" /usr/local/bin/sing-box`) {
 				if !cleanSeen {
-					t.Error("installation started before removing both old cores")
+					t.Error("binary installation started before removing old cores")
 				}
-				if nodes, _ := s.nodeRepo.ListByServerID(srv.ID); len(nodes) != 0 {
-					t.Error("old protocol records survived cleanup")
+				for _, n := range func() []*model.XrayNode { r, _ := s.nodeRepo.ListByServerID(srv.ID); return r }() {
+					if n.IsRunning {
+						t.Error("old protocol records remained marked running after cleanup")
+					}
 				}
 				installSeen = true
 			}
@@ -151,7 +155,7 @@ func TestReinstallCleanupFailureAbortsAndRetainsOldNodes(t *testing.T) {
 			if strings.Contains(script, "QY_PROXY_CORE_CLEANUP") {
 				return "permission denied", errors.New("cleanup failed")
 			}
-			if strings.Contains(script, "VERSION=") {
+			if strings.Contains(script, "/usr/local/bin/xray") {
 				installed = true
 			}
 			return "x86_64", nil
@@ -163,6 +167,41 @@ func TestReinstallCleanupFailureAbortsAndRetainsOldNodes(t *testing.T) {
 	}
 	if nodes, _ := s.nodeRepo.ListByServerID(srv.ID); len(nodes) != 1 {
 		t.Fatal("cleanup failure erased old records")
+	}
+}
+
+func TestDownloadFailurePreservesOldCoreAndCredentials(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	srv := seedLifecycleServer(t, s)
+	encPass, _ := s.crypto.EncryptString("keep-me")
+	old := &model.XrayNode{
+		ServerID: srv.ID, Protocol: model.ProtocolHysteria2, Core: model.ProxyCoreSingBox,
+		ListenPort: 8443, CredentialEncrypted: encPass, PrivateKeyEncrypted: []byte{},
+		CFRecordIDV4: "cf-rec-1", IsRunning: true,
+	}
+	if err := s.nodeRepo.Create(old); err != nil {
+		t.Fatal(err)
+	}
+	cleanCalls := 0
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+		return func(script string) (string, error) {
+			if strings.Contains(script, "QY_PROXY_CORE_CLEANUP") {
+				cleanCalls++
+			}
+			if strings.Contains(script, "VERSION=") {
+				return "download failure", errors.New("download failed")
+			}
+			return "x86_64", nil
+		}, "", nil
+	}
+	w := deployRequest(s, srv.ID, `{"core":"sing-box","reality_port":24443,"hysteria2_port":34443}`)
+	if w.Code != http.StatusInternalServerError || cleanCalls != 0 {
+		t.Fatalf("download failure must not clean working core: status=%d cleanCalls=%d body=%s", w.Code, cleanCalls, w.Body.String())
+	}
+	nodes, _ := s.nodeRepo.ListByServerID(srv.ID)
+	if len(nodes) != 1 || !nodes[0].IsRunning || nodes[0].CFRecordIDV4 != "cf-rec-1" {
+		t.Fatalf("download failure altered existing node records: %+v", nodes)
 	}
 }
 
@@ -179,8 +218,8 @@ func TestFailedCleanInstallRemovesPartialCoreAndRecords(t *testing.T) {
 					t.Error("partial protocol firewall rules were not removed")
 				}
 			}
-			if strings.Contains(script, "VERSION=") {
-				return "download failure", errors.New("download failed")
+			if strings.Contains(script, `install -m 755 "$BIN" /usr/local/bin/sing-box`) {
+				return "install failure", errors.New("install failed")
 			}
 			return "x86_64", nil
 		}, "", nil
@@ -190,7 +229,42 @@ func TestFailedCleanInstallRemovesPartialCoreAndRecords(t *testing.T) {
 		t.Fatalf("bad failure cleanup: %d, calls=%d, %s", w.Code, cleanCalls, w.Body.String())
 	}
 	if nodes, _ := s.nodeRepo.ListByServerID(srv.ID); len(nodes) != 0 {
-		t.Fatal("failed install left phantom nodes")
+		t.Fatal("failed fresh install left phantom nodes")
+	}
+}
+
+func TestFailedReinstallRetainsExistingCredentialsInDB(t *testing.T) {
+	s, cleanup := setupTestServer(t)
+	defer cleanup()
+	srv := seedLifecycleServer(t, s)
+	encPass, _ := s.crypto.EncryptString("keep-hy-pass")
+	old := &model.XrayNode{
+		ServerID: srv.ID, Protocol: model.ProtocolHysteria2, Core: model.ProxyCoreSingBox,
+		ListenPort: 8443, CredentialEncrypted: encPass, PrivateKeyEncrypted: []byte{},
+		CFRecordIDV4: "cf-rec-keep", IsRunning: true,
+	}
+	if err := s.nodeRepo.Create(old); err != nil {
+		t.Fatal(err)
+	}
+	cleanCalls := 0
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+		return func(script string) (string, error) {
+			if strings.Contains(script, "QY_PROXY_CORE_CLEANUP") {
+				cleanCalls++
+			}
+			if strings.Contains(script, "QY_SYSTEMD") {
+				return "systemd start failed", errors.New("start failed")
+			}
+			return "x86_64", nil
+		}, "", nil
+	}
+	w := deployRequest(s, srv.ID, `{"core":"sing-box","enable_reality":false,"hysteria2_port":34443}`)
+	if w.Code != http.StatusInternalServerError || cleanCalls != 2 {
+		t.Fatalf("expected 500 and 2 cleanups, got status=%d cleanCalls=%d body=%s", w.Code, cleanCalls, w.Body.String())
+	}
+	nodes, _ := s.nodeRepo.ListByServerID(srv.ID)
+	if len(nodes) != 1 || nodes[0].IsRunning || nodes[0].CFRecordIDV4 != "cf-rec-keep" {
+		t.Fatalf("expected existing DB credentials retained with IsRunning=false, got %+v", nodes)
 	}
 }
 
@@ -214,7 +288,7 @@ func TestCanceledInstallStillCleansPartialCore(t *testing.T) {
 			if strings.Contains(script, "QY_PROXY_CORE_CLEANUP") {
 				cleanCalls++
 			}
-			if strings.Contains(script, "VERSION=") {
+			if strings.Contains(script, `install -m 755 "$BIN" /usr/local/bin/sing-box`) {
 				cancelRequest()
 				return "browser disconnected", context.Canceled
 			}

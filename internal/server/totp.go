@@ -107,13 +107,14 @@ func hashRecoveryCode(code string) string {
 }
 
 func (s *Server) verifyTOTPOrRecovery(code string) bool {
+	s.totpMu.Lock()
+	defer s.totpMu.Unlock()
+
 	cfg, err := s.settingsRepo.GetTOTPConfig(s.crypto)
 	if err != nil || !cfg.Enabled || cfg.Secret == "" {
 		return false
 	}
 	if matchedStep, ok := verifyTOTPCodeStep(cfg.Secret, code, time.Now()); ok {
-		s.totpMu.Lock()
-		defer s.totpMu.Unlock()
 		if matchedStep <= s.lastTOTPStep {
 			return false
 		}
@@ -123,7 +124,7 @@ func (s *Server) verifyTOTPOrRecovery(code string) bool {
 	targetHash := hashRecoveryCode(code)
 	for i, h := range cfg.RecoveryCodes {
 		if subtle.ConstantTimeCompare([]byte(h), []byte(targetHash)) == 1 {
-			// Consume recovery code
+			// Consume recovery code atomically under totpMu
 			cfg.RecoveryCodes = append(cfg.RecoveryCodes[:i], cfg.RecoveryCodes[i+1:]...)
 			_ = s.settingsRepo.SaveTOTPConfig(cfg, s.crypto)
 			return true
@@ -304,6 +305,13 @@ func (s *Server) handle2FADisable(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
+	clientIP := s.getClientIP(r)
+	guardKey := "2fa-disable:" + s.cfg.WebUser
+	if allowed, retryAfter := s.loginGuard.allow(clientIP, guardKey); !allowed {
+		w.Header().Set("Retry-After", fmt.Sprintf("%d", retryAfter))
+		s.writeError(w, http.StatusTooManyRequests, fmt.Sprintf("尝试过于频繁，请在 %d 秒后重试", retryAfter))
+		return
+	}
 	var req struct {
 		Password string `json:"password"`
 		Code     string `json:"code"`
@@ -313,13 +321,16 @@ func (s *Server) handle2FADisable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if subtle.ConstantTimeCompare([]byte(req.Password), []byte(s.cfg.WebPass)) != 1 {
+		s.loginGuard.recordFailure(clientIP, guardKey)
 		s.writeError(w, http.StatusUnauthorized, "登录密码不正确")
 		return
 	}
 	if !s.verifyTOTPOrRecovery(req.Code) {
+		s.loginGuard.recordFailure(clientIP, guardKey)
 		s.writeError(w, http.StatusUnauthorized, "两步验证码或恢复码无效")
 		return
 	}
+	s.loginGuard.recordSuccess(clientIP, guardKey)
 	if err := s.settingsRepo.SaveTOTPConfig(&model.TOTPConfig{Enabled: false}, s.crypto); err != nil {
 		s.writeError(w, http.StatusInternalServerError, err.Error())
 		return

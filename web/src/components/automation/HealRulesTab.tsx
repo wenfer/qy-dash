@@ -32,6 +32,7 @@ import {
 } from '../../utils/api';
 import { formatRelativeTime } from '../../utils/format';
 import { useModalBackdrop } from '../../hooks/useModalBackdrop';
+import { confirmAction } from '../../utils/feedback';
 
 interface HealRulesTabProps {
   rules: HealRule[];
@@ -106,7 +107,7 @@ export const HealRulesTab: React.FC<HealRulesTabProps> = ({
 
   const backdropProps = useModalBackdrop(() => {
     if (!saving) setModalOpen(false);
-  });
+  }, modalOpen);
 
   const openCreate = () => {
     setEditing(null);
@@ -187,15 +188,15 @@ export const HealRulesTab: React.FC<HealRulesTabProps> = ({
       };
       if (editing) {
         await updateHealRule(editing.id, payload);
-        onNotify('自愈规则已更新');
+        onNotify('自动处理规则已更新');
       } else {
         await createHealRule(payload);
-        onNotify('自愈规则已创建');
+        onNotify('自动处理规则已创建');
       }
       setModalOpen(false);
       await onRefresh();
     } catch (err: any) {
-      onNotify(err?.message || '保存自愈规则失败', true);
+      onNotify(err?.message || '保存自动处理规则失败', true);
     } finally {
       setSaving(false);
     }
@@ -221,7 +222,7 @@ export const HealRulesTab: React.FC<HealRulesTabProps> = ({
     setBusyRunId(run.id);
     try {
       await rejectHealRun(run.id);
-      onNotify(`已拒绝「${run.server_name}」的自愈变更请求`);
+      onNotify(`已拒绝“${run.server_name}”的待确认变更`);
       await onRefresh();
     } catch (err: any) {
       onNotify(err?.message || '拒绝失败', true);
@@ -253,10 +254,10 @@ export const HealRulesTab: React.FC<HealRulesTabProps> = ({
           <div className="flex items-center space-x-2">
             <ShieldAlert size={16} className="text-warn" />
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-              待审批自愈队列 ({pendingRuns.length})
+              待确认队列 ({pendingRuns.length})
             </h3>
             <span className="text-2xs text-slate-500 dark:text-slate-400">
-              以下变更级自愈规则已触发，需人工确认后才会实际修改配置或服务状态
+              以下变更操作已触发，需人工确认后才会实际修改配置或服务状态
             </span>
           </div>
 
@@ -313,18 +314,18 @@ export const HealRulesTab: React.FC<HealRulesTabProps> = ({
       {/* Rules Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">事件驱动自愈规则 (Playbook)</h3>
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">自动处理规则</h3>
           <p className="text-2xs text-slate-500 dark:text-slate-400">
-            分级安全护栏：无害动作默认全自动，变更配置默认走审批，支持 Dry-Run 演练与每日熔断
+            执行策略：只读检查自动执行，修改配置需人工确认，支持演练模式与每日次数上限
           </p>
         </div>
         <button
           type="button"
           onClick={openCreate}
-          className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent/90 text-white text-xs font-semibold flex items-center space-x-1.5 cursor-pointer"
+          className="px-3 py-1.5 rounded-full bg-accent hover:bg-accent/90 text-white text-xs font-semibold flex items-center space-x-1.5 cursor-pointer"
         >
           <Plus size={14} />
-          <span>新建自愈规则</span>
+          <span>新建规则</span>
         </button>
       </div>
 
@@ -393,7 +394,13 @@ export const HealRulesTab: React.FC<HealRulesTabProps> = ({
                   <button
                     type="button"
                     onClick={async () => {
-                      if (!window.confirm(`确定删除自愈规则「${r.name}」吗？`)) return;
+                      const confirmed = await confirmAction({
+                        title: '删除自动处理规则',
+                        message: `删除规则“${r.name}”后无法恢复。`,
+                        confirmLabel: '删除',
+                        destructive: true,
+                      });
+                      if (!confirmed) return;
                       await deleteHealRule(r.id);
                       onNotify('规则已删除');
                       await onRefresh();
@@ -436,7 +443,7 @@ export const HealRulesTab: React.FC<HealRulesTabProps> = ({
           <div className="glass-modal w-full max-w-lg p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                {editing ? '编辑自愈规则' : '新建自愈规则'}
+                {editing ? '编辑规则' : '新建规则'}
               </h3>
               <button
                 type="button"
@@ -505,7 +512,7 @@ export const HealRulesTab: React.FC<HealRulesTabProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-2xs font-medium text-slate-600 dark:text-slate-300 mb-1">自愈动作</label>
+                  <label className="block text-2xs font-medium text-slate-600 dark:text-slate-300 mb-1">执行动作</label>
                   <select
                     value={action}
                     onChange={(e) => handleActionChange(e.target.value as HealActionType)}

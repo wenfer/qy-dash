@@ -138,7 +138,7 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
     }
   };
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, true);
 
   return (
     <div

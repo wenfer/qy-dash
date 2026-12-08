@@ -53,7 +53,7 @@ interface ServerCardProps {
   privacyMode?: boolean;
 }
 
-export const ServerCard: React.FC<ServerCardProps> = ({
+export const ServerCard: React.FC<ServerCardProps> = React.memo(({
   item,
   onOpenTTY,
   onOpenScriptRun,
@@ -196,13 +196,13 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           <div className="flex items-center space-x-1.5 shrink-0">
             {isOnline && (
               <span
-                className={`text-xs font-mono font-medium px-1.5 py-0.5 rounded-sm border whitespace-nowrap ${latencyBadge.className}`}
+                className={`text-xs font-medium tabular-nums px-1.5 py-0.5 rounded-sm border whitespace-nowrap ${latencyBadge.className}`}
               >
                 {latencyBadge.text}
               </span>
             )}
             <span
-              className="text-xs font-mono text-slate-400 dark:text-slate-500 pl-1.5 border-l border-slate-200 dark:border-slate-800"
+              className="text-xs font-medium text-slate-400 dark:text-slate-500 pl-1.5 border-l border-slate-200 dark:border-slate-800"
               title={`网络类型: ${s.network_type}`}
             >
               {netTypeLabel}
@@ -235,7 +235,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                 </span>
               )}
               {priceLabel && (
-                <span className="font-mono text-xs text-slate-400 dark:text-slate-500 font-medium shrink-0">
+                <span className="tabular-nums text-xs text-slate-400 dark:text-slate-500 font-medium shrink-0">
                   {priceLabel}
                 </span>
               )}
@@ -405,7 +405,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             </span>
             <div className="flex items-center space-x-1.5 shrink-0 text-slate-400 dark:text-slate-500">
               <span
-                className={`text-xs font-mono ${
+                className={`text-xs tabular-nums ${
                   canUpgrade
                     ? 'text-warn font-medium'
                     : 'text-slate-500 dark:text-slate-400'
@@ -462,7 +462,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   style={{ width: `${Math.min(100, Math.max(0, stats?.mem_percent ?? 0))}%` }}
                 />
               </div>
-              <div className="text-2xs text-slate-600 dark:text-slate-400 font-mono font-medium mt-0.5 flex flex-wrap items-baseline gap-x-0.5 leading-tight">
+              <div className="text-2xs text-slate-600 dark:text-slate-400 tabular-nums font-medium mt-0.5 flex flex-wrap items-baseline gap-x-0.5 leading-tight">
                 <span>{formatBytes(stats?.mem_used ?? 0)}</span>
                 <span className="text-slate-400 dark:text-slate-500">
                   / {stats?.mem_total ? formatBytes(stats.mem_total) : '--'}
@@ -487,7 +487,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   style={{ width: `${Math.min(100, Math.max(0, stats?.disk_percent ?? 0))}%` }}
                 />
               </div>
-              <div className="text-2xs text-slate-600 dark:text-slate-400 font-mono font-medium mt-0.5 flex items-baseline justify-between gap-1 leading-tight">
+              <div className="text-2xs text-slate-600 dark:text-slate-400 tabular-nums font-medium mt-0.5 flex items-baseline justify-between gap-1 leading-tight">
                 <span className="flex flex-wrap items-baseline gap-x-0.5 min-w-0">
                   <span>{formatBytes(stats?.disk_used ?? 0)}</span>
                   <span className="text-slate-400 dark:text-slate-500">
@@ -495,7 +495,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   </span>
                 </span>
                 {s.network_type === 'ipv4_nat' && (
-                  <span className="text-2xs text-slate-500 dark:text-slate-400 font-sans font-medium shrink-0" title="NAT 小盘自动守护">
+                  <span className="text-2xs text-slate-500 dark:text-slate-400 font-medium shrink-0" title="NAT 小磁盘自动清理">
                     瘦身
                   </span>
                 )}
@@ -524,7 +524,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
                   <span className="font-semibold truncate min-w-0">
                     GPU <span className="font-normal text-slate-500 dark:text-slate-400">· {label}</span>
                   </span>
-                  <div className="flex items-center gap-1.5 shrink-0 font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                  <div className="flex items-center gap-1.5 shrink-0 tabular-nums text-slate-600 dark:text-slate-300">
                     {totalVram > 0 && (
                       <span className="text-slate-500 dark:text-slate-400">
                         {formatBytes(usedVram)}/{formatBytes(totalVram)}
@@ -556,25 +556,25 @@ export const ServerCard: React.FC<ServerCardProps> = ({
           <div>
             <div className="flex items-center text-xs font-semibold text-slate-800 dark:text-slate-200">
               <span className="mr-1 text-accent font-medium">↑</span>
-              <span className="font-mono tabular-nums">{formatSpeed(isOnline ? (stats?.net_upload_speed ?? 0) : 0)}</span>
+              <span className="tabular-nums">{formatSpeed(isOnline ? (stats?.net_upload_speed ?? 0) : 0)}</span>
             </div>
             <div
               className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5 truncate font-normal"
               title={`本月出站: ${formatBytes(stats?.month_total_sent ?? stats?.net_total_sent ?? 0)} (开机累计: ${formatBytes(stats?.net_total_sent ?? 0)})`}
             >
-              本月出: <span className="font-mono font-medium tabular-nums text-slate-700 dark:text-slate-300">{formatBytes(stats?.month_total_sent ?? stats?.net_total_sent ?? 0)}</span>
+              本月出: <span className="font-medium tabular-nums text-slate-700 dark:text-slate-300">{formatBytes(stats?.month_total_sent ?? stats?.net_total_sent ?? 0)}</span>
             </div>
           </div>
           <div>
             <div className="flex items-center text-xs font-semibold text-slate-800 dark:text-slate-200">
               <span className="mr-1 text-ok font-medium">↓</span>
-              <span className="font-mono tabular-nums">{formatSpeed(isOnline ? (stats?.net_download_speed ?? 0) : 0)}</span>
+              <span className="tabular-nums">{formatSpeed(isOnline ? (stats?.net_download_speed ?? 0) : 0)}</span>
             </div>
             <div
               className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5 truncate font-normal"
               title={`本月入站: ${formatBytes(stats?.month_total_recv ?? stats?.net_total_recv ?? 0)} (开机累计: ${formatBytes(stats?.net_total_recv ?? 0)})`}
             >
-              本月入: <span className="font-mono font-medium tabular-nums text-slate-700 dark:text-slate-300">{formatBytes(stats?.month_total_recv ?? stats?.net_total_recv ?? 0)}</span>
+              本月入: <span className="font-medium tabular-nums text-slate-700 dark:text-slate-300">{formatBytes(stats?.month_total_recv ?? stats?.net_total_recv ?? 0)}</span>
             </div>
           </div>
         </div>
@@ -589,7 +589,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({
             <div className="mb-1 pb-1.5 border-t border-slate-100 dark:border-slate-800/70 pt-1.5">
               <div className="flex items-center justify-between text-2xs text-slate-500 dark:text-slate-400 mb-0.5">
                 <span>流量配额 ({modeLabel}{s.traffic_reset_day ? ` · ${s.traffic_reset_day}日重置` : ''})</span>
-                <span className="font-mono font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                <span className="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
                   {formatBytes(used)} / {formatBytes(limit)} ({pct.toFixed(0)}%)
                 </span>
               </div>
@@ -670,4 +670,4 @@ export const ServerCard: React.FC<ServerCardProps> = ({
       </div>
     </div>
   );
-};
+});

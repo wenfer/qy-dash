@@ -12,10 +12,7 @@ import {
   Copy,
   Check,
   AlertTriangle,
-  ExternalLink,
-  ShieldCheck,
   X,
-  HelpCircle,
 } from 'lucide-react';
 import { getSharedTerminalInfo } from '../utils/api';
 import { buildTerminalShareCurl, buildTerminalSharePrompt } from '../utils/terminalShare';
@@ -37,6 +34,9 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
 
   const [status, setStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
   const [remainingSeconds, setRemainingSeconds] = useState<number>(0);
+  const remainingSecondsRef = useRef<number>(0);
+  remainingSecondsRef.current = remainingSeconds;
+  const hasShareInfo = Boolean(shareInfo);
   const [showAiModal, setShowAiModal] = useState(false);
   const [copiedCurl, setCopiedCurl] = useState(false);
   const [copiedAiPrompt, setCopiedAiPrompt] = useState(false);
@@ -60,13 +60,16 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
     loadShareInfo();
   }, [loadShareInfo]);
 
-  // 2. Countdown timer ticker
+  // 2. Countdown timer ticker (single interval per loaded session)
   useEffect(() => {
-    if (remainingSeconds <= 0) return;
+    if (!hasShareInfo || remainingSecondsRef.current <= 0) return;
     const interval = setInterval(() => {
       setRemainingSeconds((prev) => {
         if (prev <= 1) {
           clearInterval(interval);
+          if (wsRef.current) {
+            wsRef.current.close();
+          }
           setStatus('disconnected');
           setError('临时授权时间已截止，该终端会话已自动终止。');
           return 0;
@@ -75,7 +78,7 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
       });
     }, 1000);
     return () => clearInterval(interval);
-  }, [remainingSeconds]);
+  }, [hasShareInfo]);
 
   const formattedRemaining = useMemo(() => {
     if (remainingSeconds <= 0) return '已到期';
@@ -90,7 +93,7 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
 
   // 3. Connect / Reconnect function over WebSocket
   const connectTerminal = useCallback(() => {
-    if (!token || !termInstance.current || remainingSeconds <= 0) return;
+    if (!token || !termInstance.current || remainingSecondsRef.current <= 0) return;
 
     if (wsRef.current) {
       wsRef.current.close();
@@ -131,7 +134,7 @@ export const SharedTerminalPage: React.FC<SharedTerminalPageProps> = ({ token })
     ws.onerror = () => {
       setStatus('disconnected');
     };
-  }, [token, remainingSeconds]);
+  }, [token]);
 
   // 4. Initialize Terminal once shareInfo is loaded
   useEffect(() => {

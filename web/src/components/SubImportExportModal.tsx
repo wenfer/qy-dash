@@ -319,7 +319,7 @@ export const SubImportExportModal: React.FC<SubImportExportModalProps> = ({
     }
   };
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, isOpen);
 
   if (!isOpen) return null;
 

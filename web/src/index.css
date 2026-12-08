@@ -21,8 +21,10 @@
   /* 字号梯度：11px 是密集元信息（徽章、表格副标注）的下限——
      10px 在玻璃面（backdrop-filter 走 GPU 光栅化路径）上锯齿感明显，
      11px 是苹果 HIG 的最小可读线。正文从 12px 起。 */
-  --text-2xs: 0.6875rem;
-  --text-2xs--line-height: 1.45;
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1.4;
+  --text-3xs: 0.6875rem;
+  --text-3xs--line-height: 1.35;
 
   /* 普通控件依靠边框和表面色分层；阴影只留给弹窗、抽屉等浮层。 */
   --shadow-xs: 0 0 #0000;
@@ -51,11 +53,11 @@
   /* 系统字体栈：本项目不内嵌任何 webfont 资源（构建产物中无 woff2），
      此处只声明实际会命中的系统字体，避免“声明了却加载不到”的假象。
      中文优先：显式列出 CJK 字体，避免各平台回退结果不一致。 */
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans", Roboto,
     Helvetica, Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    "Noto Sans Mono CJK SC", monospace;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, "JetBrains Mono", "Cascadia Mono",
+    Menlo, Monaco, Consolas, "Noto Sans Mono CJK SC", monospace;
 }
 
 @layer base {
@@ -66,10 +68,10 @@
     --warn: #b85900;
     --bad: #e5342b;
 
-    --glass-1: rgba(255, 255, 255, 0.55);
-    --glass-1-hover: rgba(255, 255, 255, 0.68);
-    --glass-2: rgba(255, 255, 255, 0.38);
-    --glass-3: rgba(255, 255, 255, 0.25);
+    --glass-1: rgba(255, 255, 255, 0.88);
+    --glass-1-hover: rgba(255, 255, 255, 0.96);
+    --glass-2: rgba(255, 255, 255, 0.84);
+    --glass-3: rgba(255, 255, 255, 0.72);
     --glass-modal: rgba(255, 255, 255, 0.93);
     --glass-outer: rgba(11, 18, 32, 0.08);
     --glass-hi: rgba(255, 255, 255, 0.85);
@@ -83,10 +85,10 @@
     --warn: #ff9f0a;
     --bad: #ff453a;
 
-    --glass-1: rgba(19, 28, 46, 0.55);
-    --glass-1-hover: rgba(19, 28, 46, 0.68);
-    --glass-2: rgba(19, 28, 46, 0.4);
-    --glass-3: rgba(19, 28, 46, 0.28);
+    --glass-1: rgba(17, 25, 42, 0.88);
+    --glass-1-hover: rgba(24, 35, 58, 0.95);
+    --glass-2: rgba(19, 28, 46, 0.84);
+    --glass-3: rgba(255, 255, 255, 0.08);
     --glass-modal: rgba(18, 28, 46, 0.92);
     --glass-outer: rgba(255, 255, 255, 0.12);
     --glass-hi: rgba(255, 255, 255, 0.14);
@@ -95,10 +97,18 @@
 
   body {
     background-color: #e9eef6;
-    @apply text-slate-900 font-sans antialiased min-h-screen;
-    text-rendering: optimizeLegibility;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    @apply text-slate-900 font-sans min-h-screen;
+    text-rendering: auto;
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: subpixel-antialiased;
+    -moz-osx-font-smoothing: auto;
+  }
+
+  @media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+    body {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
   }
 
   .dark body {
@@ -170,8 +180,6 @@
   .glass-panel,
   .glass-card,
   .glass-chip {
-    backdrop-filter: blur(24px) saturate(1.8);
-    -webkit-backdrop-filter: blur(24px) saturate(1.8);
     border: 1px solid var(--glass-outer);
     box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-hi);
   }
@@ -206,12 +214,10 @@
     box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-hi);
   }
 
-  /* 二级：内容卡片（模糊半径降一档，密集网格下更省性能） */
+  /* 二级：内容卡片（不加 backdrop-filter，保证高密度数字与文字原生次像素清晰度） */
   .glass-card {
     background: var(--glass-2);
     border-radius: 0.875rem;
-    backdrop-filter: blur(16px) saturate(1.6);
-    -webkit-backdrop-filter: blur(16px) saturate(1.6);
     transition: background-color 0.25s ease, border-color 0.25s ease;
   }
 
@@ -222,15 +228,11 @@
   /* 三级：状态签、分段控件、按钮基底 */
   .glass-chip {
     background: var(--glass-3);
-    backdrop-filter: blur(12px) saturate(1.4);
-    -webkit-backdrop-filter: blur(12px) saturate(1.4);
     border-radius: 0.625rem;
   }
 
   /* 头部工具按钮基底：替代「白底 + 边框 + shadow-xs」的散装配方 */
   .glass-btn {
-    backdrop-filter: blur(12px) saturate(1.4);
-    -webkit-backdrop-filter: blur(12px) saturate(1.4);
     background: var(--glass-3);
     border: 1px solid var(--glass-outer);
     transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
@@ -289,23 +291,95 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
 
+  /* 苹果毛玻璃分段控件轨道与滑块 */
+  .glass-seg {
+    background: rgba(15, 23, 42, 0.06);
+    border: 1px solid var(--glass-outer);
+  }
+
+  .dark .glass-seg {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .glass-seg-active {
+    background: rgba(255, 255, 255, 0.92);
+    color: #0f172a;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  .dark .glass-seg-active {
+    background: rgba(255, 255, 255, 0.16);
+    color: #f8fafc;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+
+  /* 弹出菜单与气泡面板 */
+  .glass-popover {
+    background: var(--glass-modal);
+    backdrop-filter: blur(32px) saturate(1.8);
+    -webkit-backdrop-filter: blur(32px) saturate(1.8);
+    border: 1px solid var(--glass-outer);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-hi);
+  }
+
+  /* 原生模态确认弹窗防背景滚动穿透与毛玻璃遮罩 */
+  dialog.glass-dialog:modal {
+    overscroll-behavior: contain;
+    margin: auto;
+    max-width: calc(100vw - 2rem);
+  }
+
+  dialog.glass-dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: rgba(15, 23, 42, 0.34);
+    backdrop-filter: blur(14px) saturate(1.2);
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  }
+
+  .dark dialog.glass-dialog::backdrop {
+    background: rgba(6, 10, 20, 0.64);
+  }
+
+  /* 顶层通知气泡动画与减动效适配 */
+  [popover="manual"].qy-toast {
+    inset: auto;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    transition: opacity 0.2s ease, transform 0.2s ease, overlay 0.2s, display 0.2s;
+    transition-behavior: allow-discrete;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [popover="manual"].qy-toast {
+      transition: none;
+    }
+  }
+
   @media (prefers-reduced-transparency: reduce) {
     .glass-panel,
     .glass-navbar,
     .glass-modal,
+    .glass-popover,
     .glass-card,
     .glass-chip,
+    .glass-seg,
+    .glass-seg-active,
     .glass-btn,
     .glass-input,
     .glass-chrome,
-    .glass-section {
+    .glass-section,
+    dialog.glass-dialog {
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
       background: #ffffff;
       border-color: #cbd5e1;
     }
 
-    .glass-backdrop {
+    .glass-backdrop,
+    dialog.glass-dialog::backdrop {
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
       background: rgba(15, 23, 42, 0.72);
@@ -314,17 +388,22 @@
     .dark .glass-panel,
     .dark .glass-navbar,
     .dark .glass-modal,
+    .dark .glass-popover,
     .dark .glass-card,
     .dark .glass-chip,
+    .dark .glass-seg,
+    .dark .glass-seg-active,
     .dark .glass-btn,
     .dark .glass-input,
     .dark .glass-chrome,
-    .dark .glass-section {
+    .dark .glass-section,
+    .dark dialog.glass-dialog {
       background: #0f172a;
       border-color: #334155;
     }
 
-    .dark .glass-backdrop {
+    .dark .glass-backdrop,
+    .dark dialog.glass-dialog::backdrop {
       background: rgba(2, 6, 23, 0.84);
     }
   }

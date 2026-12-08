@@ -95,7 +95,7 @@ export const SubPreviewModal: React.FC<SubPreviewModalProps> = ({
   loading,
   onClose,
 }) => {
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, isOpen);
   if (!isOpen) return null;
 
   const preview = sourcePreview || outputPreview;

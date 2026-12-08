@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -222,9 +223,9 @@ func TestNotificationSendTest(t *testing.T) {
 func TestServerStatusChangeCooldown(t *testing.T) {
 	mgr, _, _ := setupTestManager(t)
 
-	var hookCalls int
+	var hookCalls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hookCalls++
+		hookCalls.Add(1)
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
@@ -247,14 +248,14 @@ func TestServerStatusChangeCooldown(t *testing.T) {
 	// 1. First offline alert
 	mgr.OnServerStatusChange(srv, model.ServerStatusOnline, model.ServerStatusOffline)
 	time.Sleep(50 * time.Millisecond)
-	if hookCalls != 1 {
-		t.Fatalf("expected 1 call, got %d", hookCalls)
+	if calls := hookCalls.Load(); calls != 1 {
+		t.Fatalf("expected 1 call, got %d", calls)
 	}
 
 	// 2. Immediate second offline trigger (within 60s cooldown) should be suppressed
 	mgr.OnServerStatusChange(srv, model.ServerStatusOnline, model.ServerStatusOffline)
 	time.Sleep(50 * time.Millisecond)
-	if hookCalls != 1 {
-		t.Fatalf("expected still 1 call due to cooldown, got %d", hookCalls)
+	if calls := hookCalls.Load(); calls != 1 {
+		t.Fatalf("expected still 1 call due to cooldown, got %d", calls)
 	}
 }

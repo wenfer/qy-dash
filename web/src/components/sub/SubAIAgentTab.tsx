@@ -13,8 +13,6 @@ import {
   AlertCircle,
   AlertTriangle,
   RefreshCw,
-  ChevronDown,
-  ChevronRight,
   Trash2,
   ArrowRight,
   HelpCircle,
@@ -32,9 +30,9 @@ import {
 } from '../../utils/api';
 import { copyToClipboard } from '../../utils/clipboard';
 import { useModalBackdrop } from '../../hooks/useModalBackdrop';
+import { confirmAction, showToast } from '../../utils/feedback';
 import type {
   AIAgentConfig,
-  AgentChatResponse,
   AgentMessage,
   AgentPlan,
   AgentAsk,
@@ -210,7 +208,7 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({
         onRefreshData();
       }
     } catch (err: any) {
-      alert(`应用配置失败: ${err.message || '未知错误'}`);
+      showToast(`应用配置失败: ${err.message || '未知错误'}`, 'error');
     } finally {
       setApplyingPlanId(null);
     }
@@ -317,8 +315,14 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({
           {/* 清空对话 */}
           {messages.length > 0 && (
             <button
-              onClick={() => {
-                if (confirm('确定清空当前对话记录吗？')) {
+              onClick={async () => {
+                const confirmed = await confirmAction({
+                  title: '清空对话',
+                  message: '将清空当前对话记录，清空后无法恢复。',
+                  confirmLabel: '清空',
+                  destructive: true,
+                });
+                if (confirmed) {
                   setMessages([]);
                   setSessionId('');
                 }
@@ -536,8 +540,14 @@ export const SubAIAgentTab: React.FC<SubAIAgentTabProps> = ({
                     {!item.preview ? (
                       <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
                         <button
-                          onClick={() => {
-                            if (confirm('确认放弃此计划？')) {
+                          onClick={async () => {
+                            const confirmed = await confirmAction({
+                              title: '放弃计划',
+                              message: '将丢弃当前生成的配置方案。',
+                              confirmLabel: '放弃',
+                              destructive: true,
+                            });
+                            if (confirmed) {
                               setMessages((prev) => prev.filter((_, i) => i !== index));
                             }
                           }}
@@ -709,7 +719,7 @@ const AIConfigModal: React.FC<AIConfigModalProps> = ({ isOpen, config, onClose, 
   const [contextWindow, setContextWindow] = useState<number>(config?.context_window || 128000);
   const [maxTokens, setMaxTokens] = useState<number>(config?.max_output_tokens || 4096);
   const [temperature, setTemperature] = useState<number>(config?.temperature || 0.2);
-  const [headers, setHeaders] = useState(config?.headers || '');
+  const [headers] = useState(config?.headers || '');
 
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; model?: string; latency_ms?: number; error?: string } | null>(null);
@@ -773,7 +783,7 @@ const AIConfigModal: React.FC<AIConfigModalProps> = ({ isOpen, config, onClose, 
       });
       onSaved(res);
     } catch (err: any) {
-      alert(`保存失败: ${err.message || '未知错误'}`);
+      showToast(`保存失败: ${err.message || '未知错误'}`, 'error');
     } finally {
       setSaving(false);
     }

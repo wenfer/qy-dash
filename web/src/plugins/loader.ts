@@ -6,6 +6,7 @@ import { PluginItem, PluginManifest, ActivePluginLifecycle, PluginModule } from 
 import { PluginErrorBoundary } from './PluginErrorBoundary';
 
 const activePlugins = new Map<string, ActivePluginLifecycle>();
+let inflightInitPromise: Promise<void> | null = null;
 
 /**
  * Resolves the backend asset URL for a plugin's ESM bundle.
@@ -238,16 +239,36 @@ export function unloadPlugin(pluginId: string): void {
 }
 
 /**
+ * Unmounts all currently active plugins and resets registry initialization state.
+ */
+export function unloadAllPlugins(): void {
+  inflightInitPromise = null;
+  for (const pluginId of Array.from(activePlugins.keys())) {
+    unloadPlugin(pluginId);
+  }
+  pluginRegistry.setInitialized(false);
+}
+
+/**
  * Re-fetches enabled plugins from /api/v1/plugins and mounts them.
  */
 export async function initPluginLoader(): Promise<void> {
-  try {
-    const plugins = await requestJson<PluginItem[]>('/api/v1/plugins?status=ENABLED', undefined, '获取插件列表失败');
-    const enabled = Array.isArray(plugins) ? plugins.filter((p) => p.status === 'ENABLED') : [];
-    await Promise.allSettled(enabled.map((p) => loadPlugin(p)));
-  } catch (err) {
-    console.error('[PluginLoader] Failed to initialize plugin loader:', err);
+  if (inflightInitPromise) {
+    return inflightInitPromise;
   }
+  inflightInitPromise = (async () => {
+    try {
+      const plugins = await requestJson<PluginItem[]>('/api/v1/plugins?status=ENABLED', undefined, '获取插件列表失败');
+      const enabled = Array.isArray(plugins) ? plugins.filter((p) => p.status === 'ENABLED') : [];
+      await Promise.allSettled(enabled.map((p) => loadPlugin(p)));
+    } catch (err) {
+      console.error('[PluginLoader] Failed to initialize plugin loader:', err);
+    } finally {
+      pluginRegistry.setInitialized(true);
+      inflightInitPromise = null;
+    }
+  })();
+  return inflightInitPromise;
 }
 
 export function isPluginActive(pluginId: string): boolean {

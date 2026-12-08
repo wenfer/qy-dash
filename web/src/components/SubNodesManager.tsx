@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -188,6 +188,24 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
   const [sortBy, setSortBy] = useState<'default' | 'weight_desc' | 'latency_asc' | 'latency_desc' | 'name'>('default');
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const patrolTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const detectTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const unmountedRef = useRef(false);
+
+  useEffect(() => {
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
+      if (patrolTimerRef.current) {
+        clearInterval(patrolTimerRef.current);
+        patrolTimerRef.current = null;
+      }
+      if (detectTimerRef.current) {
+        clearInterval(detectTimerRef.current);
+        detectTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // 同步外部传入的 initialSourceFilter
   useEffect(() => {
@@ -255,11 +273,20 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
     }
 
     // 开启轮询，每 2 秒拉取一次节点缓存与巡检结果，持续至完成或最多 30 秒
+    if (patrolTimerRef.current) {
+      clearInterval(patrolTimerRef.current);
+      patrolTimerRef.current = null;
+    }
     let pollCount = 0;
     const interval = setInterval(async () => {
+      if (unmountedRef.current) {
+        clearInterval(interval);
+        return;
+      }
       pollCount++;
       try {
         const resp = await getSubNodes();
+        if (unmountedRef.current) return;
         setNodes(resp.nodes || []);
         setStats({
           total: resp.total || 0,
@@ -272,22 +299,26 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
           setPatrol(resp.patrol);
           if (!resp.patrol.is_patrolling || pollCount >= 15) {
             clearInterval(interval);
+            patrolTimerRef.current = null;
             setPatrolling(false);
             setDetectMessage(null);
           }
         } else if (pollCount >= 10) {
           clearInterval(interval);
+          patrolTimerRef.current = null;
           setPatrolling(false);
           setDetectMessage(null);
         }
       } catch {
-        if (pollCount >= 10) {
+        if (!unmountedRef.current && pollCount >= 10) {
           clearInterval(interval);
+          patrolTimerRef.current = null;
           setPatrolling(false);
           setDetectMessage(null);
         }
       }
     }, 2000);
+    patrolTimerRef.current = interval;
   };
 
   // 触发异步存活与延迟检测
@@ -306,16 +337,26 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
     }
 
     // 开启轮询，每 2.5 秒刷新一次节点缓存状态，持续 20 秒
+    if (detectTimerRef.current) {
+      clearInterval(detectTimerRef.current);
+      detectTimerRef.current = null;
+    }
     let pollCount = 0;
     const interval = setInterval(async () => {
+      if (unmountedRef.current) {
+        clearInterval(interval);
+        return;
+      }
       pollCount++;
       await fetchNodes(false);
-      if (pollCount >= 8) {
+      if (!unmountedRef.current && pollCount >= 8) {
         clearInterval(interval);
+        detectTimerRef.current = null;
         setDetecting(false);
         setDetectMessage(null);
       }
     }, 2500);
+    detectTimerRef.current = interval;
   };
 
   // 提取订阅源下拉选项
@@ -812,7 +853,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
                 <col className="w-[7%]" />
                 <col className="w-[5%]" />
               </colgroup>
-              <thead className="sticky top-0 z-10 bg-white/75 dark:bg-slate-950/75 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-xs">
+              <thead className="sticky top-0 z-10 bg-white/95 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 shadow-xs">
                 <tr className="text-xs font-semibold text-slate-600 dark:text-slate-400">
                   <th className="py-2 px-3 whitespace-nowrap">节点</th>
                   <th className="py-2 px-1 text-center whitespace-nowrap">协议</th>

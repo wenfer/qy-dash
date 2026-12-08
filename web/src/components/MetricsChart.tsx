@@ -56,6 +56,32 @@ export const SVGLineChart: React.FC<SVGLineChartProps> = ({
     return padT + innerH - Math.min(1, Math.max(0, ratio)) * innerH;
   };
 
+  // Precompute SVG path strings only when series/scale data changes, not on hoverIdx updates
+  const seriesPaths = useMemo(() => {
+    return series.map((s) => {
+      let segment: string[] = [];
+      const paths: string[] = [];
+      for (let i = 0; i < n; i++) {
+        const v = s.values[i];
+        if (v === null || !Number.isFinite(v) || v < 0) {
+          if (segment.length > 0) {
+            paths.push(`M ${segment.join(' L ')}`);
+            segment = [];
+          }
+          continue;
+        }
+        const x = n <= 1 ? padL + innerW / 2 : padL + (i / (n - 1)) * innerW;
+        const ratio = (v - minVal) / (maxVal - minVal || 1);
+        const y = padT + innerH - Math.min(1, Math.max(0, ratio)) * innerH;
+        segment.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+      }
+      if (segment.length > 0) {
+        paths.push(`M ${segment.join(' L ')}`);
+      }
+      return { key: s.key, color: s.color, paths };
+    });
+  }, [series, n, minVal, maxVal, padL, padT, innerW, innerH]);
+
   const formatTime = (ts: number) => {
     const d = new Date(ts * 1000);
     const hh = String(d.getHours()).padStart(2, '0');
@@ -102,7 +128,7 @@ export const SVGLineChart: React.FC<SVGLineChartProps> = ({
                 x={padL - 6}
                 y={y + 3}
                 textAnchor="end"
-                className="fill-slate-400 dark:fill-slate-500 text-[9px] font-mono"
+                className="fill-slate-400 dark:fill-slate-500 text-[11px] tabular-nums"
               >
                 {formatValue(val)}
               </text>
@@ -120,35 +146,15 @@ export const SVGLineChart: React.FC<SVGLineChartProps> = ({
                 x={xFor(idx)}
                 y={height - 4}
                 textAnchor={idx === 0 ? 'start' : idx === n - 1 ? 'end' : 'middle'}
-                className="fill-slate-400 dark:fill-slate-500 text-[9px] font-mono"
+                className="fill-slate-400 dark:fill-slate-500 text-[11px] tabular-nums"
               >
                 {formatTime(timestamps[idx])}
               </text>
             ))}
 
         {/* Series paths */}
-        {series.map((s) => {
-          const pts: string[] = [];
-          let segment: string[] = [];
-          const paths: string[] = [];
-
-          for (let i = 0; i < n; i++) {
-            const v = s.values[i];
-            if (v === null || !Number.isFinite(v) || v < 0) {
-              if (segment.length > 0) {
-                paths.push(`M ${segment.join(' L ')}`);
-                segment = [];
-              }
-              continue;
-            }
-            const pt = `${xFor(i).toFixed(1)},${yFor(v).toFixed(1)}`;
-            segment.push(pt);
-            pts.push(pt);
-          }
-          if (segment.length > 0) {
-            paths.push(`M ${segment.join(' L ')}`);
-          }
-
+        {series.map((s, si) => {
+          const paths = seriesPaths[si]?.paths || [];
           return (
             <g key={s.key}>
               {paths.map((d, pi) => (

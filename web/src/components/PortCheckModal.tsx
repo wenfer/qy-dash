@@ -98,7 +98,7 @@ export const PortCheckModal: React.FC<PortCheckModalProps> = ({ isOpen, onClose,
   const [error, setError] = useState('');
   const sequence = useRef(0);
   const targets = getAvailableTargets(serverItem);
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, isOpen);
   const dialogRef = useDialogFocus(isOpen, onClose);
 
   const run = async (host = targetHost, ports = portsInput, all = false, local = checkLocal, asCustom = custom) => {

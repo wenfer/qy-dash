@@ -162,18 +162,7 @@ export const NQTestModal: React.FC<NQTestModalProps> = ({ isOpen, onClose, serve
     onClose();
   }, [onClose]);
 
-  const backdropProps = useModalBackdrop(handleClose);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        handleClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, handleClose]);
+  const backdropProps = useModalBackdrop(handleClose, isOpen);
 
   useEffect(() => {
     if (!isOpen || !serverItem) {
@@ -442,7 +431,7 @@ export const NQTestModal: React.FC<NQTestModalProps> = ({ isOpen, onClose, serve
             <div className="min-w-0">
               <div className="flex items-center space-x-2">
                 <h3 id="nq-modal-title" className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate">
-                  NodeQuality 综合体检
+                  NodeQuality 测试
                 </h3>
                 <span className="text-sm" aria-hidden="true">{flagOf(srv.country_code)}</span>
                 <span className="text-xs font-medium text-slate-700 dark:text-slate-300 truncate max-w-[160px]">
@@ -452,7 +441,7 @@ export const NQTestModal: React.FC<NQTestModalProps> = ({ isOpen, onClose, serve
               <div className="text-xs text-slate-600 dark:text-slate-400 flex items-center space-x-2 mt-0.5 truncate">
                 <span className="font-mono tabular-nums">{displayIP}</span>
                 <span aria-hidden="true">·</span>
-                <span>BenchOS 无痕沙箱</span>
+                <span>BenchOS 隔离环境</span>
               </div>
             </div>
           </div>

@@ -24,13 +24,15 @@ import (
 
 // proxyTrust 保存已解析的可信代理网段。
 type proxyTrust struct {
-	nets []*net.IPNet
+	nets          []*net.IPNet
+	trustCFHeader bool
 }
 
 // newProxyTrust 解析逗号分隔的 CIDR 列表。
 // 非法条目被忽略：宁可少信任，也不能因一个笔误导致全盘失效或误信任。
-func newProxyTrust(cidrList string) *proxyTrust {
-	t := &proxyTrust{}
+func newProxyTrust(cidrList string, trustCFHeader ...bool) *proxyTrust {
+	trustCF := len(trustCFHeader) > 0 && trustCFHeader[0]
+	t := &proxyTrust{trustCFHeader: trustCF}
 	for _, item := range strings.Split(cidrList, ",") {
 		item = strings.TrimSpace(item)
 		if item == "" {
@@ -85,9 +87,11 @@ func peerIP(r *http.Request) net.IP {
 //
 // 若头部缺失或全部条目都可信（例如只有一条且等于对端），回退到对端地址。
 func clientIPBehindTrustedProxy(r *http.Request, peer net.IP, trust *proxyTrust) string {
-	if cfIP := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); cfIP != "" {
-		if parsed := net.ParseIP(cfIP); parsed != nil {
-			return parsed.String()
+	if trust != nil && trust.trustCFHeader {
+		if cfIP := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); cfIP != "" {
+			if parsed := net.ParseIP(cfIP); parsed != nil {
+				return parsed.String()
+			}
 		}
 	}
 

@@ -136,6 +136,7 @@ export interface RegistrySnapshot {
   drawerActions: PluginDrawerActionDefinition[];
   widgets: PluginWidgetDefinition[];
   errors: Record<string, string>;
+  initialized: boolean;
 }
 
 export interface QYPluginSDK {

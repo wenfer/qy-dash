@@ -245,3 +245,60 @@ func TestServerRepository_ListOrder(t *testing.T) {
 		t.Fatalf("expected newly created server at end, got %s", afterAppend[3].Name)
 	}
 }
+
+func TestTrafficRepoMonthRangeAndWALForeignKeys(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "wal-fk-test.db")
+	db, err := InitDB(dbPath)
+	if err != nil {
+		t.Fatalf("InitDB failed: %v", err)
+	}
+	defer db.Close()
+
+	srvRepo := NewServerRepository(db)
+	nodeRepo := NewNodeRepository(db)
+	trafficRepo := NewTrafficRepository(db)
+
+	srv1 := &model.Server{Name: "S1", Host: "1.1.1.1", AuthType: model.AuthTypeAgent, NetworkType: model.NetworkTypeIPv4Only}
+	srv2 := &model.Server{Name: "S2", Host: "2.2.2.2", AuthType: model.AuthTypeAgent, NetworkType: model.NetworkTypeIPv4Only}
+	if err := srvRepo.Create(srv1); err != nil {
+		t.Fatal(err)
+	}
+	if err := srvRepo.Create(srv2); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := trafficRepo.RecordDeltas([]*model.DailyTrafficDelta{
+		{ServerID: srv1.ID, Date: "2026-11-30", Sent: 100, Recv: 200},
+		{ServerID: srv1.ID, Date: "2026-12-01", Sent: 300, Recv: 400},
+		{ServerID: srv2.ID, Date: "2026-12-15", Sent: 500, Recv: 600},
+		{ServerID: srv1.ID, Date: "2027-01-01", Sent: 700, Recv: 800},
+	}); err != nil {
+		t.Fatalf("AddBatch failed: %v", err)
+	}
+
+	sent, recv, err := trafficRepo.GetMonthTraffic("2026-12")
+	if err != nil || sent != 800 || recv != 1000 {
+		t.Fatalf("GetMonthTraffic(2026-12) mismatch: sent=%d recv=%d err=%v", sent, recv, err)
+	}
+	sSent, sRecv, err := trafficRepo.GetServerMonthTraffic(srv1.ID, "2026-12")
+	if err != nil || sSent != 300 || sRecv != 400 {
+		t.Fatalf("GetServerMonthTraffic(srv1, 2026-12) mismatch: sent=%d recv=%d err=%v", sSent, sRecv, err)
+	}
+
+	// Verify foreign_keys=ON works across pooled connections after concurrent reads
+	if err := nodeRepo.Create(&model.XrayNode{
+		ServerID:            srv1.ID,
+		Protocol:            model.ProtocolVLESSReality,
+		ListenPort:          443,
+		PrivateKeyEncrypted: []byte("k"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := srvRepo.Delete(srv1.ID); err != nil {
+		t.Fatalf("Delete server failed: %v", err)
+	}
+	nodes, err := nodeRepo.ListByServerID(srv1.ID)
+	if err != nil || len(nodes) != 0 {
+		t.Fatalf("expected ON DELETE CASCADE to remove xray_nodes on pooled WAL db, got len=%d err=%v", len(nodes), err)
+	}
+}

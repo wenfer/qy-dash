@@ -55,7 +55,7 @@ export const WARPConfigModal: React.FC<WARPConfigModalProps> = ({
 
   const backdropProps = useModalBackdrop(() => {
     if (!saving && !registering) onClose();
-  });
+  }, isOpen);
 
   useEffect(() => {
     if (!isOpen || !item) return;
@@ -228,7 +228,7 @@ export const WARPConfigModal: React.FC<WARPConfigModalProps> = ({
                 className="px-3 py-1.5 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-accent font-semibold flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
               >
                 {registering ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
-                <span>{registering ? '注册中...' : '一键注册免费 WARP 密钥'}</span>
+                <span>{registering ? '获取中...' : '获取免费 WARP 密钥'}</span>
               </button>
             </div>
 
@@ -282,7 +282,7 @@ export const WARPConfigModal: React.FC<WARPConfigModalProps> = ({
                       type="password"
                       value={wgPrivateKey}
                       onChange={(e) => setWgPrivateKey(e.target.value)}
-                      placeholder={hasWgPrivateKey ? '********（已保存）' : '点击上方一键注册或粘贴私钥'}
+                      placeholder={hasWgPrivateKey ? '********（已保存）' : '点击上方按钮获取或粘贴私钥'}
                       className="glass-input w-full px-2.5 py-1.5 font-mono"
                     />
                   </div>

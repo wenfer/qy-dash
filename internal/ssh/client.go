@@ -127,6 +127,23 @@ func (w *syncStreamWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
 // RunStreamContext 执行远程命令，同时通过 onChunk 实时回调 stdout/stderr 输出片段。
 func (c *Client) RunStreamContext(ctx context.Context, cmd string, onChunk func([]byte)) (string, string, error) {
 	session, err := c.client.NewSession()
@@ -135,7 +152,7 @@ func (c *Client) RunStreamContext(ctx context.Context, cmd string, onChunk func(
 	}
 	defer session.Close()
 
-	var stdoutBuf, stderrBuf bytes.Buffer
+	var stdoutBuf, stderrBuf syncBuffer
 	if onChunk != nil {
 		sw := &syncStreamWriter{onChunk: onChunk}
 		session.Stdout = io.MultiWriter(&stdoutBuf, sw)

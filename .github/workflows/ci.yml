@@ -1,0 +1,66 @@
+name: CI Quality Gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  frontend:
+    name: Frontend Typecheck & Build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install Dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: TypeScript Check & Production Build
+        working-directory: web
+        run: |
+          npx tsc --noEmit
+          npm run build
+
+      - name: Verify Lazy Chunking
+        run: |
+          if grep -q 'vendor-xterm' web/dist/index.html; then
+            echo "ERROR: vendor-xterm must not be preloaded in web/dist/index.html"
+            exit 1
+          fi
+
+  backend:
+    name: Backend Vet, Test, Race & Cross-Compile
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+
+      - name: Go Vet
+        run: go vet ./...
+
+      - name: Go Unit Tests (CGO_ENABLED=0)
+        run: CGO_ENABLED=0 go test ./...
+
+      - name: Go Race Detector Tests
+        run: go test -race ./...
+
+      - name: Cross-Compile Verification (linux/amd64 & linux/arm64)
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./...
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ./...

@@ -63,6 +63,12 @@ export const FleetOpsTab: React.FC<FleetOpsTabProps> = ({ servers, scripts, onNo
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
     if (!scriptId && scripts.length > 0) {
       setScriptId(scripts[0].id);
     }
@@ -334,7 +340,7 @@ export const FleetOpsTab: React.FC<FleetOpsTabProps> = ({ servers, scripts, onNo
         <div className="lg:col-span-7 glass-panel p-4 flex flex-col justify-between space-y-3">
           <div className="space-y-3">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">编排动作与并发策略</h3>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">操作类型与并发数</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {ACTION_OPTIONS.map((opt) => {
                   const active = action === opt.value;
@@ -533,7 +539,7 @@ export const FleetOpsTab: React.FC<FleetOpsTabProps> = ({ servers, scripts, onNo
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center space-x-2">
             <Layers size={15} className="text-accent" />
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">最近批量编排记录</h3>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">最近批量操作记录</h3>
           </div>
           <button
             type="button"
@@ -546,7 +552,7 @@ export const FleetOpsTab: React.FC<FleetOpsTabProps> = ({ servers, scripts, onNo
         </div>
 
         {historyJobs.length === 0 ? (
-          <div className="py-6 text-center text-xs text-slate-400">暂无批量编排历史记录</div>
+          <div className="py-6 text-center text-xs text-slate-400">暂无批量操作记录</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">

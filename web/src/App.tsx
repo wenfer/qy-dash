@@ -1,22 +1,36 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Server, ServerWithStats, GlobalOverview, CloudflareConfig, PurgeResult } from './types';
 import { Header, NavPage } from './components/Header';
-import { SubscriptionPage, SubTab } from './components/SubscriptionPage';
-import { ScriptLibraryPage } from './components/ScriptLibraryPage';
-import { AutomationPage } from './components/AutomationPage';
+import type { SubTab } from './components/SubscriptionPage';
 import { OverviewStats } from './components/OverviewStats';
 import { ServerCard } from './components/ServerCard';
 import { ServerTable } from './components/ServerTable';
 import { DashboardModals } from './components/DashboardModals';
 import { useDashboardModals } from './hooks/useDashboardModals';
-import { SharedTerminalPage } from './components/SharedTerminalPage';
-import { PublicStatusPage } from './components/PublicStatusPage';
 import { LoginModal } from './components/LoginModal';
+
+const SubscriptionPage = React.lazy(() =>
+  import('./components/SubscriptionPage').then((m) => ({ default: m.SubscriptionPage }))
+);
+const ScriptLibraryPage = React.lazy(() =>
+  import('./components/ScriptLibraryPage').then((m) => ({ default: m.ScriptLibraryPage }))
+);
+const AutomationPage = React.lazy(() =>
+  import('./components/AutomationPage').then((m) => ({ default: m.AutomationPage }))
+);
+const SharedTerminalPage = React.lazy(() =>
+  import('./components/SharedTerminalPage').then((m) => ({ default: m.SharedTerminalPage }))
+);
+const PublicStatusPage = React.lazy(() =>
+  import('./components/PublicStatusPage').then((m) => ({ default: m.PublicStatusPage }))
+);
 import { isServerOnline } from './utils/format';
 import { apiFetch, getWsUrl, checkAuth, logout, reorderServers, setAuthToken, getPublicStatus, getThemes, getAutomationSummary } from './utils/api';
+import { confirmAction, showToast } from './utils/feedback';
 import { Theme, getStoredTheme, applyThemeToDocument, BUILTIN_THEME_PACKS } from './utils/theme';
 import { ThemePack } from './types';
-import { usePluginTabs } from './plugins/registry';
+import { usePluginTabs, usePluginsInitialized } from './plugins/registry';
+import { initPluginLoader, unloadAllPlugins } from './plugins/loader';
 import { PluginErrorBoundary } from './plugins/PluginErrorBoundary';
 import {
   Plus,
@@ -63,6 +77,9 @@ const DashboardMain: React.FC = () => {
   const [overview, setOverview] = useState<GlobalOverview | null>(null);
   const [cfConfig, setCfConfig] = useState<CloudflareConfig | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
+  const wsConnectedRef = useRef(false);
+  wsConnectedRef.current = wsConnected;
+  const fetchSeqRef = useRef(0);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>(() => {
     // Honour the operator's last choice; table view matters most on phones,
     // where three-column cards force a lot of vertical scrolling.
@@ -105,6 +122,16 @@ const DashboardMain: React.FC = () => {
 
   // Dynamic Plugin Tabs from registry
   const pluginTabs = usePluginTabs();
+  const pluginsInitialized = usePluginsInitialized();
+
+  // Load enabled plugins only after authentication succeeds; unload cleanly on logout
+  useEffect(() => {
+    if (isAuthenticated === true) {
+      void initPluginLoader();
+    } else if (isAuthenticated === false) {
+      unloadAllPlugins();
+    }
+  }, [isAuthenticated]);
 
   // Top-level Navigation Page State with URL hash sync
   const [currentPage, setCurrentPage] = useState<NavPage>(() => {
@@ -173,8 +200,9 @@ const DashboardMain: React.FC = () => {
     }
   };
 
-  // Automatic fallback: If active tab is an unmounted plugin tab, fallback to 'servers'
+  // Automatic fallback: If active tab is an unmounted plugin tab, wait for plugin loader initialization first
   useEffect(() => {
+    if (!pluginsInitialized) return;
     if (currentPage !== 'servers' && currentPage !== 'subscriptions' && currentPage !== 'scripts' && currentPage !== 'automation') {
       const exists = pluginTabs.some((t) => t.id === currentPage);
       if (!exists) {
@@ -182,7 +210,7 @@ const DashboardMain: React.FC = () => {
         window.location.hash = '#/servers';
       }
     }
-  }, [currentPage, pluginTabs]);
+  }, [currentPage, pluginTabs, pluginsInitialized]);
 
   // Dual-sided purge progress feedback (host ID currently being purged)
   const [purgingId, setPurgingId] = useState<string | null>(null);
@@ -289,27 +317,33 @@ const DashboardMain: React.FC = () => {
 
   const fetchAllData = useCallback(async () => {
     if (isAuthenticated !== true) return;
+    const seq = ++fetchSeqRef.current;
     try {
-      const [serversRes, overviewRes, cfRes] = await Promise.all([
+      const [serversRes, overviewRes] = await Promise.all([
         apiFetch('/api/v1/servers').catch(() => null),
         apiFetch('/api/v1/overview').catch(() => null),
-        apiFetch('/api/v1/settings/cloudflare').catch(() => null),
       ]);
+
+      if (seq !== fetchSeqRef.current) return;
 
       if (serversRes && serversRes.ok) {
         const serversData = await serversRes.json();
-        setServers(serversData);
+        if (seq === fetchSeqRef.current) {
+          setServers(serversData);
+        }
       }
       if (overviewRes && overviewRes.ok) {
         const overviewData = await overviewRes.json();
-        setOverview(overviewData);
-      }
-      if (cfRes && cfRes.ok) {
-        const cfData = await cfRes.json();
-        setCfConfig(cfData);
+        if (seq === fetchSeqRef.current) {
+          setOverview(overviewData);
+        }
       }
       getAutomationSummary()
-        .then((sum) => setPendingHealCount(sum.pending_approvals || 0))
+        .then((sum) => {
+          if (seq === fetchSeqRef.current) {
+            setPendingHealCount(sum.pending_approvals || 0);
+          }
+        })
         .catch(() => {});
     } catch (err) {
       console.error('Failed to fetch dashboard data:', err);
@@ -318,11 +352,16 @@ const DashboardMain: React.FC = () => {
     }
   }, [isAuthenticated]);
 
-  // Initial data fetch once authenticated
+  // Initial data fetch (including static Cloudflare config once) once authenticated
   useEffect(() => {
-    if (isAuthenticated === true) {
-      fetchAllData();
-    }
+    if (isAuthenticated !== true) return;
+    void fetchAllData();
+    apiFetch('/api/v1/settings/cloudflare')
+      .then((res) => (res && res.ok ? res.json() : null))
+      .then((cfData) => {
+        if (cfData) setCfConfig(cfData);
+      })
+      .catch(() => {});
   }, [isAuthenticated, fetchAllData]);
 
   // Establish WebSocket connection for real-time host probe metrics
@@ -331,6 +370,7 @@ const DashboardMain: React.FC = () => {
 
     let ws: WebSocket | null = null;
     let reconnectTimeout: any = null;
+    let reconnectAttempt = 0;
     let isUnmounted = false;
 
     // 针对大集群微批次缓冲：合并 150ms 内到达的高频单节点心跳帧，
@@ -401,6 +441,7 @@ const DashboardMain: React.FC = () => {
           ws?.close();
           return;
         }
+        reconnectAttempt = 0;
         setWsConnected(true);
       };
 
@@ -419,7 +460,9 @@ const DashboardMain: React.FC = () => {
         if (isUnmounted) return;
         setWsConnected(false);
         fetchAllData(); // WebSocket 中断时立即以 HTTP 兜底补齐一次全量状态
-        reconnectTimeout = setTimeout(connect, 3000);
+        const delay = Math.min(30000, 1500 * Math.pow(2, reconnectAttempt));
+        reconnectAttempt += 1;
+        reconnectTimeout = setTimeout(connect, delay);
       };
 
       ws.onerror = () => {
@@ -430,10 +473,27 @@ const DashboardMain: React.FC = () => {
 
     connect();
 
-    // Fallback polling every 10s
+    // Degraded fallback polling every 10s ONLY when visible AND WS is disconnected
     const pollInterval = setInterval(() => {
-      fetchAllData();
+      if (document.visibilityState === 'visible' && !wsConnectedRef.current) {
+        fetchAllData();
+      }
     }, 10000);
+
+    // Low-frequency summary sync (overview + pending heal badge) when WS is active
+    const summaryInterval = setInterval(() => {
+      if (document.visibilityState === 'visible' && wsConnectedRef.current) {
+        apiFetch('/api/v1/overview')
+          .then((res) => (res && res.ok ? res.json() : null))
+          .then((data) => {
+            if (data) setOverview(data);
+          })
+          .catch(() => {});
+        getAutomationSummary()
+          .then((sum) => setPendingHealCount(sum.pending_approvals || 0))
+          .catch(() => {});
+      }
+    }, 60000);
 
     // 页面可见性感知：当标签页从后台切回激活状态，立即静默拉取最新全量数据，
     // 瞬间消除后台休眠降频导致的假离线，无需用户手动按 F5
@@ -450,6 +510,7 @@ const DashboardMain: React.FC = () => {
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
       if (batchTimer) clearTimeout(batchTimer);
       clearInterval(pollInterval);
+      clearInterval(summaryInterval);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [isAuthenticated, fetchAllData]);
@@ -605,6 +666,10 @@ const DashboardMain: React.FC = () => {
     handleSortChange('manual');
   };
 
+  const handleSelectCountry = useCallback((cc: string) => {
+    setCountryFilter((prev) => (prev === cc ? 'all' : cc));
+  }, []);
+
   // 即时同步主机编辑后的基础信息至全局状态
   const handleServerUpdated = useCallback((updatedServer: Server) => {
     setServers((prev) =>
@@ -690,10 +755,13 @@ const DashboardMain: React.FC = () => {
   // Host and Service Lifecycle Actions
   const handleDelete = async (item: ServerWithStats) => {
     const hasNode = !!item.node;
-    const confirmed = window.confirm(
-      `确定删除主机「${item.server.name}」？\n` +
-        `将卸载探针${hasNode ? '及代理核心' : ''}，并清除 Cloudflare DNS 与本机记录。`
-    );
+    const confirmed = await confirmAction({
+      title: '删除主机',
+      message:
+        `将卸载“${item.server.name}”上的探针${hasNode ? '及代理核心' : ''}，并清除 Cloudflare DNS 与本机记录，删除后无法恢复。`,
+      confirmLabel: '删除',
+      destructive: true,
+    });
     if (!confirmed) return;
 
     setPurgingId(item.server.id);
@@ -709,7 +777,7 @@ const DashboardMain: React.FC = () => {
       modals.setPurgeReport({ name: item.server.name, result: data as PurgeResult });
       fetchAllData();
     } catch (err: any) {
-      alert('删除主机失败: ' + err.message);
+      showToast('删除主机失败: ' + err.message, 'error');
     } finally {
       setPurgingId(null);
     }
@@ -728,12 +796,18 @@ const DashboardMain: React.FC = () => {
       }
       fetchAllData();
     } catch (err: any) {
-      alert(`代理核心服务操作 [${action}] 失败: ${err.message}`);
+      showToast(`代理服务操作 (${action}) 失败: ${err.message}`, 'error');
     }
   };
 
   const handleUninstallXray = async (item: ServerWithStats) => {
-    if (!confirm(`确定卸载主机「${item.server.name}」的代理核心并清理对应 DNS 记录？`)) {
+    const confirmed = await confirmAction({
+      title: '卸载代理',
+      message: `将停止“${item.server.name}”上的代理服务并清理对应 DNS 记录。`,
+      confirmLabel: '卸载',
+      destructive: true,
+    });
+    if (!confirmed) {
       return;
     }
     try {
@@ -746,7 +820,7 @@ const DashboardMain: React.FC = () => {
       }
       fetchAllData();
     } catch (err: any) {
-      alert(`卸载代理核心失败: ${err.message}`);
+      showToast(`卸载代理失败: ${err.message}`, 'error');
     }
   };
 
@@ -757,7 +831,7 @@ const DashboardMain: React.FC = () => {
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || '发送升级指令失败');
+        throw new Error(data.error || '发送更新指令失败');
       }
       modals.openUpgradeModal({
         serverName: item.server.name,
@@ -768,7 +842,7 @@ const DashboardMain: React.FC = () => {
       // Refresh stats in background
       setTimeout(fetchAllData, 3000);
     } catch (err: any) {
-      alert(`发送升级指令失败: ${err.message}`);
+      showToast(`发送更新指令失败: ${err.message}`, 'error');
     }
   };
 
@@ -794,11 +868,13 @@ const DashboardMain: React.FC = () => {
   if (isPublicHash || (isAuthenticated === false && publicEnabled)) {
     return (
       <>
-        <PublicStatusPage
-          theme={theme}
-          onToggleTheme={handleToggleTheme}
-          onRequestLogin={() => setShowVisitorLogin(true)}
-        />
+        <React.Suspense fallback={null}>
+          <PublicStatusPage
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onRequestLogin={() => setShowVisitorLogin(true)}
+          />
+        </React.Suspense>
         <LoginModal
           isOpen={showVisitorLogin}
           onLoginSuccess={(user) => {
@@ -860,24 +936,34 @@ const DashboardMain: React.FC = () => {
 
           if (currentPage === 'subscriptions') {
             return (
-              <SubscriptionPage
-                servers={servers}
-                initialTab={initialSubTab}
-                onTabChange={(tab) => {
-                  setInitialSubTab(tab);
-                  window.location.hash = `#/subscriptions/${tab}`;
-                }}
-                onOpenMCPSettings={() => modals.openSystemSettingsModal('mcp')}
-              />
+              <React.Suspense fallback={null}>
+                <SubscriptionPage
+                  servers={servers}
+                  initialTab={initialSubTab}
+                  onTabChange={(tab) => {
+                    setInitialSubTab(tab);
+                    window.location.hash = `#/subscriptions/${tab}`;
+                  }}
+                  onOpenMCPSettings={() => modals.openSystemSettingsModal('mcp')}
+                />
+              </React.Suspense>
             );
           }
 
           if (currentPage === 'scripts') {
-            return <ScriptLibraryPage servers={servers} />;
+            return (
+              <React.Suspense fallback={null}>
+                <ScriptLibraryPage servers={servers} />
+              </React.Suspense>
+            );
           }
 
           if (currentPage === 'automation') {
-            return <AutomationPage servers={servers} onPendingCountChange={setPendingHealCount} />;
+            return (
+              <React.Suspense fallback={null}>
+                <AutomationPage servers={servers} onPendingCountChange={setPendingHealCount} />
+              </React.Suspense>
+            );
           }
 
           return (
@@ -917,7 +1003,7 @@ const DashboardMain: React.FC = () => {
               }`}
             >
               <span>全部主机</span>
-              <span className="text-xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{servers.length}</span>
+              <span className="text-xs font-medium tabular-nums text-slate-400 dark:text-slate-500">{servers.length}</span>
             </button>
 
             <button
@@ -930,7 +1016,7 @@ const DashboardMain: React.FC = () => {
             >
               <span className="w-1.5 h-1.5 rounded-full bg-ok" />
               <span>在线</span>
-              <span className="text-xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{onlineCount}</span>
+              <span className="text-xs font-medium tabular-nums text-slate-400 dark:text-slate-500">{onlineCount}</span>
             </button>
 
             {offlineCount > 0 && (
@@ -944,7 +1030,7 @@ const DashboardMain: React.FC = () => {
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-bad" />
                 <span>离线</span>
-                <span className="text-xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{offlineCount}</span>
+                <span className="text-xs font-medium tabular-nums text-slate-400 dark:text-slate-500">{offlineCount}</span>
               </button>
             )}
 
@@ -958,7 +1044,7 @@ const DashboardMain: React.FC = () => {
             >
               <ShieldCheck size={12} className="text-accent" />
               <span>代理节点</span>
-              <span className="text-xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{xrayCount}</span>
+              <span className="text-xs font-medium tabular-nums text-slate-400 dark:text-slate-500">{xrayCount}</span>
             </button>
 
             {expiringServers.length > 0 && (
@@ -972,7 +1058,7 @@ const DashboardMain: React.FC = () => {
               >
                 <AlertTriangle size={12} className="text-warn" />
                 <span>待续费</span>
-                <span className="text-xs font-mono tabular-nums text-slate-400 dark:text-slate-500">{expiringServers.length}</span>
+                <span className="text-xs font-medium tabular-nums text-slate-400 dark:text-slate-500">{expiringServers.length}</span>
               </button>
             )}
           </div>
@@ -1132,7 +1218,7 @@ const DashboardMain: React.FC = () => {
                 onOpenTerminalShare={modals.openTerminalShareModal}
                 onOpenDrawer={modals.openDrawer}
                 onEdit={modals.openServerModal}
-                onSelectCountry={(cc) => setCountryFilter((prev) => (prev === cc ? 'all' : cc))}
+                onSelectCountry={handleSelectCountry}
                 privacyMode={privacyMode}
               />
             ))}
@@ -1152,7 +1238,7 @@ const DashboardMain: React.FC = () => {
             onOpenTerminalShare={modals.openTerminalShareModal}
             onOpenDrawer={modals.openDrawer}
             onEdit={modals.openServerModal}
-            onSelectCountry={(cc) => setCountryFilter((prev) => (prev === cc ? 'all' : cc))}
+            onSelectCountry={handleSelectCountry}
             privacyMode={privacyMode}
           />
         )}
@@ -1197,7 +1283,11 @@ export const App: React.FC = () => {
   if (pathname.startsWith('/terminal/share/')) {
     const match = pathname.match(/^\/terminal\/share\/([^/?#]+)/);
     const token = match ? match[1] : '';
-    return <SharedTerminalPage token={token} />;
+    return (
+      <React.Suspense fallback={null}>
+        <SharedTerminalPage token={token} />
+      </React.Suspense>
+    );
   }
 
   return <DashboardMain />;

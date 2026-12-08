@@ -15,6 +15,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { deleteSubOutput, resetSubOutputTraffic, rotateSubOutputToken, updateSubOutput } from '../utils/api';
+import { confirmAction } from '../utils/feedback';
 import { formatBytes } from '../utils/format';
 import { copyToClipboard } from '../utils/clipboard';
 import type { SubProfile, SubscriptionOutput, SubscriptionSource } from '../types';
@@ -87,11 +88,13 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
   };
 
   const handleRotate = async () => {
-    if (
-      !window.confirm(
-        '重置 Token 后旧订阅链接将立即失效，已导入的客户端需要重新订阅。确定继续？'
-      )
-    ) {
+    const confirmed = await confirmAction({
+      title: '重置订阅链接',
+      message: '重置 Token 后旧订阅链接会立即失效，客户端需要重新订阅。',
+      confirmLabel: '重置',
+      destructive: true,
+    });
+    if (!confirmed) {
       return;
     }
     setRotating(true);
@@ -120,7 +123,13 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
   };
 
   const handleDelete = async () => {
-    if (!window.confirm(`确定删除输出订阅「${output.name}」？`)) return;
+    const confirmed = await confirmAction({
+      title: '删除输出订阅',
+      message: `删除输出订阅“${output.name}”后无法恢复。`,
+      confirmLabel: '删除',
+      destructive: true,
+    });
+    if (!confirmed) return;
     setDeleting(true);
     setError('');
     try {
@@ -134,7 +143,13 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
   };
 
   const handleResetTraffic = async () => {
-    if (!window.confirm(`确定要重置订阅「${output.name}」的已用流量统计吗？`)) {
+    const confirmed = await confirmAction({
+      title: '重置流量统计',
+      message: `确定清零订阅“${output.name}”的已用流量统计吗？`,
+      confirmLabel: '重置',
+      destructive: true,
+    });
+    if (!confirmed) {
       return;
     }
     setResettingTraffic(true);

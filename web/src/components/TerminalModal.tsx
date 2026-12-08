@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { ServerWithStats } from '../types';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
@@ -24,6 +25,7 @@ import {
 import { TerminalShareModal } from './TerminalShareModal';
 import { getWsUrl } from '../utils/api';
 import { getServerIPs } from '../utils/format';
+import { confirmAction } from '../utils/feedback';
 
 interface TerminalTab {
   id: string; // server.id
@@ -66,6 +68,8 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
   const fitAddons = useRef<Record<string, FitAddon | null>>({});
   const wsRefs = useRef<Record<string, WebSocket | null>>({});
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<TerminalTab[]>(tabs);
+  tabsRef.current = tabs;
 
   // Compute visible tab IDs based on layoutMode and activeTabId
   const visibleTabIds = useMemo(() => {
@@ -101,20 +105,17 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
   useEffect(() => {
     if (!isOpen || !item) return;
     setIsMinimized(false);
+    setActiveTabId(item.server.id);
     setTabs((prev) => {
-      const existing = prev.find((t) => t.id === item.server.id);
-      if (existing) {
-        setActiveTabId(item.server.id);
+      if (prev.some((t) => t.id === item.server.id)) {
         return prev;
       }
-      // Add new tab and focus it
       const newTab: TerminalTab = {
         id: item.server.id,
         item,
         status: 'connecting',
         termSize: null,
       };
-      setActiveTabId(item.server.id);
       return [...prev, newTab];
     });
   }, [isOpen, item]);
@@ -256,23 +257,24 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
     });
   }, [tabs, connectSession]);
 
+  const visibleTabKey = visibleTabIds.join(',');
+
   // Re-fit all visible terminals whenever layout, activeTab, or window size changes
   const refitVisibleTerms = useCallback(() => {
-    visibleTabIds.forEach((id) => {
+    const ids = visibleTabKey ? visibleTabKey.split(',') : [];
+    const sizeUpdates: Record<string, { cols: number; rows: number }> = {};
+
+    ids.forEach((id) => {
       const fitAddon = fitAddons.current[id];
       const term = termInstances.current[id];
       const ws = wsRefs.current[id];
       if (fitAddon && term) {
         try {
+          const prevCols = term.cols;
+          const prevRows = term.rows;
           fitAddon.fit();
-          setTabs((prev) =>
-            prev.map((t) =>
-              t.id === id
-                ? { ...t, termSize: { cols: term.cols, rows: term.rows } }
-                : t
-            )
-          );
-          if (ws && ws.readyState === WebSocket.OPEN) {
+          sizeUpdates[id] = { cols: term.cols, rows: term.rows };
+          if (ws && ws.readyState === WebSocket.OPEN && (term.cols !== prevCols || term.rows !== prevRows)) {
             ws.send(
               JSON.stringify({
                 type: 'resize',
@@ -286,17 +288,40 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
         }
       }
     });
-  }, [visibleTabIds]);
 
-  // Handle switching active tab, restoring from minimized, or changing layout mode
+    if (Object.keys(sizeUpdates).length > 0) {
+      setTabs((prev) => {
+        let changed = false;
+        const next = prev.map((t) => {
+          const nextSize = sizeUpdates[t.id];
+          if (nextSize && (t.termSize?.cols !== nextSize.cols || t.termSize?.rows !== nextSize.rows)) {
+            changed = true;
+            return { ...t, termSize: nextSize };
+          }
+          return t;
+        });
+        return changed ? next : prev;
+      });
+    }
+  }, [visibleTabKey]);
+
+  // Re-fit when switching active tab, restoring from minimized, or changing layout mode
   useEffect(() => {
     if (!activeTabId) return;
     const timer = setTimeout(() => {
       refitVisibleTerms();
-      termInstances.current[activeTabId]?.focus();
     }, 60);
     return () => clearTimeout(timer);
   }, [activeTabId, isMinimized, layoutMode, refitVisibleTerms]);
+
+  // Focus active terminal only when switching tabs or restoring from minimized
+  useEffect(() => {
+    if (!activeTabId || isMinimized) return;
+    const timer = setTimeout(() => {
+      termInstances.current[activeTabId]?.focus();
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [activeTabId, isMinimized]);
 
   // Handle Window Resize and Maximize
   useEffect(() => {
@@ -375,29 +400,32 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
       fitAddons.current[tabId] = null;
       containerRefs.current[tabId] = null;
 
-      setTabs((prev) => {
-        const nextTabs = prev.filter((t) => t.id !== tabId);
-        if (nextTabs.length === 0) {
-          onClose();
-          return [];
-        }
-        if (activeTabId === tabId) {
-          const closedIndex = prev.findIndex((t) => t.id === tabId);
-          const newActive = nextTabs[Math.max(0, closedIndex - 1)] || nextTabs[0];
-          setActiveTabId(newActive.id);
-        }
-        return nextTabs;
-      });
+      const currentTabs = tabsRef.current;
+      const nextTabs = currentTabs.filter((t) => t.id !== tabId);
+      setTabs(nextTabs);
+      if (nextTabs.length === 0) {
+        onClose();
+        return;
+      }
+      if (activeTabId === tabId) {
+        const closedIndex = currentTabs.findIndex((t) => t.id === tabId);
+        const newActive = nextTabs[Math.max(0, closedIndex - 1)] || nextTabs[0];
+        setActiveTabId(newActive.id);
+      }
     },
     [activeTabId, onClose]
   );
 
   // Close all tabs
-  const handleCloseAll = useCallback(() => {
+  const handleCloseAll = useCallback(async () => {
     if (tabs.length > 1) {
-      if (!confirm(`当前有 ${tabs.length} 个终端会话正在运行，确定关闭全部吗？`)) {
-        return;
-      }
+      const confirmed = await confirmAction({
+        title: '关闭全部终端',
+        message: `当前有 ${tabs.length} 个终端会话正在运行，确定关闭全部吗？`,
+        confirmLabel: '关闭',
+        destructive: true,
+      });
+      if (!confirmed) return;
     }
     tabs.forEach((tab) => {
       if (wsRefs.current[tab.id]) {
@@ -547,43 +575,45 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
         >
           {/* 顶部标签栏与工具条 (Tab Bar & Actions) */}
           <div className="bg-white/55 dark:bg-white/[0.06] px-2 py-1.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between select-none gap-2">
-            {/* 左侧多主机标签页列表 */}
-            <div className="flex items-center gap-1 min-w-0 flex-1 overflow-x-auto scrollbar-none">
-              {tabs.map((tab, idx) => {
-                const isActive = tab.id === activeTabId;
-                const statusDot =
-                  tab.status === 'connected'
-                    ? 'bg-ok'
-                    : tab.status === 'connecting'
-                    ? 'bg-warn'
-                    : 'bg-bad';
+            {/* 左侧多主机标签页列表 + 外部 [+] 新建按钮（避免 overflow-x-auto 裁切下拉列表） */}
+            <div className="flex items-center gap-1 min-w-0 flex-1">
+              <div className="flex items-center gap-1 min-w-0 overflow-x-auto scrollbar-none">
+                {tabs.map((tab, idx) => {
+                  const isActive = tab.id === activeTabId;
+                  const statusDot =
+                    tab.status === 'connected'
+                      ? 'bg-ok'
+                      : tab.status === 'connecting'
+                      ? 'bg-warn'
+                      : 'bg-bad';
 
-                return (
-                  <div
-                    key={tab.id}
-                    onClick={() => setActiveTabId(tab.id)}
-                    className={`group flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs cursor-pointer transition shrink-0 max-w-[180px] border ${
-                      isActive
-                        ? 'bg-slate-900 dark:bg-slate-900 text-white font-medium border-slate-800 shadow-xs'
-                        : 'bg-slate-200/60 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border-transparent hover:bg-slate-200 dark:hover:bg-slate-800/80'
-                    }`}
-                    title={`${tab.item.server.name} (${tab.item.server.host || '待分配 IP'}) - Alt+${idx + 1}`}
-                  >
-                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusDot}`} />
-                    <span className="truncate">{tab.item.server.name}</span>
-                    <button
-                      type="button"
-                      onClick={(e) => handleCloseTab(tab.id, e)}
-                      className={`p-0.5 rounded hover:bg-slate-700 text-slate-400 hover:text-bad transition ml-0.5 shrink-0 ${
-                        isActive ? 'opacity-80 hover:opacity-100' : 'opacity-40 group-hover:opacity-100'
+                  return (
+                    <div
+                      key={tab.id}
+                      onClick={() => setActiveTabId(tab.id)}
+                      className={`group flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs cursor-pointer transition shrink-0 max-w-[180px] border ${
+                        isActive
+                          ? 'bg-slate-900 dark:bg-slate-900 text-white font-medium border-slate-800 shadow-xs'
+                          : 'bg-slate-200/60 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border-transparent hover:bg-slate-200 dark:hover:bg-slate-800/80'
                       }`}
-                      title="关闭此终端"
+                      title={`${tab.item.server.name} (${tab.item.server.host || '待分配 IP'}) - Alt+${idx + 1}`}
                     >
-                      <X size={11} />
-                    </button>
-                  </div>
-                );
-              })}
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusDot}`} />
+                      <span className="truncate">{tab.item.server.name}</span>
+                      <button
+                        type="button"
+                        onClick={(e) => handleCloseTab(tab.id, e)}
+                        className={`p-0.5 rounded hover:bg-slate-700 text-slate-400 hover:text-bad transition ml-0.5 shrink-0 ${
+                          isActive ? 'opacity-80 hover:opacity-100' : 'opacity-40 group-hover:opacity-100'
+                        }`}
+                        title="关闭此终端"
+                      >
+                        <X size={11} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
 
               {/* 快速新建标签页 [+] 按钮及下拉菜单 */}
               <div className="relative shrink-0" ref={dropdownRef}>
@@ -999,13 +1029,14 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
             </div>
           </div>
 
-          {/* 诊断分享弹窗 */}
-          {shareModalItem && (
+          {/* 诊断分享弹窗（通过 Portal 挂载到 body，避免受 .glass-modal backdrop-filter 与 overflow-hidden 裁切） */}
+          {shareModalItem && createPortal(
             <TerminalShareModal
               isOpen={Boolean(shareModalItem)}
               onClose={() => setShareModalItem(null)}
               item={shareModalItem}
-            />
+            />,
+            document.body
           )}
         </div>
       </div>

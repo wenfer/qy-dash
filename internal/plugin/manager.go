@@ -76,10 +76,13 @@ type runningPlugin struct {
 
 // PluginEngine is the top-level coordinator for microkernel plugin processes and host RPC.
 type PluginEngine struct {
-	mu       sync.RWMutex
-	cfg      EngineConfig
-	plugins  map[string]*runningPlugin
-	stopping bool
+	mu        sync.RWMutex
+	cfg       EngineConfig
+	plugins   map[string]*runningPlugin
+	stopping  bool
+	appCtxMu  sync.RWMutex
+	appCtx    context.Context
+	appCancel context.CancelFunc
 }
 
 // NewPluginEngine creates a new PluginEngine.
@@ -92,10 +95,23 @@ func NewPluginEngine(cfg EngineConfig) (*PluginEngine, error) {
 	}
 	_ = os.Chmod(cfg.SocketDir, 0700)
 
+	appCtx, appCancel := context.WithCancel(context.Background())
 	return &PluginEngine{
-		cfg:     cfg,
-		plugins: make(map[string]*runningPlugin),
+		cfg:       cfg,
+		plugins:   make(map[string]*runningPlugin),
+		appCtx:    appCtx,
+		appCancel: appCancel,
 	}, nil
+}
+
+func (e *PluginEngine) lifecycleContext() context.Context {
+	e.appCtxMu.RLock()
+	ctx := e.appCtx
+	e.appCtxMu.RUnlock()
+	if ctx == nil {
+		return context.Background()
+	}
+	return ctx
 }
 
 // ResolveSocketPath generates a safe, POSIX-compliant socket path for pluginID.
@@ -136,6 +152,15 @@ func (e *PluginEngine) resolveSocketPath(pluginID string) (string, error) {
 
 // Start boots all plugins registered with status ENABLED.
 func (e *PluginEngine) Start(ctx context.Context) error {
+	if ctx != nil {
+		e.appCtxMu.Lock()
+		prevCancel := e.appCancel
+		e.appCtx, e.appCancel = context.WithCancel(ctx)
+		e.appCtxMu.Unlock()
+		if prevCancel != nil {
+			prevCancel()
+		}
+	}
 	if e.cfg.PluginRepo == nil {
 		return nil
 	}
@@ -156,6 +181,9 @@ func (e *PluginEngine) Start(ctx context.Context) error {
 
 // StartPlugin spawns and connects a specific plugin subprocess.
 func (e *PluginEngine) StartPlugin(ctx context.Context, pluginID string) error {
+	if ctx != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
 	if err := validatePluginID(pluginID); err != nil {
 		return err
 	}
@@ -203,7 +231,9 @@ func (e *PluginEngine) StartPlugin(ctx context.Context, pluginID string) error {
 	}
 	_ = os.Chmod(socketPath, 0600)
 
-	pluginCtx, cancel := context.WithCancel(ctx)
+	// Detach subprocess lifecycle from transient HTTP request contexts;
+	// plugin processes live until StopPlugin or engine Shutdown.
+	pluginCtx, cancel := context.WithCancel(e.lifecycleContext())
 	rp := &runningPlugin{
 		id:         pluginID,
 		metadata:   p,
@@ -485,6 +515,13 @@ func (e *PluginEngine) Shutdown(ctx context.Context) error {
 		ids = append(ids, id)
 	}
 	e.mu.Unlock()
+
+	e.appCtxMu.RLock()
+	appCancel := e.appCancel
+	e.appCtxMu.RUnlock()
+	if appCancel != nil {
+		appCancel()
+	}
 
 	var wg sync.WaitGroup
 	for _, id := range ids {

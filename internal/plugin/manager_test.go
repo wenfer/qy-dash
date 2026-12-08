@@ -450,3 +450,51 @@ func TestPluginEngine_DefaultSocketDirConfig(t *testing.T) {
 		t.Fatalf("expected directory at %s", expectedDir)
 	}
 }
+
+func TestPluginEngine_EnableDetachesFromHTTPRequestContext(t *testing.T) {
+	engine, pluginRepo, _, cleanup := setupTestEngine(t)
+	defer cleanup()
+
+	appCtx, appCancel := context.WithCancel(context.Background())
+	defer appCancel()
+	if err := engine.Start(appCtx); err != nil {
+		t.Fatalf("engine.Start failed: %v", err)
+	}
+
+	p := &model.Plugin{
+		ID:           "detached-ctx-plugin",
+		Name:         "Detached Ctx Plugin",
+		Version:      "1.0.0",
+		BinaryPath:   os.Args[0],
+		ManifestJSON: helperManifestJSON("handshake-and-serve"),
+		Status:       model.PluginStatusInstalled,
+	}
+	if err := pluginRepo.Create(p); err != nil {
+		t.Fatalf("create plugin failed: %v", err)
+	}
+
+	reqCtx, cancelReq := context.WithCancel(context.Background())
+	if err := engine.Enable(reqCtx, "detached-ctx-plugin"); err != nil {
+		t.Fatalf("engine.Enable failed: %v", err)
+	}
+	// Simulate HTTP handler returning immediately after writing response
+	cancelReq()
+
+	var enabled bool
+	for i := 0; i < 40; i++ {
+		rec, _ := pluginRepo.GetByID("detached-ctx-plugin")
+		if rec != nil && rec.Status == model.PluginStatusEnabled && engine.IsRunning("detached-ctx-plugin") {
+			enabled = true
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if !enabled {
+		t.Fatal("plugin died after transient HTTP request context was canceled")
+	}
+	// Keep running slightly longer to confirm no delayed SIGKILL
+	time.Sleep(150 * time.Millisecond)
+	if !engine.IsRunning("detached-ctx-plugin") {
+		t.Fatal("plugin exited unexpectedly after request context cancellation")
+	}
+}

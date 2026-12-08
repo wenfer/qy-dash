@@ -92,7 +92,7 @@ export const RouteTestModal: React.FC<RouteTestModalProps> = ({
     }));
   };
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, isOpen);
 
   if (!isOpen || !serverItem) return null;
 

@@ -64,7 +64,6 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
   const [proxyMode, setProxyMode] = useState(source?.proxy_mode || 'direct');
   const [probeMode, setProbeMode] = useState(source?.probe_mode || 'direct');
   const [proxyNodes, setProxyNodes] = useState<AvailableProxyNode[]>([]);
-  const [loadingProxyNodes, setLoadingProxyNodes] = useState(false);
   const [enabled, setEnabled] = useState(source?.enabled ?? true);
 
   const [saving, setSaving] = useState(false);
@@ -101,19 +100,13 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
 
   useEffect(() => {
     let isMounted = true;
-    setLoadingProxyNodes(true);
     getSubProxyNodes()
       .then((nodes) => {
         if (isMounted) {
           setProxyNodes(nodes);
         }
       })
-      .catch(() => {})
-      .finally(() => {
-        if (isMounted) {
-          setLoadingProxyNodes(false);
-        }
-      });
+      .catch(() => {});
     return () => {
       isMounted = false;
     };
@@ -202,7 +195,7 @@ export const SubSourceForm: React.FC<SubSourceFormProps> = ({ source, onClose, o
     }
   };
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, true);
 
   return (
     <div

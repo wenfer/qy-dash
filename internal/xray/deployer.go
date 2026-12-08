@@ -132,8 +132,9 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 		nat64Script := `
 if ! curl -I -s -m 5 https://github.com >/dev/null 2>&1; then
     echo "ℹ GitHub 直连超时，正在配置公共 NAT64/DNS64 域名解析..."
+` + ssh.NAT64DNSScript + `
 fi
-` + ssh.NAT64DNSScript
+`
 		if out, err := runner(nat64Script); err == nil {
 			trimmed := strings.TrimSpace(out)
 			if trimmed != "" {
@@ -182,13 +183,8 @@ fi
 		}
 	}
 
-	if opts.BeforeInstall != nil {
-		if err := opts.BeforeInstall(); err != nil {
-			return nil, err
-		}
-	}
-	// 4. Download and Install Xray binary
-	log("[4/6] 正在远端下载并安装 Xray-core (%s)...", opts.XrayVersion)
+	// 4. Download & verify Xray binary to temporary staging directory BEFORE stopping the active core
+	log("[4/6] 正在远端下载并校验 Xray-core (%s)...", opts.XrayVersion)
 	xrayInstallPkgs := proxycore.InstallPackagesShellSnippet(
 		"! command -v curl >/dev/null 2>&1 || ! command -v unzip >/dev/null 2>&1",
 		"    if ! command -v curl >/dev/null 2>&1; then PKGS=\"$PKGS curl wget\"; fi\n    if ! command -v unzip >/dev/null 2>&1; then PKGS=\"$PKGS unzip\"; fi",
@@ -198,10 +194,11 @@ fi
 	for _, u := range mirrorURLs {
 		mirrorURLArgs = append(mirrorURLArgs, fmt.Sprintf("    %q", u))
 	}
-	installScript := fmt.Sprintf(`
+	downloadScript := fmt.Sprintf(`
 set -e
 ARCH="%s"
 VERSION="%s"
+rm -rf /tmp/xray_install
 mkdir -p /tmp/xray_install
 cd /tmp/xray_install
 
@@ -233,11 +230,12 @@ for URL in \
 done
 
 if [ "$DOWNLOAD_SUCCESS" -ne 1 ]; then
+    rm -rf /tmp/xray_install
     echo "❌ 所有下载镜像均未成功，请检查目标主机网络连通性或 DNS"
     exit 1
 fi
 
-echo "正在解压并部署 Xray-core 二进制..."
+echo "正在解压并预检 Xray-core 二进制..."
 if command -v unzip >/dev/null 2>&1; then
     unzip -o -q xray.zip
 elif command -v python3 >/dev/null 2>&1; then
@@ -245,10 +243,34 @@ elif command -v python3 >/dev/null 2>&1; then
 elif command -v python >/dev/null 2>&1; then
     python -m zipfile -e xray.zip .
 else
+    rm -rf /tmp/xray_install
     echo "❌ 缺少解压工具 unzip"
     exit 1
 fi
+test -f xray
+`, xrayArch, opts.XrayVersion, xrayInstallPkgs, strings.Join(mirrorURLArgs, " \\\n"))
 
+	out, err := runner(downloadScript)
+	if strings.TrimSpace(out) != "" {
+		for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+			if l := strings.TrimSpace(line); l != "" {
+				log("  [远端] %s", l)
+			}
+		}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("下载或校验 Xray-core 二进制失败（已保留原有服务）: %w", err)
+	}
+
+	if opts.BeforeInstall != nil {
+		if err := opts.BeforeInstall(); err != nil {
+			return nil, err
+		}
+	}
+
+	installScript := `
+set -e
+cd /tmp/xray_install
 mkdir -p /usr/local/bin /usr/local/etc/xray /usr/local/share/xray
 cp -f xray /usr/local/bin/xray
 chmod 755 /usr/local/bin/xray
@@ -267,9 +289,9 @@ fi
 cd /
 rm -rf /tmp/xray_install
 echo "✔ Xray-core 二进制已部署至 /usr/local/bin/xray"
-`, xrayArch, opts.XrayVersion, xrayInstallPkgs, strings.Join(mirrorURLArgs, " \\\n"))
+`
 
-	out, err := runner(installScript)
+	out, err = runner(installScript)
 	if strings.TrimSpace(out) != "" {
 		for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
 			if l := strings.TrimSpace(line); l != "" {

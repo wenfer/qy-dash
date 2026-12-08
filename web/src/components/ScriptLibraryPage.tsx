@@ -48,6 +48,7 @@ import {
 } from '../utils/api';
 import { RunScriptModal } from './RunScriptModal';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
+import { confirmAction, showToast as pushGlobalToast } from '../utils/feedback';
 import { formatRelativeTime } from '../utils/format';
 
 type ScriptTab = 'scripts' | 'subscriptions' | 'executions';
@@ -77,7 +78,6 @@ export const ScriptLibraryPage: React.FC<ScriptLibraryPageProps> = ({ servers })
   const [subscriptions, setSubscriptions] = useState<ScriptSubscription[]>([]);
   const [executions, setExecutions] = useState<ScriptExecution[]>([]);
   const [loading, setLoading] = useState(false);
-  const [toast, setToast] = useState<{ text: string; isError?: boolean } | null>(null);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -132,12 +132,9 @@ export const ScriptLibraryPage: React.FC<ScriptLibraryPageProps> = ({ servers })
   const [selectedExec, setSelectedExec] = useState<ScriptExecution | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const showToast = (text: string, isError = false) => {
-    setToast({ text, isError });
-    setTimeout(() => {
-      setToast((prev) => (prev?.text === text ? null : prev));
-    }, 3200);
-  };
+  const showToast = useCallback((text: string, isError = false) => {
+    pushGlobalToast(text, isError ? 'error' : 'ok');
+  }, []);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -266,7 +263,13 @@ export const ScriptLibraryPage: React.FC<ScriptLibraryPageProps> = ({ servers })
   };
 
   const handleDeleteScript = async (sc: ShellScript) => {
-    if (!window.confirm(`确定删除脚本「${sc.name}」？此操作不可撤销。`)) return;
+    const confirmed = await confirmAction({
+      title: '删除脚本',
+      message: `将删除脚本“${sc.name}”，删除后无法恢复。`,
+      confirmLabel: '删除',
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       await deleteScript(sc.id);
       setScripts((prev) => prev.filter((item) => item.id !== sc.id));
@@ -491,25 +494,6 @@ export const ScriptLibraryPage: React.FC<ScriptLibraryPageProps> = ({ servers })
 
   return (
     <div className="space-y-3">
-      {/* Toast Notification */}
-      {toast && (
-        <div
-          className={`px-3.5 py-2 rounded-lg border text-xs font-medium flex items-center justify-between gap-2 ${
-            toast.isError
-              ? 'bg-bad/10 border-bad/25 text-bad'
-              : 'bg-ok/10 border-ok/25 text-ok'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {toast.isError ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}
-            <span>{toast.text}</span>
-          </div>
-          <button type="button" onClick={() => setToast(null)} className="opacity-70 hover:opacity-100 cursor-pointer">
-            <X size={13} />
-          </button>
-        </div>
-      )}
-
       {/* Top Navigation & Action Bar */}
       <div className="glass-panel rounded-lg p-2 sm:px-3 sm:py-2 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center space-x-1 overflow-x-auto bg-white/55 dark:bg-white/[0.06] p-0.5 rounded-md border border-slate-200 dark:border-slate-800">

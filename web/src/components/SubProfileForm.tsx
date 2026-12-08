@@ -23,6 +23,7 @@ import {
 } from '../utils/api';
 import { flagWithFallback } from '../utils/geo';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
+import { confirmAction } from '../utils/feedback';
 import type {
   ProxyGroupDef,
   RuleProviderDef,
@@ -117,7 +118,6 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   servers,
   isEmbedded = false,
 }) => {
-  const isEdit = !!profile;
   const nameInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState<SectionTab>('groups');
   const [groupSearchQuery, setGroupSearchQuery] = useState('');
@@ -431,13 +431,15 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     setProviders((prev) => prev.map((p, i) => (i === index ? { ...p, ...patch } : p)));
   };
 
-  // ---- 一键智能方案 ----
-  const loadStandardPreset = () => {
-    if (
-      groups.length > 1 &&
-      !window.confirm('一键生成标准分流方案将重置当前的策略组与规则列表，是否继续？')
-    ) {
-      return;
+  // ---- 默认分流规则 ----
+  const loadStandardPreset = async () => {
+    if (groups.length > 1) {
+      const confirmed = await confirmAction({
+        title: '套用默认分流规则',
+        message: '现有策略组和规则会被覆盖。',
+        confirmLabel: '套用',
+      });
+      if (!confirmed) return;
     }
 
     const newGroups: ProxyGroupDef[] = [
@@ -573,12 +575,14 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     if (!name) setName('常用服务自动分流');
   };
 
-  const loadFallbackPreset = () => {
-    if (
-      groups.length > 1 &&
-      !window.confirm('载入故障转移预设将替换当前的策略组与规则列表，是否继续？')
-    ) {
-      return;
+  const loadFallbackPreset = async () => {
+    if (groups.length > 1) {
+      const confirmed = await confirmAction({
+        title: '套用故障转移规则',
+        message: '现有策略组和规则会被覆盖。',
+        confirmLabel: '套用',
+      });
+      if (!confirmed) return;
     }
 
     const newGroups: ProxyGroupDef[] = [
@@ -800,7 +804,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
     void submitProfile();
   };
 
-  const backdropProps = useModalBackdrop(onClose || (() => {}));
+  const backdropProps = useModalBackdrop(onClose || (() => {}), !isEmbedded);
 
   const formCard = (
     <div className={isEmbedded ? "glass-modal rounded-xl w-full h-[780px] max-h-[85vh] flex flex-col overflow-hidden relative" : "glass-modal rounded-xl max-w-4xl w-full h-[90vh] max-h-[90vh] flex flex-col overflow-hidden relative"}>

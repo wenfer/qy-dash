@@ -78,7 +78,7 @@ export const XrayConfigModal: React.FC<XrayConfigModalProps> = ({
     }
   }, [isOpen, item?.server.id]);
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, isOpen);
 
   if (!isOpen || !item) return null;
 

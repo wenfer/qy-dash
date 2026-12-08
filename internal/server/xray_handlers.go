@@ -428,16 +428,34 @@ func (s *Server) handleXrayModifyNode(w http.ResponseWriter, r *http.Request, se
 		pubKey = kp.PublicKey
 		privKey = kp.PrivateKey
 		if s.crypto != nil {
-			newPrivEnc, _ = s.crypto.EncryptString(privKey)
+			var encErr error
+			newPrivEnc, encErr = s.crypto.EncryptString(privKey)
+			if encErr != nil {
+				s.writeError(w, http.StatusInternalServerError, "加密 Reality 私钥失败: "+encErr.Error())
+				return
+			}
 		}
 	}
 
+	s.extendWriteDeadline(w, 90*time.Second)
 	ctx, cancel := context.WithTimeout(r.Context(), 75*time.Second)
 	defer cancel()
 
-	// 4. Generate new configuration
+	// 4. Generate new configuration (preserving existing server WARP split-routing config)
 	extraClients := s.getActiveSubClientsForServer(srv.ID)
-	cfgJSON, err := xray.GenerateRealityConfigWithClients(req.Port, uuid, req.DestSNI, privKey, shortID, extraClients)
+	var warpCfg *model.ServerWARPConfig
+	if s.serverRepo != nil {
+		warpCfg, _ = s.serverRepo.GetWARPConfig(srv.ID, s.crypto)
+	}
+	cfgJSON, err := xray.GenerateRealityConfigWithOptions(xray.RealityConfigOptions{
+		Port:         req.Port,
+		UUID:         uuid,
+		DestSNI:      req.DestSNI,
+		PrivateKey:   privKey,
+		ShortID:      shortID,
+		ExtraClients: extraClients,
+		WARP:         warpCfg,
+	})
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, "生成配置失败: "+err.Error())
 		return
@@ -475,6 +493,10 @@ fi
 	info, err := xray.UpdateServerXrayConfig(ctx, srv, rawCred, cfgJSON, true, runner)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, "远程应用配置失败: "+err.Error())
+		return
+	}
+	if info == nil || !info.IsRunning {
+		s.writeError(w, http.StatusInternalServerError, "Xray 核心重载后未处于运行状态，已拒绝更新数据库配置")
 		return
 	}
 

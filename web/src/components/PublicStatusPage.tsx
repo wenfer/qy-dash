@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { ServerWithStats, GlobalOverview } from '../types';
 import { getPublicStatus, PublicStatusResponse } from '../utils/api';
 import { formatBytes, formatSpeed, formatUptime, formatOS, formatArch, isServerOnline, getLatencyBadge } from '../utils/format';
@@ -45,8 +45,10 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [selectedServer, setSelectedServer] = useState<ServerWithStats | null>(null);
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
 
-  const fetchStatus = async () => {
+  const fetchStatus = useCallback(async () => {
     try {
       const data = await getPublicStatus();
       setStatusData(data);
@@ -58,17 +60,17 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
         const allPacks = [...BUILTIN_THEME_PACKS, ...(data.theme.custom_packs || [])];
         const pack = allPacks.find((p) => p.id === data.theme?.active_theme_id);
         if (pack) {
-          applyThemeToDocument(theme, pack);
+          applyThemeToDocument(themeRef.current, pack);
         }
       }
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void fetchStatus();
-  }, []);
+  }, [fetchStatus]);
 
   useEffect(() => {
     if (!statusData?.enabled) return;
@@ -109,14 +111,18 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
     };
 
     connectWS();
-    const timer = setInterval(fetchStatus, 15000);
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void fetchStatus();
+      }
+    }, 15000);
     return () => {
       disposed = true;
       clearInterval(timer);
       if (reconnectTimer) clearTimeout(reconnectTimer);
       ws?.close();
     };
-  }, [statusData?.enabled]);
+  }, [statusData?.enabled, fetchStatus]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -241,12 +247,12 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
                 {onlineCount} / {totalCount}
               </div>
             </div>
-            <span className="text-xs font-mono font-semibold text-ok">{t('overview.onlineRate', { rate: onlineRate })}</span>
+            <span className="text-xs font-semibold tabular-nums text-ok">{t('overview.onlineRate', { rate: onlineRate })}</span>
           </div>
           <div className="glass-card px-4 py-3 flex items-center justify-between">
             <div>
               <div className="text-2xs text-slate-500">{t('overview.bandwidth')}</div>
-              <div className="mt-0.5 flex items-center gap-3 text-xs font-mono">
+              <div className="mt-0.5 flex items-center gap-3 text-xs tabular-nums">
                 <span className="text-accent font-semibold inline-flex items-center gap-0.5">
                   <ArrowUp size={12} /> {formatSpeed(liveUploadSpeed)}
                 </span>
@@ -259,7 +265,7 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
           <div className="glass-card px-4 py-3 flex items-center justify-between">
             <div>
               <div className="text-2xs text-slate-500">{t('overview.traffic')}</div>
-              <div className="mt-0.5 flex items-center gap-3 text-xs font-mono">
+              <div className="mt-0.5 flex items-center gap-3 text-xs tabular-nums">
                 <span>↑ {formatBytes(liveTotalSent)}</span>
                 <span>↓ {formatBytes(liveTotalRecv)}</span>
               </div>
@@ -302,7 +308,7 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
                       <span className="font-semibold text-sm text-slate-900 dark:text-white truncate">{s.name}</span>
                       <span className="text-xs shrink-0">{flagWithFallback(s.country_code)}</span>
                     </div>
-                    <span className={`text-2xs font-mono px-1.5 py-0.5 rounded border ${badge.className}`}>
+                    <span className={`text-2xs font-medium tabular-nums px-1.5 py-0.5 rounded border ${badge.className}`}>
                       {online ? badge.text : t('status.offline')}
                     </span>
                   </div>
@@ -316,7 +322,7 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
                     <div>
                       <div className="flex justify-between mb-0.5">
                         <span className="inline-flex items-center gap-0.5"><Cpu size={10} /> CPU</span>
-                        <span className="font-mono font-semibold">{(stats?.cpu_percent ?? 0).toFixed(0)}%</span>
+                        <span className="font-semibold tabular-nums">{(stats?.cpu_percent ?? 0).toFixed(0)}%</span>
                       </div>
                       <div className="h-1 rounded-full bg-white/55 dark:bg-white/[0.08] overflow-hidden">
                         <div className="h-1 bg-accent rounded-full" style={{ width: `${Math.min(100, stats?.cpu_percent ?? 0)}%` }} />
@@ -325,7 +331,7 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
                     <div>
                       <div className="flex justify-between mb-0.5">
                         <span className="inline-flex items-center gap-0.5"><Layers size={10} /> RAM</span>
-                        <span className="font-mono font-semibold">{(stats?.mem_percent ?? 0).toFixed(0)}%</span>
+                        <span className="font-semibold tabular-nums">{(stats?.mem_percent ?? 0).toFixed(0)}%</span>
                       </div>
                       <div className="h-1 rounded-full bg-white/55 dark:bg-white/[0.08] overflow-hidden">
                         <div className="h-1 bg-accent rounded-full" style={{ width: `${Math.min(100, stats?.mem_percent ?? 0)}%` }} />
@@ -334,7 +340,7 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
                     <div>
                       <div className="flex justify-between mb-0.5">
                         <span className="inline-flex items-center gap-0.5"><HardDrive size={10} /> Disk</span>
-                        <span className="font-mono font-semibold">{(stats?.disk_percent ?? 0).toFixed(0)}%</span>
+                        <span className="font-semibold tabular-nums">{(stats?.disk_percent ?? 0).toFixed(0)}%</span>
                       </div>
                       <div className="h-1 rounded-full bg-white/55 dark:bg-white/[0.08] overflow-hidden">
                         <div className="h-1 bg-accent rounded-full" style={{ width: `${Math.min(100, stats?.disk_percent ?? 0)}%` }} />
@@ -342,7 +348,7 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between text-xs font-mono pt-1 border-t border-slate-200/60 dark:border-slate-800">
+                  <div className="flex items-center justify-between text-xs tabular-nums font-medium pt-1 border-t border-slate-200/60 dark:border-slate-800">
                     <span className="text-accent">↑ {formatSpeed(online ? (stats?.net_upload_speed ?? 0) : 0)}</span>
                     <span className="text-ok">↓ {formatSpeed(online ? (stats?.net_download_speed ?? 0) : 0)}</span>
                   </div>

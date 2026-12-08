@@ -249,12 +249,21 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 				s.handleXrayInspect(w, r, serverID)
 				return
 			}
+			s.writeError(w, http.StatusNotFound, "Not found")
+			return
 		} else {
 			if r.Method == http.MethodDelete {
 				s.handleXrayUninstall(w, r, serverID)
 				return
 			}
+			s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+			return
 		}
+	}
+
+	if len(parts) > 1 && parts[1] != "" {
+		s.writeError(w, http.StatusNotFound, "Not found")
+		return
 	}
 
 	switch r.Method {
@@ -914,16 +923,13 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 	remoteRunner := singBoxScriptRunner(ctx, srv, rawCred, agentRunner)
 	cleaned := false
 	beforeInstall := func() error {
-		logFunc("[清理] 停止并卸载旧 Xray / sing-box 核心、配置与端口规则...")
+		logFunc("[清理] 停止并卸载旧 Xray / sing-box 核心、配置与端口规则（保留既有凭据至新核心确认就绪）...")
 		if err := proxycore.Clean(remoteRunner, existingNodes); err != nil {
 			return err
 		}
 		cleaned = true
 		_ = s.nodeRepo.SetRunningByServerID(serverID, false)
-		if err := s.nodeRepo.DeleteByServerID(serverID); err != nil {
-			return fmt.Errorf("旧核心已卸载，但清理节点记录失败: %w", err)
-		}
-		logFunc("[清理] 旧核心与节点记录已清理，开始全新安装")
+		logFunc("[清理] 旧核心已卸载，开始安装并启动新核心")
 		return nil
 	}
 
@@ -1018,8 +1024,14 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 			if cleanupErr := cleanupInstallation(attemptedNodes); cleanupErr != nil {
 				logFunc("[清理失败] " + cleanupErr.Error())
 			}
-			_ = s.nodeRepo.DeleteByServerID(serverID)
-			logFunc("[失败] 安装未完成；旧核心已卸载，请修正问题后重新安装")
+			if len(existingNodes) == 0 {
+				_ = s.nodeRepo.DeleteByServerID(serverID)
+				logFunc("[失败] 安装未完成；半成品核心已清理")
+			} else {
+				logFunc("[失败] 新核心安装未完成；已保留原有节点凭据与 DNS 记录以便重试恢复")
+			}
+		} else {
+			logFunc("[失败] 预检或下载未通过，原线上代理核心与凭据未受影响")
 		}
 		s.writeJSON(w, http.StatusInternalServerError, map[string]any{
 			"error": "部署失败: " + err.Error(),

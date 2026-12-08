@@ -15,7 +15,6 @@ import {
   Database,
   Trash2,
   Power,
-  ChevronRight,
   ExternalLink,
   Cpu,
   HardDrive,
@@ -28,6 +27,7 @@ import { requestJson, requestPostJson, requestDelete, apiFetch } from '../utils/
 import { formatBytes } from '../utils/format';
 import { loadPlugin, unloadPlugin } from '../plugins/loader';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
+import { confirmAction, showToast } from '../utils/feedback';
 import { PluginItem, MarketPluginItem, MarketResponse, MirrorConfig, PluginRepositoryItem } from '../plugins/types';
 
 interface PluginMarketModalProps {
@@ -236,10 +236,16 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
   // Handle Delete Repository
   const handleDeleteRepo = async (repo: PluginRepositoryItem) => {
     if (repo.is_default || repo.id === 'official') {
-      alert('官方默认插件源不可删除');
+      showToast('官方默认插件源不可删除', 'warn');
       return;
     }
-    if (!window.confirm(`确定要删除插件源 "${repo.name}" 吗？该源下的未安装插件将不再显示。`)) {
+    const confirmed = await confirmAction({
+      title: '删除插件源',
+      message: `删除“${repo.name}”后，该源下的未安装插件将不再显示。`,
+      confirmLabel: '删除',
+      destructive: true,
+    });
+    if (!confirmed) {
       return;
     }
     try {
@@ -315,7 +321,6 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
   // Handle Toggle Plugin (Enable / Disable)
   const handleTogglePlugin = async (plugin: PluginItem) => {
     const isCurrentlyEnabled = plugin.status === 'ENABLED';
-    const action = isCurrentlyEnabled ? 'disable' : 'enable';
     setActionInProgress(plugin.id);
 
     try {
@@ -341,7 +346,13 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
 
   // Handle Uninstall Plugin
   const handleUninstallPlugin = async (plugin: PluginItem) => {
-    if (!window.confirm(`确定卸载插件 "${plugin.name}" (${plugin.id})？其数据和扩展将一并删除。`)) {
+    const confirmed = await confirmAction({
+      title: '卸载插件',
+      message: `卸载插件“${plugin.name}”(${plugin.id}) 将一并删除其数据和扩展。`,
+      confirmLabel: '卸载',
+      destructive: true,
+    });
+    if (!confirmed) {
       return;
     }
 
@@ -515,26 +526,119 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
     >
       {/* Modal Dialog */}
       <div
-        className="relative w-full max-w-4xl glass-modal rounded-xl overflow-hidden duration-150 flex flex-col max-h-[90vh]"
+        className="relative w-full max-w-4xl glass-modal rounded-[22px] overflow-hidden duration-150 flex flex-col max-h-[90vh]"
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-3.5 border-b glass-chrome flex items-center justify-between gap-3">
+        <div className="px-5 py-3.5 border-b glass-chrome flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center space-x-2.5">
             <Boxes size={18} className="text-accent shrink-0" />
             <h2 className="text-base font-semibold text-slate-900 dark:text-white tracking-tight">
-              插件中心与扩展市场
+              插件
             </h2>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
-            aria-label="关闭窗口"
-          >
-            <X size={16} />
-          </button>
+
+          <div className="flex items-center gap-2 ml-auto">
+            <nav className="inline-flex items-center glass-seg rounded-full p-0.5 text-xs" aria-label="插件视图">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('installed');
+                  setInspectingPlugin(null);
+                }}
+                className={`px-3 py-1 rounded-full transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
+                  activeTab === 'installed'
+                    ? 'glass-seg-active font-semibold'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium'
+                }`}
+              >
+                <Package size={13} />
+                <span>已安装</span>
+                <span className="text-2xs font-mono opacity-80">({installedPlugins.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('market');
+                  setInspectingPlugin(null);
+                }}
+                className={`px-3 py-1 rounded-full transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
+                  activeTab === 'market'
+                    ? 'glass-seg-active font-semibold'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium'
+                }`}
+              >
+                <Download size={13} />
+                <span>市场</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeTab !== 'repos' && activeTab !== 'mirror' && activeTab !== 'manual') {
+                    setActiveTab('repos');
+                  }
+                  setInspectingPlugin(null);
+                }}
+                className={`px-3 py-1 rounded-full transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
+                  activeTab === 'repos' || activeTab === 'mirror' || activeTab === 'manual'
+                    ? 'glass-seg-active font-semibold'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium'
+                }`}
+              >
+                <Globe size={13} />
+                <span>来源</span>
+              </button>
+            </nav>
+
+            {activeTab === 'installed' && (
+              <button
+                type="button"
+                onClick={fetchInstalledPlugins}
+                disabled={loadingInstalled}
+                className="p-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition rounded-full hover:bg-white/60 dark:hover:bg-white/10 cursor-pointer"
+                title="刷新已安装列表"
+              >
+                <RefreshCw size={13} className={loadingInstalled ? 'animate-spin' : ''} />
+              </button>
+            )}
+
+            {activeTab === 'market' && (
+              <button
+                type="button"
+                onClick={() => fetchMarketPlugins(true)}
+                disabled={loadingMarket}
+                className="p-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition rounded-full hover:bg-white/60 dark:hover:bg-white/10 cursor-pointer"
+                title="刷新插件目录"
+              >
+                <RefreshCw size={13} className={loadingMarket ? 'animate-spin' : ''} />
+              </button>
+            )}
+
+            {activeTab === 'repos' && (
+              <button
+                type="button"
+                onClick={() => fetchRepositories()}
+                disabled={loadingRepos}
+                className="p-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition rounded-full hover:bg-white/60 dark:hover:bg-white/10 cursor-pointer"
+                title="刷新插件源列表"
+              >
+                <RefreshCw size={13} className={loadingRepos ? 'animate-spin' : ''} />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
+              aria-label="关闭窗口"
+            >
+              <X size={16} />
+            </button>
+          </div>
         </div>
 
         {/* Global Feedback Banner */}
@@ -553,6 +657,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
               <span>{feedback.text}</span>
             </span>
             <button
+              type="button"
               onClick={() => setFeedback(null)}
               className="text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
             >
@@ -561,129 +666,51 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
           </div>
         )}
 
-        {/* Navigation Tabs Bar */}
-        <div className="px-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 overflow-x-auto bg-white/70 dark:bg-white/10">
-          <nav className="flex space-x-1 sm:space-x-3 py-2">
-            <button
-              onClick={() => {
-                setActiveTab('installed');
-                setInspectingPlugin(null);
-              }}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
-                activeTab === 'installed'
-                  ? 'bg-accent/10 text-accent font-semibold border border-accent/25'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              <Package size={14} />
-              <span>已安装插件</span>
-              <span className="text-2xs bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-1.5 py-0.2 rounded-sm font-mono">
-                {installedPlugins.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => {
-                setActiveTab('market');
-                setInspectingPlugin(null);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
-                activeTab === 'market'
-                  ? 'bg-accent/10 text-accent font-semibold border border-accent/25'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              <Download size={14} />
-              <span>插件市场</span>
-            </button>
-
-            <button
-              onClick={() => {
-                setActiveTab('repos');
-                setInspectingPlugin(null);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
-                activeTab === 'repos'
-                  ? 'bg-accent/10 text-accent font-semibold border border-accent/25'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              <Globe size={14} />
-              <span>插件源设置</span>
-              {repositories.length > 0 && (
-                <span className="text-2xs bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-1.5 py-0.2 rounded-sm font-mono">
-                  {repositories.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={() => {
-                setActiveTab('manual');
-                setInspectingPlugin(null);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
-                activeTab === 'manual'
-                  ? 'bg-accent/10 text-accent font-semibold border border-accent/25'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              <Upload size={14} />
-              <span>手动安装</span>
-            </button>
-
-            <button
-              onClick={() => {
-                setActiveTab('mirror');
-                setInspectingPlugin(null);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
-                activeTab === 'mirror'
-                  ? 'bg-accent/10 text-accent font-semibold border border-accent/25'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              <Settings size={14} />
-              <span>镜像加速设置</span>
-            </button>
-          </nav>
-
-          {activeTab === 'installed' && (
-            <button
-              onClick={fetchInstalledPlugins}
-              disabled={loadingInstalled}
-              className="p-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              title="刷新已安装列表"
-            >
-              <RefreshCw size={13} className={loadingInstalled ? 'animate-spin' : ''} />
-            </button>
-          )}
-
-          {activeTab === 'market' && (
-            <button
-              onClick={() => fetchMarketPlugins(true)}
-              disabled={loadingMarket}
-              className="p-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              title="强制拉取最新市场索引"
-            >
-              <RefreshCw size={13} className={loadingMarket ? 'animate-spin' : ''} />
-            </button>
-          )}
-
-          {activeTab === 'repos' && (
-            <button
-              onClick={() => fetchRepositories()}
-              disabled={loadingRepos}
-              className="p-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              title="刷新插件源列表"
-            >
-              <RefreshCw size={13} className={loadingRepos ? 'animate-spin' : ''} />
-            </button>
-          )}
-        </div>
-
         {/* Modal Main Viewport */}
         <div className="p-5 overflow-y-auto flex-1">
+          {(activeTab === 'repos' || activeTab === 'mirror' || activeTab === 'manual') && (
+            <div className="mb-4 inline-flex items-center glass-seg rounded-full p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setActiveTab('repos')}
+                className={`px-3 py-1 rounded-full transition flex items-center space-x-1.5 cursor-pointer ${
+                  activeTab === 'repos'
+                    ? 'glass-seg-active font-semibold'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium'
+                }`}
+              >
+                <Globe size={13} />
+                <span>仓库</span>
+                {repositories.length > 0 && (
+                  <span className="text-2xs font-mono opacity-80">({repositories.length})</span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('mirror')}
+                className={`px-3 py-1 rounded-full transition flex items-center space-x-1.5 cursor-pointer ${
+                  activeTab === 'mirror'
+                    ? 'glass-seg-active font-semibold'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium'
+                }`}
+              >
+                <Settings size={13} />
+                <span>下载镜像</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('manual')}
+                className={`px-3 py-1 rounded-full transition flex items-center space-x-1.5 cursor-pointer ${
+                  activeTab === 'manual'
+                    ? 'glass-seg-active font-semibold'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium'
+                }`}
+              >
+                <Upload size={13} />
+                <span>手动安装</span>
+              </button>
+            </div>
+          )}
           {/* TAB 1: INSTALLED PLUGINS */}
           {activeTab === 'installed' && !inspectingPlugin && (
             <div className="space-y-4">
@@ -1076,7 +1103,7 @@ export const PluginMarketModal: React.FC<PluginMarketModalProps> = ({
                               className="px-3 py-1.5 bg-accent hover:bg-accent/85 text-white rounded-md text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50"
                             >
                               <Download size={13} />
-                              <span>{isProcessing ? '下载安装中...' : '一键安装'}</span>
+                              <span>{isProcessing ? '安装中...' : '安装'}</span>
                             </button>
                           )}
                         </div>

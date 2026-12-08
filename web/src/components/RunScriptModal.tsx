@@ -70,7 +70,7 @@ export const RunScriptModal: React.FC<RunScriptModalProps> = ({
 
   const backdropProps = useModalBackdrop(() => {
     if (!running) onClose();
-  });
+  }, isOpen);
 
   // 仅在弹窗由关闭变为打开时重置表单与输出，避免后台 WebSocket 刷新 servers 列表时把执行结果黑窗冲掉
   useEffect(() => {

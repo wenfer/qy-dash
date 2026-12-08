@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
@@ -392,6 +393,7 @@ func TestLiveEnvironmentSimulation(t *testing.T) {
 	}))
 	defer idpSrv.Close()
 	idpURL = idpSrv.URL
+	coreSrv.oidcHTTPClient = idpSrv.Client()
 
 	rSaveOIDC := authedReq(http.MethodPost, "/api/v1/settings/oidc", model.OIDCConfig{
 		Enabled:      true,
@@ -407,7 +409,9 @@ func TestLiveEnvironmentSimulation(t *testing.T) {
 	_ = rSaveOIDC.Body.Close()
 
 	// Follow redirects manually up to final `/#oidc_token=...`
+	jar, _ := cookiejar.New(nil)
 	noRedirClient := &http.Client{
+		Jar: jar,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			return http.ErrUseLastResponse
 		},

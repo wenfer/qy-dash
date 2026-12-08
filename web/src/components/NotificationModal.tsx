@@ -122,7 +122,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
     };
   }, [isOpen]);
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, isOpen);
 
   if (!isOpen) return null;
 

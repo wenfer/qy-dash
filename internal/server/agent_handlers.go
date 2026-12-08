@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -1432,9 +1433,7 @@ func (s *Server) handleAgentBinaryDownload(w http.ResponseWriter, r *http.Reques
 
 	for _, p := range candidatePaths {
 		if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
-			w.Header().Set("Content-Type", "application/octet-stream")
-			w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", fileName))
-			http.ServeFile(w, r, p)
+			serveAgentBinaryWithHash(w, r, p, fileName)
 			return
 		}
 	}
@@ -1444,14 +1443,28 @@ func (s *Server) handleAgentBinaryDownload(w http.ResponseWriter, r *http.Reques
 		binP := filepath.Join(dir, "qy-agent"+ext)
 		if osName == "linux" {
 			if fi, err := os.Stat(binP); err == nil && !fi.IsDir() {
-				w.Header().Set("Content-Type", "application/octet-stream")
-				http.ServeFile(w, r, binP)
+				serveAgentBinaryWithHash(w, r, binP, fileName)
 				return
 			}
 		}
 	}
 
 	s.writeError(w, http.StatusNotFound, fmt.Sprintf("未在服务端找到适用于 %s/%s 的 qy-agent 二进制文件", osName, arch))
+}
+
+func serveAgentBinaryWithHash(w http.ResponseWriter, r *http.Request, filePath, downloadName string) {
+	if f, err := os.Open(filePath); err == nil {
+		h := sha256.New()
+		if _, err := io.Copy(h, f); err == nil {
+			w.Header().Set("X-Agent-SHA256", hex.EncodeToString(h.Sum(nil)))
+		}
+		_ = f.Close()
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if downloadName != "" {
+		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", downloadName))
+	}
+	http.ServeFile(w, r, filePath)
 }
 
 // GET /install.ps1 & GET /api/v1/agent/install.ps1

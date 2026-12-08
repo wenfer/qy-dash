@@ -23,7 +23,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
   const [copied, setCopied] = useState(false);
   const [selectedNodeIndex, setSelectedNodeIndex] = useState(0);
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, isOpen);
   const nodes = item?.nodes?.length ? item.nodes : item?.node ? [item.node] : [];
   const selectedNode = nodes[selectedNodeIndex] || nodes[0];
   const link = customLink || selectedNode?.share_link || '';
@@ -48,7 +48,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 glass-backdrop flex items-center justify-center p-4"
+      className="fixed inset-0 z-[60] glass-backdrop flex items-center justify-center p-4"
       {...backdropProps}
     >
       <div className="glass-modal rounded-xl max-w-md w-full p-6 relative text-center">

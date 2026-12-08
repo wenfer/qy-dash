@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
@@ -19,9 +20,11 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"qy-dash/internal/model"
+	"qy-dash/internal/netutil"
 
 	"github.com/gorilla/websocket"
 )
@@ -93,6 +96,7 @@ type Client struct {
 	tunnelRTTMs   int64
 	hasTunnelRTT  bool
 	lastTCPPingAt time.Time
+	upgrading     atomic.Bool
 
 	// Registration State: 仅首次注册汇报主机名及全量静态字段，心跳仅汇报动态指标
 	regMu        sync.RWMutex
@@ -1185,6 +1189,12 @@ func (c *Client) closeAllSessions() {
 }
 
 func (c *Client) performSelfUpgrade(downloadURL string) {
+	if !c.upgrading.CompareAndSwap(false, true) {
+		fmt.Printf("[%s] ⏳ 已有升级任务在执行中，跳过重复触发\n", time.Now().Format("15:04:05"))
+		return
+	}
+	defer c.upgrading.Store(false)
+
 	fmt.Printf("[%s] 🚀 收到服务端升级指令，开始自动更新 Agent...\n", time.Now().Format("15:04:05"))
 	if downloadURL == "" {
 		downloadURL = fmt.Sprintf("%s/api/v1/agent/bin/%s-%s", c.cfg.ServerURL, runtime.GOOS, runtime.GOARCH)
@@ -1199,7 +1209,6 @@ func (c *Client) performSelfUpgrade(downloadURL string) {
 		execPath = realPath
 	}
 
-	tmpPath := execPath + ".tmp"
 	req, err := http.NewRequest("GET", downloadURL, nil)
 	if err != nil {
 		return
@@ -1221,22 +1230,55 @@ func (c *Client) performSelfUpgrade(downloadURL string) {
 	}
 	defer resp.Body.Close()
 
-	out, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755)
+	out, err := os.CreateTemp(filepath.Dir(execPath), ".qy-agent-upgrade-*")
 	if err != nil {
 		fmt.Printf("[%s] ❌ 创建临时升级文件失败: %v\n", time.Now().Format("15:04:05"), err)
 		return
 	}
-	_, err = io.Copy(out, resp.Body)
+	tmpPath := out.Name()
+
+	const maxAgentSize = 100 << 20
+	hasher := sha256.New()
+	limited := io.LimitReader(resp.Body, maxAgentSize+1)
+	written, err := io.Copy(io.MultiWriter(out, hasher), limited)
 	_ = out.Close()
-	if err != nil {
+	if err != nil || written <= 0 || written > maxAgentSize {
 		_ = os.Remove(tmpPath)
+		fmt.Printf("[%s] ❌ 写入新版 Agent 失败 (bytes=%d): %v\n", time.Now().Format("15:04:05"), written, err)
 		return
 	}
 
-	_ = os.Chmod(tmpPath, 0755)
+	if expectedHash := strings.TrimSpace(resp.Header.Get("X-Agent-SHA256")); expectedHash != "" {
+		actualHash := hex.EncodeToString(hasher.Sum(nil))
+		if !strings.EqualFold(expectedHash, actualHash) {
+			_ = os.Remove(tmpPath)
+			fmt.Printf("[%s] ❌ 新版 Agent SHA-256 校验失败 (want=%s got=%s)，已中止升级\n", time.Now().Format("15:04:05"), expectedHash, actualHash)
+			return
+		}
+	}
 
-	// Unlink old binary first to avoid ETXTBSY (text file busy) on Linux
-	_ = os.Remove(execPath)
+	if err := os.Chmod(tmpPath, 0755); err != nil {
+		_ = os.Remove(tmpPath)
+		fmt.Printf("[%s] ❌ 设置执行权限失败: %v\n", time.Now().Format("15:04:05"), err)
+		return
+	}
+
+	// Smoke-test the downloaded binary before replacing the live executable
+	smokeCtx, smokeCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	smokeOut, smokeErr := exec.CommandContext(smokeCtx, tmpPath, "-v").CombinedOutput()
+	smokeCancel()
+	if smokeErr != nil || !strings.Contains(string(smokeOut), "qy-dash-agent") {
+		_ = os.Remove(tmpPath)
+		fmt.Printf("[%s] ❌ 新版 Agent 自检失败，已保留原程序: %v\n", time.Now().Format("15:04:05"), smokeErr)
+		return
+	}
+
+	// On Unix, rename(2) atomically replaces the running binary without leaving a gap where execPath is missing.
+	if runtime.GOOS == "windows" {
+		backupPath := execPath + ".old"
+		_ = os.Remove(backupPath)
+		_ = os.Rename(execPath, backupPath)
+	}
 	if err := os.Rename(tmpPath, execPath); err != nil {
 		_ = os.Remove(tmpPath)
 		fmt.Printf("[%s] ❌ 替换可执行文件失败: %v\n", time.Now().Format("15:04:05"), err)
@@ -1364,6 +1406,21 @@ func execExitCode(err error) byte {
 	return 1
 }
 
+func redactURLError(err error) string {
+	if err == nil {
+		return ""
+	}
+	var ue *url.Error
+	if errors.As(err, &ue) && ue != nil {
+		sanitizedURL := "<redacted>"
+		if parsed, parseErr := url.Parse(ue.URL); parseErr == nil && parsed.Host != "" {
+			sanitizedURL = parsed.Scheme + "://" + parsed.Host + "/..."
+		}
+		return fmt.Sprintf("%s %s: %v", ue.Op, sanitizedURL, ue.Err)
+	}
+	return err.Error()
+}
+
 func (c *Client) handleRemoteFetch(sessionID uint32, payload []byte) {
 	var req model.RemoteFetchReq
 	if err := json.Unmarshal(payload, &req); err != nil {
@@ -1381,9 +1438,16 @@ func (c *Client) handleRemoteFetch(sessionID uint32, payload []byte) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
+	if err := netutil.ValidateHTTPURL(ctx, req.URL, nil); err != nil {
+		resp := model.RemoteFetchResp{Error: fmt.Sprintf("代拉 URL 安全校验未通过: %s", redactURLError(err))}
+		respBytes, _ := json.Marshal(resp)
+		_ = c.sendTunnelFrame(model.FrameFetchResp, sessionID, respBytes)
+		return
+	}
+
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, req.URL, nil)
 	if err != nil {
-		resp := model.RemoteFetchResp{Error: fmt.Sprintf("构造请求失败: %v", err)}
+		resp := model.RemoteFetchResp{Error: fmt.Sprintf("构造请求失败: %s", redactURLError(err))}
 		respBytes, _ := json.Marshal(resp)
 		_ = c.sendTunnelFrame(model.FrameFetchResp, sessionID, respBytes)
 		return
@@ -1401,14 +1465,14 @@ func (c *Client) handleRemoteFetch(sessionID uint32, payload []byte) {
 		httpReq.Header.Set("If-None-Match", req.ETag)
 	}
 
-	client := &http.Client{
-		Timeout:   timeout,
-		Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, DisableKeepAlives: true},
+	client := netutil.NewSafeHTTPClient(timeout, nil)
+	if tr, ok := client.Transport.(*http.Transport); ok {
+		tr.DisableKeepAlives = true
 	}
 
 	httpResp, err := client.Do(httpReq)
 	if err != nil {
-		resp := model.RemoteFetchResp{Error: fmt.Sprintf("代拉网络请求失败: %v", err)}
+		resp := model.RemoteFetchResp{Error: fmt.Sprintf("代拉网络请求失败: %s", redactURLError(err))}
 		respBytes, _ := json.Marshal(resp)
 		_ = c.sendTunnelFrame(model.FrameFetchResp, sessionID, respBytes)
 		return

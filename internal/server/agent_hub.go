@@ -41,6 +41,7 @@ type execWaiter struct {
 	mu        sync.Mutex
 	buf       strings.Builder
 	hasChunks bool
+	truncated bool
 }
 
 type fetchWaiter struct {
@@ -91,6 +92,9 @@ type TerminalSession struct {
 func (s *TerminalSession) WriteToBrowser(msgType int, data []byte) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	if s.BrowserConn != nil {
+		_ = s.BrowserConn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	}
 	return s.BrowserConn.WriteMessage(msgType, data)
 }
 
@@ -121,13 +125,10 @@ func NewAgentHub() *AgentHub {
 // RegisterAgent registers an active agent control WebSocket
 func (h *AgentHub) RegisterAgent(clientID string, conn *websocket.Conn) *AgentControlClient {
 	h.mu.Lock()
-	defer h.mu.Unlock()
-
-	// If there's an existing connection for this clientID, close old one and clean its sessions
-	if old, ok := h.agents[clientID]; ok {
+	old, hasOld := h.agents[clientID]
+	if hasOld {
 		fmt.Printf("[%s] ⚠️ [AgentHub] 客户端 %s 已存在活跃长连接，旧连接被新连接取代 (请检查被控端是否有多进程冲突)\n", time.Now().Format("15:04:05"), clientID)
 		_ = old.Conn.Close()
-		go h.CloseAllAgentSessions(clientID, "Agent 连接被新连接取代")
 	}
 
 	client := &AgentControlClient{
@@ -135,16 +136,28 @@ func (h *AgentHub) RegisterAgent(clientID string, conn *websocket.Conn) *AgentCo
 		Conn:     conn,
 	}
 	h.agents[clientID] = client
+	h.mu.Unlock()
+
+	if hasOld {
+		h.CloseAllAgentSessions(clientID, "Agent 连接被新连接取代")
+	}
 	return client
 }
 
 // UnregisterAgent removes an agent control connection if it matches
 func (h *AgentHub) UnregisterAgent(clientID string, conn *websocket.Conn) {
 	h.mu.Lock()
-	if cur, ok := h.agents[clientID]; ok && cur.Conn == conn {
+	cur, ok := h.agents[clientID]
+	matched := ok && cur.Conn == conn
+	if matched {
 		delete(h.agents, clientID)
 	}
 	h.mu.Unlock()
+
+	// Do not tear down sessions/waiters if a newer connection already replaced this one
+	if !matched {
+		return
+	}
 
 	// Terminate active terminal sessions tied to this disconnected agent
 	go h.CloseAllAgentSessions(clientID, "目标主机 Agent 意外断开连接")
@@ -392,6 +405,8 @@ func (h *AgentHub) DispatchExecOutputForClient(clientID string, sessionID uint32
 	h.dispatchExecOutput(clientID, sessionID, chunk)
 }
 
+const maxExecOutputBytes = 2 << 20
+
 func (h *AgentHub) dispatchExecOutput(clientID string, sessionID uint32, chunk []byte) {
 	if len(chunk) == 0 {
 		return
@@ -410,7 +425,21 @@ func (h *AgentHub) dispatchExecOutput(clientID string, sessionID uint32, chunk [
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.hasChunks = true
-	w.buf.Write(copied)
+	if !w.truncated {
+		if w.buf.Len() < maxExecOutputBytes {
+			rem := maxExecOutputBytes - w.buf.Len()
+			if len(copied) <= rem {
+				w.buf.Write(copied)
+			} else {
+				w.buf.Write(copied[:rem])
+				w.buf.WriteString("\n[output truncated at 2MB limit]")
+				w.truncated = true
+			}
+		} else {
+			w.buf.WriteString("\n[output truncated at 2MB limit]")
+			w.truncated = true
+		}
+	}
 	if w.onChunk != nil {
 		w.onChunk(copied)
 	}

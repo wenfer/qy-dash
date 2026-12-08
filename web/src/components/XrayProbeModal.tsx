@@ -118,7 +118,7 @@ export const XrayProbeModal: React.FC<XrayProbeModalProps> = ({
     }
   }, [isOpen, serverItem?.server.id]);
 
-  const backdropProps = useModalBackdrop(onClose);
+  const backdropProps = useModalBackdrop(onClose, isOpen);
 
   if (!isOpen || !serverItem) return null;
 
