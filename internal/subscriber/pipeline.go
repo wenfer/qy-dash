@@ -401,7 +401,7 @@ func renameNodes(nodes []model.ProxyNode, rule *model.ConversionRule, stripPrefi
 		n := nodes[i]
 		name := n.Name
 		// 在 StripEmoji / 模板重命名之前识别家宽特征，避免 🏠 或原名关键词被清洗掉
-		residential := !n.IsTrafficInfo && !isTrafficInfoNode(name, n.Host) && isResidentialNode(name)
+		residential := isNodeResidential(n)
 		// 前缀剔除（消除机场广告位）
 		if stripPrefix != "" && strings.HasPrefix(name, stripPrefix) {
 			name = strings.TrimPrefix(name, stripPrefix)
@@ -420,10 +420,16 @@ func renameNodes(nodes []model.ProxyNode, rule *model.ConversionRule, stripPrefi
 		if residential {
 			name = ensureResidentialTag(name)
 		}
+		n.IsResidential = residential
 		n.Name = name
 		out[i] = n
 	}
 	return out
+}
+
+// isNodeResidential 判断代理节点是否具备家宽特征（已打标或名称命中且非流量提示节点）。
+func isNodeResidential(n model.ProxyNode) bool {
+	return n.IsResidential || (!n.IsTrafficInfo && !isTrafficInfoNode(n.Name, n.Host) && isResidentialNode(n.Name))
 }
 
 // isResidentialNode 判断节点名称是否包含家宽或家宽特征（🏠 / ISP / 住宅 / Residential 等）。

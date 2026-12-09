@@ -70,6 +70,16 @@ export interface DiskPartitionInfo {
   percent: number;
 }
 
+export interface NetInterfaceInfo {
+  name: string;
+  mac?: string;
+  up: boolean;
+  loopback?: boolean;
+  virtual?: boolean;
+  ipv4?: string[];
+  ipv6?: string[];
+}
+
 export interface TemperatureSensor {
   name: string;
   temperature: number;
@@ -202,6 +212,7 @@ export interface ProbeStats {
   disk_used: number;
   disk_percent: number;
   disk_partitions?: DiskPartitionInfo[];
+  net_interfaces?: NetInterfaceInfo[];
   load_1: number;
   load_5: number;
   load_15: number;
@@ -665,6 +676,8 @@ export interface SubPreviewNode {
   dialer_proxy?: string;
   /** 标记该节点需要前置代理才能连通（跳过直接巡检） */
   requires_fronting?: boolean;
+  /** 标记该节点为住宅宽带/家宽节点 */
+  is_residential?: boolean;
   checked_at?: string;
   is_traffic_info?: boolean;
 }

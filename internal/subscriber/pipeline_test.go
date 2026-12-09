@@ -665,10 +665,37 @@ func TestResidentialNodeTagging(t *testing.T) {
 		"🇯🇵日本-5-VLESS [家宽]",
 		"🇸🇬新加坡-6-VLESS",
 	}
+	wantResidential := []bool{true, true, true, true, true, false}
 	for i, want := range wants {
 		if out[i].Name != want {
 			t.Errorf("节点 %d 名称不符: got %q want %q", i, out[i].Name, want)
 		}
+		if out[i].IsResidential != wantResidential[i] {
+			t.Errorf("节点 %d IsResidential 不符: got %v want %v", i, out[i].IsResidential, wantResidential[i])
+		}
+	}
+}
+
+func TestAnnotateResidentialFlag(t *testing.T) {
+	nodes := []model.ProxyNode{
+		{Protocol: "vless", Name: "🇭🇰 🏠Mid香港_1", Host: "1.1.1.1", Port: 443},
+		{Protocol: "vless", Name: "🇺🇸 US-ISP-01", Host: "2.2.2.2", Port: 443},
+		{Protocol: "trojan", Name: "🇯🇵 普通节点", Host: "3.3.3.3", Port: 443},
+		{Protocol: "vless", Name: "剩余流量：100GB 家宽套餐", Host: "4.4.4.4", Port: 443, IsTrafficInfo: true},
+	}
+	annotated := annotate(nodes, "src-1", "测试源", 1, "[家宽]")
+	wants := []bool{true, true, true, false}
+	for i, want := range wants {
+		if annotated[i].IsResidential != want {
+			t.Errorf("annotate 节点 %d (%q) IsResidential = %v, want %v", i, annotated[i].Name, annotated[i].IsResidential, want)
+		}
+	}
+
+	plain := annotate([]model.ProxyNode{
+		{Protocol: "vless", Name: "🇸🇬 Whisper-SG-01", Host: "5.5.5.5", Port: 443},
+	}, "src-2", "普通源", 2, "[普通]")
+	if plain[0].IsResidential {
+		t.Errorf("普通节点不应被标记为 IsResidential, got true for %q", plain[0].Name)
 	}
 }
 

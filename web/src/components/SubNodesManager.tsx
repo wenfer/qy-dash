@@ -183,7 +183,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
 
   const [sourceFilter, setSourceFilter] = useState(initialSourceFilter || 'all');
   const [protoFilter, setProtoFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'alive' | 'dead' | 'songzhong' | 'normal' | 'fronting'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'alive' | 'dead' | 'songzhong' | 'normal' | 'fronting' | 'residential'>('all');
   const [stripEmojiEnabled, setStripEmojiEnabled] = useState(true);
   const [sortBy, setSortBy] = useState<'default' | 'weight_desc' | 'latency_asc' | 'latency_desc' | 'name'>('default');
 
@@ -398,6 +398,8 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
     setTimeout(() => setCopiedKey(null), 1500);
   };
 
+  const residentialCount = useMemo(() => nodes.filter((n) => n.is_residential).length, [nodes]);
+
   // 节点过滤与排序
   const filteredNodes = useMemo(() => {
     return nodes
@@ -408,7 +410,8 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
           const matchName = n.name && n.name.toLowerCase().includes(q);
           const matchHost = n.host && n.host.toLowerCase().includes(q);
           const matchProto = n.protocol && n.protocol.toLowerCase().includes(q);
-          if (!matchName && !matchHost && !matchProto) return false;
+          const matchResidential = Boolean(n.is_residential) && '家宽'.includes(q);
+          if (!matchName && !matchHost && !matchProto && !matchResidential) return false;
         }
         // 来源过滤
         if (sourceFilter !== 'all') {
@@ -428,6 +431,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
         if (statusFilter === 'songzhong' && !n.is_songzhong) return false;
         if (statusFilter === 'normal' && n.is_songzhong) return false;
         if (statusFilter === 'fronting' && !n.requires_fronting && !n.dialer_proxy) return false;
+        if (statusFilter === 'residential' && !n.is_residential) return false;
 
         return true;
       })
@@ -763,6 +767,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
             <option value="songzhong">仅送中节点 ({stats.songzhong_count})</option>
             <option value="normal">仅正常非送中</option>
             <option value="fronting">仅需前置节点</option>
+            <option value="residential">仅家宽节点 ({residentialCount})</option>
           </select>
 
           {/* 实时过滤 Emoji 预览切换 */}
@@ -907,6 +912,11 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
                           >
                             {displayName}
                           </span>
+                          {n.is_residential && (
+                            <span className="inline-flex items-center text-2xs font-medium px-1.5 py-0.5 rounded-sm bg-ok/10 text-ok border border-ok/25 shrink-0">
+                              家宽
+                            </span>
+                          )}
                           {(n.requires_fronting || n.dialer_proxy) && (
                             <span
                               title={

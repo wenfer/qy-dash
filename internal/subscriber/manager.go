@@ -792,6 +792,7 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 	// 注入节点送中、存活状态标记与综合质量权重
 	for i := range nodes {
 		nodes[i].RequiresFronting = nodeRequiresFronting(nodes[i])
+		nodes[i].IsResidential = isNodeResidential(nodes[i])
 		if nodes[i].RequiresFronting {
 			nodes[i].IsAlive = strings.TrimSpace(nodes[i].Host) != "" && nodes[i].Port > 0 && nodes[i].Port <= 65535
 			nodes[i].IsSongzhong = false
@@ -1022,6 +1023,7 @@ func annotate(nodes []model.ProxyNode, sourceID, sourceName string, order int, p
 		if p != "" && !strings.HasPrefix(nodes[i].Name, p) {
 			nodes[i].Name = p + nodes[i].Name
 		}
+		nodes[i].IsResidential = isNodeResidential(nodes[i])
 	}
 	return nodes
 }
@@ -1770,6 +1772,7 @@ func (m *Manager) GetAllNodes(ctx context.Context) ([]model.ProxyNode, error) {
 	// 3. 注入存活、延迟、送中检测状态与综合权重
 	for i := range allNodes {
 		allNodes[i].RequiresFronting = nodeRequiresFronting(allNodes[i])
+		allNodes[i].IsResidential = isNodeResidential(allNodes[i])
 		if allNodes[i].RequiresFronting {
 			allNodes[i].IsAlive = strings.TrimSpace(allNodes[i].Host) != "" && allNodes[i].Port > 0 && allNodes[i].Port <= 65535
 			allNodes[i].IsSongzhong = false

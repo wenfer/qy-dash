@@ -62,19 +62,59 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
 
   const sourceIssues = React.useMemo(() => {
     if (!sources || !output.source_ids || output.source_ids.length === 0) return null;
-    const referenced = output.source_ids.map((id) => sources.find((s) => s.id === id));
-    const missing = referenced.filter((s) => !s).length;
-    const errors = referenced.filter((s) => s && s.last_status === 'error').length;
-    const disabled = referenced.filter((s) => s && !s.enabled).length;
-    if (errors > 0 || missing > 0) {
-      return {
-        type: 'error' as const,
-        text: missing > 0 ? `${errors + missing} 个源异常或缺失` : `${errors} 个源抓取异常`,
-      };
+    const formatNames = (names: string[]) =>
+      names.length > 2 ? `${names.slice(0, 2).join('、')} 等` : names.join('、');
+
+    const missingIds: string[] = [];
+    const errorSources: SubscriptionSource[] = [];
+    const disabledSources: SubscriptionSource[] = [];
+
+    for (const id of output.source_ids) {
+      const found = sources.find((s) => s.id === id);
+      if (!found) {
+        missingIds.push(id);
+        continue;
+      }
+      if (found.last_status === 'error') {
+        errorSources.push(found);
+      } else if (!found.enabled) {
+        disabledSources.push(found);
+      }
     }
-    if (disabled > 0) {
-      return { type: 'warn' as const, text: `${disabled} 个源已停用` };
+
+    const problemCount = errorSources.length + missingIds.length;
+    if (problemCount > 0) {
+      const names = [
+        ...errorSources.map((s) => s.name),
+        ...missingIds.map((id) => id.slice(0, 8)),
+      ];
+      let text: string;
+      if (problemCount === 1 && errorSources.length === 1) {
+        text = `抓取异常：${errorSources[0].name}`;
+      } else if (problemCount === 1 && missingIds.length === 1) {
+        text = `源缺失：${missingIds[0].slice(0, 8)}`;
+      } else {
+        text = `${problemCount} 个源${missingIds.length > 0 ? '异常或缺失' : '抓取异常'}：${formatNames(names)}`;
+      }
+      const detail = [
+        ...errorSources.map(
+          (s) => `${s.name}${!s.enabled ? '（已停用）' : ''}：${s.last_error || '抓取失败'}`
+        ),
+        ...missingIds.map((id) => `源已缺失：${id}`),
+      ].join('\n');
+      return { type: 'error' as const, text, detail };
     }
+
+    if (disabledSources.length > 0) {
+      const names = disabledSources.map((s) => s.name);
+      const text =
+        disabledSources.length === 1
+          ? `已停用：${disabledSources[0].name}`
+          : `${disabledSources.length} 个源已停用：${formatNames(names)}`;
+      const detail = `已停用源：${names.join('、')}`;
+      return { type: 'warn' as const, text, detail };
+    }
+
     return null;
   }, [sources, output.source_ids]);
 
@@ -196,15 +236,15 @@ export const SubOutputCard: React.FC<SubOutputCardProps> = ({
               </span>
               {sourceIssues && (
                 <span
-                  title={sourceIssues.text}
-                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm text-2xs font-medium border ${
+                  title={sourceIssues.detail}
+                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm text-2xs font-medium border max-w-[260px] ${
                     sourceIssues.type === 'error'
                       ? 'text-bad bg-white/50 dark:bg-white/[0.05] border-bad/25'
                       : 'text-warn bg-white/50 dark:bg-white/[0.05] border-warn/25'
                   }`}
                 >
-                  <TriangleAlert size={10} />
-                  <span>{sourceIssues.text}</span>
+                  <TriangleAlert size={10} className="shrink-0" />
+                  <span className="truncate">{sourceIssues.text}</span>
                 </span>
               )}
             </span>

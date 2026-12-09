@@ -366,6 +366,8 @@ type ProxyNode struct {
 	DialerProxy string `json:"dialer_proxy,omitempty"`
 	// RequiresFronting 标记该节点在订阅源/规则中需要前置代理才能连通（跳过直接巡检）
 	RequiresFronting bool `json:"requires_fronting,omitempty"`
+	// IsResidential 标记该节点为住宅宽带/家宽节点
+	IsResidential bool `json:"is_residential,omitempty"`
 
 	// 溯源信息（不参与渲染）
 	SourceID    string `json:"source_id,omitempty"`
