@@ -92,7 +92,20 @@ export const SVGLineChart: React.FC<SVGLineChartProps> = ({
     return `${hh}:${mm}`;
   };
 
-  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+  const formatTooltipTime = (ts: number) => {
+    const d = new Date(ts * 1000);
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    const ss = String(d.getSeconds()).padStart(2, '0');
+    if (n > 0 && timestamps[n - 1] - timestamps[0] > 24 * 3600) {
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${month}/${day} ${hh}:${mm}:${ss}`;
+    }
+    return `${hh}:${mm}:${ss}`;
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (n === 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const relX = ((e.clientX - rect.left) / rect.width) * width;
@@ -101,14 +114,36 @@ export const SVGLineChart: React.FC<SVGLineChartProps> = ({
     setHoverIdx(idx);
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent<SVGSVGElement>) => {
+    if (n === 0) return;
+    if (e.key === 'Escape') {
+      setHoverIdx(null);
+      return;
+    }
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setHoverIdx((cur) => (cur === null ? n - 1 : Math.max(0, cur - 1)));
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setHoverIdx((cur) => (cur === null ? 0 : Math.min(n - 1, cur + 1)));
+    }
+  };
+
+  const hoverXPct = hoverIdx !== null && n > 0 ? (xFor(hoverIdx) / width) * 100 : 0;
+  const flipTooltipLeft = hoverXPct > 50;
+
   return (
-    <div className="relative select-none">
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="w-full h-auto overflow-visible"
-        onMouseMove={handleMouseMove}
-        onMouseLeave={() => setHoverIdx(null)}
-      >
+    <div className="select-none">
+      <div className="relative">
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          tabIndex={0}
+          className="w-full h-auto overflow-visible focus:outline-none focus-visible:ring-1 focus-visible:ring-accent/60 rounded"
+          onPointerMove={handlePointerMove}
+          onPointerLeave={() => setHoverIdx(null)}
+          onBlur={() => setHoverIdx(null)}
+          onKeyDown={handleKeyDown}
+        >
         {/* Horizontal grid lines */}
         {[0, 0.25, 0.5, 0.75, 1].map((tick) => {
           const val = minVal + (maxVal - minVal) * tick;
@@ -196,30 +231,39 @@ export const SVGLineChart: React.FC<SVGLineChartProps> = ({
             strokeDasharray="3 2"
           />
         )}
-      </svg>
+        </svg>
 
-      {/* Hover Tooltip */}
-      {hoverIdx !== null && timestamps[hoverIdx] !== undefined && (
-        <div className="mt-1 px-2.5 py-1.5 rounded-md glass-section text-2xs font-mono flex flex-wrap items-center justify-between gap-2">
-          <span className="text-slate-500 dark:text-slate-400">
-            {new Date(timestamps[hoverIdx] * 1000).toLocaleString()}
-          </span>
-          <div className="flex flex-wrap items-center gap-3">
+        {/* Floating In-Chart Tooltip */}
+        {hoverIdx !== null && timestamps[hoverIdx] !== undefined && (
+          <div
+            role="tooltip"
+            style={
+              flipTooltipLeft
+                ? { right: `${100 - hoverXPct}%`, marginRight: '8px' }
+                : { left: `${hoverXPct}%`, marginLeft: '8px' }
+            }
+            className="pointer-events-none absolute top-1.5 z-10 px-2 py-1.5 rounded-lg glass-popover text-3xs font-mono tabular-nums space-y-0.5 whitespace-nowrap"
+          >
+            <div className="text-slate-500 dark:text-slate-400 border-b border-slate-200/60 dark:border-white/10 pb-0.5 mb-0.5">
+              {formatTooltipTime(timestamps[hoverIdx])}
+            </div>
             {series.map((s) => {
               const v = s.values[hoverIdx];
               return (
-                <span key={s.key} className="inline-flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: s.color }} />
-                  <span className="text-slate-600 dark:text-slate-300">{s.label}:</span>
-                  <span className="font-semibold text-slate-900 dark:text-white">
+                <div key={s.key} className="flex items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
+                    <span className="text-slate-600 dark:text-slate-300 max-w-[110px] truncate">{s.label}</span>
+                  </span>
+                  <span className="font-semibold text-slate-900 dark:text-white shrink-0">
                     {v !== null && v >= 0 ? formatValue(v) : '--'}
                   </span>
-                </span>
+                </div>
               );
             })}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Legend */}
       <div className="mt-1.5 flex flex-wrap items-center gap-3 text-2xs text-slate-600 dark:text-slate-400">

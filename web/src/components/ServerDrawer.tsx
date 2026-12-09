@@ -33,6 +33,7 @@ import {
   Cpu,
   ChevronDown,
   ChevronUp,
+  Thermometer,
 } from 'lucide-react';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch, getServerIPs } from '../utils/format';
 import { copyToClipboard } from '../utils/clipboard';
@@ -648,129 +649,144 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
             {/* 历史负载、网络趋势与定时 Ping */}
             <ServerChartsSection serverId={s.id} />
 
-            {/* 硬件明细：进程数、温度传感器与多磁盘分区 */}
-            {(Boolean(stats?.process_count) ||
-              (stats?.temperatures && stats.temperatures.length > 0) ||
-              (stats?.disk_partitions && stats.disk_partitions.length > 0)) && (
+            {/* 磁盘分区 */}
+            {stats?.disk_partitions && stats.disk_partitions.length > 0 && (
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <HardDrive size={15} className="text-accent shrink-0" />
-                    <span className="text-sm font-semibold text-slate-800 dark:text-white">
-                      硬件传感器与磁盘分区
-                    </span>
-                  </div>
-                  {stats?.process_count ? (
-                    <span className="text-2xs font-mono text-slate-500 dark:text-slate-400">
-                      进程数: <strong className="text-slate-800 dark:text-white">{stats.process_count}</strong>
-                    </span>
-                  ) : null}
+                <div className="flex items-center space-x-2">
+                  <HardDrive size={15} className="text-accent shrink-0" />
+                  <span className="text-sm font-semibold text-slate-800 dark:text-white">
+                    磁盘分区
+                  </span>
                 </div>
 
-                {stats?.temperatures && stats.temperatures.length > 0 && (
-                  <div className="p-2.5 rounded-lg glass-section flex flex-wrap gap-1.5">
-                    {stats.temperatures.map((temp) => (
-                      <span
-                        key={temp.name}
-                        className={`px-2 py-0.5 rounded glass-chip font-mono text-2xs ${
-                          temp.temperature >= 85
-                            ? 'text-bad font-semibold'
-                            : temp.temperature >= 70
-                            ? 'text-warn'
-                            : 'text-slate-700 dark:text-slate-300'
-                        }`}
-                      >
-                        {temp.name}: {temp.temperature.toFixed(1)}°C
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                {stats?.disk_partitions && stats.disk_partitions.length > 0 && (
-                  <div className="p-3 rounded-lg glass-section space-y-2">
-                    {stats.disk_partitions.map((part) => (
-                      <div key={part.mount_point} className="space-y-1 text-2xs">
-                        <div className="flex items-center justify-between font-mono">
-                          <span className="text-slate-700 dark:text-slate-200 truncate" title={`${part.device || ''} (${part.fs_type || ''})`}>
-                            {part.mount_point} <span className="text-slate-400">({part.fs_type})</span>
-                          </span>
-                          <span className="text-slate-600 dark:text-slate-300 shrink-0">
-                            {formatBytes(part.used)} / {formatBytes(part.total)} ({part.percent.toFixed(0)}%)
-                          </span>
-                        </div>
-                        <div className="w-full bg-white/55 dark:bg-white/[0.08] rounded-full h-1 overflow-hidden">
-                          <div
-                            className={`h-1 rounded-full ${part.percent > 90 ? 'bg-bad' : part.percent > 80 ? 'bg-warn' : 'bg-teal-500'}`}
-                            style={{ width: `${Math.min(100, Math.max(0, part.percent))}%` }}
-                          />
-                        </div>
+                <div className="p-3 rounded-lg glass-section space-y-2">
+                  {stats.disk_partitions.map((part) => (
+                    <div key={part.mount_point} className="space-y-1 text-2xs">
+                      <div className="flex items-center justify-between font-mono">
+                        <span className="text-slate-700 dark:text-slate-200 truncate" title={`${part.device || ''} (${part.fs_type || ''})`}>
+                          {part.mount_point} <span className="text-slate-400">({part.fs_type})</span>
+                        </span>
+                        <span className="text-slate-600 dark:text-slate-300 shrink-0">
+                          {formatBytes(part.used)} / {formatBytes(part.total)} ({part.percent.toFixed(0)}%)
+                        </span>
                       </div>
-                    ))}
-                  </div>
-                )}
+                      <div className="w-full bg-white/55 dark:bg-white/[0.08] rounded-full h-1 overflow-hidden">
+                        <div
+                          className={`h-1 rounded-full ${part.percent > 90 ? 'bg-bad' : part.percent > 80 ? 'bg-warn' : 'bg-teal-500'}`}
+                          style={{ width: `${Math.min(100, Math.max(0, part.percent))}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 硬件传感器 */}
+            {stats?.temperatures && stats.temperatures.length > 0 && (
+              <div className="space-y-2.5">
+                <div className="flex items-center space-x-2">
+                  <Thermometer size={15} className="text-accent shrink-0" />
+                  <span className="text-sm font-semibold text-slate-800 dark:text-white">
+                    硬件传感器
+                  </span>
+                </div>
+
+                <div className="p-2.5 rounded-lg glass-section flex flex-wrap gap-1.5">
+                  {stats.temperatures.map((temp) => (
+                    <span
+                      key={temp.name}
+                      className={`px-2 py-0.5 rounded border border-slate-200/70 dark:border-white/10 bg-white/60 dark:bg-white/[0.06] font-mono text-2xs ${
+                        temp.temperature >= 85
+                          ? 'text-bad font-semibold'
+                          : temp.temperature >= 70
+                          ? 'text-warn'
+                          : 'text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      {temp.name}: {temp.temperature.toFixed(1)}°C
+                    </span>
+                  ))}
+                </div>
               </div>
             )}
 
                 {/* 全部网卡与 IP 信息 */}
                 {stats?.net_interfaces && stats.net_interfaces.length > 0 && (() => {
                   const allIfaces = stats.net_interfaces;
-                  const primaryIfaces = allIfaces.filter(
-                    (iface) => (iface.ipv4?.length || 0) + (iface.ipv6?.length || 0) > 0 || !iface.virtual
-                  );
-                  const emptyVirtualIfaces = allIfaces.filter(
-                    (iface) => (iface.ipv4?.length || 0) + (iface.ipv6?.length || 0) === 0 && iface.virtual
-                  );
-                  const visibleIfaces = showEmptyVirtualIfaces
-                    ? [...primaryIfaces, ...emptyVirtualIfaces]
-                    : primaryIfaces;
+                  const isSecondary = (iface: NonNullable<typeof stats.net_interfaces>[number]) =>
+                    Boolean(iface.loopback) ||
+                    ((iface.ipv4?.length || 0) + (iface.ipv6?.length || 0) === 0 && Boolean(iface.virtual));
+                  const primaryIfaces = allIfaces.filter((iface) => !isSecondary(iface));
+                  const secondaryIfaces = allIfaces.filter(isSecondary);
+                  const hasCollapsible = primaryIfaces.length > 0 && secondaryIfaces.length > 0;
+                  const visibleIfaces =
+                    showEmptyVirtualIfaces || !hasCollapsible
+                      ? [...primaryIfaces, ...secondaryIfaces]
+                      : primaryIfaces;
 
                   return (
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center space-x-2">
                           <Network size={15} className="text-accent shrink-0" />
                           <span className="text-sm font-semibold text-slate-800 dark:text-white">
                             网卡与 IP
                           </span>
                         </div>
-                        <span className="text-2xs font-mono text-slate-500 dark:text-slate-400">
-                          共 {allIfaces.length} 个
-                        </span>
+                        <div className="flex items-center gap-2 text-2xs font-mono text-slate-500 dark:text-slate-400">
+                          <span>共 {allIfaces.length} 个</span>
+                          {hasCollapsible && (
+                            <button
+                              type="button"
+                              onClick={() => setShowEmptyVirtualIfaces((v) => !v)}
+                              className="inline-flex items-center gap-0.5 text-accent hover:underline cursor-pointer font-sans"
+                            >
+                              <span>{showEmptyVirtualIfaces ? '收起' : `展开其余 ${secondaryIfaces.length} 个`}</span>
+                              {showEmptyVirtualIfaces ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                            </button>
+                          )}
+                        </div>
                       </div>
 
-                      <div className="p-3 rounded-lg glass-section divide-y divide-slate-200/70 dark:divide-white/10">
+                      <div className="px-2.5 py-1 rounded-lg glass-section divide-y divide-slate-200/60 dark:divide-white/[0.08]">
                         {visibleIfaces.map((iface) => {
                           const v4List = iface.ipv4 || [];
                           const v6List = iface.ipv6 || [];
-                          const hasAddrs = v4List.length > 0 || v6List.length > 0;
+                          const addrs = [
+                            ...v4List.map((cidr) => ({ cidr, isV6: false })),
+                            ...v6List.map((cidr) => ({ cidr, isV6: true })),
+                          ];
+                          const hasAddrs = addrs.length > 0;
                           const maskedMAC = iface.mac ? (privacyMode ? '**:**:**:**:**:**' : iface.mac) : '';
 
                           return (
-                            <div key={iface.name} className="py-2 first:pt-0 last:pb-0 space-y-1.5">
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center space-x-2 min-w-0">
-                                  <span
-                                    className={`w-2 h-2 rounded-full shrink-0 ${
-                                      iface.up ? 'bg-ok' : 'bg-slate-400 dark:bg-slate-500'
-                                    }`}
-                                  />
-                                  <span className="font-mono font-medium text-xs text-slate-800 dark:text-slate-100 truncate">
-                                    {iface.name}
-                                  </span>
-                                </div>
-                                {maskedMAC && (
-                                  <span className="font-mono text-2xs text-slate-400 dark:text-slate-500 shrink-0">
-                                    {maskedMAC}
-                                  </span>
-                                )}
+                            <div key={iface.name} className="py-1.5 flex items-start gap-2.5 text-2xs">
+                              <div
+                                className="w-[86px] shrink-0 flex items-center gap-1.5 pt-0.5 min-w-0"
+                                title={maskedMAC ? `${iface.name} · ${maskedMAC}` : iface.name}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                    iface.up ? 'bg-ok' : 'bg-slate-400 dark:bg-slate-500'
+                                  }`}
+                                />
+                                <span className="font-mono font-medium text-2xs text-slate-800 dark:text-slate-100 truncate">
+                                  {iface.name}
+                                </span>
                               </div>
 
                               {hasAddrs ? (
-                                <div className="flex flex-wrap gap-1.5 pl-4">
-                                  {v4List.map((cidr) => {
+                                <div className="flex-1 min-w-0 flex flex-wrap items-center gap-1">
+                                  {addrs.map(({ cidr, isV6 }) => {
                                     const bareIP = cidr.split('/')[0];
                                     const copyKey = `${iface.name}:${cidr}`;
                                     const isCopied = copiedIfaceIP === copyKey;
+                                    const displayCidr = privacyMode
+                                      ? isV6
+                                        ? maskIPv6(cidr)
+                                        : maskIPv4(cidr)
+                                      : cidr;
                                     return (
                                       <button
                                         key={copyKey}
@@ -785,72 +801,28 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                                           });
                                         }}
                                         title={privacyMode ? '点击复制 IP' : `点击复制 ${bareIP}`}
-                                        className="inline-flex items-center space-x-1 px-2 py-0.5 rounded glass-chip font-mono text-2xs text-slate-700 dark:text-slate-200 hover:border-accent/60 hover:text-accent transition cursor-pointer max-w-full"
+                                        className="group inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-slate-200/70 dark:border-white/10 bg-white/60 dark:bg-white/[0.06] font-mono text-3xs tabular-nums text-slate-700 dark:text-slate-200 hover:border-accent/60 hover:text-accent transition cursor-pointer max-w-full"
                                       >
-                                        <span className="truncate">{privacyMode ? maskIPv4(cidr) : cidr}</span>
+                                        <span className="truncate">{displayCidr}</span>
                                         {isCopied ? (
-                                          <Check size={10} className="text-ok shrink-0" />
+                                          <Check size={9} className="text-ok shrink-0" />
                                         ) : (
-                                          <Copy size={10} className="opacity-55 shrink-0" />
-                                        )}
-                                      </button>
-                                    );
-                                  })}
-                                  {v6List.map((cidr) => {
-                                    const bareIP = cidr.split('/')[0];
-                                    const copyKey = `${iface.name}:${cidr}`;
-                                    const isCopied = copiedIfaceIP === copyKey;
-                                    return (
-                                      <button
-                                        key={copyKey}
-                                        type="button"
-                                        onClick={() => {
-                                          void copyToClipboard(bareIP).then((ok) => {
-                                            if (!ok) return;
-                                            setCopiedIfaceIP(copyKey);
-                                            window.setTimeout(() => {
-                                              setCopiedIfaceIP((cur) => (cur === copyKey ? null : cur));
-                                            }, 1800);
-                                          });
-                                        }}
-                                        title={privacyMode ? '点击复制 IP' : `点击复制 ${bareIP}`}
-                                        className="inline-flex items-center space-x-1 px-2 py-0.5 rounded glass-chip font-mono text-2xs text-slate-700 dark:text-slate-200 hover:border-accent/60 hover:text-accent transition cursor-pointer max-w-full"
-                                      >
-                                        <span className="truncate">{privacyMode ? maskIPv6(cidr) : cidr}</span>
-                                        {isCopied ? (
-                                          <Check size={10} className="text-ok shrink-0" />
-                                        ) : (
-                                          <Copy size={10} className="opacity-55 shrink-0" />
+                                          <Copy size={9} className="opacity-35 group-hover:opacity-85 shrink-0" />
                                         )}
                                       </button>
                                     );
                                   })}
                                 </div>
                               ) : (
-                                <div className="pl-4 text-2xs text-slate-400 dark:text-slate-500">
-                                  无 IP
+                                <div className="flex-1 min-w-0">
+                                  <span className="text-3xs text-slate-400 dark:text-slate-500 py-0.5 inline-block">
+                                    无 IP
+                                  </span>
                                 </div>
                               )}
                             </div>
                           );
                         })}
-
-                        {emptyVirtualIfaces.length > 0 && (
-                          <div className="pt-2">
-                            <button
-                              type="button"
-                              onClick={() => setShowEmptyVirtualIfaces((v) => !v)}
-                              className="w-full py-1 px-2 rounded-md glass-btn text-2xs text-slate-600 dark:text-slate-300 inline-flex items-center justify-center space-x-1 cursor-pointer"
-                            >
-                              <span>
-                                {showEmptyVirtualIfaces
-                                  ? '收起无 IP 网卡'
-                                  : `展开其余 ${emptyVirtualIfaces.length} 个无 IP 网卡`}
-                              </span>
-                              {showEmptyVirtualIfaces ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-                            </button>
-                          </div>
-                        )}
                       </div>
                     </div>
                   );
@@ -872,7 +844,7 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                     </span>
                   </div>
                   <div className="text-2xs text-slate-500 dark:text-slate-400 font-mono truncate text-right" title={`完整时间: ${lastReport.full}`}>
-                    运行 {formatUptime(stats?.uptime_seconds ?? 0)} &bull; 上报 {lastReport.relative}
+                    运行 {formatUptime(stats?.uptime_seconds ?? 0)}{stats?.process_count ? ` • ${stats.process_count} 进程` : ''} &bull; 上报 {lastReport.relative}
                   </div>
                 </div>
               </>
