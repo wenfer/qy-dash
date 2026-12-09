@@ -624,3 +624,58 @@ func TestManagerGetStatsCopyUpdateDiskStatsAndIdempotentStop(t *testing.T) {
 	mgr.Stop()
 	mgr.Stop()
 }
+
+func TestUpdateAgentStatsAggregatesMultiDiskPartitions(t *testing.T) {
+	db, err := store.InitDB(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	serverRepo := store.NewServerRepository(db)
+	nodeRepo := store.NewNodeRepository(db)
+	mgr := NewManager(serverRepo, nodeRepo, nil, 10*time.Second)
+	defer mgr.Stop()
+
+	srv := &model.Server{
+		ID:          "srv-multidisk",
+		Name:        "MultiDisk",
+		Host:        "203.0.113.99",
+		AuthType:    model.AuthTypeAgent,
+		NetworkType: model.NetworkTypeIPv4Only,
+		Status:      model.ServerStatusOnline,
+	}
+	if err := serverRepo.Create(srv); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Legacy agent reports root-only DiskTotal alongside multiple real partitions -> server aggregates total/used/percent
+	mgr.UpdateAgentStats(srv, &model.ProbeStats{
+		ServerID:    srv.ID,
+		DiskTotal:   40 << 30,
+		DiskUsed:    10 << 30,
+		DiskPercent: 25,
+		DiskPartitions: []model.DiskPartitionInfo{
+			{MountPoint: "/", Device: "/dev/vda1", FSType: "ext4", Total: 40 << 30, Used: 10 << 30, Percent: 25},
+			{MountPoint: "/data", Device: "/dev/vdb1", FSType: "ext4", Total: 160 << 30, Used: 40 << 30, Percent: 25},
+		},
+	})
+	st := mgr.GetStats(srv.ID)
+	if st.DiskTotal != uint64(200<<30) || st.DiskUsed != uint64(50<<30) || st.DiskPercent != 25.0 {
+		t.Fatalf("expected server to aggregate multi-disk partitions: got total=%d used=%d pct=%.2f", st.DiskTotal, st.DiskUsed, st.DiskPercent)
+	}
+
+	// 2. macOS APFS duplicate container slices ("/" and "/System/Volumes/Data" on /dev/disk3) must NOT double-count
+	mgr.UpdateAgentStats(srv, &model.ProbeStats{
+		ServerID:    srv.ID,
+		DiskTotal:   500 << 30,
+		DiskUsed:    200 << 30,
+		DiskPercent: 40,
+		DiskPartitions: []model.DiskPartitionInfo{
+			{MountPoint: "/", Device: "/dev/disk3s1s1", FSType: "apfs", Total: 500 << 30, Used: 100 << 30, Percent: 20},
+			{MountPoint: "/System/Volumes/Data", Device: "/dev/disk3s5", FSType: "apfs", Total: 500 << 30, Used: 200 << 30, Percent: 40},
+		},
+	})
+	st2 := mgr.GetStats(srv.ID)
+	if st2.DiskTotal != uint64(500<<30) || st2.DiskUsed != uint64(200<<30) {
+		t.Fatalf("APFS volume group must not double-count: got total=%d used=%d", st2.DiskTotal, st2.DiskUsed)
+	}
+}

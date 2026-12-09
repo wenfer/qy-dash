@@ -98,6 +98,17 @@ type DiskPartitionInfo struct {
 	Percent    float64 `json:"percent"`
 }
 
+// NetInterfaceInfo represents a host network interface and its assigned IP addresses.
+type NetInterfaceInfo struct {
+	Name     string   `json:"name"`
+	MAC      string   `json:"mac,omitempty"`
+	Up       bool     `json:"up"`
+	Loopback bool     `json:"loopback,omitempty"`
+	Virtual  bool     `json:"virtual,omitempty"`
+	IPv4     []string `json:"ipv4,omitempty"`
+	IPv6     []string `json:"ipv6,omitempty"`
+}
+
 // TemperatureSensor represents a hardware temperature sensor reading in Celsius.
 type TemperatureSensor struct {
 	Name        string  `json:"name"`
@@ -146,6 +157,7 @@ type ProbeStats struct {
 	DiskUsed       uint64              `json:"disk_used"`    // bytes
 	DiskPercent    float64             `json:"disk_percent"` // 0.0 - 100.0%
 	DiskPartitions []DiskPartitionInfo `json:"disk_partitions,omitempty"`
+	NetInterfaces  []NetInterfaceInfo  `json:"net_interfaces,omitempty"`
 	Load1          float64             `json:"load_1"`
 	Load5          float64             `json:"load_5"`
 	Load15         float64             `json:"load_15"`

@@ -1,5 +1,5 @@
 import { getProxyNodes, nodeProtocolLabel, nodeTransport } from '../utils/proxyNodes';
-import { maskHost, maskDomain, MASKED_PORT } from '../utils/privacy';
+import { maskHost, maskDomain, maskIPv4, maskIPv6, MASKED_PORT } from '../utils/privacy';
 import React, { useEffect, useMemo } from 'react';
 import { ServerWithStats, AgentInstallInfo } from '../types';
 import {
@@ -32,6 +32,8 @@ import {
   Check,
   Zap,
   Cpu,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { resolvePluginIcon } from '../utils/pluginIcons';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch, getServerIPs } from '../utils/format';
@@ -170,6 +172,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   const [reinstallError, setReinstallError] = React.useState<string | null>(null);
   const [reinstallCopied, setReinstallCopied] = React.useState(false);
   const [drawerTab, setDrawerTab] = React.useState<'overview' | 'proxy' | 'maint'>('overview');
+  const [showEmptyVirtualIfaces, setShowEmptyVirtualIfaces] = React.useState(false);
+  const [copiedIfaceIP, setCopiedIfaceIP] = React.useState<string | null>(null);
   const closeButtonRef = React.useRef<HTMLButtonElement | null>(null);
 
   const handleToggleReinstallCmd = async () => {
@@ -310,6 +314,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
     let cancelled = false;
     if (isOpen && item?.server.id) {
       setDrawerTab('overview');
+      setShowEmptyVirtualIfaces(false);
+      setCopiedIfaceIP(null);
       setShowReinstallCmd(false);
       setReinstallInfo(null);
       setReinstallError(null);
@@ -749,6 +755,151 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 )}
               </div>
             )}
+
+                {/* 全部网卡与 IP 信息 */}
+                {stats?.net_interfaces && stats.net_interfaces.length > 0 && (() => {
+                  const allIfaces = stats.net_interfaces;
+                  const primaryIfaces = allIfaces.filter(
+                    (iface) => (iface.ipv4?.length || 0) + (iface.ipv6?.length || 0) > 0 || !iface.virtual
+                  );
+                  const emptyVirtualIfaces = allIfaces.filter(
+                    (iface) => (iface.ipv4?.length || 0) + (iface.ipv6?.length || 0) === 0 && iface.virtual
+                  );
+                  const visibleIfaces = showEmptyVirtualIfaces
+                    ? [...primaryIfaces, ...emptyVirtualIfaces]
+                    : primaryIfaces;
+
+                  return (
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                          <Network size={15} className="text-accent shrink-0" />
+                          <span className="text-sm font-semibold text-slate-800 dark:text-white">
+                            网卡与 IP
+                          </span>
+                        </div>
+                        <span className="text-2xs font-mono text-slate-500 dark:text-slate-400">
+                          共 {allIfaces.length} 个
+                        </span>
+                      </div>
+
+                      <div className="p-3 rounded-lg glass-section divide-y divide-slate-200/70 dark:divide-white/10">
+                        {visibleIfaces.map((iface) => {
+                          const v4List = iface.ipv4 || [];
+                          const v6List = iface.ipv6 || [];
+                          const hasAddrs = v4List.length > 0 || v6List.length > 0;
+                          const maskedMAC = iface.mac ? (privacyMode ? '**:**:**:**:**:**' : iface.mac) : '';
+
+                          return (
+                            <div key={iface.name} className="py-2 first:pt-0 last:pb-0 space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center space-x-2 min-w-0">
+                                  <span
+                                    className={`w-2 h-2 rounded-full shrink-0 ${
+                                      iface.up ? 'bg-ok' : 'bg-slate-400 dark:bg-slate-500'
+                                    }`}
+                                  />
+                                  <span className="font-mono font-medium text-xs text-slate-800 dark:text-slate-100 truncate">
+                                    {iface.name}
+                                  </span>
+                                </div>
+                                {maskedMAC && (
+                                  <span className="font-mono text-2xs text-slate-400 dark:text-slate-500 shrink-0">
+                                    {maskedMAC}
+                                  </span>
+                                )}
+                              </div>
+
+                              {hasAddrs ? (
+                                <div className="flex flex-wrap gap-1.5 pl-4">
+                                  {v4List.map((cidr) => {
+                                    const bareIP = cidr.split('/')[0];
+                                    const copyKey = `${iface.name}:${cidr}`;
+                                    const isCopied = copiedIfaceIP === copyKey;
+                                    return (
+                                      <button
+                                        key={copyKey}
+                                        type="button"
+                                        onClick={() => {
+                                          void copyToClipboard(bareIP).then((ok) => {
+                                            if (!ok) return;
+                                            setCopiedIfaceIP(copyKey);
+                                            window.setTimeout(() => {
+                                              setCopiedIfaceIP((cur) => (cur === copyKey ? null : cur));
+                                            }, 1800);
+                                          });
+                                        }}
+                                        title={privacyMode ? '点击复制 IP' : `点击复制 ${bareIP}`}
+                                        className="inline-flex items-center space-x-1 px-2 py-0.5 rounded glass-chip font-mono text-2xs text-slate-700 dark:text-slate-200 hover:border-accent/60 hover:text-accent transition cursor-pointer max-w-full"
+                                      >
+                                        <span className="truncate">{privacyMode ? maskIPv4(cidr) : cidr}</span>
+                                        {isCopied ? (
+                                          <Check size={10} className="text-ok shrink-0" />
+                                        ) : (
+                                          <Copy size={10} className="opacity-55 shrink-0" />
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                  {v6List.map((cidr) => {
+                                    const bareIP = cidr.split('/')[0];
+                                    const copyKey = `${iface.name}:${cidr}`;
+                                    const isCopied = copiedIfaceIP === copyKey;
+                                    return (
+                                      <button
+                                        key={copyKey}
+                                        type="button"
+                                        onClick={() => {
+                                          void copyToClipboard(bareIP).then((ok) => {
+                                            if (!ok) return;
+                                            setCopiedIfaceIP(copyKey);
+                                            window.setTimeout(() => {
+                                              setCopiedIfaceIP((cur) => (cur === copyKey ? null : cur));
+                                            }, 1800);
+                                          });
+                                        }}
+                                        title={privacyMode ? '点击复制 IP' : `点击复制 ${bareIP}`}
+                                        className="inline-flex items-center space-x-1 px-2 py-0.5 rounded glass-chip font-mono text-2xs text-slate-700 dark:text-slate-200 hover:border-accent/60 hover:text-accent transition cursor-pointer max-w-full"
+                                      >
+                                        <span className="truncate">{privacyMode ? maskIPv6(cidr) : cidr}</span>
+                                        {isCopied ? (
+                                          <Check size={10} className="text-ok shrink-0" />
+                                        ) : (
+                                          <Copy size={10} className="opacity-55 shrink-0" />
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              ) : (
+                                <div className="pl-4 text-2xs text-slate-400 dark:text-slate-500">
+                                  无 IP
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+
+                        {emptyVirtualIfaces.length > 0 && (
+                          <div className="pt-2">
+                            <button
+                              type="button"
+                              onClick={() => setShowEmptyVirtualIfaces((v) => !v)}
+                              className="w-full py-1 px-2 rounded-md glass-btn text-2xs text-slate-600 dark:text-slate-300 inline-flex items-center justify-center space-x-1 cursor-pointer"
+                            >
+                              <span>
+                                {showEmptyVirtualIfaces
+                                  ? '收起无 IP 网卡'
+                                  : `展开其余 ${emptyVirtualIfaces.length} 个无 IP 网卡`}
+                              </span>
+                              {showEmptyVirtualIfaces ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* QY-Agent Telemetry Status */}
                 <div className="py-2.5 px-3 rounded-[14px] glass-section flex items-center justify-between text-xs gap-2">

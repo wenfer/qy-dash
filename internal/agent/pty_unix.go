@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,9 +19,11 @@ import (
 )
 
 var (
-	ptyGeteuid        = os.Geteuid
-	ptyLookupUser     = user.Lookup
-	ptyReadPasswdFile = func() ([]byte, error) {
+	ptyGeteuid          = os.Geteuid
+	ptyLookupUser       = lookupPTYUser
+	ptyLookupGroupIDs   = lookupUserGroupIDs
+	ptyTermUserFilePath = "/etc/qy-agent/term.user"
+	ptyReadPasswdFile   = func() ([]byte, error) {
 		return os.ReadFile("/etc/passwd")
 	}
 )
@@ -132,9 +135,139 @@ func startPTYWithTarget(cmd *exec.Cmd, ws *pty.Winsize, target *ptyUserTarget) (
 	return ptmx, nil
 }
 
+func lookupPTYUser(name string) (*user.User, error) {
+	u, err := user.Lookup(name)
+	if err == nil && u != nil {
+		return u, nil
+	}
+
+	uidOut, uidErr := exec.Command("id", "-u", name).Output()
+	gidOut, gidErr := exec.Command("id", "-g", name).Output()
+	if uidErr != nil || gidErr != nil {
+		if err != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("lookup user %q failed: uidErr=%v gidErr=%v", name, uidErr, gidErr)
+	}
+	uidStr := strings.TrimSpace(string(uidOut))
+	gidStr := strings.TrimSpace(string(gidOut))
+	if _, pErr := strconv.ParseUint(uidStr, 10, 32); pErr != nil {
+		return nil, fmt.Errorf("invalid uid %q for %q: %w", uidStr, name, pErr)
+	}
+	if _, pErr := strconv.ParseUint(gidStr, 10, 32); pErr != nil {
+		return nil, fmt.Errorf("invalid gid %q for %q: %w", gidStr, name, pErr)
+	}
+
+	homeDir := lookupExternalUserHome(name)
+	return &user.User{
+		Username: name,
+		Uid:      uidStr,
+		Gid:      gidStr,
+		HomeDir:  homeDir,
+	}, nil
+}
+
+func lookupExternalUserHome(username string) string {
+	if out, err := exec.Command("getent", "passwd", username).Output(); err == nil {
+		for _, rawLine := range strings.Split(string(out), "\n") {
+			fields := strings.Split(strings.TrimSpace(rawLine), ":")
+			if len(fields) >= 6 && fields[0] == username {
+				if home := strings.TrimSpace(fields[5]); home != "" {
+					return home
+				}
+			}
+		}
+	}
+	if runtime.GOOS == "darwin" {
+		if out, err := exec.Command("dscl", ".", "-read", "/Users/"+username, "NFSHomeDirectory").Output(); err == nil {
+			for _, line := range strings.Split(string(out), "\n") {
+				if strings.HasPrefix(line, "NFSHomeDirectory:") {
+					if home := strings.TrimSpace(strings.TrimPrefix(line, "NFSHomeDirectory:")); home != "" {
+						return home
+					}
+				}
+			}
+		}
+		candidate := filepath.Join("/Users", username)
+		if st, err := os.Stat(candidate); err == nil && st.IsDir() {
+			return candidate
+		}
+	} else {
+		candidate := filepath.Join("/home", username)
+		if st, err := os.Stat(candidate); err == nil && st.IsDir() {
+			return candidate
+		}
+	}
+	return ""
+}
+
+func lookupUserGroupIDs(u *user.User) ([]string, error) {
+	if u == nil {
+		return nil, fmt.Errorf("nil user")
+	}
+	gids, err := u.GroupIds()
+	if err == nil && len(gids) > 0 {
+		return gids, nil
+	}
+	if out, idErr := exec.Command("id", "-G", u.Username).Output(); idErr == nil {
+		fields := strings.Fields(string(out))
+		if len(fields) > 0 {
+			return fields, nil
+		}
+	}
+	return gids, err
+}
+
+func lookupExternalUserShell(username string) string {
+	if out, err := exec.Command("getent", "passwd", username).Output(); err == nil {
+		if sh := parsePasswdShell(out, username); sh != "" {
+			return sh
+		}
+	}
+	if runtime.GOOS == "darwin" {
+		if out, err := exec.Command("dscl", ".", "-read", "/Users/"+username, "UserShell").Output(); err == nil {
+			for _, line := range strings.Split(string(out), "\n") {
+				if strings.HasPrefix(line, "UserShell:") {
+					sh := strings.TrimSpace(strings.TrimPrefix(line, "UserShell:"))
+					base := filepath.Base(sh)
+					if sh != "" && base != "nologin" && base != "false" {
+						return sh
+					}
+				}
+			}
+		}
+	}
+	return ""
+}
+
 func resolvePTYUserTarget() (*ptyUserTarget, error) {
+	if ptyGeteuid() != 0 {
+		return nil, nil
+	}
+
 	termUser := strings.TrimSpace(os.Getenv("TERM_USER"))
-	if termUser == "" || termUser == "root" || ptyGeteuid() != 0 {
+	if termUser == "root" {
+		return nil, nil
+	}
+	if termUser == "" && ptyTermUserFilePath != "" {
+		if data, err := os.ReadFile(ptyTermUserFilePath); err == nil {
+			saved := strings.TrimSpace(string(data))
+			if saved == "root" {
+				return nil, nil
+			}
+			if saved != "" {
+				termUser = saved
+			}
+		}
+	}
+	if termUser == "" {
+		if sudoUser := strings.TrimSpace(os.Getenv("SUDO_USER")); sudoUser != "" && sudoUser != "root" {
+			termUser = sudoUser
+		} else if doasUser := strings.TrimSpace(os.Getenv("DOAS_USER")); doasUser != "" && doasUser != "root" {
+			termUser = doasUser
+		}
+	}
+	if termUser == "" || termUser == "root" {
 		return nil, nil
 	}
 
@@ -157,7 +290,7 @@ func resolvePTYUserTarget() (*ptyUserTarget, error) {
 	}
 
 	var groups []uint32
-	if groupIDs, err := u.GroupIds(); err == nil {
+	if groupIDs, err := ptyLookupGroupIDs(u); err == nil {
 		for _, gs := range groupIDs {
 			if g, parseErr := strconv.ParseUint(gs, 10, 32); parseErr == nil {
 				groups = append(groups, uint32(g))
@@ -179,6 +312,13 @@ func resolvePTYUserTarget() (*ptyUserTarget, error) {
 	if passwdData, readErr := ptyReadPasswdFile(); readErr == nil {
 		candidate := parsePasswdShell(passwdData, termUser)
 		if candidate != "" {
+			if _, statErr := os.Stat(candidate); statErr == nil {
+				shell = candidate
+			}
+		}
+	}
+	if shell == "" {
+		if candidate := lookupExternalUserShell(termUser); candidate != "" {
 			if _, statErr := os.Stat(candidate); statErr == nil {
 				shell = candidate
 			}
@@ -308,11 +448,15 @@ func getTerminalEnv(shell string, target *ptyUserTarget) []string {
 		envMap["LOGNAME"] = target.username
 		envMap["HOME"] = target.homeDir
 		envMap["SHELL"] = shell
-		delete(envMap, "SUDO_USER")
-		delete(envMap, "SUDO_UID")
-		delete(envMap, "SUDO_GID")
-		delete(envMap, "SUDO_COMMAND")
-		delete(envMap, "XDG_RUNTIME_DIR")
+		for _, k := range []string{
+			"SUDO_USER", "SUDO_UID", "SUDO_GID", "SUDO_COMMAND",
+			"DOAS_USER", "PKEXEC_UID", "TERM_USER", "XDG_RUNTIME_DIR",
+			"AGENT_SECRET", "SECRET", "AGENT_SERVICE_NAME", "CLIENT_ID",
+			"NODE_NAME", "SERVER_URL", "SERVER",
+			"STEALTH_REPORT", "STEALTH_NO_TUNNEL", "STEALTH_INTERVAL", "STEALTH_CONN_THRESHOLD",
+		} {
+			delete(envMap, k)
+		}
 	} else {
 		if envMap["SHELL"] == "" {
 			envMap["SHELL"] = shell

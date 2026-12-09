@@ -83,12 +83,16 @@ func (c *Collector) collectCrossPlatform(stats *model.ProbeStats, now time.Time)
 
 	// Disk & Partitions
 	if parts, err := disk.Partitions(false); err == nil {
-		var list []model.DiskPartitionInfo
-		var primaryTotal, primaryUsed uint64
-		var sumTotal, sumUsed uint64
+		var rawList []model.DiskPartitionInfo
 		seen := make(map[string]bool)
 		for _, p := range parts {
 			if isVirtualFSType(p.Fstype) || seen[p.Mountpoint] {
+				continue
+			}
+			if runtime.GOOS == "darwin" && isDarwinHelperMount(p.Mountpoint) {
+				continue
+			}
+			if isIgnoredMountPath(p.Mountpoint) {
 				continue
 			}
 			u, err := disk.Usage(p.Mountpoint)
@@ -96,7 +100,7 @@ func (c *Collector) collectCrossPlatform(stats *model.ProbeStats, now time.Time)
 				continue
 			}
 			seen[p.Mountpoint] = true
-			list = append(list, model.DiskPartitionInfo{
+			rawList = append(rawList, model.DiskPartitionInfo{
 				MountPoint: p.Mountpoint,
 				Device:     p.Device,
 				FSType:     p.Fstype,
@@ -104,21 +108,13 @@ func (c *Collector) collectCrossPlatform(stats *model.ProbeStats, now time.Time)
 				Used:       u.Used,
 				Percent:    u.UsedPercent,
 			})
-			sumTotal += u.Total
-			sumUsed += u.Used
-			if p.Mountpoint == "/" || strings.EqualFold(p.Mountpoint, `C:\`) {
-				primaryTotal = u.Total
-				primaryUsed = u.Used
-			}
 		}
-		if primaryTotal > 0 {
-			stats.DiskTotal = primaryTotal
-			stats.DiskUsed = primaryUsed
-			stats.DiskPercent = float64(primaryUsed) / float64(primaryTotal) * 100.0
-		} else if sumTotal > 0 {
-			stats.DiskTotal = sumTotal
-			stats.DiskUsed = sumUsed
-			stats.DiskPercent = float64(sumUsed) / float64(sumTotal) * 100.0
+		list := dedupeDiskPartitions(rawList, runtime.GOOS == "darwin")
+		total, used, pct := aggregateDiskUsage(list)
+		if total > 0 {
+			stats.DiskTotal = total
+			stats.DiskUsed = used
+			stats.DiskPercent = pct
 		}
 		stats.DiskPartitions = list
 	} else {
@@ -180,5 +176,6 @@ func (c *Collector) collectCrossPlatform(stats *model.ProbeStats, now time.Time)
 		stats.Temperatures = list
 	}
 
+	c.collectNetInterfaces(stats)
 	c.collectGPU(stats)
 }

@@ -2,13 +2,17 @@ package agent
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"qy-dash/internal/model"
 )
 
 // ============================================================
@@ -520,5 +524,184 @@ func TestCollectAMDGPUViaSysfsWithoutFork(t *testing.T) {
 	}
 	if g.Temperature != 54 || g.PowerDraw != 185 {
 		t.Fatalf("unexpected AMD temp/power: %+v", g)
+	}
+}
+
+func TestBuildNetInterfaceInfosOrderingAndFormatting(t *testing.T) {
+	mustCIDR := func(s string) *net.IPNet {
+		ip, ipNet, err := net.ParseCIDR(s)
+		if err != nil {
+			t.Fatalf("parse cidr %s: %v", s, err)
+		}
+		ipNet.IP = ip
+		return ipNet
+	}
+
+	ifaces := []net.Interface{
+		{Name: "eth1", Flags: net.FlagBroadcast, HardwareAddr: net.HardwareAddr{0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x02}},
+		{Name: "lo", Flags: net.FlagUp | net.FlagLoopback},
+		{Name: "veth123", Flags: net.FlagUp | net.FlagBroadcast},
+		{Name: "docker0", Flags: net.FlagUp | net.FlagBroadcast, HardwareAddr: net.HardwareAddr{0x02, 0x42, 0xac, 0x11, 0x00, 0x01}},
+		{Name: "eth0", Flags: net.FlagUp | net.FlagBroadcast, HardwareAddr: net.HardwareAddr{0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff}},
+	}
+
+	addrMap := map[string][]net.Addr{
+		"eth0": {
+			mustCIDR("fe80::1/64"),
+			mustCIDR("fd00::10/64"),
+			mustCIDR("240e:390::10/64"),
+			mustCIDR("240e:390::10/64"), // duplicate should be deduplicated
+			mustCIDR("192.168.1.50/24"),
+			mustCIDR("169.254.1.5/16"),
+		},
+		"docker0": {mustCIDR("172.17.0.1/16")},
+		"lo":      {mustCIDR("::1/128"), mustCIDR("127.0.0.1/8")},
+	}
+
+	got := buildNetInterfaceInfos(ifaces, func(iface net.Interface) ([]net.Addr, error) {
+		return addrMap[iface.Name], nil
+	})
+
+	wantOrder := []string{"eth0", "docker0", "veth123", "lo", "eth1"}
+	gotOrder := make([]string, len(got))
+	for i, item := range got {
+		gotOrder[i] = item.Name
+	}
+	if !reflect.DeepEqual(gotOrder, wantOrder) {
+		t.Fatalf("interface order = %v, want %v", gotOrder, wantOrder)
+	}
+
+	eth0 := got[0]
+	if !eth0.Up || eth0.Virtual || eth0.Loopback || eth0.MAC != "aa:bb:cc:dd:ee:ff" {
+		t.Fatalf("unexpected eth0 metadata: %+v", eth0)
+	}
+	wantV4 := []string{"192.168.1.50/24", "169.254.1.5/16"}
+	if !reflect.DeepEqual(eth0.IPv4, wantV4) {
+		t.Fatalf("eth0 ipv4 = %v, want %v", eth0.IPv4, wantV4)
+	}
+	wantV6 := []string{"240e:390::10/64", "fd00::10/64", "fe80::1/64"}
+	if !reflect.DeepEqual(eth0.IPv6, wantV6) {
+		t.Fatalf("eth0 ipv6 = %v, want %v", eth0.IPv6, wantV6)
+	}
+
+	docker0 := got[1]
+	if !docker0.Virtual || !docker0.Up {
+		t.Fatalf("expected docker0 Virtual=true Up=true, got %+v", docker0)
+	}
+	veth := got[2]
+	if !veth.Virtual || len(veth.IPv4) != 0 || len(veth.IPv6) != 0 {
+		t.Fatalf("expected veth123 Virtual=true with empty IPs, got %+v", veth)
+	}
+	lo := got[3]
+	if !lo.Loopback || lo.Virtual {
+		t.Fatalf("expected lo Loopback=true Virtual=false, got %+v", lo)
+	}
+	eth1 := got[4]
+	if eth1.Up || eth1.Virtual {
+		t.Fatalf("expected eth1 Up=false Virtual=false, got %+v", eth1)
+	}
+}
+
+func TestCollectPopulatesNetInterfaces(t *testing.T) {
+	f := newFakeProc(t)
+	c := &Collector{
+		procRoot:      f.root,
+		osReleasePath: f.osRelease,
+	}
+	stats := c.Collect("net-ifaces-test")
+	if len(stats.NetInterfaces) == 0 {
+		t.Fatalf("expected Collect to populate non-empty NetInterfaces")
+	}
+
+	// Subsequent call within 15s returns cached slice
+	c.extraMu.Lock()
+	cachedBefore := c.netIfaceLastCheck
+	c.extraMu.Unlock()
+	if cachedBefore.IsZero() {
+		t.Fatalf("expected netIfaceLastCheck to be recorded")
+	}
+	stats2 := c.Collect("net-ifaces-test")
+	c.extraMu.Lock()
+	cachedAfter := c.netIfaceLastCheck
+	c.extraMu.Unlock()
+	if !cachedAfter.Equal(cachedBefore) {
+		t.Fatalf("expected 15s cache hit on second Collect, timestamps differ: %v vs %v", cachedBefore, cachedAfter)
+	}
+	if len(stats2.NetInterfaces) != len(stats.NetInterfaces) {
+		t.Fatalf("cached NetInterfaces length mismatch: %d vs %d", len(stats2.NetInterfaces), len(stats.NetInterfaces))
+	}
+}
+
+func TestParseLinuxRealMountsAndDeduplication(t *testing.T) {
+	mounts := `proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0
+sysfs /sys sysfs rw,nosuid,nodev,noexec,relatime 0 0
+overlay /var/lib/docker/overlay2/abc/merged overlay rw,relatime 0 0
+/dev/loop0 /snap/core20/1234 squashfs ro,nodev,relatime 0 0
+/dev/sda1 /var/lib/docker/volumes/v1/_data ext4 rw,relatime 0 0
+/dev/sda1 /mnt/bind-root ext4 rw,relatime 0 0
+/dev/mapper/vg-root / ext4 rw,relatime 0 0
+/dev/nvme0n1p1 /data xfs rw,relatime 0 0
+/dev/sdb1 /mnt/My\040Drive ext4 rw,relatime 0 0
+tank/data /tank/data zfs rw,xattr 0 0
+tank/backup /tank/backup zfs rw,xattr 0 0
+`
+
+	// Simulate /dev/mapper/vg-root -> /dev/dm-0 and /dev/sda1 -> /dev/dm-0 (same underlying block device)
+	resolveDev := func(dev string) string {
+		if dev == "/dev/mapper/vg-root" || dev == "/dev/sda1" {
+			return "/dev/dm-0"
+		}
+		return dev
+	}
+
+	got := parseLinuxRealMounts([]byte(mounts), resolveDev)
+
+	// "/" must win over "/mnt/bind-root", and "tank/backup" shares zfs pool "tank" with "tank/data" so pool "tank" is not double-counted.
+	wantMounts := []string{"/", "/data", "/mnt/My Drive", "/tank/data"}
+	var gotMounts []string
+	for _, item := range got {
+		gotMounts = append(gotMounts, item.MountPoint)
+	}
+	if !reflect.DeepEqual(gotMounts, wantMounts) {
+		t.Fatalf("parsed mounts = %v, want %v (entries=%+v)", gotMounts, wantMounts, got)
+	}
+}
+
+func TestDedupeAndAggregateDiskPartitions(t *testing.T) {
+	// 1. Linux / Windows multi-disk aggregation
+	linuxParts := []model.DiskPartitionInfo{
+		{MountPoint: "/", Device: "/dev/vda1", FSType: "ext4", Total: 40 << 30, Used: 10 << 30, Percent: 25},
+		{MountPoint: "/data", Device: "/dev/vdb1", FSType: "ext4", Total: 200 << 30, Used: 50 << 30, Percent: 25},
+		{MountPoint: "/mnt/bind", Device: "/dev/vda1", FSType: "ext4", Total: 40 << 30, Used: 10 << 30, Percent: 25},
+	}
+	dedupedLinux := dedupeDiskPartitions(linuxParts, false)
+	if len(dedupedLinux) != 2 {
+		t.Fatalf("expected 2 unique linux disks, got %d (%+v)", len(dedupedLinux), dedupedLinux)
+	}
+	total, used, pct := aggregateDiskUsage(dedupedLinux)
+	wantTotal := uint64(240 << 30)
+	wantUsed := uint64(60 << 30)
+	if total != wantTotal || used != wantUsed || pct != 25.0 {
+		t.Fatalf("unexpected linux aggregate: total=%d used=%d pct=%.2f", total, used, pct)
+	}
+
+	// 2. macOS APFS volume group deduplication: "/" and "/System/Volumes/Data" share /dev/disk3,
+	// while external "/Volumes/Backup" on /dev/disk4 must still be summed.
+	darwinParts := []model.DiskPartitionInfo{
+		{MountPoint: "/", Device: "/dev/disk3s1s1", FSType: "apfs", Total: 500 << 30, Used: 100 << 30, Percent: 20},
+		{MountPoint: "/System/Volumes/VM", Device: "/dev/disk3s4", FSType: "apfs", Total: 500 << 30, Used: 2 << 30, Percent: 0.4},
+		{MountPoint: "/System/Volumes/Data", Device: "/dev/disk3s5", FSType: "apfs", Total: 500 << 30, Used: 200 << 30, Percent: 40},
+		{MountPoint: "/Volumes/Backup", Device: "/dev/disk4s1", FSType: "apfs", Total: 1000 << 30, Used: 300 << 30, Percent: 30},
+	}
+	dedupedDarwin := dedupeDiskPartitions(darwinParts, true)
+	if len(dedupedDarwin) != 2 {
+		t.Fatalf("expected 2 unique APFS containers, got %d (%+v)", len(dedupedDarwin), dedupedDarwin)
+	}
+	if dedupedDarwin[0].MountPoint != "/System/Volumes/Data" || dedupedDarwin[1].MountPoint != "/Volumes/Backup" {
+		t.Fatalf("unexpected darwin deduped mounts: %+v", dedupedDarwin)
+	}
+	dTotal, dUsed, dPct := aggregateDiskUsage(dedupedDarwin)
+	if dTotal != uint64(1500<<30) || dUsed != uint64(500<<30) || dPct < 33.3 || dPct > 33.4 {
+		t.Fatalf("unexpected darwin aggregate: total=%d used=%d pct=%.2f", dTotal, dUsed, dPct)
 	}
 }

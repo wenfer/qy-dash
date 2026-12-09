@@ -15,6 +15,7 @@ import {
   isServerOnline,
   getLastReportInfo,
   formatNodeName,
+  formatDiskTooltip,
 } from '../utils/format';
 import { flagWithFallback } from '../utils/geo';
 import { copyToClipboard } from '../utils/clipboard';
@@ -404,7 +405,7 @@ export const ServerTable: React.FC<ServerTableProps> = React.memo(({
                     </div>
                   </td>
 
-                  <td className="py-2 px-3 whitespace-nowrap">
+                  <td className="py-2 px-3 whitespace-nowrap" title={formatDiskTooltip(stats)}>
                     <div className="flex flex-col space-y-0.5 whitespace-nowrap">
                       <span className={`tabular-nums whitespace-nowrap ${isOnline ? 'text-slate-900 dark:text-slate-200 font-medium' : 'text-slate-500 dark:text-slate-500'}`}>
                         {(stats?.disk_percent ?? 0).toFixed(1)}%

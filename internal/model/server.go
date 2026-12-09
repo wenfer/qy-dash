@@ -100,6 +100,7 @@ type AgentReport struct {
 	Name     string `json:"name,omitempty"`
 	IPv4     string `json:"ipv4,omitempty"`
 	IPv6     string `json:"ipv6,omitempty"`
+	LocalIP  string `json:"local_ip,omitempty"`
 	Version  string `json:"version,omitempty"`
 	// CountryCode 是 Agent **在本机**探测到的出口归属（Cloudflare trace 的 loc）。
 	//

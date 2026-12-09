@@ -320,6 +320,95 @@ func (m *Manager) pollServer(server *model.Server) {
 	}
 }
 
+func normalizeAggregateDiskStats(stats *model.ProbeStats) {
+	if stats == nil || len(stats.DiskPartitions) <= 1 {
+		return
+	}
+
+	isHelperMount := func(mount string) bool {
+		switch mount {
+		case "/System/Volumes/VM",
+			"/System/Volumes/Preboot",
+			"/System/Volumes/Update",
+			"/System/Volumes/xarts",
+			"/System/Volumes/iSCPreboot",
+			"/System/Volumes/Hardware",
+			"/System/Volumes/Recovery",
+			"/private/var/vm",
+			"/dev":
+			return true
+		}
+		return strings.HasPrefix(mount, "/System/Volumes/Update/")
+	}
+
+	apfsContainerKey := func(dev string) string {
+		if !strings.HasPrefix(dev, "/dev/disk") {
+			return dev
+		}
+		rest := strings.TrimPrefix(dev, "/dev/disk")
+		if idx := strings.IndexByte(rest, 's'); idx > 0 {
+			return "/dev/disk" + rest[:idx]
+		}
+		return dev
+	}
+
+	type dedupeItem struct {
+		prio int
+		part model.DiskPartitionInfo
+	}
+	byKey := make(map[string]dedupeItem, len(stats.DiskPartitions))
+	var order []string
+
+	for _, p := range stats.DiskPartitions {
+		if p.Total == 0 || isHelperMount(p.MountPoint) {
+			continue
+		}
+		isAPFS := strings.EqualFold(p.FSType, "apfs")
+		isZFS := strings.EqualFold(p.FSType, "zfs")
+		var key string
+		prio := 1
+		switch {
+		case isAPFS && p.Device != "":
+			key = "apfs:" + apfsContainerKey(p.Device)
+			if p.MountPoint == "/System/Volumes/Data" {
+				prio = 0
+			} else if p.MountPoint != "/" {
+				prio = 2
+			}
+		case isZFS && p.Device != "":
+			key = "zfs:" + strings.SplitN(p.Device, "/", 2)[0]
+		case p.Device != "":
+			key = "dev:" + p.Device
+			if p.MountPoint == "/" {
+				prio = 0
+			}
+		default:
+			key = "mnt:" + p.MountPoint
+		}
+
+		if existing, ok := byKey[key]; ok {
+			if prio < existing.prio {
+				byKey[key] = dedupeItem{prio: prio, part: p}
+			}
+			continue
+		}
+		byKey[key] = dedupeItem{prio: prio, part: p}
+		order = append(order, key)
+	}
+
+	var sumTotal, sumUsed uint64
+	for _, k := range order {
+		p := byKey[k].part
+		sumTotal += p.Total
+		sumUsed += p.Used
+	}
+	if sumTotal > stats.DiskTotal {
+		stats.DiskTotal = sumTotal
+		stats.DiskUsed = sumUsed
+		stats.DiskPercent = float64(sumUsed) / float64(sumTotal) * 100.0
+	}
+}
+
 // UpdateAgentStats records metric reports directly from a C/S agent
 func (m *Manager) UpdateAgentStats(server *model.Server, stats *model.ProbeStats) {
 	now := time.Now().UTC()
@@ -329,6 +418,7 @@ func (m *Manager) UpdateAgentStats(server *model.Server, stats *model.ProbeStats
 	if stats != nil {
 		stats.Timestamp = now
 		stats.SSHReachable = true
+		normalizeAggregateDiskStats(stats)
 		m.recordTrafficDelta(server, stats)
 		m.recordMetricSample(server.ID, stats, now)
 	}

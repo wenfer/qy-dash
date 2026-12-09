@@ -14,6 +14,7 @@ import {
   getLastReportInfo,
   formatOS,
   formatArch,
+  formatDiskTooltip,
 } from '../utils/format';
 import { flagWithFallback } from '../utils/geo';
 import { copyToClipboard } from '../utils/clipboard';
@@ -471,7 +472,7 @@ export const ServerCard: React.FC<ServerCardProps> = React.memo(({
             </div>
 
             {/* Disk */}
-            <div className="text-left" title={`磁盘: ${formatBytes(stats?.disk_used ?? 0)} / ${formatBytes(stats?.disk_total ?? 0)}`}>
+            <div className="text-left" title={formatDiskTooltip(stats)}>
               <div className="flex items-center justify-between text-2xs text-slate-700 dark:text-slate-300 font-semibold mb-0.5">
                 <span className="flex items-center space-x-1">
                   <HardDrive size={10} className="text-slate-500 dark:text-slate-400" />

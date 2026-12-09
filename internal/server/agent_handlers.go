@@ -97,13 +97,32 @@ func normalizePeerIP(raw string) (ipStr string, isV4 bool, isPrivate bool) {
 }
 
 var (
+	containerRuntimeOnce sync.Once
+	inContainerRuntime   bool
+
 	containerGWsOnce sync.Once
 	containerGWs     map[string]struct{}
+
+	// isInContainer 判断当前服务端是否运行在容器（Docker / Podman）内部。
+	isInContainer = detectContainerRuntime
 
 	// isDockerBridgePeer 判断对端 IP 是否为当前 Docker bridge 容器自身的默认网关（SNAT 跳点）。
 	// 在宿主机或 --net=host / 正常内网部署下返回 false，确保真实内网 IP 不会被误过滤。
 	isDockerBridgePeer = detectDockerBridgePeer
 )
+
+func detectContainerRuntime() bool {
+	containerRuntimeOnce.Do(func() {
+		if _, err := os.Stat("/.dockerenv"); err == nil {
+			inContainerRuntime = true
+			return
+		}
+		if _, err := os.Stat("/run/.containerenv"); err == nil {
+			inContainerRuntime = true
+		}
+	})
+	return inContainerRuntime
+}
 
 func detectDockerBridgePeer(peerIP string) bool {
 	if peerIP == "" {
@@ -115,7 +134,7 @@ func detectDockerBridgePeer(peerIP string) bool {
 	}
 	containerGWsOnce.Do(func() {
 		containerGWs = make(map[string]struct{})
-		if _, err := os.Stat("/.dockerenv"); err != nil {
+		if !detectContainerRuntime() {
 			return
 		}
 		data, err := os.ReadFile("/proc/net/route")
@@ -144,18 +163,36 @@ func detectDockerBridgePeer(peerIP string) bool {
 	return ok
 }
 
+// normalizePrivateLocalIP 校验 Agent 上报的局域网/回环接口地址，只接受私网、CGNAT 或回环地址。
+func normalizePrivateLocalIP(raw string) (ipStr string, isV4 bool) {
+	ipStr, isV4, isPriv := normalizePeerIP(raw)
+	if ipStr == "" || !isPriv {
+		return "", false
+	}
+	return ipStr, isV4
+}
+
 // resolveAgentPeerAddresses 以连接对端 IP 为核心解析节点最终地址。
 // - 若对端是内网/私网地址：节点 IP 直接取对端内网 IP，不再用 Agent 公网出口探测覆盖。
 // - 若对端是公网地址：对端地址优先写入对应协议族，另一协议族可由 Agent 自报双栈地址补齐。
-// - 若对端被识别为 Docker bridge 容器网关：忽略该 SNAT 地址并回退到 Agent 自报公网地址。
+// - 若对端被识别为 Docker bridge 容器网关（或容器环境下经由私网 NAT 访问面板），且 Agent 附带了本机私网/回环 LocalIP，则采用该 LocalIP。
+// - 若对端被识别为 Docker bridge 容器网关且无 LocalIP（远端公网 VPS），忽略该 SNAT 地址并回退到 Agent 自报公网地址。
 func resolveAgentPeerAddresses(rawRemoteIP string, report *model.AgentReport) (peerIP string, peerIsV4, peerIsPrivate bool, effectiveV4, effectiveV6 string) {
 	report.IPv4 = normalizeAgentIP(report.IPv4, true)
 	report.IPv6 = normalizeAgentIP(report.IPv6, false)
+
+	localIP, localIsV4 := normalizePrivateLocalIP(report.LocalIP)
 
 	peerIP, peerIsV4, peerIsPrivate = normalizePeerIP(rawRemoteIP)
 	if peerIP != "" && isDockerBridgePeer(peerIP) {
 		peerIP = ""
 		peerIsPrivate = false
+	}
+
+	if localIP != "" && (peerIP == "" || (peerIsPrivate && isInContainer())) {
+		peerIP = localIP
+		peerIsV4 = localIsV4
+		peerIsPrivate = true
 	}
 
 	if peerIP == "" {
@@ -769,6 +806,7 @@ AGENT_SECRET=""
 CLIENT_ID=""
 NODE_NAME=""
 TERM_USER=""
+TERM_USER_EXPLICIT="false"
 STEALTH_REPORT=""
 STEALTH_INTERVAL=""
 STEALTH_CONN_THRESHOLD=""
@@ -798,6 +836,7 @@ while [ $# -gt 0 ]; do
             ;;
         -u|--term-user)
             TERM_USER="$2"
+            TERM_USER_EXPLICIT="true"
             shift 2
             ;;
         --stealth)
@@ -844,12 +883,63 @@ if [ "$CURRENT_UID" -ne 0 ]; then
     exit 1
 fi
 
-# 1.1 若通过 sudo / doas 提权安装且未显式指定 --term-user，则记录原调用用户用于远程终端权限隔离
-if [ -z "$TERM_USER" ]; then
+# 1.1 若通过 sudo / doas / pkexec 提权安装且未显式指定 --term-user，则记录原调用用户用于远程终端权限隔离
+if [ -z "$TERM_USER" ] && [ "$TERM_USER_EXPLICIT" != "true" ]; then
     if [ -n "${SUDO_USER:-}" ] && [ "${SUDO_USER}" != "root" ]; then
         TERM_USER="${SUDO_USER}"
     elif [ -n "${DOAS_USER:-}" ] && [ "${DOAS_USER}" != "root" ]; then
         TERM_USER="${DOAS_USER}"
+    elif [ -n "${PKEXEC_UID:-}" ]; then
+        case "${PKEXEC_UID}" in
+            *[!0-9]*) ;;
+            *)
+                if [ "${PKEXEC_UID}" -ne 0 ] 2>/dev/null; then
+                    TERM_USER="$(id -nu "${PKEXEC_UID}" 2>/dev/null || true)"
+                fi
+                ;;
+        esac
+    fi
+    if [ -z "$TERM_USER" ] && command -v logname >/dev/null 2>&1; then
+        LOGIN_NAME="$(logname 2>/dev/null || true)"
+        if [ -n "$LOGIN_NAME" ] && [ "$LOGIN_NAME" != "root" ]; then
+            TERM_USER="$LOGIN_NAME"
+        fi
+    fi
+    if [ -z "$TERM_USER" ] && [ -r /proc/self/loginuid ]; then
+        LOGIN_UID="$(tr -d ' \t\r\n' < /proc/self/loginuid 2>/dev/null || true)"
+        case "$LOGIN_UID" in
+            ""|*[!0-9]*) ;;
+            *)
+                if [ "$LOGIN_UID" != "0" ] && [ "$LOGIN_UID" != "4294967295" ]; then
+                    TERM_USER="$(id -nu "$LOGIN_UID" 2>/dev/null || true)"
+                    if [ -z "$TERM_USER" ] && [ -r /etc/passwd ]; then
+                        TERM_USER="$(awk -F: -v u="$LOGIN_UID" '$3 == u { print $1; exit }' /etc/passwd 2>/dev/null || true)"
+                    fi
+                fi
+                ;;
+        esac
+    fi
+    if [ -z "$TERM_USER" ] && command -v tty >/dev/null 2>&1; then
+        TTY_PATH=""
+        if [ -t 0 ]; then
+            TTY_PATH="$(tty 2>/dev/null || true)"
+        elif [ -t 1 ]; then
+            TTY_PATH="$(tty <&1 2>/dev/null || true)"
+        elif [ -t 2 ]; then
+            TTY_PATH="$(tty <&2 2>/dev/null || true)"
+        fi
+        if [ -n "$TTY_PATH" ] && [ -e "$TTY_PATH" ]; then
+            TTY_OWNER="$(stat -c '%U' "$TTY_PATH" 2>/dev/null || stat -f '%Su' "$TTY_PATH" 2>/dev/null || true)"
+            if [ -n "$TTY_OWNER" ] && [ "$TTY_OWNER" != "root" ] && [ "$TTY_OWNER" != "UNKNOWN" ]; then
+                TERM_USER="$TTY_OWNER"
+            fi
+        fi
+    fi
+    if [ -z "$TERM_USER" ] && [ "$CLEAN_INSTALL" != "true" ] && [ -f /etc/qy-agent/term.user ]; then
+        SAVED_TERM_USER="$(tr -d ' \t\r\n' < /etc/qy-agent/term.user 2>/dev/null || true)"
+        if [ -n "$SAVED_TERM_USER" ] && [ "$SAVED_TERM_USER" != "root" ]; then
+            TERM_USER="$SAVED_TERM_USER"
+        fi
     fi
 fi
 if [ "$TERM_USER" = "root" ]; then
@@ -863,6 +953,8 @@ elif [ -n "$TERM_USER" ]; then
         *)
             if ! id "${TERM_USER}" >/dev/null 2>&1; then
                 printf "${YELLOW}⚠️  系统中不存在用户 %s，远程终端将沿用默认权限${PLAIN}\n" "${TERM_USER}"
+                TERM_USER=""
+            elif [ "$(id -u "${TERM_USER}" 2>/dev/null || echo 0)" -eq 0 ]; then
                 TERM_USER=""
             fi
             ;;
@@ -915,6 +1007,7 @@ if [ "$ACTION" = "uninstall" ]; then
     fi
     rm -f "/usr/local/bin/${SERVICE_NAME}" /usr/local/bin/qy-dash-agent /usr/local/bin/qy-agent
     rm -f "/var/log/${SERVICE_NAME}.log" /var/log/qy-dash-agent.log /var/log/qy-agent.log
+    rm -f /etc/qy-agent/term.user /etc/qy-dash-agent/term.user
     printf "${GREEN}✔ QY-DASH Agent 服务与可执行文件已清理完毕。${PLAIN}\n"
     exit 0
 fi
@@ -1169,9 +1262,18 @@ elif [ "$CLEAN_INSTALL" = "true" ]; then
     rm -f /etc/qy-dash-agent/client_id /etc/qy-agent/client_id /etc/qy-agent/client.id \
           /root/.qy-agent/client.id "${HOME}/.qy-agent/client.id" ./client.id 2>/dev/null || true
 fi
+if [ -n "$TERM_USER" ]; then
+    printf '%s' "${TERM_USER}" > /etc/qy-agent/term.user
+    chmod 644 /etc/qy-agent/term.user
+elif [ "$TERM_USER_EXPLICIT" = "true" ] || [ "$CLEAN_INSTALL" = "true" ]; then
+    rm -f /etc/qy-agent/term.user /etc/qy-dash-agent/term.user 2>/dev/null || true
+fi
 
 # 8. 组装启动参数（节点编码与别名通过环境变量注入，避免空格或旧版二进制 flag 兼容问题）
 ARGS="--server ${SERVER_URL} --secret ${AGENT_SECRET}"
+if [ -n "$TERM_USER" ]; then
+    ARGS="${ARGS} --term-user ${TERM_USER}"
+fi
 SYSTEMD_ENV_ID_LINE=""
 if [ -n "$CLIENT_ID" ]; then
     SYSTEMD_ENV_ID_LINE="Environment=\"CLIENT_ID=${CLIENT_ID}\""

@@ -63,11 +63,13 @@ type Client struct {
 	httpClient    *http.Client
 	extHTTPClient *http.Client
 	targetAddr    string
-	// ipMu 保护下面三个字段：探测在独立 goroutine 中进行，
+	serverHost    string
+	// ipMu 保护下面四个字段：探测在独立 goroutine 中进行，
 	// 与主循环（reportOnce）的读取并发发生，无同步即为数据竞争。
 	ipMu         sync.RWMutex
 	detectedIPv4 string
 	detectedIPv6 string
+	panelLocalIP string
 	lastIPCheck  time.Time
 	// ipCheckBusy 保证同一时刻最多只有一个公网 IP 探测在途
 	ipCheckBusy bool
@@ -135,28 +137,19 @@ func NewClient(cfg Config) (*Client, error) {
 	stealthInterval := time.Duration(model.NormalizeStealthIntervalSec(cfg.StealthIntervalSec)) * time.Second
 	stealthConnThreshold := model.NormalizeStealthConnThreshold(cfg.StealthConnThreshold)
 
-	return &Client{
-		cfg:       cfg,
-		clientID:  clientID,
-		collector: NewCollector(),
-		geo:       newGeoFetcher(),
-		cleaner:   NewDiskCleaner(),
-		httpClient: &http.Client{
-			Timeout: 8 * time.Second,
-			Transport: &http.Transport{
-				Proxy: http.ProxyFromEnvironment,
-				DialContext: (&net.Dialer{
-					Timeout:   5 * time.Second,
-					KeepAlive: 30 * time.Second,
-				}).DialContext,
-				ForceAttemptHTTP2:   true,
-				MaxIdleConns:        4,
-				MaxIdleConnsPerHost: 1,
-				MaxConnsPerHost:     2,
-				IdleConnTimeout:     120 * time.Second,
-				TLSHandshakeTimeout: 5 * time.Second,
-			},
-		},
+	baseDialer := &net.Dialer{
+		Timeout:   5 * time.Second,
+		KeepAlive: 30 * time.Second,
+	}
+
+	c := &Client{
+		cfg:        cfg,
+		clientID:   clientID,
+		collector:  NewCollector(),
+		geo:        newGeoFetcher(),
+		cleaner:    NewDiskCleaner(),
+		targetAddr: targetAddr,
+		serverHost: u.Hostname(),
 		extHTTPClient: &http.Client{
 			Timeout: 4 * time.Second,
 			Transport: &http.Transport{
@@ -172,7 +165,6 @@ func NewClient(cfg Config) (*Client, error) {
 				TLSHandshakeTimeout: 4 * time.Second,
 			},
 		},
-		targetAddr:           targetAddr,
 		wsReadyCh:            make(chan struct{}),
 		sessions:             make(map[uint32]*agentTerminalSession),
 		stealthReport:        cfg.StealthReport || cfg.StealthNoTunnel,
@@ -181,7 +173,27 @@ func NewClient(cfg Config) (*Client, error) {
 		stealthNoTunnel:      cfg.StealthNoTunnel && (cfg.StealthReport || cfg.StealthNoTunnel),
 		policyCh:             make(chan struct{}, 1),
 		tunnelPolicyCh:       make(chan struct{}, 1),
-	}, nil
+	}
+	c.httpClient = &http.Client{
+		Timeout: 8 * time.Second,
+		Transport: &http.Transport{
+			Proxy: http.ProxyFromEnvironment,
+			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+				conn, dialErr := baseDialer.DialContext(ctx, network, addr)
+				if dialErr == nil && conn != nil {
+					c.recordPanelConnAddrs(conn.LocalAddr(), conn.RemoteAddr())
+				}
+				return conn, dialErr
+			},
+			ForceAttemptHTTP2:   true,
+			MaxIdleConns:        4,
+			MaxIdleConnsPerHost: 1,
+			MaxConnsPerHost:     2,
+			IdleConnTimeout:     120 * time.Second,
+			TLSHandshakeTimeout: 5 * time.Second,
+		},
+	}
+	return c, nil
 }
 
 // Start begins periodic metric reporting to the master server
@@ -593,6 +605,154 @@ func (c *Client) discoverPublicIPs(ctx context.Context) {
 	}
 }
 
+func isPrivateOrLoopbackIP(ip net.IP) bool {
+	if ip == nil {
+		return false
+	}
+	if v4 := ip.To4(); v4 != nil {
+		return v4.IsLoopback() || v4.IsPrivate() || (v4[0] == 100 && v4[1]&0xc0 == 0x40)
+	}
+	return ip.IsLoopback() || ip.IsPrivate()
+}
+
+func isLocalDomainName(host string) bool {
+	lower := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
+	if lower == "localhost" {
+		return true
+	}
+	for _, suffix := range []string{".local", ".lan", ".internal", ".home.arpa"} {
+		if strings.HasSuffix(lower, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+func isPanelTargetPrivate(serverURL string, remoteIP net.IP) bool {
+	u, err := url.Parse(strings.TrimSpace(serverURL))
+	if err != nil {
+		return false
+	}
+	host := strings.TrimSpace(u.Hostname())
+	if host == "" {
+		return false
+	}
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return isPrivateOrLoopbackIP(ip)
+	}
+	if proxyURL, pErr := http.ProxyFromEnvironment(&http.Request{URL: u}); pErr == nil && proxyURL != nil {
+		return isLocalDomainName(host)
+	}
+	return isPrivateOrLoopbackIP(remoteIP)
+}
+
+func normalizePanelLocalIP(serverHost string, localIP net.IP) string {
+	if localIP == nil || localIP.IsUnspecified() || localIP.IsMulticast() || localIP.IsLinkLocalUnicast() || localIP.IsLinkLocalMulticast() {
+		return ""
+	}
+	if !isPrivateOrLoopbackIP(localIP) {
+		return ""
+	}
+	if v4 := localIP.To4(); v4 != nil {
+		return v4.String()
+	}
+	if localIP.IsLoopback() && strings.EqualFold(strings.TrimSpace(serverHost), "localhost") {
+		return "127.0.0.1"
+	}
+	return localIP.String()
+}
+
+func extractIPFromNetAddr(addr net.Addr) net.IP {
+	if addr == nil {
+		return nil
+	}
+	switch v := addr.(type) {
+	case *net.TCPAddr:
+		return v.IP
+	case *net.UDPAddr:
+		return v.IP
+	default:
+		host := addr.String()
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+		if idx := strings.IndexByte(host, '%'); idx != -1 {
+			host = host[:idx]
+		}
+		return net.ParseIP(strings.TrimSpace(host))
+	}
+}
+
+func (c *Client) recordPanelConnAddrs(localAddr, remoteAddr net.Addr) {
+	localIP := extractIPFromNetAddr(localAddr)
+	remoteIP := extractIPFromNetAddr(remoteAddr)
+
+	val := ""
+	if isPanelTargetPrivate(c.cfg.ServerURL, remoteIP) {
+		val = normalizePanelLocalIP(c.serverHost, localIP)
+	}
+
+	c.ipMu.Lock()
+	c.panelLocalIP = val
+	c.ipMu.Unlock()
+}
+
+func (c *Client) resolveInitialPanelLocalIP() string {
+	host := strings.TrimSpace(c.serverHost)
+	if host == "" && c.cfg.ServerURL != "" {
+		if u, err := url.Parse(c.cfg.ServerURL); err == nil {
+			host = strings.TrimSpace(u.Hostname())
+		}
+	}
+	if host == "" {
+		return ""
+	}
+	if strings.EqualFold(host, "localhost") {
+		return "127.0.0.1"
+	}
+	ip := net.ParseIP(host)
+	if ip == nil || !isPrivateOrLoopbackIP(ip) {
+		return ""
+	}
+	if ip.IsLoopback() {
+		if v4 := ip.To4(); v4 != nil {
+			return "127.0.0.1"
+		}
+		return ip.String()
+	}
+	if c.targetAddr == "" {
+		return ""
+	}
+	conn, err := net.DialTimeout("udp", c.targetAddr, 200*time.Millisecond)
+	if err != nil {
+		return ""
+	}
+	localAddr := conn.LocalAddr()
+	_ = conn.Close()
+	return normalizePanelLocalIP(host, extractIPFromNetAddr(localAddr))
+}
+
+func (c *Client) panelLocalAddress() string {
+	c.ipMu.RLock()
+	val := c.panelLocalIP
+	c.ipMu.RUnlock()
+	if val != "" {
+		return val
+	}
+	if initIP := c.resolveInitialPanelLocalIP(); initIP != "" {
+		c.ipMu.Lock()
+		if c.panelLocalIP == "" {
+			c.panelLocalIP = initIP
+		}
+		val = c.panelLocalIP
+		c.ipMu.Unlock()
+	}
+	return val
+}
+
 func isPrivateIPv6(ip net.IP) bool {
 	return len(ip) >= 2 && (ip[0]&0xfe == 0xfc || (ip[0] == 0xfe && (ip[1]&0xc0) == 0x80))
 }
@@ -643,9 +803,16 @@ func (c *Client) reportOnce(ctx context.Context) {
 		return
 	}
 
-	// Autonomous disk auto-cleaning guard for small disks & NAT VPS
+	// Autonomous disk auto-cleaning guard for small disks & NAT VPS (focus on root filesystem "/")
 	if stats != nil && stats.DiskTotal > 0 {
-		c.cleaner.CheckAndClean(ctx, stats.DiskTotal, stats.DiskUsed, stats.DiskPercent)
+		cleanTotal, cleanUsed, cleanPct := stats.DiskTotal, stats.DiskUsed, stats.DiskPercent
+		for _, p := range stats.DiskPartitions {
+			if p.MountPoint == "/" && p.Total > 0 {
+				cleanTotal, cleanUsed, cleanPct = p.Total, p.Used, p.Percent
+				break
+			}
+		}
+		c.cleaner.CheckAndClean(ctx, cleanTotal, cleanUsed, cleanPct)
 	}
 
 	// Prefer in-tunnel Ping/Pong RTT to avoid opening extra TCP handshake sockets toward the panel.
@@ -679,6 +846,7 @@ func (c *Client) reportOnce(ctx context.Context) {
 	stats.AgentVersion = ver
 
 	ipv4, ipv6 := c.publicIPs()
+	localIP := c.panelLocalAddress()
 	countryCode := ""
 	if !stealth {
 		countryCode = c.geo.CountryCode(ctx, ipv4)
@@ -687,6 +855,7 @@ func (c *Client) reportOnce(ctx context.Context) {
 	report := &model.AgentReport{
 		ClientID: c.clientID,
 		Secret:   c.cfg.Secret,
+		LocalIP:  localIP,
 		Stats:    stats,
 	}
 
@@ -949,6 +1118,8 @@ func (c *Client) runControlLoop(ctx context.Context) {
 				continue
 			}
 		}
+
+		c.recordPanelConnAddrs(conn.LocalAddr(), conn.RemoteAddr())
 
 		c.wsSendMu.Lock()
 		c.wsConn = conn

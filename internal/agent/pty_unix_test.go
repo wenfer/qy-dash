@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/user"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -36,12 +37,24 @@ ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/zsh
 func TestResolvePTYUserTarget(t *testing.T) {
 	origGeteuid := ptyGeteuid
 	origLookup := ptyLookupUser
+	origLookupGroupIDs := ptyLookupGroupIDs
+	origTermUserFile := ptyTermUserFilePath
 	origReadPasswd := ptyReadPasswdFile
 	defer func() {
 		ptyGeteuid = origGeteuid
 		ptyLookupUser = origLookup
+		ptyLookupGroupIDs = origLookupGroupIDs
+		ptyTermUserFilePath = origTermUserFile
 		ptyReadPasswdFile = origReadPasswd
 	}()
+
+	tmpDir := t.TempDir()
+	ptyTermUserFilePath = filepath.Join(tmpDir, "missing-term.user")
+	t.Setenv("SUDO_USER", "")
+	t.Setenv("DOAS_USER", "")
+	ptyLookupGroupIDs = func(u *user.User) ([]string, error) {
+		return []string{u.Gid}, nil
+	}
 
 	// 1. Empty TERM_USER -> nil (keeps default root behavior)
 	t.Setenv("TERM_USER", "")
@@ -119,6 +132,44 @@ func TestResolvePTYUserTarget(t *testing.T) {
 	if err != nil || target2 == nil || target2.homeDir != "/" {
 		t.Fatalf("expected fallback homeDir='/', got target=%+v err=%v", target2, err)
 	}
+
+	// 6. Fallback order when TERM_USER is empty: term.user file -> SUDO_USER -> DOAS_USER, and explicit TERM_USER=root overrides all
+	ptyLookupUser = func(name string) (*user.User, error) {
+		return &user.User{
+			Username: name,
+			Uid:      "1000",
+			Gid:      "1000",
+			HomeDir:  tempHome,
+		}, nil
+	}
+	t.Setenv("TERM_USER", "")
+	t.Setenv("SUDO_USER", "ubuntu")
+	t.Setenv("DOAS_USER", "")
+	if tgt, err := resolvePTYUserTarget(); err != nil || tgt == nil || tgt.username != "ubuntu" {
+		t.Fatalf("expected SUDO_USER fallback to resolve ubuntu, got target=%+v err=%v", tgt, err)
+	}
+
+	t.Setenv("SUDO_USER", "")
+	t.Setenv("DOAS_USER", "ubuntu")
+	if tgt, err := resolvePTYUserTarget(); err != nil || tgt == nil || tgt.username != "ubuntu" {
+		t.Fatalf("expected DOAS_USER fallback to resolve ubuntu, got target=%+v err=%v", tgt, err)
+	}
+
+	termUserFile := filepath.Join(tmpDir, "term.user")
+	if err := os.WriteFile(termUserFile, []byte("ubuntu\n"), 0644); err != nil {
+		t.Fatalf("write term.user failed: %v", err)
+	}
+	ptyTermUserFilePath = termUserFile
+	t.Setenv("DOAS_USER", "")
+	if tgt, err := resolvePTYUserTarget(); err != nil || tgt == nil || tgt.username != "ubuntu" {
+		t.Fatalf("expected term.user file fallback to resolve ubuntu, got target=%+v err=%v", tgt, err)
+	}
+
+	t.Setenv("TERM_USER", "root")
+	t.Setenv("SUDO_USER", "ubuntu")
+	if tgt, err := resolvePTYUserTarget(); err != nil || tgt != nil {
+		t.Fatalf("expected explicit TERM_USER=root to override fallbacks and return nil, got target=%+v err=%v", tgt, err)
+	}
 }
 
 func TestGetTerminalEnvForNonRootTarget(t *testing.T) {
@@ -130,7 +181,14 @@ func TestGetTerminalEnvForNonRootTarget(t *testing.T) {
 	t.Setenv("SUDO_UID", "1000")
 	t.Setenv("SUDO_GID", "1000")
 	t.Setenv("SUDO_COMMAND", "/bin/sh -s")
+	t.Setenv("DOAS_USER", "ubuntu")
+	t.Setenv("PKEXEC_UID", "1000")
+	t.Setenv("TERM_USER", "ubuntu")
 	t.Setenv("XDG_RUNTIME_DIR", "/run/user/0")
+	t.Setenv("AGENT_SECRET", "super-secret")
+	t.Setenv("SECRET", "super-secret")
+	t.Setenv("AGENT_SERVICE_NAME", "qy-agent")
+	t.Setenv("CLIENT_ID", "node-123")
 
 	target := &ptyUserTarget{
 		username: "ubuntu",
@@ -159,7 +217,11 @@ func TestGetTerminalEnvForNonRootTarget(t *testing.T) {
 	if envMap["SHELL"] != "/bin/bash" {
 		t.Fatalf("expected SHELL=/bin/bash, got %q", envMap["SHELL"])
 	}
-	for _, stripped := range []string{"SUDO_USER", "SUDO_UID", "SUDO_GID", "SUDO_COMMAND", "XDG_RUNTIME_DIR"} {
+	for _, stripped := range []string{
+		"SUDO_USER", "SUDO_UID", "SUDO_GID", "SUDO_COMMAND",
+		"DOAS_USER", "PKEXEC_UID", "TERM_USER", "XDG_RUNTIME_DIR",
+		"AGENT_SECRET", "SECRET", "AGENT_SERVICE_NAME", "CLIENT_ID",
+	} {
 		if v, exists := envMap[stripped]; exists {
 			t.Fatalf("expected %s to be stripped from non-root terminal env, got %q", stripped, v)
 		}

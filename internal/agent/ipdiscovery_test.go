@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"net"
 	"runtime"
 	"sync"
 	"testing"
@@ -215,5 +216,94 @@ func TestSetDetectedIPDoesNotClearOnEmpty(t *testing.T) {
 	v4, v6 = c.publicIPs()
 	if v4 != "5.6.7.8" || v6 != "2001:db8::1" {
 		t.Fatalf("部分更新时另一地址不应丢失, got %q / %q", v4, v6)
+	}
+}
+
+func TestPanelLocalAddressDiscovery(t *testing.T) {
+	t.Setenv("HTTP_PROXY", "")
+	t.Setenv("HTTPS_PROXY", "")
+	t.Setenv("http_proxy", "")
+	t.Setenv("https_proxy", "")
+	t.Setenv("ALL_PROXY", "")
+	t.Setenv("all_proxy", "")
+
+	// 1. 面板地址为 127.0.0.1
+	c1 := &Client{
+		cfg:        Config{ServerURL: "http://127.0.0.1:2026"},
+		targetAddr: "127.0.0.1:2026",
+		serverHost: "127.0.0.1",
+	}
+	if got := c1.panelLocalAddress(); got != "127.0.0.1" {
+		t.Fatalf("expected 127.0.0.1 for loopback server, got %q", got)
+	}
+	c1.recordPanelConnAddrs(
+		&net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 54321},
+		&net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 2026},
+	)
+	if got := c1.panelLocalAddress(); got != "127.0.0.1" {
+		t.Fatalf("expected recorded 127.0.0.1, got %q", got)
+	}
+
+	// 2. 面板地址为 localhost 且连接走 ::1 时归一化为 127.0.0.1
+	c2 := &Client{
+		cfg:        Config{ServerURL: "http://localhost:2026"},
+		targetAddr: "localhost:2026",
+		serverHost: "localhost",
+	}
+	c2.recordPanelConnAddrs(
+		&net.TCPAddr{IP: net.ParseIP("::1"), Port: 54321},
+		&net.TCPAddr{IP: net.ParseIP("::1"), Port: 2026},
+	)
+	if got := c2.panelLocalAddress(); got != "127.0.0.1" {
+		t.Fatalf("expected 127.0.0.1 for localhost over ::1, got %q", got)
+	}
+
+	// 3. 面板地址为局域网 IP (192.168.1.10)
+	c3 := &Client{
+		cfg:        Config{ServerURL: "http://192.168.1.10:2026"},
+		targetAddr: "192.168.1.10:2026",
+		serverHost: "192.168.1.10",
+	}
+	c3.recordPanelConnAddrs(
+		&net.TCPAddr{IP: net.ParseIP("192.168.1.50"), Port: 54321},
+		&net.TCPAddr{IP: net.ParseIP("192.168.1.10"), Port: 2026},
+	)
+	if got := c3.panelLocalAddress(); got != "192.168.1.50" {
+		t.Fatalf("expected 192.168.1.50 for LAN server, got %q", got)
+	}
+
+	// 4. 公网面板域名 + 公网对端 IP，本机在 VPC 内网 (10.0.0.5) -> 不得上报 LocalIP
+	c4 := &Client{
+		cfg:        Config{ServerURL: "https://panel.example.com"},
+		targetAddr: "panel.example.com:443",
+		serverHost: "panel.example.com",
+	}
+	c4.recordPanelConnAddrs(
+		&net.TCPAddr{IP: net.ParseIP("10.0.0.5"), Port: 54321},
+		&net.TCPAddr{IP: net.ParseIP("203.0.113.10"), Port: 443},
+	)
+	if got := c4.panelLocalAddress(); got != "" {
+		t.Fatalf("expected empty LocalIP for public panel, got %q", got)
+	}
+
+	// 5. 公网 IP 面板 + 本地 HTTP_PROXY (127.0.0.1:7890) -> 仍判定为公网，不得上报 LocalIP
+	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:7890")
+	c5 := &Client{
+		cfg:        Config{ServerURL: "https://203.0.113.10:2026"},
+		targetAddr: "203.0.113.10:2026",
+		serverHost: "203.0.113.10",
+	}
+	c5.recordPanelConnAddrs(
+		&net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 54321},
+		&net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 7890},
+	)
+	if got := c5.panelLocalAddress(); got != "" {
+		t.Fatalf("expected empty LocalIP when proxying to public panel IP, got %q", got)
+	}
+	if isPanelTargetPrivate("https://panel.example.com", net.ParseIP("127.0.0.1")) {
+		t.Fatal("expected public domain behind local HTTP proxy not to be treated as private")
+	}
+	if !isPanelTargetPrivate("http://panel.local:2026", net.ParseIP("127.0.0.1")) {
+		t.Fatal("expected .local domain to be treated as private")
 	}
 }

@@ -354,4 +354,20 @@ export function formatNodeName(countryCode?: string, serverName?: string): strin
   return `${cc}-${name}`;
 }
 
+export function formatDiskTooltip(stats?: ProbeStats | null): string {
+  const total = stats?.disk_total ?? 0;
+  const used = stats?.disk_used ?? 0;
+  const parts = stats?.disk_partitions;
+  if (parts && parts.length > 1) {
+    const lines = [
+      `磁盘总计: ${formatBytes(used)} / ${formatBytes(total)}`,
+      ...parts.map(
+        (p) => `${p.mount_point}: ${formatBytes(p.used)} / ${formatBytes(p.total)} (${p.percent.toFixed(0)}%)`
+      ),
+    ];
+    return lines.join('\n');
+  }
+  return `磁盘: ${formatBytes(used)} / ${formatBytes(total)}`;
+}
+
 

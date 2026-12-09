@@ -103,7 +103,9 @@ func TestAgentInstallScriptEndpoint(t *testing.T) {
 		t.Errorf("script should accept --id/--client-id and persist /etc/qy-agent/client.id")
 	}
 	for _, want := range []string{
-		"SUDO_USER", "DOAS_USER", "--term-user", `Environment=\"TERM_USER=`, "export TERM_USER=",
+		"SUDO_USER", "DOAS_USER", "PKEXEC_UID", "logname", "/proc/self/loginuid",
+		"/etc/qy-agent/term.user", "--term-user", `Environment=\"TERM_USER=`, "export TERM_USER=",
+		`ARGS="${ARGS} --term-user ${TERM_USER}"`,
 		"--stealth", "--stealth-no-tunnel", "--stealth-interval", "--stealth-conn-limit", "--service-name",
 		`STEALTH_REPORT=1`, `STEALTH_NO_TUNNEL=1`, "CPUQuota=20%", "MemoryMax=128M",
 	} {
@@ -516,6 +518,129 @@ func TestAgentReportPublicPeerIPPriorityAndDualStack(t *testing.T) {
 	stored, _ := serverRepo.GetByID("wan-dual-node")
 	if stored.Host != "203.0.113.10" || stored.DetectedIPv4 != "203.0.113.10" || stored.DetectedIPv6 != "2001:db8::1" {
 		t.Fatalf("公网对端/双栈解析异常: host=%q v4=%q v6=%q", stored.Host, stored.DetectedIPv4, stored.DetectedIPv6)
+	}
+}
+
+func TestAgentReportLocalDeploymentBehindDockerBridgeUsesLocalIP(t *testing.T) {
+	origBridgeCheck := isDockerBridgePeer
+	origContainerCheck := isInContainer
+	isDockerBridgePeer = func(ip string) bool { return ip == "172.19.0.1" }
+	isInContainer = func() bool { return true }
+	defer func() {
+		isDockerBridgePeer = origBridgeCheck
+		isInContainer = origContainerCheck
+	}()
+
+	srv, serverRepo := setupAgentTestServer(t)
+
+	// 1. 本机部署 + Docker bridge (对端被网关 SNAT 为 172.19.0.1)：应采纳 LocalIP=127.0.0.1，而非出口公网 IP。
+	if _, err := srv.processAgentReport(&model.AgentReport{
+		ClientID: "local-docker-loopback",
+		Secret:   "test-agent-secret",
+		Name:     "Local Panel Host",
+		IPv4:     "114.80.12.34",
+		IPv6:     "240e::1",
+		LocalIP:  "127.0.0.1",
+		Stats:    &model.ProbeStats{HostName: "local-host"},
+	}, "172.19.0.1"); err != nil {
+		t.Fatalf("本机回环上报失败: %v", err)
+	}
+	s1, _ := serverRepo.GetByID("local-docker-loopback")
+	if s1.Host != "127.0.0.1" || s1.DetectedIPv4 != "127.0.0.1" || s1.DetectedIPv6 != "" {
+		t.Fatalf("本机部署应显示 127.0.0.1 且不混入公网地址: host=%q v4=%q v6=%q", s1.Host, s1.DetectedIPv4, s1.DetectedIPv6)
+	}
+
+	// 2. 局域网部署 + Docker bridge：应采纳局域网 LocalIP=192.168.1.50。
+	if _, err := srv.processAgentReport(&model.AgentReport{
+		ClientID: "local-docker-lan",
+		Secret:   "test-agent-secret",
+		Name:     "LAN Host",
+		IPv4:     "114.80.12.34",
+		LocalIP:  "192.168.1.50",
+		Stats:    &model.ProbeStats{HostName: "lan-host"},
+	}, "172.19.0.1"); err != nil {
+		t.Fatalf("局域网上报失败: %v", err)
+	}
+	s2, _ := serverRepo.GetByID("local-docker-lan")
+	if s2.Host != "192.168.1.50" || s2.DetectedIPv4 != "192.168.1.50" || s2.DetectedIPv6 != "" {
+		t.Fatalf("局域网部署应显示 192.168.1.50: host=%q v4=%q v6=%q", s2.Host, s2.DetectedIPv4, s2.DetectedIPv6)
+	}
+
+	// 3. 存量曾误存为出口公网 IP 的本机节点，带 LocalIP 重新上报后应自动纠偏回 127.0.0.1。
+	if err := serverRepo.Create(&model.Server{
+		ID:           "local-polluted-legacy",
+		Name:         "Polluted Local",
+		Host:         "114.80.12.34",
+		SSHPort:      22,
+		AuthType:     model.AuthTypeAgent,
+		NetworkType:  model.NetworkTypeDualStack,
+		DetectedIPv4: "114.80.12.34",
+		DetectedIPv6: "240e::1",
+		Status:       model.ServerStatusOnline,
+	}); err != nil {
+		t.Fatalf("预置污染节点失败: %v", err)
+	}
+	if _, err := srv.processAgentReport(&model.AgentReport{
+		ClientID: "local-polluted-legacy",
+		Secret:   "test-agent-secret",
+		IPv4:     "114.80.12.34",
+		IPv6:     "240e::1",
+		LocalIP:  "127.0.0.1",
+		Stats:    &model.ProbeStats{HostName: "polluted-local"},
+	}, "172.19.0.1"); err != nil {
+		t.Fatalf("存量本机节点纠偏失败: %v", err)
+	}
+	s3, _ := serverRepo.GetByID("local-polluted-legacy")
+	if s3.Host != "127.0.0.1" || s3.DetectedIPv4 != "127.0.0.1" || s3.DetectedIPv6 != "" {
+		t.Fatalf("存量本机节点未纠偏回 127.0.0.1: host=%q v4=%q v6=%q", s3.Host, s3.DetectedIPv4, s3.DetectedIPv6)
+	}
+
+	// 4. 容器 NAT 网关对端（如 Docker Desktop host.docker.internal 192.168.65.1）+ LocalIP -> 采用 LocalIP。
+	if _, err := srv.processAgentReport(&model.AgentReport{
+		ClientID: "local-container-nat",
+		Secret:   "test-agent-secret",
+		Name:     "Container NAT Local",
+		IPv4:     "114.80.12.34",
+		LocalIP:  "127.0.0.1",
+		Stats:    &model.ProbeStats{HostName: "container-nat"},
+	}, "192.168.65.1"); err != nil {
+		t.Fatalf("容器 NAT 上报失败: %v", err)
+	}
+	s4, _ := serverRepo.GetByID("local-container-nat")
+	if s4.Host != "127.0.0.1" || s4.DetectedIPv4 != "127.0.0.1" {
+		t.Fatalf("容器 NAT 下本机节点应显示 127.0.0.1: host=%q v4=%q", s4.Host, s4.DetectedIPv4)
+	}
+
+	// 5. 公网对端即使附带伪造 LocalIP=127.0.0.1 也必须被忽略，仍以公网对端 203.0.113.10 为准。
+	if _, err := srv.processAgentReport(&model.AgentReport{
+		ClientID: "wan-spoofed-local",
+		Secret:   "test-agent-secret",
+		Name:     "WAN Spoofed",
+		IPv4:     "198.51.100.2",
+		LocalIP:  "127.0.0.1",
+		Stats:    &model.ProbeStats{HostName: "wan-spoof"},
+	}, "203.0.113.10"); err != nil {
+		t.Fatalf("公网节点上报失败: %v", err)
+	}
+	s5, _ := serverRepo.GetByID("wan-spoofed-local")
+	if s5.Host != "203.0.113.10" || s5.DetectedIPv4 != "203.0.113.10" {
+		t.Fatalf("公网对端不应被伪造 LocalIP 覆盖: host=%q v4=%q", s5.Host, s5.DetectedIPv4)
+	}
+
+	// 6. 非私网的 LocalIP=8.8.8.8 必须被忽略。
+	if _, err := srv.processAgentReport(&model.AgentReport{
+		ClientID: "local-invalid-public-localip",
+		Secret:   "test-agent-secret",
+		Name:     "Invalid LocalIP",
+		IPv4:     "198.51.100.3",
+		LocalIP:  "8.8.8.8",
+		Stats:    &model.ProbeStats{HostName: "invalid-local"},
+	}, "172.19.0.1"); err != nil {
+		t.Fatalf("非法 LocalIP 测试上报失败: %v", err)
+	}
+	s6, _ := serverRepo.GetByID("local-invalid-public-localip")
+	if s6.Host != "198.51.100.3" || s6.DetectedIPv4 != "198.51.100.3" {
+		t.Fatalf("非私网 LocalIP 不应生效: host=%q v4=%q", s6.Host, s6.DetectedIPv4)
 	}
 }
 

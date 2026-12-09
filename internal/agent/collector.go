@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -82,12 +83,14 @@ type Collector struct {
 	nvidiaAvail   bool
 	gpuLastCheck  time.Time
 
-	// 细粒度硬件采集缓存（进程数 / 多磁盘分区 / 温度传感器）
-	extraMu        sync.Mutex
-	extraLastCheck time.Time
-	lastProcCount  int
-	lastPartitions []model.DiskPartitionInfo
-	lastTemps      []model.TemperatureSensor
+	// 细粒度硬件采集缓存（进程数 / 多磁盘分区 / 温度传感器 / 网卡与 IP）
+	extraMu           sync.Mutex
+	extraLastCheck    time.Time
+	lastProcCount     int
+	lastPartitions    []model.DiskPartitionInfo
+	lastTemps         []model.TemperatureSensor
+	netIfaceLastCheck time.Time
+	lastNetIfaces     []model.NetInterfaceInfo
 
 	connMu           sync.Mutex
 	lastTCPConnCount int
@@ -132,6 +135,7 @@ func (c *Collector) Collect(serverID string) *model.ProbeStats {
 	c.collectNetwork(stats, now)
 	c.collectTCPConns(stats)
 	c.collectExtraHardware(stats)
+	c.collectNetInterfaces(stats)
 	c.collectGPU(stats)
 	stats.XrayActive = c.xrayActive()
 	singBox := c.singBoxActive()
@@ -368,13 +372,7 @@ func (c *Collector) collectExtraHardware(stats *model.ProbeStats) {
 		stats.ProcessCount = cnt
 	}
 
-	// 2. Multi-disk partitions (only when running against real /proc or mounts exists)
-	if data, err := os.ReadFile(c.procPath("mounts")); err == nil {
-		c.collectLinuxDiskPartitions(stats, data)
-		c.lastPartitions = stats.DiskPartitions
-	}
-
-	// 3. Temperature sensors (thermal_zone + hwmon, only on real Linux sysfs)
+	// 2. Temperature sensors (thermal_zone + hwmon, only on real Linux sysfs)
 	if c.procRoot == "/proc" {
 		temps := readLinuxTemperatures()
 		c.lastTemps = temps
@@ -463,15 +461,162 @@ func isVirtualFSType(fs string) bool {
 	case "proc", "sysfs", "tmpfs", "devtmpfs", "devpts", "cgroup", "cgroup2",
 		"pstore", "securityfs", "debugfs", "tracefs", "hugetlbfs", "mqueue",
 		"fusectl", "configfs", "binfmt_misc", "autofs", "efivarfs", "squashfs",
-		"overlay", "nsfs", "rpc_pipefs", "devfs", "fdescfs":
+		"overlay", "nsfs", "rpc_pipefs", "devfs", "fdescfs",
+		"iso9660", "udf", "ramfs", "bpf",
+		"fuse.lxcfs", "fuse.gvfsd-fuse", "fuse.portal", "fuse.snapfuse":
 		return true
 	default:
 		return false
 	}
 }
 
-func hasRealDevicePrefix(dev string) bool {
-	return strings.HasPrefix(dev, "/dev/")
+func isRealBlockDevice(dev, fsType string) bool {
+	if strings.EqualFold(strings.TrimSpace(fsType), "zfs") {
+		return strings.TrimSpace(dev) != ""
+	}
+	if !strings.HasPrefix(dev, "/dev/") {
+		return false
+	}
+	for _, skip := range []string{"/dev/loop", "/dev/ram", "/dev/zram", "/dev/sr", "/dev/cdrom"} {
+		if strings.HasPrefix(dev, skip) {
+			return false
+		}
+	}
+	return true
+}
+
+func isIgnoredMountPath(mount string) bool {
+	for _, prefix := range []string{"/snap/", "/var/lib/docker/", "/var/lib/containerd/", "/run/docker/", "/run/containerd/"} {
+		if mount == strings.TrimSuffix(prefix, "/") || strings.HasPrefix(mount, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func isDarwinHelperMount(mount string) bool {
+	switch mount {
+	case "/System/Volumes/VM",
+		"/System/Volumes/Preboot",
+		"/System/Volumes/Update",
+		"/System/Volumes/xarts",
+		"/System/Volumes/iSCPreboot",
+		"/System/Volumes/Hardware",
+		"/System/Volumes/Recovery",
+		"/private/var/vm",
+		"/dev":
+		return true
+	}
+	return strings.HasPrefix(mount, "/System/Volumes/Update/")
+}
+
+func unescapeMountPath(raw string) string {
+	if !strings.ContainsRune(raw, '\\') {
+		return raw
+	}
+	replacer := strings.NewReplacer(
+		`\040`, " ",
+		`\011`, "\t",
+		`\012`, "\n",
+		`\134`, `\`,
+	)
+	return replacer.Replace(raw)
+}
+
+// apfsContainerKey normalizes macOS APFS volume slice device paths such as
+// "/dev/disk3s1s1" or "/dev/disk3s5" to their shared APFS container "/dev/disk3".
+func apfsContainerKey(dev string) string {
+	if !strings.HasPrefix(dev, "/dev/disk") {
+		return dev
+	}
+	rest := strings.TrimPrefix(dev, "/dev/disk")
+	if idx := strings.IndexByte(rest, 's'); idx > 0 {
+		return "/dev/disk" + rest[:idx]
+	}
+	return dev
+}
+
+func diskMountPriority(mount string, isDarwin, isAPFS bool) int {
+	if isDarwin && isAPFS {
+		if mount == "/System/Volumes/Data" {
+			return 0
+		}
+		if mount == "/" {
+			return 1
+		}
+		return 2
+	}
+	if mount == "/" {
+		return 0
+	}
+	return 1
+}
+
+func dedupeDiskPartitions(parts []model.DiskPartitionInfo, isDarwin bool) []model.DiskPartitionInfo {
+	if len(parts) == 0 {
+		return nil
+	}
+	type entry struct {
+		idx  int
+		prio int
+		part model.DiskPartitionInfo
+	}
+	byKey := make(map[string]entry, len(parts))
+	var order []string
+
+	for _, p := range parts {
+		if isDarwin && isDarwinHelperMount(p.MountPoint) {
+			continue
+		}
+		if isIgnoredMountPath(p.MountPoint) {
+			continue
+		}
+		isAPFS := strings.EqualFold(p.FSType, "apfs")
+		isZFS := strings.EqualFold(p.FSType, "zfs")
+
+		var key string
+		switch {
+		case isDarwin && isAPFS && p.Device != "":
+			key = "apfs:" + apfsContainerKey(p.Device)
+		case isZFS && p.Device != "":
+			pool := strings.SplitN(p.Device, "/", 2)[0]
+			key = "zfs:" + pool
+		case p.Device != "":
+			key = "dev:" + p.Device
+		default:
+			key = "mnt:" + p.MountPoint
+		}
+
+		prio := diskMountPriority(p.MountPoint, isDarwin, isAPFS)
+		if existing, ok := byKey[key]; ok {
+			if prio < existing.prio {
+				byKey[key] = entry{idx: existing.idx, prio: prio, part: p}
+			}
+			continue
+		}
+		byKey[key] = entry{idx: len(order), prio: prio, part: p}
+		order = append(order, key)
+	}
+
+	res := make([]model.DiskPartitionInfo, 0, len(order))
+	for _, k := range order {
+		res = append(res, byKey[k].part)
+	}
+	return res
+}
+
+func aggregateDiskUsage(parts []model.DiskPartitionInfo) (total, used uint64, percent float64) {
+	for _, p := range parts {
+		if p.Total == 0 {
+			continue
+		}
+		total += p.Total
+		used += p.Used
+	}
+	if total > 0 {
+		percent = float64(used) / float64(total) * 100.0
+	}
+	return total, used, percent
 }
 
 func (c *Collector) collectNetwork(stats *model.ProbeStats, now time.Time) {
@@ -1021,4 +1166,150 @@ func readUintOrFloatFile(path string) float64 {
 		return 0
 	}
 	return v
+}
+
+func (c *Collector) collectNetInterfaces(stats *model.ProbeStats) {
+	c.extraMu.Lock()
+	defer c.extraMu.Unlock()
+
+	now := time.Now()
+	if !c.netIfaceLastCheck.IsZero() && now.Sub(c.netIfaceLastCheck) < 15*time.Second {
+		stats.NetInterfaces = c.lastNetIfaces
+		return
+	}
+	c.netIfaceLastCheck = now
+
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		stats.NetInterfaces = c.lastNetIfaces
+		return
+	}
+	list := buildNetInterfaceInfos(ifaces, func(iface net.Interface) ([]net.Addr, error) {
+		return iface.Addrs()
+	})
+	c.lastNetIfaces = list
+	stats.NetInterfaces = list
+}
+
+func buildNetInterfaceInfos(ifaces []net.Interface, addrsFn func(net.Interface) ([]net.Addr, error)) []model.NetInterfaceInfo {
+	if len(ifaces) == 0 {
+		return nil
+	}
+	res := make([]model.NetInterfaceInfo, 0, len(ifaces))
+	for _, iface := range ifaces {
+		up := iface.Flags&net.FlagUp != 0
+		loopback := iface.Flags&net.FlagLoopback != 0
+		virtual := !loopback && model.IsVirtualNetInterface(iface.Name)
+		mac := strings.TrimSpace(iface.HardwareAddr.String())
+
+		var v4List, v6List []string
+		seenV4 := make(map[string]struct{})
+		seenV6 := make(map[string]struct{})
+		if addrsFn != nil {
+			if addrs, err := addrsFn(iface); err == nil {
+				for _, addr := range addrs {
+					ipNet, ok := addr.(*net.IPNet)
+					if !ok || ipNet.IP == nil {
+						continue
+					}
+					ones, _ := ipNet.Mask.Size()
+					if v4 := ipNet.IP.To4(); v4 != nil {
+						cidr := fmt.Sprintf("%s/%d", v4.String(), ones)
+						if _, dup := seenV4[cidr]; !dup {
+							seenV4[cidr] = struct{}{}
+							v4List = append(v4List, cidr)
+						}
+					} else {
+						cidr := fmt.Sprintf("%s/%d", ipNet.IP.String(), ones)
+						if _, dup := seenV6[cidr]; !dup {
+							seenV6[cidr] = struct{}{}
+							v6List = append(v6List, cidr)
+						}
+					}
+				}
+			}
+		}
+
+		sort.Slice(v4List, func(i, j int) bool {
+			ri, rj := cidrSortRank(v4List[i], true), cidrSortRank(v4List[j], true)
+			if ri != rj {
+				return ri < rj
+			}
+			return v4List[i] < v4List[j]
+		})
+		sort.Slice(v6List, func(i, j int) bool {
+			ri, rj := cidrSortRank(v6List[i], false), cidrSortRank(v6List[j], false)
+			if ri != rj {
+				return ri < rj
+			}
+			return v6List[i] < v6List[j]
+		})
+
+		res = append(res, model.NetInterfaceInfo{
+			Name:     iface.Name,
+			MAC:      mac,
+			Up:       up,
+			Loopback: loopback,
+			Virtual:  virtual,
+			IPv4:     v4List,
+			IPv6:     v6List,
+		})
+	}
+
+	sort.Slice(res, func(i, j int) bool {
+		ri, rj := netIfaceSortRank(res[i]), netIfaceSortRank(res[j])
+		if ri != rj {
+			return ri < rj
+		}
+		hasIPi := len(res[i].IPv4)+len(res[i].IPv6) > 0
+		hasIPj := len(res[j].IPv4)+len(res[j].IPv6) > 0
+		if hasIPi != hasIPj {
+			return hasIPi
+		}
+		return res[i].Name < res[j].Name
+	})
+	return res
+}
+
+func netIfaceSortRank(info model.NetInterfaceInfo) int {
+	if !info.Up {
+		return 3
+	}
+	if info.Loopback {
+		return 2
+	}
+	if info.Virtual {
+		return 1
+	}
+	return 0
+}
+
+func cidrSortRank(cidr string, isV4 bool) int {
+	ipStr := cidr
+	if idx := strings.IndexByte(cidr, '/'); idx != -1 {
+		ipStr = cidr[:idx]
+	}
+	ip := net.ParseIP(ipStr)
+	if ip == nil {
+		return 9
+	}
+	if isV4 {
+		if ip.IsLinkLocalUnicast() {
+			return 2
+		}
+		if ip.IsLoopback() {
+			return 1
+		}
+		return 0
+	}
+	if ip.IsLoopback() {
+		return 3
+	}
+	if ip.IsLinkLocalUnicast() {
+		return 2
+	}
+	if ip.IsPrivate() {
+		return 1
+	}
+	return 0
 }
