@@ -199,24 +199,18 @@ func (m *Manager) SetTrafficGetter(fn MonthTrafficGetter) {
 // profile_id 为空 → 内置默认方案（与引入该字段前的行为一致）。
 // 查不到（方案被删而引用未清）→ 同样退回默认方案，但这是**可观测的降级**：
 // cacheKey 会写入 missing 标记，使键必然与「方案存在」时不同。
-// loadProfile 加载输出挂载的整形方案，编译为渲染期形态。
-//
-// 返回指针且**四种「无方案」状态都返回 nil**——没挂方案、仓储未注入、
-// 引用的方案已被删除、方案一个组都没定义。nil 会交给
-// RenderWithProfile 按格式分流到各自的默认方案（Clash 用中文组名、
-// sing-box 用 proxy / auto）。绝不能在这里替下游选定 defaultRenderProfile()：
-// 那会让 sing-box 拿到 Clash 的组名，存量订阅的组 tag 随升级静默突变
-// （由 TestServeOutputSingboxDefaultKeepsLegacyTags 锁定）。
-func (m *Manager) loadProfile(out *model.SubscriptionOutput) (*RenderProfile, error) {
-	if out.ProfileID == "" || m.profileRepo == nil {
+func (m *Manager) loadRawProfile(out *model.SubscriptionOutput) (*model.SubProfile, error) {
+	if out == nil || out.ProfileID == "" || m.profileRepo == nil {
 		return nil, nil
 	}
-	p, err := m.profileRepo.GetByID(out.ProfileID)
-	if err != nil {
-		return nil, err
-	}
+	return m.profileRepo.GetByID(out.ProfileID)
+}
+
+func renderProfileFromModel(out *model.SubscriptionOutput, p *model.SubProfile) (*RenderProfile, error) {
 	if p == nil {
-		log.Printf("[订阅转换] 输出 %s 引用的整形方案 %s 不存在，退回默认方案", out.ID, out.ProfileID)
+		if out != nil && out.ProfileID != "" {
+			log.Printf("[订阅转换] 输出 %s 引用的整形方案 %s 不存在，退回默认方案", out.ID, out.ProfileID)
+		}
 		return nil, nil
 	}
 	if len(p.Groups) == 0 {
@@ -229,6 +223,35 @@ func (m *Manager) loadProfile(out *model.SubscriptionOutput) (*RenderProfile, er
 		return nil, err
 	}
 	return &rp, nil
+}
+
+// loadProfile 加载输出挂载的整形方案，编译为渲染期形态。
+//
+// 返回指针且**四种「无方案」状态都返回 nil**——没挂方案、仓储未注入、
+// 引用的方案已被删除、方案一个组都没定义。nil 会交给
+// RenderWithProfile 按格式分流到各自的默认方案（Clash 用中文组名、
+// sing-box 用 proxy / auto）。绝不能在这里替下游选定 defaultRenderProfile()：
+// 那会让 sing-box 拿到 Clash 的组名，存量订阅的组 tag 随升级静默突变
+// （由 TestServeOutputSingboxDefaultKeepsLegacyTags 锁定）。
+func (m *Manager) loadProfile(out *model.SubscriptionOutput) (*RenderProfile, error) {
+	p, err := m.loadRawProfile(out)
+	if err != nil {
+		return nil, err
+	}
+	return renderProfileFromModel(out, p)
+}
+
+// resolveEffectiveRules 统一解析输出订阅生效的节点转换规则：
+// 若关联的 SubProfile 已配置声明式 NodePipeline，则以其为唯一真实源；
+// 否则兼容回退到旧版 out.RuleIDs。
+func (m *Manager) resolveEffectiveRules(out *model.SubscriptionOutput, rawProfile *model.SubProfile) ([]*model.ConversionRule, error) {
+	if rawProfile != nil && rawProfile.NodePipeline != nil {
+		return []*model.ConversionRule{rawProfile.NodePipeline.ToConversionRule()}, nil
+	}
+	if out == nil {
+		return nil, nil
+	}
+	return m.loadRules(out.RuleIDs)
 }
 
 // SetChangeHook 注册状态变更回调。
@@ -1134,16 +1157,22 @@ func (m *Manager) PreviewOutput(ctx context.Context, outputID string, formatOver
 	}
 	preview.Format = string(format)
 
-	rules, err := m.loadRules(out.RuleIDs)
-	if err != nil {
-		preview.Error = err.Error()
+	rawProfile, pErr := m.loadRawProfile(out)
+	if pErr != nil {
+		preview.Error = pErr.Error()
+		preview.ElapsedMS = time.Since(start).Milliseconds()
+		return preview
+	}
+	profile, pErr := renderProfileFromModel(out, rawProfile)
+	if pErr != nil {
+		preview.Error = pErr.Error()
 		preview.ElapsedMS = time.Since(start).Milliseconds()
 		return preview
 	}
 
-	profile, pErr := m.loadProfile(out)
-	if pErr != nil {
-		preview.Error = pErr.Error()
+	rules, err := m.resolveEffectiveRules(out, rawProfile)
+	if err != nil {
+		preview.Error = err.Error()
 		preview.ElapsedMS = time.Since(start).Milliseconds()
 		return preview
 	}
@@ -1210,12 +1239,22 @@ func (m *Manager) PreviewCandidate(ctx context.Context, out *model.SubscriptionO
 	}
 	preview.Format = string(format)
 
+	rawProfile, lpErr := m.loadRawProfile(out)
+	if lpErr != nil {
+		preview.Error = lpErr.Error()
+		preview.ElapsedMS = time.Since(start).Milliseconds()
+		return preview
+	}
+
 	var rules []*model.ConversionRule
 	var err error
-	if len(inlineRules) > 0 {
+	switch {
+	case len(inlineRules) > 0:
 		rules = inlineRules
-	} else if len(out.RuleIDs) > 0 {
-		rules, err = m.loadRules(out.RuleIDs)
+	case inlineProfile != nil && inlineProfile.NodePipeline != nil:
+		rules = []*model.ConversionRule{inlineProfile.NodePipeline.ToConversionRule()}
+	default:
+		rules, err = m.resolveEffectiveRules(out, rawProfile)
 		if err != nil {
 			preview.Error = err.Error()
 			preview.ElapsedMS = time.Since(start).Milliseconds()
@@ -1233,10 +1272,10 @@ func (m *Manager) PreviewCandidate(ctx context.Context, out *model.SubscriptionO
 		}
 		profile = &rp
 	} else {
-		var lpErr error
-		profile, lpErr = m.loadProfile(out)
-		if lpErr != nil {
-			preview.Error = lpErr.Error()
+		var rpErr error
+		profile, rpErr = renderProfileFromModel(out, rawProfile)
+		if rpErr != nil {
+			preview.Error = rpErr.Error()
 			preview.ElapsedMS = time.Since(start).Milliseconds()
 			return preview
 		}
@@ -1310,7 +1349,11 @@ func (m *Manager) ServeOutput(ctx context.Context, outputID string, formatOverri
 		format = formatOverride
 	}
 
-	rules, err := m.loadRules(out.RuleIDs)
+	rawProfile, pErr := m.loadRawProfile(out)
+	if pErr != nil {
+		return nil, pErr
+	}
+	rules, err := m.resolveEffectiveRules(out, rawProfile)
 	if err != nil {
 		return nil, err
 	}
@@ -1325,7 +1368,7 @@ func (m *Manager) ServeOutput(ctx context.Context, outputID string, formatOverri
 		return m.finishServe(out, cached, format, false), nil
 	}
 
-	profile, pErr := m.loadProfile(out)
+	profile, pErr := renderProfileFromModel(out, rawProfile)
 	if pErr != nil {
 		return nil, pErr
 	}
@@ -1443,12 +1486,15 @@ func (m *Manager) cacheKey(out *model.SubscriptionOutput, rules []*model.Convers
 	h.Write([]byte("|"))
 	h.Write([]byte(out.UpdatedAt.UTC().Format(time.RFC3339Nano)))
 	h.Write([]byte("|"))
-	// 多规则：按 ID 排序后逐一纳入，任一规则变更都会产生新键
+	// 多规则：按 ID 排序后逐一纳入，任一规则或内嵌管道变更都会产生新键
 	sortedRules := append([]*model.ConversionRule(nil), rules...)
 	sort.SliceStable(sortedRules, func(i, j int) bool {
 		return sortedRules[i].ID < sortedRules[j].ID
 	})
 	for _, rule := range sortedRules {
+		if rule == nil {
+			continue
+		}
 		h.Write([]byte(rule.ID))
 		h.Write([]byte("@"))
 		h.Write([]byte(rule.UpdatedAt.UTC().Format(time.RFC3339Nano)))
@@ -1507,6 +1553,12 @@ func (m *Manager) cacheKey(out *model.SubscriptionOutput, rules []*model.Convers
 			h.Write([]byte(p.ID))
 			h.Write([]byte("@"))
 			h.Write([]byte(p.UpdatedAt.UTC().Format(time.RFC3339Nano)))
+			if p.NodePipeline != nil {
+				if npBytes, jerr := json.Marshal(p.NodePipeline); jerr == nil {
+					h.Write([]byte("#np="))
+					h.Write(npBytes)
+				}
+			}
 		}
 	}
 

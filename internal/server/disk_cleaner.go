@@ -9,7 +9,6 @@ import (
 
 	"qy-dash/internal/cleaner"
 	"qy-dash/internal/model"
-	"qy-dash/internal/ssh"
 )
 
 // handleServerCleanDisk handles POST /api/v1/servers/:id/clean-disk
@@ -49,33 +48,16 @@ func (s *Server) handleServerCleanDisk(w http.ResponseWriter, r *http.Request, s
 	})
 }
 
-// PerformDiskClean executes disk cleanup on the target server via agentRunner or SSH
+// PerformDiskClean executes disk cleanup on the target server via Agent runner
 func (s *Server) PerformDiskClean(ctx context.Context, serverID string) (*cleaner.CleanResult, error) {
 	srv, err := s.serverRepo.GetByID(serverID)
 	if err != nil || srv == nil {
 		return nil, fmt.Errorf("服务器不存在")
 	}
 
-	agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	runner, err := s.getAgentRunner(ctx, srv)
 	if err != nil {
 		return nil, fmt.Errorf("无法建立与主机的执行通道: %w", err)
-	}
-
-	var runner func(cmd string) (string, error)
-	if agentRunner != nil {
-		runner = agentRunner
-	} else if rawCred != "" {
-		client, dialErr := ssh.DialContext(ctx, srv, rawCred, 10*time.Second)
-		if dialErr != nil {
-			return nil, fmt.Errorf("SSH 连接失败: %w", dialErr)
-		}
-		defer client.Close()
-		runner = func(cmd string) (string, error) {
-			out, _, err := client.RunContext(ctx, cmd)
-			return out, err
-		}
-	} else {
-		return nil, fmt.Errorf("目标主机未在线且未配置 SSH 登录凭证")
 	}
 
 	res, err := cleaner.ExecCleanup(ctx, runner)

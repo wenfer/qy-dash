@@ -71,10 +71,10 @@ func TestWARPConfigSaveOrderAndSecretPreservation(t *testing.T) {
 	}
 
 	// 1. Failing runner MUST NOT persist WARP config to DB
-	srv.runnerProvider = func(ctx context.Context, s *model.Server) (func(string) (string, error), string, error) {
+	srv.runnerProvider = func(ctx context.Context, s *model.Server) (func(string) (string, error), error) {
 		return func(script string) (string, error) {
 			return "sing-box check failed", fmt.Errorf("simulated check failure")
-		}, "", nil
+		}, nil
 	}
 	failRec := authedReq(http.MethodPut, "/api/v1/servers/"+targetSrv.ID+"/warp", model.ServerWARPConfig{
 		Enabled:      true,
@@ -94,11 +94,11 @@ func TestWARPConfigSaveOrderAndSecretPreservation(t *testing.T) {
 
 	// 2. Working runner applies AnyTLS + WARP config first, then persists
 	var deployedScript string
-	srv.runnerProvider = func(ctx context.Context, s *model.Server) (func(string) (string, error), string, error) {
+	srv.runnerProvider = func(ctx context.Context, s *model.Server) (func(string) (string, error), error) {
 		return func(script string) (string, error) {
 			deployedScript = script
 			return "ok", nil
-		}, "", nil
+		}, nil
 	}
 	okRec := authedReq(http.MethodPut, "/api/v1/servers/"+targetSrv.ID+"/warp", model.ServerWARPConfig{
 		Enabled:      true,

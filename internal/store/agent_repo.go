@@ -3,168 +3,19 @@ package store
 import (
 	"database/sql"
 	"fmt"
-	"strconv"
-	"strings"
 	"time"
 
-	"qy-dash/internal/config"
 	"qy-dash/internal/model"
 )
 
 type AgentRepository struct {
-	db           *sql.DB
-	settingsRepo *SettingsRepository
+	db *sql.DB
 }
 
-func NewAgentRepository(db *sql.DB, settingsRepo *SettingsRepository) *AgentRepository {
+func NewAgentRepository(db *sql.DB, _ *SettingsRepository) *AgentRepository {
 	return &AgentRepository{
-		db:           db,
-		settingsRepo: settingsRepo,
+		db: db,
 	}
-}
-
-// MaskAPIKey returns a masked representation of the API key showing only the last 4 characters.
-func MaskAPIKey(key string) string {
-	trimmed := strings.TrimSpace(key)
-	if trimmed == "" {
-		return ""
-	}
-	if len(trimmed) <= 4 {
-		return "****"
-	}
-	return "..." + trimmed[len(trimmed)-4:]
-}
-
-// SaveAIConfig encrypts and stores the AI Agent configuration in settings table.
-func (r *AgentRepository) SaveAIConfig(cfg *model.AIAgentConfig, crypto *config.CryptoService) error {
-	if cfg == nil {
-		return fmt.Errorf("配置不能为空")
-	}
-	cfg.Normalize()
-
-	// Only update API Key if a new one is provided
-	if strings.TrimSpace(cfg.APIKey) != "" {
-		encryptedKey, err := crypto.EncryptString(cfg.APIKey)
-		if err != nil {
-			return fmt.Errorf("加密 API Key 失败: %w", err)
-		}
-		if err := r.settingsRepo.Set(model.SettingKeyAIAPIKey, encryptedKey); err != nil {
-			return err
-		}
-	}
-
-	fields := map[string]string{
-		model.SettingKeyAIBaseURL:         cfg.BaseURL,
-		model.SettingKeyAIModel:           cfg.Model,
-		model.SettingKeyAIContextWindow:   strconv.Itoa(cfg.ContextWindow),
-		model.SettingKeyAIMaxOutputTokens: strconv.Itoa(cfg.MaxOutputTokens),
-		model.SettingKeyAITemperature:     fmt.Sprintf("%.2f", cfg.Temperature),
-		model.SettingKeyAIHeaders:         cfg.Headers,
-		model.SettingKeyPromptVersion:     cfg.PromptVersion,
-	}
-
-	for k, v := range fields {
-		encrypted, err := crypto.EncryptString(v)
-		if err != nil {
-			return fmt.Errorf("加密配置项 %s 失败: %w", k, err)
-		}
-		if err := r.settingsRepo.Set(k, encrypted); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
-// GetAIConfig loads and decrypts the AI Agent configuration, masking the API Key.
-func (r *AgentRepository) GetAIConfig(crypto *config.CryptoService) (*model.AIAgentConfig, error) {
-	cfg := &model.AIAgentConfig{}
-	cfg.Normalize()
-
-	// Helper to decrypt string setting
-	getDecrypted := func(key string) (string, error) {
-		valEnc, err := r.settingsRepo.Get(key)
-		if err != nil || len(valEnc) == 0 {
-			return "", err
-		}
-		return crypto.DecryptString(valEnc)
-	}
-
-	if rawKey, err := getDecrypted(model.SettingKeyAIAPIKey); err == nil && rawKey != "" {
-		cfg.APIKey = MaskAPIKey(rawKey)
-	}
-
-	if v, err := getDecrypted(model.SettingKeyAIBaseURL); err == nil && v != "" {
-		cfg.BaseURL = v
-	}
-	if v, err := getDecrypted(model.SettingKeyAIModel); err == nil && v != "" {
-		cfg.Model = v
-	}
-	if v, err := getDecrypted(model.SettingKeyAIHeaders); err == nil && v != "" {
-		cfg.Headers = v
-	}
-	if v, err := getDecrypted(model.SettingKeyPromptVersion); err == nil && v != "" {
-		cfg.PromptVersion = v
-	}
-
-	if v, err := getDecrypted(model.SettingKeyAIContextWindow); err == nil && v != "" {
-		if n, parseErr := strconv.Atoi(v); parseErr == nil && n > 0 {
-			cfg.ContextWindow = n
-		}
-	}
-	if v, err := getDecrypted(model.SettingKeyAIMaxOutputTokens); err == nil && v != "" {
-		if n, parseErr := strconv.Atoi(v); parseErr == nil && n > 0 {
-			cfg.MaxOutputTokens = n
-		}
-	}
-	if v, err := getDecrypted(model.SettingKeyAITemperature); err == nil && v != "" {
-		if f, parseErr := strconv.ParseFloat(v, 64); parseErr == nil && f >= 0 {
-			cfg.Temperature = f
-		}
-	}
-
-	return cfg, nil
-}
-
-// GetRawAPIKey retrieves the unmasked plaintext API Key for internal AI client requests.
-func (r *AgentRepository) GetRawAPIKey(crypto *config.CryptoService) (string, error) {
-	valEnc, err := r.settingsRepo.Get(model.SettingKeyAIAPIKey)
-	if err != nil || len(valEnc) == 0 {
-		return "", err
-	}
-	return crypto.DecryptString(valEnc)
-}
-
-// CreateFeedback records user feedback on a plan or plan step.
-func (r *AgentRepository) CreateFeedback(f *model.AgentFeedback) error {
-	query := `
-	INSERT INTO agent_feedback (id, trace_id, session_id, plan_id, step_seq, verdict, reason, model, prompt_version, skill_set_version, created_at)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`
-	if f.CreatedAt.IsZero() {
-		f.CreatedAt = time.Now().UTC()
-	}
-	_, err := r.db.Exec(query,
-		f.ID, f.TraceID, f.SessionID, f.PlanID, f.StepSeq, f.Verdict,
-		f.Reason, f.Model, f.PromptVersion, f.SkillSetVersion, f.CreatedAt,
-	)
-	return err
-}
-
-// RecordTrace records agent token consumption and performance metrics.
-func (r *AgentRepository) RecordTrace(t *model.AgentTrace) error {
-	query := `
-	INSERT INTO agent_trace (trace_id, session_id, request_tokens, response_tokens, skills, duration_ms, error, created_at)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-	`
-	if t.CreatedAt.IsZero() {
-		t.CreatedAt = time.Now().UTC()
-	}
-	_, err := r.db.Exec(query,
-		t.TraceID, t.SessionID, t.RequestTokens, t.ResponseTokens,
-		t.Skills, t.DurationMS, t.Error, t.CreatedAt,
-	)
-	return err
 }
 
 // CreateMCPToken creates a new temporary MCP token ensuring max 5 active tokens per user.

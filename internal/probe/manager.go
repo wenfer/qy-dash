@@ -37,23 +37,16 @@ type serverMonthCache struct {
 // 设为 60 秒：Agent 心跳间隔默认 3 秒，单次 HTTP 上报超时上限 8 秒，TCP Ping 测速 2 秒。
 // 在多节点高并发、跨大洲公网弱网抖动场景下，60 秒允许容忍多达 15~20 次心跳周期的网络波动、重传与排队，
 // 既符合业界（如哪吒探针、Prometheus）通用的 1 分钟离线告警标准，又能彻底杜绝瞬时公网抖动导致的频繁假离线与闪烁。
-const (
-	agentHeartbeatTimeout = 60 * time.Second
-	// sshPollInterval 限制走 SSH 兜底轮询时的最小建连间隔，避免每 3 秒一次高频 SSH 短连接触发 VPS 供应商连接数或防爆破风控。
-	sshPollInterval = 30 * time.Second
-)
+const agentHeartbeatTimeout = 60 * time.Second
 
-// Manager periodically probes all servers and maintains in-memory real-time metrics
+// Manager periodically checks server heartbeats and maintains in-memory real-time metrics
 type Manager struct {
 	mu              sync.RWMutex
-	collector       *Collector
 	serverRepo      *store.ServerRepository
 	nodeRepo        *store.NodeRepository
-	crypto          *config.CryptoService
 	interval        time.Duration
 	statsMap        map[string]*model.ProbeStats // serverID -> ProbeStats
 	lastReportedMap map[string]time.Time         // serverID -> LastReportedAt（纯内存维护，避免高频写入 SQLite）
-	lastSSHPollMap  map[string]time.Time         // serverID -> 上次 SSH 主动轮询时间
 	listeners       map[BroadcastListener]struct{}
 	listenerMu      sync.RWMutex
 	stopOnce        sync.Once
@@ -79,21 +72,18 @@ type Manager struct {
 func NewManager(
 	serverRepo *store.ServerRepository,
 	nodeRepo *store.NodeRepository,
-	crypto *config.CryptoService,
+	_ *config.CryptoService,
 	interval time.Duration,
 ) *Manager {
 	if interval <= 0 {
 		interval = 3 * time.Second
 	}
 	return &Manager{
-		collector:          NewCollector(),
 		serverRepo:         serverRepo,
 		nodeRepo:           nodeRepo,
-		crypto:             crypto,
 		interval:           interval,
 		statsMap:           make(map[string]*model.ProbeStats),
 		lastReportedMap:    make(map[string]time.Time),
-		lastSSHPollMap:     make(map[string]time.Time),
 		listeners:          make(map[BroadcastListener]struct{}),
 		stopChan:           make(chan struct{}),
 		lastRawStats:       make(map[string]rawNetStats),
@@ -196,127 +186,51 @@ func (m *Manager) pollAll() {
 }
 
 func (m *Manager) pollServer(server *model.Server) {
-	// If server is managed via C/S Agent or has no SSH credential
-	if server.AuthType == model.AuthTypeAgent || len(server.SSHCredentialEncrypted) == 0 {
-		m.mu.RLock()
-		stats := m.statsMap[server.ID]
-		lastReport, hasReport := m.lastReportedMap[server.ID]
-		m.mu.RUnlock()
+	m.mu.RLock()
+	stats := m.statsMap[server.ID]
+	lastReport, hasReport := m.lastReportedMap[server.ID]
+	m.mu.RUnlock()
 
-		// Heartbeat timeout check using authoritative server receipt time
-		timeout := agentTimeoutForServer(server)
-		isDead := false
-		if !hasReport || stats == nil {
-			if server.Status == model.ServerStatusOnline {
-				isDead = true
-			}
-		} else if time.Since(lastReport) > timeout {
+	// Heartbeat timeout check using authoritative server receipt time
+	timeout := agentTimeoutForServer(server)
+	isDead := false
+	if !hasReport || stats == nil {
+		if server.Status == model.ServerStatusOnline {
 			isDead = true
 		}
-
-		if isDead {
-			if server.Status != model.ServerStatusOffline {
-				oldStatus := server.Status
-				server.Status = model.ServerStatusOffline
-				server.PingLatencyMs = -1
-				if stats != nil {
-					m.mu.Lock()
-					if cur := m.statsMap[server.ID]; cur != nil {
-						cur.SSHReachable = false
-					}
-					m.mu.Unlock()
-				}
-				_ = m.serverRepo.UpdateStatus(server.ID, model.ServerStatusOffline, -1)
-				node, nodes := m.nodesWithServiceState(server.ID, nil)
-				m.mu.RLock()
-				hook := m.onStatusChange
-				if t, ok := m.lastReportedMap[server.ID]; ok && !t.IsZero() {
-					ts := t.UTC()
-					server.LastReportedAt = &ts
-				}
-				m.mu.RUnlock()
-				if hook != nil {
-					go hook(server, oldStatus, model.ServerStatusOffline)
-				}
-				m.broadcast(&model.ServerWithStats{
-					Server: *server,
-					Stats:  stats,
-					Node:   node,
-					Nodes:  nodes,
-				})
-			}
-		}
-		return
+	} else if time.Since(lastReport) > timeout {
+		isDead = true
 	}
 
-	// If server recently reported via Agent, skip SSH poll
-	m.mu.RLock()
-	cachedStats := m.statsMap[server.ID]
-	lastReport, hasReport := m.lastReportedMap[server.ID]
-	lastSSHPoll := m.lastSSHPollMap[server.ID]
-	m.mu.RUnlock()
-	if cachedStats != nil && hasReport && time.Since(lastReport) < agentTimeoutForServer(server) {
-		return
-	}
-	if cachedStats != nil && !lastSSHPoll.IsZero() && time.Since(lastSSHPoll) < sshPollInterval {
-		return
-	}
-	m.mu.Lock()
-	m.lastSSHPollMap[server.ID] = time.Now()
-	m.mu.Unlock()
-
-	rawCred, err := m.crypto.DecryptString(server.SSHCredentialEncrypted)
-	if err != nil {
-		return
-	}
-
-	stats, err := m.collector.Collect(server, rawCred)
-	newStatus := model.ServerStatusOnline
-	now := time.Now().UTC()
-	if err != nil || !stats.SSHReachable {
-		newStatus = model.ServerStatusOffline
-	} else {
-		m.mu.Lock()
-		m.lastReportedMap[server.ID] = now
-		m.mu.Unlock()
-		server.LastReportedAt = &now
-		m.recordTrafficDelta(server, stats)
-		m.recordMetricSample(server.ID, stats, now)
-	}
-
-	// Update in-memory cache
-	m.mu.Lock()
-	m.statsMap[server.ID] = stats
-	m.mu.Unlock()
-
-	// 仅当状态改变时才写入 SQLite，避免高频轮询引起频繁刷盘
-	if server.Status != newStatus {
+	if isDead && server.Status != model.ServerStatusOffline {
 		oldStatus := server.Status
-		_ = m.serverRepo.UpdateStatus(server.ID, newStatus, stats.PingLatencyMs)
-		server.Status = newStatus
+		server.Status = model.ServerStatusOffline
+		server.PingLatencyMs = -1
+		if stats != nil {
+			m.mu.Lock()
+			if cur := m.statsMap[server.ID]; cur != nil {
+				cur.SSHReachable = false
+			}
+			m.mu.Unlock()
+		}
+		_ = m.serverRepo.UpdateStatus(server.ID, model.ServerStatusOffline, -1)
+		node, nodes := m.nodesWithServiceState(server.ID, nil)
 		m.mu.RLock()
 		hook := m.onStatusChange
+		if t, ok := m.lastReportedMap[server.ID]; ok && !t.IsZero() {
+			ts := t.UTC()
+			server.LastReportedAt = &ts
+		}
 		m.mu.RUnlock()
 		if hook != nil {
-			go hook(server, oldStatus, newStatus)
+			go hook(server, oldStatus, model.ServerStatusOffline)
 		}
-	}
-	server.PingLatencyMs = stats.PingLatencyMs
-
-	// Report every protocol instance, with service state from its own core.
-	node, nodes := m.nodesWithServiceState(server.ID, stats)
-	sws := &model.ServerWithStats{Server: *server, Stats: stats, Node: node, Nodes: nodes}
-
-	// Broadcast to WebSocket listeners
-	m.broadcast(sws)
-
-	m.mu.RLock()
-	evalHook := m.onStatsEvaluated
-	m.mu.RUnlock()
-	if evalHook != nil && stats != nil && stats.SSHReachable {
-		srvCopy := *server
-		statsCopy := *stats
-		go evalHook(&srvCopy, &statsCopy)
+		m.broadcast(&model.ServerWithStats{
+			Server: *server,
+			Stats:  stats,
+			Node:   node,
+			Nodes:  nodes,
+		})
 	}
 }
 
@@ -523,24 +437,17 @@ func (m *Manager) BroadcastServer(server *model.Server) {
 	m.mu.RUnlock()
 
 	// Synchronize runtime status using authoritative receipt time
-	if server.AuthType == model.AuthTypeAgent || len(server.SSHCredentialEncrypted) == 0 {
-		if !hasReport || stats == nil || time.Since(lastReport) > agentTimeoutForServer(server) {
-			server.Status = model.ServerStatusOffline
-			server.PingLatencyMs = -1
-			if stats != nil {
-				stats.SSHReachable = false
-			}
-		} else {
-			server.Status = model.ServerStatusOnline
-			server.PingLatencyMs = stats.PingLatencyMs
-			t := lastReport.UTC()
-			server.LastReportedAt = &t
+	if !hasReport || stats == nil || time.Since(lastReport) > agentTimeoutForServer(server) {
+		server.Status = model.ServerStatusOffline
+		server.PingLatencyMs = -1
+		if stats != nil {
+			stats.SSHReachable = false
 		}
 	} else {
-		if stats != nil && !stats.SSHReachable {
-			server.Status = model.ServerStatusOffline
-			server.PingLatencyMs = -1
-		}
+		server.Status = model.ServerStatusOnline
+		server.PingLatencyMs = stats.PingLatencyMs
+		t := lastReport.UTC()
+		server.LastReportedAt = &t
 	}
 
 	node, nodes := m.nodesWithServiceState(server.ID, stats)
@@ -605,7 +512,6 @@ func (m *Manager) ForgetServer(serverID string) {
 	m.mu.Lock()
 	delete(m.statsMap, serverID)
 	delete(m.lastReportedMap, serverID)
-	delete(m.lastSSHPollMap, serverID)
 	m.mu.Unlock()
 
 	m.trafficMu.Lock()
@@ -1026,25 +932,18 @@ func (m *Manager) GetAllServersWithStats() ([]*model.ServerWithStats, error) {
 			stats = &cp
 		}
 		lastReport, hasReport := m.lastReportedMap[s.ID]
-		// Synchronize runtime status for agent-managed servers using authoritative server receipt time
-		if s.AuthType == model.AuthTypeAgent || len(s.SSHCredentialEncrypted) == 0 {
-			if !hasReport || stats == nil || time.Since(lastReport) > agentTimeoutForServer(s) {
-				s.Status = model.ServerStatusOffline
-				s.PingLatencyMs = -1
-				if stats != nil {
-					stats.SSHReachable = false
-				}
-			} else {
-				s.Status = model.ServerStatusOnline
-				s.PingLatencyMs = stats.PingLatencyMs
-				t := lastReport.UTC()
-				s.LastReportedAt = &t
+		// Synchronize runtime status using authoritative server receipt time
+		if !hasReport || stats == nil || time.Since(lastReport) > agentTimeoutForServer(s) {
+			s.Status = model.ServerStatusOffline
+			s.PingLatencyMs = -1
+			if stats != nil {
+				stats.SSHReachable = false
 			}
 		} else {
-			if stats != nil && !stats.SSHReachable {
-				s.Status = model.ServerStatusOffline
-				s.PingLatencyMs = -1
-			}
+			s.Status = model.ServerStatusOnline
+			s.PingLatencyMs = stats.PingLatencyMs
+			t := lastReport.UTC()
+			s.LastReportedAt = &t
 		}
 		nodes := nodesByServer[s.ID]
 		var primary *model.XrayNode
@@ -1100,14 +999,7 @@ func (m *Manager) GetGlobalOverview() (*model.GlobalOverview, error) {
 			}
 		}
 
-		isOnline := false
-		if item.Server.AuthType == model.AuthTypeAgent || len(item.Server.SSHCredentialEncrypted) == 0 {
-			isOnline = item.Server.Status == model.ServerStatusOnline
-		} else {
-			if (item.Stats != nil && item.Stats.SSHReachable) || item.Server.Status == model.ServerStatusOnline {
-				isOnline = true
-			}
-		}
+		isOnline := item.Server.Status == model.ServerStatusOnline
 
 		if isOnline {
 			overview.OnlineServers++

@@ -2,8 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowDownUp,
-  Bot,
-  Filter,
   Layers,
   Loader2,
   Plus,
@@ -32,29 +30,25 @@ import type {
 } from '../types';
 import { SubSourceCard } from './SubSourceCard';
 import { SubSourceForm } from './SubSourceForm';
-import { SubRuleForm } from './SubRuleForm';
 import { SubOutputCard } from './SubOutputCard';
 import { SubOutputForm } from './SubOutputForm';
 import { SubProfileForm } from './SubProfileForm';
 import { SubPreviewModal } from './SubPreviewModal';
 import { SubImportExportModal } from './SubImportExportModal';
 import { SubNodesManager } from './SubNodesManager';
-import { SubAIAgentTab } from './sub/SubAIAgentTab';
 
 interface SubscriptionPageProps {
   servers?: ServerWithStats[];
   initialTab?: SubTab;
   onTabChange?: (tab: SubTab) => void;
-  onOpenMCPSettings?: () => void;
 }
 
-export type SubTab = 'outputs' | 'sources' | 'rules' | 'profiles' | 'nodes' | 'agent';
+export type SubTab = 'outputs' | 'sources' | 'profiles' | 'nodes';
 
 export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
   servers,
   initialTab = 'outputs',
   onTabChange,
-  onOpenMCPSettings,
 }) => {
   const [activeTab, setActiveTab] = useState<SubTab>(initialTab);
   const [nodeTotalCount, setNodeTotalCount] = useState<number>(0);
@@ -231,27 +225,6 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
           </button>
 
           <button
-            onClick={() => handleTabSwitch('rules')}
-            className={`px-3 py-1.5 rounded text-xs transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
-              activeTab === 'rules'
-                ? 'bg-white/85 dark:bg-white/15 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
-          >
-            <Filter size={13} />
-            <span>转换规则</span>
-            <span
-              className={`px-1.5 py-0.5 rounded text-xs font-mono ${
-                activeTab === 'rules'
-                  ? 'text-slate-600 dark:text-slate-300'
-                  : 'text-slate-400 dark:text-slate-500'
-              }`}
-            >
-              全局
-            </span>
-          </button>
-
-          <button
             onClick={() => handleTabSwitch('profiles')}
             className={`px-3 py-1.5 rounded text-xs transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'profiles'
@@ -260,16 +233,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             }`}
           >
             <Layers size={13} />
-            <span>分流规则</span>
-            <span
-              className={`px-1.5 py-0.5 rounded text-xs font-mono ${
-                activeTab === 'profiles'
-                  ? 'text-slate-600 dark:text-slate-300'
-                  : 'text-slate-400 dark:text-slate-500'
-              }`}
-            >
-              全局
-            </span>
+            <span>订阅方案</span>
           </button>
 
           <button
@@ -293,21 +257,6 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                 {nodeTotalCount}
               </span>
             )}
-          </button>
-
-          <button
-            onClick={() => handleTabSwitch('agent')}
-            className={`px-3 py-1.5 rounded text-xs transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
-              activeTab === 'agent'
-                ? 'bg-white/85 dark:bg-white/15 text-slate-900 dark:text-white shadow-xs font-semibold border border-slate-200/60 dark:border-slate-700/80'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
-          >
-            <Bot size={13} className="text-accent" />
-            <span>AI 助手</span>
-            <span className="px-1.5 py-0.2 rounded text-3xs font-semibold bg-accent/15 text-accent">
-              Agent
-            </span>
           </button>
         </div>
 
@@ -425,7 +374,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                 {sources.length === 0 && !loading && (
                   <div className="text-center py-16 glass-modal rounded-lg space-y-3">
                     <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto">
-                      还没有订阅源。添加机场订阅链接后，可在「转换规则」中勾选「并入本系统自建节点」，
+                      还没有订阅源。添加机场订阅链接后，可在「订阅方案 → 节点清洗」中勾选「并入自建节点」，
                       让自建节点一起进入输出订阅。
                     </p>
                     <button
@@ -456,21 +405,12 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
               </div>
             )}
 
-            {/* 3. 全局转换规则 */}
-            {activeTab === 'rules' && (
-              <SubRuleForm
-                key={rules[0]?.id || 'global-sub-rule'}
-                rule={rules[0] || null}
-                isEmbedded
-                onSaved={() => loadData()}
-              />
-            )}
-
-            {/* 4. 全局分流规则 */}
+            {/* 3. 订阅方案（节点清洗 + 策略组 + 分流规则 + 规则集） */}
             {activeTab === 'profiles' && (
               <SubProfileForm
                 key={profiles[0]?.id || 'global-sub-profile'}
                 profile={profiles[0] || null}
+                defaultRule={rules[0] || null}
                 servers={servers}
                 isEmbedded
                 onSaved={() => loadData()}
@@ -483,15 +423,6 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                 initialSourceFilter={selectedSourceFilter}
                 refreshTrigger={nodesRefreshTrigger}
                 onNodesLoaded={setNodeTotalCount}
-              />
-            )}
-
-            {/* 6. 订阅转换 AI 助手 */}
-            {activeTab === 'agent' && (
-              <SubAIAgentTab
-                onSwitchTab={handleTabSwitch}
-                onRefreshData={handleGlobalRefresh}
-                onOpenMCPSettings={onOpenMCPSettings}
               />
             )}
           </>

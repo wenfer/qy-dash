@@ -109,6 +109,32 @@ export function useDashboardModals() {
     setTerminalShareModalOpen(false);
   }, []);
 
+  // File Manager modal
+  const [fileManagerModalOpen, setFileManagerModalOpen] = useState(false);
+  const [fileManagerItem, setFileManagerItem] = useState<ServerWithStats | null>(null);
+
+  const openFileManagerModal = useCallback((item: ServerWithStats) => {
+    setFileManagerItem(item);
+    setFileManagerModalOpen(true);
+  }, []);
+
+  const closeFileManagerModal = useCallback(() => {
+    setFileManagerModalOpen(false);
+  }, []);
+
+  // Port Forward modal
+  const [portForwardModalOpen, setPortForwardModalOpen] = useState(false);
+  const [portForwardItem, setPortForwardItem] = useState<ServerWithStats | null>(null);
+
+  const openPortForwardModal = useCallback((item: ServerWithStats) => {
+    setPortForwardItem(item);
+    setPortForwardModalOpen(true);
+  }, []);
+
+  const closePortForwardModal = useCallback(() => {
+    setPortForwardModalOpen(false);
+  }, []);
+
   // Agent upgrade modal
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [upgradeInfo, setUpgradeInfo] = useState<UpgradeInfo | null>(null);
@@ -221,11 +247,6 @@ export function useDashboardModals() {
   const [purgeReport, setPurgeReport] = useState<PurgeReportData | null>(null);
   const closePurgeReport = useCallback(() => setPurgeReport(null), []);
 
-  // Plugin Market modal
-  const [pluginMarketModalOpen, setPluginMarketModalOpen] = useState(false);
-  const openPluginMarketModal = useCallback(() => setPluginMarketModalOpen(true), []);
-  const closePluginMarketModal = useCallback(() => setPluginMarketModalOpen(false), []);
-
   // Run Script modal (from ServerDrawer)
   const [scriptRunModalOpen, setScriptRunModalOpen] = useState(false);
   const [scriptRunItem, setScriptRunItem] = useState<ServerWithStats | null>(null);
@@ -295,6 +316,18 @@ export function useDashboardModals() {
     openTerminalShareModal,
     closeTerminalShareModal,
 
+    // File manager modal
+    fileManagerModalOpen,
+    fileManagerItem,
+    openFileManagerModal,
+    closeFileManagerModal,
+
+    // Port forward modal
+    portForwardModalOpen,
+    portForwardItem,
+    openPortForwardModal,
+    closePortForwardModal,
+
     // Upgrade modal
     upgradeModalOpen,
     upgradeInfo,
@@ -348,11 +381,6 @@ export function useDashboardModals() {
     purgeReport,
     setPurgeReport,
     closePurgeReport,
-
-    // Plugin Market modal
-    pluginMarketModalOpen,
-    openPluginMarketModal,
-    closePluginMarketModal,
 
     // Run Script modal
     scriptRunModalOpen,

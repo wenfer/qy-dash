@@ -1303,14 +1303,14 @@ func TestSyncProxyClientsDynamicUpdate(t *testing.T) {
 
 	// 记录远端执行的脚本
 	var appliedScripts []string
-	srv.runnerProvider = func(ctx context.Context, s *model.Server) (func(string) (string, error), string, error) {
+	srv.runnerProvider = func(ctx context.Context, s *model.Server) (func(string) (string, error), error) {
 		return func(script string) (string, error) {
 			appliedScripts = append(appliedScripts, script)
 			if strings.Contains(script, "echo \"BIN:") {
 				return "BIN:/usr/local/bin/xray\nCONF:/usr/local/etc/xray/config.json\n", nil
 			}
 			return "ok", nil
-		}, "", nil
+		}, nil
 	}
 
 	hasInLastApply := func(target string) bool {
@@ -1439,11 +1439,11 @@ func TestSyncProxyClientsDynamicUpdate_Singbox(t *testing.T) {
 	}
 
 	var appliedScripts []string
-	srv.runnerProvider = func(ctx context.Context, s *model.Server) (func(string) (string, error), string, error) {
+	srv.runnerProvider = func(ctx context.Context, s *model.Server) (func(string) (string, error), error) {
 		return func(script string) (string, error) {
 			appliedScripts = append(appliedScripts, script)
 			return "ok", nil
-		}, "", nil
+		}, nil
 	}
 
 	hasInLastApply := func(target string) bool {

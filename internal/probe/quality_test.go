@@ -151,7 +151,7 @@ IP_API_RAW={"status":"success","country":"Hong Kong","countryCode":"HK","query":
 ===END_RESULT===`, nil
 	}
 
-	res, err := tester.RunTest(context.Background(), server, "", mockRunner)
+	res, err := tester.RunTest(context.Background(), server, mockRunner)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

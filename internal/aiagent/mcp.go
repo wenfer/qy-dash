@@ -556,10 +556,26 @@ func (h *MCPHandler) handleResourcesRead(params json.RawMessage) (any, *JSONRPCE
 	case "qydash://schema/profile":
 		schemaDef := map[string]any{
 			"type":        "object",
-			"description": "分流方案 (SubProfile) 完整结构契约，包含策略组定义 (ProxyGroupDef)、分流规则与外部规则集",
+			"description": "分流方案 (SubProfile) 完整结构契约，包含声明式节点管道 (node_pipeline)、策略组定义 (ProxyGroupDef)、分流规则与外部规则集",
 			"properties": map[string]any{
 				"name":        "string (方案名称，必填，如「标准精简分流」)",
 				"description": "string (方案描述，可选)",
+				"node_pipeline": map[string]any{
+					"description":        "节点级清洗、筛选、去重、重命名、排序与自建节点并入管道（可选，存在时优先于 legacy rule_ids）",
+					"include_keywords":   "string (包含关键字，逗号分隔)",
+					"exclude_keywords":   "string (排除关键字，逗号分隔)",
+					"protocols":          "string (协议白名单，逗号分隔)",
+					"filter_expired":     "boolean (剔除过期/引流占位节点)",
+					"filter_invalid":     "boolean (剔除不可用节点)",
+					"filter_emoji":       "boolean (过滤 Emoji)",
+					"dedup_by":           "string (host_port | full_link | name)",
+					"rename_template":    "string (重命名模板，如「{region} {name}」)",
+					"keep_original_name": "boolean (保留原始名称)",
+					"sort_by":            "string (source | name | region)",
+					"max_nodes":          "integer (最大节点数，0 为不限)",
+					"embed_local_nodes":  "boolean (是否自动并入本系统自建节点)",
+					"dialer_proxy":       "string (前置跳板代理)",
+				},
 				"groups": []map[string]any{
 					{
 						"name":              "string (策略组名称，如「🚀 节点选择」或「🇭🇰 香港节点」，必填)",
@@ -619,7 +635,7 @@ func (h *MCPHandler) handleResourcesRead(params json.RawMessage) (any, *JSONRPCE
 	case "qydash://schema/rule":
 		schemaDef := map[string]any{
 			"type":        "object",
-			"description": "转换规则 (ConversionRule) 字段结构定义",
+			"description": "转换规则 (ConversionRule) 兼容字段契约（新方案已统一收敛至 SubProfile.node_pipeline）",
 			"properties": map[string]any{
 				"name":             "string (规则名称，必填)",
 				"include_keywords": "string (包含关键字，逗号分隔)",

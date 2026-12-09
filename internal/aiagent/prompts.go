@@ -1,11 +1,5 @@
 package aiagent
 
-import (
-	"strings"
-)
-
-const PromptVersion = "v0.3"
-
 // L1: 身份与边界
 const SystemPromptL1 = `【角色身份】
 你是 QY-DASH 系统的订阅转换配置助手（Subscription AI Agent）。你的核心任务是协助用户快速、准确地创建和调整订阅转换配置，产出可用的订阅链接。
@@ -225,78 +219,4 @@ var ScenarioTemplates = []ScenarioTemplate{
 5. 提示管理员在面板审核批准变更，并在批准后携带 confirm_id 完成原子写入；
 6. 调用 preview_config 验证最终生效的配置与节点分布。`,
 	},
-}
-
-// BuildSystemPrompt constructs the layered prompt and matches at most 2 relevant scenario templates
-func BuildSystemPrompt(userQuery string) string {
-	var sb strings.Builder
-	sb.WriteString(SystemPromptL1)
-	sb.WriteString("\n\n")
-	sb.WriteString(SystemPromptL2)
-	sb.WriteString("\n\n")
-	sb.WriteString(SystemPromptL3)
-	sb.WriteString("\n\n")
-	sb.WriteString(SystemPromptL4)
-
-	// Intent matching for L5 few-shot scenarios
-	matched := matchScenarios(userQuery, 2)
-	if len(matched) > 0 {
-		sb.WriteString("\n\n【参考场景模板】\n")
-		for _, t := range matched {
-			sb.WriteString("=== 模板: ")
-			sb.WriteString(t.Title)
-			sb.WriteString(" ===\n")
-			sb.WriteString(t.Example)
-			sb.WriteString("\n\n")
-		}
-	}
-
-	return sb.String()
-}
-
-// matchScenarios finds up to maxTemplates scenario templates that match query keywords
-func matchScenarios(query string, maxTemplates int) []ScenarioTemplate {
-	if query == "" {
-		return []ScenarioTemplate{ScenarioTemplates[0]}
-	}
-	lower := strings.ToLower(query)
-	var scored []struct {
-		tmpl  ScenarioTemplate
-		score int
-	}
-
-	for _, tmpl := range ScenarioTemplates {
-		score := 0
-		for _, kw := range tmpl.Keywords {
-			if strings.Contains(lower, strings.ToLower(kw)) {
-				score++
-			}
-		}
-		if score > 0 {
-			scored = append(scored, struct {
-				tmpl  ScenarioTemplate
-				score int
-			}{tmpl: tmpl, score: score})
-		}
-	}
-
-	// If no match, default to T-01
-	if len(scored) == 0 {
-		return []ScenarioTemplate{ScenarioTemplates[0]}
-	}
-
-	// Simple bubble sort by score descending
-	for i := 0; i < len(scored); i++ {
-		for j := i + 1; j < len(scored); j++ {
-			if scored[j].score > scored[i].score {
-				scored[i], scored[j] = scored[j], scored[i]
-			}
-		}
-	}
-
-	var res []ScenarioTemplate
-	for i := 0; i < len(scored) && i < maxTemplates; i++ {
-		res = append(res, scored[i].tmpl)
-	}
-	return res
 }

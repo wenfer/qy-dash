@@ -29,9 +29,6 @@ import { apiFetch, getWsUrl, checkAuth, logout, reorderServers, setAuthToken, ge
 import { confirmAction, showToast } from './utils/feedback';
 import { Theme, getStoredTheme, applyThemeToDocument, BUILTIN_THEME_PACKS } from './utils/theme';
 import { ThemePack } from './types';
-import { usePluginTabs, usePluginsInitialized } from './plugins/registry';
-import { initPluginLoader, unloadAllPlugins } from './plugins/loader';
-import { PluginErrorBoundary } from './plugins/PluginErrorBoundary';
 import {
   Plus,
   Search,
@@ -120,39 +117,21 @@ const DashboardMain: React.FC = () => {
   // Modal & Drawer State Management Hook
   const modals = useDashboardModals();
 
-  // Dynamic Plugin Tabs from registry
-  const pluginTabs = usePluginTabs();
-  const pluginsInitialized = usePluginsInitialized();
-
-  // Load enabled plugins only after authentication succeeds; unload cleanly on logout
-  useEffect(() => {
-    if (isAuthenticated === true) {
-      void initPluginLoader();
-    } else if (isAuthenticated === false) {
-      unloadAllPlugins();
-    }
-  }, [isAuthenticated]);
-
   // Top-level Navigation Page State with URL hash sync
   const [currentPage, setCurrentPage] = useState<NavPage>(() => {
     const hash = window.location.hash;
     const hashLower = hash.toLowerCase();
-    if (hashLower.startsWith('#/plugin/')) {
-      return hash.slice(9);
-    }
     if (hashLower.startsWith('#/automation')) return 'automation';
     if (hashLower.startsWith('#/scripts')) return 'scripts';
-    if (hashLower.includes('sub') || hashLower.includes('node') || hashLower.includes('agent') || hashLower.includes('ai')) return 'subscriptions';
+    if (hashLower.includes('sub') || hashLower.includes('node')) return 'subscriptions';
     return 'servers';
   });
 
   const [initialSubTab, setInitialSubTab] = useState<SubTab>(() => {
     const hash = window.location.hash.toLowerCase();
     if (hash.includes('source')) return 'sources';
-    if (hash.includes('rule')) return 'rules';
-    if (hash.includes('profile')) return 'profiles';
+    if (hash.includes('rule') || hash.includes('profile')) return 'profiles';
     if (hash.includes('node')) return 'nodes';
-    if (hash.includes('agent') || hash.includes('ai')) return 'agent';
     if (hash.includes('output')) return 'outputs';
     return 'outputs';
   });
@@ -161,20 +140,15 @@ const DashboardMain: React.FC = () => {
     const handleHashChange = () => {
       const hash = window.location.hash;
       const hashLower = hash.toLowerCase();
-      if (hashLower.startsWith('#/plugin/')) {
-        const tabId = hash.slice(9);
-        setCurrentPage(tabId);
-      } else if (hashLower.startsWith('#/automation')) {
+      if (hashLower.startsWith('#/automation')) {
         setCurrentPage('automation');
       } else if (hashLower.startsWith('#/scripts')) {
         setCurrentPage('scripts');
-      } else if (hashLower.includes('sub') || hashLower.includes('node') || hashLower.includes('agent') || hashLower.includes('ai')) {
+      } else if (hashLower.includes('sub') || hashLower.includes('node')) {
         setCurrentPage('subscriptions');
         if (hashLower.includes('source')) setInitialSubTab('sources');
-        else if (hashLower.includes('rule')) setInitialSubTab('rules');
-        else if (hashLower.includes('profile')) setInitialSubTab('profiles');
+        else if (hashLower.includes('rule') || hashLower.includes('profile')) setInitialSubTab('profiles');
         else if (hashLower.includes('node')) setInitialSubTab('nodes');
-        else if (hashLower.includes('agent') || hashLower.includes('ai')) setInitialSubTab('agent');
         else if (hashLower.includes('output')) setInitialSubTab('outputs');
         else setInitialSubTab('outputs');
       } else {
@@ -193,24 +167,10 @@ const DashboardMain: React.FC = () => {
       window.location.hash = '#/automation';
     } else if (page === 'scripts') {
       window.location.hash = '#/scripts';
-    } else if (page === 'servers') {
-      window.location.hash = '#/servers';
     } else {
-      window.location.hash = `#/plugin/${page}`;
+      window.location.hash = '#/servers';
     }
   };
-
-  // Automatic fallback: If active tab is an unmounted plugin tab, wait for plugin loader initialization first
-  useEffect(() => {
-    if (!pluginsInitialized) return;
-    if (currentPage !== 'servers' && currentPage !== 'subscriptions' && currentPage !== 'scripts' && currentPage !== 'automation') {
-      const exists = pluginTabs.some((t) => t.id === currentPage);
-      if (!exists) {
-        setCurrentPage('servers');
-        window.location.hash = '#/servers';
-      }
-    }
-  }, [currentPage, pluginTabs, pluginsInitialized]);
 
   // Dual-sided purge progress feedback (host ID currently being purged)
   const [purgingId, setPurgingId] = useState<string | null>(null);
@@ -900,7 +860,6 @@ const DashboardMain: React.FC = () => {
         onNavigatePage={handleNavigatePage}
         onAddServer={() => modals.openServerModal(null)}
         onOpenPortCheck={() => modals.openPortCheckModal(null)}
-        onOpenPluginMarket={modals.openPluginMarketModal}
         onOpenSystemSettings={() => modals.openSystemSettingsModal()}
         viewMode={viewMode}
         onToggleViewMode={setViewMode}
@@ -916,24 +875,6 @@ const DashboardMain: React.FC = () => {
 
       <main className="max-w-[1600px] 2xl:max-w-[1840px] 4xl:max-w-[2200px] 5xl:max-w-[2560px] 6xl:max-w-[2880px] 7xl:max-w-[3360px] mx-auto px-4 sm:px-6 lg:px-8 4xl:px-10 py-5 w-full flex-1">
         {(() => {
-          const activePluginTab = pluginTabs.find((t) => t.id === currentPage);
-          if (activePluginTab) {
-            const Component = activePluginTab.component;
-            return (
-              <PluginErrorBoundary
-                pluginId={activePluginTab.pluginId}
-                componentName={activePluginTab.title || activePluginTab.id}
-              >
-                <Component
-                  servers={servers}
-                  overview={overview}
-                  fetchAllData={fetchAllData}
-                  pluginId={activePluginTab.pluginId}
-                />
-              </PluginErrorBoundary>
-            );
-          }
-
           if (currentPage === 'subscriptions') {
             return (
               <React.Suspense fallback={null}>
@@ -944,7 +885,6 @@ const DashboardMain: React.FC = () => {
                     setInitialSubTab(tab);
                     window.location.hash = `#/subscriptions/${tab}`;
                   }}
-                  onOpenMCPSettings={() => modals.openSystemSettingsModal('mcp')}
                 />
               </React.Suspense>
             );

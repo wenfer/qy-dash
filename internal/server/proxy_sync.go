@@ -57,6 +57,19 @@ func (s *Server) listLocalSubOutputs() []*model.SubscriptionOutput {
 		}
 	}
 
+	profileHasPipeline := make(map[string]bool)
+	profileEmbeds := make(map[string]bool)
+	if s.subProfileRepo != nil {
+		if profiles, err := s.subProfileRepo.List(); err == nil {
+			for _, p := range profiles {
+				if p != nil && p.NodePipeline != nil {
+					profileHasPipeline[p.ID] = true
+					profileEmbeds[p.ID] = p.NodePipeline.EmbedLocalNodes
+				}
+			}
+		}
+	}
+
 	builtinSources := make(map[string]bool)
 	if s.subSourceRepo != nil {
 		if sources, err := s.subSourceRepo.List(); err == nil {
@@ -74,10 +87,14 @@ func (s *Server) listLocalSubOutputs() []*model.SubscriptionOutput {
 			continue
 		}
 		includesLocal := false
-		for _, ruleID := range out.RuleIDs {
-			if ruleEmbeds[ruleID] {
-				includesLocal = true
-				break
+		if profileHasPipeline[out.ProfileID] {
+			includesLocal = profileEmbeds[out.ProfileID]
+		} else {
+			for _, ruleID := range out.RuleIDs {
+				if ruleEmbeds[ruleID] {
+					includesLocal = true
+					break
+				}
 			}
 		}
 		if !includesLocal {
@@ -545,11 +562,11 @@ fi
 	return nil
 }
 
-func (s *Server) syncXrayNodes(ctx context.Context, srv *model.Server, rawCred string, nodes []*model.XrayNode, runner func(string) (string, error)) error {
-	return s.syncXrayNodesWithWARP(ctx, srv, rawCred, nodes, nil, runner)
+func (s *Server) syncXrayNodes(ctx context.Context, srv *model.Server, nodes []*model.XrayNode, runner func(string) (string, error)) error {
+	return s.syncXrayNodesWithWARP(ctx, srv, nodes, nil, runner)
 }
 
-func (s *Server) syncXrayNodesWithWARP(ctx context.Context, srv *model.Server, rawCred string, nodes []*model.XrayNode, warpOverride *model.ServerWARPConfig, runner func(string) (string, error)) error {
+func (s *Server) syncXrayNodesWithWARP(ctx context.Context, srv *model.Server, nodes []*model.XrayNode, warpOverride *model.ServerWARPConfig, runner func(string) (string, error)) error {
 	extraClients := s.getActiveSubClientsForServer(srv.ID)
 	warpCfg := warpOverride
 	if warpCfg == nil && s.serverRepo != nil {
@@ -582,7 +599,7 @@ func (s *Server) syncXrayNodesWithWARP(ctx context.Context, srv *model.Server, r
 			errs = append(errs, fmt.Errorf("节点 %s 生成 Xray 配置失败: %w", nodeLabel(n), err))
 			continue
 		}
-		if _, err := xray.UpdateServerXrayConfig(ctx, srv, rawCred, newCfg, true, runner); err != nil {
+		if _, err := xray.UpdateServerXrayConfig(ctx, srv, newCfg, true, runner); err != nil {
 			errs = append(errs, fmt.Errorf("节点 %s 下发 Xray 配置失败: %w", nodeLabel(n), err))
 		}
 	}
@@ -629,17 +646,14 @@ func (s *Server) syncProxyClientsForServer(ctx context.Context, serverID string,
 		return nil
 	}
 
-	// 仅在 Agent 在线或配置了 SSH 凭据时执行同步
-	runner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	// 仅在 Agent 在线时执行同步
+	runner, err := s.getAgentRunner(ctx, srv)
 	if err != nil {
 		if strict {
 			return fmt.Errorf("服务器 %s 无法连接: %w", serverID, err)
 		}
 		return nil // 主机暂时无法连接，等待后续上线时同步
 	}
-	// Agent 离线但配置了 SSH 时，getRunnerAndCred 只返回凭据而不返回 runner；
-	// 这里必须适配成可执行脚本的 runner，否则 sing-box 下发会空调用。
-	runner = singBoxScriptRunner(ctx, srv, rawCred, runner)
 	if runner == nil {
 		if strict {
 			return fmt.Errorf("服务器 %s 没有可用的脚本执行通道", serverID)
@@ -658,14 +672,14 @@ func (s *Server) syncProxyClientsForServer(ctx context.Context, serverID string,
 		return nil
 	}
 
-	return s.applyProxyClients(ctx, srv, runner, rawCred, nodes)
+	return s.applyProxyClients(ctx, srv, runner, nodes)
 }
 
 // applyProxyClients 按节点实际 Core 分流并下发配置。nodes 可以是数据库中的节点，
 // 也可以是修复流程中已轮换凭据但尚未落库的节点——这是保证「先下发、后落库」的关键。
 // 单台主机只运行一个代理核心（sing-box 或 xray）。若主机部署了 Hysteria2 或有节点属于 sing-box，
 // 则整台主机统一由 sing-box 承载并下发（包含 Reality 入站），避免双协议主机被拆散导致配置漏下发或核心冲突。
-func (s *Server) applyProxyClients(ctx context.Context, srv *model.Server, runner func(string) (string, error), rawCred string, nodes []*model.XrayNode) error {
+func (s *Server) applyProxyClients(ctx context.Context, srv *model.Server, runner func(string) (string, error), nodes []*model.XrayNode) error {
 	hasSingBox := false
 	for _, n := range nodes {
 		if n.Core == model.ProxyCoreSingBox || n.Protocol == model.ProtocolHysteria2 || n.Protocol == model.ProtocolAnyTLS || strings.Contains(strings.ToLower(string(n.Protocol)), "hysteria") {
@@ -693,7 +707,7 @@ func (s *Server) applyProxyClients(ctx context.Context, srv *model.Server, runne
 		}
 	}
 	if len(xrayNodes) > 0 {
-		if err := s.syncXrayNodes(ctx, srv, rawCred, xrayNodes, runner); err != nil {
+		if err := s.syncXrayNodes(ctx, srv, xrayNodes, runner); err != nil {
 			errs = append(errs, err)
 		}
 	}

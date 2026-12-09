@@ -102,12 +102,11 @@ func (s *Server) handleServerWARP(w http.ResponseWriter, r *http.Request, server
 				ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 				defer cancel()
 
-				agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+				runner, err := s.getAgentRunner(ctx, srv)
 				if err != nil {
 					s.writeError(w, http.StatusBadRequest, "无法连接目标主机以热更新 WARP 配置，已拒绝落库: "+err.Error())
 					return
 				}
-				runner := singBoxScriptRunner(ctx, srv, rawCred, agentRunner)
 				if runner == nil {
 					s.writeError(w, http.StatusBadRequest, "目标主机没有可用的执行通道，已拒绝落库")
 					return
@@ -126,7 +125,7 @@ func (s *Server) handleServerWARP(w http.ResponseWriter, r *http.Request, server
 						return
 					}
 				} else {
-					if err := s.syncXrayNodesWithWARP(ctx, srv, rawCred, nodes, &req, runner); err != nil {
+					if err := s.syncXrayNodesWithWARP(ctx, srv, nodes, &req, runner); err != nil {
 						s.writeError(w, http.StatusBadGateway, "下发 Xray WARP 配置失败（已回滚，未修改数据库）: "+err.Error())
 						return
 					}

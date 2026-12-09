@@ -3,8 +3,6 @@ package aiagent
 import (
 	"context"
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
 	"path/filepath"
 	"testing"
 
@@ -13,84 +11,6 @@ import (
 	"qy-dash/internal/store"
 	"qy-dash/internal/subscriber"
 )
-
-func TestBudgetFormula(t *testing.T) {
-	// PRD Section 7.5 Acceptance Criteria:
-	// context_window=32000, max_output_tokens=4096, fixed cost = 4600
-	// B = 32000, R = 4096, S = 4600
-	// rem = 32000 - 4096 - 4600 = 23304
-	// H = floor(23304 * 0.40) = 9321 (or close depending on rounding)
-	// T = floor(23304 * 0.30) = 6991
-	// M = 23304 - H - T
-	// H + T + M + S + R <= 32000
-
-	plan, err := CalculateBudget(32000, 4096, 4600)
-	if err != nil {
-		t.Fatalf("CalculateBudget failed: %v", err)
-	}
-
-	total := plan.HistoryBudget + plan.ToolBudget + plan.MarginBudget + plan.FixedCost + plan.MaxOutputTokens
-	if total > 32000 {
-		t.Errorf("total budget %d exceeds context window 32000", total)
-	}
-	if plan.HistoryBudget <= 0 || plan.ToolBudget <= 0 || plan.MarginBudget <= 0 {
-		t.Errorf("budgets must be positive: H=%d, T=%d, M=%d", plan.HistoryBudget, plan.ToolBudget, plan.MarginBudget)
-	}
-
-	// Test 128k default
-	plan128, err := CalculateBudget(128000, 4096, 4500)
-	if err != nil {
-		t.Fatalf("CalculateBudget 128k failed: %v", err)
-	}
-	if plan128.HistoryBudget+plan128.ToolBudget+plan128.MarginBudget+plan128.FixedCost+plan128.MaxOutputTokens > 128000 {
-		t.Errorf("total budget exceeds 128000")
-	}
-}
-
-func TestHistoryCompression(t *testing.T) {
-	// Construct 20 messages (10 turns)
-	var history []model.AgentMessage
-	for i := 1; i <= 20; i++ {
-		role := "user"
-		if i%2 == 0 {
-			role = "assistant"
-		}
-		history = append(history, model.AgentMessage{
-			Role:    role,
-			Content: "This is message number " + string(rune('0'+i)) + " containing some information about subscription conversion",
-		})
-	}
-
-	// Compress with small budget
-	compressed := CompressHistory(history, 50)
-	if len(compressed) >= len(history) {
-		t.Errorf("expected compressed history to have fewer messages, got %d", len(compressed))
-	}
-	// First message should be the summary
-	if compressed[0].Role != "system" || len(compressed[0].Content) == 0 {
-		t.Errorf("expected first message to be system summary, got %v", compressed[0])
-	}
-}
-
-func TestToolResultTruncation(t *testing.T) {
-	bigResult := map[string]any{
-		"samples": []any{
-			map[string]any{"name": "node-1"},
-			map[string]any{"name": "node-2"},
-			map[string]any{"name": "node-3"},
-			map[string]any{"name": "node-4"},
-			map[string]any{"name": "node-5"},
-			map[string]any{"name": "node-6"},
-			map[string]any{"name": "node-7"},
-		},
-		"total_nodes": 100,
-	}
-	b, _ := json.Marshal(bigResult)
-	truncated := TruncateToolResult(string(b), 20)
-	if !json.Valid([]byte(truncated)) && len(truncated) > len(string(b)) {
-		t.Errorf("unexpected truncation result: %s", truncated)
-	}
-}
 
 func TestSkillsRegistryAndExecution(t *testing.T) {
 	tempDir := t.TempDir()
@@ -207,87 +127,5 @@ func TestSkillsRegistryAndExecution(t *testing.T) {
 	outList, _ := outputRepo.List()
 	if len(outList) != 1 || outList[0].Name != "输出A" {
 		t.Errorf("expected 1 output created, got %d", len(outList))
-	}
-}
-
-func TestChatLoopMock(t *testing.T) {
-	AllowLoopbackForTesting = true
-	defer func() { AllowLoopbackForTesting = false }()
-
-	// Create mock OpenAI server
-	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var req OpenAIRequest
-		_ = json.NewDecoder(r.Body).Decode(&req)
-
-		// Respond with report_plan tool call
-		resp := OpenAIResponse{
-			ID:    "cmpl-test",
-			Model: "mock-gpt",
-		}
-		resp.Choices = append(resp.Choices, struct {
-			Index   int `json:"index"`
-			Message struct {
-				Role      string           `json:"role"`
-				Content   string           `json:"content"`
-				ToolCalls []model.ToolCall `json:"tool_calls,omitempty"`
-			} `json:"message"`
-			FinishReason string `json:"finish_reason"`
-		}{
-			Message: struct {
-				Role      string           `json:"role"`
-				Content   string           `json:"content"`
-				ToolCalls []model.ToolCall `json:"tool_calls,omitempty"`
-			}{
-				Role:    "assistant",
-				Content: "已为您生成配置计划",
-				ToolCalls: []model.ToolCall{
-					{
-						ID:   "call_1",
-						Type: "function",
-						Function: struct {
-							Name      string `json:"name"`
-							Arguments string `json:"arguments"`
-						}{
-							Name: "report_plan",
-							Arguments: `{"summary":"创建 Clash 订阅","steps":[{"seq":1,"skill":"create_rule","params":{"name":"规则"},"reason":"测试","impact":"new","reversible":true}]}`,
-						},
-					},
-				},
-			},
-			FinishReason: "tool_calls",
-		})
-		resp.Usage.TotalTokens = 150
-
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(resp)
-	}))
-	defer mockServer.Close()
-
-	cfg := &model.AIAgentConfig{
-		BaseURL:         mockServer.URL,
-		Model:           "mock-gpt",
-		ContextWindow:   32000,
-		MaxOutputTokens: 2048,
-		Temperature:     0.2,
-	}
-
-	chatReq := &model.AgentChatRequest{
-		Message: "帮我配置 Clash 订阅",
-	}
-
-	reg := &SkillRegistry{}
-	chatResp, err := RunChatLoop(context.Background(), cfg, "mock-key", reg, chatReq)
-	if err != nil {
-		t.Fatalf("RunChatLoop failed: %v", err)
-	}
-
-	if chatResp.Plan == nil {
-		t.Fatalf("expected chat response to include Plan, got nil")
-	}
-	if chatResp.Plan.Summary != "创建 Clash 订阅" {
-		t.Errorf("expected plan summary '创建 Clash 订阅', got %s", chatResp.Plan.Summary)
-	}
-	if len(chatResp.Plan.Steps) != 1 {
-		t.Errorf("expected 1 step in plan, got %d", len(chatResp.Plan.Steps))
 	}
 }

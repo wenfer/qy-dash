@@ -11,54 +11,19 @@ import (
 
 	"qy-dash/internal/model"
 	"qy-dash/internal/proxycore"
-	"qy-dash/internal/ssh"
 	"qy-dash/internal/xray"
 )
 
-// singBoxScriptRunner adapts either the persistent Agent channel or SSH into
-// the script-only runner used by the sing-box orchestrator.
-func singBoxScriptRunner(ctx context.Context, srv *model.Server, rawCred string, agentRunner func(string) (string, error)) func(string) (string, error) {
-	if agentRunner != nil {
-		return agentRunner
-	}
-	if rawCred == "" {
-		return nil
-	}
-	return func(script string) (string, error) {
-		client, err := ssh.DialContext(ctx, srv, rawCred, 8*time.Second)
-		if err != nil {
-			return "", err
-		}
-		defer client.Close()
-		stdout, stderr, err := client.RunContext(ctx, script)
-		return strings.TrimSpace(stdout + "\n" + stderr), err
-	}
-}
-
-func (s *Server) getRunnerAndCred(ctx context.Context, srv *model.Server) (func(script string) (string, error), string, error) {
+func (s *Server) getAgentRunner(ctx context.Context, srv *model.Server) (func(script string) (string, error), error) {
 	if s.runnerProvider != nil {
 		return s.runnerProvider(ctx, srv)
 	}
-	var agentRunner func(script string) (string, error)
-	if s.agentHub.IsAgentOnline(srv.ID) {
-		agentRunner = func(script string) (string, error) {
+	if s.agentHub != nil && s.agentHub.IsAgentOnline(srv.ID) {
+		return func(script string) (string, error) {
 			return s.agentHub.ExecScript(ctx, srv.ID, script)
-		}
+		}, nil
 	}
-
-	var rawCred string
-	if len(srv.SSHCredentialEncrypted) > 0 {
-		cred, err := s.crypto.DecryptString(srv.SSHCredentialEncrypted)
-		if err == nil {
-			rawCred = cred
-		}
-	}
-
-	if agentRunner == nil && rawCred == "" {
-		return nil, "", fmt.Errorf("目标主机 Agent 处于离线状态且未配置 SSH 登录凭据，无法连接执行操作")
-	}
-
-	return agentRunner, rawCred, nil
+	return nil, fmt.Errorf("目标主机 Agent 处于离线状态，无法连接执行操作")
 }
 
 func (s *Server) handleRealitySNIRecommendation(w http.ResponseWriter, r *http.Request, serverID string) {
@@ -131,7 +96,7 @@ func (s *Server) handleXrayAction(w http.ResponseWriter, r *http.Request, server
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 
-	agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	runner, err := s.getAgentRunner(ctx, srv)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -139,9 +104,9 @@ func (s *Server) handleXrayAction(w http.ResponseWriter, r *http.Request, server
 
 	var isActive bool
 	if node.Core == model.ProxyCoreSingBox {
-		isActive, err = s.singboxDeployer.ControlService(req.Action, singBoxScriptRunner(ctx, srv, rawCred, agentRunner))
+		isActive, err = s.singboxDeployer.ControlService(req.Action, runner)
 	} else {
-		isActive, err = s.deployer.ControlService(ctx, srv, rawCred, req.Action, agentRunner)
+		isActive, err = s.deployer.ControlService(ctx, srv, req.Action, runner)
 	}
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, "执行服务控制失败: "+err.Error())
@@ -176,12 +141,11 @@ func (s *Server) handleXrayInspect(w http.ResponseWriter, r *http.Request, serve
 	if node, _ := s.nodeRepo.GetByServerID(serverID); node != nil && node.Core == model.ProxyCoreSingBox {
 		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 		defer cancel()
-		agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+		runner, err := s.getAgentRunner(ctx, srv)
 		if err != nil {
 			s.writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		runner := singBoxScriptRunner(ctx, srv, rawCred, agentRunner)
 		out, err := runner("cat /usr/local/etc/sing-box/config.json")
 		if err != nil || !json.Valid([]byte(out)) {
 			s.writeError(w, http.StatusBadGateway, "读取 sing-box 配置失败")
@@ -199,13 +163,13 @@ func (s *Server) handleXrayInspect(w http.ResponseWriter, r *http.Request, serve
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 
-	agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	agentRunner, err := s.getAgentRunner(ctx, srv)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	info, err := xray.InspectServerXray(ctx, srv, rawCred, agentRunner)
+	info, err := xray.InspectServerXray(ctx, srv, agentRunner)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, "探测 Xray 配置失败: "+err.Error())
 		return
@@ -288,13 +252,13 @@ func (s *Server) handleXrayUpdateConfig(w http.ResponseWriter, r *http.Request, 
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 	defer cancel()
 
-	runner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	runner, err := s.getAgentRunner(ctx, srv)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	info, err := xray.UpdateServerXrayConfig(ctx, srv, rawCred, req.Config, req.AutoRestart, runner)
+	info, err := xray.UpdateServerXrayConfig(ctx, srv, req.Config, req.AutoRestart, runner)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -462,7 +426,7 @@ func (s *Server) handleXrayModifyNode(w http.ResponseWriter, r *http.Request, se
 	}
 
 	// 5. Connect to remote host and apply configuration
-	runner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	runner, err := s.getAgentRunner(ctx, srv)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -490,7 +454,7 @@ fi
 	}
 
 	// Safely test and update remote Xray config
-	info, err := xray.UpdateServerXrayConfig(ctx, srv, rawCred, cfgJSON, true, runner)
+	info, err := xray.UpdateServerXrayConfig(ctx, srv, cfgJSON, true, runner)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, "远程应用配置失败: "+err.Error())
 		return
@@ -567,12 +531,12 @@ func (s *Server) handleXrayUninstall(w http.ResponseWriter, r *http.Request, ser
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 	defer cancel()
-	agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	agentRunner, err := s.getAgentRunner(ctx, srv)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := proxycore.Clean(singBoxScriptRunner(ctx, srv, rawCred, agentRunner), nodes); err != nil {
+	if err := proxycore.Clean(agentRunner, nodes); err != nil {
 		s.writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}

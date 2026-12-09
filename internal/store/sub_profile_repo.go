@@ -35,15 +35,15 @@ func (r *SubProfileRepo) Create(p *model.SubProfile) error {
 	p.CreatedAt = now
 	p.UpdatedAt = now
 
-	groupsJSON, rulesJSON, providersJSON, err := marshalProfileBody(p)
+	groupsJSON, rulesJSON, providersJSON, pipelineJSON, err := marshalProfileBody(p)
 	if err != nil {
 		return err
 	}
 
 	_, err = r.db.Exec(`
-		INSERT INTO sub_profiles (id, name, description, groups, rules, rule_providers, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.ID, p.Name, nullStr(p.Description), groupsJSON, rulesJSON, providersJSON,
+		INSERT INTO sub_profiles (id, name, description, groups, rules, rule_providers, node_pipeline, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.ID, p.Name, nullStr(p.Description), groupsJSON, rulesJSON, providersJSON, pipelineJSON,
 		p.CreatedAt, p.UpdatedAt)
 	if err != nil {
 		return fmt.Errorf("插入整形方案失败: %w", err)
@@ -54,16 +54,16 @@ func (r *SubProfileRepo) Create(p *model.SubProfile) error {
 func (r *SubProfileRepo) Update(p *model.SubProfile) error {
 	p.UpdatedAt = time.Now().UTC()
 
-	groupsJSON, rulesJSON, providersJSON, err := marshalProfileBody(p)
+	groupsJSON, rulesJSON, providersJSON, pipelineJSON, err := marshalProfileBody(p)
 	if err != nil {
 		return err
 	}
 
 	_, err = r.db.Exec(`
 		UPDATE sub_profiles SET name = ?, description = ?, groups = ?, rules = ?,
-		       rule_providers = ?, updated_at = ?
+		       rule_providers = ?, node_pipeline = ?, updated_at = ?
 		WHERE id = ?`,
-		p.Name, nullStr(p.Description), groupsJSON, rulesJSON, providersJSON, p.UpdatedAt, p.ID)
+		p.Name, nullStr(p.Description), groupsJSON, rulesJSON, providersJSON, pipelineJSON, p.UpdatedAt, p.ID)
 	if err != nil {
 		return fmt.Errorf("更新整形方案失败: %w", err)
 	}
@@ -135,21 +135,21 @@ func (r *SubProfileRepo) Delete(id string) error {
 	return nil
 }
 
-const profileColumns = `id, name, description, groups, rules, rule_providers, created_at, updated_at`
+const profileColumns = `id, name, description, groups, rules, rule_providers, node_pipeline, created_at, updated_at`
 
-// marshalProfileBody 序列化 groups / rules / rule_providers，保证落库永不是 null。
-func marshalProfileBody(p *model.SubProfile) (string, string, string, error) {
+// marshalProfileBody 序列化 groups / rules / rule_providers / node_pipeline，保证落库永不是 null。
+func marshalProfileBody(p *model.SubProfile) (string, string, string, string, error) {
 	groups := p.Groups
 	if groups == nil {
 		groups = []model.ProxyGroupDef{}
 	}
 	groupsJSON, err := json.Marshal(groups)
 	if err != nil {
-		return "", "", "", fmt.Errorf("序列化策略组失败: %w", err)
+		return "", "", "", "", fmt.Errorf("序列化策略组失败: %w", err)
 	}
 	rulesJSON, err := json.Marshal(nonNilStrings(p.Rules))
 	if err != nil {
-		return "", "", "", fmt.Errorf("序列化分流规则失败: %w", err)
+		return "", "", "", "", fmt.Errorf("序列化分流规则失败: %w", err)
 	}
 	providers := p.RuleProviders
 	if providers == nil {
@@ -157,19 +157,27 @@ func marshalProfileBody(p *model.SubProfile) (string, string, string, error) {
 	}
 	providersJSON, err := json.Marshal(providers)
 	if err != nil {
-		return "", "", "", fmt.Errorf("序列化规则集失败: %w", err)
+		return "", "", "", "", fmt.Errorf("序列化规则集失败: %w", err)
 	}
-	return string(groupsJSON), string(rulesJSON), string(providersJSON), nil
+	pipelineJSON := ""
+	if p.NodePipeline != nil {
+		b, merr := json.Marshal(p.NodePipeline)
+		if merr != nil {
+			return "", "", "", "", fmt.Errorf("序列化节点转换规则失败: %w", merr)
+		}
+		pipelineJSON = string(b)
+	}
+	return string(groupsJSON), string(rulesJSON), string(providersJSON), pipelineJSON, nil
 }
 
 func scanProfile(scan func(dest ...any) error) (*model.SubProfile, error) {
 	var p model.SubProfile
 	var description sql.NullString
 	var groupsJSON, rulesJSON string
-	// rule_providers 是 ALTER 加的列，老行可能为 NULL
-	var providersJSON sql.NullString
+	// rule_providers / node_pipeline 是 ALTER 加的列，老行可能为 NULL
+	var providersJSON, pipelineJSON sql.NullString
 
-	if err := scan(&p.ID, &p.Name, &description, &groupsJSON, &rulesJSON, &providersJSON,
+	if err := scan(&p.ID, &p.Name, &description, &groupsJSON, &rulesJSON, &providersJSON, &pipelineJSON,
 		&p.CreatedAt, &p.UpdatedAt); err != nil {
 		return nil, err
 	}
@@ -194,6 +202,12 @@ func scanProfile(scan func(dest ...any) error) (*model.SubProfile, error) {
 	}
 	if p.RuleProviders == nil {
 		p.RuleProviders = []model.RuleProviderDef{}
+	}
+	if pipelineJSON.Valid && pipelineJSON.String != "" {
+		var np model.NodePipelineConfig
+		if err := json.Unmarshal([]byte(pipelineJSON.String), &np); err == nil {
+			p.NodePipeline = &np
+		}
 	}
 	return &p, nil
 }

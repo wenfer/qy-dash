@@ -1,6 +1,6 @@
 # AGENTS.md — QY-DASH 研发与发版约束指南
 
-供 AI Coding Agent 使用。接手任务、修改代码或执行发版前，必须先阅读并严格遵守本文档所列约束。
+供 AI Coding Agent 使用。接手任务、修改代码或执行发版前，必须先阅读并严格遵守 [PRODUCT_CONSTITUTION.md](./PRODUCT_CONSTITUTION.md)（产品定位、内核抽象、负面清单与准入三问）以及本文档所列工程约束。
 
 ---
 

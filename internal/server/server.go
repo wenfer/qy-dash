@@ -8,8 +8,6 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -20,9 +18,6 @@ import (
 	"qy-dash/internal/ddns"
 	"qy-dash/internal/model"
 	"qy-dash/internal/notification"
-	"qy-dash/internal/plugin"
-	"qy-dash/internal/plugin/installer"
-	"qy-dash/internal/plugin/market"
 	"qy-dash/internal/probe"
 	"qy-dash/internal/scripts"
 	"qy-dash/internal/singbox"
@@ -98,11 +93,16 @@ type Config struct {
 	// TrustCFHeader 仅当显式开启（TRUST_CF_HEADER=true）时才采信 CF-Connecting-IP。
 	// 否则在普通 Nginx/Caddy/Traefik 反代下默认仅解析 X-Forwarded-For，防止客户端伪造 CF 头绕过限流。
 	TrustCFHeader bool
+	// PortForwardDomain 可选独立泛域名后缀（如 panel.example.com），映射为 <token>.pf.<domain>。
+	// 留空时回退至同域路径模式 (/pf/<token>/) 并强制 CSP sandbox 隔离。
+	PortForwardDomain string
+	// FileMaxSizeMB 单文件传输大小上限（MiB，默认 512）。
+	FileMaxSizeMB int64
 }
 
 // Server represents the QY-DASH core backend HTTP/WS service
 type Server struct {
-	runnerProvider     func(context.Context, *model.Server) (func(string) (string, error), string, error)
+	runnerProvider     func(context.Context, *model.Server) (func(string) (string, error), error)
 	proxyOperations    sync.Map // serverID -> *sync.Mutex; serializes core lifecycle operations
 	cfg                Config
 	version            string
@@ -143,15 +143,15 @@ type Server struct {
 	lastAutoDiskClean     sync.Map // serverID -> time.Time
 	agentIdentities       sync.Map // serverID -> agentIdentitySnapshot
 	agentStealthDeadlines sync.Map // serverID -> bool (true = use 180s WS read timeout)
-	pluginRepo         *store.PluginRepository
-	pluginEngine       *plugin.PluginEngine
-	pluginMarket       *market.CatalogClient
-	pluginRepoManager  *market.RepositoryManager
-	mirrorManager      *market.MirrorManager
-	pluginInstaller    *installer.PluginInstaller
-	terminalSharesMu   sync.RWMutex
-	terminalShares     map[string]*TerminalShareSession
-	agentRepo          *store.AgentRepository
+	terminalSharesMu      sync.RWMutex
+	terminalShares        map[string]*TerminalShareSession
+	fileTicketsMu         sync.Mutex
+	fileTickets           map[string]*fileDownloadTicket
+	portForwardsMu        sync.RWMutex
+	portForwards          map[string]*PortForwardSession
+	pfLookupLimiter       *subLimiter
+	pfOpenLimiter         *subLimiter
+	agentRepo             *store.AgentRepository
 	aiRegistry         *aiagent.SkillRegistry
 	mcpHandler         *aiagent.MCPHandler
 	scriptRepo         *store.ScriptRepository
@@ -287,16 +287,20 @@ func NewServer(
 		subRateLimiter:   newSubLimiter(),
 		shareRateLimiter: newSubLimiterWith(60, 10),
 		mcpRateLimiter:   newSubLimiterWith(120, 20),
+		pfLookupLimiter:  newSubLimiterWith(10, 5),
+		pfOpenLimiter:    newSubLimiterWith(300, 60),
 		trustedProxies:   newProxyTrust(cfg.TrustedProxies, cfg.TrustCFHeader),
 		loginGuard:       newLoginGuard(),
 		oidcStates:       make(map[string]oidcStateEntry),
-		authKey:         authKey,
-		agentHub:        NewAgentHub(),
-		qualityTester:   probe.NewIPQualityTester(),
-		routeTester:     probe.NewRouteTester(),
-		portChecker:     probe.NewPortChecker(),
-		gfwChecker:      probe.NewGFWChecker(nil),
-		terminalShares:  make(map[string]*TerminalShareSession),
+		authKey:          authKey,
+		agentHub:         NewAgentHub(),
+		qualityTester:    probe.NewIPQualityTester(),
+		routeTester:      probe.NewRouteTester(),
+		portChecker:      probe.NewPortChecker(),
+		gfwChecker:       probe.NewGFWChecker(nil),
+		terminalShares:   make(map[string]*TerminalShareSession),
+		fileTickets:      make(map[string]*fileDownloadTicket),
+		portForwards:     make(map[string]*PortForwardSession),
 	}
 	subMgr.SetProxyFetcher(srv)
 	subMgr.SetNodeProber(srv)
@@ -372,67 +376,7 @@ func NewServer(
 		return srv.resolveServerQuality(ctx, serverID, host)
 	})
 
-	if db != nil {
-		pluginRepo := store.NewPluginRepository(db)
-		srv.pluginRepo = pluginRepo
-
-		engineCfg := plugin.EngineConfig{
-			HostVersion: ver,
-			PluginRepo:  pluginRepo,
-			ServerRepo:  serverRepo,
-			ProbeMgr:    probeManager,
-			NotifyMgr:   notifyMgr,
-		}
-		if pe, err := plugin.NewPluginEngine(engineCfg); err == nil {
-			srv.pluginEngine = pe
-		}
-
-		mirrorMgr := market.NewMirrorManager(market.MirrorConfig{
-			Prefix:  market.DefaultMirrorURL,
-			Enabled: true,
-		}, settingsRepo)
-		srv.mirrorManager = mirrorMgr
-
-		repoMgr := market.NewRepositoryManager(settingsRepo)
-		srv.pluginRepoManager = repoMgr
-
-		dataDir := resolvePersistentDataDir(cfg.DBPath)
-		pluginsDir := strings.TrimSpace(os.Getenv("PLUGINS_DIR"))
-		if pluginsDir == "" {
-			pluginsDir = filepath.Join(dataDir, "plugins")
-		}
-
-		catClient := market.NewCatalogClient(market.CatalogConfig{
-			DiskCachePath: filepath.Join(dataDir, "cache", "plugin_catalog.json"),
-			HostVersion:   ver,
-			RepoManager:   repoMgr,
-		}, mirrorMgr, nil)
-		srv.pluginMarket = catClient
-
-		releaseFetcher := market.NewReleaseFetcher(market.FetcherConfig{}, mirrorMgr, nil)
-
-		if inst, err := installer.NewPluginInstaller(installer.Config{
-			PluginsDir:    pluginsDir,
-			PluginRepo:    pluginRepo,
-			MarketService: &MarketServiceAdapter{Catalog: catClient, Fetcher: releaseFetcher},
-			MirrorService: mirrorMgr,
-		}); err == nil {
-			srv.pluginInstaller = inst
-		}
-	}
-
 	return srv
-}
-
-func resolvePersistentDataDir(dbPath string) string {
-	trimmed := strings.TrimSpace(dbPath)
-	if trimmed != "" && trimmed != ":memory:" && !strings.HasPrefix(trimmed, "file::memory:") {
-		dir := filepath.Dir(trimmed)
-		if dir != "" && dir != "." {
-			return dir
-		}
-	}
-	return "./data"
 }
 
 // notifySubChange 订阅源状态变化钩子。
@@ -462,9 +406,6 @@ func (s *Server) StartBackgroundJobs(ctx context.Context) {
 	if s.automationEngine != nil {
 		s.automationEngine.Start(ctx)
 	}
-	if s.pluginEngine != nil {
-		_ = s.pluginEngine.Start(ctx)
-	}
 }
 
 // Stop gracefully terminates all background managers owned by the server.
@@ -486,9 +427,6 @@ func (s *Server) Stop() {
 	}
 	if s.automationEngine != nil {
 		s.automationEngine.Stop()
-	}
-	if s.pluginEngine != nil {
-		_ = s.pluginEngine.Shutdown(context.Background())
 	}
 }
 
@@ -563,12 +501,7 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/subscriptions/export", s.handleSubExport)
 	mux.HandleFunc("/api/v1/subscriptions/import", s.handleSubImport)
 
-	// Subscription Conversion AI Agent Routes (Protected)
-	mux.HandleFunc("/api/v1/ai/config", s.handleAIConfig)
-	mux.HandleFunc("/api/v1/ai/test", s.handleAITest)
-	mux.HandleFunc("/api/v1/ai/chat", s.handleAIChat)
-	mux.HandleFunc("/api/v1/ai/plan/apply", s.handleAIPlanApply)
-	mux.HandleFunc("/api/v1/ai/feedback", s.handleAIFeedback)
+	// MCP Management Routes (Protected)
 	mux.HandleFunc("/api/v1/ai/mcp/tokens", s.handleAIMCPTokens)
 	mux.HandleFunc("/api/v1/ai/mcp/tokens/", s.handleAIMCPTokenByID)
 	mux.HandleFunc("/api/v1/ai/mcp/confirmations", s.handleAIMCPConfirmations)
@@ -596,15 +529,6 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("/api/v1/automation/heal/runs", s.handleAutomationHealRuns)
 	mux.HandleFunc("/api/v1/automation/heal/runs/", s.handleAutomationHealRunAction)
 
-	// Plugin System REST API Routes (Protected)
-	mux.HandleFunc("/api/v1/plugins", s.handlePlugins)
-	mux.HandleFunc("/api/v1/plugins/install", s.handlePluginInstall)
-	mux.HandleFunc("/api/v1/plugins/market", s.handlePluginMarket)
-	mux.HandleFunc("/api/v1/plugins/market/mirror", s.handlePluginMarketMirror)
-	mux.HandleFunc("/api/v1/plugins/market/repositories", s.handlePluginMarketRepositoriesRoute)
-	mux.HandleFunc("/api/v1/plugins/market/repositories/", s.handlePluginMarketRepositoriesRoute)
-	mux.HandleFunc("/api/v1/plugins/", s.handlePluginByID)
-
 	// WebSocket Routes (Protected)
 	mux.HandleFunc("/ws/metrics", s.handleWSMetrics)
 	mux.HandleFunc("/ws/tty", s.handleWSTTY)
@@ -622,14 +546,5 @@ func (s *Server) Router() http.Handler {
 	// Embedded Static React Web Frontend (Public, handles client routing)
 	mux.Handle("/", web.Handler())
 
-	return s.corsMiddleware(s.gzipMiddleware(s.authMiddleware(mux)))
+	return s.portForwardDispatcher(s.corsMiddleware(s.gzipMiddleware(s.authMiddleware(mux))))
 }
-
-// Plugin subsystem setters for custom initialization and test harnesses
-func (s *Server) SetPluginRepo(repo *store.PluginRepository)       { s.pluginRepo = repo }
-func (s *Server) SetPluginEngine(engine *plugin.PluginEngine)      { s.pluginEngine = engine }
-func (s *Server) SetPluginMarket(m *market.CatalogClient)          { s.pluginMarket = m }
-func (s *Server) SetPluginRepoManager(m *market.RepositoryManager) { s.pluginRepoManager = m }
-func (s *Server) PluginRepoManager() *market.RepositoryManager     { return s.pluginRepoManager }
-func (s *Server) SetMirrorManager(m *market.MirrorManager)         { s.mirrorManager = m }
-func (s *Server) SetPluginInstaller(i *installer.PluginInstaller)  { s.pluginInstaller = i }

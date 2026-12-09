@@ -22,9 +22,6 @@ const AgentUpgradeModal = React.lazy(() =>
   import('./AgentUpgradeModal').then((m) => ({ default: m.AgentUpgradeModal }))
 );
 const PurgeReportModal = React.lazy(() => import('./PurgeReportModal').then((m) => ({ default: m.PurgeReportModal })));
-const PluginMarketModal = React.lazy(() =>
-  import('./PluginMarketModal').then((m) => ({ default: m.PluginMarketModal }))
-);
 const TerminalShareModal = React.lazy(() =>
   import('./TerminalShareModal').then((m) => ({ default: m.TerminalShareModal }))
 );
@@ -34,6 +31,12 @@ const SystemSettingsModal = React.lazy(() =>
   import('./SystemSettingsModal').then((m) => ({ default: m.SystemSettingsModal }))
 );
 const TerminalModal = React.lazy(() => import('./TerminalModal').then((m) => ({ default: m.TerminalModal })));
+const FileManagerModal = React.lazy(() =>
+  import('./FileManagerModal').then((m) => ({ default: m.FileManagerModal }))
+);
+const PortForwardModal = React.lazy(() =>
+  import('./PortForwardModal').then((m) => ({ default: m.PortForwardModal }))
+);
 
 interface DashboardModalsProps {
   modals: DashboardModalsState;
@@ -168,6 +171,27 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
           />
         )}
 
+        {/* Remote File Manager */}
+        {modals.fileManagerModalOpen && (
+          <FileManagerModal
+            isOpen={modals.fileManagerModalOpen}
+            onClose={modals.closeFileManagerModal}
+            item={getFreshServer(modals.fileManagerItem)}
+            onUpgradeAgent={onUpgradeAgent}
+          />
+        )}
+
+        {/* Ephemeral Port Forward */}
+        {modals.portForwardModalOpen && (
+          <PortForwardModal
+            isOpen={modals.portForwardModalOpen}
+            onClose={modals.closePortForwardModal}
+            item={getFreshServer(modals.portForwardItem)}
+            onUpgradeAgent={onUpgradeAgent}
+            privacyMode={privacyMode}
+          />
+        )}
+
         {/* IP Quality Radar */}
         {modals.ipQualityModalOpen && (
           <IPQualityModal
@@ -250,6 +274,8 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
             onOpenLogs={modals.openLogModal}
             onOpenTerminal={modals.openTerminalModal}
             onOpenTerminalShare={modals.openTerminalShareModal}
+            onOpenFileManager={modals.openFileManagerModal}
+            onOpenPortForward={modals.openPortForwardModal}
             onOpenWARP={modals.openWarpModal}
             onEdit={modals.openServerModal}
             onDelete={onDeleteServer}
@@ -265,15 +291,6 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
             onClose={modals.closeLogModal}
             item={getFreshServer(modals.logItem)}
             initialTab={modals.logInitialTab}
-          />
-        )}
-
-        {/* Plugin Center & Extension Market Modal */}
-        {modals.pluginMarketModalOpen && (
-          <PluginMarketModal
-            isOpen={modals.pluginMarketModalOpen}
-            onClose={modals.closePluginMarketModal}
-            onPluginsChanged={fetchAllData}
           />
         )}
 

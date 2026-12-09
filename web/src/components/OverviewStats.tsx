@@ -1,55 +1,23 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { GlobalOverview, ServerWithStats } from '../types';
 import { formatBytes, formatSpeed } from '../utils/format';
 import { ArrowUp, ArrowDown, ShieldCheck } from 'lucide-react';
-import { usePluginWidgets } from '../plugins/registry';
-import { PluginErrorBoundary } from '../plugins/PluginErrorBoundary';
-import { OverviewWidgetContext } from '../plugins/types';
-import { requestJson, requestPostJson, requestDelete } from '../utils/api';
 
 interface OverviewStatsProps {
   overview?: GlobalOverview | null;
   servers?: ServerWithStats[];
 }
 
-export const OverviewStats: React.FC<OverviewStatsProps> = React.memo(({ overview, servers }) => {
+export const OverviewStats: React.FC<OverviewStatsProps> = React.memo(({ overview }) => {
   const onlineCount = overview?.online_servers ?? 0;
   const totalCount = overview?.total_servers ?? 0;
   const activeNodes = overview?.active_xray_nodes ?? 0;
   const totalNodes = overview?.total_xray_nodes ?? 0;
 
   const onlineRate = totalCount > 0 ? Math.round((onlineCount / totalCount) * 100) : 0;
-  const widgets = usePluginWidgets();
-
-  const widgetContext: OverviewWidgetContext = useMemo(
-    () => ({
-      overview,
-      servers,
-      api: {
-        get: <T = any>(url: string) => requestJson<T>(url),
-        post: <T = any>(url: string, body?: any) => requestPostJson<T>(url, body),
-        delete: <T = any>(url: string) => requestDelete(url) as Promise<T>,
-      },
-    }),
-    [overview, servers]
-  );
-
-  const getSpanClass = (span?: number) => {
-    switch (span) {
-      case 2:
-        return 'col-span-1 sm:col-span-2 lg:col-span-2 5xl:col-span-2';
-      case 3:
-        return 'col-span-1 sm:col-span-2 lg:col-span-3 5xl:col-span-3';
-      case 4:
-        return 'col-span-1 sm:col-span-2 lg:col-span-4 5xl:col-span-4';
-      default:
-        return 'col-span-1';
-    }
-  };
 
   return (
-    <>
-      <div className={`grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5 ${widgets.length > 0 ? 'mb-2.5' : 'mb-3'}`}>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5 mb-3">
         {/* 1. Host Health Overview */}
         <div className="glass-card px-3 py-2 flex flex-col justify-between">
           <div className="flex items-center justify-between text-2xs text-slate-500 dark:text-slate-400">
@@ -136,22 +104,5 @@ export const OverviewStats: React.FC<OverviewStatsProps> = React.memo(({ overvie
           </div>
         </div>
       </div>
-
-      {/* Dynamic Plugin Overview Widgets Grid */}
-      {widgets.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 3xl:grid-cols-5 5xl:grid-cols-6 7xl:grid-cols-[repeat(7,minmax(0,1fr))] gap-4 mb-6">
-          {widgets.map((widget) => {
-            const Component = widget.component;
-            return (
-              <div key={widget.id} className={getSpanClass(widget.span)}>
-                <PluginErrorBoundary pluginId={widget.pluginId} componentName={widget.title || widget.id}>
-                  <Component overview={overview} servers={servers} context={widgetContext} />
-                </PluginErrorBoundary>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </>
   );
 });

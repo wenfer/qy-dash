@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"qy-dash/internal/model"
-	"qy-dash/internal/ssh"
 )
 
 // TargetInfo defines a test target point in Mainland China
@@ -193,28 +192,13 @@ rm -rf "$TMPDIR" 2>/dev/null
 echo "===END_ROUTE_TEST==="
 `
 
-// RunTest executes route testing on the server via runner or fallback SSH
-func (t *RouteTester) RunTest(ctx context.Context, server *model.Server, rawCredential string, runner func(script string) (string, error)) (*model.ServerRouteTestResult, error) {
-	execRunner := runner
-	if execRunner == nil {
-		if rawCredential == "" {
-			return nil, fmt.Errorf("主机 Agent 离线且未配置 SSH 登录凭据")
-		}
-		client, err := ssh.DialContext(ctx, server, rawCredential, 12*time.Second)
-		if err != nil {
-			return nil, fmt.Errorf("建立 SSH 连接失败: %w", err)
-		}
-		defer client.Close()
-		execRunner = func(cmd string) (string, error) {
-			out, stderr, err := client.RunContext(ctx, cmd)
-			if err != nil {
-				return out, fmt.Errorf("%w: %s", err, stderr)
-			}
-			return out, nil
-		}
+// RunTest executes route testing on the server via Agent runner
+func (t *RouteTester) RunTest(ctx context.Context, server *model.Server, runner func(script string) (string, error)) (*model.ServerRouteTestResult, error) {
+	if runner == nil {
+		return nil, fmt.Errorf("目标主机 Agent 处于离线状态，无法执行线路测试")
 	}
 
-	stdout, err := execRunner(routeProbeScript)
+	stdout, err := runner(routeProbeScript)
 	if err != nil && !strings.Contains(stdout, "===BEGIN_ROUTE_TEST===") {
 		return nil, fmt.Errorf("执行线路探测脚本失败: %w", err)
 	}

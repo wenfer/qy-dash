@@ -581,7 +581,7 @@ func TestXrayModifyNodeEndpoint(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	w = httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
-	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "处于离线状态且未配置 SSH 登录凭据") {
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "处于离线状态") {
 		t.Fatalf("expected 400 when offline without credentials, got %d: %s", w.Code, w.Body.String())
 	}
 }
@@ -669,7 +669,7 @@ func TestDeployWithoutCredentialsReturnsBadRequestNot500(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 Bad Request when offline without credentials, got %d: %s", w.Code, w.Body.String())
 	}
-	if !strings.Contains(w.Body.String(), "Agent 处于离线状态且未配置 SSH 登录凭据") {
+	if !strings.Contains(w.Body.String(), "Agent 处于离线状态") {
 		t.Fatalf("expected friendly error message, got: %s", w.Body.String())
 	}
 }

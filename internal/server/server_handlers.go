@@ -16,7 +16,6 @@ import (
 	"qy-dash/internal/model"
 	"qy-dash/internal/proxycore"
 	"qy-dash/internal/singbox"
-	"qy-dash/internal/ssh"
 	"qy-dash/internal/xray"
 )
 
@@ -108,6 +107,18 @@ func (s *Server) handleServerByID(w http.ResponseWriter, r *http.Request) {
 	// Route: /api/v1/servers/:id/terminal-share
 	if len(parts) >= 2 && parts[1] == "terminal-share" {
 		s.handleServerTerminalShare(w, r, serverID, parts[2:])
+		return
+	}
+
+	// Route: /api/v1/servers/:id/files/*
+	if len(parts) >= 2 && parts[1] == "files" {
+		s.handleServerFiles(w, r, serverID, parts[2:])
+		return
+	}
+
+	// Route: /api/v1/servers/:id/port-forwards/*
+	if len(parts) >= 2 && parts[1] == "port-forwards" {
+		s.handleServerPortForwards(w, r, serverID, parts[2:])
 		return
 	}
 
@@ -559,16 +570,13 @@ func (s *Server) purgeServer(r *http.Request, serverID string) *PurgeResult {
 	ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
 	defer cancel()
 
-	reachable := false
-	runner, rawCred, credErr := s.getRunnerAndCred(ctx, srv)
-	if credErr == nil && (runner != nil || rawCred != "") {
-		reachable = true
-	}
+	runner, err := s.getAgentRunner(ctx, srv)
+	reachable := err == nil && runner != nil
 
 	if node != nil {
 		if reachable {
 			nodes, _ := s.nodeRepo.ListByServerID(serverID)
-			uninstallErr := proxycore.Clean(singBoxScriptRunner(ctx, srv, rawCred, runner), nodes)
+			uninstallErr := proxycore.Clean(runner, nodes)
 			if uninstallErr != nil {
 				result.Steps = append(result.Steps, PurgeStep{"xray", "failed", uninstallErr.Error()})
 				result.Warnings = append(result.Warnings, "代理核心远端卸载失败: "+uninstallErr.Error())
@@ -585,31 +593,9 @@ func (s *Server) purgeServer(r *http.Request, serverID string) *PurgeResult {
 	}
 
 	if uninstallAgent {
-		if rawCred != "" {
-			if err := s.deployer.UninstallAgent(ctx, srv, rawCred, nil); err != nil {
-				// 若 SSH 卸载失败但 Agent 仍然在线，平滑降级走 Agent 隧道自卸载
-				if runner != nil {
-					if runErr := s.deployer.UninstallAgent(ctx, srv, "", runner); runErr != nil {
-						errStr := runErr.Error()
-						if strings.Contains(errStr, "连接已断开") || strings.Contains(errStr, "离线") || strings.Contains(errStr, "closed") || strings.Contains(errStr, "EOF") {
-							result.Steps = append(result.Steps, PurgeStep{"agent", "done", "探针自卸载指令已下发，通信隧道已断开（主机已脱离纳管）"})
-						} else {
-							result.Steps = append(result.Steps, PurgeStep{"agent", "failed", runErr.Error()})
-							result.Warnings = append(result.Warnings, "Agent 卸载失败 (SSH 与 Agent 通道均失败): "+runErr.Error())
-						}
-					} else {
-						result.Steps = append(result.Steps, PurgeStep{"agent", "done", "探针自卸载指令已下发（主机将脱离纳管）"})
-					}
-				} else {
-					result.Steps = append(result.Steps, PurgeStep{"agent", "failed", err.Error()})
-					result.Warnings = append(result.Warnings, "Agent 远端卸载失败: "+err.Error())
-				}
-			} else {
-				result.Steps = append(result.Steps, PurgeStep{"agent", "done", "探针服务、二进制与配置目录已清理"})
-			}
-		} else if runner != nil {
+		if runner != nil {
 			// 通过 Agent 自身通道下发脱机自卸载
-			if err := s.deployer.UninstallAgent(ctx, srv, "", runner); err != nil {
+			if err := s.deployer.UninstallAgent(ctx, srv, runner); err != nil {
 				errStr := err.Error()
 				// 若在下发过程中连接立即断开，属于探针自毁生效导致的通信中断，正常视为卸载下发成功
 				if strings.Contains(errStr, "连接已断开") || strings.Contains(errStr, "离线") || strings.Contains(errStr, "closed") || strings.Contains(errStr, "EOF") {
@@ -622,9 +608,9 @@ func (s *Server) purgeServer(r *http.Request, serverID string) *PurgeResult {
 				result.Steps = append(result.Steps, PurgeStep{"agent", "done", "探针自卸载指令已下发（主机将脱离纳管）"})
 			}
 		} else {
-			result.Steps = append(result.Steps, PurgeStep{"agent", "skipped", "主机失联且无 SSH 凭据，无法卸载探针"})
+			result.Steps = append(result.Steps, PurgeStep{"agent", "skipped", "Agent 处于离线状态，无法卸载探针"})
 			result.Warnings = append(result.Warnings,
-				"主机失联且未配置 SSH 凭据，qy-agent 探针仍可能运行，需登录主机手动卸载")
+				"主机 Agent 处于离线状态，qy-agent 探针仍可能运行，需登录主机手动卸载")
 		}
 	} else {
 		result.Steps = append(result.Steps, PurgeStep{"agent", "skipped", "调用方选择保留探针"})
@@ -906,7 +892,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
 	defer cancel()
 
-	agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	agentRunner, err := s.getAgentRunner(ctx, srv)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -920,11 +906,10 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		logMu.Unlock()
 	}
 
-	remoteRunner := singBoxScriptRunner(ctx, srv, rawCred, agentRunner)
 	cleaned := false
 	beforeInstall := func() error {
 		logFunc("[清理] 停止并卸载旧 Xray / sing-box 核心、配置与端口规则（保留既有凭据至新核心确认就绪）...")
-		if err := proxycore.Clean(remoteRunner, existingNodes); err != nil {
+		if err := proxycore.Clean(agentRunner, existingNodes); err != nil {
 			return err
 		}
 		cleaned = true
@@ -937,11 +922,11 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		// Cleanup must still work after a deployment timeout or disconnected browser.
 		cleanupCtx, cancelCleanup := context.WithTimeout(context.WithoutCancel(r.Context()), 45*time.Second)
 		defer cancelCleanup()
-		cleanupAgent, cleanupCred, runnerErr := s.getRunnerAndCred(cleanupCtx, srv)
+		cleanupRunner, runnerErr := s.getAgentRunner(cleanupCtx, srv)
 		if runnerErr != nil {
 			return runnerErr
 		}
-		return proxycore.Clean(singBoxScriptRunner(cleanupCtx, srv, cleanupCred, cleanupAgent), nodes)
+		return proxycore.Clean(cleanupRunner, nodes)
 	}
 
 	attemptedNodes := []*model.XrayNode{}
@@ -987,7 +972,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 			RealityPort: req.RealityPort, HysteriaPort: req.Hysteria2Port, AnyTLSPort: req.AnyTLSPort,
 			HysteriaPortHopping: req.Hysteria2PortHopping,
 			DestSNI: req.DestSNI, Subdomain: domain,
-			CryptoService: s.crypto, Runner: remoteRunner, LogFunc: logFunc, BeforeInstall: beforeInstall,
+			CryptoService: s.crypto, Runner: agentRunner, LogFunc: logFunc, BeforeInstall: beforeInstall,
 			ExistingReality: existingReality, ExistingHysteria: existingHysteria, ExistingAnyTLS: existingAnyTLS,
 			ExtraRealityUsers: extraReality, ExtraHysteriaUsers: extraHy, ExtraAnyTLSUsers: extraAnyTLS,
 			WARP: effectiveWARP,
@@ -1000,7 +985,6 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 		extraClients := s.getActiveSubClientsForServer(srv.ID)
 		deployRes, deployErr := s.deployer.Deploy(ctx, xray.DeployOptions{
 			Server:        srv,
-			RawCredential: rawCred,
 			Port:          req.Port,
 			Subdomain:     domain,
 			DestSNI:       req.DestSNI,
@@ -1154,7 +1138,7 @@ func (s *Server) handleServerLogs(w http.ResponseWriter, r *http.Request, server
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 
-	agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	agentRunner, err := s.getAgentRunner(ctx, srv)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, "无法建立与目标主机的执行通道: "+err.Error())
 		return
@@ -1178,18 +1162,7 @@ func (s *Server) handleServerLogs(w http.ResponseWriter, r *http.Request, server
 		return
 	}
 
-	var logContent string
-	if agentRunner != nil {
-		logContent, err = agentRunner(cmd)
-	} else if rawCred != "" {
-		client, dialErr := ssh.DialContext(ctx, srv, rawCred, 8*time.Second)
-		if dialErr != nil {
-			s.writeError(w, http.StatusBadGateway, "SSH 连接失败: "+dialErr.Error())
-			return
-		}
-		defer client.Close()
-		logContent, _, err = client.RunContext(ctx, cmd)
-	}
+	logContent, err := agentRunner(cmd)
 
 	if err != nil && strings.TrimSpace(logContent) == "" {
 		s.writeError(w, http.StatusInternalServerError, "获取日志失败: "+err.Error())
@@ -1236,7 +1209,7 @@ func (s *Server) handleServerPower(w http.ResponseWriter, r *http.Request, serve
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 
-	agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	agentRunner, err := s.getAgentRunner(ctx, srv)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, "无法建立与目标主机的执行通道: "+err.Error())
 		return
@@ -1252,18 +1225,7 @@ func (s *Server) handleServerPower(w http.ResponseWriter, r *http.Request, serve
 		cmd = "sync; sh -c '(sleep 1 && ((command -v systemctl >/dev/null 2>&1 && systemctl poweroff) || shutdown -h now || poweroff)) >/dev/null 2>&1 &' 2>&1"
 	}
 
-	var execErr error
-	if agentRunner != nil {
-		_, execErr = agentRunner(cmd)
-	} else if rawCred != "" {
-		client, dialErr := ssh.DialContext(ctx, srv, rawCred, 8*time.Second)
-		if dialErr != nil {
-			s.writeError(w, http.StatusBadGateway, "SSH 连接失败: "+dialErr.Error())
-			return
-		}
-		defer client.Close()
-		_, _, execErr = client.RunContext(ctx, cmd)
-	}
+	_, execErr := agentRunner(cmd)
 
 	if execErr != nil {
 		errStr := strings.ToLower(execErr.Error())

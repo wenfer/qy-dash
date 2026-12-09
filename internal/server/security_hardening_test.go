@@ -14,8 +14,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -23,9 +21,7 @@ import (
 
 	"qy-dash/internal/config"
 	"qy-dash/internal/model"
-	"qy-dash/internal/plugin/installer"
 	"qy-dash/internal/singbox"
-	"qy-dash/internal/store"
 	"qy-dash/internal/xray"
 
 	"github.com/gorilla/websocket"
@@ -84,62 +80,6 @@ func TestAgentHubCrossNodeSessionIsolationAndRandomID(t *testing.T) {
 	case resp := <-fch:
 		t.Fatalf("node-B spoofed fetch result reached node-A waiter: %+v", resp)
 	default:
-	}
-}
-
-func TestPluginAssetsSymlinkEscapeAndCSP(t *testing.T) {
-	srv, cleanup := setupTestServer(t)
-	defer cleanup()
-
-	db, err := store.InitDB(filepath.Join(t.TempDir(), "plugin.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	srv.pluginRepo = store.NewPluginRepository(db)
-
-	baseDir := t.TempDir()
-	pluginRoot := filepath.Join(baseDir, "demo-plug")
-	uiDir := filepath.Join(pluginRoot, "ui")
-	outsideDir := filepath.Join(baseDir, "outside")
-	_ = os.MkdirAll(uiDir, 0755)
-	_ = os.MkdirAll(outsideDir, 0755)
-
-	secretFile := filepath.Join(outsideDir, "leak.html")
-	_ = os.WriteFile(secretFile, []byte("<script>alert(1)</script>"), 0644)
-	_ = os.Symlink(secretFile, filepath.Join(uiDir, "escape.html"))
-	_ = os.WriteFile(filepath.Join(uiDir, "safe.html"), []byte("<h1>hello</h1>"), 0644)
-
-	srv.pluginInstaller = &installer.PluginInstaller{}
-	_ = srv.pluginRepo.Create(&model.Plugin{
-		ID:            "demo-plug",
-		Name:          "Demo",
-		Version:       "1.0.0",
-		Status:        model.PluginStatusEnabled,
-		InstallType:   model.PluginInstallTypeSymlink,
-		InstallSource: pluginRoot,
-	})
-
-	// 1. Symlink pointing outside rootDir must return 404
-	reqEscape := httptest.NewRequest(http.MethodGet, "/api/v1/plugins/demo-plug/ui/escape.html", nil)
-	recEscape := httptest.NewRecorder()
-	srv.Router().ServeHTTP(recEscape, reqEscape)
-	if recEscape.Code != http.StatusNotFound {
-		t.Fatalf("expected 404 for escaped symlink asset, got %d", recEscape.Code)
-	}
-
-	// 2. Legitimate HTML asset must carry CSP sandbox & nosniff
-	reqSafe := httptest.NewRequest(http.MethodGet, "/api/v1/plugins/demo-plug/ui/safe.html", nil)
-	recSafe := httptest.NewRecorder()
-	srv.Router().ServeHTTP(recSafe, reqSafe)
-	if recSafe.Code != http.StatusOK {
-		t.Fatalf("expected 200 for safe.html, got %d", recSafe.Code)
-	}
-	if csp := recSafe.Header().Get("Content-Security-Policy"); csp != "sandbox" {
-		t.Fatalf("expected Content-Security-Policy: sandbox, got %q", csp)
-	}
-	if nosniff := recSafe.Header().Get("X-Content-Type-Options"); nosniff != "nosniff" {
-		t.Fatalf("expected X-Content-Type-Options: nosniff, got %q", nosniff)
 	}
 }
 
@@ -583,11 +523,11 @@ func TestAntiSongzhongRejectsShellInjectionTargetCountry(t *testing.T) {
 	}
 
 	var capturedScript string
-	srv.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+	srv.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), error) {
 		return func(script string) (string, error) {
 			capturedScript = script
 			return "===INJECT_RESULT===\nTARGET_CC=US\n", nil
-		}, "", nil
+		}, nil
 	}
 
 	wLogin := loginReq(t, srv, "admin", "admin123", "198.51.100.10")

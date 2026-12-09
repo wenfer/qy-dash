@@ -1689,8 +1689,10 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer conn.Close()
+	conn.SetReadLimit(model.AgentMaxWSReadLimit)
 
-	client := s.agentHub.RegisterAgent(clientID, conn)
+	caps := model.ParseAgentCapabilities(r.Header.Get("X-Agent-Capabilities"))
+	client := s.agentHub.RegisterAgentWithCaps(clientID, conn, caps)
 	defer s.agentHub.UnregisterAgent(clientID, conn)
 
 	if s.serverRepo != nil {
@@ -1789,6 +1791,15 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 			if s.pingScheduler != nil {
 				s.pingScheduler.HandleAgentResults(clientID, payload)
 			}
+
+		case model.FrameFileListResp, model.FrameFileStatResp:
+			s.agentHub.DispatchFileRPCForClient(clientID, sessionID, frameType, payload)
+
+		case model.FrameFileOpenAck, model.FrameFileData, model.FrameFileAck, model.FrameFileEOF, model.FrameFileClose:
+			s.agentHub.DispatchFileStreamForClient(clientID, sessionID, frameType, payload)
+
+		case model.FrameTunnelOpenAck, model.FrameTunnelData, model.FrameTunnelWindow, model.FrameTunnelClose, model.FrameTunnelCloseWrite:
+			s.agentHub.DispatchTunnelFrameForClient(clientID, sessionID, frameType, payload)
 		}
 	}
 }

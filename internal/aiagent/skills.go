@@ -1117,12 +1117,13 @@ func (r *SkillRegistry) ApplyPlan(ctx context.Context, plan *model.AgentPlan) (*
 			}
 		case "update_profile":
 			var p struct {
-				ID            string                  `json:"id"`
-				Name          string                  `json:"name,omitempty"`
-				Description   string                  `json:"description,omitempty"`
-				Groups        []model.ProxyGroupDef   `json:"groups,omitempty"`
-				Rules         []string                `json:"rules,omitempty"`
-				RuleProviders []model.RuleProviderDef `json:"rule_providers,omitempty"`
+				ID            string                    `json:"id"`
+				Name          string                    `json:"name,omitempty"`
+				Description   string                    `json:"description,omitempty"`
+				NodePipeline  *model.NodePipelineConfig `json:"node_pipeline,omitempty"`
+				Groups        []model.ProxyGroupDef     `json:"groups,omitempty"`
+				Rules         []string                  `json:"rules,omitempty"`
+				RuleProviders []model.RuleProviderDef   `json:"rule_providers,omitempty"`
 			}
 			if err := json.Unmarshal(step.Params, &p); err != nil {
 				return nil, "", fmt.Errorf("步骤 %d 参数解析失败: %w", step.Seq, err)
@@ -1130,7 +1131,7 @@ func (r *SkillRegistry) ApplyPlan(ctx context.Context, plan *model.AgentPlan) (*
 			if strings.TrimSpace(p.ID) == "" {
 				return nil, "", fmt.Errorf("步骤 %d 校验失败: 待更新的分流方案 ID 不能为空", step.Seq)
 			}
-			if len(p.Groups) > 0 || len(p.Rules) > 0 {
+			if len(p.Groups) > 0 || len(p.Rules) > 0 || p.NodePipeline != nil {
 				targetID := p.ID
 				var existing *model.SubProfile
 				if r.profileRepo != nil {
@@ -1147,6 +1148,7 @@ func (r *SkillRegistry) ApplyPlan(ctx context.Context, plan *model.AgentPlan) (*
 				}
 				temp := model.SubProfile{
 					Name:          p.Name,
+					NodePipeline:  p.NodePipeline,
 					Groups:        p.Groups,
 					Rules:         p.Rules,
 					RuleProviders: p.RuleProviders,
@@ -1309,12 +1311,13 @@ func (r *SkillRegistry) ApplyPlan(ctx context.Context, plan *model.AgentPlan) (*
 
 		case "update_profile":
 			var req struct {
-				ID            string                  `json:"id"`
-				Name          string                  `json:"name,omitempty"`
-				Description   string                  `json:"description,omitempty"`
-				Groups        []model.ProxyGroupDef   `json:"groups,omitempty"`
-				Rules         []string                `json:"rules,omitempty"`
-				RuleProviders []model.RuleProviderDef `json:"rule_providers,omitempty"`
+				ID            string                    `json:"id"`
+				Name          string                    `json:"name,omitempty"`
+				Description   string                    `json:"description,omitempty"`
+				NodePipeline  *model.NodePipelineConfig `json:"node_pipeline,omitempty"`
+				Groups        []model.ProxyGroupDef     `json:"groups,omitempty"`
+				Rules         []string                  `json:"rules,omitempty"`
+				RuleProviders []model.RuleProviderDef   `json:"rule_providers,omitempty"`
 			}
 			_ = json.Unmarshal(step.Params, &req)
 			targetID := req.ID
@@ -1345,6 +1348,9 @@ func (r *SkillRegistry) ApplyPlan(ctx context.Context, plan *model.AgentPlan) (*
 			}
 			if req.Description != "" {
 				existing.Description = req.Description
+			}
+			if req.NodePipeline != nil {
+				existing.NodePipeline = req.NodePipeline
 			}
 			if len(req.Groups) > 0 {
 				existing.Groups = req.Groups

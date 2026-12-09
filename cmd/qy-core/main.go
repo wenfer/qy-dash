@@ -54,11 +54,28 @@ func main() {
 	trustCFEnv := strings.ToLower(strings.TrimSpace(os.Getenv("TRUST_CF_HEADER")))
 	defaultTrustCF := trustCFEnv == "1" || trustCFEnv == "true" || trustCFEnv == "yes" || trustCFEnv == "on"
 
+	defaultPFDomain := strings.TrimSpace(os.Getenv("PORT_FORWARD_DOMAIN"))
+	if defaultPFDomain == "" {
+		defaultPFDomain = strings.TrimSpace(os.Getenv("QY_PORT_FORWARD_DOMAIN"))
+	}
+	var defaultFileMaxMB int64 = 512
+	if rawMB := strings.TrimSpace(os.Getenv("QY_FILE_MAX_SIZE_MB")); rawMB != "" {
+		if _, err := fmt.Sscan(rawMB, &defaultFileMaxMB); err != nil || defaultFileMaxMB <= 0 {
+			defaultFileMaxMB = 512
+		}
+	} else if rawMB := strings.TrimSpace(os.Getenv("FILE_MAX_SIZE_MB")); rawMB != "" {
+		if _, err := fmt.Sscan(rawMB, &defaultFileMaxMB); err != nil || defaultFileMaxMB <= 0 {
+			defaultFileMaxMB = 512
+		}
+	}
+
 	listenAddr := flag.String("listen", defaultListen, "Web 控制台与 API 监听地址 (支持环境变量 LISTEN)")
 	dbPath := flag.String("db", defaultDB, "SQLite 数据库存储路径 (支持环境变量 DB_PATH, 默认 ~/.qy-dash/qy-dash.db)")
 	secret := flag.String("secret", defaultSecret, "加密主密钥 (支持环境变量 SECRET, 留空则使用本机安全密钥)")
 	trustedProxies := flag.String("trusted-proxies", defaultTrustedProxies, "可信反向代理网段(逗号分隔 CIDR, 支持环境变量 TRUSTED_PROXIES; 留空=不信任任何代理头)")
 	trustCFHeader := flag.Bool("trust-cf-header", defaultTrustCF, "是否在可信代理后采信 CF-Connecting-IP (支持环境变量 TRUST_CF_HEADER)")
+	portForwardDomain := flag.String("port-forward-domain", defaultPFDomain, "临时端口映射独立子域名基址 (如 panel.example.com, 映射为 <token>.pf.<domain>)")
+	fileMaxSizeMB := flag.Int64("file-max-size-mb", defaultFileMaxMB, "单文件传输大小上限 MiB (支持环境变量 QY_FILE_MAX_SIZE_MB)")
 	probeInterval := flag.Duration("interval", 3*time.Second, "探针采样时间间隔 (默认 3s)")
 	showVer := flag.Bool("v", false, "显示版本号")
 
@@ -147,8 +164,10 @@ func main() {
 			WebPass:    *webPass,
 			Version:    version,
 
-			TrustedProxies: *trustedProxies,
-			TrustCFHeader:  *trustCFHeader,
+			TrustedProxies:    *trustedProxies,
+			TrustCFHeader:     *trustCFHeader,
+			PortForwardDomain: *portForwardDomain,
+			FileMaxSizeMB:     *fileMaxSizeMB,
 		},
 		db,
 		serverRepo,

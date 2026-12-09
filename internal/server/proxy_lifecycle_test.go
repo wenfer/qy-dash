@@ -38,7 +38,7 @@ func TestCoreReinstallMatrixCleansBeforeEveryInstall(t *testing.T) {
 	srv := seedLifecycleServer(t, s)
 	var scripts []string
 	cleanSeen, installSeen := false, false
-	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), error) {
 		return func(script string) (string, error) {
 			scripts = append(scripts, script)
 			if strings.Contains(script, "QY_PROXY_CORE_CLEANUP") {
@@ -61,7 +61,7 @@ func TestCoreReinstallMatrixCleansBeforeEveryInstall(t *testing.T) {
 				return "x86_64", nil
 			}
 			return "active", nil
-		}, "", nil
+		}, nil
 	}
 	// Exercise fresh install, both cross-core directions and every sing-box protocol subset.
 	for _, step := range []struct {
@@ -124,8 +124,8 @@ func TestReinstallValidationDoesNotRemoveWorkingCore(t *testing.T) {
 		t.Fatal(err)
 	}
 	called := false
-	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
-		return func(string) (string, error) { called = true; return "active", nil }, "", nil
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), error) {
+		return func(string) (string, error) { called = true; return "active", nil }, nil
 	}
 	for _, body := range []string{`{"core":"sing-box","reality_port":443,"hysteria2_port":443}`, `{"core":"sing-box","enable_reality":false,"enable_hysteria2":false}`, `{"core":"xray","port":65536}`, `{"core":"sing-box","reality_port":-1}`} {
 		w := deployRequest(s, srv.ID, body)
@@ -150,7 +150,7 @@ func TestReinstallCleanupFailureAbortsAndRetainsOldNodes(t *testing.T) {
 		t.Fatal(err)
 	}
 	installed := false
-	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), error) {
 		return func(script string) (string, error) {
 			if strings.Contains(script, "QY_PROXY_CORE_CLEANUP") {
 				return "permission denied", errors.New("cleanup failed")
@@ -159,7 +159,7 @@ func TestReinstallCleanupFailureAbortsAndRetainsOldNodes(t *testing.T) {
 				installed = true
 			}
 			return "x86_64", nil
-		}, "", nil
+		}, nil
 	}
 	w := deployRequest(s, srv.ID, `{"core":"xray","port":24443}`)
 	if w.Code != http.StatusInternalServerError || installed {
@@ -184,7 +184,7 @@ func TestDownloadFailurePreservesOldCoreAndCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	cleanCalls := 0
-	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), error) {
 		return func(script string) (string, error) {
 			if strings.Contains(script, "QY_PROXY_CORE_CLEANUP") {
 				cleanCalls++
@@ -193,7 +193,7 @@ func TestDownloadFailurePreservesOldCoreAndCredentials(t *testing.T) {
 				return "download failure", errors.New("download failed")
 			}
 			return "x86_64", nil
-		}, "", nil
+		}, nil
 	}
 	w := deployRequest(s, srv.ID, `{"core":"sing-box","reality_port":24443,"hysteria2_port":34443}`)
 	if w.Code != http.StatusInternalServerError || cleanCalls != 0 {
@@ -210,7 +210,7 @@ func TestFailedCleanInstallRemovesPartialCoreAndRecords(t *testing.T) {
 	defer cleanup()
 	srv := seedLifecycleServer(t, s)
 	cleanCalls := 0
-	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), error) {
 		return func(script string) (string, error) {
 			if strings.Contains(script, "QY_PROXY_CORE_CLEANUP") {
 				cleanCalls++
@@ -222,7 +222,7 @@ func TestFailedCleanInstallRemovesPartialCoreAndRecords(t *testing.T) {
 				return "install failure", errors.New("install failed")
 			}
 			return "x86_64", nil
-		}, "", nil
+		}, nil
 	}
 	w := deployRequest(s, srv.ID, `{"core":"sing-box","reality_port":24443,"hysteria2_port":34443}`)
 	if w.Code != http.StatusInternalServerError || cleanCalls != 2 {
@@ -247,7 +247,7 @@ func TestFailedReinstallRetainsExistingCredentialsInDB(t *testing.T) {
 		t.Fatal(err)
 	}
 	cleanCalls := 0
-	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), error) {
 		return func(script string) (string, error) {
 			if strings.Contains(script, "QY_PROXY_CORE_CLEANUP") {
 				cleanCalls++
@@ -256,7 +256,7 @@ func TestFailedReinstallRetainsExistingCredentialsInDB(t *testing.T) {
 				return "systemd start failed", errors.New("start failed")
 			}
 			return "x86_64", nil
-		}, "", nil
+		}, nil
 	}
 	w := deployRequest(s, srv.ID, `{"core":"sing-box","enable_reality":false,"hysteria2_port":34443}`)
 	if w.Code != http.StatusInternalServerError || cleanCalls != 2 {
@@ -275,11 +275,11 @@ func TestCanceledInstallStillCleansPartialCore(t *testing.T) {
 	requestCtx, cancelRequest := context.WithCancel(context.Background())
 	defer cancelRequest()
 	cleanCalls, runnerCalls := 0, 0
-	s.runnerProvider = func(ctx context.Context, _ *model.Server) (func(string) (string, error), string, error) {
+	s.runnerProvider = func(ctx context.Context, _ *model.Server) (func(string) (string, error), error) {
 		runnerCalls++
 		if err := ctx.Err(); err != nil {
 			t.Errorf("runner received canceled context: %v", err)
-			return nil, "", err
+			return nil, err
 		}
 		return func(script string) (string, error) {
 			if err := ctx.Err(); err != nil {
@@ -293,7 +293,7 @@ func TestCanceledInstallStillCleansPartialCore(t *testing.T) {
 				return "browser disconnected", context.Canceled
 			}
 			return "x86_64", nil
-		}, "", nil
+		}, nil
 	}
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodPost, "/deploy", strings.NewReader(`{"core":"sing-box","reality_port":24443,"hysteria2_port":34443}`)).WithContext(requestCtx)
@@ -315,7 +315,7 @@ func TestUninstallBothProtocolsOnlyAfterRemoteSuccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	fail := true
-	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), error) {
 		return func(script string) (string, error) {
 			if fail {
 				return "offline", errors.New("offline")
@@ -324,7 +324,7 @@ func TestUninstallBothProtocolsOnlyAfterRemoteSuccess(t *testing.T) {
 				t.Error("missing protocol cleanup")
 			}
 			return "", nil
-		}, "", nil
+		}, nil
 	}
 	for _, want := range []int{http.StatusBadGateway, http.StatusOK} {
 		w := httptest.NewRecorder()
@@ -385,8 +385,8 @@ func TestSingBoxControlUpdatesBothProtocolsAndRejectsFalseStop(t *testing.T) {
 		t.Fatal(err)
 	}
 	status := "inactive"
-	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
-		return func(string) (string, error) { return status, nil }, "", nil
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), error) {
+		return func(string) (string, error) { return status, nil }, nil
 	}
 	for _, action := range []string{"stop", "start"} {
 		if action == "start" {
@@ -418,13 +418,13 @@ func TestSingBoxConfigDisplaysAllProtocols(t *testing.T) {
 	if err := s.nodeRepo.ReplaceServerNodes(srv.ID, []*model.XrayNode{{Core: model.ProxyCoreSingBox, Protocol: model.ProtocolVLESSReality, ListenPort: 443}, {Core: model.ProxyCoreSingBox, Protocol: model.ProtocolHysteria2, ListenPort: 8443}}); err != nil {
 		t.Fatal(err)
 	}
-	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), error) {
 		return func(script string) (string, error) {
 			if script != "cat /usr/local/etc/sing-box/config.json" {
 				t.Errorf("used Xray inspection for sing-box: %s", script)
 			}
 			return `{"inbounds":[{"type":"vless"},{"type":"hysteria2"}]}`, nil
-		}, "", nil
+		}, nil
 	}
 	w := httptest.NewRecorder()
 	s.handleXrayInspect(w, httptest.NewRequest(http.MethodGet, "/xray/config", nil), srv.ID)
@@ -482,7 +482,7 @@ func TestApplyProxyClientsUnifiesDualProtocolSingBox(t *testing.T) {
 	}
 
 	nodes := []*model.XrayNode{realityNode, hyNode}
-	err := s.applyProxyClients(context.Background(), srv, runner, "", nodes)
+	err := s.applyProxyClients(context.Background(), srv, runner, nodes)
 	if err != nil {
 		t.Fatalf("applyProxyClients failed: %v", err)
 	}
@@ -533,7 +533,7 @@ func TestApplyProxyClientsHysteriaOnlyWithLegacyXrayCore(t *testing.T) {
 	}
 
 	nodes := []*model.XrayNode{hyNode}
-	err := s.applyProxyClients(context.Background(), srv, runner, "", nodes)
+	err := s.applyProxyClients(context.Background(), srv, runner, nodes)
 	if err != nil {
 		t.Fatalf("applyProxyClients failed: %v", err)
 	}
@@ -556,14 +556,14 @@ func TestDeployWithBBROption(t *testing.T) {
 	srv := seedLifecycleServer(t, s)
 
 	var executedScripts []string
-	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), error) {
 		return func(script string) (string, error) {
 			executedScripts = append(executedScripts, script)
 			if strings.Contains(script, "is-active sing-box") || strings.Contains(script, "is-active xray") {
 				return "active", nil
 			}
 			return "x86_64", nil
-		}, "", nil
+		}, nil
 	}
 
 	// 1. Deploy with enable_bbr = false
@@ -606,13 +606,13 @@ func TestDeployWithDDNSOptionValidationAndPersistence(t *testing.T) {
 	defer cleanup()
 	srv := seedLifecycleServer(t, s)
 
-	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), string, error) {
+	s.runnerProvider = func(context.Context, *model.Server) (func(string) (string, error), error) {
 		return func(script string) (string, error) {
 			if strings.Contains(script, "is-active sing-box") || strings.Contains(script, "is-active xray") {
 				return "active", nil
 			}
 			return "x86_64", nil
-		}, "", nil
+		}, nil
 	}
 
 	// 1. 开启 enable_ddns 但未传 subdomain → 400

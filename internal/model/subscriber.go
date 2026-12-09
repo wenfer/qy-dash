@@ -327,15 +327,77 @@ type RuleProviderDef struct {
 	Lazy *bool `json:"lazy,omitempty"`
 }
 
-// SubProfile 输出整形方案：策略组 + 分流规则，可被多个输出复用。
-//
-// 与 ConversionRule 的分工：规则管「节点集合长什么样」（过滤/去重/重命名），
-// profile 管「这些节点怎么组织成策略组、流量怎么分流」。两者正交，
-// 所以是两个实体而不是一个。
+// NodePipelineConfig 收敛原 ConversionRule 的节点清洗、过滤、去重、重命名、排序与自建节点并入策略，
+// 直接内嵌于 SubProfile，成为订阅编译器的唯一节点管道真实源。
+type NodePipelineConfig struct {
+	IncludeKeywords  string     `json:"include_keywords,omitempty"`
+	ExcludeKeywords  string     `json:"exclude_keywords,omitempty"`
+	Protocols        string     `json:"protocols,omitempty"`
+	FilterExpired    bool       `json:"filter_expired"`
+	FilterInvalid    bool       `json:"filter_invalid"`
+	FilterEmoji      bool       `json:"filter_emoji"`
+	DedupBy          SubDedupBy `json:"dedup_by,omitempty"`
+	RenameTemplate   string     `json:"rename_template,omitempty"`
+	KeepOriginalName bool       `json:"keep_original_name,omitempty"`
+	SortBy           SubSortBy  `json:"sort_by,omitempty"`
+	MaxNodes         int        `json:"max_nodes,omitempty"`
+	EmbedLocalNodes  bool       `json:"embed_local_nodes"`
+	DialerProxy      string     `json:"dialer_proxy,omitempty"`
+}
+
+// ToConversionRule 将声明式 NodePipelineConfig 投影为转换管道可执行结构。
+func (c *NodePipelineConfig) ToConversionRule() *ConversionRule {
+	if c == nil {
+		return nil
+	}
+	return &ConversionRule{
+		IncludeKeywords:  c.IncludeKeywords,
+		ExcludeKeywords:  c.ExcludeKeywords,
+		Protocols:        c.Protocols,
+		FilterExpired:    c.FilterExpired,
+		FilterInvalid:    c.FilterInvalid,
+		FilterEmoji:      c.FilterEmoji,
+		DedupBy:          c.DedupBy,
+		RenameTemplate:   c.RenameTemplate,
+		KeepOriginalName: c.KeepOriginalName,
+		SortBy:           c.SortBy,
+		MaxNodes:         c.MaxNodes,
+		EmbedLocalNodes:  c.EmbedLocalNodes,
+		DialerProxy:      c.DialerProxy,
+	}
+}
+
+// NodePipelineFromRule 将存量 ConversionRule 转换为声明式 NodePipelineConfig。
+func NodePipelineFromRule(r *ConversionRule) *NodePipelineConfig {
+	if r == nil {
+		return nil
+	}
+	return &NodePipelineConfig{
+		IncludeKeywords:  r.IncludeKeywords,
+		ExcludeKeywords:  r.ExcludeKeywords,
+		Protocols:        r.Protocols,
+		FilterExpired:    r.FilterExpired,
+		FilterInvalid:    r.FilterInvalid,
+		FilterEmoji:      r.FilterEmoji,
+		DedupBy:          r.DedupBy,
+		RenameTemplate:   r.RenameTemplate,
+		KeepOriginalName: r.KeepOriginalName,
+		SortBy:           r.SortBy,
+		MaxNodes:         r.MaxNodes,
+		EmbedLocalNodes:  r.EmbedLocalNodes,
+		DialerProxy:      r.DialerProxy,
+	}
+}
+
+// SubProfile 输出整形方案：节点清洗管道 + 策略组 + 分流规则，可被多个输出复用。
 type SubProfile struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
+
+	// NodePipeline 节点筛选、去重、重命名、排序与自建节点并入策略（唯一真实源）。
+	// 为 nil 时向后兼容回退到输出挂载的 legacy RuleIDs。
+	NodePipeline *NodePipelineConfig `json:"node_pipeline,omitempty"`
 
 	// Groups 策略组定义，按声明顺序输出
 	Groups []ProxyGroupDef `json:"groups"`

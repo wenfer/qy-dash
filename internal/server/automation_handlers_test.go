@@ -86,10 +86,10 @@ func TestAutomationFleetCronAndHealAPI(t *testing.T) {
 		t.Fatalf("create script: %v", err)
 	}
 
-	srv.runnerProvider = func(ctx context.Context, target *model.Server) (func(string) (string, error), string, error) {
+	srv.runnerProvider = func(ctx context.Context, target *model.Server) (func(string) (string, error), error) {
 		return func(script string) (string, error) {
 			return "ok:" + target.Name + "\n", nil
-		}, "", nil
+		}, nil
 	}
 
 	// 1. Fleet Run (sync JSON)

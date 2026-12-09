@@ -26,13 +26,13 @@ func (s *Server) handleRouteTest(w http.ResponseWriter, r *http.Request, serverI
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 
-		runner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+		runner, err := s.getAgentRunner(ctx, srv)
 		if err != nil {
 			s.writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
 
-		res, err := s.routeTester.RunTest(ctx, srv, rawCred, runner)
+		res, err := s.routeTester.RunTest(ctx, srv, runner)
 		if err != nil {
 			s.writeError(w, http.StatusInternalServerError, "执行线路测试失败: "+err.Error())
 			return

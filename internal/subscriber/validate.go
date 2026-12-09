@@ -56,6 +56,12 @@ func ValidateProfile(p *model.SubProfile) ([]string, error) {
 
 	var warnings []string
 
+	if p.NodePipeline != nil {
+		if err := validateNodePipeline(p.NodePipeline); err != nil {
+			return warnings, err
+		}
+	}
+
 	groupNames, groupWarnings, err := validateProfileGroups(p.Groups)
 	if err != nil {
 		return warnings, err
@@ -248,4 +254,27 @@ func validateProfileProviders(providers []model.RuleProviderDef) (map[string]str
 		names[name] = struct{}{}
 	}
 	return names, warnings, nil
+}
+
+func validateNodePipeline(np *model.NodePipelineConfig) error {
+	if np == nil {
+		return nil
+	}
+	if err := ValidateRenameTemplate(np.RenameTemplate); err != nil {
+		return err
+	}
+	switch np.DedupBy {
+	case "", model.DedupByFullLink, model.DedupByHostPort, model.DedupByName:
+	default:
+		return fmt.Errorf("不支持的去重模式: %q", np.DedupBy)
+	}
+	switch np.SortBy {
+	case "", model.SortByRegion, model.SortBySource, model.SortByName:
+	default:
+		return fmt.Errorf("不支持的排序模式: %q", np.SortBy)
+	}
+	if np.MaxNodes < 0 {
+		return fmt.Errorf("节点上限 (max_nodes) 不能为负数")
+	}
+	return nil
 }

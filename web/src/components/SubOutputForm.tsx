@@ -95,8 +95,11 @@ export const SubOutputForm: React.FC<SubOutputFormProps> = ({
   }, [servers]);
 
   const hasEmbedRule = useMemo(() => {
+    if (profiles[0]?.node_pipeline) {
+      return profiles[0].node_pipeline.embed_local_nodes;
+    }
     return rules.length > 0 ? rules[0].embed_local_nodes : true;
-  }, [rules]);
+  }, [profiles, rules]);
 
   const toggleSource = (id: string) => {
     setSourceIds((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]));

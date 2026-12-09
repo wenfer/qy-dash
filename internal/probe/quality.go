@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"qy-dash/internal/model"
-	"qy-dash/internal/ssh"
 )
 
 // IPQualityTester orchestrates remote IP quality, Songzhong, and unlock tests
@@ -147,30 +146,15 @@ echo "IP_API_RAW=$IP_API_RAW"
 echo "===END_RESULT==="
 `
 
-// RunTest executes the remote quality script via the provided runner or fallback SSH
-func (t *IPQualityTester) RunTest(ctx context.Context, server *model.Server, rawCredential string, runner func(script string) (string, error)) (*model.IPQualityResult, error) {
+// RunTest executes the remote quality script via Agent runner
+func (t *IPQualityTester) RunTest(ctx context.Context, server *model.Server, runner func(script string) (string, error)) (*model.IPQualityResult, error) {
 	startTime := time.Now()
 
-	execRunner := runner
-	if execRunner == nil {
-		if rawCredential == "" {
-			return nil, fmt.Errorf("主机 Agent 离线且未配置 SSH 登录凭据")
-		}
-		client, err := ssh.DialContext(ctx, server, rawCredential, 12*time.Second)
-		if err != nil {
-			return nil, fmt.Errorf("建立 SSH 连接失败: %w", err)
-		}
-		defer client.Close()
-		execRunner = func(cmd string) (string, error) {
-			out, stderr, err := client.RunContext(ctx, cmd)
-			if err != nil {
-				return out, fmt.Errorf("%w: %s", err, stderr)
-			}
-			return out, nil
-		}
+	if runner == nil {
+		return nil, fmt.Errorf("目标主机 Agent 处于离线状态，无法执行 IP 质量测试")
 	}
 
-	stdout, err := execRunner(qualityTestScript)
+	stdout, err := runner(qualityTestScript)
 	if err != nil {
 		return nil, fmt.Errorf("执行 IP 质量测试脚本失败: %w", err)
 	}

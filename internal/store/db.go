@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -245,6 +246,7 @@ func migrateSchema(db *sql.DB) error {
 		groups         TEXT NOT NULL DEFAULT '[]',
 		rules          TEXT NOT NULL DEFAULT '[]',
 		rule_providers TEXT NOT NULL DEFAULT '[]',
+		node_pipeline  TEXT NOT NULL DEFAULT '',
 		created_at     DATETIME DEFAULT CURRENT_TIMESTAMP,
 		updated_at     DATETIME DEFAULT CURRENT_TIMESTAMP
 	);
@@ -291,9 +293,6 @@ func migrateSchema(db *sql.DB) error {
 		return err
 	}
 	if err := migrateTrafficSchema(db); err != nil {
-		return err
-	}
-	if err := migratePluginSchema(db); err != nil {
 		return err
 	}
 	if err := migrateAIAgentSchema(db); err != nil {
@@ -871,6 +870,18 @@ func migrateSubSchemaTx(q querier) error {
 		}
 	}
 
+	// 6.6 整形方案收敛原 ConversionRule 的节点过滤/去重/重命名/排序与自建节点开关
+	if hasTable(q, "sub_profiles") && !hasColumn(q, "sub_profiles", "node_pipeline") {
+		if _, err := q.Exec(`ALTER TABLE sub_profiles ADD COLUMN node_pipeline TEXT NOT NULL DEFAULT ''`); err != nil {
+			return fmt.Errorf("迁移 sub_profiles.node_pipeline 失败: %w", err)
+		}
+	}
+	if backfilled, err := migrateConversionRulesToProfiles(q); err != nil {
+		return err
+	} else if backfilled {
+		mutated = true
+	}
+
 	// 7. 改动过数据才清渲染缓存。
 	//
 	//    为什么必须清：步骤 2/3/4 会改 rule_ids 与 embed_local_nodes，它们直接
@@ -1099,6 +1110,121 @@ func repairRuleIDsColumn(q querier) error {
 	return nil
 }
 
+// migrateConversionRulesToProfiles 将存量 conversion_rules 中的节点过滤/去重/重命名/排序/并入自建节点配置
+// 自动回填到尚无 node_pipeline 的 sub_profiles 中，保障从双轨模型无缝收敛到声明式 Profile 单一真实源。
+//
+// 严格先关闭每个 rows 再发起后续查询或写入，避免 SetMaxOpenConns(1) 单连接死锁；且不修改 updated_at。
+func migrateConversionRulesToProfiles(q querier) (bool, error) {
+	if !hasTable(q, "sub_profiles") || !hasColumn(q, "sub_profiles", "node_pipeline") || !hasTable(q, "conversion_rules") {
+		return false, nil
+	}
+
+	pRows, err := q.Query(`SELECT id FROM sub_profiles WHERE TRIM(COALESCE(node_pipeline, '')) = ''`)
+	if err != nil {
+		return false, err
+	}
+	var emptyProfileIDs []string
+	for pRows.Next() {
+		var id string
+		if scanErr := pRows.Scan(&id); scanErr != nil {
+			pRows.Close()
+			return false, scanErr
+		}
+		emptyProfileIDs = append(emptyProfileIDs, id)
+	}
+	if err := pRows.Err(); err != nil {
+		pRows.Close()
+		return false, err
+	}
+	pRows.Close()
+	if len(emptyProfileIDs) == 0 {
+		return false, nil
+	}
+
+	rRows, err := q.Query(`SELECT ` + ruleColumns + ` FROM conversion_rules ORDER BY sort_order ASC, created_at ASC`)
+	if err != nil {
+		return false, err
+	}
+	var rules []*model.ConversionRule
+	rulesByID := make(map[string]*model.ConversionRule)
+	for rRows.Next() {
+		rule, scanErr := scanRule(rRows.Scan)
+		if scanErr != nil {
+			rRows.Close()
+			return false, scanErr
+		}
+		rules = append(rules, rule)
+		rulesByID[rule.ID] = rule
+	}
+	if err := rRows.Err(); err != nil {
+		rRows.Close()
+		return false, err
+	}
+	rRows.Close()
+	if len(rules) == 0 {
+		return false, nil
+	}
+
+	profileBoundRule := make(map[string]*model.ConversionRule)
+	if hasTable(q, "sub_outputs") {
+		oRows, err := q.Query(`SELECT profile_id, rule_ids FROM sub_outputs WHERE TRIM(COALESCE(profile_id, '')) != ''`)
+		if err != nil {
+			return false, err
+		}
+		type outBinding struct {
+			profileID string
+			ruleIDs   []string
+		}
+		var bindings []outBinding
+		for oRows.Next() {
+			var pid, rawRuleIDs string
+			if scanErr := oRows.Scan(&pid, &rawRuleIDs); scanErr != nil {
+				oRows.Close()
+				return false, scanErr
+			}
+			var rids []string
+			if rawRuleIDs != "" {
+				_ = json.Unmarshal([]byte(rawRuleIDs), &rids)
+			}
+			bindings = append(bindings, outBinding{profileID: pid, ruleIDs: rids})
+		}
+		if err := oRows.Err(); err != nil {
+			oRows.Close()
+			return false, err
+		}
+		oRows.Close()
+		for _, b := range bindings {
+			if _, already := profileBoundRule[b.profileID]; already {
+				continue
+			}
+			for _, rid := range b.ruleIDs {
+				if r, ok := rulesByID[rid]; ok {
+					profileBoundRule[b.profileID] = r
+					break
+				}
+			}
+		}
+	}
+
+	mutated := false
+	for _, pid := range emptyProfileIDs {
+		chosen := profileBoundRule[pid]
+		if chosen == nil {
+			chosen = rules[0]
+		}
+		np := model.NodePipelineFromRule(chosen)
+		rawJSON, merr := json.Marshal(np)
+		if merr != nil {
+			return mutated, merr
+		}
+		if _, err := q.Exec(`UPDATE sub_profiles SET node_pipeline = ? WHERE id = ?`, string(rawJSON), pid); err != nil {
+			return mutated, fmt.Errorf("回填 sub_profiles(%s).node_pipeline 失败: %w", pid, err)
+		}
+		mutated = true
+	}
+	return mutated, nil
+}
+
 func hasMigrationMarker(q querier, key string) bool {
 	rows, err := q.Query("SELECT 1 FROM settings WHERE key = ? LIMIT 1", key)
 	if err != nil {
@@ -1148,84 +1274,6 @@ func hasTable(q querier, table string) bool {
 	}
 	defer rows.Close()
 	return rows.Next()
-}
-
-// migratePluginSchema creates the plugins and plugin_storage tables and ensures
-// idempotent incremental migrations for plugin metadata.
-func migratePluginSchema(db *sql.DB) error {
-	schema := `
-	CREATE TABLE IF NOT EXISTS plugins (
-		id              TEXT PRIMARY KEY,
-		name            TEXT NOT NULL,
-		version         TEXT NOT NULL,
-		description     TEXT NOT NULL DEFAULT '',
-		author          TEXT NOT NULL DEFAULT '',
-		homepage        TEXT NOT NULL DEFAULT '',
-		repository      TEXT NOT NULL DEFAULT '',
-		status          TEXT NOT NULL DEFAULT 'INSTALLED',
-		manifest_json   TEXT NOT NULL DEFAULT '{}',
-		binary_path     TEXT NOT NULL DEFAULT '',
-		ui_bundle_path  TEXT NOT NULL DEFAULT '',
-		install_type    TEXT NOT NULL DEFAULT 'marketplace',
-		install_source  TEXT NOT NULL DEFAULT '',
-		restart_count   INTEGER NOT NULL DEFAULT 0,
-		last_error      TEXT NOT NULL DEFAULT '',
-		config_json     TEXT NOT NULL DEFAULT '{}',
-		last_started_at DATETIME,
-		last_stopped_at DATETIME,
-		created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-		updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-	);
-	CREATE INDEX IF NOT EXISTS idx_plugins_status ON plugins(status);
-
-	CREATE TABLE IF NOT EXISTS plugin_storage (
-		plugin_id   TEXT NOT NULL,
-		key         TEXT NOT NULL,
-		value       BLOB NOT NULL,
-		created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-		updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-		PRIMARY KEY (plugin_id, key),
-		FOREIGN KEY (plugin_id) REFERENCES plugins(id) ON DELETE CASCADE
-	);
-	CREATE INDEX IF NOT EXISTS idx_plugin_storage_plugin_id ON plugin_storage(plugin_id);
-	`
-	if _, err := db.Exec(schema); err != nil {
-		return fmt.Errorf("创建插件相关表结构失败: %w", err)
-	}
-
-	tx, err := db.Begin()
-	if err != nil {
-		return fmt.Errorf("开启插件表字段迁移事务失败: %w", err)
-	}
-	defer tx.Rollback()
-
-	pluginColumns := []struct{ name, ddl string }{
-		{"description", "ALTER TABLE plugins ADD COLUMN description TEXT NOT NULL DEFAULT ''"},
-		{"author", "ALTER TABLE plugins ADD COLUMN author TEXT NOT NULL DEFAULT ''"},
-		{"homepage", "ALTER TABLE plugins ADD COLUMN homepage TEXT NOT NULL DEFAULT ''"},
-		{"repository", "ALTER TABLE plugins ADD COLUMN repository TEXT NOT NULL DEFAULT ''"},
-		{"manifest_json", "ALTER TABLE plugins ADD COLUMN manifest_json TEXT NOT NULL DEFAULT '{}'"},
-		{"binary_path", "ALTER TABLE plugins ADD COLUMN binary_path TEXT NOT NULL DEFAULT ''"},
-		{"ui_bundle_path", "ALTER TABLE plugins ADD COLUMN ui_bundle_path TEXT NOT NULL DEFAULT ''"},
-		{"install_type", "ALTER TABLE plugins ADD COLUMN install_type TEXT NOT NULL DEFAULT 'marketplace'"},
-		{"install_source", "ALTER TABLE plugins ADD COLUMN install_source TEXT NOT NULL DEFAULT ''"},
-		{"restart_count", "ALTER TABLE plugins ADD COLUMN restart_count INTEGER NOT NULL DEFAULT 0"},
-		{"last_error", "ALTER TABLE plugins ADD COLUMN last_error TEXT NOT NULL DEFAULT ''"},
-		{"config_json", "ALTER TABLE plugins ADD COLUMN config_json TEXT NOT NULL DEFAULT '{}'"},
-		{"last_started_at", "ALTER TABLE plugins ADD COLUMN last_started_at DATETIME"},
-		{"last_stopped_at", "ALTER TABLE plugins ADD COLUMN last_stopped_at DATETIME"},
-	}
-
-	for _, col := range pluginColumns {
-		if hasColumn(tx, "plugins", col.name) {
-			continue
-		}
-		if _, err := tx.Exec(col.ddl); err != nil {
-			return fmt.Errorf("迁移 plugins.%s 失败: %w", col.name, err)
-		}
-	}
-
-	return tx.Commit()
 }
 
 // migrateAIAgentSchema creates the AI agent and MCP support tables.

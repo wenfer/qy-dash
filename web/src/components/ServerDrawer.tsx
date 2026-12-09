@@ -1,6 +1,6 @@
 import { getProxyNodes, nodeProtocolLabel, nodeTransport } from '../utils/proxyNodes';
 import { maskHost, maskDomain, maskIPv4, maskIPv6, MASKED_PORT } from '../utils/privacy';
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect } from 'react';
 import { ServerWithStats, AgentInstallInfo } from '../types';
 import {
   X,
@@ -25,7 +25,6 @@ import {
   Calendar,
   ExternalLink,
   Network,
-  Boxes,
   Share2,
   Terminal,
   Copy,
@@ -35,18 +34,14 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
-import { resolvePluginIcon } from '../utils/pluginIcons';
 import { formatBytes, formatUptime, isServerOnline, getLastReportInfo, formatNodeName, formatOS, formatArch, getServerIPs } from '../utils/format';
 import { copyToClipboard } from '../utils/clipboard';
 import { APP_VERSION, isAgentUpgradable } from '../utils/version';
-import { cleanServerDisk, controlServerPower, getServerRouteTest, runFullGFWDetection, getServerIPStack, setServerIPStack, getAgentInstallInfo, ServerIPStackStatus, requestJson, requestPostJson, requestDelete } from '../utils/api';
+import { cleanServerDisk, controlServerPower, getServerRouteTest, runFullGFWDetection, getServerIPStack, setServerIPStack, getAgentInstallInfo, ServerIPStackStatus } from '../utils/api';
 import { confirmAction } from '../utils/feedback';
 import { buildAgentInstallCommands } from '../utils/agentInstall';
 import { formatPrice, getRenewalInfo } from '../utils/billing';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
-import { usePluginDrawerActions } from '../plugins/registry';
-import { PluginDrawerActionDefinition, DrawerActionContext } from '../plugins/types';
-import { PluginErrorBoundary } from '../plugins/PluginErrorBoundary';
 import { ServerChartsSection } from './MetricsChart';
 
 interface ServerDrawerProps {
@@ -62,6 +57,8 @@ interface ServerDrawerProps {
   onOpenLogs?: (item: ServerWithStats, initialTab?: 'xray' | 'agent' | 'system') => void;
   onOpenTerminal?: (item: ServerWithStats) => void;
   onOpenTerminalShare?: (item: ServerWithStats) => void;
+  onOpenFileManager?: (item: ServerWithStats) => void;
+  onOpenPortForward?: (item: ServerWithStats) => void;
   onOpenWARP?: (item: ServerWithStats) => void;
   onDeploy: (item: ServerWithStats) => void;
   onManageXrayConfig: (item: ServerWithStats) => void;
@@ -73,42 +70,6 @@ interface ServerDrawerProps {
   isDeleting?: boolean;
   privacyMode?: boolean;
 }
-
-const PluginDrawerActionButton: React.FC<{
-  action: PluginDrawerActionDefinition;
-  context: DrawerActionContext;
-}> = ({ action, context }) => {
-  const renderActionIcon = (icon?: string | React.ComponentType<{ className?: string; size?: number }>) => {
-    return resolvePluginIcon(icon, 12, 'shrink-0');
-  };
-
-  if (action.component) {
-    const Component = action.component;
-    return (
-      <PluginErrorBoundary pluginId={action.pluginId} componentName={action.title || action.id}>
-        <Component server={context.item} onClose={context.onCloseDrawer} context={context} />
-      </PluginErrorBoundary>
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        try {
-          action.onClick?.(context);
-        } catch (e) {
-          console.error(`[PluginDrawerAction] Error executing ${action.id}:`, e);
-        }
-      }}
-      className="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white text-xs font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-      title={action.title}
-    >
-      {renderActionIcon(action.icon)}
-      <span>{action.title}</span>
-    </button>
-  );
-};
 
 export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   isOpen,
@@ -123,6 +84,8 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   onOpenLogs,
   onOpenTerminal,
   onOpenTerminalShare,
+  onOpenFileManager,
+  onOpenPortForward,
   onOpenWARP,
   onDeploy,
   onManageXrayConfig,
@@ -134,23 +97,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
   isDeleting = false,
   privacyMode = false,
 }) => {
-  const drawerActions = usePluginDrawerActions();
-
-  const drawerContext: DrawerActionContext = useMemo(() => {
-    return {
-      server: item?.server,
-      stats: item?.stats,
-      node: item?.node,
-      item: item,
-      onCloseDrawer: onClose,
-      refreshHostData: onRefresh,
-      api: {
-        get: <T = any>(url: string) => requestJson<T>(url),
-        post: <T = any>(url: string, body?: any) => requestPostJson<T>(url, body),
-        delete: <T = any>(url: string) => requestDelete(url) as Promise<T>,
-      },
-    };
-  }, [item, onClose, onRefresh]);
   const [cleaningDisk, setCleaningDisk] = React.useState(false);
   const [cleanFeedback, setCleanFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
   const [powerLoading, setPowerLoading] = React.useState<'reboot' | 'shutdown' | null>(null);
@@ -494,16 +440,25 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenTerminal(item)}
-                  className="px-2.5 py-1 rounded-full bg-accent hover:bg-accent/90 text-white text-xs font-medium transition cursor-pointer"
+                  className="px-2.5 py-1 rounded-full bg-accent hover:bg-accent/90 text-white text-xs font-medium transition cursor-pointer shrink-0"
                   title="打开终端"
                 >
                   终端
                 </button>
               )}
+              {onOpenFileManager && (
+                <button
+                  type="button"
+                  onClick={() => onOpenFileManager(item)}
+                  className="px-2.5 py-1 rounded-full glass-btn text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
+                >
+                  文件
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onEdit(item)}
-                className="px-2.5 py-1 rounded-full glass-btn text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="px-2.5 py-1 rounded-full glass-btn text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
                 title="编辑主机"
               >
                 编辑
@@ -1416,30 +1371,6 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                 </div>
               </div>
             </div>
-
-                {/* 插件功能与扩展 */}
-                {drawerActions.length > 0 && (
-                  <div className="space-y-2">
-                    <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                      <div className="flex items-center space-x-1.5">
-                        <Boxes size={14} className="text-accent" />
-                        <span>插件扩展</span>
-                      </div>
-                      <span className="text-2xs text-slate-400 dark:text-slate-500 font-mono">
-                        {drawerActions.length} 个扩展
-                      </span>
-                    </div>
-                    <div className="p-3 rounded-[14px] glass-section flex flex-wrap gap-2">
-                      {drawerActions.map((action) => (
-                        <PluginDrawerActionButton
-                          key={action.id}
-                          action={action}
-                          context={drawerContext}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
               </>
             )}
 
@@ -1520,6 +1451,16 @@ export const ServerDrawer: React.FC<ServerDrawerProps> = ({
                       >
                         <Share2 size={12} className="text-accent" />
                         <span>分享终端</span>
+                      </button>
+                    )}
+                    {onOpenPortForward && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPortForward(item)}
+                        className="px-3 py-1.5 rounded-full glass-btn text-xs font-medium text-accent transition flex items-center space-x-1.5 cursor-pointer"
+                      >
+                        <Network size={12} className="text-accent" />
+                        <span>端口映射</span>
                       </button>
                     )}
                     {canUpgrade && (

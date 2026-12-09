@@ -383,3 +383,111 @@ func TestSubProfileMigrationWhenTableNotExists(t *testing.T) {
 		t.Fatalf("sub_profiles 表不存在时执行迁移失败: %v", err)
 	}
 }
+
+func TestSubProfileNodePipelineRoundTrip(t *testing.T) {
+	db, _ := newSubTestDB(t)
+	defer db.Close()
+	repo := NewSubProfileRepo(db)
+
+	p := &model.SubProfile{
+		Name: "统一声明方案",
+		NodePipeline: &model.NodePipelineConfig{
+			IncludeKeywords:  "HK,JP",
+			ExcludeKeywords:  "到期,官网",
+			Protocols:        "vless,trojan",
+			FilterExpired:    true,
+			FilterInvalid:    true,
+			FilterEmoji:      true,
+			DedupBy:          model.DedupByFullLink,
+			RenameTemplate:   "[{protocol}] {name}",
+			KeepOriginalName: false,
+			SortBy:           model.SortByRegion,
+			MaxNodes:         30,
+			EmbedLocalNodes:  true,
+			DialerProxy:      "前置中转",
+		},
+		Groups: []model.ProxyGroupDef{
+			{Name: "主出口", Type: model.GroupTypeSelect, Includes: []string{"DIRECT"}},
+		},
+		Rules: []string{"MATCH,主出口"},
+	}
+	if err := repo.Create(p); err != nil {
+		t.Fatalf("创建带 NodePipeline 方案失败: %v", err)
+	}
+
+	got, err := repo.GetByID(p.ID)
+	if err != nil || got == nil || got.NodePipeline == nil {
+		t.Fatalf("读取 NodePipeline 失败: err=%v got=%+v", err, got)
+	}
+	np := got.NodePipeline
+	if np.IncludeKeywords != "HK,JP" || np.ExcludeKeywords != "到期,官网" || np.Protocols != "vless,trojan" ||
+		!np.FilterExpired || !np.FilterInvalid || !np.FilterEmoji || !np.EmbedLocalNodes ||
+		np.DedupBy != model.DedupByFullLink || np.SortBy != model.SortByRegion ||
+		np.MaxNodes != 30 || np.RenameTemplate != "[{protocol}] {name}" || np.DialerProxy != "前置中转" {
+		t.Fatalf("NodePipeline 字段往返不一致: %+v", np)
+	}
+}
+
+func TestMigrateConversionRulesToProfilesBackfill(t *testing.T) {
+	db, _ := newSubTestDB(t)
+	defer db.Close()
+
+	// 1. 构造一个旧库：含 conversion_rules、不带 node_pipeline 的 sub_profiles，以及绑定输出
+	if _, err := db.Exec(`DROP TABLE sub_profiles`); err != nil {
+		t.Fatalf("删表失败: %v", err)
+	}
+	if _, err := db.Exec(`
+		CREATE TABLE sub_profiles (
+			id             TEXT PRIMARY KEY,
+			name           TEXT NOT NULL,
+			description    TEXT,
+			groups         TEXT NOT NULL DEFAULT '[]',
+			rules          TEXT NOT NULL DEFAULT '[]',
+			rule_providers TEXT NOT NULL DEFAULT '[]',
+			created_at     DATETIME DEFAULT CURRENT_TIMESTAMP,
+			updated_at     DATETIME DEFAULT CURRENT_TIMESTAMP
+		)`); err != nil {
+		t.Fatalf("建旧 sub_profiles 表失败: %v", err)
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	if _, err := db.Exec(`INSERT INTO conversion_rules (id, name, include_keywords, exclude_keywords, protocols, filter_expired, filter_invalid, filter_emoji, dedup_by, sort_by, max_nodes, embed_local_nodes, sort_order, created_at, updated_at)
+	                      VALUES ('r1', 'Bound Rule', 'HK', 'AD', 'vless', 1, 1, 1, 'full_link', 'region', 20, 1, 0, ?, ?)`, now, now); err != nil {
+		t.Fatalf("插入 conversion_rules 失败: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO sub_profiles (id, name, groups, rules, created_at, updated_at)
+	                      VALUES ('p1', '全局分流规则', '[{"name":"主组","type":"select"}]', '["MATCH,主组"]', ?, ?)`, now, now); err != nil {
+		t.Fatalf("插入 sub_profiles 失败: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO sub_outputs (id, name, token, format, source_ids, rule_ids, profile_id, created_at, updated_at)
+	                      VALUES ('o1', 'Out', 'tok_backfill', 'clash_meta', '[]', '["r1"]', 'p1', ?, ?)`, now, now); err != nil {
+		t.Fatalf("插入 sub_outputs 失败: %v", err)
+	}
+
+	if err := migrateSubSchema(db); err != nil {
+		t.Fatalf("首次迁移回填失败: %v", err)
+	}
+
+	got, err := NewSubProfileRepo(db).GetByID("p1")
+	if err != nil || got == nil || got.NodePipeline == nil {
+		t.Fatalf("回填后读取 p1.NodePipeline 失败: err=%v got=%+v", err, got)
+	}
+	if got.NodePipeline.IncludeKeywords != "HK" || got.NodePipeline.ExcludeKeywords != "AD" ||
+		got.NodePipeline.Protocols != "vless" || !got.NodePipeline.EmbedLocalNodes || got.NodePipeline.MaxNodes != 20 {
+		t.Fatalf("回填字段不符: %+v", got.NodePipeline)
+	}
+
+	// 二次运行应幂等，且不会清空新写入的缓存
+	cacheRepo := NewSubCacheRepo(db)
+	if err := cacheRepo.Put(&model.SubCache{
+		CacheKey: "survive-after-backfill", Payload: []byte("ok"), ContentType: "text/plain",
+		ETag: `"e"`, NodeCount: 1, ExpiresAt: time.Now().UTC().Add(time.Hour),
+	}); err != nil {
+		t.Fatalf("写缓存失败: %v", err)
+	}
+	if err := migrateSubSchema(db); err != nil {
+		t.Fatalf("二次迁移失败: %v", err)
+	}
+	if c, _ := cacheRepo.Get("survive-after-backfill"); c == nil {
+		t.Fatalf("幂等重跑迁移不应清空缓存")
+	}
+}

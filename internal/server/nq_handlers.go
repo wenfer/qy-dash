@@ -392,7 +392,7 @@ func (s *Server) runShortNodeCommand(ctx context.Context, srv *model.Server, scr
 		return "", fmt.Errorf("目标服务器不存在")
 	}
 	if s.runnerProvider != nil {
-		runner, _, err := s.runnerProvider(ctx, srv)
+		runner, err := s.runnerProvider(ctx, srv)
 		if err != nil {
 			return "", err
 		}

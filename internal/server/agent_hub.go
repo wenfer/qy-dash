@@ -32,6 +32,16 @@ type AgentHub struct {
 
 	fetchMu      sync.Mutex
 	fetchWaiters map[uint32]*fetchWaiter
+
+	fileMu              sync.Mutex
+	fileWaiters         map[uint32]*fileRPCWaiter
+	fileStreams         map[uint32]*fileStreamSession
+	fileClientTransfers map[string]int
+	fileGlobalTransfers int
+
+	tunnelMu            sync.Mutex
+	tunnelStreams       map[uint32]*TunnelStreamConn
+	tunnelClientCounts  map[string]int
 }
 
 type execWaiter struct {
@@ -57,26 +67,70 @@ type ExecResult struct {
 
 // AgentControlClient wraps the single physical WebSocket connection with an agent
 type AgentControlClient struct {
-	ClientID string
-	Conn     *websocket.Conn
-	SendMu   sync.Mutex
+	ClientID     string
+	Conn         *websocket.Conn
+	Capabilities map[string]bool
+	SendMu       sync.Mutex
+	writer       *model.PrioritizedTunnelWriter
+}
+
+// HasCapability reports whether the connected agent advertised capName on connect.
+func (c *AgentControlClient) HasCapability(capName string) bool {
+	if c == nil || len(c.Capabilities) == 0 {
+		return false
+	}
+	return c.Capabilities[strings.ToLower(strings.TrimSpace(capName))]
 }
 
 // SendFrame thread-safely writes an encoded multiplexing binary frame to the agent
 func (c *AgentControlClient) SendFrame(frameType byte, sessionID uint32, payload []byte) error {
+	if c.writer != nil {
+		return c.writer.SendFrame(frameType, sessionID, payload)
+	}
 	frame := model.EncodeFrame(frameType, sessionID, payload)
 	c.SendMu.Lock()
 	defer c.SendMu.Unlock()
-	_ = c.Conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	if c.Conn == nil {
+		return model.ErrTunnelWriterClosed
+	}
+	_ = c.Conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 	return c.Conn.WriteMessage(websocket.BinaryMessage, frame)
+}
+
+// SendFrameCtx enqueues a multiplexing binary frame with caller cancellation support.
+func (c *AgentControlClient) SendFrameCtx(ctx context.Context, frameType byte, sessionID uint32, payload []byte) error {
+	if c.writer != nil {
+		return c.writer.SendFrameCtx(ctx, frameType, sessionID, payload)
+	}
+	return c.SendFrame(frameType, sessionID, payload)
 }
 
 // SendPong thread-safely writes a WebSocket Pong control frame to the agent.
 func (c *AgentControlClient) SendPong(appData []byte) error {
+	if c.writer != nil {
+		return c.writer.SendPong(appData)
+	}
 	c.SendMu.Lock()
 	defer c.SendMu.Unlock()
-	_ = c.Conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	if c.Conn == nil {
+		return model.ErrTunnelWriterClosed
+	}
+	_ = c.Conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 	return c.Conn.WriteMessage(websocket.PongMessage, appData)
+}
+
+// Close stops the writer goroutine and closes the underlying WebSocket connection.
+func (c *AgentControlClient) Close() {
+	if c == nil {
+		return
+	}
+	if c.writer != nil {
+		c.writer.Close()
+		return
+	}
+	if c.Conn != nil {
+		_ = c.Conn.Close()
+	}
 }
 
 // TerminalSession represents an active virtual terminal session bridged to a browser
@@ -115,25 +169,37 @@ func (s *TerminalSession) IsClosed() bool {
 
 func NewAgentHub() *AgentHub {
 	return &AgentHub{
-		agents:       make(map[string]*AgentControlClient),
-		termSessions: make(map[uint32]*TerminalSession),
-		execWaiters:  make(map[uint32]*execWaiter),
-		fetchWaiters: make(map[uint32]*fetchWaiter),
+		agents:              make(map[string]*AgentControlClient),
+		termSessions:        make(map[uint32]*TerminalSession),
+		execWaiters:         make(map[uint32]*execWaiter),
+		fetchWaiters:        make(map[uint32]*fetchWaiter),
+		fileWaiters:         make(map[uint32]*fileRPCWaiter),
+		fileStreams:         make(map[uint32]*fileStreamSession),
+		fileClientTransfers: make(map[string]int),
+		tunnelStreams:       make(map[uint32]*TunnelStreamConn),
+		tunnelClientCounts:  make(map[string]int),
 	}
 }
 
 // RegisterAgent registers an active agent control WebSocket
 func (h *AgentHub) RegisterAgent(clientID string, conn *websocket.Conn) *AgentControlClient {
+	return h.RegisterAgentWithCaps(clientID, conn, nil)
+}
+
+// RegisterAgentWithCaps registers an active agent control WebSocket along with negotiated capabilities.
+func (h *AgentHub) RegisterAgentWithCaps(clientID string, conn *websocket.Conn, caps map[string]bool) *AgentControlClient {
 	h.mu.Lock()
 	old, hasOld := h.agents[clientID]
 	if hasOld {
 		fmt.Printf("[%s] ⚠️ [AgentHub] 客户端 %s 已存在活跃长连接，旧连接被新连接取代 (请检查被控端是否有多进程冲突)\n", time.Now().Format("15:04:05"), clientID)
-		_ = old.Conn.Close()
+		old.Close()
 	}
 
 	client := &AgentControlClient{
-		ClientID: clientID,
-		Conn:     conn,
+		ClientID:     clientID,
+		Conn:         conn,
+		Capabilities: caps,
+		writer:       model.NewPrioritizedTunnelWriter(conn, 10*time.Second, nil),
 	}
 	h.agents[clientID] = client
 	h.mu.Unlock()
@@ -158,8 +224,9 @@ func (h *AgentHub) UnregisterAgent(clientID string, conn *websocket.Conn) {
 	if !matched {
 		return
 	}
+	cur.Close()
 
-	// Terminate active terminal sessions tied to this disconnected agent
+	// Terminate active terminal, file, and port-forward sessions tied to this disconnected agent
 	go h.CloseAllAgentSessions(clientID, "目标主机 Agent 意外断开连接")
 
 	// Notify any in-flight ExecScript calls waiting on this agent immediately
@@ -243,7 +310,20 @@ func (h *AgentHub) isSessionIDInUse(sid uint32) bool {
 	h.fetchMu.Lock()
 	_, inFetch := h.fetchWaiters[sid]
 	h.fetchMu.Unlock()
-	return inFetch
+	if inFetch {
+		return true
+	}
+	h.fileMu.Lock()
+	_, inFileWaiter := h.fileWaiters[sid]
+	_, inFileStream := h.fileStreams[sid]
+	h.fileMu.Unlock()
+	if inFileWaiter || inFileStream {
+		return true
+	}
+	h.tunnelMu.Lock()
+	_, inTunnel := h.tunnelStreams[sid]
+	h.tunnelMu.Unlock()
+	return inTunnel
 }
 
 // CreateTerminalSession opens a new multiplexed terminal session on the existing Agent tunnel (0-RTT)
@@ -337,6 +417,8 @@ func (h *AgentHub) CloseAllAgentSessions(clientID string, reason string) {
 			sess.Close()
 		}
 	}
+
+	h.closeAgentFileAndTunnelSessions(clientID, reason)
 }
 
 // ExecScript executes a bash script on the remote agent through the multiplexed WebSocket tunnel

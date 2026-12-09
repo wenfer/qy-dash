@@ -76,11 +76,14 @@ type Client struct {
 
 	// Multiplexed Tunnel State
 	wsConn      *websocket.Conn
+	wsWriter    *model.PrioritizedTunnelWriter
 	wsSendMu    sync.Mutex
 	wsReadyCh   chan struct{}
 	wsReadyOnce sync.Once
 	sessMu      sync.RWMutex
 	sessions    map[uint32]*agentTerminalSession
+	fileMgr     *agentFileManager
+	tunnelMgr   *agentTunnelManager
 
 	// Runtime Reporting & Stealth Policy State
 	policyMu             sync.RWMutex
@@ -174,6 +177,8 @@ func NewClient(cfg Config) (*Client, error) {
 		policyCh:             make(chan struct{}, 1),
 		tunnelPolicyCh:       make(chan struct{}, 1),
 	}
+	c.fileMgr = newAgentFileManager(c.sendTunnelFrameCtx)
+	c.tunnelMgr = newAgentTunnelManager(c.sendTunnelFrameCtx)
 	c.httpClient = &http.Client{
 		Timeout: 8 * time.Second,
 		Transport: &http.Transport{
@@ -348,12 +353,7 @@ func (c *Client) applyRuntimeConfig(cfg model.AgentRuntimeConfig) {
 
 	if noTunnel {
 		// Drop any persistent WS socket immediately when switching into zero-tunnel mode.
-		c.wsSendMu.Lock()
-		if c.wsConn != nil {
-			_ = c.wsConn.Close()
-			c.wsConn = nil
-		}
-		c.wsSendMu.Unlock()
+		c.dropTunnelConn(nil)
 		c.closeAllSessions()
 		if c.httpClient != nil {
 			c.httpClient.CloseIdleConnections()
@@ -1041,18 +1041,51 @@ func (c *Client) getControlWSURL() (string, error) {
 	return u.String(), nil
 }
 
+func (c *Client) dropTunnelConn(expected *websocket.Conn) {
+	c.wsSendMu.Lock()
+	if expected != nil && c.wsConn != expected {
+		c.wsSendMu.Unlock()
+		return
+	}
+	w := c.wsWriter
+	conn := c.wsConn
+	c.wsWriter = nil
+	c.wsConn = nil
+	c.wsSendMu.Unlock()
+
+	if w != nil {
+		w.Close()
+	} else if conn != nil {
+		_ = conn.Close()
+	}
+}
+
 func (c *Client) sendTunnelFrame(frameType byte, sessionID uint32, payload []byte) error {
+	return c.sendTunnelFrameCtx(context.Background(), frameType, sessionID, payload)
+}
+
+func (c *Client) sendTunnelFrameCtx(ctx context.Context, frameType byte, sessionID uint32, payload []byte) error {
+	c.wsSendMu.Lock()
+	w := c.wsWriter
+	conn := c.wsConn
+	c.wsSendMu.Unlock()
+
+	if w != nil {
+		return w.SendFrameCtx(ctx, frameType, sessionID, payload)
+	}
+	if conn == nil {
+		return fmt.Errorf("tunnel not connected")
+	}
+
 	c.wsSendMu.Lock()
 	defer c.wsSendMu.Unlock()
 	if c.wsConn == nil {
 		return fmt.Errorf("tunnel not connected")
 	}
-	_ = c.wsConn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	_ = c.wsConn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 	frame := model.EncodeFrame(frameType, sessionID, payload)
 	err := c.wsConn.WriteMessage(websocket.BinaryMessage, frame)
 	if err != nil {
-		// 写失败说明底层 TCP 已半开异常或对端已重置，立即关闭并置空连接，
-		// 避免主上报循环阻塞在死链上，并让后续心跳能无缝回退至 HTTP POST
 		_ = c.wsConn.Close()
 		c.wsConn = nil
 	}
@@ -1095,6 +1128,7 @@ func (c *Client) runControlLoop(ctx context.Context) {
 		header.Set("User-Agent", neutralUserAgent)
 		header.Set("X-Agent-Client-ID", c.clientID)
 		header.Set("X-Agent-Secret", c.cfg.Secret)
+		header.Set("X-Agent-Capabilities", model.AgentCapFile+","+model.AgentCapTunnel)
 
 		conn, _, err := dialer.DialContext(ctx, wsURL, header)
 		if err != nil {
@@ -1123,8 +1157,12 @@ func (c *Client) runControlLoop(ctx context.Context) {
 
 		c.recordPanelConnAddrs(conn.LocalAddr(), conn.RemoteAddr())
 
+		writer := model.NewPrioritizedTunnelWriter(conn, 10*time.Second, func(error) {
+			c.dropTunnelConn(conn)
+		})
 		c.wsSendMu.Lock()
 		c.wsConn = conn
+		c.wsWriter = writer
 		c.wsSendMu.Unlock()
 		c.wsReadyOnce.Do(func() {
 			if c.wsReadyCh != nil {
@@ -1167,11 +1205,7 @@ func (c *Client) runControlLoop(ctx context.Context) {
 		readErr := c.handleTunnelFrames(ctx, conn)
 
 		close(pingDone)
-		_ = conn.Close()
-
-		c.wsSendMu.Lock()
-		c.wsConn = nil
-		c.wsSendMu.Unlock()
+		c.dropTunnelConn(conn)
 
 		c.closeAllSessions()
 
@@ -1195,6 +1229,7 @@ func (c *Client) runControlLoop(ctx context.Context) {
 }
 
 func (c *Client) handleTunnelFrames(ctx context.Context, conn *websocket.Conn) error {
+	conn.SetReadLimit(model.AgentMaxWSReadLimit)
 	// 设置读超时（常规 60s，静默模式 180s），探测半开死链
 	_ = conn.SetReadDeadline(time.Now().Add(c.wsReadTimeout()))
 	conn.SetPongHandler(func(string) error {
@@ -1277,6 +1312,18 @@ func (c *Client) handleTunnelFrames(ctx context.Context, conn *websocket.Conn) e
 
 		case model.FramePingTask:
 			go c.handlePingTasks(ctx, sessionID, payload)
+
+		case model.FrameFileListReq, model.FrameFileStatReq, model.FrameFileOpen,
+			model.FrameFileData, model.FrameFileAck, model.FrameFileEOF, model.FrameFileClose:
+			if c.fileMgr != nil {
+				c.fileMgr.HandleFrame(frameType, sessionID, payload)
+			}
+
+		case model.FrameTunnelOpen, model.FrameTunnelData, model.FrameTunnelWindow,
+			model.FrameTunnelClose, model.FrameTunnelCloseWrite:
+			if c.tunnelMgr != nil {
+				c.tunnelMgr.HandleFrame(frameType, sessionID, payload)
+			}
 		}
 	}
 }
@@ -1358,6 +1405,13 @@ func (c *Client) closeAllSessions() {
 			_ = sess.pty.Close()
 		}
 		sess.closeMu.Unlock()
+	}
+
+	if c.fileMgr != nil {
+		c.fileMgr.CloseAll()
+	}
+	if c.tunnelMgr != nil {
+		c.tunnelMgr.CloseAll()
 	}
 }
 

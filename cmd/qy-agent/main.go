@@ -48,9 +48,18 @@ func main() {
 	stealthIntervalFlag := flag.Int("stealth-interval", defaultStealthInterval, "静默上报间隔秒数 (15-600，默认 60，支持环境变量 STEALTH_INTERVAL)")
 	stealthConnLimitFlag := flag.Int("stealth-conn-limit", defaultStealthConnLimit, "静默上报暂停阈值：活跃 TCP 连接数达到此值时暂停上报 (默认 300，支持环境变量 STEALTH_CONN_THRESHOLD)")
 	intervalFlag := flag.Duration("interval", 3*time.Second, "监控采样与上报间隔 (默认 3s)")
+	internalFileWorkerFlag := flag.Bool("internal-file-worker", false, "内部降权文件操作工作进程模式")
 	showVer := flag.Bool("v", false, "显示版本号")
 
 	flag.Parse()
+
+	if *internalFileWorkerFlag {
+		if err := agent.RunInternalFileWorker(os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintf(os.Stderr, "file worker exit: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	if trimmedTermUser := strings.TrimSpace(*termUserFlag); trimmedTermUser != "" {
 		_ = os.Setenv("TERM_USER", trimmedTermUser)

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"qy-dash/internal/model"
-	"qy-dash/internal/ssh"
 )
 
 const checkLocationShieldScript = `#!/bin/sh
@@ -136,25 +135,11 @@ echo "===END_INJECT==="
 
 // getHostRunner returns a script runner function and a cleanup function
 func (s *Server) getHostRunner(ctx context.Context, srv *model.Server) (func(cmd string) (string, error), func(), error) {
-	agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	runner, err := s.getAgentRunner(ctx, srv)
 	if err != nil {
 		return nil, nil, err
 	}
-	if agentRunner != nil {
-		return agentRunner, func() {}, nil
-	}
-	if rawCred != "" {
-		client, dialErr := ssh.DialContext(ctx, srv, rawCred, 10*time.Second)
-		if dialErr != nil {
-			return nil, nil, fmt.Errorf("SSH 连接失败: %w", dialErr)
-		}
-		runner := func(cmd string) (string, error) {
-			out, _, err := client.RunContext(ctx, cmd)
-			return out, err
-		}
-		return runner, func() { client.Close() }, nil
-	}
-	return nil, nil, fmt.Errorf("目标主机未在线且未配置 SSH 登录凭据")
+	return runner, func() {}, nil
 }
 
 // handleLocationShield handles GET & POST /api/v1/servers/:id/location-shield

@@ -33,13 +33,13 @@ func (s *Server) handleQualityTest(w http.ResponseWriter, r *http.Request, serve
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 
-		runner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+		runner, err := s.getAgentRunner(ctx, srv)
 		if err != nil {
 			s.writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
 
-		res, err := s.qualityTester.RunTest(ctx, srv, rawCred, runner)
+		res, err := s.qualityTester.RunTest(ctx, srv, runner)
 		if err != nil {
 			s.writeError(w, http.StatusInternalServerError, "执行 IP 质量与送中测试失败: "+err.Error())
 			return
@@ -116,8 +116,7 @@ func (s *Server) handleServerConnectivityCheck(w http.ResponseWriter, r *http.Re
 
 	var runner func(script string) (string, error)
 	if req.CheckLocal {
-		agentRunner, rawCred, _ := s.getRunnerAndCred(ctx, srv)
-		runner = singBoxScriptRunner(ctx, srv, rawCred, agentRunner)
+		runner, _ = s.getAgentRunner(ctx, srv)
 	}
 
 	resp := s.portChecker.CheckHostTargets(ctx, targetHost, targets, timeout, runner)
@@ -434,10 +433,10 @@ func (s *Server) resolveServerQuality(ctx context.Context, sourceID string, host
 		}
 	}
 
-	// 2. 检查 VPS 是否在线 (通过 Agent WebSocket 活跃隧道长连接或 SSH 凭据)
-	runner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+	// 2. 检查 VPS 是否在线 (通过 Agent 隧道或测试提供者)
+	runner, err := s.getAgentRunner(ctx, srv)
 	if err != nil {
-		// Agent 离线且无可用 SSH，兜底返回历史缓存（哪怕过期）
+		// Agent 离线，兜底返回历史缓存（哪怕过期）
 		if val, ok := s.qualityCache.Load(srv.ID); ok {
 			if q, ok := val.(*model.IPQualityResult); ok {
 				return q
@@ -446,11 +445,11 @@ func (s *Server) resolveServerQuality(ctx context.Context, sourceID string, host
 		return nil
 	}
 
-	// 3. 通过 VPS 端 Agent/SSH 实际执行双网卡/双栈网络与送中真实诊断
+	// 3. 通过 VPS 端 Agent 实际执行双网卡/双栈网络与送中真实诊断
 	testCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 
-	res, testErr := s.qualityTester.RunTest(testCtx, srv, rawCred, runner)
+	res, testErr := s.qualityTester.RunTest(testCtx, srv, runner)
 	if testErr == nil && res != nil {
 		s.qualityCache.Store(srv.ID, res)
 		return res

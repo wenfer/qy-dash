@@ -5,14 +5,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-	"time"
 
 	"qy-dash/internal/model"
-	"qy-dash/internal/ssh"
 )
 
-// InspectServerXray connects to the remote server via SSH and inspects the existing Xray installation and config
-func InspectServerXray(ctx context.Context, server *model.Server, rawCredential string, agentRunner func(script string) (string, error)) (*model.XrayServerInfo, error) {
+// InspectServerXray inspects the existing Xray installation and config via Agent
+func InspectServerXray(ctx context.Context, server *model.Server, agentRunner func(script string) (string, error)) (*model.XrayServerInfo, error) {
+	if agentRunner == nil {
+		return nil, fmt.Errorf("目标主机 Agent 处于离线状态，无法探测 Xray 配置")
+	}
 	var stdout string
 
 	inspectScript := `
@@ -68,28 +69,11 @@ if [ -n "$CONF" ] && [ -f "$CONF" ]; then
 fi
 `
 
-	if agentRunner != nil {
-		out, err := agentRunner(inspectScript)
-		if err != nil && out == "" {
-			return nil, fmt.Errorf("通过 Agent 探测 Xray 失败: %w", err)
-		}
-		stdout = out
-	} else {
-		if rawCredential == "" {
-			return nil, fmt.Errorf("未配置 SSH 登录凭据且 Agent 处于离线状态")
-		}
-		client, err := ssh.DialContext(ctx, server, rawCredential, 12*time.Second)
-		if err != nil {
-			return nil, fmt.Errorf("SSH 连接失败: %w", err)
-		}
-		defer client.Close()
-
-		out, stderr, err := client.RunContext(ctx, inspectScript)
-		if err != nil && out == "" {
-			return nil, fmt.Errorf("执行检查脚本失败: %v, %s", err, stderr)
-		}
-		stdout = out
+	out, err := agentRunner(inspectScript)
+	if err != nil && out == "" {
+		return nil, fmt.Errorf("通过 Agent 探测 Xray 失败: %w", err)
 	}
+	stdout = out
 
 	info := &model.XrayServerInfo{
 		Installed: false,
@@ -140,33 +124,17 @@ fi
 }
 
 // UpdateServerXrayConfig tests and applies new configuration JSON on the remote server
-func UpdateServerXrayConfig(ctx context.Context, server *model.Server, rawCredential string, newConfigRaw string, autoRestart bool, agentRunner func(script string) (string, error)) (*model.XrayServerInfo, error) {
+func UpdateServerXrayConfig(ctx context.Context, server *model.Server, newConfigRaw string, autoRestart bool, agentRunner func(script string) (string, error)) (*model.XrayServerInfo, error) {
 	// 1. Local JSON syntax check
 	var dummy map[string]any
 	if err := json.Unmarshal([]byte(newConfigRaw), &dummy); err != nil {
 		return nil, fmt.Errorf("提交的配置非合法的 JSON 格式: %w", err)
 	}
 
-	var runner func(cmd string) (string, error)
-	if agentRunner != nil {
-		runner = agentRunner
-	} else {
-		if rawCredential == "" {
-			return nil, fmt.Errorf("未配置 SSH 登录凭据且 Agent 处于离线状态")
-		}
-		client, err := ssh.DialContext(ctx, server, rawCredential, 12*time.Second)
-		if err != nil {
-			return nil, fmt.Errorf("SSH 连接失败: %w", err)
-		}
-		defer client.Close()
-		runner = func(cmd string) (string, error) {
-			out, stderr, err := client.RunContext(ctx, cmd)
-			if err != nil {
-				return out, fmt.Errorf("%w: %s", err, stderr)
-			}
-			return out, nil
-		}
+	if agentRunner == nil {
+		return nil, fmt.Errorf("目标主机 Agent 处于离线状态，无法更新 Xray 配置")
 	}
+	runner := agentRunner
 
 	// 2. Identify binary and destination path on remote
 	pathDetectScript := `
@@ -253,7 +221,7 @@ fi
 	}
 
 	// 5. Re-inspect and return updated info
-	return InspectServerXray(ctx, server, rawCredential, agentRunner)
+	return InspectServerXray(ctx, server, agentRunner)
 }
 
 // sanitizeRemotePath 校验来自远端的路径是否可以安全使用。

@@ -176,7 +176,7 @@ func TestNQHandlersEndToEndStreamHistoryAndCancel(t *testing.T) {
 		"正在运行网络质量测试...\n报告地址: https://nodequality.com/r/TestReport99\n安装后清理\n",
 	}
 
-	srv.runnerProvider = func(ctx context.Context, s *model.Server) (func(string) (string, error), string, error) {
+	srv.runnerProvider = func(ctx context.Context, s *model.Server) (func(string) (string, error), error) {
 		return func(script string) (string, error) {
 			if strings.Contains(script, "nohup sh") {
 				return "STARTED:43210\n", nil
@@ -204,7 +204,7 @@ func TestNQHandlersEndToEndStreamHistoryAndCancel(t *testing.T) {
 				return "===SIZE:100===\n===ALIVE:0===\n===STATUS:DONE:1===\n===CHUNK===\n", nil
 			}
 			return "", nil
-		}, "", nil
+		}, nil
 	}
 
 	tok := srv.GenerateAuthToken("admin", time.Hour)
@@ -271,7 +271,7 @@ func TestNQConcurrentConflictAndCancel(t *testing.T) {
 
 	var cancelCalled bool
 	var mu sync.Mutex
-	srv.runnerProvider = func(ctx context.Context, s *model.Server) (func(string) (string, error), string, error) {
+	srv.runnerProvider = func(ctx context.Context, s *model.Server) (func(string) (string, error), error) {
 		return func(script string) (string, error) {
 			if strings.Contains(script, "nohup sh") {
 				return "STARTED:9988\n", nil
@@ -286,7 +286,7 @@ func TestNQConcurrentConflictAndCancel(t *testing.T) {
 				return "===SIZE:0===\n===ALIVE:1===\n===STATUS:===\n===CHUNK===\n", nil
 			}
 			return "", nil
-		}, "", nil
+		}, nil
 	}
 
 	tok := srv.GenerateAuthToken("admin", time.Hour)

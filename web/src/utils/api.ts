@@ -25,10 +25,6 @@ import {
   CreateTerminalShareResponse,
   TerminalShareInfoResponse,
   ExecShareCommandResponse,
-  AIAgentConfig,
-  AgentChatResponse,
-  AgentMessage,
-  AgentPlan,
   AgentMCPToken,
   AgentConfirmation,
   ShellScript,
@@ -49,6 +45,10 @@ import {
   HealRun,
   AutomationSummary,
   ServerWARPConfig,
+  FileListResponse,
+  FileEntry,
+  PortForwardSession,
+  CreatePortForwardRequest,
 } from '../types';
 
 const TOKEN_KEY = 'qy_token';
@@ -92,10 +92,12 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit): Pr
  */
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  code?: string;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -110,7 +112,7 @@ export async function requestJson<T>(
   const res = await apiFetch(input, init);
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, err.error || defaultErrMsg);
+    throw new ApiError(res.status, err.error || defaultErrMsg, err.code);
   }
   return res.json();
 }
@@ -1060,23 +1062,6 @@ export const getSubRules = async (): Promise<ConversionRule[]> => {
   return Array.isArray(data) ? data : [];
 };
 
-export const createSubRule = (
-  params: Partial<ConversionRule>
-): Promise<ConversionRule> => {
-  return requestPostJson('/api/v1/subscriptions/rules', params, '创建转换规则失败');
-};
-
-export const updateSubRule = (
-  id: string,
-  params: Partial<ConversionRule>
-): Promise<ConversionRule> => {
-  return requestPutJson(`/api/v1/subscriptions/rules/${id}`, params, '更新转换规则失败');
-};
-
-export const deleteSubRule = (id: string): Promise<void> => {
-  return requestDelete(`/api/v1/subscriptions/rules/${id}`, '删除转换规则失败');
-};
-
 // ---- 分流规则（策略组 + 路由分流） ----
 
 export const getSubProfiles = async (): Promise<SubProfile[]> => {
@@ -1314,56 +1299,8 @@ export const execSharedTerminalCommand = async (
 };
 
 /* ============================================================
- * 订阅转换 AI 助手 API (Subscription Conversion AI Agent & MCP)
+ * MCP 接口管理 API (Model Context Protocol)
  * ============================================================ */
-
-/** 获取 AI 接口配置（API Key 脱敏） */
-export const getAIConfig = (): Promise<AIAgentConfig> => {
-  return requestJson<AIAgentConfig>('/api/v1/ai/config', undefined, '获取 AI 配置失败');
-};
-
-/** 保存 AI 接口配置 */
-export const saveAIConfig = (cfg: Partial<AIAgentConfig>): Promise<AIAgentConfig> => {
-  return requestPostJson<AIAgentConfig>('/api/v1/ai/config', cfg, '保存 AI 配置失败');
-};
-
-/** 测试 AI 接口连通性与模型延迟 */
-export const testAIConnection = (
-  cfg?: Partial<AIAgentConfig>
-): Promise<{ ok: boolean; model?: string; latency_ms?: number; error?: string }> => {
-  return requestPostJson('/api/v1/ai/test', cfg || {}, '测试 AI 连接失败');
-};
-
-/** 发起 AI 订阅配置多轮对话 */
-export const sendAIChat = (data: {
-  session_id?: string;
-  message: string;
-  history?: AgentMessage[];
-}): Promise<AgentChatResponse> => {
-  return requestPostJson<AgentChatResponse>('/api/v1/ai/chat', data, 'AI 助手对话处理失败');
-};
-
-/** 原子应用确认的配置计划 */
-export const applyAIPlan = (data: {
-  session_id?: string;
-  trace_id?: string;
-  plan: AgentPlan;
-}): Promise<{ ok: boolean; message: string; preview: SubOutputPreview; sub_url: string }> => {
-  return requestPostJson('/api/v1/ai/plan/apply', data, '应用配置计划失败');
-};
-
-/** 提交用户对 Plan 或步骤的反馈 */
-export const submitAIFeedback = (feedback: {
-  trace_id: string;
-  session_id: string;
-  plan_id: string;
-  step_seq?: number;
-  verdict: 'adopt' | 'modify' | 'reject';
-  reason?: string;
-  model?: string;
-}): Promise<{ ok: boolean; id: string }> => {
-  return requestPostJson('/api/v1/ai/feedback', feedback, '提交反馈失败');
-};
 
 /** 获取当前用户的 MCP 临时访问地址列表 */
 export const listMCPTokens = async (): Promise<AgentMCPToken[]> => {
@@ -2033,6 +1970,154 @@ export const attachServerNQTestStream = async (
   });
   return consumeNQSSEStream(res, callbacks);
 };
+
+// ============================================================
+// 文件管理 (File Manager)
+// ============================================================
+
+export const listServerFiles = (
+  serverId: string,
+  path: string,
+  showHidden = false
+): Promise<FileListResponse> => {
+  const params = new URLSearchParams();
+  if (path) params.set('path', path);
+  if (showHidden) params.set('show_hidden', '1');
+  const qs = params.toString();
+  return requestJson<FileListResponse>(
+    `/api/v1/servers/${encodeURIComponent(serverId)}/files${qs ? `?${qs}` : ''}`,
+    undefined,
+    '获取目录列表失败'
+  );
+};
+
+export const statServerFile = (
+  serverId: string,
+  path: string
+): Promise<{ entry?: FileEntry; real_path?: string }> => {
+  const params = new URLSearchParams({ path });
+  return requestJson(
+    `/api/v1/servers/${encodeURIComponent(serverId)}/files/stat?${params.toString()}`,
+    undefined,
+    '查询文件信息失败'
+  );
+};
+
+export const createFileDownloadTicket = (
+  serverId: string,
+  path: string
+): Promise<{ ticket: string; expires_in: number }> => {
+  return requestPostJson(
+    `/api/v1/servers/${encodeURIComponent(serverId)}/files/download-ticket`,
+    { path },
+    '创建下载票据失败'
+  );
+};
+
+export const buildFileDownloadURL = (serverId: string, ticket: string): string => {
+  return `/api/v1/servers/${encodeURIComponent(serverId)}/files/download?ticket=${encodeURIComponent(ticket)}`;
+};
+
+export interface UploadTaskHandle {
+  promise: Promise<{ status: string; name: string; path: string; bytes: number }>;
+  cancel: () => void;
+}
+
+export const uploadServerFile = (
+  serverId: string,
+  dir: string,
+  file: File,
+  overwrite: boolean,
+  onProgress?: (loaded: number, total: number) => void
+): UploadTaskHandle => {
+  const xhr = new XMLHttpRequest();
+  const params = new URLSearchParams({
+    dir,
+    name: file.name,
+    overwrite: overwrite ? '1' : '0',
+  });
+  const url = `/api/v1/servers/${encodeURIComponent(serverId)}/files/upload?${params.toString()}`;
+
+  const promise = new Promise<{ status: string; name: string; path: string; bytes: number }>((resolve, reject) => {
+    xhr.open('PUT', url, true);
+    const token = getAuthToken();
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+
+    xhr.upload.onprogress = (ev) => {
+      if (onProgress) {
+        const total = ev.lengthComputable && ev.total > 0 ? ev.total : file.size;
+        onProgress(ev.loaded, total);
+      }
+    };
+
+    xhr.onload = () => {
+      let parsed: any = {};
+      try {
+        parsed = JSON.parse(xhr.responseText || '{}');
+      } catch {
+        parsed = {};
+      }
+      if (xhr.status === 401) {
+        removeAuthToken();
+        window.dispatchEvent(new CustomEvent('qy-auth-unauthorized'));
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(parsed);
+        return;
+      }
+      reject(new ApiError(xhr.status, parsed.error || '上传失败', parsed.code));
+    };
+
+    xhr.onerror = () => {
+      reject(new ApiError(0, '网络中断，上传失败'));
+    };
+
+    xhr.onabort = () => {
+      reject(new ApiError(0, '已取消上传', 'canceled'));
+    };
+
+    xhr.send(file);
+  });
+
+  return {
+    promise,
+    cancel: () => xhr.abort(),
+  };
+};
+
+// ============================================================
+// 临时端口映射 (Ephemeral Port Forwarding)
+// ============================================================
+
+export const listPortForwards = async (serverId: string): Promise<PortForwardSession[]> => {
+  const data = await requestJson<PortForwardSession[]>(
+    `/api/v1/servers/${encodeURIComponent(serverId)}/port-forwards`,
+    undefined,
+    '获取端口映射列表失败'
+  );
+  return Array.isArray(data) ? data : [];
+};
+
+export const createPortForward = (
+  serverId: string,
+  req: CreatePortForwardRequest
+): Promise<PortForwardSession> => {
+  return requestPostJson(
+    `/api/v1/servers/${encodeURIComponent(serverId)}/port-forwards`,
+    req,
+    '创建端口映射失败'
+  );
+};
+
+export const revokePortForward = (serverId: string, token: string): Promise<void> => {
+  return requestDelete(
+    `/api/v1/servers/${encodeURIComponent(serverId)}/port-forwards/${encodeURIComponent(token)}`,
+    '停止端口映射失败'
+  );
+};
+
 
 
 

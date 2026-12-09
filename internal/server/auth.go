@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -436,7 +435,7 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			strings.HasPrefix(path, "/terminal/share/") ||
 			strings.HasPrefix(path, "/api/v1/terminal/share/") ||
 			strings.HasPrefix(path, "/ws/terminal/share/") ||
-			((r.Method == http.MethodGet || r.Method == http.MethodHead) && isPluginAssetPath(path)) {
+			isTicketFileDownloadRequest(r) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -457,37 +456,4 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 		ctx := context.WithValue(r.Context(), "auth_user", username)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
-}
-
-// isPluginAssetPath returns true if the request path points to an unauthenticated plugin asset or ESM UI script.
-// Dynamic browser ESM imports (e.g. import('/api/v1/plugins/:id/assets/index.js')) do not support custom
-// Authorization headers and are thus exempted from Bearer auth checks.
-func isPluginAssetPath(path string) bool {
-	if !strings.HasPrefix(path, "/api/v1/plugins/") {
-		return false
-	}
-	// Path traversal sequences are strictly rejected from auth exemption
-	if strings.Contains(path, "..") {
-		return false
-	}
-	if unescaped, err := url.PathUnescape(path); err == nil && strings.Contains(unescaped, "..") {
-		return false
-	}
-	trimmed := strings.TrimPrefix(path, "/api/v1/plugins/")
-	parts := strings.Split(trimmed, "/")
-	// Must have at least 3 segments: [plugin_id, (assets|ui), filename...]
-	if len(parts) < 3 {
-		return false
-	}
-	id := parts[0]
-	if id == "install" || id == "market" || id == "" {
-		return false
-	}
-	if parts[1] != "assets" && parts[1] != "ui" {
-		return false
-	}
-	if strings.TrimSpace(parts[2]) == "" {
-		return false
-	}
-	return true
 }

@@ -12,16 +12,6 @@ const (
 	SettingKeyDDNSEnabled = "ddns_enabled"
 	SettingKeyNotificationConfig = "notification_config"
 
-	// AI Agent 接口配置项
-	SettingKeyAIBaseURL         = "ai_base_url"
-	SettingKeyAIAPIKey          = "ai_api_key"
-	SettingKeyAIModel           = "ai_model"
-	SettingKeyAIContextWindow   = "ai_context_window"
-	SettingKeyAIMaxOutputTokens = "ai_max_output_tokens"
-	SettingKeyAITemperature     = "ai_temperature"
-	SettingKeyAIHeaders         = "ai_headers"
-	SettingKeyPromptVersion     = "prompt_version"
-
 	// 公开状态页、安全认证 (2FA / OIDC) 与主题包配置
 	SettingKeyPublicStatusConfig = "public_status_config"
 	SettingKeyTOTPConfig         = "totp_config"
@@ -73,34 +63,6 @@ func (c *DDNSConfig) NormalizeInterval() {
 		c.Interval = MinDDNSInterval
 	case c.Interval > MaxDDNSInterval:
 		c.Interval = MaxDDNSInterval
-	}
-}
-
-// AIAgentConfig holds configuration for the OpenAI-compatible AI Agent interface.
-type AIAgentConfig struct {
-	BaseURL         string  `json:"base_url"`
-	APIKey          string  `json:"api_key,omitempty"` // Masked on read, plaintext on save
-	Model           string  `json:"model"`
-	ContextWindow   int     `json:"context_window"`
-	MaxOutputTokens int     `json:"max_output_tokens"`
-	Temperature     float64 `json:"temperature"`
-	Headers         string  `json:"headers,omitempty"` // Custom HTTP headers JSON
-	PromptVersion   string  `json:"prompt_version,omitempty"`
-}
-
-// Normalize sets sensible defaults for AIAgentConfig
-func (c *AIAgentConfig) Normalize() {
-	if c.ContextWindow <= 0 {
-		c.ContextWindow = 128000
-	}
-	if c.MaxOutputTokens <= 0 {
-		c.MaxOutputTokens = 4096
-	}
-	if c.Temperature <= 0 {
-		c.Temperature = 0.2
-	}
-	if c.PromptVersion == "" {
-		c.PromptVersion = "v0.2"
 	}
 }
 

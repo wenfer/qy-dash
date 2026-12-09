@@ -399,6 +399,7 @@ func (s *Server) handleSubRules(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		s.syncRuleToProfiles(&rule)
 		s.writeJSON(w, http.StatusCreated, rule)
 	default:
 		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
@@ -455,6 +456,7 @@ func (s *Server) handleSubRuleByID(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		s.syncRuleToProfiles(&req)
 		go s.SyncProxyClientsForAllServers(context.Background())
 		s.writeJSON(w, http.StatusOK, req)
 	case http.MethodDelete:
@@ -893,6 +895,56 @@ func normalizeSubCacheTTL(sec int) int {
 		return 86400
 	}
 	return sec
+}
+
+// syncRuleToProfiles 在过渡期双写桥接：当旧版「转换规则」API 创建或更新规则时，
+// 将其节点筛选/去重/重命名/排序/并入自建配置同步到关联的 SubProfile.NodePipeline（或全局方案），
+// 确保当前 UI 修改与新声明式模型始终一致。
+func (s *Server) syncRuleToProfiles(rule *model.ConversionRule) {
+	if rule == nil || s.subProfileRepo == nil {
+		return
+	}
+	profiles, err := s.subProfileRepo.List()
+	if err != nil || len(profiles) == 0 {
+		return
+	}
+	targetIDs := make(map[string]bool)
+	if s.subOutputRepo != nil {
+		if outputs, err := s.subOutputRepo.List(); err == nil {
+			for _, out := range outputs {
+				if out == nil || out.ProfileID == "" {
+					continue
+				}
+				for _, rid := range out.RuleIDs {
+					if rid == rule.ID {
+						targetIDs[out.ProfileID] = true
+						break
+					}
+				}
+			}
+		}
+	}
+	if len(targetIDs) == 0 && len(profiles) == 1 {
+		targetIDs[profiles[0].ID] = true
+	} else if len(targetIDs) == 0 {
+		for _, p := range profiles {
+			if p != nil && p.Name == "全局分流规则" {
+				targetIDs[p.ID] = true
+				break
+			}
+		}
+	}
+	if len(targetIDs) == 0 {
+		return
+	}
+	np := model.NodePipelineFromRule(rule)
+	for _, p := range profiles {
+		if p == nil || !targetIDs[p.ID] {
+			continue
+		}
+		p.NodePipeline = np
+		_ = s.subProfileRepo.Update(p)
+	}
 }
 
 // normalizeSubRule 填充枚举与开关默认值，避免非法值或遗漏默认值落库导致管道行为不可预期。

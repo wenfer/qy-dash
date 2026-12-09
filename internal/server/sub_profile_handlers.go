@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -76,6 +77,7 @@ func (s *Server) createSubProfile(w http.ResponseWriter, r *http.Request) {
 						s.writeError(w, http.StatusInternalServerError, uerr.Error())
 						return
 					}
+					go s.SyncProxyClientsForAllServers(context.Background())
 					s.writeJSON(w, http.StatusOK, profileResponse{SubProfile: &p, Warnings: warnings})
 					return
 				}
@@ -87,6 +89,7 @@ func (s *Server) createSubProfile(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	go s.SyncProxyClientsForAllServers(context.Background())
 	s.writeJSON(w, http.StatusCreated, profileResponse{SubProfile: &p, Warnings: warnings})
 }
 
@@ -157,6 +160,7 @@ func (s *Server) handleSubProfileByID(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		go s.SyncProxyClientsForAllServers(context.Background())
 		s.writeJSON(w, http.StatusOK, profileResponse{SubProfile: &req, Warnings: warnings})
 	case http.MethodDelete:
 		// 清理输出引用与删除方案由 SubProfileRepo.Delete 在同一事务内完成
@@ -164,6 +168,7 @@ func (s *Server) handleSubProfileByID(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		go s.SyncProxyClientsForAllServers(context.Background())
 		s.writeJSON(w, http.StatusOK, map[string]string{"message": "分流规则已删除"})
 	default:
 		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
@@ -209,6 +214,10 @@ func (s *Server) validateSubProfile(w http.ResponseWriter, r *http.Request) {
 func normalizeSubProfile(p *model.SubProfile) {
 	p.Name = strings.TrimSpace(p.Name)
 	p.Description = strings.TrimSpace(p.Description)
+
+	if p.NodePipeline != nil {
+		normalizeNodePipeline(p.NodePipeline)
+	}
 
 	if p.Groups == nil {
 		p.Groups = []model.ProxyGroupDef{}
@@ -285,4 +294,28 @@ func trimmedNonEmpty(in []string) []string {
 		}
 	}
 	return out
+}
+
+func normalizeNodePipeline(np *model.NodePipelineConfig) {
+	if np == nil {
+		return
+	}
+	np.IncludeKeywords = strings.TrimSpace(np.IncludeKeywords)
+	np.ExcludeKeywords = strings.TrimSpace(np.ExcludeKeywords)
+	np.Protocols = strings.TrimSpace(np.Protocols)
+	np.RenameTemplate = strings.TrimSpace(np.RenameTemplate)
+	np.DialerProxy = strings.TrimSpace(np.DialerProxy)
+	switch np.DedupBy {
+	case model.DedupByFullLink, model.DedupByHostPort, model.DedupByName:
+	default:
+		np.DedupBy = model.DedupByHostPort
+	}
+	switch np.SortBy {
+	case model.SortByRegion, model.SortBySource, model.SortByName:
+	default:
+		np.SortBy = model.SortBySource
+	}
+	if np.MaxNodes < 0 {
+		np.MaxNodes = 0
+	}
 }

@@ -33,8 +33,13 @@ func (w *gzipResponseWriter) WriteHeader(code int) {
 	}
 	w.wroteHeader = true
 
-	// If Content-Encoding is already set (e.g. static assets pre-gzipped), SSE stream, or status is No Content/Not Modified, skip gzip
-	if w.Header().Get("Content-Encoding") != "" || strings.HasPrefix(w.Header().Get("Content-Type"), "text/event-stream") || code == http.StatusNoContent || code == http.StatusNotModified {
+	// If Content-Encoding is already set (e.g. static assets pre-gzipped), SSE stream, binary attachment download, or status is No Content/Not Modified, skip gzip
+	if w.Header().Get("Content-Encoding") != "" ||
+		strings.HasPrefix(w.Header().Get("Content-Type"), "text/event-stream") ||
+		strings.HasPrefix(w.Header().Get("Content-Type"), "application/octet-stream") ||
+		strings.HasPrefix(w.Header().Get("Content-Disposition"), "attachment") ||
+		code == http.StatusNoContent ||
+		code == http.StatusNotModified {
 		w.shouldGzip = false
 		w.ResponseWriter.WriteHeader(code)
 		return

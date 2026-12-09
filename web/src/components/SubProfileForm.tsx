@@ -12,6 +12,7 @@ import {
   Save,
   Search,
   ShieldCheck,
+  Sliders,
   X,
 } from 'lucide-react';
 import {
@@ -25,6 +26,8 @@ import { flagWithFallback } from '../utils/geo';
 import { useModalBackdrop } from '../hooks/useModalBackdrop';
 import { confirmAction } from '../utils/feedback';
 import type {
+  ConversionRule,
+  NodePipelineConfig,
   ProxyGroupDef,
   RuleProviderDef,
   SubProfile,
@@ -39,17 +42,74 @@ import {
 import { SubProfileGroupsTab } from './sub/SubProfileGroupsTab';
 import { SubProfileRulesTab } from './sub/SubProfileRulesTab';
 import { SubProfileProvidersTab } from './sub/SubProfileProvidersTab';
+import { SubProfilePipelineTab } from './sub/SubProfilePipelineTab';
 import { SubProfileGroupModal } from './sub/SubProfileGroupModal';
 
 interface SubProfileFormProps {
   profile: SubProfile | null;
+  defaultRule?: ConversionRule | null;
   onClose?: () => void;
   onSaved: (closeModal?: boolean) => void;
   servers?: ServerWithStats[];
   isEmbedded?: boolean;
 }
 
-type SectionTab = 'groups' | 'rules' | 'providers';
+type SectionTab = 'pipeline' | 'groups' | 'rules' | 'providers';
+
+function defaultNodePipeline(
+  profile?: SubProfile | null,
+  fallbackRule?: ConversionRule | null
+): NodePipelineConfig {
+  if (profile?.node_pipeline) {
+    return {
+      include_keywords: profile.node_pipeline.include_keywords || '',
+      exclude_keywords: profile.node_pipeline.exclude_keywords || '',
+      protocols: profile.node_pipeline.protocols || '',
+      filter_expired: profile.node_pipeline.filter_expired ?? true,
+      filter_invalid: profile.node_pipeline.filter_invalid ?? true,
+      filter_emoji: profile.node_pipeline.filter_emoji ?? true,
+      dedup_by: profile.node_pipeline.dedup_by || 'full_link',
+      rename_template: profile.node_pipeline.rename_template || '',
+      keep_original_name: profile.node_pipeline.keep_original_name ?? false,
+      sort_by: profile.node_pipeline.sort_by || 'region',
+      max_nodes: profile.node_pipeline.max_nodes ?? 0,
+      embed_local_nodes: profile.node_pipeline.embed_local_nodes ?? true,
+      dialer_proxy: profile.node_pipeline.dialer_proxy || '',
+    };
+  }
+  if (fallbackRule) {
+    return {
+      include_keywords: fallbackRule.include_keywords || '',
+      exclude_keywords: fallbackRule.exclude_keywords || '',
+      protocols: fallbackRule.protocols || '',
+      filter_expired: fallbackRule.filter_expired ?? true,
+      filter_invalid: fallbackRule.filter_invalid ?? true,
+      filter_emoji: fallbackRule.filter_emoji ?? true,
+      dedup_by: fallbackRule.dedup_by || 'full_link',
+      rename_template: fallbackRule.rename_template || '',
+      keep_original_name: fallbackRule.keep_original_name ?? false,
+      sort_by: fallbackRule.sort_by || 'region',
+      max_nodes: fallbackRule.max_nodes ?? 0,
+      embed_local_nodes: fallbackRule.embed_local_nodes ?? true,
+      dialer_proxy: fallbackRule.dialer_proxy || '',
+    };
+  }
+  return {
+    include_keywords: '',
+    exclude_keywords: '',
+    protocols: '',
+    filter_expired: true,
+    filter_invalid: true,
+    filter_emoji: true,
+    dedup_by: 'full_link',
+    rename_template: '',
+    keep_original_name: false,
+    sort_by: 'region',
+    max_nodes: 0,
+    embed_local_nodes: true,
+    dialer_proxy: '',
+  };
+}
 
 const emptyGroup = (): ProxyGroupDef => ({
   name: '',
@@ -113,6 +173,7 @@ const emptyProvider = (): RuleProviderDef => ({
 
 export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   profile,
+  defaultRule = null,
   onClose,
   onSaved,
   servers,
@@ -124,6 +185,9 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
   const [name, setName] = useState(profile?.name || (isEmbedded ? '全局分流规则' : ''));
   const [description, setDescription] = useState(profile?.description || (isEmbedded ? '全局策略组与路由规则配置' : ''));
+  const [pipeline, setPipeline] = useState<NodePipelineConfig>(() =>
+    defaultNodePipeline(profile, defaultRule)
+  );
   const [groups, setGroups] = useState<ProxyGroupDef[]>(() => {
     const raw = profile?.groups?.length ? profile.groups : defaultGroups();
     return raw.map((g) => ({
@@ -191,7 +255,8 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
         );
       }
     }
-  }, [profile?.id, profile?.updated_at]);
+    setPipeline(defaultNodePipeline(profile, defaultRule));
+  }, [profile?.id, profile?.updated_at, defaultRule?.id, defaultRule?.updated_at]);
 
   // 自建节点探测与列表
   const [loadedServers, setLoadedServers] = useState<ServerWithStats[]>(servers || []);
@@ -664,6 +729,15 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
   const buildPayload = (groupsOverride?: ProxyGroupDef[]) => ({
     name: name.trim(),
     description: description.trim(),
+    node_pipeline: {
+      ...pipeline,
+      include_keywords: (pipeline.include_keywords || '').trim(),
+      exclude_keywords: (pipeline.exclude_keywords || '').trim(),
+      protocols: (pipeline.protocols || '').trim(),
+      rename_template: (pipeline.rename_template || '').trim(),
+      dialer_proxy: (pipeline.dialer_proxy || '').trim(),
+      filter_emoji: true,
+    },
     groups: (groupsOverride ?? groups).map((g) => ({
       // 这里只做格式归一，不改写用户的编辑值。
       ...g,
@@ -832,10 +906,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
           ) : (
             <div className="flex items-center space-x-2">
               <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                全局分流规则
-              </span>
-              <span className="text-2xs text-slate-500 dark:text-slate-400 dark:text-slate-500 hidden sm:inline">
-                （管理策略组与分流规则）
+                订阅方案
               </span>
             </div>
           )}
@@ -878,39 +949,50 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
         {/* Tab 导航栏 */}
         <div className="flex items-center justify-between px-5 border-b glass-chrome shrink-0">
-          <div className="flex space-x-1 pt-1.5">
+          <div className="flex space-x-1 pt-1.5 overflow-x-auto">
+            <button
+              onClick={() => setActiveTab('pipeline')}
+              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
+                activeTab === 'pipeline'
+                  ? 'border-accent text-accent font-semibold'
+                  : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              <Sliders size={13} />
+              <span>节点清洗</span>
+            </button>
             <button
               onClick={() => setActiveTab('groups')}
-              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
+              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
                 activeTab === 'groups'
                   ? 'border-accent text-accent font-semibold'
                   : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
               <Layers size={13} />
-              <span>策略组架构 ({groups.length})</span>
+              <span>策略组 ({groups.length})</span>
             </button>
             <button
               onClick={() => setActiveTab('rules')}
-              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
+              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
                 activeTab === 'rules'
                   ? 'border-accent text-accent font-semibold'
                   : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
               <Filter size={13} />
-              <span>分流规则表 ({parsedRules.length})</span>
+              <span>分流规则 ({parsedRules.length})</span>
             </button>
             <button
               onClick={() => setActiveTab('providers')}
-              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 cursor-pointer ${
+              className={`px-3.5 py-2 text-xs font-medium border-b-2 transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
                 activeTab === 'providers'
                   ? 'border-accent text-accent font-semibold'
                   : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
               <Globe size={13} />
-              <span>远端规则集 ({providers.length})</span>
+              <span>规则集 ({providers.length})</span>
             </button>
           </div>
 
@@ -927,6 +1009,10 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
 
         {/* 主体滚动区 */}
         <div id="sub-profile-main-scroll" className="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 space-y-3.5">
+          {activeTab === 'pipeline' && (
+            <SubProfilePipelineTab pipeline={pipeline} onChange={setPipeline} />
+          )}
+
           {activeTab === 'groups' && (
             <SubProfileGroupsTab
               groups={groups}
@@ -1024,7 +1110,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
             {successToast && (
               <span className="text-xs text-ok font-semibold flex items-center space-x-1.5">
                 <CheckCircle2 size={13} className="shrink-0" />
-                <span>全局分流规则已保存并即刻生效</span>
+                <span>订阅方案已保存并即刻生效</span>
               </span>
             )}
             {!isEmbedded && onClose && (
@@ -1054,7 +1140,7 @@ export const SubProfileForm: React.FC<SubProfileFormProps> = ({
               className="px-4 py-1.5 rounded-md text-xs font-medium text-white bg-accent hover:bg-accent/85 disabled:opacity-50 transition flex items-center space-x-1.5 cursor-pointer"
             >
               {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
-              <span>{saving ? '保存中...' : isEmbedded ? '保存全局分流规则' : '保存方案'}</span>
+              <span>{saving ? '保存中...' : '保存'}</span>
             </button>
             {!isEmbedded && onClose && savedWithWarnings && (
               <button

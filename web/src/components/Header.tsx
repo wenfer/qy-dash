@@ -10,7 +10,6 @@ import {
   Sun,
   Moon,
   Server,
-  Boxes,
   FileCode2,
   Eye,
   EyeOff,
@@ -21,18 +20,15 @@ import {
 } from 'lucide-react';
 import { APP_VERSION } from '../utils/version';
 import { Theme } from '../utils/theme';
-import { usePluginTabs } from '../plugins/registry';
 import { useI18n } from '../i18n';
-import { resolvePluginIcon } from '../utils/pluginIcons';
 
-export type NavPage = 'servers' | 'subscriptions' | 'scripts' | 'automation' | string;
+export type NavPage = 'servers' | 'subscriptions' | 'scripts' | 'automation';
 
 interface HeaderProps {
   currentPage: NavPage;
   onNavigatePage: (page: NavPage) => void;
   onAddServer: () => void;
   onOpenPortCheck?: () => void;
-  onOpenPluginMarket?: () => void;
   onOpenSystemSettings?: () => void;
   viewMode: 'grid' | 'table';
   onToggleViewMode: (mode: 'grid' | 'table') => void;
@@ -51,7 +47,6 @@ export const Header: React.FC<HeaderProps> = React.memo(({
   onNavigatePage,
   onAddServer,
   onOpenPortCheck,
-  onOpenPluginMarket,
   onOpenSystemSettings,
   viewMode,
   onToggleViewMode,
@@ -65,7 +60,6 @@ export const Header: React.FC<HeaderProps> = React.memo(({
   pendingHealCount = 0,
 }) => {
   const { t } = useI18n();
-  const pluginTabs = usePluginTabs();
   const [accountOpen, setAccountOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement | null>(null);
@@ -96,10 +90,6 @@ export const Header: React.FC<HeaderProps> = React.memo(({
     };
   }, [accountOpen, mobileMenuOpen]);
 
-  const renderTabIcon = (icon?: string | React.ComponentType<{ className?: string; size?: number }>) => {
-    return resolvePluginIcon(icon, 13) || <Boxes size={13} />;
-  };
-
   const navItems: Array<{
     id: NavPage;
     label: string;
@@ -115,11 +105,6 @@ export const Header: React.FC<HeaderProps> = React.memo(({
       icon: <Zap size={13} />,
       badge: pendingHealCount > 0 ? pendingHealCount : undefined,
     },
-    ...pluginTabs.map((tab) => ({
-      id: tab.id,
-      label: tab.title,
-      icon: renderTabIcon(tab.icon),
-    })),
   ];
 
   const wsLabel = wsConnected ? t('header.wsConnected') : t('header.wsReconnecting');
@@ -255,18 +240,6 @@ export const Header: React.FC<HeaderProps> = React.memo(({
             {theme === 'light' ? <Moon size={14} /> : <Sun size={14} />}
           </button>
 
-          {onOpenPluginMarket && (
-            <button
-              type="button"
-              onClick={onOpenPluginMarket}
-              className="hidden sm:inline-flex glass-btn px-2.5 py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition items-center space-x-1.5 cursor-pointer"
-              title={t('header.plugins')}
-            >
-              <Boxes size={13} className="text-accent" />
-              <span className="hidden lg:inline">{t('header.plugins')}</span>
-            </button>
-          )}
-
           {onOpenSystemSettings && (
             <button
               type="button"
@@ -322,32 +295,18 @@ export const Header: React.FC<HeaderProps> = React.memo(({
                     );
                   })}
                 </div>
-                {(onOpenPluginMarket || onOpenSystemSettings) && (
+                {onOpenSystemSettings && (
                   <div className="border-t border-slate-200/70 dark:border-white/10 pt-2 flex flex-wrap gap-1.5">
-                    {onOpenPluginMarket && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileMenuOpen(false);
-                          onOpenPluginMarket();
-                        }}
-                        className="glass-btn px-2.5 py-1.5 rounded-full text-xs text-slate-700 dark:text-slate-200 cursor-pointer"
-                      >
-                        {t('header.plugins')}
-                      </button>
-                    )}
-                    {onOpenSystemSettings && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileMenuOpen(false);
-                          onOpenSystemSettings();
-                        }}
-                        className="glass-btn px-2.5 py-1.5 rounded-full text-xs text-slate-700 dark:text-slate-200 cursor-pointer"
-                      >
-                        {t('header.systemSettings')}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenSystemSettings();
+                      }}
+                      className="glass-btn px-2.5 py-1.5 rounded-full text-xs text-slate-700 dark:text-slate-200 cursor-pointer"
+                    >
+                      {t('header.systemSettings')}
+                    </button>
                   </div>
                 )}
               </div>

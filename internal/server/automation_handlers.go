@@ -12,7 +12,6 @@ import (
 
 	"qy-dash/internal/automation"
 	"qy-dash/internal/model"
-	"qy-dash/internal/ssh"
 )
 
 // ============================================================
@@ -161,7 +160,7 @@ func (s *Server) ExecuteAction(ctx context.Context, srv *model.Server, req autom
 			return &automation.ActionResult{ExitCode: 1, Error: errMsg}, fmt.Errorf("%s", errMsg)
 		}
 
-		agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv)
+		agentRunner, err := s.getAgentRunner(ctx, srv)
 		if err != nil {
 			return &automation.ActionResult{ExitCode: 1, Error: err.Error()}, err
 		}
@@ -178,7 +177,7 @@ func (s *Server) ExecuteAction(ctx context.Context, srv *model.Server, req autom
 		var logs []string
 		anyActive := false
 		if hasXray && s.deployer != nil {
-			active, ctrlErr := s.deployer.ControlService(ctx, srv, rawCred, ctrlAction, agentRunner)
+			active, ctrlErr := s.deployer.ControlService(ctx, srv, ctrlAction, agentRunner)
 			if ctrlErr != nil {
 				return &automation.ActionResult{Channel: s.detectChannelLabel(srv.ID), ExitCode: 1, Error: "Xray 控制失败: " + ctrlErr.Error()}, ctrlErr
 			}
@@ -188,7 +187,7 @@ func (s *Server) ExecuteAction(ctx context.Context, srv *model.Server, req autom
 			logs = append(logs, fmt.Sprintf("xray %s 完成 (active=%v)", ctrlAction, active))
 		}
 		if hasSingBox && s.singboxDeployer != nil {
-			active, ctrlErr := s.singboxDeployer.ControlService(ctrlAction, singBoxScriptRunner(ctx, srv, rawCred, agentRunner))
+			active, ctrlErr := s.singboxDeployer.ControlService(ctrlAction, agentRunner)
 			if ctrlErr != nil {
 				return &automation.ActionResult{Channel: s.detectChannelLabel(srv.ID), ExitCode: 1, Error: "Sing-box 控制失败: " + ctrlErr.Error()}, ctrlErr
 			}
@@ -232,21 +231,10 @@ func (s *Server) ExecuteAction(ctx context.Context, srv *model.Server, req autom
 			lines = append(lines, fmt.Sprintf("实时指标: CPU %.1f%% | 内存 %.1f%% | 磁盘 %.1f%% | Load1 %.2f | TCP连接 %d",
 				stats.CPUPercent, stats.MemPercent, stats.DiskPercent, stats.Load1, stats.TCPConnCount))
 		}
-		if agentRunner, rawCred, err := s.getRunnerAndCred(ctx, srv); err == nil {
-			diagCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-			defer cancel()
+		if agentRunner, err := s.getAgentRunner(ctx, srv); err == nil && agentRunner != nil {
 			cmd := "uptime && free -m | head -n 2 && df -h / | tail -n 1 && (systemctl is-active xray sing-box 2>/dev/null || true)"
-			if agentRunner != nil {
-				if out, runErr := agentRunner(cmd); runErr == nil && strings.TrimSpace(out) != "" {
-					lines = append(lines, "主机快照:\n"+strings.TrimSpace(out))
-				}
-			} else if rawCred != "" {
-				if client, dialErr := ssh.DialContext(diagCtx, srv, rawCred, 8*time.Second); dialErr == nil {
-					defer client.Close()
-					if stdout, _, runErr := client.RunContext(diagCtx, cmd); runErr == nil && strings.TrimSpace(stdout) != "" {
-						lines = append(lines, "主机快照:\n"+strings.TrimSpace(stdout))
-					}
-				}
+			if out, runErr := agentRunner(cmd); runErr == nil && strings.TrimSpace(out) != "" {
+				lines = append(lines, "主机快照:\n"+strings.TrimSpace(out))
 			}
 		}
 		out := strings.Join(lines, "\n")

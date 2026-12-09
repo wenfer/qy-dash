@@ -8,7 +8,6 @@ export interface Server {
   host: string;
   ssh_port?: number;
   auth_type?: string;
-  ssh_user?: string;
   network_type: NetworkType;
   nat_port_range: string;
   detected_ipv4?: string;
@@ -41,7 +40,6 @@ export interface Server {
   stealth_interval_sec?: number;
   stealth_conn_threshold?: number;
   stealth_no_tunnel?: boolean;
-  has_credential?: boolean;
   status: 'online' | 'offline' | 'unknown' | 'unreachable';
   ping_latency_ms: number;
   sort_order?: number;
@@ -569,11 +567,30 @@ export interface ConversionRule {
   updated_at: string;
 }
 
-/** 分流规则：决定一份订阅的策略组与路由规则怎么生成 */
+/** 节点清洗、筛选、去重、重命名、排序与自建节点并入配置（收敛原 ConversionRule） */
+export interface NodePipelineConfig {
+  include_keywords?: string;
+  exclude_keywords?: string;
+  protocols?: string;
+  filter_expired: boolean;
+  filter_invalid: boolean;
+  filter_emoji: boolean;
+  dedup_by: 'host_port' | 'full_link' | 'name';
+  rename_template?: string;
+  keep_original_name: boolean;
+  sort_by: 'source' | 'name' | 'region';
+  max_nodes: number;
+  embed_local_nodes: boolean;
+  dialer_proxy?: string;
+}
+
+/** 订阅方案：节点清洗管道 + 策略组 + 分流规则 */
 export interface SubProfile {
   id: string;
   name: string;
   description?: string;
+  /** 节点级清洗、过滤、去重、重命名、排序与自建节点并入管道 */
+  node_pipeline?: NodePipelineConfig;
   /** 策略组定义，按声明顺序输出 */
   groups: ProxyGroupDef[];
   /** 分流规则，形如 DOMAIN-SUFFIX,google.com,节点选择；顺序即优先级 */
@@ -928,78 +945,8 @@ export interface ExecShareCommandResponse {
 }
 
 /* ============================================================
- * 订阅转换 AI 助手 (Subscription AI Agent & MCP)
+ * MCP 服务访问令牌与待确认变更单 (MCP Integration)
  * ============================================================ */
-
-export interface AIAgentConfig {
-  base_url: string;
-  api_key?: string;
-  model: string;
-  context_window: number;
-  max_output_tokens: number;
-  temperature: number;
-  headers?: string;
-  prompt_version?: string;
-}
-
-export interface AgentPlanStep {
-  seq: number;
-  skill: string;
-  params: any;
-  reason: string;
-  impact: 'new' | 'update';
-  reversible: boolean;
-  cancelled?: boolean;
-}
-
-export interface AgentPlan {
-  plan_id: string;
-  summary: string;
-  steps: AgentPlanStep[];
-  warnings?: string[];
-  missing_info?: string[];
-}
-
-export interface AgentAskOption {
-  label: string;
-  value: string;
-  description?: string;
-}
-
-export interface AgentAsk {
-  question: string;
-  param_key: string;
-  options?: AgentAskOption[];
-  allow_custom: boolean;
-}
-
-export interface AgentToolProgress {
-  skill: string;
-  status: 'running' | 'success' | 'error';
-  summary: string;
-  duration_ms?: number;
-}
-
-export interface AgentMessage {
-  role: 'system' | 'user' | 'assistant' | 'tool';
-  content?: string;
-  name?: string;
-  tool_call_id?: string;
-}
-
-export interface AgentChatResponse {
-  session_id: string;
-  trace_id: string;
-  role: string;
-  content: string;
-  tool_progress?: AgentToolProgress[];
-  plan?: AgentPlan;
-  ask?: AgentAsk;
-  preview?: SubOutputPreview;
-  sub_url?: string;
-  tokens_used?: number;
-  error?: string;
-}
 
 export interface AgentMCPToken {
   id: string;
@@ -1275,6 +1222,43 @@ export interface ServerWARPConfig {
   wg_reserved?: number[];
   wg_mtu?: number;
 }
+
+export interface FileEntry {
+  name: string;
+  type: 'dir' | 'file' | 'symlink';
+  link_target?: string;
+  size: number;
+  mode: string;
+  mtime: number;
+}
+
+export interface FileListResponse {
+  path: string;
+  home: string;
+  entries: FileEntry[];
+  truncated?: boolean;
+}
+
+export interface PortForwardSession {
+  token: string;
+  server_id: string;
+  server_name: string;
+  port: number;
+  scheme: 'http' | 'https';
+  mode: 'subdomain' | 'path';
+  url: string;
+  expires_at: string;
+  created_at: string;
+  duration_minutes: number;
+  active_connections: number;
+}
+
+export interface CreatePortForwardRequest {
+  port: number;
+  scheme: 'http' | 'https';
+  duration_minutes: number;
+}
+
 
 
 

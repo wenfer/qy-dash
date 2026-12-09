@@ -16,9 +16,6 @@ import (
 	"time"
 
 	"qy-dash/internal/model"
-	"qy-dash/internal/ssh"
-
-	gossh "golang.org/x/crypto/ssh"
 )
 
 var invalidFilenameChars = regexp.MustCompile(`[^a-zA-Z0-9._\-\p{Han}]+`)
@@ -520,8 +517,8 @@ func (s *Server) executeScriptOnServer(w http.ResponseWriter, r *http.Request, s
 
 	wantsStream := r.URL.Query().Get("stream") == "1" || strings.Contains(r.Header.Get("Accept"), "text/event-stream")
 
-	// 预检执行通道可用性：离线且无 SSH 凭据时在写入 SSE Header 前直接返回 400
-	if _, _, err := s.resolveScriptChannel(srv); err != nil {
+	// 预检执行通道可用性：离线时在写入 SSE Header 前直接返回 400
+	if _, err := s.resolveScriptChannel(srv); err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -588,22 +585,14 @@ func (s *Server) executeScriptOnServer(w http.ResponseWriter, r *http.Request, s
 	s.writeJSON(w, http.StatusOK, execRecord)
 }
 
-func (s *Server) resolveScriptChannel(srv *model.Server) (channelMode string, rawCred string, err error) {
+func (s *Server) resolveScriptChannel(srv *model.Server) (string, error) {
 	if s.agentHub != nil && s.agentHub.IsAgentOnline(srv.ID) {
-		return "agent", "", nil
+		return "agent", nil
 	}
 	if s.runnerProvider != nil {
-		return "mock", "", nil
+		return "mock", nil
 	}
-	if len(srv.SSHCredentialEncrypted) > 0 && s.crypto != nil {
-		if cred, decErr := s.crypto.DecryptString(srv.SSHCredentialEncrypted); decErr == nil {
-			rawCred = cred
-		}
-	}
-	if rawCred == "" {
-		return "", "", fmt.Errorf("目标主机 Agent 处于离线状态且未配置 SSH 登录凭据，无法运行脚本")
-	}
-	return "ssh", rawCred, nil
+	return "", fmt.Errorf("目标主机 Agent 处于离线状态，无法运行脚本")
 }
 
 // runScriptDirect 供单机脚本执行接口、批量编排任务与自愈动作复用，自动持久化 script_executions 记录。
@@ -628,7 +617,7 @@ func (s *Server) runScriptDirect(
 		}
 	}
 
-	mode, rawCred, err := s.resolveScriptChannel(srv)
+	mode, err := s.resolveScriptChannel(srv)
 	if err != nil {
 		return nil, http.StatusBadRequest, err
 	}
@@ -670,7 +659,7 @@ func (s *Server) runScriptDirect(
 	case "mock":
 		channel = "agent"
 		emitLog("[通道] 正在通过执行器运行脚本...")
-		runner, _, err := s.runnerProvider(ctx, srv)
+		runner, err := s.runnerProvider(ctx, srv)
 		if err != nil {
 			return nil, http.StatusBadRequest, err
 		}
@@ -680,38 +669,6 @@ func (s *Server) runScriptDirect(
 				emitChunk([]byte(output))
 			}
 			if runErr != nil {
-				exitCode = 1
-			}
-		}
-	default:
-		channel = "ssh"
-		emitLog(fmt.Sprintf("[通道] Agent 离线，正在通过 SSH 连接 %s:%d...", srv.Host, srv.SSHPort))
-		client, dialErr := ssh.DialContext(ctx, srv, rawCred, 10*time.Second)
-		if dialErr != nil {
-			return nil, http.StatusBadGateway, fmt.Errorf("SSH 连接失败: %s", dialErr.Error())
-		}
-		defer client.Close()
-		emitLog("[通道] SSH 连接已建立，开始执行脚本并实时读取输出...")
-		var stdout, stderr string
-		var err error
-		if stream {
-			stdout, stderr, err = client.RunStreamContext(ctx, finalScript, emitChunk)
-		} else {
-			stdout, stderr, err = client.RunContext(ctx, finalScript)
-		}
-		if stdout != "" && stderr != "" {
-			output = stdout + "\n" + stderr
-		} else if stdout != "" {
-			output = stdout
-		} else {
-			output = stderr
-		}
-		if err != nil {
-			runErr = err
-			var exitErr *gossh.ExitError
-			if errors.As(err, &exitErr) {
-				exitCode = exitErr.ExitStatus()
-			} else {
 				exitCode = 1
 			}
 		}

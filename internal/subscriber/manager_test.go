@@ -1092,3 +1092,97 @@ func (p *testNodeProber) ProbeNodesViaNode(_ context.Context, _ string, targets 
 func (p *testNodeProber) ProbeNodesWithAutoNode(_ context.Context, targets []model.RemoteNodeProbeTarget) ([]model.RemoteNodeProbeResult, error) {
 	return p.onProbe(targets), nil
 }
+
+// TestSubProfileNodePipelineTakesPrecedenceAndEmbedsLocal 验证 SubProfile.NodePipeline 作为唯一真实源：
+// 1. 当输出关联的 SubProfile 包含 NodePipeline 时，过滤、重命名与自建节点并入直接由 Profile 驱动并覆盖旧 RuleIDs；
+// 2. 更新 Profile.NodePipeline 会立刻反映在订阅预览与输出渲染中；
+// 3. 当 Profile.NodePipeline == nil 时兼容回退到 legacy out.RuleIDs。
+func TestSubProfileNodePipelineTakesPrecedenceAndEmbedsLocal(t *testing.T) {
+	f := newMgrFixture(t)
+	f.seedLocalNode(t)
+	upstream := f.newUpstream(t, b64Sub("trojan://pw1@jp.example.com:443#JP-01\nvless://uuid2@us.example.com:443#US-01"))
+	src := f.seedRemoteSource(t, "机场源", upstream, 0)
+
+	// 旧规则仅保留 US 且不并入自建节点
+	legacyRule := &model.ConversionRule{
+		Name:            "旧规则",
+		IncludeKeywords: "US",
+		DedupBy:         model.DedupByFullLink,
+		SortBy:          model.SortBySource,
+		EmbedLocalNodes: false,
+	}
+	if err := f.ruleRepo.Create(legacyRule); err != nil {
+		t.Fatalf("创建旧规则失败: %v", err)
+	}
+
+	// 新声明式 Profile 保留 JP 且开启 EmbedLocalNodes + 重命名模板
+	prof := &model.SubProfile{
+		Name: "统一声明方案",
+		NodePipeline: &model.NodePipelineConfig{
+			IncludeKeywords: "JP,HK",
+			DedupBy:         model.DedupByFullLink,
+			SortBy:          model.SortBySource,
+			RenameTemplate:  "Unified-{name}",
+			EmbedLocalNodes: true,
+		},
+		Groups: []model.ProxyGroupDef{
+			{Name: "节点选择", Type: model.GroupTypeSelect, ExcludeInvalid: true},
+		},
+		Rules: []string{"MATCH,节点选择"},
+	}
+	if err := f.profileRepo.Create(prof); err != nil {
+		t.Fatalf("创建 Profile 失败: %v", err)
+	}
+
+	out := &model.SubscriptionOutput{
+		Name:        "统一输出",
+		Token:       "tok_unified_profile",
+		Format:      model.OutputFormatClashMeta,
+		SourceIDs:   []string{src.ID},
+		RuleIDs:     []string{legacyRule.ID},
+		ProfileID:   prof.ID,
+		CacheTTLSec: 300,
+		Enabled:     true,
+	}
+	if err := f.outputRepo.Create(out); err != nil {
+		t.Fatalf("创建输出失败: %v", err)
+	}
+
+	pv := f.mgr.PreviewOutput(context.Background(), out.ID, "")
+	if !pv.OK {
+		t.Fatalf("PreviewOutput 失败: %s", pv.Error)
+	}
+	// Profile.NodePipeline 应当生效：保留 Unified-JP-01 与自建 Unified-HK-01，剔除 US-01
+	if pv.NodeCount != 2 {
+		t.Fatalf("期望 Profile.NodePipeline 筛选出 2 个节点（JP + 自建 HK），实际 %d: %+v", pv.NodeCount, pv.Nodes)
+	}
+	for _, n := range pv.Nodes {
+		if !strings.HasPrefix(n.Name, "Unified-") {
+			t.Fatalf("期望节点经 NodePipeline 重命名，实际: %s", n.Name)
+		}
+		if strings.Contains(n.Name, "US-01") {
+			t.Fatalf("Profile.NodePipeline 应覆盖旧 RuleIDs，不应保留 US-01")
+		}
+	}
+
+	served1, err := f.mgr.ServeOutput(context.Background(), out.ID, "")
+	if err != nil {
+		t.Fatalf("ServeOutput 失败: %v", err)
+	}
+	if !strings.Contains(served1.Content, "Unified-HK-01") || strings.Contains(served1.Content, "US-01") {
+		t.Fatalf("ServeOutput 未应用 NodePipeline:\n%s", served1.Content)
+	}
+
+	// 验证当 NodePipeline == nil 时向后兼容回退到 legacy RuleIDs
+	prof.NodePipeline = nil
+	if err := f.profileRepo.Update(prof); err != nil {
+		t.Fatalf("清空 NodePipeline 失败: %v", err)
+	}
+	servedFallback, err := f.mgr.ServeOutput(context.Background(), out.ID, "")
+	if err != nil {
+		t.Fatalf("回退 ServeOutput 失败: %v", err)
+	}
+	if !strings.Contains(servedFallback.Content, "US-01") || strings.Contains(servedFallback.Content, "HK-01") {
+		t.Fatalf("NodePipeline 为空时应回退至 legacy RuleIDs:\n%s", servedFallback.Content)
+	}
+}

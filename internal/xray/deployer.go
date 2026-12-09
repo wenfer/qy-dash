@@ -10,13 +10,11 @@ import (
 	"qy-dash/internal/config"
 	"qy-dash/internal/model"
 	"qy-dash/internal/proxycore"
-	"qy-dash/internal/ssh"
 )
 
 // DeployOptions holds options for deploying an Xray node to a remote server
 type DeployOptions struct {
 	Server        *model.Server
-	RawCredential string
 	Port          int
 	Subdomain     string
 	DestSNI       string
@@ -104,82 +102,42 @@ func (d *DeployOrchestrator) Deploy(ctx context.Context, opts DeployOptions) (*D
 		return nil, fmt.Errorf("生成 Xray 配置文件失败: %w", err)
 	}
 
-	var runner func(cmd string) (string, error)
-	var xrayArch string
+	if opts.AgentRunner == nil {
+		return nil, fmt.Errorf("目标主机 Agent 处于离线状态，无法部署代理核心")
+	}
 
-	if opts.AgentRunner != nil {
-		log("[2/6] 正在通过 Agent 专属安全隧道建立执行通道 (0-RTT)...")
-		runner = opts.AgentRunner
-		log("✔ Agent 隧道就绪，无需 SSH 密码或入站开放端口")
+	log("[2/6] 正在通过 Agent 专属安全隧道建立执行通道 (0-RTT)...")
+	runner := opts.AgentRunner
+	log("✔ Agent 隧道就绪，无需 SSH 密码或入站开放端口")
 
-		log("[3/6] 正在探测目标系统架构与网络环境...")
-		archOut, err := runner("uname -m")
-		if err != nil {
-			return nil, fmt.Errorf("通过 Agent 探测系统架构失败: %w", err)
-		}
-		archStr := strings.ToLower(strings.TrimSpace(archOut))
-		xrayArch = "64"
-		if strings.Contains(archStr, "aarch64") || strings.Contains(archStr, "arm64") {
-			xrayArch = "arm64-v8a"
-		} else if strings.Contains(archStr, "armv7") {
-			xrayArch = "arm32-v7a"
-		}
-		log("✔ 检测到系统架构: %s (Xray包架构: %s)", archStr, xrayArch)
+	log("[3/6] 正在探测目标系统架构与网络环境...")
+	archOut, err := runner("uname -m")
+	if err != nil {
+		return nil, fmt.Errorf("通过 Agent 探测系统架构失败: %w", err)
+	}
+	archStr := strings.ToLower(strings.TrimSpace(archOut))
+	xrayArch := "64"
+	if strings.Contains(archStr, "aarch64") || strings.Contains(archStr, "arm64") {
+		xrayArch = "arm64-v8a"
+	} else if strings.Contains(archStr, "armv7") {
+		xrayArch = "arm32-v7a"
+	}
+	log("✔ 检测到系统架构: %s (Xray包架构: %s)", archStr, xrayArch)
 
-		// Check IPv6-only or external reachability, and setup NAT64 if GitHub is unreachable
-		log("ℹ 正在探测 VPS 对 GitHub 与外部资源的连通性...")
-		// 与 SSH 路径共用同一脚本（追加去重，不覆盖既有 DNS）
-		nat64Script := `
+	// Check IPv6-only or external reachability, and setup NAT64 if GitHub is unreachable
+	log("ℹ 正在探测 VPS 对 GitHub 与外部资源的连通性...")
+	nat64Script := `
 if ! curl -I -s -m 5 https://github.com >/dev/null 2>&1; then
     echo "ℹ GitHub 直连超时，正在配置公共 NAT64/DNS64 域名解析..."
-` + ssh.NAT64DNSScript + `
+` + proxycore.NAT64DNSScript + `
 fi
 `
-		if out, err := runner(nat64Script); err == nil {
-			trimmed := strings.TrimSpace(out)
-			if trimmed != "" {
-				log("✔ %s", trimmed)
-			} else {
-				log("✔ 外部网络与 DNS 状态就绪")
-			}
-		}
-	} else {
-		if opts.RawCredential == "" {
-			return nil, fmt.Errorf("目标主机未连接 Agent，且未配置 SSH 登录凭证")
-		}
-		log("[2/6] 正在建立 SSH 远程安全通道 (%s:%d)...", opts.Server.Host, opts.Server.SSHPort)
-		client, err := ssh.DialContext(ctx, opts.Server, opts.RawCredential, 12*time.Second)
-		if err != nil {
-			return nil, fmt.Errorf("SSH 连接失败: %w", err)
-		}
-		defer client.Close()
-		log("✔ SSH 握手成功，已建立远程会话")
-
-		log("[3/6] 正在探测目标系统架构与网络环境...")
-		inspector := ssh.NewInspector(client)
-		sysInfo, err := inspector.Inspect()
-		if err != nil {
-			return nil, fmt.Errorf("探测系统环境失败: %w", err)
-		}
-		xrayArch = sysInfo.XrayArch
-		log("✔ 检测到 OS: %s, 架构: %s (Xray包架构: %s)", sysInfo.OS, sysInfo.Arch, sysInfo.XrayArch)
-
-		// Check GitHub connectivity and setup NAT64 if needed
-		injected, err := inspector.SetupNAT64IfNeeded()
-		if err != nil {
-			log("⚠ 配置 NAT64 遇到警告: %v", err)
-		} else if injected {
-			log("✔ 已自动注入公共 NAT64 DNS，GitHub 访问畅通")
-		}
-
-		// 透传 ctx：部署脚本含 4 个 `curl -m 60`，最坏 240 秒。
-		// 不接 ctx 的话上层超时形同虚设，请求也无法被取消。
-		runner = func(cmd string) (string, error) {
-			out, stderr, err := client.RunContext(ctx, cmd)
-			if err != nil {
-				return out, fmt.Errorf("%w: %s", err, stderr)
-			}
-			return out, nil
+	if out, err := runner(nat64Script); err == nil {
+		trimmed := strings.TrimSpace(out)
+		if trimmed != "" {
+			log("✔ %s", trimmed)
+		} else {
+			log("✔ 外部网络与 DNS 状态就绪")
 		}
 	}
 
@@ -522,7 +480,10 @@ fi
 }
 
 // Uninstall removes the Xray service, binaries, and configurations from the remote host
-func (d *DeployOrchestrator) Uninstall(ctx context.Context, server *model.Server, rawCredential string, agentRunner func(script string) (string, error)) error {
+func (d *DeployOrchestrator) Uninstall(ctx context.Context, server *model.Server, agentRunner func(script string) (string, error)) error {
+	if agentRunner == nil {
+		return fmt.Errorf("目标主机 Agent 处于离线状态，无法执行卸载操作")
+	}
 	uninstallScript := `
 if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
     systemctl stop xray >/dev/null 2>&1 || true
@@ -539,26 +500,8 @@ fi
 rm -rf /usr/local/etc/xray /etc/xray
 rm -f /usr/local/bin/xray /var/log/xray.log
 `
-	if agentRunner != nil {
-		_, err := agentRunner(uninstallScript)
-		return err
-	}
-
-	if rawCredential == "" {
-		return fmt.Errorf("未配置 SSH 登录凭据且 Agent 处于离线状态")
-	}
-
-	client, err := ssh.DialContext(ctx, server, rawCredential, 12*time.Second)
-	if err != nil {
-		return fmt.Errorf("SSH 连接失败: %w", err)
-	}
-	defer client.Close()
-
-	_, _, err = client.RunContext(ctx, uninstallScript)
-	if err != nil {
-		return fmt.Errorf("执行远程卸载脚本失败: %w", err)
-	}
-	return nil
+	_, err := agentRunner(uninstallScript)
+	return err
 }
 
 // UninstallAgent removes the qy-agent probe from a remote server: service unit,
@@ -568,9 +511,10 @@ rm -f /usr/local/bin/xray /var/log/xray.log
 // exec channel, tearing down the service kills the very process waiting for the
 // command to return. The teardown is therefore detached via `nohup ... &` with a
 // short sleep so the caller still receives a clean exit status.
-func (d *DeployOrchestrator) UninstallAgent(ctx context.Context, server *model.Server, rawCredential string, agentRunner func(script string) (string, error)) error {
-	// Body executed in every case; kept in a variable so the SSH path runs it
-	// inline while the agent path detaches it.
+func (d *DeployOrchestrator) UninstallAgent(ctx context.Context, server *model.Server, agentRunner func(script string) (string, error)) error {
+	if agentRunner == nil {
+		return fmt.Errorf("目标主机 Agent 处于离线状态，无法执行探针卸载")
+	}
 	const teardown = `
 if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
     systemctl stop qy-dash-agent >/dev/null 2>&1 || true
@@ -594,43 +538,28 @@ rm -f /var/log/qy-dash-agent.log /var/log/qy-agent.log
 rm -rf /etc/qy-dash-agent /etc/qy-agent
 rm -f /root/.qy-agent/client.id
 `
-
-	if agentRunner != nil {
-		// Detach so killing qy-agent does not truncate our own response.
-		// 1. Background teardown sleeps 2 seconds BEFORE stopping the service,
-		//    giving qy-agent enough time to send the confirmation frame back to the panel.
-		// 2. Under systemd, prefer systemd-run to spawn in an independent transient unit
-		//    so stopping qy-agent.service does not kill the teardown process via cgroup.
-		// 3. Foreground script immediately prints confirmation and exits cleanly with 0.
-		escapedTeardown := strings.ReplaceAll(teardown, "'", `'\''`)
-		script := `if command -v systemd-run >/dev/null 2>&1; then
+	// Detach so killing qy-agent does not truncate our own response.
+	// 1. Background teardown sleeps 2 seconds BEFORE stopping the service,
+	//    giving qy-agent enough time to send the confirmation frame back to the panel.
+	// 2. Under systemd, prefer systemd-run to spawn in an independent transient unit
+	//    so stopping qy-agent.service does not kill the teardown process via cgroup.
+	// 3. Foreground script immediately prints confirmation and exits cleanly with 0.
+	escapedTeardown := strings.ReplaceAll(teardown, "'", `'\''`)
+	script := `if command -v systemd-run >/dev/null 2>&1; then
     systemd-run --description="qy-agent self teardown" sh -c 'sleep 2; ` + escapedTeardown + `' >/dev/null 2>&1 || nohup sh -c 'sleep 2; ` + escapedTeardown + `' >/dev/null 2>&1 &
 else
     nohup sh -c 'sleep 2; ` + escapedTeardown + `' >/dev/null 2>&1 &
 fi
 echo QY_AGENT_UNINSTALL_SCHEDULED`
-		_, err := agentRunner(script)
-		return err
-	}
-
-	if rawCredential == "" {
-		return fmt.Errorf("未配置 SSH 登录凭据且 Agent 处于离线状态")
-	}
-
-	client, err := ssh.DialContext(ctx, server, rawCredential, 12*time.Second)
-	if err != nil {
-		return fmt.Errorf("SSH 连接失败: %w", err)
-	}
-	defer client.Close()
-
-	if _, _, err := client.RunContext(ctx, teardown); err != nil {
-		return fmt.Errorf("执行远程卸载脚本失败: %w", err)
-	}
-	return nil
+	_, err := agentRunner(script)
+	return err
 }
 
 // ControlService controls the remote Xray service ("start", "stop", "restart")
-func (d *DeployOrchestrator) ControlService(ctx context.Context, server *model.Server, rawCredential string, action string, agentRunner func(script string) (string, error)) (bool, error) {
+func (d *DeployOrchestrator) ControlService(ctx context.Context, server *model.Server, action string, agentRunner func(script string) (string, error)) (bool, error) {
+	if agentRunner == nil {
+		return false, fmt.Errorf("目标主机 Agent 处于离线状态，无法执行服务控制")
+	}
 	var cmd string
 	switch action {
 	case "start":
@@ -672,25 +601,7 @@ fi`
 		return false, fmt.Errorf("不支持的控制指令: %s", action)
 	}
 
-	if agentRunner != nil {
-		out, err := agentRunner(cmd)
-		if action == "stop" {
-			return false, err
-		}
-		return isServiceActive(out), err
-	}
-
-	if rawCredential == "" {
-		return false, fmt.Errorf("未配置 SSH 登录凭据且 Agent 处于离线状态")
-	}
-
-	client, err := ssh.DialContext(ctx, server, rawCredential, 12*time.Second)
-	if err != nil {
-		return false, fmt.Errorf("SSH 连接失败: %w", err)
-	}
-	defer client.Close()
-
-	out, _, err := client.RunContext(ctx, cmd)
+	out, err := agentRunner(cmd)
 	if action == "stop" {
 		return false, err
 	}

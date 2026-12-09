@@ -114,11 +114,11 @@ func TestScriptLibraryHandlersCRUDRenameDownloadRun(t *testing.T) {
 	}
 
 	var capturedScript string
-	srv.runnerProvider = func(ctx context.Context, s *model.Server) (func(string) (string, error), string, error) {
+	srv.runnerProvider = func(ctx context.Context, s *model.Server) (func(string) (string, error), error) {
 		return func(script string) (string, error) {
 			capturedScript = script
 			return "Linux tokyo-vps 6.8.0\n", nil
-		}, "", nil
+		}, nil
 	}
 
 	runRec := authedReq(http.MethodPost, "/api/v1/scripts/"+created.ID+"/run", map[string]any{

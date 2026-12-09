@@ -264,5 +264,8 @@ func isProfileObject(raw []byte) bool {
 	if _, ok := probe["rule_providers"]; ok {
 		return true
 	}
+	if _, ok := probe["node_pipeline"]; ok {
+		return true
+	}
 	return false
 }
