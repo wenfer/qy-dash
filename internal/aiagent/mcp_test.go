@@ -37,6 +37,10 @@ func setupMCPTest(t *testing.T) (*MCPHandler, *store.AgentRepository, string, st
 
 	registry := NewSkillRegistry(mgr, srcRepo, ruleRepo, profileRepo, outputRepo, crypto)
 	handler := NewMCPHandler(agentRepo, registry)
+	t.Cleanup(func() {
+		handler.WaitBackground()
+		_ = db.Close()
+	})
 
 	// Create a readonly token
 	roPlain := "test-readonly-token-32-chars-long-12345678"

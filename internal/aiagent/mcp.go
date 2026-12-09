@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+	"sync"
 	"time"
 
 	"qy-dash/internal/model"
@@ -20,6 +21,7 @@ import (
 type MCPHandler struct {
 	agentRepo *store.AgentRepository
 	registry  *SkillRegistry
+	bgWg      sync.WaitGroup
 }
 
 func NewMCPHandler(agentRepo *store.AgentRepository, registry *SkillRegistry) *MCPHandler {
@@ -27,6 +29,11 @@ func NewMCPHandler(agentRepo *store.AgentRepository, registry *SkillRegistry) *M
 		agentRepo: agentRepo,
 		registry:  registry,
 	}
+}
+
+// WaitBackground waits for async background updates (e.g. token last-used timestamps) to finish.
+func (h *MCPHandler) WaitBackground() {
+	h.bgWg.Wait()
 }
 
 // JSON-RPC 2.0 structures
@@ -146,7 +153,9 @@ func (h *MCPHandler) authenticateToken(tokenPlain string) (*model.AgentMCPToken,
 	}
 
 	// Async update last used
+	h.bgWg.Add(1)
 	go func() {
+		defer h.bgWg.Done()
 		_ = h.agentRepo.UpdateMCPTokenLastUsed(tokenRecord.ID)
 	}()
 
