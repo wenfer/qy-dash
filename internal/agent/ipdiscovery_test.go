@@ -3,6 +3,8 @@ package agent
 import (
 	"context"
 	"net"
+	"net/http"
+	"net/url"
 	"runtime"
 	"sync"
 	"testing"
@@ -220,12 +222,13 @@ func TestSetDetectedIPDoesNotClearOnEmpty(t *testing.T) {
 }
 
 func TestPanelLocalAddressDiscovery(t *testing.T) {
-	t.Setenv("HTTP_PROXY", "")
-	t.Setenv("HTTPS_PROXY", "")
-	t.Setenv("http_proxy", "")
-	t.Setenv("https_proxy", "")
-	t.Setenv("ALL_PROXY", "")
-	t.Setenv("all_proxy", "")
+	origProxyFromEnv := panelProxyFromEnv
+	defer func() {
+		panelProxyFromEnv = origProxyFromEnv
+	}()
+	panelProxyFromEnv = func(*http.Request) (*url.URL, error) {
+		return nil, nil
+	}
 
 	// 1. 面板地址为 127.0.0.1
 	c1 := &Client{
@@ -287,7 +290,9 @@ func TestPanelLocalAddressDiscovery(t *testing.T) {
 	}
 
 	// 5. 公网 IP 面板 + 本地 HTTP_PROXY (127.0.0.1:7890) -> 仍判定为公网，不得上报 LocalIP
-	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:7890")
+	panelProxyFromEnv = func(*http.Request) (*url.URL, error) {
+		return url.Parse("http://127.0.0.1:7890")
+	}
 	c5 := &Client{
 		cfg:        Config{ServerURL: "https://203.0.113.10:2026"},
 		targetAddr: "203.0.113.10:2026",

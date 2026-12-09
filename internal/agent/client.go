@@ -628,6 +628,8 @@ func isLocalDomainName(host string) bool {
 	return false
 }
 
+var panelProxyFromEnv = http.ProxyFromEnvironment
+
 func isPanelTargetPrivate(serverURL string, remoteIP net.IP) bool {
 	u, err := url.Parse(strings.TrimSpace(serverURL))
 	if err != nil {
@@ -643,7 +645,7 @@ func isPanelTargetPrivate(serverURL string, remoteIP net.IP) bool {
 	if ip := net.ParseIP(host); ip != nil {
 		return isPrivateOrLoopbackIP(ip)
 	}
-	if proxyURL, pErr := http.ProxyFromEnvironment(&http.Request{URL: u}); pErr == nil && proxyURL != nil {
+	if proxyURL, pErr := panelProxyFromEnv(&http.Request{URL: u}); pErr == nil && proxyURL != nil {
 		return isLocalDomainName(host)
 	}
 	return isPrivateOrLoopbackIP(remoteIP)
