@@ -705,3 +705,24 @@ func TestDedupeAndAggregateDiskPartitions(t *testing.T) {
 		t.Fatalf("unexpected darwin aggregate: total=%d used=%d pct=%.2f", dTotal, dUsed, dPct)
 	}
 }
+
+func TestCollectPreservesDiskPartitionsAcrossExtraHardwareCache(t *testing.T) {
+	f := newFakeProc(t)
+	mustWrite(t, f.procFile("mounts"), "/dev/vda1 / ext4 rw,relatime 0 0\n")
+	f.addProc(100, "systemd")
+
+	c := f.collector()
+	first := c.Collect("srv-1")
+	if len(first.DiskPartitions) == 0 {
+		t.Fatalf("first Collect() returned empty DiskPartitions")
+	}
+
+	// Second call within 15s hits collectExtraHardware's cache branch and must not wipe DiskPartitions.
+	second := c.Collect("srv-1")
+	if len(second.DiskPartitions) == 0 {
+		t.Fatalf("second Collect() within 15s wiped DiskPartitions (got empty)")
+	}
+	if !reflect.DeepEqual(second.DiskPartitions, first.DiskPartitions) {
+		t.Fatalf("DiskPartitions changed unexpectedly across cached Collect(): first=%+v second=%+v", first.DiskPartitions, second.DiskPartitions)
+	}
+}

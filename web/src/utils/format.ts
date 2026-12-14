@@ -228,24 +228,13 @@ export function getServerIPs(server?: {
 /**
  * 判断服务器是否在线。
  * 综合判定：
- * 1. server.status 必须为 'online'（服务端下发的状态为准，若心跳超时后端会自动置为 offline）。
- * 2. 如果存在 ProbeStats，需满足 ssh_reachable 为 true 且心跳时间戳在合理窗口内（防止前端停留在断开连接的历史帧，同时包容客户端与服务端轻微时钟差和后台标签页休眠）。
+ * 1. 以服务端下发的 `server.status` 为权威准绳（后端 `probe.Manager` 已按单机策略如普通 60s / 低频上报动态超时统一判定离线并广播）。
+ * 2. 不在前端用本地 `Date.now() - stats.timestamp` 覆盖判定，避免浏览器标签页休眠唤醒、客户端时钟偏差或低频上报节点导致全量误判离线。
  */
 export function isServerOnline(server?: Server | null, stats?: ProbeStats | null): boolean {
   if (!server) return false;
   if (server.status === 'offline' || server.status === 'unreachable') return false;
-  if (stats) {
-    if (stats.ssh_reachable === false) return false;
-    if (stats.timestamp) {
-      const ts = new Date(stats.timestamp).getTime();
-      if (!isNaN(ts)) {
-        const elapsed = Date.now() - ts;
-        // 允许时钟误差、跨国弱网重传以及后台标签页降频休眠
-        // 120 秒足够兜底长连接彻底断流，同时避免浏览标签休眠或轻微网络抖动导致误判
-        if (elapsed > 120000) return false;
-      }
-    }
-  }
+  if (stats && stats.ssh_reachable === false) return false;
   return server.status === 'online';
 }
 

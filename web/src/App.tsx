@@ -74,8 +74,10 @@ const DashboardMain: React.FC = () => {
   const [overview, setOverview] = useState<GlobalOverview | null>(null);
   const [cfConfig, setCfConfig] = useState<CloudflareConfig | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const wsConnectedRef = useRef(false);
   wsConnectedRef.current = wsConnected;
+  const wsReconnectRef = useRef<(() => void) | null>(null);
   const fetchSeqRef = useRef(0);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>(() => {
     // Honour the operator's last choice; table view matters most on phones,
@@ -329,14 +331,18 @@ const DashboardMain: React.FC = () => {
     if (isAuthenticated !== true) return;
 
     let ws: WebSocket | null = null;
-    let reconnectTimeout: any = null;
+    let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
+    let livenessCheckTimer: ReturnType<typeof setTimeout> | null = null;
     let reconnectAttempt = 0;
+    let hasOpenedOnce = false;
+    let lastActivityAt = Date.now();
+    let lastResumeAt = 0;
     let isUnmounted = false;
 
     // 针对大集群微批次缓冲：合并 150ms 内到达的高频单节点心跳帧，
     // 避免 50+ 节点每秒触发十几次全量组件树重渲染，降低主线程开销与卡顿
     const pendingUpdates = new Map<string, ServerWithStats>();
-    let batchTimer: any = null;
+    let batchTimer: ReturnType<typeof setTimeout> | null = null;
 
     const flushBatch = () => {
       batchTimer = null;
@@ -393,52 +399,112 @@ const DashboardMain: React.FC = () => {
 
     const connect = () => {
       if (isUnmounted) return;
+      if (reconnectTimeout) {
+        clearTimeout(reconnectTimeout);
+        reconnectTimeout = null;
+      }
       const wsUrl = getWsUrl('/ws/metrics');
-      ws = new WebSocket(wsUrl);
+      const socket = new WebSocket(wsUrl);
+      ws = socket;
 
-      ws.onopen = () => {
-        if (isUnmounted) {
-          ws?.close();
+      socket.onopen = () => {
+        if (isUnmounted || socket !== ws) {
+          socket.close();
           return;
         }
         reconnectAttempt = 0;
+        lastActivityAt = Date.now();
         setWsConnected(true);
+        if (hasOpenedOnce) {
+          void fetchAllData();
+        }
+        hasOpenedOnce = true;
       };
 
-      ws.onmessage = (event) => {
-        if (isUnmounted) return;
+      socket.onmessage = (event) => {
+        if (isUnmounted || socket !== ws) return;
+        lastActivityAt = Date.now();
         try {
-          const sws: ServerWithStats = JSON.parse(event.data);
-          pendingUpdates.set(sws.server.id, sws);
+          const data: (ServerWithStats & { type?: string }) | null = JSON.parse(event.data);
+          if (!data || data.type === 'pong' || !data.server?.id) return;
+          pendingUpdates.set(data.server.id, data);
           scheduleBatchFlush();
         } catch (e) {
           console.error('Failed to parse WS metrics frame:', e);
         }
       };
 
-      ws.onclose = () => {
-        if (isUnmounted) return;
+      socket.onclose = () => {
+        if (isUnmounted || socket !== ws) return;
+        ws = null;
         setWsConnected(false);
-        fetchAllData(); // WebSocket 中断时立即以 HTTP 兜底补齐一次全量状态
+        void fetchAllData(); // WebSocket 中断时立即以 HTTP 兜底补齐一次全量状态
         const delay = Math.min(30000, 1500 * Math.pow(2, reconnectAttempt));
         reconnectAttempt += 1;
         reconnectTimeout = setTimeout(connect, delay);
       };
 
-      ws.onerror = () => {
-        if (isUnmounted) return;
-        ws?.close();
+      socket.onerror = () => {
+        if (isUnmounted || socket !== ws) return;
+        socket.close();
       };
     };
 
+    const forceReconnect = (withFetch = true) => {
+      if (isUnmounted) return;
+      if (reconnectTimeout) {
+        clearTimeout(reconnectTimeout);
+        reconnectTimeout = null;
+      }
+      if (livenessCheckTimer) {
+        clearTimeout(livenessCheckTimer);
+        livenessCheckTimer = null;
+      }
+      const oldWs = ws;
+      ws = null;
+      if (oldWs) {
+        try {
+          oldWs.close();
+        } catch {}
+      }
+      setWsConnected(false);
+      reconnectAttempt = 0;
+      if (withFetch) {
+        void fetchAllData();
+      }
+      connect();
+    };
+
+    wsReconnectRef.current = () => forceReconnect(false);
     connect();
 
     // Degraded fallback polling every 10s ONLY when visible AND WS is disconnected
     const pollInterval = setInterval(() => {
       if (document.visibilityState === 'visible' && !wsConnectedRef.current) {
-        fetchAllData();
+        void fetchAllData();
       }
     }, 10000);
+
+    // Client-side heartbeat & zombie-WS watchdog (detects silent half-open TCP after OS sleep / NAT drop)
+    const heartbeatInterval = setInterval(() => {
+      if (isUnmounted || document.visibilityState !== 'visible') return;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        const idleMs = Date.now() - lastActivityAt;
+        if (idleMs > 35000) {
+          forceReconnect(true);
+        } else if (idleMs > 15000) {
+          try {
+            ws.send('ping');
+          } catch {
+            forceReconnect(true);
+          }
+        }
+      } else if (!ws || ws.readyState === WebSocket.CLOSED) {
+        if (!reconnectTimeout) {
+          connect();
+        }
+      }
+    }, 15000);
 
     // Low-frequency summary sync (overview + pending heal badge) when WS is active
     const summaryInterval = setInterval(() => {
@@ -455,23 +521,61 @@ const DashboardMain: React.FC = () => {
       }
     }, 60000);
 
-    // 页面可见性感知：当标签页从后台切回激活状态，立即静默拉取最新全量数据，
-    // 瞬间消除后台休眠降频导致的假离线，无需用户手动按 F5
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        fetchAllData();
+    // 页面可见性与系统休眠唤醒感知：立即拉取全量状态并探测/重连僵尸 WebSocket
+    const triggerResumeSync = (forceImmediate = false) => {
+      if (isUnmounted || document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (!forceImmediate && now - lastResumeAt < 1500) return;
+      lastResumeAt = now;
+
+      void fetchAllData();
+
+      if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+        reconnectAttempt = 0;
+        connect();
+      } else if (ws.readyState === WebSocket.OPEN && now - lastActivityAt > 20000) {
+        const socket = ws;
+        const probeBaseline = lastActivityAt;
+        try {
+          socket.send('ping');
+          if (livenessCheckTimer) clearTimeout(livenessCheckTimer);
+          livenessCheckTimer = setTimeout(() => {
+            livenessCheckTimer = null;
+            if (!isUnmounted && ws === socket && lastActivityAt === probeBaseline) {
+              forceReconnect(true);
+            }
+          }, 4000);
+        } catch {
+          forceReconnect(false);
+        }
       }
     };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    const onVisibleResume = () => triggerResumeSync(false);
+    const onWindowResume = () => triggerResumeSync(false);
+    const onOnlineResume = () => triggerResumeSync(true);
+
+    document.addEventListener('visibilitychange', onVisibleResume);
+    window.addEventListener('focus', onWindowResume);
+    window.addEventListener('pageshow', onWindowResume);
+    window.addEventListener('online', onOnlineResume);
 
     return () => {
       isUnmounted = true;
-      if (ws) ws.close();
+      wsReconnectRef.current = null;
+      const activeWs = ws;
+      ws = null;
+      if (activeWs) activeWs.close();
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
+      if (livenessCheckTimer) clearTimeout(livenessCheckTimer);
       if (batchTimer) clearTimeout(batchTimer);
       clearInterval(pollInterval);
+      clearInterval(heartbeatInterval);
       clearInterval(summaryInterval);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      document.removeEventListener('visibilitychange', onVisibleResume);
+      window.removeEventListener('focus', onWindowResume);
+      window.removeEventListener('pageshow', onWindowResume);
+      window.removeEventListener('online', onOnlineResume);
     };
   }, [isAuthenticated, fetchAllData]);
 
@@ -806,6 +910,16 @@ const DashboardMain: React.FC = () => {
     }
   };
 
+  const handleManualRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      wsReconnectRef.current?.();
+      await fetchAllData();
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [fetchAllData]);
+
   const handleLogout = async () => {
     await logout();
     setIsAuthenticated(false);
@@ -871,6 +985,8 @@ const DashboardMain: React.FC = () => {
         privacyMode={privacyMode}
         onTogglePrivacy={handleTogglePrivacy}
         pendingHealCount={pendingHealCount}
+        onRefresh={handleManualRefresh}
+        isRefreshing={isRefreshing}
       />
 
       <main className="max-w-[1600px] 2xl:max-w-[1840px] 4xl:max-w-[2200px] 5xl:max-w-[2560px] 6xl:max-w-[2880px] 7xl:max-w-[3360px] mx-auto px-4 sm:px-6 lg:px-8 4xl:px-10 py-5 w-full flex-1">

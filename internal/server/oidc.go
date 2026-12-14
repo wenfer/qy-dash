@@ -212,14 +212,6 @@ func (s *Server) consumeOIDCStateWithCookie(stateStr, cookieVal string) (verifie
 	return entry.verifier, true
 }
 
-func (s *Server) signOIDCState(verifier string) string {
-	return s.createOIDCStateWithCookie(verifier, "")
-}
-
-func (s *Server) verifyOIDCState(stateStr string) (verifier string, ok bool) {
-	return s.consumeOIDCStateWithCookie(stateStr, "")
-}
-
 func generatePKCEPair() (verifier, challenge string) {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)

@@ -1,9 +1,9 @@
 import type { XrayNode } from '../types';
 import { nodeProtocolLabel, nodeTransport } from './proxyNodes';
 
-export const MASKED_IPV4 = '***.***.***.***';
-export const MASKED_IPV6 = '****:****:****::****';
-export const MASKED_DOMAIN = '***.***.***';
+const MASKED_IPV4 = '***.***.***.***';
+const MASKED_IPV6 = '****:****:****::****';
+const MASKED_DOMAIN = '***.***.***';
 export const MASKED_PORT = '****';
 
 export const maskIPv4 = (value?: string): string => (value ? MASKED_IPV4 : '');

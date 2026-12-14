@@ -24,7 +24,6 @@ import {
   TerminalShareSession,
   CreateTerminalShareResponse,
   TerminalShareInfoResponse,
-  ExecShareCommandResponse,
   AgentMCPToken,
   AgentConfirmation,
   ShellScript,
@@ -46,14 +45,13 @@ import {
   AutomationSummary,
   ServerWARPConfig,
   FileListResponse,
-  FileEntry,
   PortForwardSession,
   CreatePortForwardRequest,
 } from '../types';
 
 const TOKEN_KEY = 'qy_token';
 
-export const getAuthToken = (): string | null => {
+const getAuthToken = (): string | null => {
   return localStorage.getItem(TOKEN_KEY);
 };
 
@@ -61,7 +59,7 @@ export const setAuthToken = (token: string): void => {
   localStorage.setItem(TOKEN_KEY, token);
 };
 
-export const removeAuthToken = (): void => {
+const removeAuthToken = (): void => {
   localStorage.removeItem(TOKEN_KEY);
 };
 
@@ -104,7 +102,7 @@ export class ApiError extends Error {
 /**
  * Standard typed JSON request wrapper with unified error propagation.
  */
-export async function requestJson<T>(
+async function requestJson<T>(
   input: RequestInfo | URL,
   init?: RequestInit,
   defaultErrMsg = '请求失败'
@@ -117,7 +115,7 @@ export async function requestJson<T>(
   return res.json();
 }
 
-export async function requestPostJson<T>(
+async function requestPostJson<T>(
   url: string,
   body?: any,
   defaultErrMsg = '请求失败'
@@ -133,7 +131,7 @@ export async function requestPostJson<T>(
   );
 }
 
-export async function requestPutJson<T>(
+async function requestPutJson<T>(
   url: string,
   body?: any,
   defaultErrMsg = '请求失败'
@@ -149,7 +147,7 @@ export async function requestPutJson<T>(
   );
 }
 
-export async function requestDelete(
+async function requestDelete(
   url: string,
   defaultErrMsg = '删除失败'
 ): Promise<void> {
@@ -478,7 +476,7 @@ export const probeBrowserToNode = async (
  * GFW 阻断检测 API (脱敏安全路由与双向容错机制)
  * ============================================================ */
 
-export const checkServerGFW = async (
+const checkServerGFW = async (
   serverId: string,
   customProbeUrl?: string
 ): Promise<GFWCheckResponse> => {
@@ -504,7 +502,7 @@ export const checkServerGFW = async (
   }
 };
 
-export const reportServerGFWStatus = async (
+const reportServerGFWStatus = async (
   serverId: string,
   data: { ipv4_status?: GFWStatus; ipv6_status?: GFWStatus; reason?: string }
 ): Promise<{ success: boolean; server: Server }> => {
@@ -1082,10 +1080,6 @@ export const updateSubProfile = (
   return requestPutJson(`/api/v1/subscriptions/profiles/${id}`, params, '更新分流规则失败');
 };
 
-export const deleteSubProfile = (id: string): Promise<void> => {
-  return requestDelete(`/api/v1/subscriptions/profiles/${id}`, '删除分流规则失败');
-};
-
 /** 试算校验：不入库，返回 ok/error/warnings 供表单实时展示 */
 export const validateSubProfile = async (
   params: Partial<SubProfile>
@@ -1275,29 +1269,6 @@ export const getSharedTerminalInfo = async (token: string): Promise<TerminalShar
   return res.json();
 };
 
-/** 执行共享终端的单次诊断命令（无需管理员认证，供 AI/cURL 使用） */
-export const execSharedTerminalCommand = async (
-  token: string,
-  command: string,
-  timeoutSeconds = 30
-): Promise<ExecShareCommandResponse> => {
-  const res = await fetch(`/api/v1/terminal/share/${encodeURIComponent(token)}/exec`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      command,
-      timeout_seconds: timeoutSeconds,
-    }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || '执行诊断命令失败');
-  }
-  return res.json();
-};
-
 /* ============================================================
  * MCP 接口管理 API (Model Context Protocol)
  * ============================================================ */
@@ -1431,22 +1402,6 @@ export const exportScriptsBundle = async (ids?: string[]): Promise<void> => {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-};
-
-export const runScriptOnServer = (
-  scriptId: string,
-  serverId: string,
-  options?: { args?: string; timeout_sec?: number }
-): Promise<ScriptExecution> => {
-  return requestPostJson<ScriptExecution>(
-    `/api/v1/scripts/${encodeURIComponent(scriptId)}/run`,
-    {
-      server_id: serverId,
-      args: options?.args || '',
-      timeout_sec: options?.timeout_sec || 120,
-    },
-    '执行脚本失败'
-  );
 };
 
 export interface ScriptStreamCallbacks {
@@ -1988,18 +1943,6 @@ export const listServerFiles = (
     `/api/v1/servers/${encodeURIComponent(serverId)}/files${qs ? `?${qs}` : ''}`,
     undefined,
     '获取目录列表失败'
-  );
-};
-
-export const statServerFile = (
-  serverId: string,
-  path: string
-): Promise<{ entry?: FileEntry; real_path?: string }> => {
-  const params = new URLSearchParams({ path });
-  return requestJson(
-    `/api/v1/servers/${encodeURIComponent(serverId)}/files/stat?${params.toString()}`,
-    undefined,
-    '查询文件信息失败'
   );
 };
 

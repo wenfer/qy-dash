@@ -31,7 +31,7 @@ export const COMMON_CURRENCIES = [
 /**
  * 根据货币代码返回对应的货币符号
  */
-export function getCurrencySymbol(code?: string): string {
+function getCurrencySymbol(code?: string): string {
   if (!code) return '$';
   const found = COMMON_CURRENCIES.find((c) => c.code.toUpperCase() === code.toUpperCase());
   return found ? found.symbol : code;

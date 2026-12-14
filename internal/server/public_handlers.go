@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"qy-dash/internal/model"
+
+	"github.com/gorilla/websocket"
 )
 
 // SanitizeServerForPublic strips sensitive IP, SSH, billing, and proxy node information
@@ -169,12 +171,30 @@ func (s *Server) handleWSPublicMetrics(w http.ResponseWriter, r *http.Request) {
 	ch := s.probeManager.Subscribe()
 	defer s.probeManager.Unsubscribe(ch)
 
+	pingTicker := time.NewTicker(25 * time.Second)
+	defer pingTicker.Stop()
+
+	pongCh := make(chan struct{}, 1)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
+		conn.SetReadLimit(512)
+		_ = conn.SetReadDeadline(time.Now().Add(90 * time.Second))
+		conn.SetPongHandler(func(string) error {
+			_ = conn.SetReadDeadline(time.Now().Add(90 * time.Second))
+			return nil
+		})
 		for {
-			if _, _, err := conn.ReadMessage(); err != nil {
+			mt, msg, err := conn.ReadMessage()
+			if err != nil {
 				return
+			}
+			_ = conn.SetReadDeadline(time.Now().Add(90 * time.Second))
+			if mt == websocket.TextMessage && strings.TrimSpace(string(msg)) == "ping" {
+				select {
+				case pongCh <- struct{}{}:
+				default:
+				}
 			}
 		}
 	}()
@@ -183,6 +203,16 @@ func (s *Server) handleWSPublicMetrics(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-done:
 			return
+		case <-pongCh:
+			_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+			if err := conn.WriteMessage(websocket.TextMessage, []byte(`{"type":"pong"}`)); err != nil {
+				return
+			}
+		case <-pingTicker.C:
+			_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+			if err := conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+				return
+			}
 		case sws, ok := <-ch:
 			if !ok {
 				return

@@ -415,10 +415,6 @@ func detectShellForTarget(preferredEnvShell string) string {
 	return "/bin/sh"
 }
 
-func detectShell() string {
-	return detectShellForTarget(os.Getenv("SHELL"))
-}
-
 func getInitialDir() string {
 	home := os.Getenv("HOME")
 	if home != "" {

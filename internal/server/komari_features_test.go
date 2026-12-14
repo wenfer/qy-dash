@@ -214,12 +214,12 @@ func TestOIDCStateSigning(t *testing.T) {
 	defer cleanup()
 
 	verifier, _ := generatePKCEPair()
-	state := srv.signOIDCState(verifier)
-	got, ok := srv.verifyOIDCState(state)
+	state := srv.createOIDCStateWithCookie(verifier, "")
+	got, ok := srv.consumeOIDCStateWithCookie(state, "")
 	if !ok || got != verifier {
-		t.Fatalf("verifyOIDCState failed: ok=%v got=%s want=%s", ok, got, verifier)
+		t.Fatalf("consumeOIDCStateWithCookie failed: ok=%v got=%s want=%s", ok, got, verifier)
 	}
-	if _, ok := srv.verifyOIDCState(state + "tamper"); ok {
+	if _, ok := srv.consumeOIDCStateWithCookie(state+"tamper", ""); ok {
 		t.Fatalf("tampered state should fail verification")
 	}
 }

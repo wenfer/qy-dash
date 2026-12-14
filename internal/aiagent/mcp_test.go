@@ -24,8 +24,7 @@ func setupMCPTest(t *testing.T) (*MCPHandler, *store.AgentRepository, string, st
 		t.Fatalf("InitDB failed: %v", err)
 	}
 
-	settingsRepo := store.NewSettingsRepository(db)
-	agentRepo := store.NewAgentRepository(db, settingsRepo)
+	agentRepo := store.NewAgentRepository(db)
 	crypto, _ := config.NewCryptoService(filepath.Join(tempDir, "master.key"))
 
 	srcRepo := store.NewSubscriptionSourceRepo(db, crypto)

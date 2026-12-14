@@ -323,7 +323,9 @@ func (s *Server) handleWSMetrics(w http.ResponseWriter, r *http.Request) {
 	pingTicker := time.NewTicker(25 * time.Second)
 	defer pingTicker.Stop()
 
-	// 监听对端连接关闭与 Pong，快速探测半开 TCP 连接并释放资源
+	pongCh := make(chan struct{}, 1)
+
+	// 监听对端连接关闭、Pong 与客户端应用层 "ping"，快速探测半开 TCP 连接并响应前端心跳
 	closeChan := make(chan struct{})
 	go func() {
 		defer close(closeChan)
@@ -334,8 +336,16 @@ func (s *Server) handleWSMetrics(w http.ResponseWriter, r *http.Request) {
 			return nil
 		})
 		for {
-			if _, _, err := conn.NextReader(); err != nil {
+			mt, msg, err := conn.ReadMessage()
+			if err != nil {
 				return
+			}
+			_ = conn.SetReadDeadline(time.Now().Add(90 * time.Second))
+			if mt == websocket.TextMessage && strings.TrimSpace(string(msg)) == "ping" {
+				select {
+				case pongCh <- struct{}{}:
+				default:
+				}
 			}
 		}
 	}()
@@ -344,6 +354,11 @@ func (s *Server) handleWSMetrics(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-closeChan:
 			return
+		case <-pongCh:
+			_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+			if err := conn.WriteMessage(websocket.TextMessage, []byte(`{"type":"pong"}`)); err != nil {
+				return
+			}
 		case <-pingTicker.C:
 			_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 			if err := conn.WriteMessage(websocket.PingMessage, nil); err != nil {

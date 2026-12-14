@@ -1276,37 +1276,9 @@ func hasTable(q querier, table string) bool {
 	return rows.Next()
 }
 
-// migrateAIAgentSchema creates the AI agent and MCP support tables.
+// migrateAIAgentSchema creates the MCP support tables.
 func migrateAIAgentSchema(db *sql.DB) error {
 	schema := `
-	CREATE TABLE IF NOT EXISTS agent_feedback (
-		id                 TEXT PRIMARY KEY,
-		trace_id           TEXT NOT NULL,
-		session_id         TEXT NOT NULL,
-		plan_id            TEXT NOT NULL,
-		step_seq           INTEGER NOT NULL DEFAULT 0,
-		verdict            TEXT NOT NULL,
-		reason             TEXT NOT NULL DEFAULT '',
-		model              TEXT NOT NULL DEFAULT '',
-		prompt_version     TEXT NOT NULL DEFAULT '',
-		skill_set_version  TEXT NOT NULL DEFAULT '',
-		created_at         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-	);
-	CREATE INDEX IF NOT EXISTS idx_agent_feedback_trace_id ON agent_feedback(trace_id);
-	CREATE INDEX IF NOT EXISTS idx_agent_feedback_session_id ON agent_feedback(session_id);
-
-	CREATE TABLE IF NOT EXISTS agent_trace (
-		trace_id        TEXT PRIMARY KEY,
-		session_id      TEXT NOT NULL,
-		request_tokens  INTEGER NOT NULL DEFAULT 0,
-		response_tokens INTEGER NOT NULL DEFAULT 0,
-		skills          TEXT NOT NULL DEFAULT '[]',
-		duration_ms     INTEGER NOT NULL DEFAULT 0,
-		error           TEXT NOT NULL DEFAULT '',
-		created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-	);
-	CREATE INDEX IF NOT EXISTS idx_agent_trace_session_id ON agent_trace(session_id);
-
 	CREATE TABLE IF NOT EXISTS agent_mcp_token (
 		id           TEXT PRIMARY KEY,
 		user_id      TEXT NOT NULL DEFAULT 'admin',

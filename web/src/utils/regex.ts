@@ -71,7 +71,7 @@ export function safeRegexMatch(
 /**
  * 转义字符串中的正则表达式特殊字符，便于安全组合
  */
-export function escapeRegexToken(token: string): string {
+function escapeRegexToken(token: string): string {
   return token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 

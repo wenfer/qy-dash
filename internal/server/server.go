@@ -255,7 +255,7 @@ func NewServer(
 	subProfileRepo := store.NewSubProfileRepo(db)
 	subMgr := subscriber.NewManager(subSourceRepo, subRuleRepo, subOutputRepo, subCacheRepo, nodeRepo, subProfileRepo)
 
-	agentRepo := store.NewAgentRepository(db, settingsRepo)
+	agentRepo := store.NewAgentRepository(db)
 	aiRegistry := aiagent.NewSkillRegistry(subMgr, subSourceRepo, subRuleRepo, subProfileRepo, subOutputRepo, crypto)
 	mcpHandler := aiagent.NewMCPHandler(agentRepo, aiRegistry)
 	scriptRepo := store.NewScriptRepository(db, crypto)

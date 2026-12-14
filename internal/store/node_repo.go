@@ -468,15 +468,3 @@ func (r *NodeRepository) UpsertIfAbsent(n *model.XrayNode) error {
 	}
 	return r.Create(n)
 }
-
-func (r *NodeRepository) Upsert(n *model.XrayNode) error {
-	existing, err := r.GetByServerIDAndProtocol(n.ServerID, n.Protocol)
-	if err != nil {
-		return err
-	}
-	if existing != nil {
-		n.ID = existing.ID
-		return r.Update(n)
-	}
-	return r.Create(n)
-}

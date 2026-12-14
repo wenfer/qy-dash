@@ -32,7 +32,7 @@ function parseVersionParts(v?: string | null): number[] {
  *  -1 if v1 < v2
  *   0 if v1 === v2
  */
-export function compareVersions(v1?: string | null, v2?: string | null): number {
+function compareVersions(v1?: string | null, v2?: string | null): number {
   if (!v1 || !v2) {
     if (v1 && !v2) return 1;
     if (!v1 && v2) return -1;

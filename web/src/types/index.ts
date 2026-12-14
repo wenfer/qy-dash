@@ -937,13 +937,6 @@ export interface TerminalShareInfoResponse {
   error?: string;
 }
 
-export interface ExecShareCommandResponse {
-  output: string;
-  exit_code: number;
-  duration_ms: number;
-  error?: string;
-}
-
 /* ============================================================
  * MCP 服务访问令牌与待确认变更单 (MCP Integration)
  * ============================================================ */

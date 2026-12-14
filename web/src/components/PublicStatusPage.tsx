@@ -23,6 +23,7 @@ import {
   LayoutGrid,
   List,
   Lock,
+  RotateCw,
 } from 'lucide-react';
 
 interface PublicStatusPageProps {
@@ -41,7 +42,9 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
   const [servers, setServers] = useState<ServerWithStats[]>([]);
   const [overview, setOverview] = useState<GlobalOverview | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [wsConnected, setWsConnected] = useState(false);
+  const wsReconnectRef = useRef<(() => void) | null>(null);
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [selectedServer, setSelectedServer] = useState<ServerWithStats | null>(null);
@@ -77,52 +80,182 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
     let disposed = false;
     let ws: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let livenessCheckTimer: ReturnType<typeof setTimeout> | null = null;
     let attempt = 0;
+    let hasOpenedOnce = false;
+    let lastActivityAt = Date.now();
+    let lastResumeAt = 0;
 
     const connectWS = () => {
       if (disposed) return;
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      ws = new WebSocket(`${protocol}//${window.location.host}/ws/public/metrics`);
-      ws.onopen = () => {
+      const socket = new WebSocket(`${protocol}//${window.location.host}/ws/public/metrics`);
+      ws = socket;
+      socket.onopen = () => {
+        if (disposed || socket !== ws) {
+          socket.close();
+          return;
+        }
         attempt = 0;
+        lastActivityAt = Date.now();
         setWsConnected(true);
+        if (hasOpenedOnce) {
+          void fetchStatus();
+        }
+        hasOpenedOnce = true;
       };
-      ws.onclose = () => {
+      socket.onclose = () => {
+        if (disposed || socket !== ws) return;
+        ws = null;
         setWsConnected(false);
-        if (disposed) return;
+        void fetchStatus();
         const delay = Math.min(30000, 1500 * Math.pow(2, attempt));
         attempt += 1;
         reconnectTimer = setTimeout(connectWS, delay);
       };
-      ws.onmessage = (ev) => {
+      socket.onerror = () => {
+        if (disposed || socket !== ws) return;
+        socket.close();
+      };
+      socket.onmessage = (ev) => {
+        if (disposed || socket !== ws) return;
+        lastActivityAt = Date.now();
         try {
-          const sws: ServerWithStats = JSON.parse(ev.data);
+          const data: (ServerWithStats & { type?: string }) | null = JSON.parse(ev.data);
+          if (!data || data.type === 'pong' || !data.server?.id) return;
           setServers((prev) => {
-            const idx = prev.findIndex((x) => x.server.id === sws.server.id);
+            const idx = prev.findIndex((x) => x.server.id === data.server.id);
             if (idx >= 0) {
               const next = [...prev];
-              next[idx] = sws;
+              next[idx] = data;
               return next;
             }
-            return [...prev, sws];
+            return [...prev, data];
           });
         } catch {}
       };
     };
 
+    const forceReconnect = (withFetch = true) => {
+      if (disposed) return;
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      if (livenessCheckTimer) {
+        clearTimeout(livenessCheckTimer);
+        livenessCheckTimer = null;
+      }
+      const oldWs = ws;
+      ws = null;
+      if (oldWs) {
+        try {
+          oldWs.close();
+        } catch {}
+      }
+      setWsConnected(false);
+      attempt = 0;
+      if (withFetch) {
+        void fetchStatus();
+      }
+      connectWS();
+    };
+
+    wsReconnectRef.current = () => forceReconnect(false);
     connectWS();
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') {
         void fetchStatus();
       }
     }, 15000);
+
+    const heartbeatInterval = setInterval(() => {
+      if (disposed || document.visibilityState !== 'visible') return;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        const idleMs = Date.now() - lastActivityAt;
+        if (idleMs > 35000) {
+          forceReconnect(true);
+        } else if (idleMs > 15000) {
+          try {
+            ws.send('ping');
+          } catch {
+            forceReconnect(true);
+          }
+        }
+      } else if (!ws || ws.readyState === WebSocket.CLOSED) {
+        if (!reconnectTimer) {
+          connectWS();
+        }
+      }
+    }, 15000);
+
+    const triggerResumeSync = (forceImmediate = false) => {
+      if (disposed || document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (!forceImmediate && now - lastResumeAt < 1500) return;
+      lastResumeAt = now;
+
+      void fetchStatus();
+      if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+        attempt = 0;
+        connectWS();
+      } else if (ws.readyState === WebSocket.OPEN && now - lastActivityAt > 20000) {
+        const socket = ws;
+        const probeBaseline = lastActivityAt;
+        try {
+          socket.send('ping');
+          if (livenessCheckTimer) clearTimeout(livenessCheckTimer);
+          livenessCheckTimer = setTimeout(() => {
+            livenessCheckTimer = null;
+            if (!disposed && ws === socket && lastActivityAt === probeBaseline) {
+              forceReconnect(true);
+            }
+          }, 4000);
+        } catch {
+          forceReconnect(false);
+        }
+      }
+    };
+
+    const onVisibleResume = () => triggerResumeSync(false);
+    const onWindowResume = () => triggerResumeSync(false);
+    const onOnlineResume = () => triggerResumeSync(true);
+
+    document.addEventListener('visibilitychange', onVisibleResume);
+    window.addEventListener('focus', onWindowResume);
+    window.addEventListener('pageshow', onWindowResume);
+    window.addEventListener('online', onOnlineResume);
+
     return () => {
       disposed = true;
+      wsReconnectRef.current = null;
       clearInterval(timer);
+      clearInterval(heartbeatInterval);
       if (reconnectTimer) clearTimeout(reconnectTimer);
-      ws?.close();
+      if (livenessCheckTimer) clearTimeout(livenessCheckTimer);
+      document.removeEventListener('visibilitychange', onVisibleResume);
+      window.removeEventListener('focus', onWindowResume);
+      window.removeEventListener('pageshow', onWindowResume);
+      window.removeEventListener('online', onOnlineResume);
+      const activeWs = ws;
+      ws = null;
+      activeWs?.close();
     };
   }, [statusData?.enabled, fetchStatus]);
+
+  const handleManualRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      wsReconnectRef.current?.();
+      await fetchStatus();
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [fetchStatus]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -194,6 +327,17 @@ export const PublicStatusPage: React.FC<PublicStatusPageProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleManualRefresh}
+              disabled={isRefreshing}
+              aria-label="刷新状态"
+              title="刷新状态"
+              className="glass-btn p-1.5 rounded-md text-slate-600 dark:text-slate-300 cursor-pointer disabled:opacity-60"
+            >
+              <RotateCw size={14} className={isRefreshing ? 'motion-safe:animate-spin text-accent' : ''} />
+            </button>
+
             <button
               type="button"
               onClick={onToggleTheme}

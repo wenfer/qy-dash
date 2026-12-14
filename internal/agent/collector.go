@@ -83,11 +83,10 @@ type Collector struct {
 	nvidiaAvail   bool
 	gpuLastCheck  time.Time
 
-	// 细粒度硬件采集缓存（进程数 / 多磁盘分区 / 温度传感器 / 网卡与 IP）
+	// 细粒度硬件采集缓存（进程数 / 温度传感器 / 网卡与 IP）
 	extraMu           sync.Mutex
 	extraLastCheck    time.Time
 	lastProcCount     int
-	lastPartitions    []model.DiskPartitionInfo
 	lastTemps         []model.TemperatureSensor
 	netIfaceLastCheck time.Time
 	lastNetIfaces     []model.NetInterfaceInfo
@@ -354,7 +353,6 @@ func (c *Collector) collectExtraHardware(stats *model.ProbeStats) {
 	now := time.Now()
 	if !c.extraLastCheck.IsZero() && now.Sub(c.extraLastCheck) < 15*time.Second {
 		stats.ProcessCount = c.lastProcCount
-		stats.DiskPartitions = c.lastPartitions
 		stats.Temperatures = c.lastTemps
 		return
 	}

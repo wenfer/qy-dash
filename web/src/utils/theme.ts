@@ -2,8 +2,8 @@ import { ThemePack } from '../types';
 
 export type Theme = 'light' | 'dark';
 
-export const THEME_STORAGE_KEY = 'qy_theme';
-export const THEME_PACK_STORAGE_KEY = 'qy_theme_pack';
+const THEME_STORAGE_KEY = 'qy_theme';
+const THEME_PACK_STORAGE_KEY = 'qy_theme_pack';
 
 export const BUILTIN_THEME_PACKS: ThemePack[] = [
   {
@@ -115,7 +115,7 @@ export const getStoredTheme = (): Theme => {
   return 'light';
 };
 
-export const getStoredThemePackId = (): string => {
+const getStoredThemePackId = (): string => {
   if (typeof window === 'undefined') return 'apple-glass';
   return localStorage.getItem(THEME_PACK_STORAGE_KEY) || 'apple-glass';
 };

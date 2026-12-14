@@ -20,6 +20,8 @@ import (
 	"qy-dash/internal/probe"
 	"qy-dash/internal/store"
 	"qy-dash/internal/xray"
+
+	"github.com/gorilla/websocket"
 )
 
 type mockConn struct {
@@ -465,7 +467,7 @@ func TestXrayProbeEndpoint(t *testing.T) {
 
 	// 2. Pre-create node record and probe (will fail gracefully with connection refusal since port not actually open in test)
 	keyPair, _ := xray.GenerateRealityKeyPair()
-	_ = srv.nodeRepo.Upsert(&model.XrayNode{
+	_ = srv.nodeRepo.Create(&model.XrayNode{
 		ServerID:            "test-server-01",
 		Protocol:            model.ProtocolVLESSReality,
 		ListenPort:          59998,
@@ -1098,4 +1100,34 @@ func TestServerRefusesToStartWhenAuthKeyReadFails(t *testing.T) {
 	}()
 
 	_ = NewServer(Config{ListenAddr: ":2026"}, db, serverRepo, nodeRepo, settingsRepo, crypto, probeMgr)
+}
+
+func TestWSMetricsPingPong(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	ts := httptest.NewServer(srv.Router())
+	defer ts.Close()
+
+	token := srv.GenerateAuthToken("admin", time.Hour)
+	wsURL := "ws" + strings.TrimPrefix(ts.URL, "http") + "/ws/metrics?token=" + token
+	hdr := http.Header{"Origin": {ts.URL}}
+
+	conn, _, err := websocket.DefaultDialer.Dial(wsURL, hdr)
+	if err != nil {
+		t.Fatalf("dial /ws/metrics failed: %v", err)
+	}
+	defer conn.Close()
+
+	if err := conn.WriteMessage(websocket.TextMessage, []byte("ping")); err != nil {
+		t.Fatalf("write ping failed: %v", err)
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	mt, msg, err := conn.ReadMessage()
+	if err != nil {
+		t.Fatalf("read pong failed: %v", err)
+	}
+	if mt != websocket.TextMessage || string(msg) != `{"type":"pong"}` {
+		t.Fatalf("unexpected pong frame: type=%d payload=%q", mt, string(msg))
+	}
 }

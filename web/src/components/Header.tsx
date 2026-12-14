@@ -17,6 +17,7 @@ import {
   Zap,
   Menu,
   ChevronDown,
+  RotateCw,
 } from 'lucide-react';
 import { APP_VERSION } from '../utils/version';
 import { Theme } from '../utils/theme';
@@ -40,6 +41,8 @@ interface HeaderProps {
   privacyMode?: boolean;
   onTogglePrivacy?: () => void;
   pendingHealCount?: number;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = React.memo(({
@@ -58,6 +61,8 @@ export const Header: React.FC<HeaderProps> = React.memo(({
   privacyMode = false,
   onTogglePrivacy,
   pendingHealCount = 0,
+  onRefresh,
+  isRefreshing = false,
 }) => {
   const { t } = useI18n();
   const [accountOpen, setAccountOpen] = useState(false);
@@ -211,6 +216,19 @@ export const Header: React.FC<HeaderProps> = React.memo(({
                 <List size={13} />
               </button>
             </div>
+          )}
+
+          {currentPage === 'servers' && onRefresh && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isRefreshing}
+              className="glass-btn p-1.5 rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer disabled:opacity-60"
+              title="刷新状态并重连实时推送"
+              aria-label="刷新状态并重连实时推送"
+            >
+              <RotateCw size={14} className={isRefreshing ? 'motion-safe:animate-spin text-accent' : ''} />
+            </button>
           )}
 
           {onTogglePrivacy && (

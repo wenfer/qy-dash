@@ -38,5 +38,3 @@ func (c *Collector) collectDisk(stats *model.ProbeStats) {
 	}
 	stats.DiskPartitions = list
 }
-
-func (c *Collector) collectLinuxDiskPartitions(_ *model.ProbeStats, _ []byte) {}
