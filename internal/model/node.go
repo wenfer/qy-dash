@@ -63,7 +63,7 @@ type XrayNode struct {
 // IsCloudflareManaged distinguishes records owned by the panel from user-managed DNS.
 func (n *XrayNode) IsCloudflareManaged() bool {
 	return n != nil && strings.TrimSpace(n.Domain) != "" &&
-		(strings.TrimSpace(n.CFRecordIDV4) != "" || strings.TrimSpace(n.CFRecordIDV6) != "")
+		(strings.TrimSpace(n.CFRecordIDV4) != "" || strings.TrimSpace(n.CFRecordIDV6) != "" || n.DDNSEnabled)
 }
 
 // IsDDNSEnabled reports whether this node has per-node Cloudflare DDNS active.

@@ -11,6 +11,17 @@ import (
 // CleanupScript removes both supported cores, including installations left by a
 // previous core switch. Agent files and unrelated firewall rules are untouched.
 func CleanupScript(nodes []*model.XrayNode) string {
+	return cleanupScript(nodes, true)
+}
+
+// CleanupScriptForReplace removes installed proxy cores and old firewall rules
+// while preserving temporary download staging directories created immediately
+// before replacement cleanup runs.
+func CleanupScriptForReplace(nodes []*model.XrayNode) string {
+	return cleanupScript(nodes, false)
+}
+
+func cleanupScript(nodes []*model.XrayNode, removeStagingDirs bool) string {
 	script := `
 set -e
 # QY_PROXY_CORE_CLEANUP
@@ -43,8 +54,11 @@ if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
   systemctl daemon-reload
   systemctl reset-failed xray sing-box >/dev/null 2>&1 || true
 fi
-	rm -rf /tmp/qy-sing-box-install /tmp/xray_install
-	for tbl in iptables ip6tables; do
+`
+	if removeStagingDirs {
+		script += "\trm -rf /tmp/qy-sing-box-install /tmp/xray_install\n"
+	}
+	script += `	for tbl in iptables ip6tables; do
 	  if command -v "$tbl" >/dev/null 2>&1; then
 	    while "$tbl" -t nat -S PREROUTING 2>/dev/null | grep -q "qy-hy2-hop"; do
 	      RULE="$("$tbl" -t nat -S PREROUTING 2>/dev/null | grep "qy-hy2-hop" | head -n 1)"
@@ -113,6 +127,17 @@ func Clean(runner func(string) (string, error), nodes []*model.XrayNode) error {
 		return fmt.Errorf("清理代理核心需要在线 Agent 或 SSH 执行通道")
 	}
 	out, err := runner(CleanupScript(nodes))
+	if err != nil {
+		return fmt.Errorf("清理旧代理核心失败: %w: %s", err, strings.TrimSpace(out))
+	}
+	return nil
+}
+
+func CleanForReplace(runner func(string) (string, error), nodes []*model.XrayNode) error {
+	if runner == nil {
+		return fmt.Errorf("清理代理核心需要在线 Agent 或 SSH 执行通道")
+	}
+	out, err := runner(CleanupScriptForReplace(nodes))
 	if err != nil {
 		return fmt.Errorf("清理旧代理核心失败: %w: %s", err, strings.TrimSpace(out))
 	}

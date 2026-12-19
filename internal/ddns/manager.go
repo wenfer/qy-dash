@@ -48,6 +48,9 @@ type Manager struct {
 	// inflight prevents concurrent syncs for the same node, which can otherwise
 	// happen when an event trigger races the periodic sweep.
 	inflight map[string]struct{}
+	// dirty records nodes whose IP changed while an in-flight sync was running,
+	// so the active worker re-reconciles the fresh IP instead of dropping it.
+	dirty map[string]struct{}
 
 	// ---- M-12：重试退避 ----
 	//
@@ -121,6 +124,7 @@ func NewManager(
 		interval:     model.DefaultDDNSInterval,
 		knownIPs:     make(map[string]ipPair),
 		inflight:     make(map[string]struct{}),
+		dirty:        make(map[string]struct{}),
 		backoff:      make(map[string]*nodeBackoff),
 		stopChan:     make(chan struct{}),
 	}
@@ -217,6 +221,11 @@ func (m *Manager) Status(ctx context.Context) (model.DDNSConfig, int, error) {
 
 // Start launches the periodic sweep loop.
 func (m *Manager) Start(ctx context.Context) {
+	cfg := m.LoadConfig()
+	m.mu.Lock()
+	m.interval = cfg.Interval
+	m.mu.Unlock()
+
 	go func() {
 		activeInterval := m.currentInterval()
 		ticker := time.NewTicker(activeInterval)
@@ -284,14 +293,40 @@ func (m *Manager) shouldAutoSyncServer(serverID string) bool {
 // It returns immediately; the actual Cloudflare write happens in the background
 // so a slow API call can never delay an agent heartbeat.
 func (m *Manager) NotifyServerIP(serverID string) {
-	if m.shouldAutoSyncServer(serverID) {
+	globalEnabled := m.LoadConfig().Enabled
+	nodes, err := m.nodeRepo.ListByServerID(serverID)
+	if err != nil {
+		return
+	}
+
+	shouldSync := globalEnabled
+	for _, n := range nodes {
+		if !n.IsCloudflareManaged() {
+			continue
+		}
+		if n.IsDDNSEnabled() {
+			shouldSync = true
+		}
+		if globalEnabled || n.IsDDNSEnabled() {
+			m.invalidateNode(n.ID)
+			m.mu.Lock()
+			if _, busy := m.inflight[n.ID]; busy {
+				m.dirty[n.ID] = struct{}{}
+			}
+			m.mu.Unlock()
+		}
+	}
+
+	if shouldSync {
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer cancel()
-			outcome, err := m.SyncServer(ctx, serverID)
+			outcome, err := m.syncServer(ctx, serverID, false)
 			switch {
 			case err != nil:
 				log.Printf("[DDNS] 事件触发同步失败 (server=%s): %v", serverID, err)
+			case outcome != nil && outcome.Error != "":
+				log.Printf("[DDNS] 事件触发同步出错 (server=%s, domain=%s): %s", serverID, outcome.Domain, outcome.Error)
 			case outcome != nil && outcome.Changed:
 				log.Printf("[DDNS] 检测到 IP 变更，已自动更新 %s -> %s", outcome.Domain, outcome.Reason)
 			}
@@ -301,11 +336,21 @@ func (m *Manager) NotifyServerIP(serverID string) {
 
 // Sweep checks all Cloudflare-managed nodes and repairs drifted records.
 func (m *Manager) Sweep(ctx context.Context) ([]SyncOutcome, error) {
+	return m.sweep(ctx, false)
+}
+
+// SweepForce checks all Cloudflare-managed nodes immediately, bypassing the
+// cached IP state, per-node backoff, and global rate-limit cooldown.
+func (m *Manager) SweepForce(ctx context.Context) ([]SyncOutcome, error) {
+	return m.sweep(ctx, true)
+}
+
+func (m *Manager) sweep(ctx context.Context, force bool) ([]SyncOutcome, error) {
 	nodes, err := m.nodeRepo.ListWithDomain()
 	if err != nil {
 		return nil, err
 	}
-	return m.sweepNodes(ctx, nodes)
+	return m.sweepNodes(ctx, nodes, force)
 }
 
 // SweepDDNSEnabled checks only nodes with per-node DDNS enabled.
@@ -323,10 +368,10 @@ func (m *Manager) SweepDDNSEnabled(ctx context.Context) ([]SyncOutcome, error) {
 	if len(nodes) == 0 {
 		return nil, nil
 	}
-	return m.sweepNodes(ctx, nodes)
+	return m.sweepNodes(ctx, nodes, false)
 }
 
-func (m *Manager) sweepNodes(ctx context.Context, nodes []*model.XrayNode) ([]SyncOutcome, error) {
+func (m *Manager) sweepNodes(ctx context.Context, nodes []*model.XrayNode, force bool) ([]SyncOutcome, error) {
 	// A Cloudflare client is only built when there is actually something to do.
 	cfCfg, err := m.settingsRepo.GetCloudflare(m.crypto)
 	if err != nil || cfCfg == nil || strings.TrimSpace(cfCfg.APIToken) == "" {
@@ -339,12 +384,12 @@ func (m *Manager) sweepNodes(ctx context.Context, nodes []*model.XrayNode) ([]Sy
 	// 全局限流闸门：上一次撞上 429 时，本轮**一个节点都不碰**。
 	// 逐节点靠退避挡虽然也能收敛，但每轮仍会先发若干次注定失败的请求；
 	// 账号级冷却能真正让配额恢复。
-	if m.inRateLimitCooldown() {
+	if !force && m.inRateLimitCooldown() {
 		log.Printf("[DDNS] Cloudflare 处于限流冷却期，本轮跳过 %d 个节点的解析同步", len(nodes))
 		return nil, nil
 	}
 
-	outcomes := m.reconcileAll(ctx, nodes, cfCfg)
+	outcomes := m.reconcileAll(ctx, nodes, cfCfg, force)
 
 	m.recordSweepResult(outcomes)
 	return outcomes, nil
@@ -352,6 +397,16 @@ func (m *Manager) sweepNodes(ctx context.Context, nodes []*model.XrayNode) ([]Sy
 
 // SyncServer reconciles the Cloudflare-managed node belonging to serverID.
 func (m *Manager) SyncServer(ctx context.Context, serverID string) (*SyncOutcome, error) {
+	return m.syncServer(ctx, serverID, false)
+}
+
+// SyncServerForce reconciles the Cloudflare-managed node belonging to serverID
+// immediately, bypassing the cached IP state and per-node backoff.
+func (m *Manager) SyncServerForce(ctx context.Context, serverID string) (*SyncOutcome, error) {
+	return m.syncServer(ctx, serverID, true)
+}
+
+func (m *Manager) syncServer(ctx context.Context, serverID string, force bool) (*SyncOutcome, error) {
 	nodes, err := m.nodeRepo.ListByServerID(serverID)
 	if err != nil {
 		return nil, err
@@ -378,7 +433,7 @@ func (m *Manager) SyncServer(ctx context.Context, serverID string) (*SyncOutcome
 		return nil, fmt.Errorf("系统尚未配置有效的 Cloudflare API Token")
 	}
 
-	if o := m.reconcileNode(ctx, target, cfCfg); o != nil {
+	if o := m.reconcileNode(ctx, target, cfCfg, force); o != nil {
 		m.recordSweepResult([]SyncOutcome{*o})
 		return o, nil
 	}
@@ -386,126 +441,167 @@ func (m *Manager) SyncServer(ctx context.Context, serverID string) (*SyncOutcome
 }
 
 // reconcileNode is the single place where drift is detected and repaired.
-func (m *Manager) reconcileNode(ctx context.Context, node *model.XrayNode, cfCfg *model.CloudflareConfig) *SyncOutcome {
+func (m *Manager) reconcileNode(ctx context.Context, node *model.XrayNode, cfCfg *model.CloudflareConfig, force bool) *SyncOutcome {
 	domain := strings.TrimSpace(strings.ToLower(node.Domain))
-	outcome := SyncOutcome{
-		NodeID:   node.ID,
-		Domain:   domain,
-		SyncedAt: time.Now(),
-	}
-
-	srv, err := m.serverRepo.GetByID(node.ServerID)
-	if err != nil {
-		outcome.Error = err.Error()
-		return &outcome
-	}
-	if srv == nil {
-		// 外键约束下正常不会发生（xray_nodes 必属某台 server），
-		// 但 GetByID 查不到时返回的是 (nil, nil)，直接取 srv.Name 会 panic。
-		outcome.Error = "节点所属主机不存在"
-		return &outcome
-	}
-	outcome.NodeName = srv.Name
 
 	// Guard against overlapping writes for the same node.
 	if !m.acquire(node.ID) {
 		return nil
 	}
-	defer m.release(node.ID)
+	released := false
+	defer func() {
+		if !released {
+			m.release(node.ID)
+		}
+	}()
 
-	// 退避闸门：上一轮刚失败且仍在冷却期，本轮不再触碰 Cloudflare API。
-	// 此前失败节点每轮立即重试，账号被限流时各节点轮流重试只会
-	// 持续消耗配额，把一次限流放大成持续限流。
-	if m.shouldSkipDueToBackoff(node.ID) {
-		return &SyncOutcome{
+	var lastOutcome *SyncOutcome
+	const maxPasses = 2
+	for pass := 0; pass < maxPasses; pass++ {
+		if pass > 0 {
+			force = false
+		}
+		outcome := SyncOutcome{
 			NodeID:   node.ID,
 			Domain:   domain,
 			SyncedAt: time.Now(),
-			Reason:   "上一轮同步失败，退避冷却中，暂不重试",
 		}
-	}
 
-	current := ipPair{V4: srv.ResolvedIPv4(), V6: srv.ResolvedIPv6()}
-	if current.V4 == "" && current.V6 == "" {
-		outcome.Reason = "节点当前无有效公网 IP，跳过"
-		return &outcome
-	}
-
-	// Fast path: nothing to do. The cache is only trusted when both sides
-	// matched on the previous sweep.
-	if m.matchesCache(node.ID, current) {
-		outcome.Reason = "解析记录与当前 IP 一致，无需变更"
-		return &outcome
-	}
-
-	// Compare against what Cloudflare actually serves, so a stale cache or a
-	// record edited by hand outside the panel is still corrected.
-	zoneID, err := m.resolveZone(ctx, domain, cfCfg)
-	if err != nil {
-		outcome.Error = err.Error()
-		return &outcome
-	}
-
-	remote, err := m.queryRemote(ctx, cfCfg, zoneID, domain)
-	if err != nil {
-		outcome.Error = err.Error()
-		m.recordFailure(node.ID)
-		if cloudflare.IsRateLimited(err) {
-			m.triggerRateLimitCooldown(err)
-			outcome.Reason = "Cloudflare 触发限流，已进入全局冷却"
+		srv, err := m.serverRepo.GetByID(node.ServerID)
+		if err != nil {
+			outcome.Error = err.Error()
+			lastOutcome = &outcome
+			break
 		}
-		return &outcome
-	}
+		if srv == nil {
+			// 外键约束下正常不会发生（xray_nodes 必属某台 server），
+			// 但 GetByID 查不到时返回的是 (nil, nil)，直接取 srv.Name 会 panic。
+			outcome.Error = "节点所属主机不存在"
+			lastOutcome = &outcome
+			break
+		}
+		outcome.NodeName = srv.Name
 
-	if remote.V4 == current.V4 && remote.V6 == current.V6 {
+		// 退避闸门：上一轮刚失败且仍在冷却期，本轮不再触碰 Cloudflare API。
+		// 此前失败节点每轮立即重试，账号被限流时各节点轮流重试只会
+		// 持续消耗配额，把一次限流放大成持续限流。
+		if !force && m.shouldSkipDueToBackoff(node.ID) {
+			lastOutcome = &SyncOutcome{
+				NodeID:   node.ID,
+				NodeName: srv.Name,
+				Domain:   domain,
+				SyncedAt: time.Now(),
+				Reason:   "上一轮同步失败，退避冷却中，暂不重试",
+			}
+			break
+		}
+
+		current := ipPair{V4: canonicalIP(srv.ResolvedIPv4()), V6: canonicalIP(srv.ResolvedIPv6())}
+		if current.V4 == "" && current.V6 == "" {
+			outcome.Reason = "节点当前无有效公网 IP，跳过"
+			lastOutcome = &outcome
+			break
+		}
+
+		// Fast path: nothing to do. The cache is only trusted when both sides
+		// matched on the previous sweep.
+		if !force && m.matchesCache(node.ID, current) {
+			outcome.Reason = "解析记录与当前 IP 一致，无需变更"
+			lastOutcome = &outcome
+			break
+		}
+
+		// Compare against what Cloudflare actually serves, so a stale cache or a
+		// record edited by hand outside the panel is still corrected.
+		zoneID, err := m.resolveZone(ctx, domain, cfCfg)
+		if err != nil {
+			outcome.Error = err.Error()
+			m.recordFailure(node.ID)
+			lastOutcome = &outcome
+			break
+		}
+
+		remote, hasDup, err := m.queryRemote(ctx, cfCfg, zoneID, domain)
+		if err != nil {
+			outcome.Error = err.Error()
+			m.recordFailure(node.ID)
+			if cloudflare.IsRateLimited(err) {
+				m.triggerRateLimitCooldown(err)
+				outcome.Reason = "Cloudflare 触发限流，已进入全局冷却"
+			}
+			lastOutcome = &outcome
+			break
+		}
+
+		if !hasDup && remote.V4 == current.V4 && remote.V6 == current.V6 {
+			m.setCache(node.ID, current)
+			m.recordSuccess(node.ID) // 成功即清除退避
+			outcome.Reason = "解析记录与当前 IP 一致，无需变更"
+			lastOutcome = &outcome
+			if pass == maxPasses-1 || !m.consumeDirty(node.ID) {
+				break
+			}
+			continue
+		}
+
+		// Drift confirmed — rewrite the record.
+		client, err := m.cfClientFor(cfCfg.APIToken)
+		if err != nil {
+			outcome.Error = err.Error()
+			m.recordFailure(node.ID)
+			lastOutcome = &outcome
+			break
+		}
+
+		res, err := client.SyncDualStackRecord(ctx, zoneID, domain, current.V4, current.V6, srv.NetworkType)
+		if err != nil {
+			outcome.Error = err.Error()
+			m.recordFailure(node.ID)
+			if cloudflare.IsRateLimited(err) {
+				// 限流是**账号级**的：此时继续按节点重试只会加速耗尽配额，
+				// 把一次偶发限流放大成持续限流，故整体冷却。
+				m.triggerRateLimitCooldown(err)
+				outcome.Reason = "Cloudflare 触发限流，已进入全局冷却"
+			}
+			lastOutcome = &outcome
+			break
+		}
+
+		if (res.RecordIDV4 != "" || res.RecordIDV6 != "") &&
+			(res.RecordIDV4 != node.CFRecordIDV4 || res.RecordIDV6 != node.CFRecordIDV6) {
+			if err := m.nodeRepo.UpdateCFPointer(node.ID, res.RecordIDV4, res.RecordIDV6); err != nil {
+				// Non-fatal: the record is live, only the local pointer is stale.
+				log.Printf("[DDNS] 更新本地记录指针失败 (%s): %v", domain, err)
+			} else {
+				node.CFRecordIDV4 = res.RecordIDV4
+				node.CFRecordIDV6 = res.RecordIDV6
+			}
+		}
+
+		changeDesc := describeChange(remote, current)
+		outcome.Changed = true
+		outcome.Reason = changeDesc
+
+		// Confirm the new address is actually being served before declaring success,
+		// so a half-applied change cannot leave the node unreachable.
+		if err := m.verifyPropagation(ctx, domain, current); err != nil {
+			outcome.Reason = fmt.Sprintf("%s（但解析生效校验未通过: %v）", changeDesc, err)
+		}
+
 		m.setCache(node.ID, current)
 		m.recordSuccess(node.ID) // 成功即清除退避
-		outcome.Reason = "解析记录与当前 IP 一致，无需变更"
-		return &outcome
-	}
+		lastOutcome = &outcome
 
-	// Drift confirmed — rewrite the record.
-	client, err := m.cfClientFor(cfCfg.APIToken)
-	if err != nil {
-		outcome.Error = err.Error()
-		m.recordFailure(node.ID)
-		return &outcome
-	}
-
-	res, err := client.SyncDualStackRecord(ctx, zoneID, domain, current.V4, current.V6, srv.NetworkType)
-	if err != nil {
-		outcome.Error = err.Error()
-		m.recordFailure(node.ID)
-		if cloudflare.IsRateLimited(err) {
-			// 限流是**账号级**的：此时继续按节点重试只会加速耗尽配额，
-			// 把一次偶发限流放大成持续限流，故整体冷却。
-			m.triggerRateLimitCooldown(err)
-			outcome.Reason = "Cloudflare 触发限流，已进入全局冷却"
+		if pass == maxPasses-1 {
+			break
 		}
-		return &outcome
-	}
-
-	if res.RecordIDV4 != "" && res.RecordIDV4 != node.CFRecordIDV4 ||
-		res.RecordIDV6 != "" && res.RecordIDV6 != node.CFRecordIDV6 {
-		if err := m.nodeRepo.UpdateCFPointer(node.ID, res.RecordIDV4, res.RecordIDV6); err != nil {
-			// Non-fatal: the record is live, only the local pointer is stale.
-			log.Printf("[DDNS] 更新本地记录指针失败 (%s): %v", domain, err)
+		if m.releaseIfClean(node.ID) {
+			released = true
+			break
 		}
 	}
 
-	changeDesc := describeChange(remote, current)
-	outcome.Changed = true
-	outcome.Reason = changeDesc
-
-	// Confirm the new address is actually being served before declaring success,
-	// so a half-applied change cannot leave the node unreachable.
-	if err := m.verifyPropagation(ctx, domain, current); err != nil {
-		outcome.Reason = fmt.Sprintf("%s（但解析生效校验未通过: %v）", changeDesc, err)
-	}
-
-	m.setCache(node.ID, current)
-	m.recordSuccess(node.ID) // 成功即清除退避
-	return &outcome
+	return lastOutcome
 }
 
 // resolveZone locates the Cloudflare zone that owns the node's subdomain.
@@ -524,26 +620,42 @@ func (m *Manager) resolveZone(ctx context.Context, domain string, cfCfg *model.C
 	return zoneID, nil
 }
 
-// queryRemote reads what Cloudflare currently serves for the subdomain.
-func (m *Manager) queryRemote(ctx context.Context, cfCfg *model.CloudflareConfig, zoneID, domain string) (ipPair, error) {
+// queryRemote reads what Cloudflare currently serves for the subdomain and
+// reports whether duplicate A or AAAA records exist for that name.
+func (m *Manager) queryRemote(ctx context.Context, cfCfg *model.CloudflareConfig, zoneID, domain string) (ipPair, bool, error) {
 	var pair ipPair
 	cfClient, err := m.cfClientFor(cfCfg.APIToken)
 	if err != nil {
-		return pair, err
+		return pair, false, err
 	}
 	records, err := cfClient.ListDNSRecords(ctx, zoneID, domain)
 	if err != nil {
-		return pair, fmt.Errorf("查询 Cloudflare 解析记录失败: %w", err)
+		return pair, false, fmt.Errorf("查询 Cloudflare 解析记录失败: %w", err)
 	}
+	var countV4, countV6 int
 	for _, rec := range records {
 		switch rec.Type {
 		case "A":
-			pair.V4 = rec.Content
+			countV4++
+			pair.V4 = canonicalIP(rec.Content)
 		case "AAAA":
-			pair.V6 = rec.Content
+			countV6++
+			pair.V6 = canonicalIP(rec.Content)
 		}
 	}
-	return pair, nil
+	hasDup := countV4 > 1 || countV6 > 1
+	return pair, hasDup, nil
+}
+
+func canonicalIP(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	if ip := net.ParseIP(trimmed); ip != nil {
+		return ip.String()
+	}
+	return trimmed
 }
 
 // verifyPropagation waits for public DNS to reflect the new address.
@@ -635,6 +747,40 @@ func (m *Manager) release(nodeID string) {
 	m.mu.Lock()
 	delete(m.inflight, nodeID)
 	m.mu.Unlock()
+}
+
+func (m *Manager) releaseIfClean(nodeID string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, dirty := m.dirty[nodeID]; dirty {
+		delete(m.dirty, nodeID)
+		return false
+	}
+	delete(m.inflight, nodeID)
+	return true
+}
+
+func (m *Manager) invalidateNode(nodeID string) {
+	m.mu.Lock()
+	delete(m.knownIPs, nodeID)
+	delete(m.backoff, nodeID)
+	m.mu.Unlock()
+}
+
+func (m *Manager) markDirty(nodeID string) {
+	m.mu.Lock()
+	m.dirty[nodeID] = struct{}{}
+	m.mu.Unlock()
+}
+
+func (m *Manager) consumeDirty(nodeID string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.dirty[nodeID]; ok {
+		delete(m.dirty, nodeID)
+		return true
+	}
+	return false
 }
 
 // recordSweepResult persists a human-readable summary of the latest sweep.
@@ -785,7 +931,7 @@ var reconcileConcurrency = 4
 //   - reconcileNode 内部有 per-node inflight 锁，与事件触发的 SyncServer 互斥
 //   - M-12 的每节点退避与全局 429 冷却依旧生效，并发不会绕过它们
 //   - ctx 取消后立即停止派发新任务
-func (m *Manager) reconcileAll(ctx context.Context, nodes []*model.XrayNode, cfCfg *model.CloudflareConfig) []SyncOutcome {
+func (m *Manager) reconcileAll(ctx context.Context, nodes []*model.XrayNode, cfCfg *model.CloudflareConfig, force bool) []SyncOutcome {
 	if len(nodes) == 0 {
 		return nil
 	}
@@ -810,7 +956,7 @@ func (m *Manager) reconcileAll(ctx context.Context, nodes []*model.XrayNode, cfC
 		go func() {
 			defer workerWg.Done()
 			for node := range taskCh {
-				o := m.reconcileNode(ctx, node, cfCfg)
+				o := m.reconcileNode(ctx, node, cfCfg, force)
 				if o == nil {
 					continue
 				}

@@ -43,6 +43,9 @@ func TestCoreReinstallMatrixCleansBeforeEveryInstall(t *testing.T) {
 			scripts = append(scripts, script)
 			if strings.Contains(script, "QY_PROXY_CORE_CLEANUP") {
 				cleanSeen = true
+				if strings.Contains(script, "/tmp/qy-sing-box-install") || strings.Contains(script, "/tmp/xray_install") {
+					t.Errorf("deploy replacement cleanup must preserve staging dirs, got: %s", script)
+				}
 			}
 			// Binary installation into /usr/local/bin must happen only AFTER cleaning the old core,
 			// whereas staging download (VERSION=) runs before cleanup to protect the active core on network failure.

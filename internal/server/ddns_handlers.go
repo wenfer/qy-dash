@@ -100,7 +100,7 @@ func (s *Server) handleDDNSSync(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	if serverID != "" {
-		outcome, err := s.ddnsManager.SyncServer(ctx, serverID)
+		outcome, err := s.ddnsManager.SyncServerForce(ctx, serverID)
 		if err != nil {
 			s.writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -119,7 +119,7 @@ func (s *Server) handleDDNSSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	outcomes, err := s.ddnsManager.Sweep(ctx)
+	outcomes, err := s.ddnsManager.SweepForce(ctx)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, err.Error())
 		return

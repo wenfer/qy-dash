@@ -225,7 +225,7 @@ func TestReconcileNodeWithoutPublicIP(t *testing.T) {
 		ID:       "node-noip",
 		ServerID: "srv-noip",
 		Domain:   "noip.example.com",
-	}, cfCfg)
+	}, cfCfg, false)
 
 	if outcome == nil {
 		t.Fatal("期望返回 outcome，实际为 nil")
@@ -503,5 +503,96 @@ func TestStartAppliesDynamicIntervalUpdateWithoutRace(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	if got := mgr.LoadConfig().Interval; got != 60*time.Second {
 		t.Fatalf("expected saved interval 60s, got %v", got)
+	}
+}
+
+func TestDDNSEnabledWithoutCFRecordIDsIsManaged(t *testing.T) {
+	mgr, serverRepo, nodeRepo, _ := newTestManager(t)
+
+	srv := &model.Server{
+		ID:           "srv-ddns-empty-cf",
+		Name:         "JP-BFC",
+		Host:         "13.141.123.96",
+		NetworkType:  model.NetworkTypeDualStack,
+		DetectedIPv4: "13.141.123.96",
+		DetectedIPv6: "2a12:4041:7:6b::a",
+		Status:       model.ServerStatusOnline,
+	}
+	if err := serverRepo.Create(srv); err != nil {
+		t.Fatal(err)
+	}
+	if err := nodeRepo.Create(&model.XrayNode{
+		ServerID:            srv.ID,
+		Protocol:            model.ProtocolVLESSReality,
+		ListenPort:          443,
+		Domain:              "jp.example.com",
+		DDNSEnabled:         true,
+		PrivateKeyEncrypted: []byte("priv"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	nodes, err := nodeRepo.ListWithDomain()
+	if err != nil {
+		t.Fatalf("ListWithDomain failed: %v", err)
+	}
+	if len(nodes) != 1 || nodes[0].Domain != "jp.example.com" {
+		t.Fatalf("expected ddns_enabled node without CF record IDs in ListWithDomain, got %+v", nodes)
+	}
+
+	if !mgr.shouldAutoSyncServer(srv.ID) {
+		t.Fatal("expected shouldAutoSyncServer=true for ddns_enabled node without CF record IDs")
+	}
+
+	_, managed, err := mgr.Status(context.Background())
+	if err != nil {
+		t.Fatalf("Status failed: %v", err)
+	}
+	if managed != 1 {
+		t.Fatalf("expected managed=1, got %d", managed)
+	}
+
+	// Missing CF token should return an explicit error instead of silently skipping (nil, nil)
+	if _, err := mgr.SyncServer(context.Background(), srv.ID); err == nil {
+		t.Fatal("expected SyncServer to attempt sync and error on missing CF token")
+	}
+}
+
+func TestCanonicalIPAndDirtyInvalidation(t *testing.T) {
+	mgr, _, _, _ := newTestManager(t)
+
+	if got := canonicalIP("2a12:4041:0007:006b::a"); got != "2a12:4041:7:6b::a" {
+		t.Fatalf("canonicalIP IPv6 = %q, want %q", got, "2a12:4041:7:6b::a")
+	}
+	if got := canonicalIP(" 13.141.123.96 "); got != "13.141.123.96" {
+		t.Fatalf("canonicalIP IPv4 = %q, want %q", got, "13.141.123.96")
+	}
+
+	mgr.setCache("n1", ipPair{V4: "1.1.1.1"})
+	mgr.recordFailure("n1")
+	if !mgr.matchesCache("n1", ipPair{V4: "1.1.1.1"}) {
+		t.Fatal("expected cache hit before invalidateNode")
+	}
+	if !mgr.shouldSkipDueToBackoff("n1") {
+		t.Fatal("expected backoff active before invalidateNode")
+	}
+
+	mgr.invalidateNode("n1")
+	if mgr.matchesCache("n1", ipPair{V4: "1.1.1.1"}) {
+		t.Fatal("expected cache cleared after invalidateNode")
+	}
+	if mgr.shouldSkipDueToBackoff("n1") {
+		t.Fatal("expected backoff cleared after invalidateNode")
+	}
+
+	if mgr.consumeDirty("n1") {
+		t.Fatal("expected clean state initially")
+	}
+	mgr.markDirty("n1")
+	if !mgr.consumeDirty("n1") {
+		t.Fatal("expected dirty=true after markDirty")
+	}
+	if mgr.consumeDirty("n1") {
+		t.Fatal("expected dirty cleared after consumeDirty")
 	}
 }

@@ -324,7 +324,7 @@ func (r *NodeRepository) ListWithDomain() ([]*model.XrayNode, error) {
 	query := `SELECT ` + nodeColumns + `
 	FROM xray_nodes
 	WHERE domain IS NOT NULL AND TRIM(domain) != ''
-	AND (TRIM(COALESCE(cf_record_id_v4, '')) != '' OR TRIM(COALESCE(cf_record_id_v6, '')) != '')`
+	AND (TRIM(COALESCE(cf_record_id_v4, '')) != '' OR TRIM(COALESCE(cf_record_id_v6, '')) != '' OR ddns_enabled = 1)`
 
 	rows, err := r.db.Query(query)
 	if err != nil {

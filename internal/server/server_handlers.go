@@ -909,7 +909,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, serverID s
 	cleaned := false
 	beforeInstall := func() error {
 		logFunc("[清理] 停止并卸载旧 Xray / sing-box 核心、配置与端口规则（保留既有凭据至新核心确认就绪）...")
-		if err := proxycore.Clean(agentRunner, existingNodes); err != nil {
+		if err := proxycore.CleanForReplace(agentRunner, existingNodes); err != nil {
 			return err
 		}
 		cleaned = true
