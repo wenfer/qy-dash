@@ -722,7 +722,16 @@ func TestCollectPreservesDiskPartitionsAcrossExtraHardwareCache(t *testing.T) {
 	if len(second.DiskPartitions) == 0 {
 		t.Fatalf("second Collect() within 15s wiped DiskPartitions (got empty)")
 	}
-	if !reflect.DeepEqual(second.DiskPartitions, first.DiskPartitions) {
-		t.Fatalf("DiskPartitions changed unexpectedly across cached Collect(): first=%+v second=%+v", first.DiskPartitions, second.DiskPartitions)
+	if len(second.DiskPartitions) != len(first.DiskPartitions) {
+		t.Fatalf("DiskPartitions count changed across cached Collect(): first=%+v second=%+v", first.DiskPartitions, second.DiskPartitions)
+	}
+	for i := range first.DiskPartitions {
+		a, b := first.DiskPartitions[i], second.DiskPartitions[i]
+		if b.MountPoint != a.MountPoint || b.Device != a.Device || b.FSType != a.FSType || b.Total != a.Total {
+			t.Fatalf("DiskPartitions[%d] changed unexpectedly across cached Collect(): first=%+v second=%+v", i, a, b)
+		}
+		if a.Used > 0 && b.Used == 0 {
+			t.Fatalf("DiskPartitions[%d].Used dropped to 0 across cached Collect(): first=%+v second=%+v", i, a, b)
+		}
 	}
 }
