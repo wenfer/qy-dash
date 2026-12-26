@@ -85,6 +85,9 @@ func (m *agentFileManager) failClosed(frameType byte, sessionID uint32, errCode,
 	case model.FrameFileOpen:
 		b, _ := json.Marshal(model.FileOpenAck{OK: false, ErrCode: errCode, Error: errMsg})
 		_ = m.send(ctx, model.FrameFileOpenAck, sessionID, b)
+	case model.FrameFileMutateReq:
+		b, _ := json.Marshal(model.FileMutateResp{OK: false, ErrCode: errCode, Error: errMsg})
+		_ = m.send(ctx, model.FrameFileMutateResp, sessionID, b)
 	default:
 		b, _ := json.Marshal(model.FileCloseMsg{OK: false, ErrCode: errCode, Error: errMsg})
 		_ = m.send(ctx, model.FrameFileClose, sessionID, b)

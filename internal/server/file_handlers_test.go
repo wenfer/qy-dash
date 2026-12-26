@@ -266,3 +266,152 @@ func TestFileHandlersEndToEndAndSecurity(t *testing.T) {
 	default:
 	}
 }
+
+func TestFileHandlersTextContentAndMutations(t *testing.T) {
+	srv, repo := setupAgentTestServer(t)
+	ts, adminToken := startLiveTestAgent(t, srv, repo, "file-ops-node-1")
+
+	workDir := t.TempDir()
+	httpClient := ts.Client()
+	doReq := func(method, path string, body any) (*http.Response, map[string]any) {
+		t.Helper()
+		var reader io.Reader
+		if body != nil {
+			b, err := json.Marshal(body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			reader = bytes.NewReader(b)
+		}
+		req, err := http.NewRequest(method, ts.URL+path, reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+adminToken)
+		if body != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		res, err := httpClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var parsed map[string]any
+		_ = json.NewDecoder(res.Body).Decode(&parsed)
+		return res, parsed
+	}
+
+	// 1. Read > 512 KiB text file (exercises credit-window ack path)
+	largeText := strings.Repeat("hello-qy-dash-text-line\n", 26000) // ~624 KiB
+	largePath := filepath.Join(workDir, "large.txt")
+	if err := os.WriteFile(largePath, []byte(largeText), 0644); err != nil {
+		t.Fatal(err)
+	}
+	res, parsed := doReq(http.MethodGet, "/api/v1/servers/file-ops-node-1/files/content?path="+largePath, nil)
+	if res.StatusCode != http.StatusOK || parsed["content"] != largeText {
+		t.Fatalf("large text read mismatch: status=%d len=%d want=%d", res.StatusCode, len(strVal(parsed["content"])), len(largeText))
+	}
+
+	// 2. Binary file rejected with 415 binary_file
+	binPath := filepath.Join(workDir, "bin.dat")
+	if err := os.WriteFile(binPath, []byte{0x00, 0x01, 0xff, 0xfe}, 0644); err != nil {
+		t.Fatal(err)
+	}
+	res, parsed = doReq(http.MethodGet, "/api/v1/servers/file-ops-node-1/files/content?path="+binPath, nil)
+	if res.StatusCode != http.StatusUnsupportedMediaType || parsed["code"] != "binary_file" {
+		t.Fatalf("expected 415 binary_file, got %d %+v", res.StatusCode, parsed)
+	}
+
+	// 3. PUT text content and read back
+	cfgPath := filepath.Join(workDir, "config.json")
+	cfgContent := "{\n  \"ok\": true,\n  \"name\": \"中文配置\"\n}\n"
+	res, parsed = doReq(http.MethodPut, "/api/v1/servers/file-ops-node-1/files/content", map[string]string{
+		"path":    cfgPath,
+		"content": cfgContent,
+	})
+	if res.StatusCode != http.StatusOK || parsed["status"] != "ok" {
+		t.Fatalf("PUT content failed: %d %+v", res.StatusCode, parsed)
+	}
+	res, parsed = doReq(http.MethodGet, "/api/v1/servers/file-ops-node-1/files/content?path="+cfgPath, nil)
+	if res.StatusCode != http.StatusOK || parsed["content"] != cfgContent {
+		t.Fatalf("GET updated content mismatch: %d %+v", res.StatusCode, parsed)
+	}
+
+	// 4. mkdir (200 + duplicate 409)
+	res, parsed = doReq(http.MethodPost, "/api/v1/servers/file-ops-node-1/files/mkdir", map[string]string{
+		"dir":  workDir,
+		"name": "folder-a",
+	})
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("mkdir failed: %d %+v", res.StatusCode, parsed)
+	}
+	res, parsed = doReq(http.MethodPost, "/api/v1/servers/file-ops-node-1/files/mkdir", map[string]string{
+		"dir":  workDir,
+		"name": "folder-a",
+	})
+	if res.StatusCode != http.StatusConflict {
+		t.Fatalf("expected 409 on duplicate mkdir, got %d %+v", res.StatusCode, parsed)
+	}
+
+	// 5. rename (200 + conflict 409)
+	res, parsed = doReq(http.MethodPost, "/api/v1/servers/file-ops-node-1/files/rename", map[string]string{
+		"path":     cfgPath,
+		"new_name": "bin.dat",
+	})
+	if res.StatusCode != http.StatusConflict {
+		t.Fatalf("expected 409 on rename conflict, got %d %+v", res.StatusCode, parsed)
+	}
+	res, parsed = doReq(http.MethodPost, "/api/v1/servers/file-ops-node-1/files/rename", map[string]string{
+		"path":     cfgPath,
+		"new_name": "config-renamed.json",
+	})
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("rename failed: %d %+v", res.StatusCode, parsed)
+	}
+	renamedCfg := filepath.Join(workDir, "config-renamed.json")
+
+	// 6. delete file, non-empty dir recursive=1, and root '/' rejected with 400
+	res, parsed = doReq(http.MethodDelete, "/api/v1/servers/file-ops-node-1/files?path="+renamedCfg, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("delete file failed: %d %+v", res.StatusCode, parsed)
+	}
+	folderA := filepath.Join(workDir, "folder-a")
+	if err := os.WriteFile(filepath.Join(folderA, "inside.txt"), []byte("1"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	res, parsed = doReq(http.MethodDelete, "/api/v1/servers/file-ops-node-1/files?path="+folderA+"&recursive=1", nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("recursive delete failed: %d %+v", res.StatusCode, parsed)
+	}
+	res, parsed = doReq(http.MethodDelete, "/api/v1/servers/file-ops-node-1/files?path=/", nil)
+	if res.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 deleting root, got %d %+v", res.StatusCode, parsed)
+	}
+
+	// 7. Legacy agent with only AgentCapFile (no AgentCapFileOps): mkdir returns 501 agent_upgrade_required
+	_ = repo.Create(&model.Server{ID: "file-only-node", Name: "file-only", Host: "127.0.0.1"})
+	wsURL := "ws" + strings.TrimPrefix(ts.URL, "http") + "/api/v1/agent/ws"
+	hdr := http.Header{}
+	hdr.Set("X-Agent-Client-ID", "file-only-node")
+	hdr.Set("X-Agent-Secret", "test-agent-secret")
+	hdr.Set("X-Agent-Capabilities", model.AgentCapFile)
+	conn, _, err := websocket.DefaultDialer.Dial(wsURL, hdr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	time.Sleep(50 * time.Millisecond)
+
+	res, parsed = doReq(http.MethodPost, "/api/v1/servers/file-only-node/files/mkdir", map[string]string{
+		"dir":  workDir,
+		"name": "should-fail",
+	})
+	if res.StatusCode != http.StatusNotImplemented || parsed["code"] != "agent_upgrade_required" {
+		t.Fatalf("expected 501 agent_upgrade_required without file_ops cap, got %d %+v", res.StatusCode, parsed)
+	}
+}
+
+func strVal(v any) string {
+	s, _ := v.(string)
+	return s
+}

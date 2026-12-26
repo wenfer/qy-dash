@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -14,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"qy-dash/internal/model"
 )
@@ -24,6 +26,7 @@ const (
 	fileRPCTimeout          = 10 * time.Second
 	fileTransferStallPeriod = 30 * time.Second
 	defaultMaxFileSizeMB    = 512
+	maxTextEditBytes        = 2 << 20 // 2 MiB
 )
 
 type fileDownloadTicket struct {
@@ -112,9 +115,28 @@ func (s *Server) resolveServerFileAgent(w http.ResponseWriter, serverID string) 
 	return srv, agent, true
 }
 
+func (s *Server) resolveServerFileOpsAgent(w http.ResponseWriter, serverID string) (*model.Server, *AgentControlClient, bool) {
+	srv, agent, ok := s.resolveServerFileAgent(w, serverID)
+	if !ok {
+		return nil, nil, false
+	}
+	if !agent.HasCapability(model.AgentCapFileOps) {
+		s.writeErrorCode(w, http.StatusNotImplemented, "当前节点探针版本不支持文件修改操作", "agent_upgrade_required")
+		return srv, nil, false
+	}
+	return srv, agent, true
+}
+
 func (s *Server) handleServerFiles(w http.ResponseWriter, r *http.Request, serverID string, rest []string) {
 	if len(rest) == 0 || rest[0] == "" {
-		s.handleServerFileList(w, r, serverID)
+		switch r.Method {
+		case http.MethodGet:
+			s.handleServerFileList(w, r, serverID)
+		case http.MethodDelete:
+			s.handleServerFileDelete(w, r, serverID)
+		default:
+			s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		}
 		return
 	}
 	if len(rest) == 1 {
@@ -131,6 +153,18 @@ func (s *Server) handleServerFiles(w http.ResponseWriter, r *http.Request, serve
 		case "upload":
 			s.handleServerFileUpload(w, r, serverID)
 			return
+		case "content":
+			s.handleServerFileContent(w, r, serverID)
+			return
+		case "mkdir":
+			s.handleServerFileMkdir(w, r, serverID)
+			return
+		case "rename":
+			s.handleServerFileRename(w, r, serverID)
+			return
+		case "delete":
+			s.handleServerFileDelete(w, r, serverID)
+			return
 		}
 	}
 	s.writeError(w, http.StatusNotFound, "Not found")
@@ -146,6 +180,8 @@ func mapAgentFileErrStatus(errCode string) int {
 		return http.StatusConflict
 	case "file_too_large":
 		return http.StatusRequestEntityTooLarge
+	case "binary_file":
+		return http.StatusUnsupportedMediaType
 	case "bad_request", "not_regular_file", "not_directory", "is_directory":
 		return http.StatusBadRequest
 	case "agent_offline":
@@ -706,4 +742,454 @@ func (s *Server) handleServerFileUpload(w http.ResponseWriter, r *http.Request, 
 			"bytes":  totalBytes,
 		})
 	}
+}
+
+func remoteBaseName(p string) string {
+	p = strings.TrimSpace(p)
+	if p == "" {
+		return ""
+	}
+	sep := "/"
+	if strings.Contains(p, "\\") && !strings.Contains(p, "/") {
+		sep = "\\"
+	}
+	trimmed := strings.TrimRight(p, sep)
+	if trimmed == "" {
+		return ""
+	}
+	idx := strings.LastIndex(trimmed, sep)
+	if idx < 0 {
+		return trimmed
+	}
+	return trimmed[idx+1:]
+}
+
+func (s *Server) handleServerFileContent(w http.ResponseWriter, r *http.Request, serverID string) {
+	switch r.Method {
+	case http.MethodGet:
+		s.handleServerFileContentRead(w, r, serverID)
+	case http.MethodPut:
+		s.handleServerFileContentWrite(w, r, serverID)
+	default:
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+func (s *Server) handleServerFileContentRead(w http.ResponseWriter, r *http.Request, serverID string) {
+	remotePath := strings.TrimSpace(r.URL.Query().Get("path"))
+	if remotePath == "" {
+		s.writeError(w, http.StatusBadRequest, "文件路径不能为空")
+		return
+	}
+
+	_, agent, ok := s.resolveServerFileAgent(w, serverID)
+	if !ok {
+		return
+	}
+
+	user := authUsernameFromRequest(r)
+	clientIP := s.getClientIP(r)
+	sess, _, ack, err := s.agentHub.OpenFileStream(r.Context(), serverID, model.FileOpenReq{
+		Op:   "download",
+		Path: remotePath,
+	})
+	if err != nil {
+		status := http.StatusBadGateway
+		if errors.Is(err, errFileClientBusy) || errors.Is(err, errFileGlobalBusy) {
+			status = http.StatusTooManyRequests
+		}
+		auditFileOp(user, clientIP, serverID, "read_text", remotePath, 0, false, "open_failed", err.Error())
+		s.writeError(w, status, err.Error())
+		return
+	}
+	if !ack.OK {
+		auditFileOp(user, clientIP, serverID, "read_text", remotePath, 0, false, "rejected", ack.Error)
+		s.writeErrorCode(w, mapAgentFileErrStatus(ack.ErrCode), ack.Error, ack.ErrCode)
+		return
+	}
+
+	completed := false
+	defer func() {
+		s.agentHub.CloseFileStream(sess.sessionID, !completed, "content read exit")
+	}()
+
+	if ack.Size > maxTextEditBytes {
+		auditFileOp(user, clientIP, serverID, "read_text", remotePath, ack.Size, false, "too_large", "exceeds text edit limit")
+		s.writeErrorCode(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("文本文件超过在线编辑上限 (%d MiB)", maxTextEditBytes>>20), "file_too_large")
+		return
+	}
+
+	var buf bytes.Buffer
+	var ackBatch uint32
+	stallTimer := time.NewTimer(fileTransferStallPeriod)
+	defer stallTimer.Stop()
+
+	appendChunk := func(chunk []byte) bool {
+		if buf.Len()+len(chunk) > maxTextEditBytes {
+			auditFileOp(user, clientIP, serverID, "read_text", remotePath, int64(buf.Len()+len(chunk)), false, "too_large", "exceeds text edit limit")
+			s.writeErrorCode(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("文本文件超过在线编辑上限 (%d MiB)", maxTextEditBytes>>20), "file_too_large")
+			return false
+		}
+		_, _ = buf.Write(chunk)
+		ackBatch++
+		if ackBatch >= fileChunkAckBatch {
+			_ = agent.SendFrameCtx(r.Context(), model.FrameFileAck, sess.sessionID, model.EncodeUint32(ackBatch))
+			ackBatch = 0
+		}
+		return true
+	}
+
+readLoop:
+	for {
+		if !stallTimer.Stop() {
+			select {
+			case <-stallTimer.C:
+			default:
+			}
+		}
+		stallTimer.Reset(fileTransferStallPeriod)
+
+		select {
+		case chunk := <-sess.dataCh:
+			if !appendChunk(chunk) {
+				return
+			}
+			continue
+		default:
+		}
+
+		select {
+		case <-r.Context().Done():
+			auditFileOp(user, clientIP, serverID, "read_text", remotePath, int64(buf.Len()), false, "canceled", r.Context().Err().Error())
+			return
+		case <-stallTimer.C:
+			auditFileOp(user, clientIP, serverID, "read_text", remotePath, int64(buf.Len()), false, "stall_timeout", "read stall timeout")
+			s.writeError(w, http.StatusGatewayTimeout, "读取文件内容超时")
+			return
+		case chunk := <-sess.dataCh:
+			if !appendChunk(chunk) {
+				return
+			}
+		case closeMsg := <-sess.closeCh:
+			for {
+				select {
+				case chunk := <-sess.dataCh:
+					if !appendChunk(chunk) {
+						return
+					}
+				default:
+					if closeMsg == nil || !closeMsg.OK {
+						errCode := ""
+						errMsg := "读取文件内容失败"
+						if closeMsg != nil {
+							errCode = closeMsg.ErrCode
+							if closeMsg.Error != "" {
+								errMsg = closeMsg.Error
+							}
+						}
+						auditFileOp(user, clientIP, serverID, "read_text", remotePath, int64(buf.Len()), false, "aborted", errMsg)
+						s.writeErrorCode(w, mapAgentFileErrStatus(errCode), errMsg, errCode)
+						return
+					}
+					completed = true
+					break readLoop
+				}
+			}
+		case <-sess.closed:
+			auditFileOp(user, clientIP, serverID, "read_text", remotePath, int64(buf.Len()), false, "aborted", "session closed")
+			s.writeError(w, http.StatusBadGateway, "读取会话已关闭")
+			return
+		}
+	}
+
+	data := buf.Bytes()
+	if bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) {
+		auditFileOp(user, clientIP, serverID, "read_text", remotePath, int64(len(data)), false, "binary", "binary file")
+		s.writeErrorCode(w, http.StatusUnsupportedMediaType, "不支持在线编辑二进制文件", "binary_file")
+		return
+	}
+
+	auditFileOp(user, clientIP, serverID, "read_text", remotePath, int64(len(data)), false, "ok", "")
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"path":    remotePath,
+		"name":    ack.Name,
+		"size":    len(data),
+		"mtime":   ack.ModTime,
+		"content": string(data),
+	})
+}
+
+func (s *Server) handleServerFileContentWrite(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Header.Get("Origin") != "" && !upgrader.CheckOrigin(r) {
+		s.writeError(w, http.StatusForbidden, "Forbidden origin")
+		return
+	}
+
+	var body struct {
+		Path    string `json:"path"`
+		Content string `json:"content"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxTextEditBytes+256*1024)).Decode(&body); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			s.writeErrorCode(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("文本内容超过上限 (%d MiB)", maxTextEditBytes>>20), "file_too_large")
+			return
+		}
+		s.writeError(w, http.StatusBadRequest, "无效的请求体")
+		return
+	}
+
+	remotePath := strings.TrimSpace(body.Path)
+	baseName := remoteBaseName(remotePath)
+	if remotePath == "" || !validateSingleFilename(baseName) {
+		s.writeError(w, http.StatusBadRequest, "文件路径无效")
+		return
+	}
+
+	contentBytes := []byte(body.Content)
+	if len(contentBytes) > maxTextEditBytes {
+		s.writeErrorCode(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("文本内容超过上限 (%d MiB)", maxTextEditBytes>>20), "file_too_large")
+		return
+	}
+
+	_, agent, ok := s.resolveServerFileAgent(w, serverID)
+	if !ok {
+		return
+	}
+
+	user := authUsernameFromRequest(r)
+	clientIP := s.getClientIP(r)
+	sess, _, ack, err := s.agentHub.OpenFileStream(r.Context(), serverID, model.FileOpenReq{
+		Op:        "upload",
+		Path:      remotePath,
+		Overwrite: true,
+		Size:      int64(len(contentBytes)),
+	})
+	if err != nil {
+		status := http.StatusBadGateway
+		if errors.Is(err, errFileClientBusy) || errors.Is(err, errFileGlobalBusy) {
+			status = http.StatusTooManyRequests
+		}
+		auditFileOp(user, clientIP, serverID, "write_text", remotePath, 0, true, "open_failed", err.Error())
+		s.writeError(w, status, err.Error())
+		return
+	}
+	if !ack.OK {
+		auditFileOp(user, clientIP, serverID, "write_text", remotePath, 0, true, "rejected", ack.Error)
+		s.writeErrorCode(w, mapAgentFileErrStatus(ack.ErrCode), ack.Error, ack.ErrCode)
+		return
+	}
+
+	committed := false
+	defer func() {
+		s.agentHub.CloseFileStream(sess.sessionID, !committed, "content write ended")
+	}()
+
+	for off := 0; off < len(contentBytes); off += model.TunnelDataChunkSize {
+		end := off + model.TunnelDataChunkSize
+		if end > len(contentBytes) {
+			end = len(contentBytes)
+		}
+		if cErr := sess.credits.AcquireExact(r.Context(), 1, fileTransferStallPeriod); cErr != nil {
+			auditFileOp(user, clientIP, serverID, "write_text", remotePath, int64(off), true, "flow_timeout", cErr.Error())
+			s.writeError(w, http.StatusGatewayTimeout, "保存流控超时或连接已取消")
+			return
+		}
+		chunk := make([]byte, end-off)
+		copy(chunk, contentBytes[off:end])
+		if sErr := agent.SendFrameCtx(r.Context(), model.FrameFileData, sess.sessionID, chunk); sErr != nil {
+			auditFileOp(user, clientIP, serverID, "write_text", remotePath, int64(off), true, "tunnel_err", sErr.Error())
+			s.writeError(w, http.StatusBadGateway, "发送文件内容到探针失败")
+			return
+		}
+	}
+
+	totalBytes := uint64(len(contentBytes))
+	if err := agent.SendFrameCtx(r.Context(), model.FrameFileEOF, sess.sessionID, model.EncodeUint64(totalBytes)); err != nil {
+		s.writeError(w, http.StatusBadGateway, "发送保存结束帧失败")
+		return
+	}
+
+	commitTimer := time.NewTimer(fileTransferStallPeriod)
+	defer commitTimer.Stop()
+
+	select {
+	case <-r.Context().Done():
+		auditFileOp(user, clientIP, serverID, "write_text", remotePath, int64(totalBytes), true, "canceled", r.Context().Err().Error())
+		return
+	case <-commitTimer.C:
+		auditFileOp(user, clientIP, serverID, "write_text", remotePath, int64(totalBytes), true, "commit_timeout", "commit timeout")
+		s.writeError(w, http.StatusGatewayTimeout, "探针保存文件超时")
+		return
+	case <-sess.closed:
+		errMsg := "保存会话已关闭"
+		if sess.closeErr != nil {
+			errMsg = sess.closeErr.Error()
+		}
+		auditFileOp(user, clientIP, serverID, "write_text", remotePath, int64(totalBytes), true, "aborted", errMsg)
+		s.writeError(w, http.StatusBadGateway, errMsg)
+		return
+	case msg := <-sess.closeCh:
+		if msg == nil || !msg.OK {
+			errCode := ""
+			errMsg := "保存文件失败"
+			if msg != nil {
+				errCode = msg.ErrCode
+				if msg.Error != "" {
+					errMsg = msg.Error
+				}
+			}
+			auditFileOp(user, clientIP, serverID, "write_text", remotePath, int64(totalBytes), true, "commit_err", errMsg)
+			s.writeErrorCode(w, mapAgentFileErrStatus(errCode), errMsg, errCode)
+			return
+		}
+		committed = true
+		auditFileOp(user, clientIP, serverID, "write_text", remotePath, int64(totalBytes), true, "ok", "")
+		s.writeJSON(w, http.StatusOK, map[string]any{
+			"status": "ok",
+			"path":   remotePath,
+			"bytes":  totalBytes,
+		})
+	}
+}
+
+func (s *Server) execFileMutate(w http.ResponseWriter, r *http.Request, serverID string, req model.FileMutateReq) {
+	_, _, ok := s.resolveServerFileOpsAgent(w, serverID)
+	if !ok {
+		return
+	}
+
+	reqBytes, _ := json.Marshal(req)
+	ctx, cancel := context.WithTimeout(r.Context(), fileRPCTimeout)
+	defer cancel()
+	user := authUsernameFromRequest(r)
+	clientIP := s.getClientIP(r)
+
+	respBytes, err := s.agentHub.FileRPC(ctx, serverID, model.FrameFileMutateReq, model.FrameFileMutateResp, reqBytes)
+	if err != nil {
+		auditFileOp(user, clientIP, serverID, req.Op, req.Path, 0, req.Recursive, "rpc_err", err.Error())
+		if errors.Is(err, context.DeadlineExceeded) {
+			s.writeErrorCode(w, http.StatusGatewayTimeout, "探针响应文件操作超时", "timeout")
+			return
+		}
+		s.writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+
+	var resp model.FileMutateResp
+	if err := json.Unmarshal(respBytes, &resp); err != nil {
+		s.writeError(w, http.StatusBadGateway, "解析文件操作结果失败")
+		return
+	}
+	if !resp.OK {
+		auditFileOp(user, clientIP, serverID, req.Op, req.Path, 0, req.Recursive, "error", resp.Error)
+		s.writeErrorCode(w, mapAgentFileErrStatus(resp.ErrCode), resp.Error, resp.ErrCode)
+		return
+	}
+	outPath := resp.Path
+	if outPath == "" {
+		outPath = req.Path
+	}
+	auditFileOp(user, clientIP, serverID, req.Op, outPath, 0, req.Recursive, "ok", "")
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"status": "ok",
+		"path":   outPath,
+	})
+}
+
+func (s *Server) handleServerFileMkdir(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+	if r.Header.Get("Origin") != "" && !upgrader.CheckOrigin(r) {
+		s.writeError(w, http.StatusForbidden, "Forbidden origin")
+		return
+	}
+	var body struct {
+		Dir  string `json:"dir"`
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32*1024)).Decode(&body); err != nil {
+		s.writeError(w, http.StatusBadRequest, "无效的请求体")
+		return
+	}
+	dir := strings.TrimSpace(body.Dir)
+	name := strings.TrimSpace(body.Name)
+	if dir == "" || !validateSingleFilename(name) {
+		s.writeError(w, http.StatusBadRequest, "目标目录或文件夹名无效")
+		return
+	}
+	s.execFileMutate(w, r, serverID, model.FileMutateReq{
+		Op:   "mkdir",
+		Path: joinRemotePath(dir, name),
+	})
+}
+
+func (s *Server) handleServerFileRename(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+	if r.Header.Get("Origin") != "" && !upgrader.CheckOrigin(r) {
+		s.writeError(w, http.StatusForbidden, "Forbidden origin")
+		return
+	}
+	var body struct {
+		Path    string `json:"path"`
+		NewName string `json:"new_name"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32*1024)).Decode(&body); err != nil {
+		s.writeError(w, http.StatusBadRequest, "无效的请求体")
+		return
+	}
+	targetPath := strings.TrimSpace(body.Path)
+	newName := strings.TrimSpace(body.NewName)
+	if targetPath == "" || !validateSingleFilename(newName) {
+		s.writeError(w, http.StatusBadRequest, "目标路径或新名称无效")
+		return
+	}
+	s.execFileMutate(w, r, serverID, model.FileMutateReq{
+		Op:      "rename",
+		Path:    targetPath,
+		NewName: newName,
+	})
+}
+
+func (s *Server) handleServerFileDelete(w http.ResponseWriter, r *http.Request, serverID string) {
+	if r.Method != http.MethodDelete && r.Method != http.MethodPost {
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+	if r.Header.Get("Origin") != "" && !upgrader.CheckOrigin(r) {
+		s.writeError(w, http.StatusForbidden, "Forbidden origin")
+		return
+	}
+
+	var targetPath string
+	var recursive bool
+	if r.Method == http.MethodDelete {
+		targetPath = strings.TrimSpace(r.URL.Query().Get("path"))
+		recursive = parseBoolQuery(r.URL.Query().Get("recursive"))
+	} else {
+		var body struct {
+			Path      string `json:"path"`
+			Recursive bool   `json:"recursive"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32*1024)).Decode(&body); err != nil {
+			s.writeError(w, http.StatusBadRequest, "无效的请求体")
+			return
+		}
+		targetPath = strings.TrimSpace(body.Path)
+		recursive = body.Recursive
+	}
+	if targetPath == "" {
+		s.writeError(w, http.StatusBadRequest, "目标路径不能为空")
+		return
+	}
+	s.execFileMutate(w, r, serverID, model.FileMutateReq{
+		Op:        "delete",
+		Path:      targetPath,
+		Recursive: recursive,
+	})
 }

@@ -427,3 +427,102 @@ func TestUnixFileManagerFailClosedOnUserLookupError(t *testing.T) {
 		t.Fatalf("expected user_resolve_failed fail-closed error, got %+v", resp)
 	}
 }
+
+func TestFileOpsMutateMkdirRenameDelete(t *testing.T) {
+	dir := t.TempDir()
+	fc := newTestFrameCollector()
+	eng := newFileOpsEngine(func() string { return dir }, fc.send)
+
+	mutate := func(sid uint32, req model.FileMutateReq) model.FileMutateResp {
+		t.Helper()
+		b, err := json.Marshal(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		eng.HandleFrame(model.FrameFileMutateReq, sid, b)
+		f := fc.next(t)
+		if f.frameType != model.FrameFileMutateResp || f.sessionID != sid {
+			t.Fatalf("unexpected mutate response frame: %+v", f)
+		}
+		var resp model.FileMutateResp
+		if err := json.Unmarshal(f.payload, &resp); err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+
+	// 1. mkdir success and duplicate conflict
+	newDir := filepath.Join(dir, "sub")
+	if r := mutate(201, model.FileMutateReq{Op: "mkdir", Path: newDir}); !r.OK {
+		t.Fatalf("mkdir failed: %+v", r)
+	}
+	if r := mutate(202, model.FileMutateReq{Op: "mkdir", Path: newDir}); r.OK || r.ErrCode != "already_exists" {
+		t.Fatalf("expected already_exists on duplicate mkdir, got %+v", r)
+	}
+
+	// 2. rename file, dir, conflict, and invalid name
+	fileA := filepath.Join(dir, "a.txt")
+	fileB := filepath.Join(dir, "b.txt")
+	if err := os.WriteFile(fileA, []byte("hello"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(fileB, []byte("world"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if r := mutate(203, model.FileMutateReq{Op: "rename", Path: fileA, NewName: "b.txt"}); r.OK || r.ErrCode != "already_exists" {
+		t.Fatalf("expected already_exists on rename conflict, got %+v", r)
+	}
+	if r := mutate(204, model.FileMutateReq{Op: "rename", Path: fileA, NewName: "../escape"}); r.OK || r.ErrCode != "bad_request" {
+		t.Fatalf("expected bad_request on traversal rename, got %+v", r)
+	}
+	if r := mutate(205, model.FileMutateReq{Op: "rename", Path: fileA, NewName: "a-renamed.txt"}); !r.OK {
+		t.Fatalf("rename file failed: %+v", r)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "a-renamed.txt")); err != nil {
+		t.Fatalf("renamed file missing: %v", err)
+	}
+	if r := mutate(206, model.FileMutateReq{Op: "rename", Path: newDir, NewName: "sub-renamed"}); !r.OK {
+		t.Fatalf("rename dir failed: %+v", r)
+	}
+	renamedDir := filepath.Join(dir, "sub-renamed")
+
+	// 3. delete symlink without deleting target
+	linkPath := filepath.Join(dir, "link-b")
+	if err := os.Symlink(fileB, linkPath); err != nil {
+		t.Fatal(err)
+	}
+	if r := mutate(207, model.FileMutateReq{Op: "delete", Path: linkPath}); !r.OK {
+		t.Fatalf("delete symlink failed: %+v", r)
+	}
+	if _, err := os.Lstat(linkPath); !os.IsNotExist(err) {
+		t.Fatalf("symlink still exists after delete: %v", err)
+	}
+	if _, err := os.Stat(fileB); err != nil {
+		t.Fatalf("symlink target was wrongly deleted: %v", err)
+	}
+
+	// 4. delete regular file
+	if r := mutate(208, model.FileMutateReq{Op: "delete", Path: fileB}); !r.OK {
+		t.Fatalf("delete file failed: %+v", r)
+	}
+
+	// 5. delete non-empty dir: non-recursive fails, recursive succeeds
+	nested := filepath.Join(renamedDir, "nested.txt")
+	if err := os.WriteFile(nested, []byte("x"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if r := mutate(209, model.FileMutateReq{Op: "delete", Path: renamedDir, Recursive: false}); r.OK {
+		t.Fatalf("expected non-recursive delete of non-empty dir to fail, got %+v", r)
+	}
+	if r := mutate(210, model.FileMutateReq{Op: "delete", Path: renamedDir, Recursive: true}); !r.OK {
+		t.Fatalf("recursive delete failed: %+v", r)
+	}
+	if _, err := os.Stat(renamedDir); !os.IsNotExist(err) {
+		t.Fatalf("dir still exists after recursive delete: %v", err)
+	}
+
+	// 6. deleting root path is rejected
+	if r := mutate(211, model.FileMutateReq{Op: "delete", Path: "/"}); r.OK || r.ErrCode != "bad_request" {
+		t.Fatalf("expected bad_request when deleting root, got %+v", r)
+	}
+}

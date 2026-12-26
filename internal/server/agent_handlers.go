@@ -1792,7 +1792,7 @@ func (s *Server) handleAgentControlWS(w http.ResponseWriter, r *http.Request) {
 				s.pingScheduler.HandleAgentResults(clientID, payload)
 			}
 
-		case model.FrameFileListResp, model.FrameFileStatResp:
+		case model.FrameFileListResp, model.FrameFileStatResp, model.FrameFileMutateResp:
 			s.agentHub.DispatchFileRPCForClient(clientID, sessionID, frameType, payload)
 
 		case model.FrameFileOpenAck, model.FrameFileData, model.FrameFileAck, model.FrameFileEOF, model.FrameFileClose:

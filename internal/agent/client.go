@@ -1128,7 +1128,7 @@ func (c *Client) runControlLoop(ctx context.Context) {
 		header.Set("User-Agent", neutralUserAgent)
 		header.Set("X-Agent-Client-ID", c.clientID)
 		header.Set("X-Agent-Secret", c.cfg.Secret)
-		header.Set("X-Agent-Capabilities", model.AgentCapFile+","+model.AgentCapTunnel)
+		header.Set("X-Agent-Capabilities", model.AgentCapFile+","+model.AgentCapFileOps+","+model.AgentCapTunnel)
 
 		conn, _, err := dialer.DialContext(ctx, wsURL, header)
 		if err != nil {
@@ -1313,7 +1313,7 @@ func (c *Client) handleTunnelFrames(ctx context.Context, conn *websocket.Conn) e
 		case model.FramePingTask:
 			go c.handlePingTasks(ctx, sessionID, payload)
 
-		case model.FrameFileListReq, model.FrameFileStatReq, model.FrameFileOpen,
+		case model.FrameFileListReq, model.FrameFileStatReq, model.FrameFileOpen, model.FrameFileMutateReq,
 			model.FrameFileData, model.FrameFileAck, model.FrameFileEOF, model.FrameFileClose:
 			if c.fileMgr != nil {
 				c.fileMgr.HandleFrame(frameType, sessionID, payload)

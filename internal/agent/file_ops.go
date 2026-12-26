@@ -117,6 +117,9 @@ func (e *fileOpsEngine) HandleFrame(frameType byte, sessionID uint32, payload []
 	case model.FrameFileOpen:
 		cp := append([]byte(nil), payload...)
 		go e.handleOpen(sessionID, cp)
+	case model.FrameFileMutateReq:
+		cp := append([]byte(nil), payload...)
+		go e.handleMutate(sessionID, cp)
 	case model.FrameFileAck:
 		if credits, ok := model.DecodeUint32(payload); ok {
 			e.mu.Lock()
@@ -229,6 +232,8 @@ func mapFileErrCode(err error) string {
 	switch {
 	case os.IsNotExist(err):
 		return "not_found"
+	case os.IsExist(err):
+		return "already_exists"
 	case os.IsPermission(err):
 		return "permission_denied"
 	default:
@@ -409,6 +414,155 @@ func (e *fileOpsEngine) handleStat(sessionID uint32, payload []byte) {
 		Entry:    &entry,
 		RealPath: realPath,
 	})
+}
+
+func (e *fileOpsEngine) handleMutate(sessionID uint32, payload []byte) {
+	fail := func(errCode, errMsg string) {
+		e.sendJSON(model.FrameFileMutateResp, sessionID, model.FileMutateResp{
+			OK:      false,
+			ErrCode: errCode,
+			Error:   errMsg,
+		})
+	}
+
+	var req model.FileMutateReq
+	if err := json.Unmarshal(payload, &req); err != nil {
+		fail("bad_request", err.Error())
+		return
+	}
+
+	rawPath := strings.TrimSpace(req.Path)
+	if rawPath == "" {
+		fail("bad_request", "目标路径不能为空")
+		return
+	}
+	cleanPath := filepath.Clean(rawPath)
+	dirPart := filepath.Dir(cleanPath)
+	baseName := filepath.Base(cleanPath)
+
+	openParentRoot := func() (*os.Root, bool) {
+		resolvedDir, err := filepath.EvalSymlinks(filepath.Clean(dirPart))
+		if err != nil {
+			fail(mapFileErrCode(err), err.Error())
+			return nil, false
+		}
+		dirInfo, err := os.Stat(resolvedDir)
+		if err != nil {
+			fail(mapFileErrCode(err), err.Error())
+			return nil, false
+		}
+		if !dirInfo.IsDir() {
+			fail("not_directory", "父路径不是目录")
+			return nil, false
+		}
+		root, err := os.OpenRoot(resolvedDir)
+		if err != nil {
+			fail(mapFileErrCode(err), err.Error())
+			return nil, false
+		}
+		return root, true
+	}
+
+	switch req.Op {
+	case "mkdir":
+		if cleanPath == dirPart || !validateUploadFileName(baseName) {
+			fail("bad_request", "非法文件夹名称")
+			return
+		}
+		root, ok := openParentRoot()
+		if !ok {
+			return
+		}
+		defer root.Close()
+
+		if _, err := root.Lstat(baseName); err == nil {
+			fail("already_exists", "同名文件或文件夹已存在")
+			return
+		}
+		if err := root.Mkdir(baseName, 0755); err != nil {
+			fail(mapFileErrCode(err), err.Error())
+			return
+		}
+		e.sendJSON(model.FrameFileMutateResp, sessionID, model.FileMutateResp{
+			OK:   true,
+			Path: filepath.Join(filepath.Clean(dirPart), baseName),
+		})
+
+	case "rename":
+		newName := strings.TrimSpace(req.NewName)
+		if cleanPath == dirPart || !validateUploadFileName(baseName) || !validateUploadFileName(newName) {
+			fail("bad_request", "非法路径或名称")
+			return
+		}
+		if baseName == newName {
+			e.sendJSON(model.FrameFileMutateResp, sessionID, model.FileMutateResp{
+				OK:   true,
+				Path: cleanPath,
+			})
+			return
+		}
+		root, ok := openParentRoot()
+		if !ok {
+			return
+		}
+		defer root.Close()
+
+		if _, err := root.Lstat(baseName); err != nil {
+			fail(mapFileErrCode(err), err.Error())
+			return
+		}
+		if _, err := root.Lstat(newName); err == nil {
+			fail("already_exists", "目标名称已存在")
+			return
+		}
+		if err := root.Rename(baseName, newName); err != nil {
+			fail(mapFileErrCode(err), err.Error())
+			return
+		}
+		e.sendJSON(model.FrameFileMutateResp, sessionID, model.FileMutateResp{
+			OK:   true,
+			Path: filepath.Join(filepath.Clean(dirPart), newName),
+		})
+
+	case "delete":
+		if cleanPath == dirPart || cleanPath == "/" || cleanPath == "." {
+			fail("bad_request", "禁止删除根目录")
+			return
+		}
+		if !validateUploadFileName(baseName) {
+			fail("bad_request", "非法目标名称")
+			return
+		}
+		root, ok := openParentRoot()
+		if !ok {
+			return
+		}
+		defer root.Close()
+
+		info, err := root.Lstat(baseName)
+		if err != nil {
+			fail(mapFileErrCode(err), err.Error())
+			return
+		}
+		if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+			err = root.Remove(baseName)
+		} else if req.Recursive {
+			err = root.RemoveAll(baseName)
+		} else {
+			err = root.Remove(baseName)
+		}
+		if err != nil {
+			fail(mapFileErrCode(err), err.Error())
+			return
+		}
+		e.sendJSON(model.FrameFileMutateResp, sessionID, model.FileMutateResp{
+			OK:   true,
+			Path: cleanPath,
+		})
+
+	default:
+		fail("bad_request", "未知文件操作")
+	}
 }
 
 func (e *fileOpsEngine) handleOpen(sessionID uint32, payload []byte) {

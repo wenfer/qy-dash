@@ -34,8 +34,10 @@ const (
 	FrameFileOpenAck  byte = 0x75 // Agent -> Server: Confirm transfer stream ready/error
 	FrameFileData     byte = 0x76 // Bidirectional: Streaming file chunk (<= 32 KiB)
 	FrameFileAck      byte = 0x77 // Bidirectional: Credit window replenishment (uint32 BE chunks)
-	FrameFileEOF      byte = 0x78 // Bidirectional: Transfer EOF + uint64 BE total bytes
-	FrameFileClose    byte = 0x79 // Bidirectional: Commit ack / cancel / error JSON
+	FrameFileEOF        byte = 0x78 // Bidirectional: Transfer EOF + uint64 BE total bytes
+	FrameFileClose      byte = 0x79 // Bidirectional: Commit ack / cancel / error JSON
+	FrameFileMutateReq  byte = 0x7A // Server -> Agent: Mutate filesystem entry (mkdir/rename/delete)
+	FrameFileMutateResp byte = 0x7B // Agent -> Server: Mutate response JSON
 
 	// Port Forward Stream Tunnel Frames (0x80-0x8F)
 	FrameTunnelOpen       byte = 0x80 // Server -> Agent: Dial 127.0.0.1:<port>
@@ -52,8 +54,9 @@ const (
 	// AgentMaxWSReadLimit caps incoming control WS frames at 16 MiB (preserves 10 MiB FrameFetchResp).
 	AgentMaxWSReadLimit int64 = 16 << 20
 
-	AgentCapFile   = "file"
-	AgentCapTunnel = "tunnel"
+	AgentCapFile    = "file"
+	AgentCapFileOps = "file_ops"
+	AgentCapTunnel  = "tunnel"
 )
 
 // Tunnel open ack status codes (FrameTunnelOpenAck)
@@ -135,6 +138,22 @@ type FileOpenAck struct {
 // FileCloseMsg signals stream completion, commit confirmation, or cancellation.
 type FileCloseMsg struct {
 	OK      bool   `json:"ok"`
+	Error   string `json:"error,omitempty"`
+	ErrCode string `json:"err_code,omitempty"`
+}
+
+// FileMutateReq requests a filesystem mutation (mkdir, rename, or delete) from an agent.
+type FileMutateReq struct {
+	Op        string `json:"op"` // "mkdir" | "rename" | "delete"
+	Path      string `json:"path"`
+	NewName   string `json:"new_name,omitempty"`
+	Recursive bool   `json:"recursive,omitempty"`
+}
+
+// FileMutateResp reports the result of a filesystem mutation request.
+type FileMutateResp struct {
+	OK      bool   `json:"ok"`
+	Path    string `json:"path,omitempty"`
 	Error   string `json:"error,omitempty"`
 	ErrCode string `json:"err_code,omitempty"`
 }

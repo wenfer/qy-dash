@@ -1961,6 +1961,89 @@ export const buildFileDownloadURL = (serverId: string, ticket: string): string =
   return `/api/v1/servers/${encodeURIComponent(serverId)}/files/download?ticket=${encodeURIComponent(ticket)}`;
 };
 
+export interface FileContentResponse {
+  path: string;
+  name: string;
+  size: number;
+  mtime: number;
+  content: string;
+}
+
+export const readServerFileContent = (
+  serverId: string,
+  path: string
+): Promise<FileContentResponse> => {
+  const params = new URLSearchParams({ path });
+  return requestJson<FileContentResponse>(
+    `/api/v1/servers/${encodeURIComponent(serverId)}/files/content?${params.toString()}`,
+    undefined,
+    '读取文件内容失败'
+  );
+};
+
+export const saveServerFileContent = (
+  serverId: string,
+  path: string,
+  content: string
+): Promise<{ status: string; path: string; bytes: number }> => {
+  return requestJson(
+    `/api/v1/servers/${encodeURIComponent(serverId)}/files/content`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path, content }),
+    },
+    '保存文件内容失败'
+  );
+};
+
+export const createServerFile = (
+  serverId: string,
+  dir: string,
+  name: string
+): Promise<{ status: string; name: string; path: string; bytes: number }> => {
+  const emptyFile = new File([], name, { type: 'text/plain' });
+  return uploadServerFile(serverId, dir, emptyFile, false).promise;
+};
+
+export const createServerDirectory = (
+  serverId: string,
+  dir: string,
+  name: string
+): Promise<{ status: string; path: string }> => {
+  return requestPostJson(
+    `/api/v1/servers/${encodeURIComponent(serverId)}/files/mkdir`,
+    { dir, name },
+    '创建文件夹失败'
+  );
+};
+
+export const renameServerFile = (
+  serverId: string,
+  path: string,
+  newName: string
+): Promise<{ status: string; path: string }> => {
+  return requestPostJson(
+    `/api/v1/servers/${encodeURIComponent(serverId)}/files/rename`,
+    { path, new_name: newName },
+    '重命名失败'
+  );
+};
+
+export const deleteServerFile = (
+  serverId: string,
+  path: string,
+  recursive = false
+): Promise<{ status: string; path: string }> => {
+  const params = new URLSearchParams({ path });
+  if (recursive) params.set('recursive', '1');
+  return requestJson(
+    `/api/v1/servers/${encodeURIComponent(serverId)}/files?${params.toString()}`,
+    { method: 'DELETE' },
+    '删除失败'
+  );
+};
+
 export interface UploadTaskHandle {
   promise: Promise<{ status: string; name: string; path: string; bytes: number }>;
   cancel: () => void;
