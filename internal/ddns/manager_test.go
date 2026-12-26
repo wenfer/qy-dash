@@ -511,11 +511,11 @@ func TestDDNSEnabledWithoutCFRecordIDsIsManaged(t *testing.T) {
 
 	srv := &model.Server{
 		ID:           "srv-ddns-empty-cf",
-		Name:         "JP-BFC",
-		Host:         "13.141.123.96",
+		Name:         "Node-DualStack",
+		Host:         "198.51.100.96",
 		NetworkType:  model.NetworkTypeDualStack,
-		DetectedIPv4: "13.141.123.96",
-		DetectedIPv6: "2a12:4041:7:6b::a",
+		DetectedIPv4: "198.51.100.96",
+		DetectedIPv6: "2001:db8:7:6b::a",
 		Status:       model.ServerStatusOnline,
 	}
 	if err := serverRepo.Create(srv); err != nil {
@@ -561,11 +561,11 @@ func TestDDNSEnabledWithoutCFRecordIDsIsManaged(t *testing.T) {
 func TestCanonicalIPAndDirtyInvalidation(t *testing.T) {
 	mgr, _, _, _ := newTestManager(t)
 
-	if got := canonicalIP("2a12:4041:0007:006b::a"); got != "2a12:4041:7:6b::a" {
-		t.Fatalf("canonicalIP IPv6 = %q, want %q", got, "2a12:4041:7:6b::a")
+	if got := canonicalIP("2001:db8:0007:006b::a"); got != "2001:db8:7:6b::a" {
+		t.Fatalf("canonicalIP IPv6 = %q, want %q", got, "2001:db8:7:6b::a")
 	}
-	if got := canonicalIP(" 13.141.123.96 "); got != "13.141.123.96" {
-		t.Fatalf("canonicalIP IPv4 = %q, want %q", got, "13.141.123.96")
+	if got := canonicalIP(" 198.51.100.96 "); got != "198.51.100.96" {
+		t.Fatalf("canonicalIP IPv4 = %q, want %q", got, "198.51.100.96")
 	}
 
 	mgr.setCache("n1", ipPair{V4: "1.1.1.1"})
