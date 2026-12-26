@@ -1007,6 +1007,10 @@ func (s *Server) handleSubNodes(w http.ResponseWriter, r *http.Request) {
 		s.handleSubNodesPatrol(w, r)
 		return
 	}
+	if r.URL.Path == "/api/v1/subscriptions/nodes/rename-by-geo" {
+		s.handleSubNodesRenameByGeo(w, r)
+		return
+	}
 	if r.Method != http.MethodGet {
 		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
@@ -1117,6 +1121,61 @@ func (s *Server) handleSubNodesPatrol(w http.ResponseWriter, r *http.Request) {
 		"ok":      true,
 		"message": "已在后台启动节点全量可用性巡检任务",
 		"patrol":  report,
+	})
+}
+
+// handleSubNodesRenameByGeo 按 IP 归属批量规范命名地区不明的节点（名称覆盖，不改动上游缓存）
+// POST   /api/v1/subscriptions/nodes/rename-by-geo  后台异步启动批量规范命名
+// GET    /api/v1/subscriptions/nodes/rename-by-geo  查询异步任务状态与结果
+// DELETE /api/v1/subscriptions/nodes/rename-by-geo  清空全部名称覆盖，恢复上游原名
+func (s *Server) handleSubNodesRenameByGeo(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodPost, http.MethodGet, http.MethodDelete:
+	default:
+		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+	if s.subManager == nil {
+		s.writeError(w, http.StatusInternalServerError, "订阅管理器未就绪")
+		return
+	}
+
+	if r.Method == http.MethodDelete {
+		if err := s.subManager.ResetNodeNameOverrides(); err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		s.writeJSON(w, http.StatusOK, map[string]any{
+			"ok":      true,
+			"message": "已恢复全部节点的上游原始名称",
+		})
+		return
+	}
+
+	if r.Method == http.MethodGet {
+		st := s.subManager.GetGeoRenameStatus()
+		resp := map[string]any{"ok": true, "task": st}
+		if st.Result != nil {
+			res := st.Result
+			resp["result"] = res
+			timeoutHint := ""
+			if res.TimedOut > 0 {
+				timeoutHint = fmt.Sprintf("，超时未完成 %d 个，请稍后重试", res.TimedOut)
+			}
+			resp["message"] = fmt.Sprintf("已按 IP 归属规范命名 %d 个节点（跳过已识别地区 %d 个，归属未解析 %d 个，地区词表未收录 %d 个%s）",
+				res.Renamed, res.Skipped, res.Unresolved, res.Unlisted, timeoutHint)
+		} else if st.Error != "" {
+			resp["error"] = st.Error
+		}
+		s.writeJSON(w, http.StatusOK, resp)
+		return
+	}
+
+	st := s.subManager.TriggerRenameByIPAsync()
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"message": "已在后台启动按 IP 归属规范命名任务",
+		"task":    st,
 	})
 }
 

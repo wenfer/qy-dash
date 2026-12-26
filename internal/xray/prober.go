@@ -260,21 +260,46 @@ func ProbeVLESSReality(ctx context.Context, params VLESSRealityProbeParams) *mod
 		_, _ = io.ReadFull(uConn, addonBuf)
 	}
 
-	// Read HTTP body / status line
-	bodyBuf := make([]byte, 1024)
-	n, readErr := uConn.Read(bodyBuf)
+	// Read HTTP status line and headers (must read until header terminator to catch
+	// Location redirects, otherwise Google Songzhong detection cannot see google.cn/google.com.hk).
+	var respBuf bytes.Buffer
+	readBuf := make([]byte, 1024)
+	var readErr error
+	for {
+		n, err := uConn.Read(readBuf)
+		if n > 0 {
+			respBuf.Write(readBuf[:n])
+		}
+		if err != nil {
+			readErr = err
+			break
+		}
+		if n > 0 && (bytes.Contains(respBuf.Bytes(), []byte("\r\n\r\n")) || respBuf.Len() >= 8192) {
+			break
+		}
+	}
 	totalLatency := float64(time.Since(totalStart).Microseconds()) / 1000.0
 	result.LatencyMs = totalLatency
 
-	if n > 0 {
-		respStr := string(bodyBuf[:n])
+	if respBuf.Len() > 0 {
+		// 只解析 HTTP 响应头段，避免正文中的行被误匹配为状态行或 Location
+		respStr := respBuf.String()
+		if idx := strings.Index(respStr, "\r\n\r\n"); idx >= 0 {
+			respStr = respStr[:idx]
+		}
 		lines := strings.Split(respStr, "\r\n")
-		if len(lines) > 0 && strings.HasPrefix(lines[0], "HTTP/") {
-			parts := strings.Fields(lines[0])
-			if len(parts) >= 2 {
-				if code, err := strconv.Atoi(parts[1]); err == nil {
-					result.HTTPStatus = code
+		for i, line := range lines {
+			if i == 0 && strings.HasPrefix(line, "HTTP/") {
+				parts := strings.Fields(line)
+				if len(parts) >= 2 {
+					if code, err := strconv.Atoi(parts[1]); err == nil {
+						result.HTTPStatus = code
+					}
 				}
+				continue
+			}
+			if len(result.RedirectLocation) == 0 && strings.HasPrefix(strings.ToLower(line), "location:") {
+				result.RedirectLocation = strings.TrimSpace(line[len("location:"):])
 			}
 		}
 	}
@@ -298,7 +323,7 @@ func ProbeVLESSReality(ctx context.Context, params VLESSRealityProbeParams) *mod
 		return result
 	}
 
-	if readErr == nil || n > 0 {
+	if readErr == nil || respBuf.Len() > 0 {
 		result.Success = true
 		result.Diagnosis = fmt.Sprintf("端到端握手与数据转发成功，已接收到对端响应数据 (%.1fms)", result.LatencyMs)
 		return result

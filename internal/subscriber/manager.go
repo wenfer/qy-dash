@@ -89,13 +89,13 @@ func (c *hitCounter) drain() map[string]int {
 
 // Manager 拥有上游刷新循环与转换结果缓存。
 type Manager struct {
-	sourceRepo  *store.SubscriptionSourceRepo
-	ruleRepo    *store.ConversionRuleRepo
-	outputRepo  *store.SubscriptionOutputRepo
-	cacheRepo   *store.SubCacheRepo
-	nodeRepo    *store.NodeRepository
-	profileRepo *store.SubProfileRepo
-	serverRepo  *store.ServerRepository
+	sourceRepo   *store.SubscriptionSourceRepo
+	ruleRepo     *store.ConversionRuleRepo
+	outputRepo   *store.SubscriptionOutputRepo
+	cacheRepo    *store.SubCacheRepo
+	nodeRepo     *store.NodeRepository
+	profileRepo  *store.SubProfileRepo
+	serverRepo   *store.ServerRepository
 	fetcher      *Fetcher
 	proxyFetcher RemoteProxyFetcher
 	remoteProber RemoteNodeProber
@@ -105,6 +105,16 @@ type Manager struct {
 
 	// songzhongMap 内存送中判定状态映射（nodeKey -> *model.SubSongzhongStatus）
 	songzhongMap sync.Map
+
+	// nameOverrideMap 内存节点名称覆盖映射（nodeKey -> customName），与 sub_node_name_overrides 同步
+	nameOverrideMap sync.Map
+
+	// geoRenameRunMu 仅防止按 IP 规范命名任务重入（长任务期间持有，绝不用于状态读写）
+	geoRenameRunMu sync.Mutex
+	// geoRenameStateMu 仅瞬时保护异步任务状态字段的读写
+	geoRenameStateMu sync.Mutex
+	geoRenameRunning bool
+	geoRenameState   geoRenameTaskState
 
 	// interval 扫描周期
 	interval time.Duration
@@ -164,6 +174,7 @@ func NewManager(
 		stopChan:       make(chan struct{}),
 	}
 	m.initSongzhongCache()
+	m.loadNameOverrides()
 	return m
 }
 
@@ -741,7 +752,7 @@ func (m *Manager) mergeNodes(ctx context.Context, out *model.SubscriptionOutput,
 					})
 					return nil, nil, nil, false, err
 				}
-				nodes = append(nodes, annotate(builtin, s.ID, s.Name, s.SortOrder, s.EffectivePrefix())...)
+				nodes = append(nodes, m.annotate(builtin, s.ID, s.Name, s.SortOrder, s.EffectivePrefix())...)
 				builtinMerged = true
 				sourceBreakdown = append(sourceBreakdown, model.OutputSourceStatus{
 					ID:        s.ID,
@@ -963,9 +974,9 @@ func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource
 			if errMsg == "" {
 				errMsg = "最近一次上游同步失败"
 			}
-			return annotate(cached, s.ID, s.Name, s.SortOrder, s.EffectivePrefix()), true, fmt.Errorf("%s", errMsg)
+			return m.annotate(cached, s.ID, s.Name, s.SortOrder, s.EffectivePrefix()), true, fmt.Errorf("%s", errMsg)
 		}
-		return annotate(cached, s.ID, s.Name, s.SortOrder, s.EffectivePrefix()), false, nil
+		return m.annotate(cached, s.ID, s.Name, s.SortOrder, s.EffectivePrefix()), false, nil
 	}
 
 	if strings.TrimSpace(s.URLPlain) == "" {
@@ -983,7 +994,7 @@ func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource
 	if err != nil {
 		m.recordSourceError(s, err)
 		if cached, cerr := m.sourceRepo.GetSourceNodes(s.ID); cerr == nil && len(cached) > 0 {
-			return annotate(cached, s.ID, s.Name, s.SortOrder, s.EffectivePrefix()), true, err
+			return m.annotate(cached, s.ID, s.Name, s.SortOrder, s.EffectivePrefix()), true, err
 		}
 		return nil, false, err
 	}
@@ -992,7 +1003,7 @@ func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource
 		err304 := fmt.Errorf("上游在未协商 ETag 的情况下返回 304（协议违规）")
 		m.recordSourceError(s, err304)
 		if cached, cerr := m.sourceRepo.GetSourceNodes(s.ID); cerr == nil && len(cached) > 0 {
-			return annotate(cached, s.ID, s.Name, s.SortOrder, s.EffectivePrefix()), true, err304
+			return m.annotate(cached, s.ID, s.Name, s.SortOrder, s.EffectivePrefix()), true, err304
 		}
 		return nil, false, err304
 	}
@@ -1001,7 +1012,7 @@ func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource
 		parseErr := fmt.Errorf("内容解析失败(%s): %w", s.Format, err)
 		m.recordSourceError(s, parseErr)
 		if cached, cerr := m.sourceRepo.GetSourceNodes(s.ID); cerr == nil && len(cached) > 0 {
-			return annotate(cached, s.ID, s.Name, s.SortOrder, s.EffectivePrefix()), true, parseErr
+			return m.annotate(cached, s.ID, s.Name, s.SortOrder, s.EffectivePrefix()), true, parseErr
 		}
 		return nil, false, parseErr
 	}
@@ -1022,7 +1033,7 @@ func (m *Manager) nodesOfSource(ctx context.Context, s *model.SubscriptionSource
 		nodesCopy[i].SourceOrder = s.SortOrder
 	}
 	go m.DetectSongzhongForNodes(nodesCopy)
-	return annotate(nodes, s.ID, s.Name, s.SortOrder, s.EffectivePrefix()), false, nil
+	return m.annotate(nodes, s.ID, s.Name, s.SortOrder, s.EffectivePrefix()), false, nil
 }
 
 // currentFetcher 返回当前取源器（可被 SetFetcher 替换）。
@@ -1032,7 +1043,7 @@ func (m *Manager) currentFetcher() *Fetcher {
 	return m.fetcher
 }
 
-// annotate 为节点补充溯源信息并拼接源前缀。
+// annotate 为节点补充溯源信息并拼接源前缀（纯函数，不应用名称覆盖，供单测使用）。
 func annotate(nodes []model.ProxyNode, sourceID, sourceName string, order int, prefix ...string) []model.ProxyNode {
 	p := ""
 	if len(prefix) > 0 {
@@ -1049,6 +1060,22 @@ func annotate(nodes []model.ProxyNode, sourceID, sourceName string, order int, p
 		nodes[i].IsResidential = isNodeResidential(nodes[i])
 	}
 	return nodes
+}
+
+// annotate 在标注溯源信息的同时应用持久化名称覆盖，
+// 确保按 IP 归属规范化后的名称在节点列表、预览与订阅渲染中一致生效。
+// 仅在节点原名无法识别地区时应用覆盖：若上游后续补全了地区标记，上游新名优先，
+// 避免历史覆盖永久压过上游；源前缀仍由 annotate 统一拼接，避免重复或丢失前缀。
+func (m *Manager) annotate(nodes []model.ProxyNode, sourceID, sourceName string, order int, prefix ...string) []model.ProxyNode {
+	for i := range nodes {
+		if nodes[i].IsTrafficInfo || DetectRegionCode(nodes[i].Name) != "" {
+			continue
+		}
+		if custom, ok := m.nameOverride(nodes[i]); ok {
+			nodes[i].Name = custom
+		}
+	}
+	return annotate(nodes, sourceID, sourceName, order, prefix...)
 }
 
 // ---- 预览 ----
@@ -1108,7 +1135,7 @@ func (m *Manager) PreviewSource(ctx context.Context, sourceID string) *model.Sou
 	preview.OK = true
 	preview.NodeCount = len(nodes)
 	preview.UserInfo = userInfo
-	nodes = annotate(nodes, src.ID, src.Name, src.SortOrder, src.EffectivePrefix())
+	nodes = m.annotate(nodes, src.ID, src.Name, src.SortOrder, src.EffectivePrefix())
 	for i := range nodes {
 		nodes[i].RequiresFronting = nodeRequiresFronting(nodes[i])
 		if nodes[i].RequiresFronting {
@@ -1800,7 +1827,7 @@ func (m *Manager) GetAllNodes(ctx context.Context) ([]model.ProxyNode, error) {
 				if builtinSrc != nil {
 					builtinPrefix = builtinSrc.EffectivePrefix()
 				}
-				allNodes = append(allNodes, annotate(builtinNodes, "builtin_xray", "自建节点", -1, builtinPrefix)...)
+				allNodes = append(allNodes, m.annotate(builtinNodes, "builtin_xray", "自建节点", -1, builtinPrefix)...)
 			}
 		}
 	}
@@ -1815,7 +1842,7 @@ func (m *Manager) GetAllNodes(ctx context.Context) ([]model.ProxyNode, error) {
 				}
 				nodes, err := m.sourceRepo.GetSourceNodes(s.ID)
 				if err == nil && len(nodes) > 0 {
-					allNodes = append(allNodes, annotate(nodes, s.ID, s.Name, s.SortOrder, s.EffectivePrefix())...)
+					allNodes = append(allNodes, m.annotate(nodes, s.ID, s.Name, s.SortOrder, s.EffectivePrefix())...)
 				}
 			}
 		}
@@ -2167,7 +2194,7 @@ func (m *Manager) DetectSourceNodes(sourceID string, force bool) {
 	if err != nil || len(nodes) == 0 {
 		return
 	}
-	annotated := annotate(nodes, src.ID, src.Name, src.SortOrder, src.EffectivePrefix())
+	annotated := m.annotate(nodes, src.ID, src.Name, src.SortOrder, src.EffectivePrefix())
 	go m.detectSongzhongForNodesInternal(annotated, force)
 }
 
@@ -2343,29 +2370,8 @@ func (m *Manager) checkNodeStatusWithLiveness(ctx context.Context, node model.Pr
 		}
 	}
 
-	// 仅在尚未由 VPS Agent 完成判定时，才走服务端启发式兜底
-	if st.Reason == "" {
-		// 3. VLESS-Reality 探针检测（仅直连场景执行；走远端代测的家宽等节点跳过 CN 直连握手避免无效超时）
-		if livenessOverride == nil && strings.ToLower(node.Protocol) == "vless" && strings.ToLower(node.Params["security"]) == "reality" {
-			isSZ, reason, err := ProbeVLESSRealitySongzhong(ctx, node)
-			if err == nil && isSZ {
-				st.IsSongzhong = true
-				st.Reason = reason
-			}
-		}
-
-		// 4. IP 物理归属 CN 检测
-		if isCN, reason := CheckIPCountryCN(ctx, node.Host); isCN {
-			st.IsSongzhong = true
-			st.Reason = reason
-		}
-	}
-
-	if st.Reason == "" {
-		st.Reason = "Google/YouTube 判定正常，未标记为送中"
-	}
-
-	// 5. 存活与连通性检测（优先使用远端前置 Agent 代测结果）
+	// 3. 存活与连通性检测（优先使用远端前置 Agent 代测结果）
+	// 放在送中探测之前，避免对离线节点执行昂贵的 Google/YouTube 出口探测
 	var isAlive bool
 	var latency float64
 	var liveErr string
@@ -2379,6 +2385,61 @@ func (m *Manager) checkNodeStatusWithLiveness(ctx context.Context, node model.Pr
 	st.IsAlive = isAlive
 	st.LatencyMs = latency
 	st.CheckError = liveErr
+
+	// 仅在尚未由 VPS Agent 完成判定且节点存活时，才走服务端启发式兜底
+	var outletProbed bool
+	var probeErr error
+	if st.Reason == "" && isAlive {
+		// 4. 经由节点代理出口的真实 Google 送中探测
+		// 仅直连场景执行；走远端代测的家宽等节点跳过，避免无效超时
+		if livenessOverride == nil {
+			proto := CanonicalProtocol(node.Protocol)
+			switch {
+			case proto == "vless" && strings.ToLower(node.Params["security"]) == "reality":
+				outletProbed = true
+				isSZ, reason, err := ProbeVLESSRealitySongzhong(ctx, node)
+				probeErr = err
+				if isSZ {
+					st.IsSongzhong = true
+					st.Reason = reason
+				}
+			case proto == "trojan":
+				outletProbed = true
+				isSZ, reason, err := ProbeTrojanSongzhong(ctx, node)
+				probeErr = err
+				// YouTube 不可达但 Google 已确认送中时，仍须采纳已获得的信号
+				if isSZ {
+					st.IsSongzhong = true
+					st.Reason = reason
+				}
+			}
+		}
+
+		// 5. IP 物理归属 CN 检测（不覆盖出口探测已给出的精确送中原因）
+		if !st.IsSongzhong {
+			if isCN, reason := CheckIPCountryCN(ctx, node.Host); isCN {
+				st.IsSongzhong = true
+				st.Reason = reason
+			}
+		}
+	}
+
+	if st.Reason == "" {
+		switch {
+		case !isAlive:
+			st.Reason = "节点离线，未执行送中判定"
+		case !outletProbed:
+			if livenessOverride != nil {
+				st.Reason = "由远端前置 Agent 代测，未执行服务端出口探测"
+			} else {
+				st.Reason = fmt.Sprintf("协议 %s 未执行 Google/YouTube 出口探测，送中状态未知", node.Protocol)
+			}
+		case probeErr != nil:
+			st.Reason = fmt.Sprintf("Google/YouTube 出口探测失败，未能判定送中: %v", probeErr)
+		default:
+			st.Reason = "经节点访问 Google/YouTube 未发现送中特征，未标记为送中"
+		}
+	}
 
 	// 6. 综合质量权重计算 (0 ~ 100)
 	st.Weight = CalculateNodeWeight(node, isAlive, latency, st.IsSongzhong)

@@ -520,6 +520,30 @@ func TestSubOutputCRUDAndSubURL(t *testing.T) {
 
 // ---- 公开端点 ----
 
+// alwaysAliveNodeProber 为公开订阅与预览测试提供稳定的假探针实现，
+// 避免后台异步 DetectSongzhongForNodes 对测试假域名发起真实网络测活引发竞态。
+type alwaysAliveNodeProber struct{}
+
+func (alwaysAliveNodeProber) ProbeNodesViaNode(_ context.Context, _ string, targets []model.RemoteNodeProbeTarget) ([]model.RemoteNodeProbeResult, error) {
+	return alwaysAliveProbeResults(targets), nil
+}
+
+func (alwaysAliveNodeProber) ProbeNodesWithAutoNode(_ context.Context, targets []model.RemoteNodeProbeTarget) ([]model.RemoteNodeProbeResult, error) {
+	return alwaysAliveProbeResults(targets), nil
+}
+
+func alwaysAliveProbeResults(targets []model.RemoteNodeProbeTarget) []model.RemoteNodeProbeResult {
+	out := make([]model.RemoteNodeProbeResult, len(targets))
+	for i, tgt := range targets {
+		out[i] = model.RemoteNodeProbeResult{
+			Key:       tgt.Key,
+			IsAlive:   true,
+			LatencyMs: 10,
+		}
+	}
+	return out
+}
+
 func seedPublicOutput(t *testing.T, srv *Server, format model.SubOutputFormat, body string) string {
 	t.Helper()
 
@@ -529,9 +553,10 @@ func seedPublicOutput(t *testing.T, srv *Server, format model.SubOutputFormat, b
 	}))
 	t.Cleanup(upstream.Close)
 	srv.subManager.SetFetcher(testFetcherAllowLoopback())
+	srv.subManager.SetNodeProber(alwaysAliveNodeProber{})
 
 	src := doJSON(t, srv, http.MethodPost, "/api/v1/subscriptions/sources", map[string]any{
-		"name": "机场 A", "url": upstream.URL,
+		"name": "机场 A", "url": upstream.URL, "probe_mode": "auto",
 	}, http.StatusCreated)
 	srcID := src["id"].(string)
 
@@ -1488,5 +1513,51 @@ func TestSyncProxyClientsDynamicUpdate_Singbox(t *testing.T) {
 	}
 	if hasInLastApply(hyPassA) {
 		t.Fatalf("Singbox 超额阻断后，配置严禁继续包含 outA 的 Hysteria2 密码: %s", hyPassA)
+	}
+}
+
+func TestSubNodesRenameByGeoHandler(t *testing.T) {
+	srv, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	const path = "/api/v1/subscriptions/nodes/rename-by-geo"
+
+	// 不支持的方法应返回 405
+	doJSON(t, srv, http.MethodPut, path, nil, http.StatusMethodNotAllowed)
+
+	// POST 异步启动，立即返回不阻塞
+	started := doJSON(t, srv, http.MethodPost, path, nil, http.StatusOK)
+	if started["ok"] != true {
+		t.Fatalf("启动异步规范命名失败: %v", started)
+	}
+	task, ok := started["task"].(map[string]any)
+	if !ok || task["running"] != true {
+		t.Fatalf("应返回运行中任务状态: %v", started)
+	}
+
+	// GET 轮询任务结果（空节点池应立即完成）
+	var result map[string]any
+	for i := 0; i < 50; i++ {
+		st := doJSON(t, srv, http.MethodGet, path, nil, http.StatusOK)
+		if st["error"] != nil {
+			t.Fatalf("异步规范命名返回错误: %v", st["error"])
+		}
+		if r, ok := st["result"].(map[string]any); ok {
+			result = r
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if result == nil {
+		t.Fatal("未在预期时间内拿到异步规范命名结果")
+	}
+	if result["scanned"] == nil || result["renamed"] == nil || result["unlisted"] == nil || result["timed_out"] == nil {
+		t.Fatalf("结果统计字段不完整: %v", result)
+	}
+
+	// DELETE 恢复原名
+	reset := doJSON(t, srv, http.MethodDelete, path, nil, http.StatusOK)
+	if reset["ok"] != true {
+		t.Fatalf("恢复原名失败: %v", reset)
 	}
 }

@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/time/rate"
+
 	"qy-dash/internal/model"
 	"qy-dash/internal/probe"
 	"qy-dash/internal/xray"
@@ -51,10 +53,16 @@ func IsSongzhongByName(name string) bool {
 	return false
 }
 
-var ipCountryCache sync.Map // ip -> countryCode
+var (
+	ipCountryCache sync.Map // ip -> countryCode
+	// ip-api.com 免费版限制 45 请求/分钟；使用 0.65 req/s（约 39/min）+ 少量突发余量避免 429。
+	ipGeoLimiter    = rate.NewLimiter(rate.Limit(0.65), 5)
+	ipGeoHTTPClient = &http.Client{Timeout: 3 * time.Second}
+)
 
-// CheckIPCountryCN 检查节点 IP 是否物理归属于中国大陆 (CN)
-func CheckIPCountryCN(ctx context.Context, host string) (bool, string) {
+// ResolveIPCountry 解析节点 IP（必要时先解析域名）的物理归属国家码，带进程内缓存。
+// 供物理归属 CN 判定与 Google 送中判定（排除物理归属 HK 的节点）共用。
+func ResolveIPCountry(ctx context.Context, host string) string {
 	ipStr := strings.Trim(strings.TrimSpace(host), "[]")
 	ip := net.ParseIP(ipStr)
 	if ip == nil {
@@ -69,36 +77,38 @@ func CheckIPCountryCN(ctx context.Context, host string) (bool, string) {
 		}
 	}
 	if ip == nil || ip.IsLoopback() || ip.IsPrivate() {
-		return false, ""
+		return ""
 	}
 
 	// 优先命中本地 IP 归属缓存，避免大批量节点重复请求公开 API
 	if val, ok := ipCountryCache.Load(ipStr); ok {
-		if cc, ok := val.(string); ok && strings.ToUpper(cc) == "CN" {
-			return true, fmt.Sprintf("节点物理 IP (%s) 归属于中国大陆", ipStr)
+		if cc, ok := val.(string); ok {
+			return strings.ToUpper(cc)
 		}
-		return false, ""
+		return ""
 	}
 
-	// 快速调用公开 IP 地理库
+	// 限流后调用公开 IP 地理库，复用共享连接避免每次新建 http.Client
+	if err := ipGeoLimiter.Wait(ctx); err != nil {
+		return ""
+	}
 	reqURL := fmt.Sprintf("http://ip-api.com/json/%s?fields=status,countryCode,country", ipStr)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
-		return false, ""
+		return ""
 	}
-	client := &http.Client{Timeout: 3 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := ipGeoHTTPClient.Do(req)
 	if err != nil {
-		return false, ""
+		return ""
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return false, ""
+		return ""
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	if err != nil {
-		return false, ""
+		return ""
 	}
 
 	var data struct {
@@ -107,13 +117,24 @@ func CheckIPCountryCN(ctx context.Context, host string) (bool, string) {
 		Country     string `json:"country"`
 	}
 	if err := json.Unmarshal(body, &data); err != nil {
-		return false, ""
+		return ""
 	}
 	if data.Status == "success" {
 		ipCountryCache.Store(ipStr, data.CountryCode)
-		if strings.ToUpper(data.CountryCode) == "CN" {
-			return true, fmt.Sprintf("节点物理 IP (%s) 归属于中国大陆 (%s)", ipStr, data.Country)
-		}
+		return strings.ToUpper(data.CountryCode)
+	}
+	return ""
+}
+
+// CheckIPCountryCN 检查节点 IP 是否物理归属于中国大陆 (CN)
+func CheckIPCountryCN(ctx context.Context, host string) (bool, string) {
+	ipStr := strings.Trim(strings.TrimSpace(host), "[]")
+	if ip := net.ParseIP(ipStr); ip != nil && (ip.IsLoopback() || ip.IsPrivate()) {
+		return false, ""
+	}
+	cc := ResolveIPCountry(ctx, host)
+	if cc == "CN" {
+		return true, fmt.Sprintf("节点物理 IP (%s) 归属于中国大陆", ipStr)
 	}
 	return false, ""
 }
@@ -151,13 +172,55 @@ func ProbeVLESSRealitySongzhong(ctx context.Context, node model.ProxyNode) (bool
 		return false, "", fmt.Errorf("节点探测失败: %s", result.Error)
 	}
 
-	// 检查重定向特征
-	diagLower := strings.ToLower(result.Diagnosis)
-	if strings.Contains(diagLower, "google.cn") || strings.Contains(diagLower, "google.com.hk") {
-		return true, "通过 VLESS-Reality 访问 Google 触发重定向至国内地区 (google.cn/google.com.hk)", nil
+	// 仅当出现 google.com.hk 特征时才查询物理归属，且使用父 ctx 单独超时，
+	// 避免复用已快耗尽的 probeCtx 在限流排队时超时返回空串导致香港节点被误判送中。
+	redirectHint := strings.ToLower(result.RedirectLocation + " " + result.Diagnosis)
+	var country string
+	if strings.Contains(redirectHint, "google.com.hk") {
+		countryCtx, countryCancel := context.WithTimeout(ctx, 5*time.Second)
+		country = ResolveIPCountry(countryCtx, node.Host)
+		countryCancel()
 	}
+	isSZ, reason := classifyRealitySongzhongRedirect(node.Name, result.RedirectLocation, result.Diagnosis, country)
+	return isSZ, reason, nil
+}
 
-	return false, "通过 VLESS-Reality 访问 Google 判定地区正常", nil
+// classifyRealitySongzhongRedirect 根据 Google 重定向特征与节点物理归属判定送中。
+//   - google.cn：无条件送中；
+//   - google.com.hk：仅当确认物理归属非 HK 时送中；归属未知时用节点名地区标记兜底，
+//     仍无法确认时谨慎不判送中，避免香港本地节点被误判。
+func classifyRealitySongzhongRedirect(nodeName, redirectLocation, diagnosis, country string) (bool, string) {
+	redirectHint := strings.ToLower(redirectLocation + " " + diagnosis)
+	hasCN := strings.Contains(redirectHint, "google.cn")
+	hasHK := strings.Contains(redirectHint, "google.com.hk")
+	cc := strings.ToUpper(strings.TrimSpace(country))
+	if cc == "" && DetectRegionCode(nodeName) == "HK" {
+		cc = "HK"
+	}
+	if hasCN {
+		return true, fmt.Sprintf("通过 VLESS-Reality 访问 Google 触发重定向至国内地区 (%s)，判定送中", redirectLocation)
+	}
+	if hasHK && cc != "" && cc != "HK" {
+		return true, fmt.Sprintf("通过 VLESS-Reality 访问 Google 触发重定向至国内地区 (%s)，与主机物理归属 (%s) 不符", redirectLocation, cc)
+	}
+	return false, "通过 VLESS-Reality 访问 Google 判定地区正常"
+}
+
+// isGoogleSongzhongRedirect 判断 Google 重定向 Location 是否属于送中特征。
+// 与 VPS Agent 双栈检测口径（quality.go）保持一致：
+//   - google.cn：无条件视为中国大陆送中；
+//   - google.com.hk：仅当节点物理 IP 不归属香港 (HK) 时视为送中，
+//     避免香港本地节点正常访问 google.com.hk 被误判。
+func isGoogleSongzhongRedirect(location, physicalCountry string) bool {
+	loc := strings.ToLower(strings.TrimSpace(location))
+	if loc == "" {
+		return false
+	}
+	cc := strings.ToUpper(strings.TrimSpace(physicalCountry))
+	if strings.Contains(loc, "google.cn") {
+		return true
+	}
+	return strings.Contains(loc, "google.com.hk") && cc != "HK"
 }
 
 // CheckNodeLiveness 探测单个节点的存活状态、延迟与异常原因

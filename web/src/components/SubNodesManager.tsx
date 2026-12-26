@@ -11,16 +11,25 @@ import {
   Clock,
   Copy,
   Filter,
+  Globe2,
   Link as LinkIcon,
   Loader2,
   RefreshCw,
+  RotateCcw,
   Search,
   Server,
   ShieldAlert,
   X,
   Zap,
 } from 'lucide-react';
-import { detectSubNodes, getSubNodes, patrolSubNodes } from '../utils/api';
+import {
+  detectSubNodes,
+  getSubNodes,
+  getSubNodesRenameStatus,
+  patrolSubNodes,
+  renameSubNodesByGeo,
+  resetSubNodeNames,
+} from '../utils/api';
 import type { NodePatrolReport, SubNodesResponse, SubPreviewNode } from '../types';
 import { QUICK_REGION_PRESETS } from '../constants/subPresets';
 import { safeRegexMatch } from '../utils/regex';
@@ -146,6 +155,8 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
   const [patrolling, setPatrolling] = useState(false);
   const [patrol, setPatrol] = useState<NodePatrolReport | null>(null);
   const [detectMessage, setDetectMessage] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [renameMessage, setRenameMessage] = useState<string | null>(null);
   const [error, setError] = useState('');
 
   const [stats, setStats] = useState({
@@ -190,6 +201,7 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const patrolTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const detectTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const renameTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const unmountedRef = useRef(false);
 
   useEffect(() => {
@@ -203,6 +215,10 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
       if (detectTimerRef.current) {
         clearInterval(detectTimerRef.current);
         detectTimerRef.current = null;
+      }
+      if (renameTimerRef.current) {
+        clearTimeout(renameTimerRef.current);
+        renameTimerRef.current = null;
       }
     };
   }, []);
@@ -319,6 +335,98 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
       }
     }, 2000);
     patrolTimerRef.current = interval;
+  };
+
+  // 按 IP 归属批量规范命名地区不明的节点（后台异步执行，链式轮询结果防并发叠加）
+  const handleRenameByGeo = async () => {
+    if (renaming || patrolling || detecting) return;
+    setRenaming(true);
+    setRenameMessage('已启动后台规范命名任务，正在按 IP 归属查询...');
+    setError('');
+    try {
+      await renameSubNodesByGeo();
+      if (renameTimerRef.current) {
+        clearTimeout(renameTimerRef.current);
+        renameTimerRef.current = null;
+      }
+      let settled = false;
+      let inFlight = false;
+      let polls = 0;
+      const finish = (message?: string, isError = false) => {
+        if (settled) return;
+        settled = true;
+        if (renameTimerRef.current) {
+          clearTimeout(renameTimerRef.current);
+          renameTimerRef.current = null;
+        }
+        setRenaming(false);
+        if (isError) {
+          setRenameMessage(null);
+          setError(message || '按 IP 归属规范命名失败');
+          return;
+        }
+        setRenameMessage(message || '规范命名完成');
+        void fetchNodes(false);
+      };
+      const poll = async () => {
+        if (settled || inFlight || unmountedRef.current) return;
+        inFlight = true;
+        try {
+          const st = await getSubNodesRenameStatus();
+          if (settled || unmountedRef.current) return;
+          if (st.error) {
+            finish(`规范命名失败：${st.error}`, true);
+            return;
+          }
+          if (st.result || !st.task?.running) {
+            const r = st.result;
+            const timeout = r?.timed_out ? `，超时未完成 ${r.timed_out} 个` : '';
+            finish(
+              st.message ||
+                `规范命名完成：重命名 ${r?.renamed ?? 0} 个，跳过已识别地区 ${r?.skipped ?? 0} 个，归属未解析 ${r?.unresolved ?? 0} 个，地区词表未收录 ${r?.unlisted ?? 0} 个${timeout}`,
+            );
+            return;
+          }
+          polls++;
+          if (polls >= 200) {
+            finish('规范命名任务仍在后台运行，请稍后刷新节点列表查看结果');
+            return;
+          }
+          renameTimerRef.current = setTimeout(() => {
+            void poll();
+          }, 1500);
+        } catch (e) {
+          finish(e instanceof Error ? e.message : '查询规范命名任务状态失败', true);
+        } finally {
+          inFlight = false;
+        }
+      };
+      renameTimerRef.current = setTimeout(() => {
+        void poll();
+      }, 1500);
+    } catch (e) {
+      setRenameMessage(null);
+      setRenaming(false);
+      setError(e instanceof Error ? e.message : '按 IP 归属规范命名失败');
+    }
+  };
+
+  // 清空名称覆盖，恢复上游原始名称
+  const handleResetNames = async () => {
+    if (renaming || patrolling || detecting) return;
+    if (!window.confirm('确定清空全部按 IP 规范命名的覆盖、恢复上游原始名称吗？此操作不可撤销。')) return;
+    setRenaming(true);
+    setRenameMessage(null);
+    setError('');
+    try {
+      const res = await resetSubNodeNames();
+      setRenameMessage(res.message || '已恢复全部节点的上游原始名称');
+      await fetchNodes(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '恢复节点原始名称失败');
+    } finally {
+      setRenaming(false);
+    }
   };
 
   // 触发异步存活与延迟检测
@@ -520,6 +628,30 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleRenameByGeo}
+            disabled={renaming || patrolling || detecting || loading}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center space-x-1.5 cursor-pointer shadow-xs bg-accent/10 hover:bg-accent/20 text-accent border border-accent/25 disabled:opacity-50"
+            title="对名称无法识别地区的节点（含纯 IP 命名）按 IP 归属加上国家地区前缀，结果独立保存，刷新订阅源不丢失"
+          >
+            {renaming ? (
+              <Loader2 size={13} className="animate-spin" />
+            ) : (
+              <Globe2 size={13} />
+            )}
+            <span>{renaming ? '规范命名中...' : '按 IP 规范命名'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleResetNames}
+            disabled={renaming || patrolling || detecting || loading}
+            className="px-2.5 py-1.5 rounded-lg text-xs font-medium transition flex items-center space-x-1 cursor-pointer shadow-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50"
+            title="清空全部名称覆盖，恢复订阅源上游原始名称"
+          >
+            <RotateCcw size={12} />
+            <span>恢复原名</span>
+          </button>
           <button
             type="button"
             onClick={handleStartPatrol}
@@ -822,6 +954,16 @@ export const SubNodesManager: React.FC<SubNodesManagerProps> = ({
           <div className="flex items-center gap-2 text-xs text-accent bg-accent/10 border border-accent/25 rounded-sm px-2.5 py-1.5">
             <Loader2 size={12} className="animate-spin text-accent shrink-0" />
             <span>{detectMessage}</span>
+          </div>
+        )}
+
+        {renameMessage && (
+          <div className="flex items-center gap-2 text-xs text-ok bg-ok/10 border border-ok/25 rounded-sm px-2.5 py-1.5">
+            <Globe2 size={12} className="text-ok shrink-0" />
+            <span>{renameMessage}</span>
+            <button type="button" onClick={() => setRenameMessage(null)} className="ml-auto cursor-pointer text-ok/70 hover:text-ok" aria-label="关闭提示">
+              <X size={12} />
+            </button>
           </div>
         )}
 

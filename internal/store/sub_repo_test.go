@@ -33,6 +33,49 @@ func newSubTestDB(t *testing.T) (*sql.DB, *config.CryptoService) {
 	return db, crypto
 }
 
+func TestNodeNameOverridesCRUD(t *testing.T) {
+	db, crypto := newSubTestDB(t)
+	repo := NewSubscriptionSourceRepo(db, crypto)
+
+	initial, err := repo.GetNodeNameOverrides()
+	if err != nil || len(initial) != 0 {
+		t.Fatalf("初始覆盖应为空, got %v, err=%v", initial, err)
+	}
+
+	overrides := []model.NodeNameOverride{
+		{NodeKey: "45.87.166.251:443", OriginalName: "45.87.166.251", CustomName: "🇺🇸美国 45.87.166.251", CountryCode: "US"},
+		{NodeKey: "1.2.3.4:443", OriginalName: "node-raw", CustomName: "🇭🇰香港 node-raw", CountryCode: "HK"},
+	}
+	if err := repo.SaveNodeNameOverrides(overrides); err != nil {
+		t.Fatalf("保存覆盖失败: %v", err)
+	}
+	got, err := repo.GetNodeNameOverrides()
+	if err != nil || len(got) != 2 {
+		t.Fatalf("读取覆盖失败: got %v, err=%v", got, err)
+	}
+	if got["45.87.166.251:443"].CustomName != "🇺🇸美国 45.87.166.251" {
+		t.Errorf("覆盖名不符: %+v", got["45.87.166.251:443"])
+	}
+
+	// 幂等更新
+	overrides[0].CustomName = "🇺🇸美国 US-3"
+	if err := repo.SaveNodeNameOverrides(overrides); err != nil {
+		t.Fatal(err)
+	}
+	got, err = repo.GetNodeNameOverrides()
+	if err != nil || got["45.87.166.251:443"].CustomName != "🇺🇸美国 US-3" || len(got) != 2 {
+		t.Fatalf("覆盖更新失败: got %v, err=%v", got, err)
+	}
+
+	if err := repo.DeleteNodeNameOverrides(); err != nil {
+		t.Fatal(err)
+	}
+	got, err = repo.GetNodeNameOverrides()
+	if err != nil || len(got) != 0 {
+		t.Fatalf("清空覆盖失败: got %v, err=%v", got, err)
+	}
+}
+
 func TestSubSourceRepoCRUD(t *testing.T) {
 	db, crypto := newSubTestDB(t)
 	repo := NewSubscriptionSourceRepo(db, crypto)

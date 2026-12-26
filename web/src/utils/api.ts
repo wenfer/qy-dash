@@ -1196,6 +1196,53 @@ export const patrolSubNodes = (): Promise<SubNodesPatrolResponse> => {
   return requestPostJson('/api/v1/subscriptions/nodes/patrol', undefined, '触发节点可用性巡检失败');
 };
 
+export interface GeoRenameSample {
+  node_key: string;
+  original_name: string;
+  new_name: string;
+  country_code: string;
+}
+
+export interface GeoRenameResult {
+  scanned: number;
+  renamed: number;
+  skipped: number;
+  unresolved: number;
+  unlisted: number;
+  timed_out: number;
+  override_total: number;
+  samples?: GeoRenameSample[];
+}
+
+export interface GeoRenameTaskState {
+  running: boolean;
+  result?: GeoRenameResult;
+  error?: string;
+}
+
+export interface SubNodesRenameByGeoResponse {
+  ok: boolean;
+  task?: GeoRenameTaskState;
+  result?: GeoRenameResult;
+  error?: string;
+  message?: string;
+}
+
+/** 后台启动按 IP 归属批量规范命名地区不明的节点（写入独立名称覆盖表，刷新订阅源不丢失） */
+export const renameSubNodesByGeo = (): Promise<SubNodesRenameByGeoResponse> => {
+  return requestPostJson('/api/v1/subscriptions/nodes/rename-by-geo', undefined, '按 IP 归属规范命名失败');
+};
+
+/** 查询异步规范命名任务的状态与结果 */
+export const getSubNodesRenameStatus = (): Promise<SubNodesRenameByGeoResponse> => {
+  return requestJson('/api/v1/subscriptions/nodes/rename-by-geo', undefined, '查询规范命名任务状态失败');
+};
+
+/** 清空全部节点名称覆盖，恢复上游原始名称 */
+export const resetSubNodeNames = (): Promise<{ ok: boolean; message?: string }> => {
+  return requestJson('/api/v1/subscriptions/nodes/rename-by-geo', { method: 'DELETE' }, '恢复节点原始名称失败');
+};
+
 export interface CleanDiskResult {
   success: boolean;
   server_id: string;

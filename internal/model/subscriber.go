@@ -475,6 +475,17 @@ type SubSongzhongStatus struct {
 	CheckedAt   time.Time `json:"checked_at"`   // 上次检测时间
 }
 
+// NodeNameOverride 记录单节点按 IP 归属规范命名后的名称覆盖。
+// NodeKey 与 sub_songzhong_status 一致（小写 host:port 或 host），
+// 与上游订阅缓存解耦，刷新订阅源后仍可保留重命名结果。
+type NodeNameOverride struct {
+	NodeKey      string    `json:"node_key"`
+	OriginalName string    `json:"original_name"`
+	CustomName   string    `json:"custom_name"`
+	CountryCode  string    `json:"country_code"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
 // ---- 预览结果 ----
 
 // SourcePreview 订阅源试拉取 + 解析预览结果（POST sources/:id/preview 响应）。

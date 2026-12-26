@@ -269,6 +269,16 @@ func migrateSchema(db *sql.DB) error {
 		weight       REAL NOT NULL DEFAULT 0,
 		checked_at   DATETIME DEFAULT CURRENT_TIMESTAMP
 	);
+
+	-- 节点名称覆盖表（按 IP 归属规范命名的结果）。
+	-- 与 sub_source_nodes 的上游原始名解耦，刷新订阅源不会丢失手调/规范化的名称。
+	CREATE TABLE IF NOT EXISTS sub_node_name_overrides (
+		node_key      TEXT PRIMARY KEY,
+		original_name TEXT NOT NULL DEFAULT '',
+		custom_name   TEXT NOT NULL,
+		country_code  TEXT NOT NULL DEFAULT '',
+		updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
 	`
 	_, err := db.Exec(schema)
 	if err != nil {

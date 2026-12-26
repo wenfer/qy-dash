@@ -330,6 +330,66 @@ func (r *SubscriptionSourceRepo) DeleteSourceNodes(sourceID string) error {
 	return err
 }
 
+// GetNodeNameOverrides 读取全部节点名称覆盖（nodeKey -> 覆盖记录）。
+func (r *SubscriptionSourceRepo) GetNodeNameOverrides() (map[string]model.NodeNameOverride, error) {
+	if r == nil || r.db == nil {
+		return map[string]model.NodeNameOverride{}, nil
+	}
+	rows, err := r.db.Query("SELECT node_key, original_name, custom_name, country_code, updated_at FROM sub_node_name_overrides")
+	if err != nil {
+		return nil, fmt.Errorf("读取节点名称覆盖失败: %w", err)
+	}
+	defer rows.Close()
+
+	out := make(map[string]model.NodeNameOverride)
+	for rows.Next() {
+		var ov model.NodeNameOverride
+		if err := rows.Scan(&ov.NodeKey, &ov.OriginalName, &ov.CustomName, &ov.CountryCode, &ov.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("扫描节点名称覆盖失败: %w", err)
+		}
+		out[ov.NodeKey] = ov
+	}
+	return out, rows.Err()
+}
+
+// SaveNodeNameOverrides 批量写入节点名称覆盖（单事务）。
+func (r *SubscriptionSourceRepo) SaveNodeNameOverrides(overrides []model.NodeNameOverride) error {
+	if r == nil || r.db == nil || len(overrides) == 0 {
+		return nil
+	}
+	tx, err := r.db.Begin()
+	if err != nil {
+		return fmt.Errorf("开启名称覆盖写入事务失败: %w", err)
+	}
+	defer tx.Rollback()
+
+	query := `
+	INSERT INTO sub_node_name_overrides (node_key, original_name, custom_name, country_code, updated_at)
+	VALUES (?, ?, ?, ?, ?)
+	ON CONFLICT(node_key) DO UPDATE SET
+		original_name = excluded.original_name,
+		custom_name = excluded.custom_name,
+		country_code = excluded.country_code,
+		updated_at = excluded.updated_at
+	`
+	now := time.Now().UTC()
+	for _, ov := range overrides {
+		if _, err := tx.Exec(query, ov.NodeKey, ov.OriginalName, ov.CustomName, ov.CountryCode, now); err != nil {
+			return fmt.Errorf("写入节点名称覆盖失败 (%s): %w", ov.NodeKey, err)
+		}
+	}
+	return tx.Commit()
+}
+
+// DeleteNodeNameOverrides 清空全部节点名称覆盖，恢复上游原始名称。
+func (r *SubscriptionSourceRepo) DeleteNodeNameOverrides() error {
+	if r == nil || r.db == nil {
+		return nil
+	}
+	_, err := r.db.Exec("DELETE FROM sub_node_name_overrides")
+	return err
+}
+
 // SaveSongzhongStatusBatch 批量在单个事务中保存节点的检测结果
 func (r *SubscriptionSourceRepo) SaveSongzhongStatusBatch(statuses []*model.SubSongzhongStatus) error {
 	if r == nil || r.db == nil || len(statuses) == 0 {
